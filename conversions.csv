@@ -1,0 +1,452 @@
+Conversion,From,To,Offline browser stack,What to expect,Difficulty
+Convert JPEG to PNG,JPEG,PNG,Browser decoder (or @jsquash/jpeg) -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency,Easy
+Convert JPEG to WebP,JPEG,WebP,Browser decoder (or @jsquash/jpeg) -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency,Easy
+Convert JPEG to AVIF,JPEG,AVIF,"Browser decoder (or @jsquash/jpeg) -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode,Medium
+Convert JPEG to GIF,JPEG,GIF,Browser decoder (or @jsquash/jpeg) -> canvas -> gifenc,256 colors and 1-bit transparency only,Easy
+Convert JPEG to BMP,JPEG,BMP,Browser decoder (or @jsquash/jpeg) -> canvas -> Small custom encoder,Lossless but large; limited alpha support,Easy
+Convert JPEG to ICO,JPEG,ICO,Browser decoder (or @jsquash/jpeg) -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size,Medium
+Convert JPEG to TIFF,JPEG,TIFF,Browser decoder (or @jsquash/jpeg) -> canvas -> UTIF.js,Lossless; large files,Medium
+Convert JPEG to JXL,JPEG,JXL,Browser decoder (or @jsquash/jpeg) -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support,Medium
+Convert JPEG to APNG,JPEG,APNG,Browser decoder (or @jsquash/jpeg) -> canvas -> upng-js,Lossless; keeps transparency,Medium
+Convert JPEG to PDF,JPEG,PDF,Browser decoder (or @jsquash/jpeg) -> canvas -> pdf-lib,Image embedded in a page; not editable text,Easy
+Convert JPEG to PSD,JPEG,PSD,Browser decoder (or @jsquash/jpeg) -> canvas -> ag-psd (single flat layer),Single flat layer only,Hard
+Convert JPEG to TGA,JPEG,TGA,Browser decoder (or @jsquash/jpeg) -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows,Medium
+Convert JPEG to QOI,JPEG,QOI,Browser decoder (or @jsquash/jpeg) -> canvas -> Small custom encoder,Lossless; fast but modest compression,Medium
+Convert JPEG to PNM,JPEG,PNM,Browser decoder (or @jsquash/jpeg) -> canvas -> Small custom encoder,Uncompressed; no transparency,Medium
+Convert JPEG to ICNS,JPEG,ICNS,Browser decoder (or @jsquash/jpeg) -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed,Medium
+Convert JPEG to SVG,JPEG,SVG,Browser decoder (or @jsquash/jpeg) -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art",Hard
+Convert JPEG to Base64,JPEG,Base64,Browser decoder (or @jsquash/jpeg) -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary,Easy
+Convert PNG to JPEG,PNG,JPEG,Browser decoder -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background,Easy
+Convert PNG to WebP,PNG,WebP,Browser decoder -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency,Easy
+Convert PNG to AVIF,PNG,AVIF,"Browser decoder -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode,Medium
+Convert PNG to GIF,PNG,GIF,Browser decoder -> canvas -> gifenc,256 colors and 1-bit transparency only,Easy
+Convert PNG to BMP,PNG,BMP,Browser decoder -> canvas -> Small custom encoder,Lossless but large; limited alpha support,Easy
+Convert PNG to ICO,PNG,ICO,Browser decoder -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size,Medium
+Convert PNG to TIFF,PNG,TIFF,Browser decoder -> canvas -> UTIF.js,Lossless; large files,Medium
+Convert PNG to JXL,PNG,JXL,Browser decoder -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support,Medium
+Convert PNG to APNG,PNG,APNG,Browser decoder -> canvas -> upng-js,Lossless; keeps transparency,Medium
+Convert PNG to PDF,PNG,PDF,Browser decoder -> canvas -> pdf-lib,Image embedded in a page; not editable text,Easy
+Convert PNG to PSD,PNG,PSD,Browser decoder -> canvas -> ag-psd (single flat layer),Single flat layer only,Hard
+Convert PNG to TGA,PNG,TGA,Browser decoder -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows,Medium
+Convert PNG to QOI,PNG,QOI,Browser decoder -> canvas -> Small custom encoder,Lossless; fast but modest compression,Medium
+Convert PNG to PNM,PNG,PNM,Browser decoder -> canvas -> Small custom encoder,Uncompressed; no transparency,Medium
+Convert PNG to ICNS,PNG,ICNS,Browser decoder -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed,Medium
+Convert PNG to SVG,PNG,SVG,Browser decoder -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art",Hard
+Convert PNG to Base64,PNG,Base64,Browser decoder -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary,Easy
+Convert WebP to JPEG,WebP,JPEG,Browser decoder (or @jsquash/webp) -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background,Easy
+Convert WebP to PNG,WebP,PNG,Browser decoder (or @jsquash/webp) -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency,Easy
+Convert WebP to AVIF,WebP,AVIF,"Browser decoder (or @jsquash/webp) -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode,Medium
+Convert WebP to GIF,WebP,GIF,Browser decoder (or @jsquash/webp) -> canvas -> gifenc,256 colors and 1-bit transparency only,Easy
+Convert WebP to BMP,WebP,BMP,Browser decoder (or @jsquash/webp) -> canvas -> Small custom encoder,Lossless but large; limited alpha support,Easy
+Convert WebP to ICO,WebP,ICO,Browser decoder (or @jsquash/webp) -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size,Medium
+Convert WebP to TIFF,WebP,TIFF,Browser decoder (or @jsquash/webp) -> canvas -> UTIF.js,Lossless; large files,Medium
+Convert WebP to JXL,WebP,JXL,Browser decoder (or @jsquash/webp) -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support,Medium
+Convert WebP to APNG,WebP,APNG,Browser decoder (or @jsquash/webp) -> canvas -> upng-js,Lossless; keeps transparency,Medium
+Convert WebP to PDF,WebP,PDF,Browser decoder (or @jsquash/webp) -> canvas -> pdf-lib,Image embedded in a page; not editable text,Easy
+Convert WebP to PSD,WebP,PSD,Browser decoder (or @jsquash/webp) -> canvas -> ag-psd (single flat layer),Single flat layer only,Hard
+Convert WebP to TGA,WebP,TGA,Browser decoder (or @jsquash/webp) -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows,Medium
+Convert WebP to QOI,WebP,QOI,Browser decoder (or @jsquash/webp) -> canvas -> Small custom encoder,Lossless; fast but modest compression,Medium
+Convert WebP to PNM,WebP,PNM,Browser decoder (or @jsquash/webp) -> canvas -> Small custom encoder,Uncompressed; no transparency,Medium
+Convert WebP to ICNS,WebP,ICNS,Browser decoder (or @jsquash/webp) -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed,Medium
+Convert WebP to SVG,WebP,SVG,Browser decoder (or @jsquash/webp) -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art",Hard
+Convert WebP to Base64,WebP,Base64,Browser decoder (or @jsquash/webp) -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary,Easy
+Convert AVIF to JPEG,AVIF,JPEG,Browser decoder (or @jsquash/avif) -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background,Easy
+Convert AVIF to PNG,AVIF,PNG,Browser decoder (or @jsquash/avif) -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency,Easy
+Convert AVIF to WebP,AVIF,WebP,Browser decoder (or @jsquash/avif) -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency,Easy
+Convert AVIF to GIF,AVIF,GIF,Browser decoder (or @jsquash/avif) -> canvas -> gifenc,256 colors and 1-bit transparency only,Easy
+Convert AVIF to BMP,AVIF,BMP,Browser decoder (or @jsquash/avif) -> canvas -> Small custom encoder,Lossless but large; limited alpha support,Easy
+Convert AVIF to ICO,AVIF,ICO,Browser decoder (or @jsquash/avif) -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size,Medium
+Convert AVIF to TIFF,AVIF,TIFF,Browser decoder (or @jsquash/avif) -> canvas -> UTIF.js,Lossless; large files,Medium
+Convert AVIF to JXL,AVIF,JXL,Browser decoder (or @jsquash/avif) -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support,Medium
+Convert AVIF to APNG,AVIF,APNG,Browser decoder (or @jsquash/avif) -> canvas -> upng-js,Lossless; keeps transparency,Medium
+Convert AVIF to PDF,AVIF,PDF,Browser decoder (or @jsquash/avif) -> canvas -> pdf-lib,Image embedded in a page; not editable text,Easy
+Convert AVIF to PSD,AVIF,PSD,Browser decoder (or @jsquash/avif) -> canvas -> ag-psd (single flat layer),Single flat layer only,Hard
+Convert AVIF to TGA,AVIF,TGA,Browser decoder (or @jsquash/avif) -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows,Medium
+Convert AVIF to QOI,AVIF,QOI,Browser decoder (or @jsquash/avif) -> canvas -> Small custom encoder,Lossless; fast but modest compression,Medium
+Convert AVIF to PNM,AVIF,PNM,Browser decoder (or @jsquash/avif) -> canvas -> Small custom encoder,Uncompressed; no transparency,Medium
+Convert AVIF to ICNS,AVIF,ICNS,Browser decoder (or @jsquash/avif) -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed,Medium
+Convert AVIF to SVG,AVIF,SVG,Browser decoder (or @jsquash/avif) -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art",Hard
+Convert AVIF to Base64,AVIF,Base64,Browser decoder (or @jsquash/avif) -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary,Easy
+Convert GIF to JPEG,GIF,JPEG,Browser decoder / gifuct-js -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; animation: first frame only in this tool,Easy
+Convert GIF to PNG,GIF,PNG,Browser decoder / gifuct-js -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; animation: first frame only in this tool,Easy
+Convert GIF to WebP,GIF,WebP,Browser decoder / gifuct-js -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; animation: first frame only in this tool,Easy
+Convert GIF to AVIF,GIF,AVIF,"Browser decoder / gifuct-js -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; animation: first frame only in this tool,Medium
+Convert GIF to BMP,GIF,BMP,Browser decoder / gifuct-js -> canvas -> Small custom encoder,Lossless but large; limited alpha support; animation: first frame only in this tool,Easy
+Convert GIF to ICO,GIF,ICO,Browser decoder / gifuct-js -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size; animation: first frame only in this tool,Medium
+Convert GIF to TIFF,GIF,TIFF,Browser decoder / gifuct-js -> canvas -> UTIF.js,Lossless; large files; animation: first frame only in this tool,Medium
+Convert GIF to JXL,GIF,JXL,Browser decoder / gifuct-js -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; animation: first frame only in this tool,Medium
+Convert GIF to APNG,GIF,APNG,Browser decoder / gifuct-js -> canvas -> upng-js,Lossless; keeps transparency; animation: first frame only in this tool,Medium
+Convert GIF to PDF,GIF,PDF,Browser decoder / gifuct-js -> canvas -> pdf-lib,Image embedded in a page; not editable text; animation: first frame only in this tool,Easy
+Convert GIF to PSD,GIF,PSD,Browser decoder / gifuct-js -> canvas -> ag-psd (single flat layer),Single flat layer only; animation: first frame only in this tool,Hard
+Convert GIF to TGA,GIF,TGA,Browser decoder / gifuct-js -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; animation: first frame only in this tool,Medium
+Convert GIF to QOI,GIF,QOI,Browser decoder / gifuct-js -> canvas -> Small custom encoder,Lossless; fast but modest compression; animation: first frame only in this tool,Medium
+Convert GIF to PNM,GIF,PNM,Browser decoder / gifuct-js -> canvas -> Small custom encoder,Uncompressed; no transparency; animation: first frame only in this tool,Medium
+Convert GIF to ICNS,GIF,ICNS,Browser decoder / gifuct-js -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed; animation: first frame only in this tool,Medium
+Convert GIF to SVG,GIF,SVG,Browser decoder / gifuct-js -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; animation: first frame only in this tool",Hard
+Convert GIF to Base64,GIF,Base64,Browser decoder / gifuct-js -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary; animation: first frame only in this tool,Easy
+Convert BMP to JPEG,BMP,JPEG,Browser decoder -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background,Easy
+Convert BMP to PNG,BMP,PNG,Browser decoder -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency,Easy
+Convert BMP to WebP,BMP,WebP,Browser decoder -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency,Easy
+Convert BMP to AVIF,BMP,AVIF,"Browser decoder -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode,Medium
+Convert BMP to GIF,BMP,GIF,Browser decoder -> canvas -> gifenc,256 colors and 1-bit transparency only,Easy
+Convert BMP to ICO,BMP,ICO,Browser decoder -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size,Medium
+Convert BMP to TIFF,BMP,TIFF,Browser decoder -> canvas -> UTIF.js,Lossless; large files,Medium
+Convert BMP to JXL,BMP,JXL,Browser decoder -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support,Medium
+Convert BMP to APNG,BMP,APNG,Browser decoder -> canvas -> upng-js,Lossless; keeps transparency,Medium
+Convert BMP to PDF,BMP,PDF,Browser decoder -> canvas -> pdf-lib,Image embedded in a page; not editable text,Easy
+Convert BMP to PSD,BMP,PSD,Browser decoder -> canvas -> ag-psd (single flat layer),Single flat layer only,Hard
+Convert BMP to TGA,BMP,TGA,Browser decoder -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows,Medium
+Convert BMP to QOI,BMP,QOI,Browser decoder -> canvas -> Small custom encoder,Lossless; fast but modest compression,Medium
+Convert BMP to PNM,BMP,PNM,Browser decoder -> canvas -> Small custom encoder,Uncompressed; no transparency,Medium
+Convert BMP to ICNS,BMP,ICNS,Browser decoder -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed,Medium
+Convert BMP to SVG,BMP,SVG,Browser decoder -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art",Hard
+Convert BMP to Base64,BMP,Base64,Browser decoder -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary,Easy
+Convert ICO to JPEG,ICO,JPEG,Browser decoder / icojs -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; largest size used,Easy
+Convert ICO to PNG,ICO,PNG,Browser decoder / icojs -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; largest size used,Easy
+Convert ICO to WebP,ICO,WebP,Browser decoder / icojs -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; largest size used,Easy
+Convert ICO to AVIF,ICO,AVIF,"Browser decoder / icojs -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; largest size used,Medium
+Convert ICO to GIF,ICO,GIF,Browser decoder / icojs -> canvas -> gifenc,256 colors and 1-bit transparency only; largest size used,Easy
+Convert ICO to BMP,ICO,BMP,Browser decoder / icojs -> canvas -> Small custom encoder,Lossless but large; limited alpha support; largest size used,Easy
+Convert ICO to TIFF,ICO,TIFF,Browser decoder / icojs -> canvas -> UTIF.js,Lossless; large files; largest size used,Medium
+Convert ICO to JXL,ICO,JXL,Browser decoder / icojs -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; largest size used,Medium
+Convert ICO to APNG,ICO,APNG,Browser decoder / icojs -> canvas -> upng-js,Lossless; keeps transparency; largest size used,Medium
+Convert ICO to PDF,ICO,PDF,Browser decoder / icojs -> canvas -> pdf-lib,Image embedded in a page; not editable text; largest size used,Easy
+Convert ICO to PSD,ICO,PSD,Browser decoder / icojs -> canvas -> ag-psd (single flat layer),Single flat layer only; largest size used,Hard
+Convert ICO to TGA,ICO,TGA,Browser decoder / icojs -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; largest size used,Medium
+Convert ICO to QOI,ICO,QOI,Browser decoder / icojs -> canvas -> Small custom encoder,Lossless; fast but modest compression; largest size used,Medium
+Convert ICO to PNM,ICO,PNM,Browser decoder / icojs -> canvas -> Small custom encoder,Uncompressed; no transparency; largest size used,Medium
+Convert ICO to ICNS,ICO,ICNS,Browser decoder / icojs -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed; largest size used,Medium
+Convert ICO to SVG,ICO,SVG,Browser decoder / icojs -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; largest size used",Hard
+Convert ICO to Base64,ICO,Base64,Browser decoder / icojs -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary; largest size used,Easy
+Convert SVG to JPEG,SVG,JPEG,Browser SVG render -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; rasterized at the size you choose,Easy
+Convert SVG to PNG,SVG,PNG,Browser SVG render -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; rasterized at the size you choose,Easy
+Convert SVG to WebP,SVG,WebP,Browser SVG render -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; rasterized at the size you choose,Easy
+Convert SVG to AVIF,SVG,AVIF,"Browser SVG render -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; rasterized at the size you choose,Medium
+Convert SVG to GIF,SVG,GIF,Browser SVG render -> canvas -> gifenc,256 colors and 1-bit transparency only; rasterized at the size you choose,Easy
+Convert SVG to BMP,SVG,BMP,Browser SVG render -> canvas -> Small custom encoder,Lossless but large; limited alpha support; rasterized at the size you choose,Easy
+Convert SVG to ICO,SVG,ICO,Browser SVG render -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size; rasterized at the size you choose,Medium
+Convert SVG to TIFF,SVG,TIFF,Browser SVG render -> canvas -> UTIF.js,Lossless; large files; rasterized at the size you choose,Medium
+Convert SVG to JXL,SVG,JXL,Browser SVG render -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; rasterized at the size you choose,Medium
+Convert SVG to APNG,SVG,APNG,Browser SVG render -> canvas -> upng-js,Lossless; keeps transparency; rasterized at the size you choose,Medium
+Convert SVG to PDF,SVG,PDF,Browser SVG render -> canvas -> pdf-lib,Image embedded in a page; not editable text; rasterized at the size you choose,Easy
+Convert SVG to PSD,SVG,PSD,Browser SVG render -> canvas -> ag-psd (single flat layer),Single flat layer only; rasterized at the size you choose,Hard
+Convert SVG to TGA,SVG,TGA,Browser SVG render -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; rasterized at the size you choose,Medium
+Convert SVG to QOI,SVG,QOI,Browser SVG render -> canvas -> Small custom encoder,Lossless; fast but modest compression; rasterized at the size you choose,Medium
+Convert SVG to PNM,SVG,PNM,Browser SVG render -> canvas -> Small custom encoder,Uncompressed; no transparency; rasterized at the size you choose,Medium
+Convert SVG to ICNS,SVG,ICNS,Browser SVG render -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed; rasterized at the size you choose,Medium
+Convert SVG to Base64,SVG,Base64,Browser SVG render -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary; rasterized at the size you choose,Easy
+Convert TIFF to JPEG,TIFF,JPEG,UTIF.js -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to PNG,TIFF,PNG,UTIF.js -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to WebP,TIFF,WebP,UTIF.js -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to AVIF,TIFF,AVIF,"UTIF.js -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to GIF,TIFF,GIF,UTIF.js -> canvas -> gifenc,256 colors and 1-bit transparency only; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to BMP,TIFF,BMP,UTIF.js -> canvas -> Small custom encoder,Lossless but large; limited alpha support; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to ICO,TIFF,ICO,UTIF.js -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to JXL,TIFF,JXL,UTIF.js -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to APNG,TIFF,APNG,UTIF.js -> canvas -> upng-js,Lossless; keeps transparency; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to PDF,TIFF,PDF,UTIF.js -> canvas -> pdf-lib,Image embedded in a page; not editable text; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to PSD,TIFF,PSD,UTIF.js -> canvas -> ag-psd (single flat layer),Single flat layer only; multi-page TIFF: first page unless a page picker is used,Hard
+Convert TIFF to TGA,TIFF,TGA,UTIF.js -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to QOI,TIFF,QOI,UTIF.js -> canvas -> Small custom encoder,Lossless; fast but modest compression; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to PNM,TIFF,PNM,UTIF.js -> canvas -> Small custom encoder,Uncompressed; no transparency; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to ICNS,TIFF,ICNS,UTIF.js -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed; multi-page TIFF: first page unless a page picker is used,Medium
+Convert TIFF to SVG,TIFF,SVG,UTIF.js -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; multi-page TIFF: first page unless a page picker is used",Hard
+Convert TIFF to Base64,TIFF,Base64,UTIF.js -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary; multi-page TIFF: first page unless a page picker is used,Medium
+Convert JXL to JPEG,JXL,JPEG,@jsquash/jxl -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background,Medium
+Convert JXL to PNG,JXL,PNG,@jsquash/jxl -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency,Medium
+Convert JXL to WebP,JXL,WebP,@jsquash/jxl -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency,Medium
+Convert JXL to AVIF,JXL,AVIF,"@jsquash/jxl -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode,Medium
+Convert JXL to GIF,JXL,GIF,@jsquash/jxl -> canvas -> gifenc,256 colors and 1-bit transparency only,Medium
+Convert JXL to BMP,JXL,BMP,@jsquash/jxl -> canvas -> Small custom encoder,Lossless but large; limited alpha support,Medium
+Convert JXL to ICO,JXL,ICO,@jsquash/jxl -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size,Medium
+Convert JXL to TIFF,JXL,TIFF,@jsquash/jxl -> canvas -> UTIF.js,Lossless; large files,Medium
+Convert JXL to APNG,JXL,APNG,@jsquash/jxl -> canvas -> upng-js,Lossless; keeps transparency,Medium
+Convert JXL to PDF,JXL,PDF,@jsquash/jxl -> canvas -> pdf-lib,Image embedded in a page; not editable text,Medium
+Convert JXL to PSD,JXL,PSD,@jsquash/jxl -> canvas -> ag-psd (single flat layer),Single flat layer only,Hard
+Convert JXL to TGA,JXL,TGA,@jsquash/jxl -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows,Medium
+Convert JXL to QOI,JXL,QOI,@jsquash/jxl -> canvas -> Small custom encoder,Lossless; fast but modest compression,Medium
+Convert JXL to PNM,JXL,PNM,@jsquash/jxl -> canvas -> Small custom encoder,Uncompressed; no transparency,Medium
+Convert JXL to ICNS,JXL,ICNS,@jsquash/jxl -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed,Medium
+Convert JXL to SVG,JXL,SVG,@jsquash/jxl -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art",Hard
+Convert JXL to Base64,JXL,Base64,@jsquash/jxl -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary,Medium
+Convert APNG to JPEG,APNG,JPEG,upng-js -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; animation: first frame only in this tool,Medium
+Convert APNG to PNG,APNG,PNG,upng-js -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; animation: first frame only in this tool,Medium
+Convert APNG to WebP,APNG,WebP,upng-js -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; animation: first frame only in this tool,Medium
+Convert APNG to AVIF,APNG,AVIF,"upng-js -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; animation: first frame only in this tool,Medium
+Convert APNG to GIF,APNG,GIF,upng-js -> canvas -> gifenc,256 colors and 1-bit transparency only; animation: first frame only in this tool,Medium
+Convert APNG to BMP,APNG,BMP,upng-js -> canvas -> Small custom encoder,Lossless but large; limited alpha support; animation: first frame only in this tool,Medium
+Convert APNG to ICO,APNG,ICO,upng-js -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size; animation: first frame only in this tool,Medium
+Convert APNG to TIFF,APNG,TIFF,upng-js -> canvas -> UTIF.js,Lossless; large files; animation: first frame only in this tool,Medium
+Convert APNG to JXL,APNG,JXL,upng-js -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; animation: first frame only in this tool,Medium
+Convert APNG to PDF,APNG,PDF,upng-js -> canvas -> pdf-lib,Image embedded in a page; not editable text; animation: first frame only in this tool,Medium
+Convert APNG to PSD,APNG,PSD,upng-js -> canvas -> ag-psd (single flat layer),Single flat layer only; animation: first frame only in this tool,Hard
+Convert APNG to TGA,APNG,TGA,upng-js -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; animation: first frame only in this tool,Medium
+Convert APNG to QOI,APNG,QOI,upng-js -> canvas -> Small custom encoder,Lossless; fast but modest compression; animation: first frame only in this tool,Medium
+Convert APNG to PNM,APNG,PNM,upng-js -> canvas -> Small custom encoder,Uncompressed; no transparency; animation: first frame only in this tool,Medium
+Convert APNG to ICNS,APNG,ICNS,upng-js -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed; animation: first frame only in this tool,Medium
+Convert APNG to SVG,APNG,SVG,upng-js -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; animation: first frame only in this tool",Hard
+Convert APNG to Base64,APNG,Base64,upng-js -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary; animation: first frame only in this tool,Medium
+Convert PDF to JPEG,PDF,JPEG,pdf.js render -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; each page becomes one image; choose DPI,Medium
+Convert PDF to PNG,PDF,PNG,pdf.js render -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; each page becomes one image; choose DPI,Medium
+Convert PDF to WebP,PDF,WebP,pdf.js render -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; each page becomes one image; choose DPI,Medium
+Convert PDF to AVIF,PDF,AVIF,"pdf.js render -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; each page becomes one image; choose DPI,Medium
+Convert PDF to GIF,PDF,GIF,pdf.js render -> canvas -> gifenc,256 colors and 1-bit transparency only; each page becomes one image; choose DPI,Medium
+Convert PDF to BMP,PDF,BMP,pdf.js render -> canvas -> Small custom encoder,Lossless but large; limited alpha support; each page becomes one image; choose DPI,Medium
+Convert PDF to ICO,PDF,ICO,pdf.js render -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size; each page becomes one image; choose DPI,Medium
+Convert PDF to TIFF,PDF,TIFF,pdf.js render -> canvas -> UTIF.js,Lossless; large files; each page becomes one image; choose DPI,Medium
+Convert PDF to JXL,PDF,JXL,pdf.js render -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; each page becomes one image; choose DPI,Medium
+Convert PDF to APNG,PDF,APNG,pdf.js render -> canvas -> upng-js,Lossless; keeps transparency; each page becomes one image; choose DPI,Medium
+Convert PDF to PSD,PDF,PSD,pdf.js render -> canvas -> ag-psd (single flat layer),Single flat layer only; each page becomes one image; choose DPI,Hard
+Convert PDF to TGA,PDF,TGA,pdf.js render -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; each page becomes one image; choose DPI,Medium
+Convert PDF to QOI,PDF,QOI,pdf.js render -> canvas -> Small custom encoder,Lossless; fast but modest compression; each page becomes one image; choose DPI,Medium
+Convert PDF to PNM,PDF,PNM,pdf.js render -> canvas -> Small custom encoder,Uncompressed; no transparency; each page becomes one image; choose DPI,Medium
+Convert PDF to ICNS,PDF,ICNS,pdf.js render -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed; each page becomes one image; choose DPI,Medium
+Convert PDF to SVG,PDF,SVG,pdf.js render -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; each page becomes one image; choose DPI",Hard
+Convert PDF to Base64,PDF,Base64,pdf.js render -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary; each page becomes one image; choose DPI,Medium
+Convert PSD to JPEG,PSD,JPEG,ag-psd (composite image) -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; layers are flattened,Medium
+Convert PSD to PNG,PSD,PNG,ag-psd (composite image) -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; layers are flattened,Medium
+Convert PSD to WebP,PSD,WebP,ag-psd (composite image) -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; layers are flattened,Medium
+Convert PSD to AVIF,PSD,AVIF,"ag-psd (composite image) -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; layers are flattened,Medium
+Convert PSD to GIF,PSD,GIF,ag-psd (composite image) -> canvas -> gifenc,256 colors and 1-bit transparency only; layers are flattened,Medium
+Convert PSD to BMP,PSD,BMP,ag-psd (composite image) -> canvas -> Small custom encoder,Lossless but large; limited alpha support; layers are flattened,Medium
+Convert PSD to ICO,PSD,ICO,ag-psd (composite image) -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size; layers are flattened,Medium
+Convert PSD to TIFF,PSD,TIFF,ag-psd (composite image) -> canvas -> UTIF.js,Lossless; large files; layers are flattened,Medium
+Convert PSD to JXL,PSD,JXL,ag-psd (composite image) -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; layers are flattened,Medium
+Convert PSD to APNG,PSD,APNG,ag-psd (composite image) -> canvas -> upng-js,Lossless; keeps transparency; layers are flattened,Medium
+Convert PSD to PDF,PSD,PDF,ag-psd (composite image) -> canvas -> pdf-lib,Image embedded in a page; not editable text; layers are flattened,Medium
+Convert PSD to TGA,PSD,TGA,ag-psd (composite image) -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; layers are flattened,Medium
+Convert PSD to QOI,PSD,QOI,ag-psd (composite image) -> canvas -> Small custom encoder,Lossless; fast but modest compression; layers are flattened,Medium
+Convert PSD to PNM,PSD,PNM,ag-psd (composite image) -> canvas -> Small custom encoder,Uncompressed; no transparency; layers are flattened,Medium
+Convert PSD to ICNS,PSD,ICNS,ag-psd (composite image) -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed; layers are flattened,Medium
+Convert PSD to SVG,PSD,SVG,ag-psd (composite image) -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; layers are flattened",Hard
+Convert PSD to Base64,PSD,Base64,ag-psd (composite image) -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary; layers are flattened,Medium
+Convert TGA to JPEG,TGA,JPEG,Small custom decoder (or ImageMagick WASM) -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background,Medium
+Convert TGA to PNG,TGA,PNG,Small custom decoder (or ImageMagick WASM) -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency,Medium
+Convert TGA to WebP,TGA,WebP,Small custom decoder (or ImageMagick WASM) -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency,Medium
+Convert TGA to AVIF,TGA,AVIF,"Small custom decoder (or ImageMagick WASM) -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode,Medium
+Convert TGA to GIF,TGA,GIF,Small custom decoder (or ImageMagick WASM) -> canvas -> gifenc,256 colors and 1-bit transparency only,Medium
+Convert TGA to BMP,TGA,BMP,Small custom decoder (or ImageMagick WASM) -> canvas -> Small custom encoder,Lossless but large; limited alpha support,Medium
+Convert TGA to ICO,TGA,ICO,Small custom decoder (or ImageMagick WASM) -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size,Medium
+Convert TGA to TIFF,TGA,TIFF,Small custom decoder (or ImageMagick WASM) -> canvas -> UTIF.js,Lossless; large files,Medium
+Convert TGA to JXL,TGA,JXL,Small custom decoder (or ImageMagick WASM) -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support,Medium
+Convert TGA to APNG,TGA,APNG,Small custom decoder (or ImageMagick WASM) -> canvas -> upng-js,Lossless; keeps transparency,Medium
+Convert TGA to PDF,TGA,PDF,Small custom decoder (or ImageMagick WASM) -> canvas -> pdf-lib,Image embedded in a page; not editable text,Medium
+Convert TGA to PSD,TGA,PSD,Small custom decoder (or ImageMagick WASM) -> canvas -> ag-psd (single flat layer),Single flat layer only,Hard
+Convert TGA to QOI,TGA,QOI,Small custom decoder (or ImageMagick WASM) -> canvas -> Small custom encoder,Lossless; fast but modest compression,Medium
+Convert TGA to PNM,TGA,PNM,Small custom decoder (or ImageMagick WASM) -> canvas -> Small custom encoder,Uncompressed; no transparency,Medium
+Convert TGA to ICNS,TGA,ICNS,Small custom decoder (or ImageMagick WASM) -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed,Medium
+Convert TGA to SVG,TGA,SVG,Small custom decoder (or ImageMagick WASM) -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art",Hard
+Convert TGA to Base64,TGA,Base64,Small custom decoder (or ImageMagick WASM) -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary,Medium
+Convert QOI to JPEG,QOI,JPEG,Small custom decoder -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background,Medium
+Convert QOI to PNG,QOI,PNG,Small custom decoder -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency,Medium
+Convert QOI to WebP,QOI,WebP,Small custom decoder -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency,Medium
+Convert QOI to AVIF,QOI,AVIF,"Small custom decoder -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode,Medium
+Convert QOI to GIF,QOI,GIF,Small custom decoder -> canvas -> gifenc,256 colors and 1-bit transparency only,Medium
+Convert QOI to BMP,QOI,BMP,Small custom decoder -> canvas -> Small custom encoder,Lossless but large; limited alpha support,Medium
+Convert QOI to ICO,QOI,ICO,Small custom decoder -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size,Medium
+Convert QOI to TIFF,QOI,TIFF,Small custom decoder -> canvas -> UTIF.js,Lossless; large files,Medium
+Convert QOI to JXL,QOI,JXL,Small custom decoder -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support,Medium
+Convert QOI to APNG,QOI,APNG,Small custom decoder -> canvas -> upng-js,Lossless; keeps transparency,Medium
+Convert QOI to PDF,QOI,PDF,Small custom decoder -> canvas -> pdf-lib,Image embedded in a page; not editable text,Medium
+Convert QOI to PSD,QOI,PSD,Small custom decoder -> canvas -> ag-psd (single flat layer),Single flat layer only,Hard
+Convert QOI to TGA,QOI,TGA,Small custom decoder -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows,Medium
+Convert QOI to PNM,QOI,PNM,Small custom decoder -> canvas -> Small custom encoder,Uncompressed; no transparency,Medium
+Convert QOI to ICNS,QOI,ICNS,Small custom decoder -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed,Medium
+Convert QOI to SVG,QOI,SVG,Small custom decoder -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art",Hard
+Convert QOI to Base64,QOI,Base64,Small custom decoder -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary,Medium
+Convert PNM to JPEG,PNM,JPEG,Small custom decoder -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background,Medium
+Convert PNM to PNG,PNM,PNG,Small custom decoder -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency,Medium
+Convert PNM to WebP,PNM,WebP,Small custom decoder -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency,Medium
+Convert PNM to AVIF,PNM,AVIF,"Small custom decoder -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode,Medium
+Convert PNM to GIF,PNM,GIF,Small custom decoder -> canvas -> gifenc,256 colors and 1-bit transparency only,Medium
+Convert PNM to BMP,PNM,BMP,Small custom decoder -> canvas -> Small custom encoder,Lossless but large; limited alpha support,Medium
+Convert PNM to ICO,PNM,ICO,Small custom decoder -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size,Medium
+Convert PNM to TIFF,PNM,TIFF,Small custom decoder -> canvas -> UTIF.js,Lossless; large files,Medium
+Convert PNM to JXL,PNM,JXL,Small custom decoder -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support,Medium
+Convert PNM to APNG,PNM,APNG,Small custom decoder -> canvas -> upng-js,Lossless; keeps transparency,Medium
+Convert PNM to PDF,PNM,PDF,Small custom decoder -> canvas -> pdf-lib,Image embedded in a page; not editable text,Medium
+Convert PNM to PSD,PNM,PSD,Small custom decoder -> canvas -> ag-psd (single flat layer),Single flat layer only,Hard
+Convert PNM to TGA,PNM,TGA,Small custom decoder -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows,Medium
+Convert PNM to QOI,PNM,QOI,Small custom decoder -> canvas -> Small custom encoder,Lossless; fast but modest compression,Medium
+Convert PNM to ICNS,PNM,ICNS,Small custom decoder -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed,Medium
+Convert PNM to SVG,PNM,SVG,Small custom decoder -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art",Hard
+Convert PNM to Base64,PNM,Base64,Small custom decoder -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary,Medium
+Convert ICNS to JPEG,ICNS,JPEG,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; largest size used,Medium
+Convert ICNS to PNG,ICNS,PNG,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; largest size used,Medium
+Convert ICNS to WebP,ICNS,WebP,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; largest size used,Medium
+Convert ICNS to AVIF,ICNS,AVIF,"Custom parser (PNG / JPEG 2000 payloads) -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; largest size used,Medium
+Convert ICNS to GIF,ICNS,GIF,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> gifenc,256 colors and 1-bit transparency only; largest size used,Medium
+Convert ICNS to BMP,ICNS,BMP,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> Small custom encoder,Lossless but large; limited alpha support; largest size used,Medium
+Convert ICNS to ICO,ICNS,ICO,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size; largest size used,Medium
+Convert ICNS to TIFF,ICNS,TIFF,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> UTIF.js,Lossless; large files; largest size used,Medium
+Convert ICNS to JXL,ICNS,JXL,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; largest size used,Medium
+Convert ICNS to APNG,ICNS,APNG,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> upng-js,Lossless; keeps transparency; largest size used,Medium
+Convert ICNS to PDF,ICNS,PDF,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> pdf-lib,Image embedded in a page; not editable text; largest size used,Medium
+Convert ICNS to PSD,ICNS,PSD,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> ag-psd (single flat layer),Single flat layer only; largest size used,Hard
+Convert ICNS to TGA,ICNS,TGA,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; largest size used,Medium
+Convert ICNS to QOI,ICNS,QOI,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> Small custom encoder,Lossless; fast but modest compression; largest size used,Medium
+Convert ICNS to PNM,ICNS,PNM,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> Small custom encoder,Uncompressed; no transparency; largest size used,Medium
+Convert ICNS to SVG,ICNS,SVG,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; largest size used",Hard
+Convert ICNS to Base64,ICNS,Base64,Custom parser (PNG / JPEG 2000 payloads) -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary; largest size used,Medium
+Convert Base64 to JPEG,Base64,JPEG,atob + browser decoder -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; text decoded to bytes first,Easy
+Convert Base64 to PNG,Base64,PNG,atob + browser decoder -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; text decoded to bytes first,Easy
+Convert Base64 to WebP,Base64,WebP,atob + browser decoder -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; text decoded to bytes first,Easy
+Convert Base64 to AVIF,Base64,AVIF,"atob + browser decoder -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; text decoded to bytes first,Medium
+Convert Base64 to GIF,Base64,GIF,atob + browser decoder -> canvas -> gifenc,256 colors and 1-bit transparency only; text decoded to bytes first,Easy
+Convert Base64 to BMP,Base64,BMP,atob + browser decoder -> canvas -> Small custom encoder,Lossless but large; limited alpha support; text decoded to bytes first,Easy
+Convert Base64 to ICO,Base64,ICO,atob + browser decoder -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size; text decoded to bytes first,Medium
+Convert Base64 to TIFF,Base64,TIFF,atob + browser decoder -> canvas -> UTIF.js,Lossless; large files; text decoded to bytes first,Medium
+Convert Base64 to JXL,Base64,JXL,atob + browser decoder -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; text decoded to bytes first,Medium
+Convert Base64 to APNG,Base64,APNG,atob + browser decoder -> canvas -> upng-js,Lossless; keeps transparency; text decoded to bytes first,Medium
+Convert Base64 to PDF,Base64,PDF,atob + browser decoder -> canvas -> pdf-lib,Image embedded in a page; not editable text; text decoded to bytes first,Easy
+Convert Base64 to PSD,Base64,PSD,atob + browser decoder -> canvas -> ag-psd (single flat layer),Single flat layer only; text decoded to bytes first,Hard
+Convert Base64 to TGA,Base64,TGA,atob + browser decoder -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; text decoded to bytes first,Medium
+Convert Base64 to QOI,Base64,QOI,atob + browser decoder -> canvas -> Small custom encoder,Lossless; fast but modest compression; text decoded to bytes first,Medium
+Convert Base64 to PNM,Base64,PNM,atob + browser decoder -> canvas -> Small custom encoder,Uncompressed; no transparency; text decoded to bytes first,Medium
+Convert Base64 to ICNS,Base64,ICNS,atob + browser decoder -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed; text decoded to bytes first,Medium
+Convert Base64 to SVG,Base64,SVG,atob + browser decoder -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; text decoded to bytes first",Hard
+Convert HEIC to JPEG,HEIC,JPEG,"libheif-js (LGPL, check terms) -> canvas -> @jsquash/jpeg (MozJPEG)",Lossy; transparency flattened onto a chosen background; check LGPL and patent terms,Hard
+Convert HEIC to PNG,HEIC,PNG,"libheif-js (LGPL, check terms) -> canvas -> canvas.toBlob or @jsquash/oxipng",Lossless; keeps transparency; check LGPL and patent terms,Hard
+Convert HEIC to WebP,HEIC,WebP,"libheif-js (LGPL, check terms) -> canvas -> @jsquash/webp",Lossy or lossless; keeps transparency; check LGPL and patent terms,Hard
+Convert HEIC to AVIF,HEIC,AVIF,"libheif-js (LGPL, check terms) -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; check LGPL and patent terms,Hard
+Convert HEIC to GIF,HEIC,GIF,"libheif-js (LGPL, check terms) -> canvas -> gifenc",256 colors and 1-bit transparency only; check LGPL and patent terms,Hard
+Convert HEIC to BMP,HEIC,BMP,"libheif-js (LGPL, check terms) -> canvas -> Small custom encoder",Lossless but large; limited alpha support; check LGPL and patent terms,Hard
+Convert HEIC to ICO,HEIC,ICO,"libheif-js (LGPL, check terms) -> canvas -> Custom encoder (PNG-in-ICO)",Multiple sizes; max 256 px per size; check LGPL and patent terms,Hard
+Convert HEIC to TIFF,HEIC,TIFF,"libheif-js (LGPL, check terms) -> canvas -> UTIF.js",Lossless; large files; check LGPL and patent terms,Hard
+Convert HEIC to JXL,HEIC,JXL,"libheif-js (LGPL, check terms) -> canvas -> @jsquash/jxl",Lossy or lossless; limited browser display support; check LGPL and patent terms,Hard
+Convert HEIC to APNG,HEIC,APNG,"libheif-js (LGPL, check terms) -> canvas -> upng-js",Lossless; keeps transparency; check LGPL and patent terms,Hard
+Convert HEIC to PDF,HEIC,PDF,"libheif-js (LGPL, check terms) -> canvas -> pdf-lib",Image embedded in a page; not editable text; check LGPL and patent terms,Hard
+Convert HEIC to PSD,HEIC,PSD,"libheif-js (LGPL, check terms) -> canvas -> ag-psd (single flat layer)",Single flat layer only; check LGPL and patent terms,Hard
+Convert HEIC to TGA,HEIC,TGA,"libheif-js (LGPL, check terms) -> canvas -> Small custom encoder",Lossless; mainly for game and 3D workflows; check LGPL and patent terms,Hard
+Convert HEIC to QOI,HEIC,QOI,"libheif-js (LGPL, check terms) -> canvas -> Small custom encoder",Lossless; fast but modest compression; check LGPL and patent terms,Hard
+Convert HEIC to PNM,HEIC,PNM,"libheif-js (LGPL, check terms) -> canvas -> Small custom encoder",Uncompressed; no transparency; check LGPL and patent terms,Hard
+Convert HEIC to ICNS,HEIC,ICNS,"libheif-js (LGPL, check terms) -> canvas -> Custom encoder (PNG payloads)",MacOS icon sizes; resize needed; check LGPL and patent terms,Hard
+Convert HEIC to SVG,HEIC,SVG,"libheif-js (LGPL, check terms) -> canvas -> ImageTracer.js (vector trace)","Approximate trace, not a true vector copy; best for logos and flat art; check LGPL and patent terms",Hard
+Convert HEIC to Base64,HEIC,Base64,"libheif-js (LGPL, check terms) -> canvas -> canvas.toDataURL / btoa",Text output about 33 percent bigger than the binary; check LGPL and patent terms,Hard
+Convert RAW to JPEG,RAW,JPEG,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> @jsquash/jpeg (MozJPEG)","Lossy; transparency flattened onto a chosen background; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to PNG,RAW,PNG,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> canvas.toBlob or @jsquash/oxipng","Lossless; keeps transparency; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to WebP,RAW,WebP,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> @jsquash/webp","Lossy or lossless; keeps transparency; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to AVIF,RAW,AVIF,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> @jsquash/avif (slow, use a Worker)","Lossy or lossless; keeps transparency; slow to encode; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to GIF,RAW,GIF,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> gifenc","256 colors and 1-bit transparency only; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to BMP,RAW,BMP,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> Small custom encoder","Lossless but large; limited alpha support; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to ICO,RAW,ICO,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> Custom encoder (PNG-in-ICO)","Multiple sizes; max 256 px per size; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to TIFF,RAW,TIFF,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> UTIF.js","Lossless; large files; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to JXL,RAW,JXL,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> @jsquash/jxl","Lossy or lossless; limited browser display support; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to APNG,RAW,APNG,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> upng-js","Lossless; keeps transparency; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to PDF,RAW,PDF,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> pdf-lib","Image embedded in a page; not editable text; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to PSD,RAW,PSD,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> ag-psd (single flat layer)","Single flat layer only; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to TGA,RAW,TGA,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> Small custom encoder","Lossless; mainly for game and 3D workflows; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to QOI,RAW,QOI,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> Small custom encoder","Lossless; fast but modest compression; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to PNM,RAW,PNM,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> Small custom encoder","Uncompressed; no transparency; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to ICNS,RAW,ICNS,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> Custom encoder (PNG payloads)","MacOS icon sizes; resize needed; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to SVG,RAW,SVG,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> ImageTracer.js (vector trace)","Approximate trace, not a true vector copy; best for logos and flat art; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert RAW to Base64,RAW,Base64,"LibRaw WASM (LGPL / CDDL, check terms) -> canvas -> canvas.toDataURL / btoa","Text output about 33 percent bigger than the binary; demosaic and white balance on decode; large files, use a Worker",Hard
+Convert JPEG 2000 to JPEG,JPEG 2000,JPEG,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> @jsquash/jpeg (MozJPEG),"Lossy; transparency flattened onto a chosen background; large WASM download, load on demand",Hard
+Convert JPEG 2000 to PNG,JPEG 2000,PNG,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> canvas.toBlob or @jsquash/oxipng,"Lossless; keeps transparency; large WASM download, load on demand",Hard
+Convert JPEG 2000 to WebP,JPEG 2000,WebP,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> @jsquash/webp,"Lossy or lossless; keeps transparency; large WASM download, load on demand",Hard
+Convert JPEG 2000 to AVIF,JPEG 2000,AVIF,"ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> @jsquash/avif (slow, use a Worker)","Lossy or lossless; keeps transparency; slow to encode; large WASM download, load on demand",Hard
+Convert JPEG 2000 to GIF,JPEG 2000,GIF,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> gifenc,"256 colors and 1-bit transparency only; large WASM download, load on demand",Hard
+Convert JPEG 2000 to BMP,JPEG 2000,BMP,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> Small custom encoder,"Lossless but large; limited alpha support; large WASM download, load on demand",Hard
+Convert JPEG 2000 to ICO,JPEG 2000,ICO,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> Custom encoder (PNG-in-ICO),"Multiple sizes; max 256 px per size; large WASM download, load on demand",Hard
+Convert JPEG 2000 to TIFF,JPEG 2000,TIFF,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> UTIF.js,"Lossless; large files; large WASM download, load on demand",Hard
+Convert JPEG 2000 to JXL,JPEG 2000,JXL,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> @jsquash/jxl,"Lossy or lossless; limited browser display support; large WASM download, load on demand",Hard
+Convert JPEG 2000 to APNG,JPEG 2000,APNG,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> upng-js,"Lossless; keeps transparency; large WASM download, load on demand",Hard
+Convert JPEG 2000 to PDF,JPEG 2000,PDF,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> pdf-lib,"Image embedded in a page; not editable text; large WASM download, load on demand",Hard
+Convert JPEG 2000 to PSD,JPEG 2000,PSD,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> ag-psd (single flat layer),"Single flat layer only; large WASM download, load on demand",Hard
+Convert JPEG 2000 to TGA,JPEG 2000,TGA,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> Small custom encoder,"Lossless; mainly for game and 3D workflows; large WASM download, load on demand",Hard
+Convert JPEG 2000 to QOI,JPEG 2000,QOI,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> Small custom encoder,"Lossless; fast but modest compression; large WASM download, load on demand",Hard
+Convert JPEG 2000 to PNM,JPEG 2000,PNM,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> Small custom encoder,"Uncompressed; no transparency; large WASM download, load on demand",Hard
+Convert JPEG 2000 to ICNS,JPEG 2000,ICNS,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> Custom encoder (PNG payloads),"MacOS icon sizes; resize needed; large WASM download, load on demand",Hard
+Convert JPEG 2000 to SVG,JPEG 2000,SVG,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; large WASM download, load on demand",Hard
+Convert JPEG 2000 to Base64,JPEG 2000,Base64,ImageMagick WASM (verify the build includes JPEG 2000) -> canvas -> canvas.toDataURL / btoa,"Text output about 33 percent bigger than the binary; large WASM download, load on demand",Hard
+Convert DDS to JPEG,DDS,JPEG,ImageMagick WASM -> canvas -> @jsquash/jpeg (MozJPEG),"Lossy; transparency flattened onto a chosen background; large WASM download, load on demand",Hard
+Convert DDS to PNG,DDS,PNG,ImageMagick WASM -> canvas -> canvas.toBlob or @jsquash/oxipng,"Lossless; keeps transparency; large WASM download, load on demand",Hard
+Convert DDS to WebP,DDS,WebP,ImageMagick WASM -> canvas -> @jsquash/webp,"Lossy or lossless; keeps transparency; large WASM download, load on demand",Hard
+Convert DDS to AVIF,DDS,AVIF,"ImageMagick WASM -> canvas -> @jsquash/avif (slow, use a Worker)","Lossy or lossless; keeps transparency; slow to encode; large WASM download, load on demand",Hard
+Convert DDS to GIF,DDS,GIF,ImageMagick WASM -> canvas -> gifenc,"256 colors and 1-bit transparency only; large WASM download, load on demand",Hard
+Convert DDS to BMP,DDS,BMP,ImageMagick WASM -> canvas -> Small custom encoder,"Lossless but large; limited alpha support; large WASM download, load on demand",Hard
+Convert DDS to ICO,DDS,ICO,ImageMagick WASM -> canvas -> Custom encoder (PNG-in-ICO),"Multiple sizes; max 256 px per size; large WASM download, load on demand",Hard
+Convert DDS to TIFF,DDS,TIFF,ImageMagick WASM -> canvas -> UTIF.js,"Lossless; large files; large WASM download, load on demand",Hard
+Convert DDS to JXL,DDS,JXL,ImageMagick WASM -> canvas -> @jsquash/jxl,"Lossy or lossless; limited browser display support; large WASM download, load on demand",Hard
+Convert DDS to APNG,DDS,APNG,ImageMagick WASM -> canvas -> upng-js,"Lossless; keeps transparency; large WASM download, load on demand",Hard
+Convert DDS to PDF,DDS,PDF,ImageMagick WASM -> canvas -> pdf-lib,"Image embedded in a page; not editable text; large WASM download, load on demand",Hard
+Convert DDS to PSD,DDS,PSD,ImageMagick WASM -> canvas -> ag-psd (single flat layer),"Single flat layer only; large WASM download, load on demand",Hard
+Convert DDS to TGA,DDS,TGA,ImageMagick WASM -> canvas -> Small custom encoder,"Lossless; mainly for game and 3D workflows; large WASM download, load on demand",Hard
+Convert DDS to QOI,DDS,QOI,ImageMagick WASM -> canvas -> Small custom encoder,"Lossless; fast but modest compression; large WASM download, load on demand",Hard
+Convert DDS to PNM,DDS,PNM,ImageMagick WASM -> canvas -> Small custom encoder,"Uncompressed; no transparency; large WASM download, load on demand",Hard
+Convert DDS to ICNS,DDS,ICNS,ImageMagick WASM -> canvas -> Custom encoder (PNG payloads),"MacOS icon sizes; resize needed; large WASM download, load on demand",Hard
+Convert DDS to SVG,DDS,SVG,ImageMagick WASM -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; large WASM download, load on demand",Hard
+Convert DDS to Base64,DDS,Base64,ImageMagick WASM -> canvas -> canvas.toDataURL / btoa,"Text output about 33 percent bigger than the binary; large WASM download, load on demand",Hard
+Convert OpenEXR to JPEG,OpenEXR,JPEG,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to PNG,OpenEXR,PNG,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to WebP,OpenEXR,WebP,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to AVIF,OpenEXR,AVIF,"ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to GIF,OpenEXR,GIF,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> gifenc,256 colors and 1-bit transparency only; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to BMP,OpenEXR,BMP,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> Small custom encoder,Lossless but large; limited alpha support; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to ICO,OpenEXR,ICO,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to TIFF,OpenEXR,TIFF,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> UTIF.js,Lossless; large files; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to JXL,OpenEXR,JXL,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to APNG,OpenEXR,APNG,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> upng-js,Lossless; keeps transparency; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to PDF,OpenEXR,PDF,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> pdf-lib,Image embedded in a page; not editable text; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to PSD,OpenEXR,PSD,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> ag-psd (single flat layer),Single flat layer only; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to TGA,OpenEXR,TGA,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to QOI,OpenEXR,QOI,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> Small custom encoder,Lossless; fast but modest compression; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to PNM,OpenEXR,PNM,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> Small custom encoder,Uncompressed; no transparency; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to ICNS,OpenEXR,ICNS,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed; HDR data tone-mapped to 8-bit,Hard
+Convert OpenEXR to SVG,OpenEXR,SVG,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; HDR data tone-mapped to 8-bit",Hard
+Convert OpenEXR to Base64,OpenEXR,Base64,ImageMagick WASM or tinyexr WASM + tone mapping -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to JPEG,Radiance HDR,JPEG,Custom decoder + tone mapping -> canvas -> @jsquash/jpeg (MozJPEG),Lossy; transparency flattened onto a chosen background; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to PNG,Radiance HDR,PNG,Custom decoder + tone mapping -> canvas -> canvas.toBlob or @jsquash/oxipng,Lossless; keeps transparency; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to WebP,Radiance HDR,WebP,Custom decoder + tone mapping -> canvas -> @jsquash/webp,Lossy or lossless; keeps transparency; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to AVIF,Radiance HDR,AVIF,"Custom decoder + tone mapping -> canvas -> @jsquash/avif (slow, use a Worker)",Lossy or lossless; keeps transparency; slow to encode; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to GIF,Radiance HDR,GIF,Custom decoder + tone mapping -> canvas -> gifenc,256 colors and 1-bit transparency only; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to BMP,Radiance HDR,BMP,Custom decoder + tone mapping -> canvas -> Small custom encoder,Lossless but large; limited alpha support; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to ICO,Radiance HDR,ICO,Custom decoder + tone mapping -> canvas -> Custom encoder (PNG-in-ICO),Multiple sizes; max 256 px per size; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to TIFF,Radiance HDR,TIFF,Custom decoder + tone mapping -> canvas -> UTIF.js,Lossless; large files; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to JXL,Radiance HDR,JXL,Custom decoder + tone mapping -> canvas -> @jsquash/jxl,Lossy or lossless; limited browser display support; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to APNG,Radiance HDR,APNG,Custom decoder + tone mapping -> canvas -> upng-js,Lossless; keeps transparency; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to PDF,Radiance HDR,PDF,Custom decoder + tone mapping -> canvas -> pdf-lib,Image embedded in a page; not editable text; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to PSD,Radiance HDR,PSD,Custom decoder + tone mapping -> canvas -> ag-psd (single flat layer),Single flat layer only; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to TGA,Radiance HDR,TGA,Custom decoder + tone mapping -> canvas -> Small custom encoder,Lossless; mainly for game and 3D workflows; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to QOI,Radiance HDR,QOI,Custom decoder + tone mapping -> canvas -> Small custom encoder,Lossless; fast but modest compression; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to PNM,Radiance HDR,PNM,Custom decoder + tone mapping -> canvas -> Small custom encoder,Uncompressed; no transparency; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to ICNS,Radiance HDR,ICNS,Custom decoder + tone mapping -> canvas -> Custom encoder (PNG payloads),MacOS icon sizes; resize needed; HDR data tone-mapped to 8-bit,Hard
+Convert Radiance HDR to SVG,Radiance HDR,SVG,Custom decoder + tone mapping -> canvas -> ImageTracer.js (vector trace),"Approximate trace, not a true vector copy; best for logos and flat art; HDR data tone-mapped to 8-bit",Hard
+Convert Radiance HDR to Base64,Radiance HDR,Base64,Custom decoder + tone mapping -> canvas -> canvas.toDataURL / btoa,Text output about 33 percent bigger than the binary; HDR data tone-mapped to 8-bit,Hard
+Raster to vector (color trace),Any raster,SVG,ImageTracer.js,Approximate; best for logos and flat art,Medium
+Raster to vector (black and white trace),Any raster,SVG,ImageTracer.js with threshold step (avoid GPL potrace builds),Approximate; good for line art and signatures,Medium
+Vector to raster at custom size / DPI,SVG,PNG / JPEG / WebP,Browser SVG render to OffscreenCanvas,Choose pixel size or DPI,Easy
+Animated GIF to APNG,GIF,APNG,gifuct-js frames -> upng-js,Keeps animation and timing,Medium
+APNG to animated GIF,APNG,GIF,upng-js frames -> gifenc,256-color limit per frame,Medium
+Animated GIF to animated WebP,GIF,WebP,gifuct-js frames -> WebP animation encoder (WASM),Much smaller files,Hard
+Animated WebP to GIF,WebP,GIF,ImageDecoder API -> gifenc,256-color limit per frame,Medium
+Animated GIF to MP4,GIF,MP4,WebCodecs VideoEncoder + mp4-muxer,Browser codec support varies,Hard
+Animated GIF to WebM,GIF,WebM,MediaRecorder / WebCodecs + webm-muxer,Browser codec support varies,Medium
+Video to GIF,MP4 / WebM,GIF,HTMLVideoElement frames -> gifenc,Limit length and size; 256 colors,Medium
+Video frame to image,MP4 / WebM,PNG / JPEG,HTMLVideoElement + canvas,Pick any timestamp,Easy
+Image sequence to GIF,PNG / JPEG set,GIF,gifenc,Set frame delay and loop count,Easy
+GIF to frames (ZIP of PNGs),GIF,PNG set,gifuct-js + JSZip,One file per frame,Easy
+GIF to sprite sheet,GIF,PNG,gifuct-js + canvas layout,Grid size configurable,Medium
+Sprite sheet to frames,PNG,PNG set,Canvas slicing + JSZip,Set tile width and height,Easy
+Multi-page TIFF to PDF,TIFF,PDF,UTIF.js pages -> pdf-lib,One page per TIFF page,Medium
+PDF pages to multi-page TIFF,PDF,TIFF,pdf.js render -> UTIF.js,Large output,Medium
+RGB to CMYK (soft),Any,CMYK image,lcms2 WASM + CMYK profile,Browsers cannot display CMYK; for proofing or TIFF / PDF export,Hard
+CMYK to RGB,CMYK TIFF / JPEG,sRGB,lcms2 WASM,Profile-based conversion,Hard
+Color to grayscale,Any,Grayscale,Luma conversion,Choose weights (Rec.709 or channel mix),Easy
+Grayscale to color (tint),Grayscale,RGB,Gradient map,Not true colorization; use the AI colorize tool for that,Easy
+RGB to Lab,Any,Lab channels,Shader or Worker math,For analysis and editing,Medium
+Color to indexed (palette),Any,Indexed PNG / GIF,image-q quantizer,Choose palette size and dithering,Medium
+8-bit to 16-bit,8-bit image,16-bit TIFF / PNG,Float buffers in a Worker,No new detail; gives headroom for editing,Hard
+HDR to SDR tone mapping,OpenEXR / Radiance HDR,8-bit image,Reinhard / ACES tone map shader,Pick exposure and curve,Medium
+JPEG lossless rotate / flip,JPEG,JPEG,jpegtran-style WASM build,No re-encode loss; needs a dedicated transform library,Hard
+JPEG to JPEG XL lossless recompression,JPEG,JXL,libjxl WASM transcode mode (verify the wrapper exposes it),About 20 percent smaller and reversible,Hard
+PNG to 1-bit black and white,PNG,PNG,Threshold + 1-bit PNG encoder,For stamps and scans,Medium
+Image to ASCII text,Any raster,TXT,Luminance to glyph map,Choose width and character set,Easy
+Image to CSS data URI,Any raster,Text,canvas.toDataURL,Ready for CSS or HTML,Easy
+Base64 / data URI to image,Text,Any raster,atob + Blob,Auto-detects format from header,Easy
+Image to favicon bundle,Any raster,ICO + PNG set + manifest,Resize with pica + custom ICO encoder + JSZip,16 to 512 px sizes,Medium
+Image to app icon set (iOS / Android),Any raster,PNG set,pica + JSZip,All required sizes in one ZIP,Medium
+Image to emoji / pixel art,Any raster,PNG,Downscale + palette limit + nearest upscale,Style conversion rather than format,Easy
+Screenshot to text (OCR),Any raster,TXT,tesseract.js (bundled language data),Accuracy depends on image quality,Medium
+Image to PDF with OCR text layer,Any raster,PDF,tesseract.js + pdf-lib invisible text,Searchable PDF,Medium
+Batch convert any to any,Many files,Many files,Worker pool + selected codecs + JSZip,One click for a whole folder,Medium
