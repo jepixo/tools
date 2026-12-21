@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calendar, Clock, EyeOff, Lock, Minus, Plus, Unlock } from 'lucide-react';
+import { Calendar, Clock, EyeOff, Lock, Unlock } from 'lucide-react';
 import { openPdfJsDocument, renderPdfPageToCanvas } from '../../../utils/pdfCore';
 import { resolveNodeDisplay } from './engine';
 import { DecoratedContainer } from './SuperDecorationPanel';
@@ -85,10 +85,10 @@ const TextNodeView: React.FC<{
           flexDirection: 'column',
           gap: 3,
           background: '#ffffff',
-          border: `${selected ? 2 : 1.2}px solid ${selected ? '#4caf50' : '#000000'}`,
+          border: selected ? '2px solid #4caf50' : '1px solid rgba(41,49,50,0.16)',
           borderRadius: d.decoration.borderRadius.tl || 10,
-          padding: `${Math.max(4, d.padding[0])}px ${Math.max(6, d.padding[3])}px ${Math.max(4, d.padding[1])}px ${Math.max(6, d.padding[2])}px`,
-          minHeight: 32,
+          padding: 4,
+          minHeight: 30,
           minWidth: 0,
           width: '100%',
           boxSizing: 'border-box',
@@ -97,7 +97,16 @@ const TextNodeView: React.FC<{
           flex: 1,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            background: '#eaeaea',
+            borderRadius: 6,
+            padding: '3px 8px',
+          }}
+        >
           <span
             style={{
               fontFamily: 'var(--mono)',
@@ -260,20 +269,20 @@ const TextNodeView: React.FC<{
         </div>
 
         {hasFormula && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#293132', fontFamily: 'var(--mono)' }}>∫</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 1 }} title={`Formula: ${node.formula}`}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#293132', fontFamily: 'var(--mono)', paddingLeft: 4 }}>∫</span>
             <div
               style={{
                 flex: 1,
                 background: '#eaeaea',
-                borderRadius: 5,
-                padding: '2px 6px',
+                borderRadius: 6,
+                padding: '2px 8px',
                 fontSize: 11.5,
-                fontFamily: 'var(--mono)',
+                fontWeight: 600,
                 color: '#293132',
               }}
             >
-              {node.formula}
+              {node.name}: {display}
             </div>
           </div>
         )}
@@ -310,10 +319,10 @@ const TableNodeView: React.FC<{
       }}
       style={{
         background: '#ffffff',
-        border: `2px solid ${isSelected ? '#4caf50' : '#293132'}`,
+        border: isSelected ? '2px solid #4caf50' : '1px solid rgba(41,49,50,0.16)',
         borderRadius: 12,
         overflow: 'hidden',
-        boxShadow: '0 2px 6px rgba(0,0,0,0.18)',
+        boxShadow: '0 2px 6px rgba(0,0,0,0.14)',
       }}
     >
       <div
@@ -778,16 +787,6 @@ export const CanvasView: React.FC<{
           }
         }}
       >
-        {/* Floating Zoom Controls (Zoomable equivalent) */}
-        <div
-          style={{ position: 'sticky', top: 0, float: 'right', zIndex: 20, display: 'flex', gap: 4, background: 'rgba(28,17,10,0.8)', padding: '3px 6px', borderRadius: 8 }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button type="button" className="ps-btn" onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(2)))}><Minus size={11} /></button>
-          <span style={{ color: '#fff', fontSize: 11, fontFamily: 'var(--mono)', alignSelf: 'center' }}>{Math.round(zoom * 100)}%</span>
-          <button type="button" className="ps-btn" onClick={() => setZoom((z) => Math.min(2, +(z + 0.1).toFixed(2)))}><Plus size={11} /></button>
-        </div>
-
         {previewMode && previewPdfBytes ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: 16, transform: `scale(${zoom})`, transformOrigin: 'top center' }}>
             <LivePdfPreviewCanvas pdfBytes={previewPdfBytes} pageIdx={pageIdx} />

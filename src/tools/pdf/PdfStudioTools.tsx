@@ -542,41 +542,9 @@ export const PdfStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
         className="bb-minimap"
         style={{ width: `${(wH1 * 100).toFixed(2)}%` }}
       >
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 4, padding: '0 8px' }}>
-          <div className="bb-minimap-title">
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 4, padding: '2px 8px' }}>
+          <div className="bb-minimap-title" style={{ fontFamily: 'var(--mono)', fontSize: 12.5, fontWeight: 700, letterSpacing: '-0.04em' }}>
             Bill<br />Blaze.
-          </div>
-          <div className="row" style={{ gap: 2, alignItems: 'center', background: 'rgba(255,255,255,0.85)', border: '1px solid #d1d5db', borderRadius: 6, padding: '1px 3px' }}>
-            <button
-              type="button"
-              className="btn-ghost btn-sm"
-              style={{ padding: '0 4px', fontSize: 11, lineHeight: '16px', minWidth: 16 }}
-              title="Zoom out"
-              onClick={() => setLeftPreviewZoom((z) => Math.max(0.25, +(z - 0.15).toFixed(2)))}
-            >
-              -
-            </button>
-            <button
-              type="button"
-              className="btn-ghost btn-sm"
-              style={{ padding: '0 3px', fontSize: 10, fontFamily: 'var(--mono)', color: '#293132', lineHeight: '16px' }}
-              title="Reset zoom & position"
-              onClick={() => {
-                setLeftPreviewZoom(1);
-                setLeftPreviewPan({ x: 0, y: 0 });
-              }}
-            >
-              {Math.round(leftPreviewZoom * 100)}%
-            </button>
-            <button
-              type="button"
-              className="btn-ghost btn-sm"
-              style={{ padding: '0 4px', fontSize: 11, lineHeight: '16px', minWidth: 16 }}
-              title="Zoom in"
-              onClick={() => setLeftPreviewZoom((z) => Math.min(4, +(z + 0.15).toFixed(2)))}
-            >
-              +
-            </button>
           </div>
         </div>
 

@@ -216,32 +216,14 @@ export const AppinioSwiperDeck = React.forwardRef<AppinioSwiperRef, AppinioSwipe
                   transform: `translate(${tx}px, ${ty}px)`,
                   transition: isDragging ? 'none' : `transform ${durationMs}ms ease`,
                   background: DEFAULT_PALETTE.primary,
-                  border: `1.5px solid ${DEFAULT_PALETTE.extras[0]}`,
-                  borderRadius: 12,
+                  border: `2px solid ${DEFAULT_PALETTE.extras[0]}`,
+                  borderRadius: 26,
                   zIndex: bgCount - depth,
                   pointerEvents: 'none',
-                  opacity: depth === 1 ? 0.96 : 0.85,
+                  opacity: depth === 1 ? 0.98 : 0.88,
                   overflow: 'hidden',
                 }}
-              >
-                <div
-                  style={{
-                    height: 22,
-                    borderBottom: `1px solid ${DEFAULT_PALETTE.secondary}`,
-                    background: bgCard.accent ? `${bgCard.accent}22` : '#f8f9fa',
-                    display: 'flex',
-                    alignItems: 'center',
-                    padding: '0 10px',
-                    fontSize: 9.5,
-                    fontWeight: 800,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    color: '#6b7280',
-                  }}
-                >
-                  Next: {bgCard.label}
-                </div>
-              </div>
+              />
             );
           })}
 
@@ -255,8 +237,8 @@ export const AppinioSwiperDeck = React.forwardRef<AppinioSwiperRef, AppinioSwipe
             display: 'flex',
             flexDirection: 'column',
             background: DEFAULT_PALETTE.primary,
-            border: `1.5px solid ${DEFAULT_PALETTE.extras[0]}`,
-            borderRadius: 12,
+            border: `2px solid ${DEFAULT_PALETTE.extras[0]}`,
+            borderRadius: 26,
             overflow: 'hidden',
             transform: flyingOut
               ? `translate(${flyingOut.x}px, ${flyingOut.y}px) rotate(${flyingOut.rot}deg)`
@@ -271,71 +253,49 @@ export const AppinioSwiperDeck = React.forwardRef<AppinioSwiperRef, AppinioSwipe
             willChange: 'transform',
           }}
         >
-          {/* Card Drag Handle Bar (grab & swipe away!) */}
+          {/* Subtle Card Drag Handle Strip (matches BillBlaze clean rounded card!) */}
           {count > 1 && (
             <div
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={finishDrag}
               onPointerCancel={finishDrag}
-              title="Drag card left/right/up to swipe to next inspector card"
+              title={`Drag to swipe card (${currentCard.label})`}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: 6,
-                padding: '5px 9px',
-                borderBottom: `1.5px solid ${DEFAULT_PALETTE.extras[0]}`,
-                background: currentCard.accent ? `${currentCard.accent}1f` : '#f3f4f6',
+                padding: '4px 14px 2px',
                 cursor: isDragging ? 'grabbing' : 'grab',
                 userSelect: 'none',
                 touchAction: 'none',
                 flexShrink: 0,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <span
-                  style={{
-                    width: 24,
-                    height: 4,
-                    borderRadius: 999,
-                    background: DEFAULT_PALETTE.extras[0],
-                    opacity: 0.35,
-                    flexShrink: 0,
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 800,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.07em',
-                    color: DEFAULT_PALETTE.extras[0],
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {currentCard.label}
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+              <span style={{ width: 32, flexShrink: 0 }} />
+              <span
+                style={{
+                  width: 34,
+                  height: 3.5,
+                  borderRadius: 999,
+                  background: '#d1d5db',
+                  flexShrink: 0,
+                }}
+              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
                 {cards.map((c, idx) => (
                   <button
                     key={c.key}
                     type="button"
-                    title={`Switch to ${c.label}`}
+                    title={c.label}
                     onClick={() => onIndexChange(idx)}
                     style={{
-                      width: idx === safeIdx ? 14 : 6,
-                      height: 6,
+                      width: idx === safeIdx ? 10 : 5,
+                      height: 5,
                       borderRadius: 999,
-                      border: `1px solid ${DEFAULT_PALETTE.extras[0]}`,
-                      background:
-                        idx === safeIdx
-                          ? currentCard.accent || DEFAULT_PALETTE.tertiary
-                          : '#ffffff',
+                      border: 'none',
+                      background: idx === safeIdx ? DEFAULT_PALETTE.extras[0] : '#d1d5db',
                       padding: 0,
                       cursor: 'pointer',
                       transition: 'width 150ms ease',
@@ -351,18 +311,18 @@ export const AppinioSwiperDeck = React.forwardRef<AppinioSwiperRef, AppinioSwipe
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      width: 18,
-                      height: 18,
-                      borderRadius: 5,
-                      border: `1px solid ${DEFAULT_PALETTE.extras[0]}`,
-                      background: '#ffffff',
-                      color: DEFAULT_PALETTE.extras[0],
+                      width: 15,
+                      height: 15,
+                      borderRadius: 999,
+                      border: 'none',
+                      background: 'transparent',
+                      color: '#9ca3af',
                       padding: 0,
-                      marginLeft: 2,
+                      marginLeft: 1,
                       cursor: 'pointer',
                     }}
                   >
-                    <RotateCcw size={10} />
+                    <RotateCcw size={9} />
                   </button>
                 )}
               </div>

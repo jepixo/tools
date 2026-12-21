@@ -47,26 +47,29 @@ export const ItemInspector: React.FC<{
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <b style={{ fontSize: 13, textTransform: 'uppercase' }}>{node.kind} Inspector</b>
-        <button type="button" className="btn-ghost btn-sm" style={{ color: 'var(--err)' }} onClick={onDeleteNode}>
-          <Trash2 size={13} /> Delete
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 11.5 }}>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="bb-section-pill" style={{ width: 'auto', padding: '2px 10px' }}>
+          {node.kind} inspector
+        </div>
+        <button type="button" className="btn-ghost btn-sm" style={{ color: '#d62828', padding: '2px 7px', fontSize: 11, borderRadius: 8 }} onClick={onDeleteNode}>
+          <Trash2 size={12} /> Delete
         </button>
       </div>
 
-      <label className="field">
-        <span className="field-label">Name / Label</span>
+      <label className="field" style={{ gap: 2 }}>
+        <span className="field-label" style={{ fontSize: 9.5 }}>Name / Label</span>
         <BbTextInput value={node.name} onChange={(val) => onUpdateNode((n) => ({ ...n, name: val }))} />
       </label>
 
       {node.kind === 'text' && (
         <>
-          <div className="grid-2" style={{ gap: 6 }}>
-            <label className="field">
-              <span className="field-label">Type</span>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 6, alignItems: 'end' }}>
+            <label className="field" style={{ gap: 2, minWidth: 0 }}>
+              <span className="field-label" style={{ fontSize: 9.5 }}>Type</span>
               <select
                 className="select"
+                style={{ padding: '4px 8px', fontSize: 11.5, borderRadius: 8, width: '100%', boxSizing: 'border-box' }}
                 value={node.textType}
                 onChange={(e) => onUpdateNode((n) => ({ ...(n as SheetTextNode), textType: e.target.value as SheetTextType }))}
               >
@@ -79,20 +82,22 @@ export const ItemInspector: React.FC<{
                 <option value="phone">phone</option>
               </select>
             </label>
-            <div className="row" style={{ alignItems: 'flex-end', gap: 4 }}>
+            <div className="row" style={{ gap: 4 }}>
               <button
                 type="button"
                 className={`btn-ghost btn-sm ${node.locked ? 'btn-ye' : ''}`}
+                style={{ padding: '4px 6px', borderRadius: 7 }}
                 onClick={() => onUpdateNode((n) => ({ ...(n as SheetTextNode), locked: !(n as SheetTextNode).locked }))}
               >
-                {node.locked ? <Lock size={13} /> : <Unlock size={13} />}
+                {node.locked ? <Lock size={12} /> : <Unlock size={12} />}
               </button>
               <button
                 type="button"
                 className={`btn-ghost btn-sm ${node.hide ? 'btn-coral' : ''}`}
+                style={{ padding: '4px 6px', borderRadius: 7 }}
                 onClick={() => onUpdateNode((n) => ({ ...(n as SheetTextNode), hide: !(n as SheetTextNode).hide }))}
               >
-                {node.hide ? <EyeOff size={13} /> : <Eye size={13} />}
+                {node.hide ? <EyeOff size={12} /> : <Eye size={12} />}
               </button>
             </div>
           </div>

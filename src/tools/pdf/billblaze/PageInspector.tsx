@@ -34,10 +34,13 @@ export const PageInspector: React.FC<{
       <div style={{ display: 'grid', gridTemplateColumns: '88px 1fr', gap: 10, alignItems: 'center' }}>
         <div
           style={{
-            height: 108,
+            height: 112,
             border: '1.5px solid #293132',
-            borderRadius: 12,
+            borderRadius: 18,
             background: '#eaeaea',
+            backgroundImage:
+              'linear-gradient(to right, rgba(41,49,50,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(41,49,50,0.08) 1px, transparent 1px)',
+            backgroundSize: '12px 12px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -47,11 +50,12 @@ export const PageInspector: React.FC<{
           <div
             style={{
               width: Math.min(68, (pw / Math.max(pw, ph)) * 84),
-              height: Math.min(88, (ph / Math.max(pw, ph)) * 84),
+              height: Math.min(90, (ph / Math.max(pw, ph)) * 84),
               background: '#fff',
-              border: '1px solid #293132',
+              border: '1px solid #d1d5db',
               padding: 4,
               boxSizing: 'border-box',
+              boxShadow: '0 2px 6px rgba(41,49,50,0.1)',
             }}
           >
             <CustomBorder variant="dashed" color="#9aa0a2" strokeWidth={1.2} radius={2} style={{ width: '100%', height: '100%' }}>
@@ -60,30 +64,30 @@ export const PageInspector: React.FC<{
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-          <div style={{ fontSize: 42, fontWeight: 800, lineHeight: 1, color: '#293132' }}>{pageIdx + 1}</div>
-          <div className="row" style={{ gap: 5 }}>
-            <button type="button" className="btn-ghost btn-sm" disabled={pageIdx === 0} onClick={() => onChangePage(pageIdx - 1)}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+          <div style={{ fontSize: 52, fontWeight: 800, lineHeight: 0.95, color: '#293132' }}>{pageIdx + 1}</div>
+          <div className="row" style={{ gap: 2 }}>
+            <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 4px', border: 'none' }} disabled={pageIdx === 0} onClick={() => onChangePage(pageIdx - 1)}>
               <ChevronLeft size={14} />
             </button>
-            <button type="button" className="btn-ghost btn-sm" disabled={totalPages <= 1} onClick={onDeletePage} title="Delete Page">
-              <Trash2 size={14} />
+            <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 4px', border: 'none' }} disabled={totalPages <= 1} onClick={onDeletePage} title="Delete Page">
+              <Trash2 size={13} />
             </button>
-            <button type="button" className="btn-ghost btn-sm" disabled={pageIdx >= totalPages - 1} onClick={() => onChangePage(pageIdx + 1)}>
+            <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 4px', border: 'none' }} disabled={pageIdx >= totalPages - 1} onClick={() => onChangePage(pageIdx + 1)}>
               <ChevronRight size={14} />
             </button>
-            <button type="button" className="btn-ghost btn-sm" onClick={onAddPage} title="Add Page">
-              <Plus size={14} />
+            <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 4px', border: 'none' }} onClick={onAddPage} title="Add Page">
+              <Plus size={13} />
             </button>
-            <button type="button" className="btn-ghost btn-sm" onClick={onDuplicatePage} title="Duplicate Page">
-              <CopyPlus size={14} />
+            <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 4px', border: 'none' }} onClick={onDuplicatePage} title="Duplicate Page">
+              <CopyPlus size={13} />
             </button>
           </div>
         </div>
       </div>
 
-      <div style={{ borderTop: '1px solid var(--line)', paddingTop: 6, position: 'relative' }}>
-        <div style={{ textAlign: 'center', fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', color: '#293132', marginBottom: 8 }}>
+      <div style={{ paddingTop: 2, position: 'relative' }}>
+        <div className="bb-section-pill" style={{ marginBottom: 8 }}>
           FORMATS
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '68px 1fr', gap: 8, alignItems: 'center' }}>
@@ -184,8 +188,8 @@ export const PageInspector: React.FC<{
         </div>
       </div>
 
-      <div style={{ borderTop: '1px solid var(--line)', paddingTop: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ textAlign: 'center', fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', color: '#293132' }}>
+      <div style={{ paddingTop: 2, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="bb-section-pill">
           STYLES
         </div>
 

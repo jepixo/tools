@@ -150,35 +150,65 @@ export const BillBlazeColorPicker: React.FC<{
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 108px', gap: 8, alignItems: 'center' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {[
-            { lbl: 'H', val: hsl.h, max: 360, set: (v: number) => onChange(hslToHexA(v, hsl.s, hsl.l, rgba.a)) },
-            { lbl: 'S', val: hsl.s, max: 100, set: (v: number) => onChange(hslToHexA(hsl.h, v, hsl.l, rgba.a)) },
-            { lbl: 'L', val: hsl.l, max: 100, set: (v: number) => onChange(hslToHexA(hsl.h, hsl.s, v, rgba.a)) },
-            { lbl: 'A', val: rgba.a, max: 255, set: (v: number) => onChange(hslToHexA(hsl.h, hsl.s, hsl.l, v)) },
+            {
+              lbl: 'H',
+              val: hsl.h,
+              max: 360,
+              bg: 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)',
+              set: (v: number) => onChange(hslToHexA(v, hsl.s, hsl.l, rgba.a)),
+            },
+            {
+              lbl: 'S',
+              val: hsl.s,
+              max: 100,
+              bg: `linear-gradient(90deg,hsl(${hsl.h},0%,${hsl.l}%),hsl(${hsl.h},100%,${hsl.l}%))`,
+              set: (v: number) => onChange(hslToHexA(hsl.h, v, hsl.l, rgba.a)),
+            },
+            {
+              lbl: 'L',
+              val: hsl.l,
+              max: 100,
+              bg: `linear-gradient(90deg,#000,hsl(${hsl.h},${hsl.s}%,50%),#fff)`,
+              set: (v: number) => onChange(hslToHexA(hsl.h, hsl.s, v, rgba.a)),
+            },
+            {
+              lbl: 'A',
+              val: rgba.a,
+              max: 255,
+              bg: `linear-gradient(90deg,rgba(${rgba.r},${rgba.g},${rgba.b},0),rgb(${rgba.r},${rgba.g},${rgba.b}))`,
+              set: (v: number) => onChange(hslToHexA(hsl.h, hsl.s, hsl.l, v)),
+            },
           ].map((s) => (
             <div key={s.lbl} style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-              <div className="row" style={{ justifyContent: 'space-between', fontSize: 10.5, fontWeight: 700, alignItems: 'center' }}>
+              <div className="row" style={{ justifyContent: 'space-between', fontSize: 10, fontWeight: 700, alignItems: 'center' }}>
                 <span>{s.lbl}</span>
-                <BbNumberInput value={s.val} min={0} max={s.max} width={44} fontSize={11} onChange={s.set} />
+                <BbNumberInput value={s.val} min={0} max={s.max} width={40} fontSize={10.5} onChange={s.set} />
               </div>
               <input
                 type="range"
                 min={0}
                 max={s.max}
                 value={s.val}
+                className="bb-color-slider"
                 onChange={(e) => s.set(Number(e.target.value))}
-                style={{ width: '100%', accentColor: '#293132' }}
+                style={{ background: s.bg }}
               />
             </div>
           ))}
         </div>
 
-        <canvas
-          ref={wheelRef}
-          width={108}
-          height={108}
-          onPointerDown={handleWheelClick}
-          style={{ width: 108, height: 108, cursor: 'crosshair', touchAction: 'none' }}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+          <canvas
+            ref={wheelRef}
+            width={108}
+            height={108}
+            onPointerDown={handleWheelClick}
+            style={{ width: 96, height: 96, cursor: 'crosshair', touchAction: 'none' }}
+          />
+          <span style={{ fontSize: 10, fontWeight: 600, color: '#293132' }}>
+            {hsl.l >= 97 ? 'white' : hsl.l <= 6 ? 'black' : `hsl(${hsl.h}°)`}
+          </span>
+        </div>
       </div>
     </div>
   );

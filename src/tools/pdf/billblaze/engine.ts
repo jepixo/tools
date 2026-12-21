@@ -1,15 +1,34 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import {
-  createListNode,
-  deltaToPlainText,
-  uid,
   type ItemDecoration,
   type LayoutModel,
   type SheetListNode,
   type SheetNode,
   type SheetTableNode,
   type SheetTextNode,
+  createListNode,
+  deltaToPlainText,
+  uid,
 } from './models';
+import {
+  AndFunction,
+  BiStatFunction,
+  IfFunction,
+  MapFunction,
+  NotFunction,
+  OrFunction,
+  SwitchFunction,
+  TextAfterFunction,
+  TextBeforeFunction,
+  UidGeneratorFunction,
+  UniStatFunction,
+  UniqueFunction,
+  XORFunction,
+  formatExactNumber,
+  numberToWords,
+  splitFormulaArgs,
+  stripQuotes,
+} from './sheetFunctions';
 
 /* =========================================================
    TREE HELPERS (IndexPath & Node Operations)
@@ -279,40 +298,112 @@ export function evaluateFormula(
   if (!formula || !formula.startsWith('=') || depth > 8) return formula;
   let expr = formula.slice(1).trim();
 
+  const evalArg = (arg: string) => {
+    const clean = arg.trim();
+    if ((clean.startsWith('"') && clean.endsWith('"')) || (clean.startsWith("'") && clean.endsWith("'"))) {
+      return stripQuotes(clean);
+    }
+    return evaluateFormula(`=${clean}`, layout, currentTable, depth + 1);
+  };
+
   if (/^DATE\(\)$/i.test(expr)) return new Date().toLocaleDateString('en-GB');
   if (/^TIME\(\)$/i.test(expr)) return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  if (/^UID\(\)$/i.test(expr)) return `BB-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
-  // Aggregate functions: SUM, AVG, MIN, MAX, COUNT
-  expr = expr.replace(/\b(SUM|AVG|MIN|MAX|COUNT)\(([^)]+)\)/gi, (_, fn: string, arg: string) => {
-    const nums = arg.split(',').flatMap((part) => {
-      const p = part.trim();
-      if (/[A-Za-z]+\d+/.test(p)) return expandRangeValues(p, layout, currentTable, depth);
-      const n = parseFloat(p);
-      return isNaN(n) ? [] : [n];
-    });
-    if (nums.length === 0) return '0';
-    const up = fn.toUpperCase();
-    if (up === 'SUM') return String(nums.reduce((a, b) => a + b, 0));
-    if (up === 'AVG') return String(nums.reduce((a, b) => a + b, 0) / nums.length);
-    if (up === 'MIN') return String(Math.min(...nums));
-    if (up === 'MAX') return String(Math.max(...nums));
-    if (up === 'COUNT') return String(nums.length);
-    return '0';
-  });
+  // UID(prefix?, len?)
+  const uidMatch = expr.match(/^UID\(([^)]*)\)$/i);
+  if (uidMatch) {
+    const args = uidMatch[1].trim() ? splitFormulaArgs(uidMatch[1]) : [];
+    const prefix = args[0] ? evalArg(args[0]) : 'BB';
+    const len = args[1] ? Number(evalArg(args[1])) || 6 : 6;
+    return UidGeneratorFunction.generate(prefix, len);
+  }
 
-  // BiStat functions: ADD, SUB, MUL, DIV, ROUND
-  expr = expr.replace(/\b(ADD|SUB|MUL|DIV|ROUND)\(([^,)]+),\s*([^)]+)\)/gi, (_, fn: string, aStr: string, bStr: string) => {
-    const a = parseFloat(evaluateFormula(`=${aStr.trim()}`, layout, currentTable, depth + 1)) || 0;
-    const b = parseFloat(evaluateFormula(`=${bStr.trim()}`, layout, currentTable, depth + 1)) || 0;
-    const up = fn.toUpperCase();
-    if (up === 'ADD') return String(a + b);
-    if (up === 'SUB') return String(a - b);
-    if (up === 'MUL') return String(a * b);
-    if (up === 'DIV') return String(b === 0 ? 0 : a / b);
-    if (up === 'ROUND') return a.toFixed(Math.max(0, Math.min(6, Math.round(b))));
-    return '0';
-  });
+  // WORDS(n) / INWORDS(n)
+  const wordsMatch = expr.match(/^(?:WORDS|INWORDS)\((.+)\)$/i);
+  if (wordsMatch) {
+    const n = parseFloat(evalArg(wordsMatch[1]).replace(/[^0-9.-]/g, '')) || 0;
+    return numberToWords(n);
+  }
+
+  // IF(cond, then, else)
+  const ifMatch = expr.match(/^IF\((.+)\)$/i);
+  if (ifMatch) {
+    const args = splitFormulaArgs(ifMatch[1]);
+    if (args.length >= 2) {
+      const cond = evalArg(args[0]);
+      const thenVal = evalArg(args[1]);
+      const elseVal = args[2] !== undefined ? evalArg(args[2]) : '';
+      return IfFunction.eval(cond, thenVal, elseVal);
+    }
+  }
+
+  // SWITCH(val, k1, v1, ..., fallback?)
+  const swMatch = expr.match(/^SWITCH\((.+)\)$/i);
+  if (swMatch) {
+    const args = splitFormulaArgs(swMatch[1]).map(evalArg);
+    if (args.length >= 3) return SwitchFunction.eval(args[0], args.slice(1));
+  }
+
+  // Logic functions: AND, OR, NOT, XOR
+  const logicMatch = expr.match(/^(AND|OR|NOT|XOR)\((.+)\)$/i);
+  if (logicMatch) {
+    const fn = logicMatch[1].toUpperCase();
+    const args = splitFormulaArgs(logicMatch[2]).map(evalArg);
+    if (fn === 'AND') return String(AndFunction.eval(args));
+    if (fn === 'OR') return String(OrFunction.eval(args));
+    if (fn === 'NOT') return String(NotFunction.eval(args[0] || ''));
+    if (fn === 'XOR') return String(XORFunction.eval(args));
+  }
+
+  // String & collection functions
+  const strFnMatch = expr.match(/^(UNIQUE|TEXTBEFORE|TEXTAFTER|CONCAT|UPPER|LOWER|TRIM|LEN)\((.+)\)$/i);
+  if (strFnMatch) {
+    const fn = strFnMatch[1].toUpperCase();
+    const args = splitFormulaArgs(strFnMatch[2]).map(evalArg);
+    if (fn === 'UNIQUE') return UniqueFunction.eval(args).join(', ');
+    if (fn === 'TEXTBEFORE') return TextBeforeFunction.eval(args[0] || '', args[1] || '');
+    if (fn === 'TEXTAFTER') return TextAfterFunction.eval(args[0] || '', args[1] || '');
+    if (fn === 'CONCAT') return args.join('');
+    if (fn === 'UPPER') return (args[0] || '').toUpperCase();
+    if (fn === 'LOWER') return (args[0] || '').toLowerCase();
+    if (fn === 'TRIM') return (args[0] || '').trim();
+    if (fn === 'LEN') return String((args[0] || '').length);
+  }
+
+  // MAP(val, inMin, inMax, outMin, outMax)
+  const mapMatch = expr.match(/^MAP\((.+)\)$/i);
+  if (mapMatch) {
+    const args = splitFormulaArgs(mapMatch[1]).map((a) => parseFloat(evalArg(a)) || 0);
+    if (args.length >= 5) return formatExactNumber(MapFunction.eval(args[0], args[1], args[2], args[3], args[4]));
+  }
+
+  // UniStat aggregate functions (exact decimal math)
+  expr = expr.replace(
+    /\b(SUM|AVG|AVERAGE|MEAN|MIN|MAX|COUNT|MEDIAN|MODE|STDEV|VAR|PRODUCT|RANGE)\(([^)]+)\)/gi,
+    (_, fn: string, arg: string) => {
+      const nums = arg.split(',').flatMap((part) => {
+        const p = part.trim();
+        if (/[A-Za-z]+\d+/.test(p)) return expandRangeValues(p, layout, currentTable, depth);
+        const n = parseFloat(p);
+        return isNaN(n) ? [] : [n];
+      });
+      const up = fn.toUpperCase() as keyof typeof UniStatFunction;
+      const impl = UniStatFunction[up];
+      return impl ? formatExactNumber(impl(nums)) : '0';
+    },
+  );
+
+  // BiStat functions (exact decimal math)
+  expr = expr.replace(
+    /\b(ADD|SUB|MUL|DIV|MOD|POW|ROUND|PCT|DISCOUNT|TAX)\(([^,)]+),\s*([^)]+)\)/gi,
+    (_, fn: string, aStr: string, bStr: string) => {
+      const a = parseFloat(evaluateFormula(`=${aStr.trim()}`, layout, currentTable, depth + 1)) || 0;
+      const b = parseFloat(evaluateFormula(`=${bStr.trim()}`, layout, currentTable, depth + 1)) || 0;
+      const up = fn.toUpperCase() as keyof typeof BiStatFunction;
+      const impl = BiStatFunction[up];
+      return impl ? formatExactNumber(impl(a, b)) : '0';
+    },
+  );
 
   // @fieldName references
   const allTexts = layout.spreadSheetList.flatMap(collectTextNodes);
@@ -346,7 +437,7 @@ export function evaluateFormula(
     try {
       const res = Function(`"use strict"; return (${expr});`)();
       if (typeof res === 'number' && isFinite(res)) {
-        return Number.isInteger(res) ? String(res) : res.toFixed(2);
+        return formatExactNumber(res);
       }
     } catch {
       return '#ERR';
