@@ -61,7 +61,14 @@ import {
 import { ItemInspector, PageInspector, RequiredLabelsBar } from './billblaze/Inspectors';
 import { CanvasView, type ContextAction } from './billblaze/CanvasView';
 import { InstantPagePreview } from './billblaze/InstantPagePreview';
-import { AppinioSwiperDeck, DEFAULT_PALETTE, ElevatedLayerButton } from './billblaze/ui';
+import {
+  AppinioSwiperDeck,
+  CheckableTreeView,
+  CustomToast,
+  DEFAULT_PALETTE,
+  ElevatedLayerButton,
+  type TreeNodeData,
+} from './billblaze/ui';
 
 const STORAGE_KEY = 'jpxo_billblaze_layout_v1';
 
@@ -86,6 +93,7 @@ export const PdfStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [clipboard, setClipboard] = useState<SheetItemClipBoard | null>(null);
   const [inspectorMode, setInspectorMode] = useState<'page' | 'item'>('page');
+  const [pageSubTab, setPageSubTab] = useState<number>(0);
   const [itemSubTab, setItemSubTab] = useState<number>(0);
   const [previewMode, setPreviewMode] = useState(false);
   const [previewPdfBytes, setPreviewPdfBytes] = useState<Uint8Array | null>(null);
@@ -698,9 +706,14 @@ export const PdfStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
           />
 
           {toastMsg && (
-            <span style={{ background: '#293132', color: '#ffffff', fontSize: 10.5, fontWeight: 600, padding: '2px 8px', borderRadius: 999 }}>
-              {toastMsg}
-            </span>
+            <CustomToast
+              message={toastMsg}
+              variant={
+                toastMsg.toLowerCase().includes('invalid') || toastMsg.toLowerCase().includes('unbound')
+                  ? 'error'
+                  : 'success'
+              }
+            />
           )}
         </div>
 
@@ -1189,21 +1202,94 @@ export const PdfStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
             }
           />
         ) : (
-          <div className="bb-right-card">
-            <PageInspector
-              docProps={currentDocProps}
-              pageIdx={pageIdx}
-              totalPages={layout.docPropsList.length}
-              onChangePage={(idx) => {
-                setPageIdx(idx);
-                setSelectedIds(new Set());
-              }}
-              onAddPage={handleAddPage}
-              onDuplicatePage={handleDuplicatePage}
-              onDeletePage={handleDeletePage}
-              onUpdateProps={handleUpdateDocProps}
-            />
-          </div>
+          <AppinioSwiperDeck
+            key={`page-deck-${pageIdx}`}
+            activeIndex={pageSubTab % 2}
+            onIndexChange={(nextIdx) => setPageSubTab(nextIdx)}
+            backgroundCardCount={1}
+            backgroundCardOffset={[4, 4]}
+            maxAngle={32}
+            threshold={90}
+            durationMs={220}
+            loop
+            allowUnSwipe
+            cards={[
+              {
+                key: 'page-props',
+                label: 'Page Properties',
+                accent: DEFAULT_PALETTE.tertiary,
+                content: (
+                  <PageInspector
+                    docProps={currentDocProps}
+                    pageIdx={pageIdx}
+                    totalPages={layout.docPropsList.length}
+                    onChangePage={(idx) => {
+                      setPageIdx(idx);
+                      setSelectedIds(new Set());
+                    }}
+                    onAddPage={handleAddPage}
+                    onDuplicatePage={handleDuplicatePage}
+                    onDeletePage={handleDeletePage}
+                    onUpdateProps={handleUpdateDocProps}
+                  />
+                ),
+              },
+              {
+                key: 'page-layers',
+                label: 'Layers & Outline',
+                accent: DEFAULT_PALETTE.extras[1],
+                content: (() => {
+                  const visibleIds = new Set<string>();
+                  const buildTree = (node: SheetNode): TreeNodeData => {
+                    const hidden = (node.kind === 'text' || node.kind === 'sized') && Boolean(node.hide);
+                    if (!hidden) visibleIds.add(node.id);
+                    return {
+                      id: node.id,
+                      label: node.name || node.kind,
+                      kind: node.kind,
+                      meta: node.kind === 'list' ? `${node.children.length}` : node.kind === 'table' ? `${node.cellData.length}×${node.cellData[0]?.length || 0}` : undefined,
+                      children: node.kind === 'list' ? node.children.map(buildTree) : undefined,
+                    };
+                  };
+                  const treeNodes = currentRoot ? [buildTree(currentRoot)] : [];
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: DEFAULT_PALETTE.extras[0] }}>
+                        Page {pageIdx + 1} Tree (Check = Visible)
+                      </div>
+                      <CheckableTreeView
+                        nodes={treeNodes}
+                        checkedIds={visibleIds}
+                        selectedId={primarySelectedId}
+                        onSelect={(id) => {
+                          setSelectedIds(new Set([id]));
+                          setInspectorMode('item');
+                        }}
+                        onToggleCheck={(_id, nextChecked, descIds) => {
+                          if (!currentRoot) return;
+                          const descSet = new Set(descIds);
+                          const updateHide = (node: SheetNode): SheetNode => {
+                            let next = node;
+                            if (descSet.has(node.id) && (node.kind === 'text' || node.kind === 'sized')) {
+                              next = { ...node, hide: !nextChecked } as SheetNode;
+                            }
+                            if (next.kind === 'list') {
+                              return { ...next, children: next.children.map(updateHide) };
+                            }
+                            return next;
+                          };
+                          commitLayout({
+                            ...layout,
+                            spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? (updateHide(r) as typeof r) : r)),
+                          });
+                        }}
+                      />
+                    </div>
+                  );
+                })(),
+              },
+            ]}
+          />
         )}
 
         <RequiredLabelsBar

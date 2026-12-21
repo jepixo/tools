@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, CopyPlus, Plus, Trash2 } from 'lucide-react'
 import { PAGE_FORMATS, type DocumentProperties } from './models';
 import { BillBlazeColorPicker } from './BillBlazeColorPicker';
 import { BbLabeledNumberRow, BbNumberInput, startBbScrub } from './BillBlazeInputs';
-import { BalloonSlider, DEFAULT_PALETTE, ElevatedLayerButton, PieMenu } from './ui';
+import { AnimatedToggleSwitch, BalloonSlider, CustomBorder, DEFAULT_PALETTE, ElevatedLayerButton, PieMenu } from './ui';
 
 const formatShortCode = (label: string): string => {
   if (label === 'Letter') return 'Lt';
@@ -54,7 +54,9 @@ export const PageInspector: React.FC<{
               boxSizing: 'border-box',
             }}
           >
-            <div style={{ width: '100%', height: '100%', border: '1px dashed #9aa0a2' }} />
+            <CustomBorder variant="dashed" color="#9aa0a2" strokeWidth={1.2} radius={2} style={{ width: '100%', height: '100%' }}>
+              <span />
+            </CustomBorder>
           </div>
         </div>
 
@@ -202,13 +204,15 @@ export const PageInspector: React.FC<{
               width={56}
               onChange={(v) => onUpdateProps({ marginAll: v })}
             />
-            <button
-              type="button"
-              className={`btn-ghost btn-sm ${docProps.useIndividualMargins ? 'btn-ye' : ''}`}
-              onClick={() => onUpdateProps({ useIndividualMargins: !docProps.useIndividualMargins })}
-            >
-              L/R/T/B
-            </button>
+            <AnimatedToggleSwitch
+              checked={docProps.useIndividualMargins}
+              onChange={(next) => onUpdateProps({ useIndividualMargins: next })}
+              leftLabel="4"
+              rightLabel="1"
+              width={44}
+              height={22}
+              title="Toggle individual L/R/T/B margins"
+            />
           </div>
         </div>
 
