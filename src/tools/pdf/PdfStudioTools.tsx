@@ -1,1136 +1,1217 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import {
-  ArrowLeft,
-  ArrowRight,
-  ChevronDown,
-  ChevronUp,
-  Copy,
+  Calendar,
+  Clock,
+  Columns,
   Download,
-  Eraser,
+  Eye,
   FilePlus2,
-  Highlighter,
-  Minus,
-  MousePointer,
-  PenTool,
-  Plus,
+  FolderOpen,
+  Hash,
+  LayoutGrid,
+  MoreHorizontal,
+  MoreVertical,
+  Phone,
+  Printer,
   Redo2,
-  RotateCcw,
-  RotateCw,
-  Search,
-  ShieldAlert,
+  Save,
+  ScrollText,
+  Sparkles,
   Square,
-  Stamp,
-  Trash2,
+  Table2,
+  ToggleLeft,
   Type,
   Undo2,
-  Upload,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { DropZone } from '../../components/DropZone';
 import { baseName, formatBytes, pdfToBlob, triggerDownload } from '../../utils/format';
-import { openPdfJsDocument, renderPdfPageToCanvas } from '../../utils/pdfCore';
 import type { ToolContextProps } from '../../types/tool';
+import {
+  createDefaultLayout,
+  createListNode,
+  createSizedNode,
+  createTableNode,
+  createTextNode,
+  defaultDocProps,
+  getLabelList,
+  importBbcJson,
+  plainTextToDelta,
+  type DocumentProperties,
+  type ItemDecoration,
+  type LayoutModel,
+  type SheetItemClipBoard,
+  type SheetNode,
+  type SheetTextNode,
+  type SheetTextType,
+  type SheetType,
+} from './billblaze/models';
+import {
+  cloneNodeDeep,
+  compileLayoutToPdf,
+  deleteNodeInTree,
+  duplicateNodeInTree,
+  findNodeAcrossPages,
+  findNodeById,
+  moveNodeInTree,
+  unwrapListInTree,
+  updateNodeInTree,
+  wrapNodeInList,
+} from './billblaze/engine';
+import { ItemInspector, PageInspector, RequiredLabelsBar } from './billblaze/Inspectors';
+import { CanvasView, type ContextAction } from './billblaze/CanvasView';
+import { InstantPagePreview } from './billblaze/InstantPagePreview';
+import { AppinioSwiperDeck, DEFAULT_PALETTE, ElevatedLayerButton } from './billblaze/ui';
 
-type StudioMode =
-  | 'pan'
-  | 'draw'
-  | 'highlight'
-  | 'text'
-  | 'rect'
-  | 'circle'
-  | 'arrow'
-  | 'stamp'
-  | 'sign'
-  | 'whiteout'
-  | 'redact';
+const STORAGE_KEY = 'jpxo_billblaze_layout_v1';
 
-interface PagePlan {
-  id: string;
-  srcPageIndex: number; // 0-based index in original PDF, or -1 for blank page
-  rotate: number; // 0, 90, 180, 270
-  thumbUrl?: string;
+function loadInitialLayout(): LayoutModel {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as LayoutModel;
+      if (parsed.docPropsList && parsed.spreadSheetList && parsed.sheetDecorationMap) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return createDefaultLayout();
 }
 
-interface DrawStroke {
-  id: string;
-  pageId: string;
-  mode: StudioMode;
-  color: string;
-  size: number;
-  points?: { x: number; y: number }[];
-  rect?: { x: number; y: number; w: number; h: number };
-  text?: string;
-  sigDataUrl?: string;
-}
+export const PdfStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
+  const [layout, setLayout] = useState<LayoutModel>(loadInitialLayout);
+  const [pageIdx, setPageIdx] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [clipboard, setClipboard] = useState<SheetItemClipBoard | null>(null);
+  const [inspectorMode, setInspectorMode] = useState<'page' | 'item'>('page');
+  const [itemSubTab, setItemSubTab] = useState<number>(0);
+  const [previewMode, setPreviewMode] = useState(false);
+  const [previewPdfBytes, setPreviewPdfBytes] = useState<Uint8Array | null>(null);
+  const [leftPreviewZoom, setLeftPreviewZoom] = useState(1);
+  const [leftPreviewPan, setLeftPreviewPan] = useState({ x: 0, y: 0 });
+  const [isPanningPreview, setIsPanningPreview] = useState(false);
+  const [previewWellWidth, setPreviewWellWidth] = useState(170);
+  const previewWellRef = useRef<HTMLDivElement | null>(null);
+  const previewPanRef = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
 
-const SWATCHES = [
-  '#293132',
-  '#4caf50',
-  '#e94f37',
-  '#2196f3',
-  '#f9dc5c',
-  '#f6ae2d',
-  '#9d75cb',
-  '#083d77',
-  '#d62828',
-  '#ffffff',
-];
+  useEffect(() => {
+    const el = previewWellRef.current;
+    if (!el) return;
+    const update = () => {
+      if (el.clientWidth > 0) setPreviewWellWidth(Math.max(100, el.clientWidth - 12));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const [wH1, setWH1] = useState(0.14);
+  const [wH2, setWH2] = useState(0.285);
+  const [draggingDiv, setDraggingDiv] = useState<1 | 2 | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [toastMsg, setToastMsg] = useState<string>('');
 
-const PRESET_STAMPS = ['APPROVED', 'CONFIDENTIAL', 'DRAFT', 'PAID', 'REVIEWED'];
-
-function hexToRgbNorm(hex: string) {
-  const clean = hex.replace('#', '');
-  const n = parseInt(clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean, 16);
-  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
-}
-
-export const PdfStudioTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => /\.pdf$/i.test(f.name)) || null);
-  const [pdfJsDoc, setPdfJsDoc] = useState<any>(null);
-  const [pages, setPages] = useState<PagePlan[]>([]);
-  const [pageIdx, setPageIdx] = useState(0); // index into pages[]
-  const [scale, setScale] = useState(1.2);
-
-  // Tool & Properties
-  const [mode, setMode] = useState<StudioMode>((preset?.mode as StudioMode) || 'draw');
-  const [color, setColor] = useState('#293132');
-  const [strokeSize, setStrokeSize] = useState(3);
-  const [textInput, setTextInput] = useState('Approved');
-  const [stampText, setStampText] = useState('APPROVED');
-
-  // Annotations & Undo/Redo
-  const [strokes, setStrokes] = useState<DrawStroke[]>([]);
-  const [redoStack, setRedoStack] = useState<DrawStroke[]>([]);
-  const [sigUrl, setSigUrl] = useState('');
-  const [showSigPad, setShowSigPad] = useState(preset?.mode === 'sign');
-
-  // Left Sidebar Tabs
-  const [leftTab, setLeftTab] = useState<'pages' | 'forms'>('pages');
-
-  // Search & Read Aloud
-  const [searchQ, setSearchQ] = useState('');
-  const [searchHits, setSearchHits] = useState<number[]>([]);
-  const [speaking, setSpeaking] = useState(false);
-
-  // AcroForm Fields
-  const [formFields, setFormFields] = useState<{ name: string; type: string; value: string | boolean }[]>([]);
-  const [flattenForms, setFlattenForms] = useState(false);
-
-  // Export state
+  const [history, setHistory] = useState<LayoutModel[]>([]);
+  const [histIdx, setHistIdx] = useState(-1);
   const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
-  const [status, setStatus] = useState('');
+  const bbcInputRef = useRef<HTMLInputElement>(null);
 
-  const baseCanvasRef = useRef<HTMLCanvasElement>(null);
-  const overlayRef = useRef<HTMLCanvasElement>(null);
-  const sigCanvasRef = useRef<HTMLCanvasElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const primarySelectedId = selectedIds.size > 0 ? Array.from(selectedIds)[selectedIds.size - 1] : null;
 
-  const drawingRef = useRef<{
-    active: boolean;
-    startX: number;
-    startY: number;
-    pts: { x: number; y: number }[];
-  }>({ active: false, startX: 0, startY: 0, pts: [] });
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 3200);
+  };
 
-  const currentPlan = pages[pageIdx];
-
-  const loadPdfFile = async (f: File) => {
-    setFile(f);
-    setOut(null);
-    setStatus('Loading PDF…');
+  const commitLayout = (next: LayoutModel, pushHist = true) => {
+    const updated = { ...next, modifiedAt: Date.now() };
+    setLayout(updated);
     try {
-      const doc = await openPdfJsDocument(f);
-      setPdfJsDoc(doc);
-      const initialPages: PagePlan[] = [];
-      for (let i = 0; i < doc.numPages; i++) {
-        let thumbUrl: string | undefined;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore quota
+    }
+    if (pushHist) {
+      setHistory((prev) => {
+        const sliced = prev.slice(0, histIdx + 1);
+        const nxt = [...sliced, updated].slice(-25);
+        setHistIdx(nxt.length - 1);
+        return nxt;
+      });
+    }
+  };
+
+  // Load .bbc / .json if attached
+  useEffect(() => {
+    const bbc = attachedFiles.find((f) => /\.(bbc|json)$/i.test(f.name));
+    if (bbc) {
+      bbc.text().then((txt) => {
         try {
-          const tc = await renderPdfPageToCanvas(doc, i + 1, 0.22);
-          thumbUrl = tc.toDataURL('image/jpeg', 0.75);
+          const parsed = importBbcJson(txt);
+          if (parsed.docPropsList && parsed.spreadSheetList) {
+            commitLayout(parsed);
+            setPageIdx(0);
+            setSelectedIds(new Set());
+          }
         } catch {
-          // ignore thumb failure
+          // ignore
         }
-        initialPages.push({
-          id: `p-${i}-${Math.random().toString(36).slice(2, 6)}`,
-          srcPageIndex: i,
-          rotate: 0,
-          thumbUrl,
-        });
-      }
-      setPages(initialPages);
-      setPageIdx(0);
-      setStrokes([]);
-      setRedoStack([]);
-      setSearchHits([]);
-
-      // Inspect AcroForm fields
-      try {
-        const libDoc = await PDFDocument.load(await f.arrayBuffer());
-        const form = libDoc.getForm();
-        const fields = form.getFields().map((fld) => {
-          const name = fld.getName();
-          const ctor = fld.constructor.name;
-          if (ctor.includes('CheckBox')) {
-            return { name, type: 'checkbox', value: (fld as any).isChecked() };
-          }
-          if (ctor.includes('TextField')) {
-            return { name, type: 'text', value: (fld as any).getText() || '' };
-          }
-          if (ctor.includes('Dropdown')) {
-            return { name, type: 'dropdown', value: ((fld as any).getSelected() || [])[0] || '' };
-          }
-          return { name, type: 'other', value: '' };
-        });
-        setFormFields(fields);
-      } catch {
-        setFormFields([]);
-      }
-      setStatus('');
-    } catch (e) {
-      setStatus(`Failed to load PDF: ${(e as Error).message}`);
+      });
     }
-  };
+  }, [attachedFiles]);
 
-  const createBlankPdf = async () => {
-    const doc = await PDFDocument.create();
-    doc.addPage([595.28, 841.89]); // A4
-    const bytes = await doc.save();
-    const f = new File([new Uint8Array(bytes)], 'blank-document.pdf', { type: 'application/pdf' });
-    await loadPdfFile(f);
-  };
-
+  // Recompile live PDF only when Full Preview mode is active (left preview is 0-lag WYSIWYG)
   useEffect(() => {
-    if (file && !pdfJsDoc) {
-      loadPdfFile(file);
-    }
-  }, [file]);
-
-  const redrawOverlay = useCallback(
-    (previewRect?: { x: number; y: number; w: number; h: number }) => {
-      const ov = overlayRef.current;
-      if (!ov || !currentPlan) return;
-      const ctx = ov.getContext('2d')!;
-      ctx.clearRect(0, 0, ov.width, ov.height);
-
-      const pageStrokes = strokes.filter((s) => s.pageId === currentPlan.id);
-      for (const s of pageStrokes) {
-        ctx.save();
-        if (s.mode === 'highlight') {
-          ctx.globalAlpha = 0.35;
-          ctx.strokeStyle = s.color;
-          ctx.lineWidth = s.size * 5;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-        } else if (s.mode === 'draw') {
-          ctx.strokeStyle = s.color;
-          ctx.lineWidth = s.size;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-        }
-
-        if (s.points && s.points.length > 1) {
-          ctx.beginPath();
-          ctx.moveTo(s.points[0].x * ov.width, s.points[0].y * ov.height);
-          for (let i = 1; i < s.points.length; i++) {
-            ctx.lineTo(s.points[i].x * ov.width, s.points[i].y * ov.height);
-          }
-          ctx.stroke();
-        } else if (s.rect) {
-          const rx = s.rect.x * ov.width;
-          const ry = s.rect.y * ov.height;
-          const rw = s.rect.w * ov.width;
-          const rh = s.rect.h * ov.height;
-          if (s.mode === 'whiteout') {
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(rx, ry, rw, rh);
-          } else if (s.mode === 'redact') {
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(rx, ry, rw, rh);
-          } else if (s.mode === 'rect') {
-            ctx.strokeStyle = s.color;
-            ctx.lineWidth = s.size;
-            ctx.strokeRect(rx, ry, rw, rh);
-          } else if (s.mode === 'circle') {
-            ctx.strokeStyle = s.color;
-            ctx.lineWidth = s.size;
-            ctx.beginPath();
-            ctx.ellipse(rx + rw / 2, ry + rh / 2, Math.abs(rw) / 2, Math.abs(rh) / 2, 0, 0, Math.PI * 2);
-            ctx.stroke();
-          } else if (s.mode === 'arrow') {
-            ctx.strokeStyle = s.color;
-            ctx.fillStyle = s.color;
-            ctx.lineWidth = s.size;
-            const ex = rx + rw;
-            const ey = ry + rh;
-            const angle = Math.atan2(rh, rw);
-            const hl = Math.max(10, s.size * 3.2);
-            ctx.beginPath();
-            ctx.moveTo(rx, ry);
-            ctx.lineTo(ex, ey);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(ex, ey);
-            ctx.lineTo(ex - hl * Math.cos(angle - Math.PI / 6), ey - hl * Math.sin(angle - Math.PI / 6));
-            ctx.lineTo(ex - hl * Math.cos(angle + Math.PI / 6), ey - hl * Math.sin(angle + Math.PI / 6));
-            ctx.closePath();
-            ctx.fill();
-          } else if (s.mode === 'sign' && s.sigDataUrl) {
-            const img = new Image();
-            img.onload = () => ctx.drawImage(img, rx, ry, rw, rh);
-            img.src = s.sigDataUrl;
-          }
-        } else if (s.mode === 'text' && s.text && s.points?.[0]) {
-          ctx.fillStyle = s.color;
-          ctx.font = `700 ${Math.max(14, s.size * 5)}px Lexend, sans-serif`;
-          ctx.fillText(s.text, s.points[0].x * ov.width, s.points[0].y * ov.height);
-        } else if (s.mode === 'stamp' && s.text && s.points?.[0]) {
-          const px = s.points[0].x * ov.width;
-          const py = s.points[0].y * ov.height;
-          ctx.font = `800 ${Math.max(16, s.size * 5)}px Lexend, sans-serif`;
-          const tw = ctx.measureText(s.text).width;
-          ctx.strokeStyle = s.color;
-          ctx.fillStyle = s.color;
-          ctx.lineWidth = 2.5;
-          ctx.strokeRect(px - 8, py - 24, tw + 16, 32);
-          ctx.fillText(s.text, px, py);
-        }
-        ctx.restore();
-      }
-
-      if (previewRect) {
-        ctx.save();
-        ctx.strokeStyle = mode === 'redact' ? '#e94f37' : mode === 'whiteout' ? '#293132' : color;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([5, 4]);
-        ctx.strokeRect(
-          previewRect.x * ov.width,
-          previewRect.y * ov.height,
-          previewRect.w * ov.width,
-          previewRect.h * ov.height,
-        );
-        ctx.restore();
-      }
-    },
-    [strokes, currentPlan, mode, color],
-  );
-
-  // Render active page
-  useEffect(() => {
-    if (!pdfJsDoc || !currentPlan || !baseCanvasRef.current || !overlayRef.current) return;
+    if (!previewMode) return;
     let cancelled = false;
-    (async () => {
-      if (currentPlan.srcPageIndex === -1) {
-        const w = Math.round(595 * scale);
-        const h = Math.round(842 * scale);
-        baseCanvasRef.current!.width = w;
-        baseCanvasRef.current!.height = h;
-        const ctx = baseCanvasRef.current!.getContext('2d')!;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, w, h);
-        overlayRef.current!.width = w;
-        overlayRef.current!.height = h;
-        redrawOverlay();
-        return;
-      }
-
-      const rendered = await renderPdfPageToCanvas(pdfJsDoc, currentPlan.srcPageIndex + 1, scale);
-      if (cancelled || !baseCanvasRef.current || !overlayRef.current) return;
-
-      const rot = ((currentPlan.rotate % 360) + 360) % 360;
-      const swap = rot === 90 || rot === 270;
-      const w = swap ? rendered.height : rendered.width;
-      const h = swap ? rendered.width : rendered.height;
-
-      baseCanvasRef.current.width = w;
-      baseCanvasRef.current.height = h;
-      const ctx = baseCanvasRef.current.getContext('2d')!;
-      ctx.save();
-      ctx.translate(w / 2, h / 2);
-      ctx.rotate((rot * Math.PI) / 180);
-      ctx.drawImage(rendered, -rendered.width / 2, -rendered.height / 2);
-      ctx.restore();
-
-      overlayRef.current.width = w;
-      overlayRef.current.height = h;
-      redrawOverlay();
-    })();
+    compileLayoutToPdf(layout).then((bytes) => {
+      if (!cancelled) setPreviewPdfBytes(bytes);
+    });
     return () => {
       cancelled = true;
     };
-  }, [pdfJsDoc, currentPlan, scale, redrawOverlay]);
+  }, [previewMode, layout]);
 
-  const getNormPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return {
-      x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
-      y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)),
+  // Drag resize handlers for wH1DividerPosition and wH2DividerPosition
+  useEffect(() => {
+    if (!draggingDiv) return;
+    const onMove = (e: MouseEvent) => {
+      const rect = shellRef.current?.getBoundingClientRect();
+      if (!rect || rect.width <= 0) return;
+      const relX = (e.clientX - rect.left) / rect.width;
+      if (draggingDiv === 1) {
+        setWH1(Math.max(0.08, Math.min(0.28, relX - 48 / rect.width)));
+      } else {
+        setWH2(Math.max(0.22, Math.min(0.45, 1 - relX)));
+      }
     };
-  };
+    const onUp = () => setDraggingDiv(null);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [draggingDiv]);
 
-  const addStroke = (s: DrawStroke) => {
-    setStrokes((prev) => [...prev, s]);
-    setRedoStack([]);
-  };
-
-  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!currentPlan || mode === 'pan') return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const pt = getNormPos(e);
-    if (mode === 'text') {
-      if (!textInput.trim()) return;
-      addStroke({
-        id: Math.random().toString(36).slice(2, 9),
-        pageId: currentPlan.id,
-        mode: 'text',
-        color,
-        size: strokeSize,
-        points: [pt],
-        text: textInput,
-      });
-      return;
-    }
-    if (mode === 'stamp') {
-      addStroke({
-        id: Math.random().toString(36).slice(2, 9),
-        pageId: currentPlan.id,
-        mode: 'stamp',
-        color,
-        size: strokeSize,
-        points: [pt],
-        text: stampText,
-      });
-      return;
-    }
-    if (mode === 'sign') {
-      if (!sigUrl) {
-        setShowSigPad(true);
-        return;
+  // Global BillBlaze keyboard shortcuts (Ctrl+S, Ctrl+Alt+S, Ctrl+Z, Ctrl+Shift+Z, Ctrl+N)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const k = e.key.toLowerCase();
+      if (k === 's' && e.altKey) {
+        e.preventDefault();
+        handleExportPdf();
+      } else if (k === 's') {
+        e.preventDefault();
+        handleSaveBbc();
+      } else if (k === 'n') {
+        e.preventDefault();
+        const fresh = createDefaultLayout();
+        commitLayout(fresh);
+        setPageIdx(0);
+        setSelectedIds(new Set());
+        showToast('New BillBlaze layout created');
+      } else if (k === 'z' && e.shiftKey) {
+        e.preventDefault();
+        if (histIdx < history.length - 1) {
+          setLayout(history[histIdx + 1]);
+          setHistIdx(histIdx + 1);
+        }
+      } else if (k === 'z') {
+        e.preventDefault();
+        if (histIdx > 0) {
+          setLayout(history[histIdx - 1]);
+          setHistIdx(histIdx - 1);
+        }
       }
-      addStroke({
-        id: Math.random().toString(36).slice(2, 9),
-        pageId: currentPlan.id,
-        mode: 'sign',
-        color,
-        size: strokeSize,
-        rect: { x: pt.x - 0.1, y: pt.y - 0.04, w: 0.22, h: 0.09 },
-        sigDataUrl: sigUrl,
-      });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const currentRoot = layout.spreadSheetList[pageIdx];
+  const currentDocProps = layout.docPropsList[pageIdx] || defaultDocProps(pageIdx + 1);
+  const selectedNode = primarySelectedId && currentRoot ? findNodeById(currentRoot, primarySelectedId) : null;
+
+  const handleSelectNode = (id: string | null, multi = false) => {
+    if (!id) {
+      setSelectedIds(new Set());
       return;
     }
-    drawingRef.current = { active: true, startX: pt.x, startY: pt.y, pts: [pt] };
-  };
-
-  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current.active || !overlayRef.current) return;
-    const pt = getNormPos(e);
-    if (mode === 'draw' || mode === 'highlight') {
-      drawingRef.current.pts.push(pt);
-      const ov = overlayRef.current;
-      const ctx = ov.getContext('2d')!;
-      const pts = drawingRef.current.pts;
-      if (pts.length >= 2) {
-        ctx.save();
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = mode === 'highlight' ? 0.35 : 1;
-        ctx.lineWidth = mode === 'highlight' ? strokeSize * 5 : strokeSize;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(pts[pts.length - 2].x * ov.width, pts[pts.length - 2].y * ov.height);
-        ctx.lineTo(pt.x * ov.width, pt.y * ov.height);
-        ctx.stroke();
-        ctx.restore();
-      }
-    } else {
-      const sx = drawingRef.current.startX;
-      const sy = drawingRef.current.startY;
-      redrawOverlay({
-        x: mode === 'arrow' ? sx : Math.min(sx, pt.x),
-        y: mode === 'arrow' ? sy : Math.min(sy, pt.y),
-        w: mode === 'arrow' ? pt.x - sx : Math.abs(pt.x - sx),
-        h: mode === 'arrow' ? pt.y - sy : Math.abs(pt.y - sy),
-      });
-    }
-  };
-
-  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current.active || !currentPlan) return;
-    drawingRef.current.active = false;
-    const pt = getNormPos(e);
-    if (mode === 'draw' || mode === 'highlight') {
-      addStroke({
-        id: Math.random().toString(36).slice(2, 9),
-        pageId: currentPlan.id,
-        mode,
-        color,
-        size: strokeSize,
-        points: drawingRef.current.pts,
+    if (multi) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
       });
     } else {
-      const sx = drawingRef.current.startX;
-      const sy = drawingRef.current.startY;
-      const rect =
-        mode === 'arrow'
-          ? { x: sx, y: sy, w: pt.x - sx, h: pt.y - sy }
-          : { x: Math.min(sx, pt.x), y: Math.min(sy, pt.y), w: Math.abs(pt.x - sx), h: Math.abs(pt.y - sy) };
-      if (Math.abs(rect.w) > 0.005 || Math.abs(rect.h) > 0.005) {
-        addStroke({
-          id: Math.random().toString(36).slice(2, 9),
-          pageId: currentPlan.id,
-          mode,
-          color,
-          size: strokeSize,
-          rect,
-        });
-      }
+      setSelectedIds(new Set([id]));
+    }
+    setInspectorMode('item');
+  };
+
+  const insertNodeIntoPage = (newNode: SheetNode) => {
+    if (!currentRoot) return;
+    const targetParent =
+      selectedNode && selectedNode.kind === 'list' ? selectedNode.id : currentRoot.id;
+    const nextRoot = updateNodeInTree(currentRoot, targetParent, (n) => {
+      if (n.kind !== 'list') return n;
+      return { ...n, children: [...n.children, { ...newNode, parentId: n.id }] };
+    });
+    const nextList = layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r));
+    commitLayout({ ...layout, spreadSheetList: nextList });
+    setSelectedIds(new Set([newNode.id]));
+    setInspectorMode('item');
+  };
+
+  const addTextOfType = (textType: SheetTextType) => {
+    const node = createTextNode(currentRoot?.id || 'root', {
+      name: `${textType}Field`,
+      textType,
+      value: textType === 'date' ? new Date().toLocaleDateString('en-GB') : textType === 'bool' ? 'true' : '',
+    });
+    insertNodeIntoPage(node);
+  };
+
+  const addListOfDir = (dir: 'vertical' | 'horizontal') => {
+    const node = createListNode(currentRoot?.id || 'root', dir, [
+      createTextNode('tmp', { name: 'item1', value: 'Item 1' }),
+      createTextNode('tmp', { name: 'item2', value: 'Item 2' }),
+    ]);
+    insertNodeIntoPage(node);
+  };
+
+  const addTable = () => insertNodeIntoPage(createTableNode(currentRoot?.id || 'root', 3, 5));
+  const addSpacer = () => insertNodeIntoPage(createSizedNode(currentRoot?.id || 'root', 16, 16));
+
+  const handleContextAction = (targetId: string, action: ContextAction) => {
+    if (!currentRoot) return;
+    const target = findNodeById(currentRoot, targetId);
+    if (!target) return;
+
+    const updatePageRoot = (nextRoot: typeof currentRoot) => {
+      commitLayout({
+        ...layout,
+        spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+      });
+    };
+
+    switch (action) {
+      case 'copy':
+        setClipboard({ mode: 'copy', item: cloneNodeDeep(target, target.parentId) });
+        showToast(`Copied "${target.name}"`);
+        break;
+      case 'cut':
+        setClipboard({ mode: 'cut', item: cloneNodeDeep(target, target.parentId) });
+        updatePageRoot(deleteNodeInTree(currentRoot, targetId));
+        setSelectedIds(new Set());
+        showToast(`Cut "${target.name}"`);
+        break;
+      case 'paste':
+        if (!clipboard) return;
+        const pasted = cloneNodeDeep(clipboard.item, target.kind === 'list' ? target.id : currentRoot.id);
+        insertNodeIntoPage(pasted);
+        break;
+      case 'duplicate':
+        updatePageRoot(duplicateNodeInTree(currentRoot, targetId));
+        break;
+      case 'wrapRow':
+        updatePageRoot(wrapNodeInList(currentRoot, targetId, 'horizontal'));
+        break;
+      case 'wrapCol':
+        updatePageRoot(wrapNodeInList(currentRoot, targetId, 'vertical'));
+        break;
+      case 'unwrap':
+        if (target.kind === 'list' && targetId !== currentRoot.id) {
+          updatePageRoot(unwrapListInTree(currentRoot, targetId));
+          setSelectedIds(new Set());
+          setInspectorMode('page');
+        }
+        break;
+      case 'moveUp':
+        updatePageRoot(moveNodeInTree(currentRoot, targetId, -1));
+        break;
+      case 'moveDown':
+        updatePageRoot(moveNodeInTree(currentRoot, targetId, 1));
+        break;
+      case 'toggleLock':
+        if (target.kind === 'text') {
+          updatePageRoot(updateNodeInTree(currentRoot, targetId, (n) => ({ ...(n as SheetTextNode), locked: !(n as SheetTextNode).locked })));
+        }
+        break;
+      case 'toggleHide':
+        if (target.kind === 'text' || target.kind === 'sized') {
+          updatePageRoot(updateNodeInTree(currentRoot, targetId, (n) => ({ ...n, hide: !(n as SheetTextNode).hide })));
+        }
+        break;
+      case 'delete':
+        if (targetId === currentRoot.id) return;
+        updatePageRoot(deleteNodeInTree(currentRoot, targetId));
+        setSelectedIds(new Set());
+        setInspectorMode('page');
+        break;
     }
   };
 
-  const runSearch = async () => {
-    if (!pdfJsDoc || !searchQ.trim()) {
-      setSearchHits([]);
-      return;
+  const handleUpdateDocProps = (patch: Partial<DocumentProperties>) => {
+    const nextProps = layout.docPropsList.map((dp, i) => (i === pageIdx ? { ...dp, ...patch } : dp));
+    commitLayout({ ...layout, docPropsList: nextProps });
+  };
+
+  const handleAddPage = () => {
+    const newIdx = layout.docPropsList.length + 1;
+    const newRoot = createListNode('root', 'vertical', [
+      createTextNode('root', { name: `page${newIdx}Title`, value: `Page ${newIdx}` }),
+    ]);
+    commitLayout({
+      ...layout,
+      docPropsList: [...layout.docPropsList, defaultDocProps(newIdx)],
+      spreadSheetList: [...layout.spreadSheetList, newRoot],
+    });
+    setPageIdx(newIdx - 1);
+    setSelectedIds(new Set());
+  };
+
+  const handleDuplicatePage = () => {
+    const srcProps = layout.docPropsList[pageIdx];
+    const srcRoot = layout.spreadSheetList[pageIdx];
+    if (!srcProps || !srcRoot) return;
+    const clonedProps = { ...srcProps, id: layout.docPropsList.length + 1 };
+    const clonedRoot = JSON.parse(JSON.stringify(srcRoot));
+    commitLayout({
+      ...layout,
+      docPropsList: [
+        ...layout.docPropsList.slice(0, pageIdx + 1),
+        clonedProps,
+        ...layout.docPropsList.slice(pageIdx + 1),
+      ],
+      spreadSheetList: [
+        ...layout.spreadSheetList.slice(0, pageIdx + 1),
+        clonedRoot,
+        ...layout.spreadSheetList.slice(pageIdx + 1),
+      ],
+    });
+    setPageIdx(pageIdx + 1);
+    setSelectedIds(new Set());
+    showToast('Duplicated page');
+  };
+
+  const handleDeletePage = () => {
+    if (layout.docPropsList.length <= 1) return;
+    const nextProps = layout.docPropsList.filter((_, i) => i !== pageIdx);
+    const nextSheets = layout.spreadSheetList.filter((_, i) => i !== pageIdx);
+    commitLayout({ ...layout, docPropsList: nextProps, spreadSheetList: nextSheets });
+    setPageIdx((p) => Math.max(0, Math.min(p, nextProps.length - 1)));
+    setSelectedIds(new Set());
+  };
+
+  const handleSaveBbc = () => {
+    const blob = new Blob([JSON.stringify(layout, null, 2)], { type: 'application/json' });
+    triggerDownload(blob, layout.name.endsWith('.bbc') ? layout.name : `${layout.name}.bbc`);
+    showToast(`Saved ${layout.name}`);
+  };
+
+  const handleExportPdf = async () => {
+    const missing = layout.labelList.filter((l) => !l.isOptional && !l.boundItemId).map((l) => l.name);
+    if (missing.length > 0 && layout.type !== 'none') {
+      showToast(`Unbound required fields (${missing.length}): ${missing.slice(0, 3).join(', ')}`);
     }
-    const q = searchQ.toLowerCase();
-    const hits: number[] = [];
-    for (let i = 0; i < pages.length; i++) {
-      const pl = pages[i];
-      if (pl.srcPageIndex === -1) continue;
-      const p = await pdfJsDoc.getPage(pl.srcPageIndex + 1);
-      const tc = await p.getTextContent();
-      const txt = tc.items.map((it: any) => it.str || '').join(' ').toLowerCase();
-      if (txt.includes(q)) hits.push(i);
-    }
-    setSearchHits(hits);
-    if (hits.length) setPageIdx(hits[0]);
-  };
-
-  const toggleReadAloud = async () => {
-    if (!('speechSynthesis' in window) || !pdfJsDoc || !currentPlan) return;
-    if (speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
-      return;
-    }
-    if (currentPlan.srcPageIndex === -1) return;
-    const p = await pdfJsDoc.getPage(currentPlan.srcPageIndex + 1);
-    const tc = await p.getTextContent();
-    const txt = tc.items.map((it: any) => it.str || '').join(' ').trim();
-    if (!txt) return;
-    const u = new SpeechSynthesisUtterance(txt);
-    u.onend = () => setSpeaking(false);
-    setSpeaking(true);
-    window.speechSynthesis.speak(u);
-  };
-
-  // Page organizer actions
-  const rotatePage = (idx: number, delta: number) => {
-    setPages((prev) => prev.map((p, i) => (i === idx ? { ...p, rotate: (p.rotate + delta + 360) % 360 } : p)));
-  };
-
-  const movePage = (idx: number, delta: -1 | 1) => {
-    const target = idx + delta;
-    if (target < 0 || target >= pages.length) return;
-    const next = [...pages];
-    const [item] = next.splice(idx, 1);
-    next.splice(target, 0, item);
-    setPages(next);
-    if (pageIdx === idx) setPageIdx(target);
-  };
-
-  const duplicatePage = (idx: number) => {
-    const src = pages[idx];
-    const copy: PagePlan = { ...src, id: `p-dup-${Math.random().toString(36).slice(2, 7)}` };
-    const next = [...pages];
-    next.splice(idx + 1, 0, copy);
-    setPages(next);
-    setPageIdx(idx + 1);
-  };
-
-  const deletePage = (idx: number) => {
-    if (pages.length <= 1) return;
-    const next = pages.filter((_, i) => i !== idx);
-    setPages(next);
-    setPageIdx((p) => Math.min(p, next.length - 1));
-  };
-
-  const insertBlankAfter = (idx: number) => {
-    const blank: PagePlan = { id: `p-blank-${Math.random().toString(36).slice(2, 7)}`, srcPageIndex: -1, rotate: 0 };
-    const next = [...pages];
-    next.splice(idx + 1, 0, blank);
-    setPages(next);
-    setPageIdx(idx + 1);
-  };
-
-  const savePdf = async () => {
-    if (!file) return;
     setBusy(true);
-    setOut(null);
-    setStatus('Building edited PDF…');
     try {
-      const srcDoc = await PDFDocument.load(await file.arrayBuffer());
-      const outDoc = await PDFDocument.create();
-      const font = await outDoc.embedFont(StandardFonts.HelveticaBold);
-
-      for (const plan of pages) {
-        let p;
-        if (plan.srcPageIndex === -1) {
-          p = outDoc.addPage([595.28, 841.89]);
-        } else {
-          const [copied] = await outDoc.copyPages(srcDoc, [plan.srcPageIndex]);
-          p = outDoc.addPage(copied);
-          if (plan.rotate !== 0) {
-            const curRot = p.getRotation().angle;
-            p.setRotation(degrees(curRot + plan.rotate));
-          }
-        }
-
-        const { width, height } = p.getSize();
-        const pageStrokes = strokes.filter((s) => s.pageId === plan.id);
-        for (const s of pageStrokes) {
-          const c = hexToRgbNorm(s.color);
-          if ((s.mode === 'draw' || s.mode === 'highlight') && s.points && s.points.length > 1) {
-            for (let i = 1; i < s.points.length; i++) {
-              p.drawLine({
-                start: { x: s.points[i - 1].x * width, y: height - s.points[i - 1].y * height },
-                end: { x: s.points[i].x * width, y: height - s.points[i].y * height },
-                thickness: s.mode === 'highlight' ? s.size * 3.5 : s.size,
-                color: c,
-                opacity: s.mode === 'highlight' ? 0.35 : 1,
-              });
-            }
-          } else if (s.rect) {
-            const rx = s.rect.x * width;
-            const rw = s.rect.w * width;
-            const rh = s.rect.h * height;
-            const ry = height - s.rect.y * height - rh;
-            if (s.mode === 'whiteout') {
-              p.drawRectangle({ x: rx, y: ry, width: rw, height: rh, color: rgb(1, 1, 1) });
-            } else if (s.mode === 'redact') {
-              p.drawRectangle({ x: rx, y: ry, width: rw, height: rh, color: rgb(0, 0, 0) });
-            } else if (s.mode === 'rect') {
-              p.drawRectangle({ x: rx, y: ry, width: rw, height: rh, borderColor: c, borderWidth: s.size });
-            } else if (s.mode === 'circle') {
-              p.drawEllipse({ x: rx + rw / 2, y: ry + rh / 2, xScale: Math.abs(rw) / 2, yScale: Math.abs(rh) / 2, borderColor: c, borderWidth: s.size });
-            } else if (s.mode === 'arrow') {
-              p.drawLine({
-                start: { x: s.rect.x * width, y: height - s.rect.y * height },
-                end: { x: (s.rect.x + s.rect.w) * width, y: height - (s.rect.y + s.rect.h) * height },
-                thickness: s.size,
-                color: c,
-              });
-            } else if (s.mode === 'sign' && s.sigDataUrl) {
-              const pngBytes = await fetch(s.sigDataUrl).then((r) => r.arrayBuffer());
-              const img = await outDoc.embedPng(pngBytes);
-              p.drawImage(img, { x: rx, y: ry, width: rw, height: rh });
-            }
-          } else if ((s.mode === 'text' || s.mode === 'stamp') && s.text && s.points?.[0]) {
-            const tx = s.points[0].x * width;
-            const ty = height - s.points[0].y * height;
-            const fs = Math.max(12, s.size * 3.5);
-            if (s.mode === 'stamp') {
-              p.drawRectangle({ x: tx - 6, y: ty - 6, width: s.text.length * fs * 0.65 + 12, height: fs + 12, borderColor: c, borderWidth: 2 });
-            }
-            p.drawText(s.text, { x: tx, y: ty, size: fs, font, color: c });
-          }
-        }
-      }
-
-      if (flattenForms && formFields.length > 0) {
-        try {
-          const form = outDoc.getForm();
-          form.flatten();
-        } catch {
-          // ignore if no form on copied pages
-        }
-      }
-
-      const blob = await pdfToBlob(outDoc);
-      const name = `${baseName(file.name)}-studio.pdf`;
-      setOut({ blob, name });
-      triggerDownload(blob, name);
-      setStatus('');
-    } catch (e) {
-      setStatus(`Export failed: ${(e as Error).message}`);
+      const bytes = await compileLayoutToPdf(layout);
+      const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+      triggerDownload(blob, `${baseName(layout.name)}.pdf`);
     } finally {
       setBusy(false);
     }
   };
 
-  // Signature Pad drawing
-  const sigDraw = useRef(false);
-  const sigDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    sigDraw.current = true;
-    const r = e.currentTarget.getBoundingClientRect();
-    const ctx = e.currentTarget.getContext('2d')!;
-    ctx.strokeStyle = '#1c110a';
-    ctx.lineWidth = 2.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(e.clientX - r.left, e.clientY - r.top);
+  const handleClickLabel = (labelName: string) => {
+    const lbl = layout.labelList.find((l) => l.name === labelName);
+    if (!lbl) return;
+    if (lbl.boundItemId) {
+      const found = findNodeAcrossPages(layout, lbl.boundItemId);
+      if (found) {
+        setPageIdx(found.pageIdx);
+        setSelectedIds(new Set([found.node.id]));
+        setInspectorMode('item');
+        return;
+      }
+    }
+    if (primarySelectedId) {
+      const nextLabels = layout.labelList.map((l) =>
+        l.name === labelName ? { ...l, boundItemId: primarySelectedId } : l,
+      );
+      commitLayout({ ...layout, labelList: nextLabels });
+      showToast(`Bound "${labelName}"`);
+    }
   };
-  const sigMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!sigDraw.current) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const ctx = e.currentTarget.getContext('2d')!;
-    ctx.lineTo(e.clientX - r.left, e.clientY - r.top);
-    ctx.stroke();
-  };
-
-  if (!file) {
-    return (
-      <div className="studio-shell">
-        <div
-          className="studio-viewport"
-          style={{ flex: 1, flexDirection: 'column', gap: 16 }}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            if (e.dataTransfer.files?.[0]) loadPdfFile(e.dataTransfer.files[0]);
-          }}
-        >
-          <div style={{ width: 'min(540px, 100%)', background: '#fff', border: '1.5px solid var(--ink)', borderRadius: 16, padding: 20, boxShadow: '4px 4px 0 var(--ink)', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <DropZone
-              accept="application/pdf,.pdf"
-              label="Drop a PDF to launch PDF Studio"
-              hint="Organize pages, annotate, sign, fill forms, search, read aloud & redact locally"
-              onFiles={(fs) => loadPdfFile(fs[0])}
-            />
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span style={{ fontSize: 13, fontWeight: 600 }}>Or start with a blank A4 PDF</span>
-              <button type="button" className="btn btn-sm" onClick={createBlankPdf}>
-                <FilePlus2 size={14} /> New Blank PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const toolsMeta: { id: StudioMode; label: string; icon: React.ReactNode }[] = [
-    { id: 'pan', label: 'View / Pan', icon: <MousePointer size={14} /> },
-    { id: 'draw', label: 'Freehand Pen', icon: <PenTool size={14} /> },
-    { id: 'highlight', label: 'Highlighter', icon: <Highlighter size={14} /> },
-    { id: 'text', label: 'Text Box', icon: <Type size={14} /> },
-    { id: 'rect', label: 'Rectangle', icon: <Square size={14} /> },
-    { id: 'circle', label: 'Ellipse', icon: <Square size={14} style={{ borderRadius: '50%' }} /> },
-    { id: 'arrow', label: 'Arrow', icon: <ArrowRight size={14} /> },
-    { id: 'stamp', label: 'Stamp', icon: <Stamp size={14} /> },
-    { id: 'sign', label: 'Signature', icon: <PenTool size={14} /> },
-    { id: 'whiteout', label: 'Whiteout', icon: <Eraser size={14} /> },
-    { id: 'redact', label: 'True Redact', icon: <ShieldAlert size={14} /> },
-  ];
-
-  const pageStrokes = currentPlan ? strokes.filter((s) => s.pageId === currentPlan.id) : [];
 
   return (
-    <div className="studio-shell">
-      {/* Top Studio Bar */}
-      <div className="studio-topbar">
-        <div className="studio-group">
-          <button type="button" className="btn-ghost btn-sm" onClick={() => fileInputRef.current?.click()}>
-            <Upload size={14} /> Open PDF
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/pdf,.pdf"
-            className="hide"
-            onChange={(e) => {
-              if (e.target.files?.[0]) loadPdfFile(e.target.files[0]);
-              e.target.value = '';
-            }}
-          />
-          <span className="studio-divider" />
-          <button
-            type="button"
-            className="btn-ghost btn-sm"
-            disabled={strokes.length === 0}
-            title="Undo"
-            onClick={() => {
-              const last = strokes[strokes.length - 1];
-              setStrokes((p) => p.slice(0, -1));
-              setRedoStack((r) => [...r, last]);
-            }}
-          >
-            <Undo2 size={14} />
-          </button>
-          <button
-            type="button"
-            className="btn-ghost btn-sm"
-            disabled={redoStack.length === 0}
-            title="Redo"
-            onClick={() => {
-              const last = redoStack[redoStack.length - 1];
-              setRedoStack((r) => r.slice(0, -1));
-              setStrokes((p) => [...p, last]);
-            }}
-          >
-            <Redo2 size={14} />
-          </button>
-          <span className="studio-divider" />
-          <button type="button" className="btn-ghost btn-sm" disabled={pageIdx <= 0} onClick={() => setPageIdx((p) => p - 1)}>
-            <ArrowLeft size={14} />
-          </button>
-          <span style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 700 }}>
-            Page {pageIdx + 1} / {pages.length}
-          </span>
-          <button type="button" className="btn-ghost btn-sm" disabled={pageIdx >= pages.length - 1} onClick={() => setPageIdx((p) => p + 1)}>
-            <ArrowRight size={14} />
-          </button>
-        </div>
+    <div
+      ref={shellRef}
+      className="bb-shell"
+    >
+      <input
+        ref={bbcInputRef}
+        type="file"
+        accept=".bbc,.json"
+        className="hide"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) {
+            f.text().then((txt) => {
+              try {
+                const parsed = JSON.parse(txt) as LayoutModel;
+                if (parsed.docPropsList && parsed.spreadSheetList) {
+                  commitLayout({
+                    ...parsed,
+                    sheetDecorationMap: parsed.sheetDecorationMap || {},
+                    superDecorationMap: parsed.superDecorationMap || {},
+                  });
+                  setPageIdx(0);
+                  setSelectedIds(new Set());
+                }
+              } catch {
+                showToast('Invalid .bbc or JSON file');
+              }
+            });
+          }
+          e.target.value = '';
+        }}
+      />
 
-        {/* Search & Read Aloud */}
-        <div className="studio-group">
-          <div className="row" style={{ gap: 4 }}>
-            <input
-              className="input"
-              style={{ width: 150, padding: '4px 8px', fontSize: 12 }}
-              placeholder="Search PDF text…"
-              value={searchQ}
-              onChange={(e) => setSearchQ(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && runSearch()}
-            />
-            <button type="button" className="btn-ghost btn-sm" onClick={runSearch} title="Search">
-              <Search size={13} />
-            </button>
-          </div>
-          {searchHits.length > 0 && (
-            <div className="row" style={{ gap: 4 }}>
-              {searchHits.slice(0, 5).map((hi) => (
-                <button
-                  key={hi}
-                  type="button"
-                  className={`btn-ghost btn-sm ${hi === pageIdx ? 'btn-ye' : ''}`}
-                  onClick={() => setPageIdx(hi)}
-                >
-                  p.{hi + 1}
-                </button>
-              ))}
-            </div>
-          )}
-          <button type="button" className="btn-ghost btn-sm" onClick={toggleReadAloud} title="Read Page Aloud">
-            {speaking ? <VolumeX size={14} /> : <Volume2 size={14} />}
-          </button>
-        </div>
+      {/* 1. Far-Left Vertical Tool Rail */}
+      <div className="bb-rail">
+        <button
+          type="button"
+          className="bb-rail-home-btn"
+          title="New Default Invoice Layout (Ctrl+N)"
+          onClick={() => {
+            commitLayout(createDefaultLayout());
+            setPageIdx(0);
+            setSelectedIds(new Set());
+            showToast('New BillBlaze layout created');
+          }}
+        >
+          <LayoutGrid size={17} />
+        </button>
 
-        {/* Zoom + Save */}
-        <div className="studio-group">
-          <button type="button" className="btn-ghost btn-sm" onClick={() => setScale((s) => Math.max(0.5, +(s - 0.2).toFixed(2)))}>
-            <Minus size={13} />
-          </button>
-          <span style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 700 }}>{Math.round(scale * 100)}%</span>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => setScale((s) => Math.min(2.6, +(s + 0.2).toFixed(2)))}>
-            <Plus size={13} />
-          </button>
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={savePdf}>
-            <Download size={14} /> {busy ? 'Saving…' : 'Save PDF'}
-          </button>
-        </div>
+        <span className="bb-rail-cat">text</span>
+        <button type="button" className="bb-rail-btn" title="Text (string)" onClick={() => addTextOfType('string')}><Type size={14} /></button>
+        <button type="button" className="bb-rail-btn" title="Integer" onClick={() => addTextOfType('integer')}><Hash size={14} /></button>
+        <button type="button" className="bb-rail-btn" title="Decimal Number" onClick={() => addTextOfType('number')}>123</button>
+        <button type="button" className="bb-rail-btn" title="Boolean Toggle" onClick={() => addTextOfType('bool')}><ToggleLeft size={14} /></button>
+        <button type="button" className="bb-rail-btn" title="Date" onClick={() => addTextOfType('date')}><Calendar size={14} /></button>
+        <button type="button" className="bb-rail-btn" title="Time" onClick={() => addTextOfType('time')}><Clock size={14} /></button>
+        <button type="button" className="bb-rail-btn" title="Phone" onClick={() => addTextOfType('phone')}><Phone size={14} /></button>
+
+        <span className="bb-rail-cat">list</span>
+        <button type="button" className="bb-rail-btn" title="Horizontal Row" onClick={() => addListOfDir('horizontal')}><MoreHorizontal size={15} /></button>
+        <button type="button" className="bb-rail-btn" title="Vertical Column" onClick={() => addListOfDir('vertical')}><MoreVertical size={15} /></button>
+
+        <span className="bb-rail-cat">table</span>
+        <button type="button" className="bb-rail-btn" title="Spreadsheet Table" onClick={addTable}><Table2 size={14} /></button>
+        <button type="button" className="bb-rail-btn" title="Two-Column Row" onClick={() => addListOfDir('horizontal')}><Columns size={14} /></button>
+
+        <span className="bb-rail-cat">misc</span>
+        <button type="button" className="bb-rail-btn" title="Spacer (SizedBox)" onClick={addSpacer}><Square size={13} /></button>
+
+        <div style={{ flex: 1 }} />
+
+        <button type="button" className="bb-rail-btn" title="Save .bbc Layout" onClick={handleSaveBbc}><Save size={15} /></button>
+        <button type="button" className="bb-rail-btn" title="Open .bbc Layout" onClick={() => bbcInputRef.current?.click()}><FolderOpen size={15} /></button>
+        <button type="button" className="bb-rail-btn" title="Export PDF" onClick={handleExportPdf} disabled={busy}><Printer size={15} /></button>
       </div>
 
-      {/* 3-Column PDF Studio Body */}
-      <div className="studio-body pdf-layout">
-        {/* Left Sidebar: Thumbnails & Forms */}
-        <div className="studio-sidebar">
-          <div className="inspector-tabs">
+      {/* 2. Left-Center Live Zoomable & Pannable Free Canvas Preview */}
+      <div
+        className="bb-minimap"
+        style={{ width: `${(wH1 * 100).toFixed(2)}%` }}
+      >
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 4, padding: '0 8px' }}>
+          <div className="bb-minimap-title">
+            Bill<br />Blaze.
+          </div>
+          <div className="row" style={{ gap: 2, alignItems: 'center', background: 'rgba(255,255,255,0.85)', border: '1px solid #d1d5db', borderRadius: 6, padding: '1px 3px' }}>
             <button
               type="button"
-              className={`inspector-tab ${leftTab === 'pages' ? 'active' : ''}`}
-              onClick={() => setLeftTab('pages')}
+              className="btn-ghost btn-sm"
+              style={{ padding: '0 4px', fontSize: 11, lineHeight: '16px', minWidth: 16 }}
+              title="Zoom out"
+              onClick={() => setLeftPreviewZoom((z) => Math.max(0.25, +(z - 0.15).toFixed(2)))}
             >
-              Pages ({pages.length})
+              -
             </button>
             <button
               type="button"
-              className={`inspector-tab ${leftTab === 'forms' ? 'active' : ''}`}
-              onClick={() => setLeftTab('forms')}
+              className="btn-ghost btn-sm"
+              style={{ padding: '0 3px', fontSize: 10, fontFamily: 'var(--mono)', color: '#293132', lineHeight: '16px' }}
+              title="Reset zoom & position"
+              onClick={() => {
+                setLeftPreviewZoom(1);
+                setLeftPreviewPan({ x: 0, y: 0 });
+              }}
             >
-              Forms ({formFields.length})
+              {Math.round(leftPreviewZoom * 100)}%
+            </button>
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              style={{ padding: '0 4px', fontSize: 11, lineHeight: '16px', minWidth: 16 }}
+              title="Zoom in"
+              onClick={() => setLeftPreviewZoom((z) => Math.min(4, +(z + 0.15).toFixed(2)))}
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div
+          ref={previewWellRef}
+          className={`bb-live-preview-well ${isPanningPreview ? 'panning' : ''}`}
+          onWheel={(e) => {
+            const factor = e.deltaY < 0 ? 1.1 : 0.9;
+            setLeftPreviewZoom((z) => Math.min(4, Math.max(0.25, +(z * factor).toFixed(2))));
+          }}
+          onMouseDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            previewPanRef.current = {
+              startX: e.clientX,
+              startY: e.clientY,
+              origX: leftPreviewPan.x,
+              origY: leftPreviewPan.y,
+              moved: false,
+            };
+            setIsPanningPreview(true);
+            const onMove = (ev: MouseEvent) => {
+              const cur = previewPanRef.current;
+              if (!cur) return;
+              const dx = ev.clientX - cur.startX;
+              const dy = ev.clientY - cur.startY;
+              if (Math.abs(dx) > 3 || Math.abs(dy) > 3) cur.moved = true;
+              setLeftPreviewPan({ x: cur.origX + dx, y: cur.origY + dy });
+            };
+            const onUp = () => {
+              setIsPanningPreview(false);
+              window.removeEventListener('mousemove', onMove);
+              window.removeEventListener('mouseup', onUp);
+            };
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+          }}
+          onDoubleClick={() => {
+            setLeftPreviewZoom(1);
+            setLeftPreviewPan({ x: 0, y: 0 });
+          }}
+          title="Drag to pan freely, scroll to zoom, double-click to reset"
+        >
+          <div
+            className="bb-live-preview-page"
+            style={{
+              transform: `translate(${leftPreviewPan.x}px, ${leftPreviewPan.y}px) scale(${leftPreviewZoom})`,
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!previewPanRef.current?.moved) {
+                setInspectorMode('page');
+              }
+            }}
+          >
+            <InstantPagePreview layout={layout} pageIdx={pageIdx} containerWidth={previewWellWidth} />
+          </div>
+        </div>
+
+        {layout.docPropsList.length > 1 && (
+          <div className="row" style={{ flexWrap: 'wrap', gap: 4, justifyContent: 'center', paddingTop: 2 }}>
+            {layout.docPropsList.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className={`btn-ghost btn-sm ${idx === pageIdx ? 'btn-ye' : ''}`}
+                style={{ padding: '1px 6px', fontSize: 10 }}
+                onClick={() => {
+                  setPageIdx(idx);
+                  setSelectedIds(new Set());
+                }}
+              >
+                P{idx + 1}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Divider Handle 1 */}
+      <div
+        className={`bb-divider-handle ${draggingDiv === 1 ? 'dragging' : ''}`}
+        onMouseDown={() => setDraggingDiv(1)}
+        title="Resize preview panel"
+      />
+
+      {/* 3. Center Dark Editor Canvas */}
+      <div className="bb-center-col">
+        <div className="bb-top-titlebar">
+          <div className="row" style={{ gap: 6 }}>
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              style={{ padding: '2px 5px', background: '#fff' }}
+              disabled={histIdx <= 0}
+              onClick={() => {
+                if (histIdx > 0) {
+                  setLayout(history[histIdx - 1]);
+                  setHistIdx(histIdx - 1);
+                }
+              }}
+              title="Undo (Ctrl+Z)"
+            >
+              <Undo2 size={12} />
+            </button>
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              style={{ padding: '2px 5px', background: '#fff' }}
+              disabled={histIdx >= history.length - 1}
+              onClick={() => {
+                if (histIdx < history.length - 1) {
+                  setLayout(history[histIdx + 1]);
+                  setHistIdx(histIdx + 1);
+                }
+              }}
+              title="Redo (Ctrl+Shift+Z)"
+            >
+              <Redo2 size={12} />
             </button>
           </div>
 
-          {leftTab === 'pages' ? (
-            <div style={{ flex: 1, overflowY: 'auto', padding: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {pages.map((pl, idx) => (
-                <div
-                  key={pl.id}
-                  className={`layer-row ${idx === pageIdx ? 'active' : ''}`}
-                  style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6, padding: 8 }}
-                  onClick={() => setPageIdx(idx)}
-                >
-                  <div className="row" style={{ justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: 11.5, fontWeight: 700 }}>
-                      Page {idx + 1} {pl.srcPageIndex === -1 ? '(Blank)' : ''}
-                    </span>
-                    <span style={{ fontSize: 10.5, fontFamily: 'var(--mono)', color: 'var(--mute)' }}>
-                      {pl.rotate ? `${pl.rotate}°` : ''}
-                    </span>
-                  </div>
-                  {pl.thumbUrl ? (
-                    <img
-                      src={pl.thumbUrl}
-                      alt={`Page ${idx + 1}`}
-                      style={{
-                        width: '100%',
-                        maxHeight: 130,
-                        objectFit: 'contain',
-                        background: '#fff',
-                        border: '1px solid var(--line)',
-                        borderRadius: 6,
-                        transform: `rotate(${pl.rotate}deg)`,
-                      }}
-                    />
-                  ) : (
-                    <div style={{ height: 80, background: '#fff', border: '1px dashed var(--line)', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--mute)' }}>
-                      Blank A4
-                    </div>
-                  )}
-                  <div className="row" style={{ gap: 3, justifyContent: 'center' }} onClick={(e) => e.stopPropagation()}>
-                    <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 5px' }} onClick={() => rotatePage(idx, -90)} title="Rotate CCW">
-                      <RotateCcw size={11} />
-                    </button>
-                    <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 5px' }} onClick={() => rotatePage(idx, 90)} title="Rotate CW">
-                      <RotateCw size={11} />
-                    </button>
-                    <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 5px' }} disabled={idx === 0} onClick={() => movePage(idx, -1)} title="Move Up">
-                      <ChevronUp size={11} />
-                    </button>
-                    <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 5px' }} disabled={idx === pages.length - 1} onClick={() => movePage(idx, 1)} title="Move Down">
-                      <ChevronDown size={11} />
-                    </button>
-                    <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 5px' }} onClick={() => duplicatePage(idx)} title="Duplicate">
-                      <Copy size={11} />
-                    </button>
-                    <button type="button" className="btn-ghost btn-sm" style={{ padding: '2px 5px', color: 'var(--err)' }} disabled={pages.length <= 1} onClick={() => deletePage(idx)} title="Delete">
-                      <Trash2 size={11} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-              <button type="button" className="btn-ghost btn-sm" onClick={() => insertBlankAfter(pageIdx)}>
-                <Plus size={13} /> Insert Blank Page
+          <input
+            className="bb-layout-name-input"
+            value={layout.name}
+            onChange={(e) => commitLayout({ ...layout, name: e.target.value }, false)}
+          />
+
+          {toastMsg && (
+            <span style={{ background: '#293132', color: '#ffffff', fontSize: 10.5, fontWeight: 600, padding: '2px 8px', borderRadius: 999 }}>
+              {toastMsg}
+            </span>
+          )}
+        </div>
+
+        <CanvasView
+          layout={layout}
+          pageIdx={pageIdx}
+          selectedIds={selectedIds}
+          previewMode={previewMode}
+          previewPdfBytes={previewPdfBytes}
+          hasClipboard={Boolean(clipboard)}
+          onSelect={handleSelectNode}
+          onSelectBatch={(ids) => {
+            setSelectedIds(new Set(ids));
+            if (ids.length) setInspectorMode('item');
+          }}
+          onContextAction={handleContextAction}
+          onResizeTable={(tableId, colWidths, rowHeights) => {
+            if (!currentRoot) return;
+            const nextRoot = updateNodeInTree(currentRoot, tableId, (n) =>
+              n.kind === 'table' ? { ...n, colWidths, rowHeights } : n,
+            );
+            commitLayout({
+              ...layout,
+              spreadSheetList: layout.spreadSheetList.map((rt, i) => (i === pageIdx ? nextRoot : rt)),
+            }, false);
+          }}
+          onReorderList={(listId, fromIdx, toIdx) => {
+            if (!currentRoot) return;
+            const nextRoot = updateNodeInTree(currentRoot, listId, (n) => {
+              if (n.kind !== 'list') return n;
+              const nextChildren = [...n.children];
+              const [moved] = nextChildren.splice(fromIdx, 1);
+              if (!moved) return n;
+              nextChildren.splice(toIdx, 0, moved);
+              return { ...n, children: nextChildren };
+            });
+            commitLayout({
+              ...layout,
+              spreadSheetList: layout.spreadSheetList.map((rt, i) => (i === pageIdx ? nextRoot : rt)),
+            });
+          }}
+          onChangeTextValue={(id, val) => {
+            if (!currentRoot) return;
+            const nextRoot = updateNodeInTree(currentRoot, id, (n) =>
+              n.kind === 'text'
+                ? { ...n, deltaOps: plainTextToDelta(val, n.deltaOps[0]?.attributes) }
+                : n,
+            );
+            commitLayout({
+              ...layout,
+              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+            });
+          }}
+          onUpdateCell={(tableId, r, c, patch, toggleLock) => {
+            if (!currentRoot) return;
+            const nextRoot = updateNodeInTree(currentRoot, tableId, (n) => {
+              if (n.kind !== 'table') return n;
+              return {
+                ...n,
+                cellData: n.cellData.map((row, rIdx) =>
+                  rIdx !== r
+                    ? row
+                    : row.map((cell, cIdx) =>
+                        cIdx !== c
+                          ? cell
+                          : {
+                              ...cell,
+                              locked: toggleLock ? !cell.locked : cell.locked,
+                              item: { ...cell.item, ...patch } as SheetTextNode,
+                            },
+                      ),
+                ),
+              };
+            });
+            commitLayout({
+              ...layout,
+              spreadSheetList: layout.spreadSheetList.map((rt, i) => (i === pageIdx ? nextRoot : rt)),
+            });
+          }}
+        />
+      </div>
+
+      {/* Divider Handle 2 */}
+      <div
+        className={`bb-divider-handle ${draggingDiv === 2 ? 'dragging' : ''}`}
+        onMouseDown={() => setDraggingDiv(2)}
+        title="Resize inspector panel"
+      />
+
+      {/* 4. Right Green-Framed Inspector Dock */}
+      <div
+        className="bb-right-dock"
+        style={{ width: `${(wH2 * 100).toFixed(2)}%` }}
+      >
+        {/* Top-Right Full Preview & Export Controls (BillBlaze ElevatedLayerButton) */}
+        <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+          <ElevatedLayerButton
+            height={30}
+            borderRadius={8}
+            depth={2.5}
+            subfac={3}
+            toggleOnTap
+            isTapped={previewMode}
+            topColor={previewMode ? DEFAULT_PALETTE.extras[1] : '#ffffff'}
+            baseColor={DEFAULT_PALETTE.extras[0]}
+            textColor={DEFAULT_PALETTE.extras[0]}
+            topStyle={{ padding: '0 9px', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}
+            onClick={() => setPreviewMode((p) => !p)}
+          >
+            <Eye size={12} /> {previewMode ? 'Editor' : 'Full Preview'}
+          </ElevatedLayerButton>
+          <ElevatedLayerButton
+            height={30}
+            borderRadius={8}
+            depth={2.5}
+            subfac={3}
+            disabled={busy}
+            topColor={DEFAULT_PALETTE.extras[1]}
+            baseColor={DEFAULT_PALETTE.extras[0]}
+            textColor={DEFAULT_PALETTE.extras[0]}
+            topStyle={{ padding: '0 10px', fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap' }}
+            onClick={handleExportPdf}
+          >
+            <Download size={12} /> {busy ? 'Building...' : 'Export'}
+          </ElevatedLayerButton>
+        </div>
+
+        {/* Layered Property Tabs Row (Page, Text/Sized/List/Table) */}
+        <div className="bb-prop-tabs-row">
+          <button
+            type="button"
+            className="bb-win-pill"
+            style={{
+              flex: 1,
+              height: 44,
+              borderRadius: 8,
+              outline: inspectorMode === 'page' ? '3px dashed #ffffff' : 'none',
+              outlineOffset: 2,
+            }}
+            title="Page Properties"
+            onClick={() => setInspectorMode('page')}
+          >
+            <ScrollText size={18} />
+          </button>
+
+          {selectedNode && (
+            <div
+              className={`bb-prop-tab-group ${inspectorMode === 'item' ? 'active' : ''}`}
+              style={{
+                background:
+                  selectedNode.kind === 'text'
+                    ? '#4caf50'
+                    : selectedNode.kind === 'sized'
+                      ? '#a594f9'
+                      : selectedNode.kind === 'table'
+                        ? '#2563eb'
+                        : '#f6ae2d',
+              }}
+            >
+              <button
+                type="button"
+                className="bb-prop-tab-main"
+                onClick={() => setInspectorMode('item')}
+              >
+                {selectedNode.kind === 'text' ? (
+                  <>
+                    <Type size={12} /> <span>text</span>
+                  </>
+                ) : selectedNode.kind === 'table' ? (
+                  <>
+                    <Table2 size={12} /> <span>Table</span>
+                  </>
+                ) : selectedNode.kind === 'sized' ? (
+                  <>
+                    <Square size={12} /> <span>space</span>
+                  </>
+                ) : (
+                  <>
+                    <Columns size={12} /> <span>List</span>
+                  </>
+                )}
               </button>
-            </div>
-          ) : (
-            <div style={{ flex: 1, overflowY: 'auto', padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {formFields.length === 0 ? (
-                <div className="notice">No interactive AcroForm fields detected in this PDF.</div>
-              ) : (
+
+              {selectedNode.kind === 'text' && (
                 <>
-                  <label className="row" style={{ fontSize: 12, fontWeight: 600 }}>
-                    <input type="checkbox" checked={flattenForms} onChange={(e) => setFlattenForms(e.target.checked)} />
-                    Flatten form fields on save
-                  </label>
-                  {formFields.map((f, idx) => (
-                    <div key={f.name} className="field">
-                      <span className="field-label">{f.name}</span>
-                      {f.type === 'checkbox' ? (
-                        <input
-                          type="checkbox"
-                          checked={Boolean(f.value)}
-                          onChange={(e) =>
-                            setFormFields((prev) => prev.map((x, i) => (i === idx ? { ...x, value: e.target.checked } : x)))
-                          }
-                        />
-                      ) : (
-                        <input
-                          className="input"
-                          value={String(f.value)}
-                          onChange={(e) =>
-                            setFormFields((prev) => prev.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))
-                          }
-                        />
-                      )}
-                    </div>
-                  ))}
+                  <button
+                    type="button"
+                    className={`bb-prop-sub-btn ${itemSubTab === 0 ? 'active' : ''}`}
+                    title="Text Formatting"
+                    onClick={() => {
+                      setInspectorMode('item');
+                      setItemSubTab(0);
+                    }}
+                  >
+                    <Type size={11} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`bb-prop-sub-btn ${itemSubTab === 1 ? 'active' : ''}`}
+                    title="Functions & Formulas"
+                    onClick={() => {
+                      setInspectorMode('item');
+                      setItemSubTab(1);
+                    }}
+                  >
+                    <span style={{ fontSize: 10, fontWeight: 800 }}>ƒ</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`bb-prop-sub-btn ${itemSubTab === 2 ? 'active' : ''}`}
+                    title="SuperDecoration"
+                    onClick={() => {
+                      setInspectorMode('item');
+                      setItemSubTab(2);
+                    }}
+                  >
+                    <Sparkles size={11} />
+                  </button>
+                </>
+              )}
+
+              {selectedNode.kind !== 'text' && (
+                <>
+                  <button
+                    type="button"
+                    className={`bb-prop-sub-btn ${itemSubTab === 0 ? 'active' : ''}`}
+                    title="Properties"
+                    onClick={() => {
+                      setInspectorMode('item');
+                      setItemSubTab(0);
+                    }}
+                  >
+                    <Table2 size={11} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`bb-prop-sub-btn ${itemSubTab === 1 ? 'active' : ''}`}
+                    title="SuperDecoration"
+                    onClick={() => {
+                      setInspectorMode('item');
+                      setItemSubTab(1);
+                    }}
+                  >
+                    <Sparkles size={11} />
+                  </button>
                 </>
               )}
             </div>
           )}
         </div>
 
-        {/* Center PDF Viewport */}
-        <div className="studio-viewport" style={{ backgroundColor: '#cfd3cf', backgroundImage: 'none' }}>
-          <div style={{ position: 'relative', display: 'inline-block', boxShadow: '0 10px 28px rgba(41,49,50,0.28)', border: '1.5px solid var(--ink)', background: '#fff' }}>
-            <canvas ref={baseCanvasRef} style={{ display: 'block', maxWidth: '100%', height: 'auto' }} />
-            <canvas
-              ref={overlayRef}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                touchAction: 'none',
-                cursor: mode === 'pan' ? 'default' : mode === 'text' ? 'text' : 'crosshair',
+        {/* Swipeable Stacked Inspector Card Deck (1-to-1 AppinioSwiper recreation) */}
+        {inspectorMode === 'item' && selectedNode && currentRoot ? (
+          <AppinioSwiperDeck
+            key={`deck-${selectedNode.kind}-${selectedNode.id}`}
+            activeIndex={selectedNode.kind === 'text' ? itemSubTab % 3 : itemSubTab % 2}
+            onIndexChange={(nextIdx) => setItemSubTab(nextIdx)}
+            backgroundCardCount={1}
+            backgroundCardOffset={selectedNode.kind === 'text' ? [4, 4] : [3, 3]}
+            maxAngle={selectedNode.kind === 'list' ? 50 : 32}
+            threshold={90}
+            durationMs={selectedNode.kind === 'list' ? 150 : 220}
+            loop
+            allowUnSwipe
+            cards={
+              selectedNode.kind === 'text'
+                ? [
+                    {
+                      key: 'text-format',
+                      label: 'Text Format',
+                      accent: DEFAULT_PALETTE.tertiary,
+                      content: (
+                        <ItemInspector
+                          node={selectedNode}
+                          layout={layout}
+                          subTab={0}
+                          onUpdateNode={(updater) => {
+                            const nextRoot = updateNodeInTree(currentRoot, selectedNode.id, updater);
+                            commitLayout({
+                              ...layout,
+                              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+                            });
+                          }}
+                          onDeleteNode={() => {
+                            const nextRoot = deleteNodeInTree(currentRoot, selectedNode.id);
+                            commitLayout({
+                              ...layout,
+                              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+                            });
+                            setSelectedIds(new Set());
+                            setInspectorMode('page');
+                          }}
+                          onSavePreset={(d: ItemDecoration) => {
+                            commitLayout({
+                              ...layout,
+                              sheetDecorationMap: { ...layout.sheetDecorationMap, [d.id]: d },
+                            });
+                            showToast(`Saved preset "${d.name}"`);
+                          }}
+                          onUpdateDecMaps={(nextDecMap, nextSupMap) => {
+                            commitLayout({
+                              ...layout,
+                              sheetDecorationMap: nextDecMap,
+                              superDecorationMap: nextSupMap,
+                            });
+                          }}
+                        />
+                      ),
+                    },
+                    {
+                      key: 'text-functions',
+                      label: 'Functions & Formulas',
+                      accent: DEFAULT_PALETTE.extras[1],
+                      content: (
+                        <ItemInspector
+                          node={selectedNode}
+                          layout={layout}
+                          subTab={1}
+                          onUpdateNode={(updater) => {
+                            const nextRoot = updateNodeInTree(currentRoot, selectedNode.id, updater);
+                            commitLayout({
+                              ...layout,
+                              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+                            });
+                          }}
+                          onDeleteNode={() => {
+                            const nextRoot = deleteNodeInTree(currentRoot, selectedNode.id);
+                            commitLayout({
+                              ...layout,
+                              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+                            });
+                            setSelectedIds(new Set());
+                            setInspectorMode('page');
+                          }}
+                          onSavePreset={(d: ItemDecoration) => {
+                            commitLayout({
+                              ...layout,
+                              sheetDecorationMap: { ...layout.sheetDecorationMap, [d.id]: d },
+                            });
+                            showToast(`Saved preset "${d.name}"`);
+                          }}
+                          onUpdateDecMaps={(nextDecMap, nextSupMap) => {
+                            commitLayout({
+                              ...layout,
+                              sheetDecorationMap: nextDecMap,
+                              superDecorationMap: nextSupMap,
+                            });
+                          }}
+                        />
+                      ),
+                    },
+                    {
+                      key: 'text-decoration',
+                      label: 'SuperDecoration',
+                      accent: DEFAULT_PALETTE.extras[8],
+                      content: (
+                        <ItemInspector
+                          node={selectedNode}
+                          layout={layout}
+                          subTab={2}
+                          onUpdateNode={(updater) => {
+                            const nextRoot = updateNodeInTree(currentRoot, selectedNode.id, updater);
+                            commitLayout({
+                              ...layout,
+                              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+                            });
+                          }}
+                          onDeleteNode={() => {
+                            const nextRoot = deleteNodeInTree(currentRoot, selectedNode.id);
+                            commitLayout({
+                              ...layout,
+                              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+                            });
+                            setSelectedIds(new Set());
+                            setInspectorMode('page');
+                          }}
+                          onSavePreset={(d: ItemDecoration) => {
+                            commitLayout({
+                              ...layout,
+                              sheetDecorationMap: { ...layout.sheetDecorationMap, [d.id]: d },
+                            });
+                            showToast(`Saved preset "${d.name}"`);
+                          }}
+                          onUpdateDecMaps={(nextDecMap, nextSupMap) => {
+                            commitLayout({
+                              ...layout,
+                              sheetDecorationMap: nextDecMap,
+                              superDecorationMap: nextSupMap,
+                            });
+                          }}
+                        />
+                      ),
+                    },
+                  ]
+                : [
+                    {
+                      key: `${selectedNode.kind}-props`,
+                      label: `${selectedNode.kind} Properties`,
+                      accent:
+                        selectedNode.kind === 'table'
+                          ? DEFAULT_PALETTE.extras[3]
+                          : selectedNode.kind === 'sized'
+                            ? DEFAULT_PALETTE.extras[8]
+                            : DEFAULT_PALETTE.extras[10],
+                      content: (
+                        <ItemInspector
+                          node={selectedNode}
+                          layout={layout}
+                          subTab={0}
+                          onUpdateNode={(updater) => {
+                            const nextRoot = updateNodeInTree(currentRoot, selectedNode.id, updater);
+                            commitLayout({
+                              ...layout,
+                              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+                            });
+                          }}
+                          onDeleteNode={() => {
+                            const nextRoot = deleteNodeInTree(currentRoot, selectedNode.id);
+                            commitLayout({
+                              ...layout,
+                              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+                            });
+                            setSelectedIds(new Set());
+                            setInspectorMode('page');
+                          }}
+                          onSavePreset={(d: ItemDecoration) => {
+                            commitLayout({
+                              ...layout,
+                              sheetDecorationMap: { ...layout.sheetDecorationMap, [d.id]: d },
+                            });
+                            showToast(`Saved preset "${d.name}"`);
+                          }}
+                          onUpdateDecMaps={(nextDecMap, nextSupMap) => {
+                            commitLayout({
+                              ...layout,
+                              sheetDecorationMap: nextDecMap,
+                              superDecorationMap: nextSupMap,
+                            });
+                          }}
+                        />
+                      ),
+                    },
+                    {
+                      key: `${selectedNode.kind}-decoration`,
+                      label: 'SuperDecoration',
+                      accent: DEFAULT_PALETTE.extras[8],
+                      content: (
+                        <ItemInspector
+                          node={selectedNode}
+                          layout={layout}
+                          subTab={1}
+                          onUpdateNode={(updater) => {
+                            const nextRoot = updateNodeInTree(currentRoot, selectedNode.id, updater);
+                            commitLayout({
+                              ...layout,
+                              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+                            });
+                          }}
+                          onDeleteNode={() => {
+                            const nextRoot = deleteNodeInTree(currentRoot, selectedNode.id);
+                            commitLayout({
+                              ...layout,
+                              spreadSheetList: layout.spreadSheetList.map((r, i) => (i === pageIdx ? nextRoot : r)),
+                            });
+                            setSelectedIds(new Set());
+                            setInspectorMode('page');
+                          }}
+                          onSavePreset={(d: ItemDecoration) => {
+                            commitLayout({
+                              ...layout,
+                              sheetDecorationMap: { ...layout.sheetDecorationMap, [d.id]: d },
+                            });
+                            showToast(`Saved preset "${d.name}"`);
+                          }}
+                          onUpdateDecMaps={(nextDecMap, nextSupMap) => {
+                            commitLayout({
+                              ...layout,
+                              sheetDecorationMap: nextDecMap,
+                              superDecorationMap: nextSupMap,
+                            });
+                          }}
+                        />
+                      ),
+                    },
+                  ]
+            }
+          />
+        ) : (
+          <div className="bb-right-card">
+            <PageInspector
+              docProps={currentDocProps}
+              pageIdx={pageIdx}
+              totalPages={layout.docPropsList.length}
+              onChangePage={(idx) => {
+                setPageIdx(idx);
+                setSelectedIds(new Set());
               }}
+              onAddPage={handleAddPage}
+              onDuplicatePage={handleDuplicatePage}
+              onDeletePage={handleDeletePage}
+              onUpdateProps={handleUpdateDocProps}
             />
           </div>
-        </div>
+        )}
 
-        {/* Right Docked Inspector */}
-        <div className="studio-inspector">
-          <div className="inspector-section">
-            <span className="field-label">Markup &amp; Edit Tools</span>
-            <div className="grid-2" style={{ gap: 6 }}>
-              {toolsMeta.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`btn-ghost btn-sm ${mode === t.id ? 'btn-ye' : ''}`}
-                  style={{ justifyContent: 'flex-start' }}
-                  onClick={() => {
-                    setMode(t.id);
-                    if (t.id === 'sign' && !sigUrl) setShowSigPad(true);
-                  }}
-                >
-                  {t.icon} {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="inspector-section">
-            <span className="field-label">Color &amp; Stroke</span>
-            <div className="swatch-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
-              {SWATCHES.map((sw) => (
-                <button
-                  key={sw}
-                  type="button"
-                  className={`swatch-dot ${color.toLowerCase() === sw ? 'active' : ''}`}
-                  style={{ background: sw }}
-                  onClick={() => setColor(sw)}
-                />
-              ))}
-            </div>
-            <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}>
-              <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
-              <label className="row" style={{ gap: 6, fontSize: 12, fontWeight: 600 }}>
-                Size
-                <input
-                  type="range"
-                  min={1}
-                  max={14}
-                  value={strokeSize}
-                  onChange={(e) => setStrokeSize(Number(e.target.value))}
-                  style={{ width: 95 }}
-                />
-                <span style={{ fontFamily: 'var(--mono)' }}>{strokeSize}</span>
-              </label>
-            </div>
-          </div>
-
-          {mode === 'text' && (
-            <div className="inspector-section">
-              <span className="field-label">Text to Stamp (Click Page)</span>
-              <input className="input" value={textInput} onChange={(e) => setTextInput(e.target.value)} placeholder="Type text…" />
-            </div>
-          )}
-
-          {mode === 'stamp' && (
-            <div className="inspector-section">
-              <span className="field-label">Stamp Label</span>
-              <div className="row" style={{ gap: 5 }}>
-                {PRESET_STAMPS.map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    className={`btn-ghost btn-sm ${stampText === st ? 'btn-ye' : ''}`}
-                    onClick={() => setStampText(st)}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
-              <input className="input" value={stampText} onChange={(e) => setStampText(e.target.value)} placeholder="Custom stamp…" />
-            </div>
-          )}
-
-          {(mode === 'sign' || showSigPad) && (
-            <div className="inspector-section">
-              <span className="field-label">Draw Signature</span>
-              <canvas
-                ref={sigCanvasRef}
-                width={240}
-                height={90}
-                onPointerDown={sigDown}
-                onPointerMove={sigMove}
-                onPointerUp={() => {
-                  sigDraw.current = false;
-                }}
-                style={{ border: '1.5px solid var(--ink)', borderRadius: 8, background: '#fff', touchAction: 'none', width: '100%' }}
-              />
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    if (!sigCanvasRef.current) return;
-                    setSigUrl(sigCanvasRef.current.toDataURL('image/png'));
-                    setShowSigPad(false);
-                    setMode('sign');
-                  }}
-                >
-                  Use Signature
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost btn-sm"
-                  onClick={() => sigCanvasRef.current?.getContext('2d')?.clearRect(0, 0, 240, 90)}
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="inspector-section" style={{ flex: 1 }}>
-            <span className="field-label">Page Annotations ({pageStrokes.length})</span>
-            {pageStrokes.length === 0 ? (
-              <div style={{ fontSize: 12, color: 'var(--mute)' }}>Click or drag on the page to add annotations.</div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                {pageStrokes.map((s, idx) => (
-                  <div key={s.id} className="list-item" style={{ padding: '5px 8px' }}>
-                    <span style={{ fontSize: 12, fontWeight: 600 }}>
-                      {idx + 1}. {s.mode} {s.text ? `(“${s.text}”)` : ''}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn-ghost btn-sm"
-                      style={{ padding: '2px 5px', border: 0, color: 'var(--err)' }}
-                      onClick={() => setStrokes((prev) => prev.filter((x) => x.id !== s.id))}
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {out && (
-              <div className="notice ok" style={{ marginTop: 8 }}>
-                Saved <b>{out.name}</b> ({formatBytes(out.blob.size)})
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Status Bar */}
-      <div className="studio-statusbar">
-        <span>
-          {file.name} ({formatBytes(file.size)}) {status ? `· ${status}` : ''}
-        </span>
-        <span>
-          Mode: {toolsMeta.find((t) => t.id === mode)?.label} · Page {pageIdx + 1}/{pages.length} · Zoom {Math.round(scale * 100)}%
-        </span>
+        <RequiredLabelsBar
+          layout={layout}
+          selectedId={primarySelectedId}
+          onChangeType={(t: SheetType) => commitLayout({ ...layout, type: t, labelList: getLabelList(t) })}
+          onClickLabel={handleClickLabel}
+        />
       </div>
     </div>
   );

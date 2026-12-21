@@ -283,15 +283,20 @@ const Workspace: React.FC = () => {
 
         <main className="workspace">
         {!isStudio && (
-          <div className="bot-msg">
+          <div className="bot-msg" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div>
               <h1 className="bot-text">{activeTool ? activeTool.name : matchResult.message}</h1>
               <p className="bot-sub">
                 {activeTool
-                  ? activeTool.description
+                  ? `${activeTool.category} · ${activeTool.description}`
                   : 'Local browser tools. Files stay on your device.'}
               </p>
             </div>
+            {activeTool && (
+              <button type="button" className="panel-close" onClick={closeTool} style={{ flexShrink: 0 }}>
+                <ArrowLeft size={15} /> All / Search
+              </button>
+            )}
           </div>
         )}
 
@@ -406,8 +411,8 @@ const Workspace: React.FC = () => {
               </div>
             )}
 
-            <section className="panel">
-              {isStudio ? (
+            {isStudio ? (
+              <section className="panel">
                 <div className="studio-subbar">
                   <div>
                     <span className="studio-subbar-title">{activeTool.name}</span>
@@ -417,37 +422,49 @@ const Workspace: React.FC = () => {
                     <ArrowLeft size={14} /> All Tools
                   </button>
                 </div>
-              ) : (
-                <div className="panel-header">
-                  <div className="panel-title-wrap">
-                    <h2 className="panel-title">{activeTool.name}</h2>
-                    <p className="panel-desc">{activeTool.category} · {activeTool.description}</p>
-                  </div>
-                  <button type="button" className="panel-close" onClick={closeTool}>
-                    <ArrowLeft size={15} /> All / Search
-                  </button>
-                </div>
-              )}
-              {ActiveComponent && (
-                <Suspense fallback={<div className="notice" style={{ margin: 16 }}>Loading tool...</div>}>
-                  <ActiveComponent
-                    key={activeTool.id}
-                    attachedFiles={attachedFiles}
-                    attachedText={attachedText}
-                    initialQuery={query}
-                    preset={preset}
-                    onClearFiles={() => {
-                      setAttachedFiles([]);
-                      setAttachedText('');
-                    }}
-                    onOpenTool={(id, nextPreset) => {
-                      const target = findToolByIdOrSlug(id);
-                      if (target) openTool(target, nextPreset);
-                    }}
-                  />
-                </Suspense>
-              )}
-            </section>
+                {ActiveComponent && (
+                  <Suspense fallback={<div className="notice" style={{ margin: 16 }}>Loading studio...</div>}>
+                    <ActiveComponent
+                      key={activeTool.id}
+                      attachedFiles={attachedFiles}
+                      attachedText={attachedText}
+                      initialQuery={query}
+                      preset={preset}
+                      onClearFiles={() => {
+                        setAttachedFiles([]);
+                        setAttachedText('');
+                      }}
+                      onOpenTool={(id, nextPreset) => {
+                        const target = findToolByIdOrSlug(id);
+                        if (target) openTool(target, nextPreset);
+                      }}
+                    />
+                  </Suspense>
+                )}
+              </section>
+            ) : (
+              <div className="tool-bare-stage">
+                {ActiveComponent && (
+                  <Suspense fallback={<div className="notice">Loading tool...</div>}>
+                    <ActiveComponent
+                      key={activeTool.id}
+                      attachedFiles={attachedFiles}
+                      attachedText={attachedText}
+                      initialQuery={query}
+                      preset={preset}
+                      onClearFiles={() => {
+                        setAttachedFiles([]);
+                        setAttachedText('');
+                      }}
+                      onOpenTool={(id, nextPreset) => {
+                        const target = findToolByIdOrSlug(id);
+                        if (target) openTool(target, nextPreset);
+                      }}
+                    />
+                  </Suspense>
+                )}
+              </div>
+            )}
           </>
         ) : (
           <>

@@ -1,0 +1,244 @@
+import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight, CopyPlus, Plus, Trash2 } from 'lucide-react';
+import { PAGE_FORMATS, type DocumentProperties } from './models';
+import { BillBlazeColorPicker } from './BillBlazeColorPicker';
+import { BbLabeledNumberRow, BbNumberInput, startBbScrub } from './BillBlazeInputs';
+import { BalloonSlider, DEFAULT_PALETTE, ElevatedLayerButton, PieMenu } from './ui';
+
+const formatShortCode = (label: string): string => {
+  if (label === 'Letter') return 'Lt';
+  if (label === 'Legal') return 'Lg';
+  if (label === 'Custom') return 'cs';
+  return label;
+};
+
+export const PageInspector: React.FC<{
+  docProps: DocumentProperties;
+  pageIdx: number;
+  totalPages: number;
+  onChangePage: (idx: number) => void;
+  onAddPage: () => void;
+  onDuplicatePage: () => void;
+  onDeletePage: () => void;
+  onUpdateProps: (patch: Partial<DocumentProperties>) => void;
+}> = ({ docProps, pageIdx, totalPages, onChangePage, onAddPage, onDuplicatePage, onDeletePage, onUpdateProps }) => {
+  const [unit, setUnit] = useState<'pt' | 'in' | 'cm'>('pt');
+  const unitFactor = unit === 'pt' ? 1 : unit === 'in' ? 1 / 72 : 0.03528;
+  const cycleUnit = () => setUnit((u) => (u === 'pt' ? 'in' : u === 'in' ? 'cm' : 'pt'));
+
+  const pw = docProps.orientation === 'portrait' ? docProps.width : docProps.height;
+  const ph = docProps.orientation === 'portrait' ? docProps.height : docProps.width;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '88px 1fr', gap: 10, alignItems: 'center' }}>
+        <div
+          style={{
+            height: 108,
+            border: '1.5px solid #293132',
+            borderRadius: 12,
+            background: '#eaeaea',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 8,
+          }}
+        >
+          <div
+            style={{
+              width: Math.min(68, (pw / Math.max(pw, ph)) * 84),
+              height: Math.min(88, (ph / Math.max(pw, ph)) * 84),
+              background: '#fff',
+              border: '1px solid #293132',
+              padding: 4,
+              boxSizing: 'border-box',
+            }}
+          >
+            <div style={{ width: '100%', height: '100%', border: '1px dashed #9aa0a2' }} />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontSize: 42, fontWeight: 800, lineHeight: 1, color: '#293132' }}>{pageIdx + 1}</div>
+          <div className="row" style={{ gap: 5 }}>
+            <button type="button" className="btn-ghost btn-sm" disabled={pageIdx === 0} onClick={() => onChangePage(pageIdx - 1)}>
+              <ChevronLeft size={14} />
+            </button>
+            <button type="button" className="btn-ghost btn-sm" disabled={totalPages <= 1} onClick={onDeletePage} title="Delete Page">
+              <Trash2 size={14} />
+            </button>
+            <button type="button" className="btn-ghost btn-sm" disabled={pageIdx >= totalPages - 1} onClick={() => onChangePage(pageIdx + 1)}>
+              <ChevronRight size={14} />
+            </button>
+            <button type="button" className="btn-ghost btn-sm" onClick={onAddPage} title="Add Page">
+              <Plus size={14} />
+            </button>
+            <button type="button" className="btn-ghost btn-sm" onClick={onDuplicatePage} title="Duplicate Page">
+              <CopyPlus size={14} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ borderTop: '1px solid var(--line)', paddingTop: 6, position: 'relative' }}>
+        <div style={{ textAlign: 'center', fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', color: '#293132', marginBottom: 8 }}>
+          FORMATS
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '68px 1fr', gap: 8, alignItems: 'center' }}>
+          <PieMenu
+            radius={72}
+            buttonSize={42}
+            rightClickShowsMenu
+            actions={PAGE_FORMATS.map((f) => ({
+              id: f.label,
+              label: `${f.label} (${f.width}×${f.height})`,
+              shortLabel: formatShortCode(f.label),
+              active: docProps.formatLabel === f.label,
+              onSelect: () => onUpdateProps({ formatLabel: f.label, width: f.width, height: f.height }),
+            }))}
+          >
+            <ElevatedLayerButton
+              width="100%"
+              height={49}
+              borderRadius={8}
+              borderWidth={1.5}
+              depth={3}
+              subfac={4}
+              topColor={DEFAULT_PALETTE.extras[0]}
+              baseColor={DEFAULT_PALETTE.tertiary}
+              textColor="#ffffff"
+              title="Click or right-click to open radial format PieMenu"
+              topStyle={{ fontWeight: 800, fontSize: 13 }}
+            >
+              {formatShortCode(docProps.formatLabel)}
+            </ElevatedLayerButton>
+          </PieMenu>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+            <BbLabeledNumberRow
+              label="width"
+              value={Number((docProps.width * unitFactor).toFixed(2))}
+              min={10}
+              inputWidth={66}
+              unit={unit}
+              onClickUnit={cycleUnit}
+              unitTitle="Click to switch unit (pt / in / cm)"
+              scrubRawValue={docProps.width}
+              onScrubRaw={(v) => onUpdateProps({ width: Math.max(100, v), formatLabel: 'Custom' })}
+              onChange={(v) =>
+                onUpdateProps({ width: Math.max(100, v / unitFactor), formatLabel: 'Custom' })
+              }
+            />
+            <BbLabeledNumberRow
+              label="height"
+              value={Number((docProps.height * unitFactor).toFixed(2))}
+              min={10}
+              inputWidth={66}
+              unit={unit}
+              onClickUnit={cycleUnit}
+              unitTitle="Click to switch unit (pt / in / cm)"
+              scrubRawValue={docProps.height}
+              onScrubRaw={(v) => onUpdateProps({ height: Math.max(100, v), formatLabel: 'Custom' })}
+              onChange={(v) =>
+                onUpdateProps({ height: Math.max(100, v / unitFactor), formatLabel: 'Custom' })
+              }
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 8 }}>
+          <ElevatedLayerButton
+            width="100%"
+            height={32}
+            borderRadius={8}
+            depth={3}
+            subfac={4}
+            toggleOnTap
+            isTapped={docProps.orientation === 'portrait'}
+            topColor={docProps.orientation === 'portrait' ? DEFAULT_PALETTE.extras[1] : '#ffffff'}
+            baseColor={DEFAULT_PALETTE.extras[0]}
+            textColor={DEFAULT_PALETTE.extras[0]}
+            topStyle={{ fontSize: 11.5, fontWeight: 700 }}
+            onClick={() => onUpdateProps({ orientation: 'portrait' })}
+          >
+            portrait
+          </ElevatedLayerButton>
+          <ElevatedLayerButton
+            width="100%"
+            height={32}
+            borderRadius={8}
+            depth={3}
+            subfac={4}
+            toggleOnTap
+            isTapped={docProps.orientation === 'landscape'}
+            topColor={docProps.orientation === 'landscape' ? DEFAULT_PALETTE.extras[1] : '#ffffff'}
+            baseColor={DEFAULT_PALETTE.extras[0]}
+            textColor={DEFAULT_PALETTE.extras[0]}
+            topStyle={{ fontSize: 11.5, fontWeight: 700 }}
+            onClick={() => onUpdateProps({ orientation: 'landscape' })}
+          >
+            landscape
+          </ElevatedLayerButton>
+        </div>
+      </div>
+
+      <div style={{ borderTop: '1px solid var(--line)', paddingTop: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ textAlign: 'center', fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', color: '#293132' }}>
+          STYLES
+        </div>
+
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <span
+            style={{ fontSize: 12, fontWeight: 600, cursor: 'ew-resize' }}
+            title="Drag horizontally to scrub margin"
+            onMouseDown={(e) => startBbScrub(e, docProps.marginAll, 0, (v) => onUpdateProps({ marginAll: v }))}
+          >
+            margin
+          </span>
+          <div className="row" style={{ gap: 6 }}>
+            <BbNumberInput
+              value={docProps.marginAll}
+              min={0}
+              width={56}
+              onChange={(v) => onUpdateProps({ marginAll: v })}
+            />
+            <button
+              type="button"
+              className={`btn-ghost btn-sm ${docProps.useIndividualMargins ? 'btn-ye' : ''}`}
+              onClick={() => onUpdateProps({ useIndividualMargins: !docProps.useIndividualMargins })}
+            >
+              L/R/T/B
+            </button>
+          </div>
+        </div>
+
+        <BalloonSlider
+          value={docProps.marginAll}
+          min={0}
+          max={120}
+          step={1}
+          color={DEFAULT_PALETTE.tertiary}
+          formatLabel={(v) => `${v}pt`}
+          onChange={(v) => onUpdateProps({ marginAll: v })}
+        />
+
+        {docProps.useIndividualMargins && (
+          <div className="grid-2" style={{ gap: 4 }}>
+            {([['L', 'marginLeft'], ['R', 'marginRight'], ['T', 'marginTop'], ['B', 'marginBottom']] as const).map(([lbl, key]) => (
+              <BbLabeledNumberRow
+                key={key}
+                label={lbl}
+                value={docProps[key]}
+                min={0}
+                inputWidth={54}
+                onChange={(v) => onUpdateProps({ [key]: v })}
+              />
+            ))}
+          </div>
+        )}
+
+        <BillBlazeColorPicker value={docProps.pageColor} onChange={(c) => onUpdateProps({ pageColor: c })} />
+      </div>
+    </div>
+  );
+};

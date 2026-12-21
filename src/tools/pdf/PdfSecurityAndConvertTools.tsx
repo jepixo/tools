@@ -1,11 +1,5 @@
 import React, { useState } from 'react';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import JSZip from 'jszip';
-import { diffLines } from 'diff';
-import pixelmatch from 'pixelmatch';
-import { Document, Packer, Paragraph } from 'docx';
-import * as XLSX from 'xlsx';
-import PptxGenJS from 'pptxgenjs';
 import { Download, Lock, Unlock, Wrench } from 'lucide-react';
 import { DropZone } from '../../components/DropZone';
 import { baseName, formatBytes, pdfToBlob, triggerDownload } from '../../utils/format';
@@ -161,6 +155,7 @@ export const PdfToImagesTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
     setZipOut(null);
     try {
       const doc = await openPdfJsDocument(file);
+      const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
       const stem = baseName(file.name);
       const ext = fmt === 'jpeg' ? 'jpg' : fmt;
@@ -309,18 +304,21 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
         const html = `<!doctype html><html><meta charset="utf-8"><title>${stem}</title><body>${pagesText.map((t, i) => `<section><h2>Page ${i + 1}</h2><p>${t.replace(/</g, '&lt;')}</p></section>`).join('')}</body></html>`;
         setOut({ blob: new Blob([html], { type: 'text/html' }), name: `${stem}.html` });
       } else if (format === 'docx') {
+        const { Document, Packer, Paragraph } = await import('docx');
         const docx = new Document({
           sections: [{ children: pagesText.flatMap((t, i) => [new Paragraph({ text: `Page ${i + 1}` }), new Paragraph({ text: t })]) }],
         });
         const blob = await Packer.toBlob(docx);
         setOut({ blob, name: `${stem}.docx` });
       } else if (format === 'xlsx') {
+        const XLSX = await import('xlsx');
         const wb = XLSX.utils.book_new();
         const rows = pagesText.map((t, i) => ({ Page: i + 1, Text: t }));
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'PDF Text');
         const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
         setOut({ blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name: `${stem}.xlsx` });
       } else if (format === 'pptx') {
+        const { default: PptxGenJS } = await import('pptxgenjs');
         const pptx = new PptxGenJS();
         pagesText.forEach((t, i) => {
           const slide = pptx.addSlide();
@@ -490,6 +488,10 @@ export const PdfCompareTool: React.FC<ToolContextProps> = ({ attachedFiles }) =>
         }
         return out.join('\n');
       };
+      const [{ diffLines }, { default: pixelmatch }] = await Promise.all([
+        import('diff'),
+        import('pixelmatch'),
+      ]);
       const [tA, tB] = await Promise.all([extract(docA), extract(docB)]);
       setDiffHtml(diffLines(tA, tB));
 
