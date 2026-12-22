@@ -133,7 +133,16 @@ export interface ItemDecoration {
   foregroundDecoration: BoxDecorationSpec;
   alignment: [number, number];
   transform: TransformSpec;
-  fontFamily: 'Lexend' | 'Helvetica' | 'Times' | 'Courier' | 'Abril Fatface';
+  fontFamily:
+    | 'Lexend'
+    | 'LeagueSpartan'
+    | 'Abril Fatface'
+    | 'PressStart2P'
+    | 'Silkscreen'
+    | 'RedactedScript'
+    | 'Helvetica'
+    | 'Times'
+    | 'Courier';
   fontSize: number;
   fontWeight: 'normal' | 'bold';
   italic: boolean;

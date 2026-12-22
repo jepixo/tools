@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, CopyPlus, Plus, Trash2 } from 'lucide-react';
+import { Building2, ChevronLeft, ChevronRight, CopyPlus, Plus, Sunrise, Trash2 } from 'lucide-react';
 import { PAGE_FORMATS, type DocumentProperties } from './models';
 import { BillBlazeColorPicker } from './BillBlazeColorPicker';
 import { BbLabeledNumberRow, BbNumberInput, startBbScrub } from './BillBlazeInputs';
@@ -114,7 +114,7 @@ export const PageInspector: React.FC<{
               baseColor={DEFAULT_PALETTE.tertiary}
               textColor="#ffffff"
               title="Click or right-click to open radial format PieMenu"
-              topStyle={{ fontWeight: 800, fontSize: 13 }}
+              topStyle={{ fontFamily: "'Bungee', sans-serif", fontWeight: 400, fontSize: 13 }}
             >
               {formatShortCode(docProps.formatLabel)}
             </ElevatedLayerButton>
@@ -155,35 +155,41 @@ export const PageInspector: React.FC<{
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 8 }}>
           <ElevatedLayerButton
             width="100%"
-            height={32}
+            height={38}
             borderRadius={8}
-            depth={3}
-            subfac={4}
+            depth={2}
+            subfac={2}
             toggleOnTap
             isTapped={docProps.orientation === 'portrait'}
             topColor={docProps.orientation === 'portrait' ? DEFAULT_PALETTE.extras[1] : '#ffffff'}
             baseColor={DEFAULT_PALETTE.extras[0]}
             textColor={DEFAULT_PALETTE.extras[0]}
-            topStyle={{ fontSize: 11.5, fontWeight: 700 }}
+            topStyle={{ padding: '0 6px', gap: 5, justifyContent: 'center' }}
             onClick={() => onUpdateProps({ orientation: 'portrait' })}
           >
-            portrait
+            <Building2 size={18} strokeWidth={1.9} />
+            <span style={{ fontFamily: "'Lexend', sans-serif", fontSize: 12.5, fontWeight: 800, letterSpacing: '-0.06em', lineHeight: 0.82, textAlign: 'left' }}>
+              port<br />rait
+            </span>
           </ElevatedLayerButton>
           <ElevatedLayerButton
             width="100%"
-            height={32}
+            height={38}
             borderRadius={8}
-            depth={3}
-            subfac={4}
+            depth={2}
+            subfac={2}
             toggleOnTap
             isTapped={docProps.orientation === 'landscape'}
             topColor={docProps.orientation === 'landscape' ? DEFAULT_PALETTE.extras[1] : '#ffffff'}
             baseColor={DEFAULT_PALETTE.extras[0]}
             textColor={DEFAULT_PALETTE.extras[0]}
-            topStyle={{ fontSize: 11.5, fontWeight: 700 }}
+            topStyle={{ padding: '0 6px', gap: 5, justifyContent: 'center' }}
             onClick={() => onUpdateProps({ orientation: 'landscape' })}
           >
-            landscape
+            <Sunrise size={18} strokeWidth={1.9} />
+            <span style={{ fontFamily: "'Lexend', sans-serif", fontSize: 12.5, fontWeight: 800, letterSpacing: '-0.06em', lineHeight: 0.82, textAlign: 'left' }}>
+              land<br />scape
+            </span>
           </ElevatedLayerButton>
         </div>
       </div>

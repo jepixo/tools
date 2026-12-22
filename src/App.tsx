@@ -413,15 +413,17 @@ const Workspace: React.FC = () => {
 
             {isStudio ? (
               <section className="panel">
-                <div className="studio-subbar">
-                  <div>
-                    <span className="studio-subbar-title">{activeTool.name}</span>
-                    <span className="studio-subbar-desc">{activeTool.description}</span>
+                {activeTool.id !== 'pdf-studio' && (
+                  <div className="studio-subbar">
+                    <div>
+                      <span className="studio-subbar-title">{activeTool.name}</span>
+                      <span className="studio-subbar-desc">{activeTool.description}</span>
+                    </div>
+                    <button type="button" className="panel-close" style={{ padding: '4px 10px', fontSize: 12 }} onClick={closeTool}>
+                      <ArrowLeft size={14} /> All Tools
+                    </button>
                   </div>
-                  <button type="button" className="panel-close" style={{ padding: '4px 10px', fontSize: 12 }} onClick={closeTool}>
-                    <ArrowLeft size={14} /> All Tools
-                  </button>
-                </div>
+                )}
                 {ActiveComponent && (
                   <Suspense fallback={<div className="notice" style={{ margin: 16 }}>Loading studio...</div>}>
                     <ActiveComponent

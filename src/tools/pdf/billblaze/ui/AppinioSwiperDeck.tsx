@@ -238,7 +238,7 @@ export const AppinioSwiperDeck = React.forwardRef<AppinioSwiperRef, AppinioSwipe
             flexDirection: 'column',
             background: DEFAULT_PALETTE.primary,
             border: `2px solid ${DEFAULT_PALETTE.extras[0]}`,
-            borderRadius: 26,
+            borderRadius: 24,
             overflow: 'hidden',
             transform: flyingOut
               ? `translate(${flyingOut.x}px, ${flyingOut.y}px) rotate(${flyingOut.rot}deg)`
@@ -247,9 +247,7 @@ export const AppinioSwiperDeck = React.forwardRef<AppinioSwiperRef, AppinioSwipe
             transition: isDragging
               ? 'none'
               : `transform ${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${durationMs}ms ease`,
-            boxShadow: isDragging
-              ? '0 18px 34px rgba(41,49,50,0.22)'
-              : '0 2px 0 rgba(41,49,50,0.08)',
+            boxShadow: isDragging ? '0 14px 28px rgba(41,49,50,0.22)' : 'none',
             willChange: 'transform',
           }}
         >

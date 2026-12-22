@@ -63,10 +63,14 @@ export const QuillTextToolbar: React.FC<{
           }}
         >
           <option value="Lexend">Lexend</option>
+          <option value="LeagueSpartan">LeagueSpartan</option>
+          <option value="Abril Fatface">Abril Fatface</option>
+          <option value="PressStart2P">PressStart2P</option>
+          <option value="Silkscreen">Silkscreen</option>
+          <option value="RedactedScript">RedactedScript</option>
           <option value="Helvetica">Helvetica</option>
           <option value="Times">Times</option>
           <option value="Courier">Courier</option>
-          <option value="Abril Fatface">Abril Fatface</option>
         </select>
 
         <button

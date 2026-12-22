@@ -543,7 +543,7 @@ export const PdfStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
         style={{ width: `${(wH1 * 100).toFixed(2)}%` }}
       >
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 4, padding: '2px 8px' }}>
-          <div className="bb-minimap-title" style={{ fontFamily: 'var(--mono)', fontSize: 12.5, fontWeight: 700, letterSpacing: '-0.04em' }}>
+          <div className="bb-minimap-title" style={{ fontFamily: "'Silkscreen', var(--mono)", fontSize: 11.5, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.05 }}>
             Bill<br />Blaze.
           </div>
         </div>
@@ -809,17 +809,23 @@ export const PdfStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
           </ElevatedLayerButton>
         </div>
 
-        {/* Layered Property Tabs Row (Page, Text/Sized/List/Table) */}
+        {/* Layered Property Tabs Row (auto-expands Page tab when nothing is selected) */}
         <div className="bb-prop-tabs-row">
           <button
             type="button"
             className="bb-win-pill"
             style={{
-              flex: 1,
-              height: 44,
-              borderRadius: 8,
-              outline: inspectorMode === 'page' ? '3px dashed #ffffff' : 'none',
-              outlineOffset: 2,
+              flex: selectedNode ? '0 0 46px' : 1,
+              width: selectedNode ? 46 : undefined,
+              height: 46,
+              flexShrink: 0,
+              borderRadius: 10,
+              border: '1.5px solid #293132',
+              boxShadow: '2.5px 2.5px 0 #293132',
+              outline: inspectorMode === 'page' && selectedNode ? '2.5px solid #ffffff' : 'none',
+              outlineOffset: 0,
+              cursor: 'pointer',
+              transition: 'flex 180ms ease, width 180ms ease',
             }}
             title="Page Properties"
             onClick={() => setInspectorMode('page')}
