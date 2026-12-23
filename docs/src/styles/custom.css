@@ -1,0 +1,64 @@
+@import '@fontsource/lexend/400.css';
+@import '@fontsource/lexend/600.css';
+@import '@fontsource/lexend/700.css';
+@import '@fontsource/bungee/400.css';
+@import '@fontsource/noto-sans-devanagari/400.css';
+@import '@fontsource/noto-sans-devanagari/700.css';
+@import '@fontsource/noto-sans-tamil/400.css';
+@import '@fontsource/noto-sans-tamil/700.css';
+@import '@fontsource/noto-sans-malayalam/400.css';
+@import '@fontsource/noto-sans-malayalam/700.css';
+
+:root {
+  --sl-font: 'Lexend';
+  --sl-color-accent-low: #1f3a20;
+  --sl-color-accent: #3d9441;
+  --sl-color-accent-high: #c4ecc6;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #e8f7ee;
+  --sl-color-accent: #2f7433;
+  --sl-color-accent-high: #1f4d22;
+}
+
+:root:lang(hi),
+:root:lang(mr) {
+  --sl-font: 'Lexend', 'Noto Sans Devanagari';
+  --sl-line-height: 1.9;
+  --sl-line-height-headings: 1.45;
+}
+:root:lang(ta) {
+  --sl-font: 'Lexend', 'Noto Sans Tamil';
+  --sl-line-height: 1.9;
+  --sl-line-height-headings: 1.5;
+}
+:root:lang(ml) {
+  --sl-font: 'Lexend', 'Noto Sans Malayalam';
+  --sl-line-height: 1.95;
+  --sl-line-height-headings: 1.55;
+}
+:root:is(:lang(hi), :lang(mr), :lang(ta), :lang(ml)) * {
+  letter-spacing: normal !important;
+  text-transform: none !important;
+}
+
+.site-title {
+  font-family: 'Bungee', var(--sl-font);
+}
+
+/* Neo-brutalist: thick borders and hard offset shadows. */
+.header {
+  border-bottom: 3px solid var(--sl-color-white);
+}
+.sl-markdown-content table {
+  border: 2px solid var(--sl-color-white);
+  box-shadow: 4px 4px 0 var(--sl-color-white);
+  display: table;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.pagination-links a,
+.card {
+  border: 2px solid var(--sl-color-white);
+  box-shadow: 4px 4px 0 var(--sl-color-white);
+}

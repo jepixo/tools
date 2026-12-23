@@ -1,0 +1,9 @@
+{
+  "starlightVersions.link.latest": "अद्यतन दस्तावेज़ों के लिए <a href={{link}}>नवीनतम संस्करण</a> पर जाएँ।",
+  "starlightVersions.outdated.label": "यह सामग्री {{label}} के लिए है।",
+  "starlightVersions.outdated.slug": "यह सामग्री {{slug}} संस्करण के लिए है।",
+  "starlightVersions.search.link.latest": "ताज़ा परिणामों के लिए <a href={{link}}>नवीनतम संस्करण</a> पर जाएँ।",
+  "starlightVersions.search.outdated.label": "खोज {{label}} तक सीमित।",
+  "starlightVersions.search.outdated.slug": "खोज {{slug}} संस्करण तक सीमित।",
+  "starlightVersions.select.accessibleLabel": "संस्करण चुनें"
+}
