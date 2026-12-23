@@ -1,0 +1,189 @@
+/* Per-language layout. Loaded after app.css. Text metrics are driven by variables
+   on :root:lang(xx); components that size text should read them. */
+@import '@fontsource/noto-sans-devanagari/devanagari-400.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-600.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-700.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-800.css';
+@import '@fontsource/noto-sans-tamil/tamil-400.css';
+@import '@fontsource/noto-sans-tamil/tamil-600.css';
+@import '@fontsource/noto-sans-tamil/tamil-700.css';
+@import '@fontsource/noto-sans-tamil/tamil-800.css';
+@import '@fontsource/noto-sans-malayalam/malayalam-400.css';
+@import '@fontsource/noto-sans-malayalam/malayalam-600.css';
+@import '@fontsource/noto-sans-malayalam/malayalam-700.css';
+@import '@fontsource/noto-sans-malayalam/malayalam-800.css';
+
+:root {
+  --i18n-leading: 1.55;
+  --i18n-leading-tight: 1.15;
+  --i18n-control-height: 34px;
+  --i18n-strip-width: 72px;
+  --i18n-title-size: clamp(24px, 3.6vw, 38px);
+  --i18n-card-min: 240px;
+}
+
+:root:lang(hi),
+:root:lang(mr) {
+  --font-main: 'Lexend', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --i18n-leading: 1.7;
+  --i18n-leading-tight: 1.4;
+  --i18n-control-height: 38px;
+  --i18n-strip-width: 82px;
+}
+
+:root:lang(ta) {
+  --font-main: 'Lexend', 'Noto Sans Tamil', system-ui, sans-serif;
+  --i18n-leading: 1.7;
+  --i18n-leading-tight: 1.45;
+  --i18n-control-height: 38px;
+  --i18n-strip-width: 92px;
+  --i18n-title-size: clamp(20px, 3vw, 32px);
+  --i18n-card-min: 270px;
+}
+
+:root:lang(ml) {
+  --font-main: 'Lexend', 'Noto Sans Malayalam', system-ui, sans-serif;
+  --i18n-leading: 1.75;
+  --i18n-leading-tight: 1.5;
+  --i18n-control-height: 38px;
+  --i18n-strip-width: 92px;
+  --i18n-title-size: clamp(20px, 3vw, 32px);
+  --i18n-card-min: 270px;
+}
+
+:root:lang(de),
+:root:lang(es) {
+  --i18n-strip-width: 86px;
+  --i18n-card-min: 260px;
+}
+
+:root:lang(de) {
+  --i18n-title-size: clamp(22px, 3.4vw, 36px);
+}
+
+body {
+  line-height: var(--i18n-leading);
+}
+
+/* Controls grow with their label instead of clipping it. */
+.btn,
+.btn-ghost,
+.top-btn,
+.cat-pill,
+.tool-pill,
+.mobile-quick-btn,
+.panel-close,
+.composer-go,
+.input,
+.select {
+  min-height: var(--i18n-control-height);
+  height: auto;
+}
+
+.btn-sm {
+  min-height: calc(var(--i18n-control-height) - 6px);
+}
+
+button,
+.field-label,
+.stat-label {
+  overflow-wrap: anywhere;
+}
+
+.bot-text {
+  font-size: var(--i18n-title-size);
+  line-height: var(--i18n-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.tool-card-title,
+.tool-card-desc,
+.strip-btn {
+  line-height: var(--i18n-leading-tight);
+}
+
+.left-strip {
+  width: var(--i18n-strip-width);
+}
+
+.strip-btn {
+  width: calc(var(--i18n-strip-width) - 12px);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.results-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--i18n-card-min)), 1fr));
+}
+
+/* Long category badges wrap below the title rather than squeezing it. */
+.tool-card-head {
+  flex-wrap: wrap;
+}
+
+.tool-card-cat {
+  white-space: normal;
+}
+
+.row {
+  flex-wrap: wrap;
+}
+
+.grid-2 > *,
+.grid-3 > * {
+  min-width: 0;
+}
+
+/* Indic scripts: no tracking or forced case, both of which break conjuncts and matras. */
+:root:is(:lang(hi), :lang(mr), :lang(ta), :lang(ml)) * {
+  letter-spacing: normal !important;
+  text-transform: none !important;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: var(--radius-sm);
+  padding: 0 8px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.lang-switch select {
+  min-height: calc(var(--i18n-control-height) - 4px);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lang-switch option {
+  color: var(--ink);
+  background: #fff;
+}
+
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.topbar-link {
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.app-version {
+  font-size: 11px;
+  color: var(--mute);
+  text-align: center;
+  margin-top: auto;
+}
