@@ -1,0 +1,9 @@
+// Static-assets-only Worker: no server code. `site/` is produced by scripts/assemble-site.mjs.
+{
+  "name": "jpxo-tools",
+  "compatibility_date": "2026-12-18",
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  }
+}
