@@ -10,6 +10,6 @@ Das Pushen des Tags startet einen GitHub-Actions-Workflow, der:
 2. App und Dokumentation baut,
 3. eine Kopie der Doku für diese Version speichert,
 4. ein GitHub-Release mit Notizen und einer ZIP der gebauten Website anlegt,
-5. nach Cloudflare ausliefert, sofern Zugangsdaten hinterlegt sind.
+5. den Branch `releases` aktualisiert, aus dem Cloudflare baut und ausliefert.
 
 Nach dem ersten Release lassen sich ältere Versionen über das Versionsmenü lesen.

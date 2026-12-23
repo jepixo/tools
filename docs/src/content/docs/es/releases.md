@@ -10,6 +10,6 @@ Al subir la etiqueta se inicia un flujo de GitHub Actions que:
 2. compila la aplicación y esta documentación,
 3. guarda una copia de la documentación de esa versión,
 4. crea una release en GitHub con notas y un zip del sitio compilado,
-5. despliega en Cloudflare si el repositorio tiene credenciales.
+5. actualiza la rama `releases`, desde la que Cloudflare compila y despliega.
 
 Tras la primera versión, un menú de versiones permite leer las anteriores.
