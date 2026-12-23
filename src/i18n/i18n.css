@@ -84,10 +84,29 @@ body {
   min-height: calc(var(--i18n-control-height) - 6px);
 }
 
+/* break-word, not anywhere: a word splits only when it cannot fit on a line of its own. */
 button,
 .field-label,
 .stat-label {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* The send button widens to its label instead of being a fixed circle. */
+.composer-go {
+  width: auto;
+  min-width: 52px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Quick categories move to a second line rather than splitting a word. */
+.mobile-quick-row {
+  flex-wrap: wrap;
+}
+
+.mobile-quick-btn {
+  flex: 1 0 auto;
 }
 
 .bot-text {
@@ -186,4 +205,11 @@ button,
   color: var(--mute);
   text-align: center;
   margin-top: auto;
+}
+
+/* The bottom composer starts where the (wider) left strip ends. */
+@media (min-width: 769px) {
+  .composer-wrap {
+    left: var(--i18n-strip-width);
+  }
 }

@@ -46,8 +46,13 @@
   font-family: 'Bungee', var(--sl-font);
 }
 
+/* Room for translated theme names; Starlight fixes this width in em. */
+.header label:has(select) {
+  --sl-select-width: 8em !important;
+}
+
 /* Neo-brutalist: thick borders and hard offset shadows. */
-.header {
+header.header {
   border-bottom: 3px solid var(--sl-color-white);
 }
 .sl-markdown-content table {
