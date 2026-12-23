@@ -56,6 +56,8 @@ type Vars = Record<string, string | number>;
 
 export interface I18n {
   locale: Locale;
+  /** Pass to Intl / toLocaleString. Undefined for English: follow the browser. */
+  intlLocale: string | undefined;
   setLocale: (next: Locale) => void;
   /** Plural messages choose their form from `vars.count`. */
   t: (key: MessageKey, vars?: Vars) => string;
@@ -103,6 +105,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const plural = new Intl.PluralRules(locale);
     return {
       locale,
+      // Marathi would default to Devanagari digits, unlike the rest of the UI.
+      intlLocale: locale === 'en' ? undefined : locale === 'mr' ? 'mr-u-nu-latn' : locale,
       setLocale: (next) => {
         try {
           localStorage.setItem(STORAGE_KEY, next);

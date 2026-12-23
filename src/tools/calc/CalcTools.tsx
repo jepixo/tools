@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import type { ToolContextProps } from '../../types/tool';
+import { useI18n } from '../../i18n';
 
 /* 1. Percentage Calculator */
 export const PercentageCalcTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [pct, setPct] = useState(15);
   const [ofVal, setOfVal] = useState(200);
   const [part, setPart] = useState(30);
@@ -10,19 +12,19 @@ export const PercentageCalcTool: React.FC<ToolContextProps> = () => {
   return (
     <div className="grid-2">
       <div className="stat-card field" style={{ gap: 8 }}>
-        <b>What is {pct}% of {ofVal}?</b>
+        <b>{t('calc.whatIsPct', { pct, of: ofVal })}</b>
         <div className="row">
           <input className="input" style={{ width: 90 }} type="number" value={pct} onChange={(e) => setPct(Number(e.target.value))} />
-          <span>% of</span>
+          <span>{t('calc.percentOf')}</span>
           <input className="input" style={{ width: 110 }} type="number" value={ofVal} onChange={(e) => setOfVal(Number(e.target.value))} />
         </div>
         <div className="stat-val">{((pct / 100) * ofVal).toFixed(2)}</div>
       </div>
       <div className="stat-card field" style={{ gap: 8 }}>
-        <b>{part} is what % of {whole}?</b>
+        <b>{t('calc.isWhatPct', { part, whole })}</b>
         <div className="row">
           <input className="input" style={{ width: 90 }} type="number" value={part} onChange={(e) => setPart(Number(e.target.value))} />
-          <span>of</span>
+          <span>{t('calc.of')}</span>
           <input className="input" style={{ width: 110 }} type="number" value={whole} onChange={(e) => setWhole(Number(e.target.value))} />
         </div>
         <div className="stat-val">{whole ? ((part / whole) * 100).toFixed(2) : 0}%</div>
@@ -33,6 +35,7 @@ export const PercentageCalcTool: React.FC<ToolContextProps> = () => {
 
 /* 2. EMI Calculator */
 export const EmiCalcTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [principal, setPrincipal] = useState(500000);
   const [rate, setRate] = useState(8.5);
   const [months, setMonths] = useState(60);
@@ -42,14 +45,14 @@ export const EmiCalcTool: React.FC<ToolContextProps> = () => {
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-3">
-        <label className="field"><span className="field-label">Loan Amount</span><input className="input" type="number" value={principal} onChange={(e) => setPrincipal(Number(e.target.value))} /></label>
-        <label className="field"><span className="field-label">Annual Rate (%)</span><input className="input" type="number" step={0.1} value={rate} onChange={(e) => setRate(Number(e.target.value))} /></label>
-        <label className="field"><span className="field-label">Tenure (Months)</span><input className="input" type="number" value={months} onChange={(e) => setMonths(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.loanAmount')}</span><input className="input" type="number" value={principal} onChange={(e) => setPrincipal(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.annualRate')}</span><input className="input" type="number" step={0.1} value={rate} onChange={(e) => setRate(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.tenure')}</span><input className="input" type="number" value={months} onChange={(e) => setMonths(Number(e.target.value))} /></label>
       </div>
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">Monthly EMI</div><div className="stat-val">{emi.toFixed(2)}</div></div>
-        <div className="stat-card"><div className="stat-label">Total Interest</div><div className="stat-val">{(total - principal).toFixed(2)}</div></div>
-        <div className="stat-card"><div className="stat-label">Total Payment</div><div className="stat-val">{total.toFixed(2)}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.monthlyEmi')}</div><div className="stat-val">{emi.toFixed(2)}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.totalInterest')}</div><div className="stat-val">{(total - principal).toFixed(2)}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.totalPayment')}</div><div className="stat-val">{total.toFixed(2)}</div></div>
       </div>
     </div>
   );
@@ -57,6 +60,7 @@ export const EmiCalcTool: React.FC<ToolContextProps> = () => {
 
 /* 3. GST Calculator */
 export const GstCalcTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [amount, setAmount] = useState(1000);
   const [rate, setRate] = useState(18);
   const [mode, setMode] = useState<'add' | 'remove'>('add');
@@ -66,23 +70,23 @@ export const GstCalcTool: React.FC<ToolContextProps> = () => {
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-3">
-        <label className="field"><span className="field-label">Amount</span><input className="input" type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></label>
-        <label className="field"><span className="field-label">GST Rate (%)</span>
+        <label className="field"><span className="field-label">{t('calc.amount')}</span><input className="input" type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.gstRate')}</span>
           <select className="select" value={rate} onChange={(e) => setRate(Number(e.target.value))}>
             {[5, 12, 18, 28].map((v) => <option key={v} value={v}>{v}%</option>)}
           </select>
         </label>
-        <label className="field"><span className="field-label">Mode</span>
+        <label className="field"><span className="field-label">{t('calc.mode')}</span>
           <select className="select" value={mode} onChange={(e) => setMode(e.target.value as any)}>
-            <option value="add">Add GST (Exclusive)</option>
-            <option value="remove">Remove GST (Inclusive)</option>
+            <option value="add">{t('calc.gstAdd')}</option>
+            <option value="remove">{t('calc.gstRemove')}</option>
           </select>
         </label>
       </div>
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">Net Amount</div><div className="stat-val">{net.toFixed(2)}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.netAmount')}</div><div className="stat-val">{net.toFixed(2)}</div></div>
         <div className="stat-card"><div className="stat-label">GST ({rate}%)</div><div className="stat-val">{gst.toFixed(2)}</div></div>
-        <div className="stat-card"><div className="stat-label">Total</div><div className="stat-val">{gross.toFixed(2)}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.total')}</div><div className="stat-val">{gross.toFixed(2)}</div></div>
       </div>
     </div>
   );
@@ -90,6 +94,7 @@ export const GstCalcTool: React.FC<ToolContextProps> = () => {
 
 /* 4. Age & Date Difference */
 export const AgeDiffTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [from, setFrom] = useState('2000-01-01');
   const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
   const d1 = new Date(from);
@@ -99,13 +104,13 @@ export const AgeDiffTool: React.FC<ToolContextProps> = () => {
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-2">
-        <label className="field"><span className="field-label">From Date</span><input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="field"><span className="field-label">To Date</span><input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="field"><span className="field-label">{t('calc.fromDate')}</span><input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="field"><span className="field-label">{t('calc.toDate')}</span><input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       </div>
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">Approx Years</div><div className="stat-val">{Number.isFinite(years) ? years : 0}</div></div>
-        <div className="stat-card"><div className="stat-label">Total Days</div><div className="stat-val">{Number.isFinite(days) ? days.toLocaleString() : 0}</div></div>
-        <div className="stat-card"><div className="stat-label">Total Weeks</div><div className="stat-val">{Number.isFinite(days) ? (days / 7).toFixed(1) : 0}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.approxYears')}</div><div className="stat-val">{Number.isFinite(years) ? years : 0}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.totalDays')}</div><div className="stat-val">{Number.isFinite(days) ? days.toLocaleString(intlLocale) : 0}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.totalWeeks')}</div><div className="stat-val">{Number.isFinite(days) ? (days / 7).toFixed(1) : 0}</div></div>
       </div>
     </div>
   );
@@ -119,6 +124,7 @@ const UNIT_FACTORS: Record<string, Record<string, number>> = {
 };
 
 export const UnitConverterTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [cat, setCat] = useState<'Length' | 'Weight' | 'Data'>('Length');
   const [val, setVal] = useState(1);
   const units = Object.keys(UNIT_FACTORS[cat]);
@@ -131,35 +137,36 @@ export const UnitConverterTool: React.FC<ToolContextProps> = () => {
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-3">
-        <select className="select" value={cat} onChange={(e) => {
+        <select className="select" aria-label={t('calc.category')} value={cat} onChange={(e) => {
           const c = e.target.value as any;
           setCat(c);
           const ks = Object.keys(UNIT_FACTORS[c]);
           setFromU(ks[0]);
           setToU(ks[1]);
         }}>
-          <option value="Length">Length</option>
-          <option value="Weight">Weight</option>
-          <option value="Data">Data Storage</option>
+          <option value="Length">{t('calc.unit.Length')}</option>
+          <option value="Weight">{t('calc.unit.Weight')}</option>
+          <option value="Data">{t('calc.unit.Data')}</option>
         </select>
-        <input className="input" type="number" value={val} onChange={(e) => setVal(Number(e.target.value))} />
+        <input className="input" type="number" aria-label={t('calc.number')} value={val} onChange={(e) => setVal(Number(e.target.value))} />
         <div className="row">
           <select className="select" style={{ flex: 1 }} value={fromU} onChange={(e) => setFromU(e.target.value)}>{units.map((u) => <option key={u}>{u}</option>)}</select>
           <span>→</span>
           <select className="select" style={{ flex: 1 }} value={toU} onChange={(e) => setToU(e.target.value)}>{units.map((u) => <option key={u}>{u}</option>)}</select>
         </div>
       </div>
-      <div className="stat-card"><div className="stat-label">Result</div><div className="stat-val">{Number.isFinite(out) ? out.toPrecision(6).replace(/\.?0+$/, '') : 0} {toU}</div></div>
+      <div className="stat-card"><div className="stat-label">{t('calc.result')}</div><div className="stat-val">{Number.isFinite(out) ? out.toPrecision(6).replace(/\.?0+$/, '') : 0} {toU}</div></div>
     </div>
   );
 };
 
 /* 6. Number to Words */
 export const NumberToWordsTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [num, setNum] = useState('12345');
   const toWords = (nStr: string) => {
     const n = parseInt(nStr, 10);
-    if (!Number.isFinite(n)) return 'Enter an integer';
+    if (!Number.isFinite(n)) return t('calc.enterInteger');
     if (n === 0) return 'zero';
     const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
     const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
@@ -180,14 +187,15 @@ export const NumberToWordsTool: React.FC<ToolContextProps> = () => {
   };
   return (
     <div className="field" style={{ gap: 10 }}>
-      <input className="input" type="number" value={num} onChange={(e) => setNum(e.target.value)} />
-      <div className="stat-card"><div className="stat-label">In Words</div><div className="stat-val" style={{ fontSize: 18 }}>{toWords(num)}</div></div>
+      <input className="input" type="number" aria-label={t('calc.number')} value={num} onChange={(e) => setNum(e.target.value)} />
+      <div className="stat-card"><div className="stat-label">{t('calc.inWords')}</div><div className="stat-val" style={{ fontSize: 18 }}>{toWords(num)}</div></div>
     </div>
   );
 };
 
 /* 7. SIP & Compound Interest */
 export const SipCompoundTool: React.FC<ToolContextProps> = ({ preset }) => {
+  const { t, intlLocale } = useI18n();
   const [monthly, setMonthly] = useState(5000);
   const [lump, setLump] = useState(10000);
   const [rate, setRate] = useState(12);
@@ -203,17 +211,17 @@ export const SipCompoundTool: React.FC<ToolContextProps> = ({ preset }) => {
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-3">
         {isSip ? (
-          <label className="field"><span className="field-label">Monthly SIP</span><input className="input" type="number" value={monthly} onChange={(e) => setMonthly(Number(e.target.value))} /></label>
+          <label className="field"><span className="field-label">{t('calc.monthlySip')}</span><input className="input" type="number" value={monthly} onChange={(e) => setMonthly(Number(e.target.value))} /></label>
         ) : (
-          <label className="field"><span className="field-label">Principal</span><input className="input" type="number" value={lump} onChange={(e) => setLump(Number(e.target.value))} /></label>
+          <label className="field"><span className="field-label">{t('calc.principal')}</span><input className="input" type="number" value={lump} onChange={(e) => setLump(Number(e.target.value))} /></label>
         )}
-        <label className="field"><span className="field-label">Annual Return (%)</span><input className="input" type="number" step={0.5} value={rate} onChange={(e) => setRate(Number(e.target.value))} /></label>
-        <label className="field"><span className="field-label">Years</span><input className="input" type="number" value={years} onChange={(e) => setYears(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.annualReturn')}</span><input className="input" type="number" step={0.5} value={rate} onChange={(e) => setRate(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.years')}</span><input className="input" type="number" value={years} onChange={(e) => setYears(Number(e.target.value))} /></label>
       </div>
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">Invested</div><div className="stat-val">{invested.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div></div>
-        <div className="stat-card"><div className="stat-label">Est. Returns</div><div className="stat-val">{(total - invested).toLocaleString(undefined, { maximumFractionDigits: 0 })}</div></div>
-        <div className="stat-card"><div className="stat-label">Future Value</div><div className="stat-val">{total.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.invested')}</div><div className="stat-val">{invested.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.estReturns')}</div><div className="stat-val">{(total - invested).toLocaleString(intlLocale, { maximumFractionDigits: 0 })}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.futureValue')}</div><div className="stat-val">{total.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}</div></div>
       </div>
     </div>
   );
@@ -221,58 +229,62 @@ export const SipCompoundTool: React.FC<ToolContextProps> = ({ preset }) => {
 
 /* 8. Discount & BMI & Date Adder & Base Converter */
 export const DiscountCalcTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [price, setPrice] = useState(120);
   const [off, setOff] = useState(25);
   const saved = (price * off) / 100;
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-2">
-        <label className="field"><span className="field-label">Original Price</span><input className="input" type="number" value={price} onChange={(e) => setPrice(Number(e.target.value))} /></label>
-        <label className="field"><span className="field-label">Discount (%)</span><input className="input" type="number" value={off} onChange={(e) => setOff(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.originalPrice')}</span><input className="input" type="number" value={price} onChange={(e) => setPrice(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.discount')}</span><input className="input" type="number" value={off} onChange={(e) => setOff(Number(e.target.value))} /></label>
       </div>
       <div className="grid-2">
-        <div className="stat-card"><div className="stat-label">Final Price</div><div className="stat-val">{(price - saved).toFixed(2)}</div></div>
-        <div className="stat-card"><div className="stat-label">You Save</div><div className="stat-val">{saved.toFixed(2)}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.finalPrice')}</div><div className="stat-val">{(price - saved).toFixed(2)}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.youSave')}</div><div className="stat-val">{saved.toFixed(2)}</div></div>
       </div>
     </div>
   );
 };
 
 export const BmiCalcTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [kg, setKg] = useState(70);
   const [cm, setCm] = useState(175);
   const bmi = cm > 0 ? kg / Math.pow(cm / 100, 2) : 0;
-  const cat = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Overweight' : 'Obese';
+  const cat = t(bmi < 18.5 ? 'calc.underweight' : bmi < 25 ? 'calc.normal' : bmi < 30 ? 'calc.overweight' : 'calc.obese');
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-2">
-        <label className="field"><span className="field-label">Weight (kg)</span><input className="input" type="number" value={kg} onChange={(e) => setKg(Number(e.target.value))} /></label>
-        <label className="field"><span className="field-label">Height (cm)</span><input className="input" type="number" value={cm} onChange={(e) => setCm(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.weightKg')}</span><input className="input" type="number" value={kg} onChange={(e) => setKg(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.heightCm')}</span><input className="input" type="number" value={cm} onChange={(e) => setCm(Number(e.target.value))} /></label>
       </div>
       <div className="grid-2">
         <div className="stat-card"><div className="stat-label">BMI</div><div className="stat-val">{bmi.toFixed(1)}</div></div>
-        <div className="stat-card"><div className="stat-label">Category</div><div className="stat-val">{cat}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.category')}</div><div className="stat-val">{cat}</div></div>
       </div>
     </div>
   );
 };
 
 export const DateAdderTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [start, setStart] = useState(() => new Date().toISOString().slice(0, 10));
   const [days, setDays] = useState(30);
   const target = new Date(new Date(start).getTime() + days * 86400000);
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-2">
-        <label className="field"><span className="field-label">Start Date</span><input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></label>
-        <label className="field"><span className="field-label">Add / Subtract Days</span><input className="input" type="number" value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
+        <label className="field"><span className="field-label">{t('calc.startDate')}</span><input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></label>
+        <label className="field"><span className="field-label">{t('calc.addDays')}</span><input className="input" type="number" value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
       </div>
-      <div className="stat-card"><div className="stat-label">Result Date</div><div className="stat-val">{isNaN(target.getTime()) ? 'Invalid' : target.toDateString()}</div></div>
+      <div className="stat-card"><div className="stat-label">{t('calc.resultDate')}</div><div className="stat-val">{isNaN(target.getTime()) ? t('calc.invalid') : target.toLocaleDateString(intlLocale, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</div></div>
     </div>
   );
 };
 
 export const NumberBaseTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [val, setVal] = useState('255');
   const [base, setBase] = useState(10);
   const parsed = parseInt(val, base);
@@ -280,20 +292,20 @@ export const NumberBaseTool: React.FC<ToolContextProps> = () => {
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-2">
-        <input className="input mono" value={val} onChange={(e) => setVal(e.target.value)} />
+        <input className="input mono" aria-label={t('calc.number')} value={val} onChange={(e) => setVal(e.target.value)} />
         <select className="select" value={base} onChange={(e) => setBase(Number(e.target.value))}>
-          <option value={10}>Decimal (10)</option>
-          <option value={2}>Binary (2)</option>
-          <option value={8}>Octal (8)</option>
-          <option value={16}>Hexadecimal (16)</option>
+          <option value={10}>{t('calc.decimal')}</option>
+          <option value={2}>{t('calc.binary')}</option>
+          <option value={8}>{t('calc.octal')}</option>
+          <option value={16}>{t('calc.hexadecimal')}</option>
         </select>
       </div>
       {valid && (
         <div className="grid-2">
-          <div className="stat-card"><div className="stat-label">Binary (2)</div><div className="stat-val" style={{ fontSize: 16 }}>{parsed.toString(2)}</div></div>
-          <div className="stat-card"><div className="stat-label">Octal (8)</div><div className="stat-val" style={{ fontSize: 16 }}>{parsed.toString(8)}</div></div>
-          <div className="stat-card"><div className="stat-label">Decimal (10)</div><div className="stat-val" style={{ fontSize: 16 }}>{parsed.toString(10)}</div></div>
-          <div className="stat-card"><div className="stat-label">Hex (16)</div><div className="stat-val" style={{ fontSize: 16 }}>{parsed.toString(16).toUpperCase()}</div></div>
+          <div className="stat-card"><div className="stat-label">{t('calc.binary')}</div><div className="stat-val" style={{ fontSize: 16 }}>{parsed.toString(2)}</div></div>
+          <div className="stat-card"><div className="stat-label">{t('calc.octal')}</div><div className="stat-val" style={{ fontSize: 16 }}>{parsed.toString(8)}</div></div>
+          <div className="stat-card"><div className="stat-label">{t('calc.decimal')}</div><div className="stat-val" style={{ fontSize: 16 }}>{parsed.toString(10)}</div></div>
+          <div className="stat-card"><div className="stat-label">{t('calc.hexadecimal')}</div><div className="stat-val" style={{ fontSize: 16 }}>{parsed.toString(16).toUpperCase()}</div></div>
         </div>
       )}
     </div>

@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { copyToClipboard } from '../../utils/format';
 import type { ToolContextProps } from '../../types/tool';
+import { useI18n } from '../../i18n';
 
 /* 1. Word Counter */
 export const WordCounterTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [text, setText] = useState((preset?.text as string) || attachedText || '');
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   const chars = text.length;
@@ -14,14 +16,14 @@ export const WordCounterTool: React.FC<ToolContextProps> = ({ attachedText, pres
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <textarea className="textarea" rows={7} placeholder="Paste or type text…" value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea className="textarea" rows={7} placeholder={t('text.pastePlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">Words</div><div className="stat-val">{words}</div></div>
-        <div className="stat-card"><div className="stat-label">Characters</div><div className="stat-val">{chars}</div></div>
-        <div className="stat-card"><div className="stat-label">No Spaces</div><div className="stat-val">{charsNoSpace}</div></div>
-        <div className="stat-card"><div className="stat-label">Sentences</div><div className="stat-val">{sentences}</div></div>
-        <div className="stat-card"><div className="stat-label">Lines</div><div className="stat-val">{lines}</div></div>
-        <div className="stat-card"><div className="stat-label">Read Time</div><div className="stat-val">{words ? `${readMin} min` : '0 min'}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('text.words')}</div><div className="stat-val">{words}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('text.characters')}</div><div className="stat-val">{chars}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('text.noSpaces')}</div><div className="stat-val">{charsNoSpace}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('text.sentences')}</div><div className="stat-val">{sentences}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('text.lines')}</div><div className="stat-val">{lines}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('text.readTime')}</div><div className="stat-val">{t('text.minutes', { count: words ? readMin : 0 })}</div></div>
       </div>
     </div>
   );
@@ -29,6 +31,7 @@ export const WordCounterTool: React.FC<ToolContextProps> = ({ attachedText, pres
 
 /* 2. Case Converter */
 export const CaseConverterTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [text, setText] = useState((preset?.text as string) || attachedText || '');
   const toTitle = (s: string) => s.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
   const toSentence = (s: string) => s.toLowerCase().replace(/(^\s*\w|[.!?]\s+\w)/g, (c) => c.toUpperCase());
@@ -39,7 +42,7 @@ export const CaseConverterTool: React.FC<ToolContextProps> = ({ attachedText, pr
 
   return (
     <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea" rows={6} placeholder="Enter text to convert…" value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea className="textarea" rows={6} placeholder={t('text.casePlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="row">
         <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.toUpperCase())}>UPPERCASE</button>
         <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.toLowerCase())}>lowercase</button>
@@ -48,7 +51,7 @@ export const CaseConverterTool: React.FC<ToolContextProps> = ({ attachedText, pr
         <button type="button" className="btn-ghost btn-sm" onClick={() => setText(toCamel(text))}>camelCase</button>
         <button type="button" className="btn-ghost btn-sm" onClick={() => setText(toSnake(text))}>snake_case</button>
         <button type="button" className="btn-ghost btn-sm" onClick={() => setText(toKebab(text))}>kebab-case</button>
-        <button type="button" className="btn btn-sm" onClick={() => copyToClipboard(text)}>Copy</button>
+        <button type="button" className="btn btn-sm" onClick={() => copyToClipboard(text)}>{t('common.copy')}</button>
       </div>
     </div>
   );
@@ -56,16 +59,17 @@ export const CaseConverterTool: React.FC<ToolContextProps> = ({ attachedText, pr
 
 /* 3. Clean Text */
 export const CleanTextTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [text, setText] = useState((preset?.text as string) || attachedText || '');
   return (
     <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea" rows={7} placeholder="Paste messy text…" value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea className="textarea" rows={7} placeholder={t('text.messyPlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="row">
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim())}>Collapse Extra Spaces</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim())}>Remove Line Breaks</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.replace(/<[^>]+>/g, ''))}>Strip HTML Tags</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.replace(/[^\x20-\x7E\n\r\t]/g, ''))}>Strip Non-ASCII</button>
-        <button type="button" className="btn btn-sm" onClick={() => copyToClipboard(text)}>Copy</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim())}>{t('text.collapseSpaces')}</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim())}>{t('text.removeBreaks')}</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.replace(/<[^>]+>/g, ''))}>{t('text.stripHtml')}</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.replace(/[^\x20-\x7E\n\r\t]/g, ''))}>{t('text.stripAscii')}</button>
+        <button type="button" className="btn btn-sm" onClick={() => copyToClipboard(text)}>{t('common.copy')}</button>
       </div>
     </div>
   );
@@ -73,19 +77,20 @@ export const CleanTextTool: React.FC<ToolContextProps> = ({ attachedText, preset
 
 /* 4. Line Tools */
 export const LineToolsTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [text, setText] = useState((preset?.text as string) || attachedText || '');
   const lines = () => text.split(/\r?\n/);
   return (
     <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea mono" rows={8} placeholder="One item per line…" value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea className="textarea mono" rows={8} placeholder={t('text.onePerLine')} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="row">
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText([...new Set(lines())].join('\n'))}>Deduplicate</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().filter((l) => l.trim()).join('\n'))}>Remove Empty</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().sort((a, b) => a.localeCompare(b)).join('\n'))}>Sort A→Z</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().sort((a, b) => b.localeCompare(a)).join('\n'))}>Sort Z→A</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().reverse().join('\n'))}>Reverse</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().map((l, i) => `${i + 1}. ${l}`).join('\n'))}>Number Lines</button>
-        <button type="button" className="btn btn-sm" onClick={() => copyToClipboard(text)}>Copy</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setText([...new Set(lines())].join('\n'))}>{t('text.dedupe')}</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().filter((l) => l.trim()).join('\n'))}>{t('text.removeEmpty')}</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().sort((a, b) => a.localeCompare(b)).join('\n'))}>{t('text.sortAz')}</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().sort((a, b) => b.localeCompare(a)).join('\n'))}>{t('text.sortZa')}</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().reverse().join('\n'))}>{t('text.reverse')}</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().map((l, i) => `${i + 1}. ${l}`).join('\n'))}>{t('text.numberLines')}</button>
+        <button type="button" className="btn btn-sm" onClick={() => copyToClipboard(text)}>{t('common.copy')}</button>
       </div>
     </div>
   );
@@ -93,6 +98,7 @@ export const LineToolsTool: React.FC<ToolContextProps> = ({ attachedText, preset
 
 /* 5. JSON Formatter */
 export const JsonFormatterTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [input, setInput] = useState((preset?.text as string) || attachedText || '{"hello":"world","items":[1,2,3]}');
   const [err, setErr] = useState('');
   const format = (spaces: number) => {
@@ -100,16 +106,16 @@ export const JsonFormatterTool: React.FC<ToolContextProps> = ({ attachedText, pr
       setInput(JSON.stringify(JSON.parse(input), null, spaces));
       setErr('');
     } catch (e: any) {
-      setErr(e?.message || 'Invalid JSON');
+      setErr(e?.message || t('text.invalidJson'));
     }
   };
   return (
     <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea mono" rows={9} value={input} onChange={(e) => setInput(e.target.value)} />
+      <textarea className="textarea mono" rows={9} aria-label={t('dev.input')} value={input} onChange={(e) => setInput(e.target.value)} />
       <div className="row">
-        <button type="button" className="btn" onClick={() => format(2)}>Format (2 spaces)</button>
-        <button type="button" className="btn-ghost" onClick={() => format(0)}>Minify</button>
-        <button type="button" className="btn-ghost" onClick={() => copyToClipboard(input)}>Copy</button>
+        <button type="button" className="btn" onClick={() => format(2)}>{t('text.format2')}</button>
+        <button type="button" className="btn-ghost" onClick={() => format(0)}>{t('text.minify')}</button>
+        <button type="button" className="btn-ghost" onClick={() => copyToClipboard(input)}>{t('common.copy')}</button>
       </div>
       {err && <div className="notice warn">{err}</div>}
     </div>
@@ -118,6 +124,7 @@ export const JsonFormatterTool: React.FC<ToolContextProps> = ({ attachedText, pr
 
 /* 6. Base64 Encode & Decode */
 export const Base64Tool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [input, setInput] = useState((preset?.text as string) || attachedText || '');
   const [output, setOutput] = useState('');
   const [err, setErr] = useState('');
@@ -136,15 +143,15 @@ export const Base64Tool: React.FC<ToolContextProps> = ({ attachedText, preset })
       const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
       setOutput(new TextDecoder().decode(bytes));
       setErr('');
-    } catch { setErr('Invalid Base64 input'); }
+    } catch { setErr(t('text.invalidBase64')); }
   };
   return (
     <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea mono" rows={4} placeholder="Text or Base64…" value={input} onChange={(e) => setInput(e.target.value)} />
+      <textarea className="textarea mono" rows={4} placeholder={t('text.base64Placeholder')} value={input} onChange={(e) => setInput(e.target.value)} />
       <div className="row">
-        <button type="button" className="btn" onClick={encode}>Encode → Base64</button>
-        <button type="button" className="btn-ye" onClick={decode}>Decode Base64 → Text</button>
-        {output && <button type="button" className="btn-ghost" onClick={() => copyToClipboard(output)}>Copy Output</button>}
+        <button type="button" className="btn" onClick={encode}>{t('text.encodeBase64')}</button>
+        <button type="button" className="btn-ye" onClick={decode}>{t('text.decodeBase64')}</button>
+        {output && <button type="button" className="btn-ghost" onClick={() => copyToClipboard(output)}>{t('text.copyOutput')}</button>}
       </div>
       {err && <div className="notice warn">{err}</div>}
       {output && <textarea className="textarea mono" rows={4} readOnly value={output} />}
@@ -154,15 +161,16 @@ export const Base64Tool: React.FC<ToolContextProps> = ({ attachedText, preset })
 
 /* 7. URL Encode & Decode */
 export const UrlEncodeTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [input, setInput] = useState((preset?.text as string) || attachedText || '');
   const [output, setOutput] = useState('');
   return (
     <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea mono" rows={4} placeholder="URL or text…" value={input} onChange={(e) => setInput(e.target.value)} />
+      <textarea className="textarea mono" rows={4} placeholder={t('text.urlPlaceholder')} value={input} onChange={(e) => setInput(e.target.value)} />
       <div className="row">
-        <button type="button" className="btn" onClick={() => setOutput(encodeURIComponent(input))}>Encode</button>
-        <button type="button" className="btn-ye" onClick={() => { try { setOutput(decodeURIComponent(input)); } catch { setOutput('Invalid URL encoding'); } }}>Decode</button>
-        {output && <button type="button" className="btn-ghost" onClick={() => copyToClipboard(output)}>Copy</button>}
+        <button type="button" className="btn" onClick={() => setOutput(encodeURIComponent(input))}>{t('text.encode')}</button>
+        <button type="button" className="btn-ye" onClick={() => { try { setOutput(decodeURIComponent(input)); } catch { setOutput(t('text.invalidUrl')); } }}>{t('text.decode')}</button>
+        {output && <button type="button" className="btn-ghost" onClick={() => copyToClipboard(output)}>{t('common.copy')}</button>}
       </div>
       {output && <textarea className="textarea mono" rows={4} readOnly value={output} />}
     </div>

@@ -14,9 +14,11 @@ import {
   type OutputFormat,
 } from '../../utils/imageCodecs';
 import type { ToolContextProps } from '../../types/tool';
+import { useI18n } from '../../i18n';
 
 /* 1. Universal Image Converter / Compressor / Resizer / Watermark / B&W / Strip EXIF */
 export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [files, setFiles] = useState<File[]>(() => attachedFiles.filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|avif|gif|bmp|ico|svg|tiff?|psd|tga|qoi|pnm|heic|heif)$/i.test(f.name)));
   const [fmt, setFmt] = useState<OutputFormat>((preset?.fmt as OutputFormat) || 'webp');
   const [quality, setQuality] = useState<number>((preset?.q as number) || 82);
@@ -93,7 +95,7 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
   useEffect(() => {
     if (!files.length) return;
     let cancelled = false;
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       setBusy(true);
       setErr('');
       try {
@@ -111,14 +113,14 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
         }
         if (!cancelled) setOutputs(all.map((x) => ({ blob: x.blob, name: x.name })));
       } catch (e: any) {
-        if (!cancelled) setErr(e?.message || 'Conversion failed');
+        if (!cancelled) setErr(e?.message || t('img.conversionFailed'));
       } finally {
         if (!cancelled) setBusy(false);
       }
     }, 180);
     return () => {
       cancelled = true;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [files, fmt, quality, useTargetKb, targetKb, widthPx, rotateDeg, flipH, gray, watermarkText, bgHex]);
 
@@ -134,29 +136,29 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
       <DropZone
         accept="image/*,.heic,.heif,.tiff,.tif,.psd,.tga,.qoi,.pnm,.ppm,.pgm,.pbm,.pdf"
         multiple
-        label={files.length ? `${files.length} file(s) loaded. Drop more to add.` : 'Drop images (PNG, JPG, WebP, AVIF, HEIC, TIFF, PSD, TGA, QOI, PNM, SVG, GIF)'}
+        label={files.length ? t('img.filesLoaded', { count: files.length }) : t('img.dropImages')}
         onFiles={(fs) => setFiles(fs)}
       />
 
       <div className="grid-3">
         <div className="field">
-          <span className="field-label">Output Format</span>
+          <span className="field-label">{t('img.outputFormat')}</span>
           <select className="select" value={fmt} onChange={(e) => setFmt(e.target.value as OutputFormat)}>
             {(Object.keys(FORMAT_META) as OutputFormat[]).map((k) => (
-              <option key={k} value={k}>{FORMAT_META[k].label} ({FORMAT_META[k].note})</option>
+              <option key={k} value={k}>{FORMAT_META[k].label} ({t(`img.fmt.${k}`)})</option>
             ))}
           </select>
         </div>
 
         <div className="field">
-          <span className="field-label">Resize Width (px, optional)</span>
-          <input className="input" type="number" placeholder="Keep original" value={widthPx} onChange={(e) => setWidthPx(e.target.value)} />
+          <span className="field-label">{t('img.resizeWidth')}</span>
+          <input className="input" type="number" placeholder={t('img.keepOriginal')} value={widthPx} onChange={(e) => setWidthPx(e.target.value)} />
         </div>
 
         {FORMAT_META[fmt].lossy && (
           <div className="field">
             <span className="field-label">
-              {useTargetKb ? `Target Size (${targetKb} KB)` : `Quality (${quality}%)`}
+              {useTargetKb ? t('img.targetSize', { value: targetKb }) : t('img.quality', { value: quality })}
             </span>
             {useTargetKb ? (
               <input className="input" type="number" min={10} value={targetKb} onChange={(e) => setTargetKb(Number(e.target.value))} />
@@ -171,40 +173,40 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
         {FORMAT_META[fmt].lossy && (
           <label className="row" style={{ gap: 6 }}>
             <input type="checkbox" checked={useTargetKb} onChange={(e) => setUseTargetKb(e.target.checked)} />
-            <span>Target KB mode</span>
+            <span>{t('img.targetMode')}</span>
           </label>
         )}
         <label className="row" style={{ gap: 6 }}>
           <input type="checkbox" checked={gray} onChange={(e) => setGray(e.target.checked)} />
-          <span>Grayscale</span>
+          <span>{t('img.grayscale')}</span>
         </label>
         <label className="row" style={{ gap: 6 }}>
           <input type="checkbox" checked={flipH} onChange={(e) => setFlipH(e.target.checked)} />
-          <span>Flip Horizontal</span>
+          <span>{t('img.flipH')}</span>
         </label>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setRotateDeg((d) => (d + 90) % 360)}>Rotate 90° ({rotateDeg}°)</button>
-        <input className="input" style={{ maxWidth: 180 }} placeholder="Optional watermark text" value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} />
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setRotateDeg((d) => (d + 90) % 360)}>{t('img.rotate90', { value: rotateDeg })}</button>
+        <input className="input" style={{ maxWidth: 180 }} placeholder={t('img.watermarkPlaceholder')} value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} />
         {fmt === 'jpeg' && (
           <label className="row" style={{ gap: 6 }}>
-            <span>BG</span>
+            <span>{t('img.bg')}</span>
             <input type="color" value={bgHex} onChange={(e) => setBgHex(e.target.value)} />
           </label>
         )}
       </div>
 
       {err && <div className="notice warn">{err}</div>}
-      {previewInfo && <div className="notice">{busy ? 'Encoding… ' : ''}{previewInfo}</div>}
-      {previewUrl && <img src={previewUrl} alt="Preview" style={{ maxWidth: '100%', maxHeight: 300, objectFit: 'contain', border: '2px solid var(--k)', background: 'var(--bg)' }} />}
+      {previewInfo && <div className="notice">{busy ? `${t('img.encoding')} ` : ''}{previewInfo}</div>}
+      {previewUrl && <img src={previewUrl} alt={t('img.previewAlt')} style={{ maxWidth: '100%', maxHeight: 300, objectFit: 'contain', border: '2px solid var(--k)', background: 'var(--bg)' }} />}
 
       {outputs.length > 0 && (
         <div className="row">
           {outputs.length === 1 ? (
             <button type="button" className="dl-link" onClick={() => triggerDownload(outputs[0].blob, outputs[0].name)}>
-              <Download size={16} /> Download {outputs[0].name} · {formatBytes(outputs[0].blob.size)}
+              <Download size={16} /> {t('common.download', { name: outputs[0].name })} · {formatBytes(outputs[0].blob.size)}
             </button>
           ) : (
             <button type="button" className="dl-link" onClick={downloadZip}>
-              <Download size={16} /> Download All ({outputs.length}) as ZIP
+              <Download size={16} /> {t('img.downloadAll', { count: outputs.length })}
             </button>
           )}
         </div>
@@ -215,6 +217,7 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
 
 /* 2. Animation Studio (GIF / APNG / Sprite Sheet / Extract GIF Frames) */
 export const AnimationStudioTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [files, setFiles] = useState<File[]>(() => attachedFiles.filter((f) => f.type.startsWith('image/')));
   const [mode, setMode] = useState<'gif' | 'apng' | 'sprite' | 'extract'>((preset?.mode as any) || 'gif');
   const [fps, setFps] = useState(6);
@@ -293,36 +296,37 @@ export const AnimationStudioTool: React.FC<ToolContextProps> = ({ attachedFiles,
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*" multiple label={files.length ? `${files.length} image(s) queued` : 'Drop frame images (or a GIF to extract frames)'} onFiles={(fs) => setFiles(fs)} />
+      <DropZone accept="image/*" multiple label={files.length ? t('img.queued', { count: files.length }) : t('img.dropFrames')} onFiles={(fs) => setFiles(fs)} />
       <div className="grid-2">
         <select className="select" value={mode} onChange={(e) => setMode(e.target.value as any)}>
-          <option value="gif">Build Animated GIF</option>
-          <option value="apng">Build Animated PNG (APNG)</option>
-          <option value="sprite">Build Horizontal Sprite Sheet</option>
-          <option value="extract">Extract Frames from GIF (ZIP)</option>
+          <option value="gif">{t('img.mode.gif')}</option>
+          <option value="apng">{t('img.mode.apng')}</option>
+          <option value="sprite">{t('img.mode.sprite')}</option>
+          <option value="extract">{t('img.mode.extract')}</option>
         </select>
         {mode !== 'extract' && mode !== 'sprite' && (
           <div className="field">
-            <span className="field-label">Speed ({fps} FPS)</span>
+            <span className="field-label">{t('img.speedFps', { value: fps })}</span>
             <input type="range" min={1} max={30} value={fps} onChange={(e) => setFps(Number(e.target.value))} />
           </div>
         )}
       </div>
       <div className="row">
-        <button type="button" className="btn" disabled={!files.length || busy} onClick={run}>{busy ? 'Building…' : 'Generate'}</button>
+        <button type="button" className="btn" disabled={!files.length || busy} onClick={run}>{t(busy ? 'img.building' : 'img.generate')}</button>
         {out && (
           <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
-            <Download size={16} /> Download {out.name} · {formatBytes(out.blob.size)}
+            <Download size={16} /> {t('common.download', { name: out.name })} · {formatBytes(out.blob.size)}
           </button>
         )}
       </div>
-      {previewUrl && <img src={previewUrl} alt="Animation preview" style={{ maxWidth: '100%', maxHeight: 280, objectFit: 'contain', border: '2px solid var(--k)' }} />}
+      {previewUrl && <img src={previewUrl} alt={t('img.animationAlt')} style={{ maxWidth: '100%', maxHeight: 280, objectFit: 'contain', border: '2px solid var(--k)' }} />}
     </div>
   );
 };
 
 /* 3. Crop Image */
 export const CropImageTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
+  const { t, intlLocale } = useI18n();
   const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('image/')) || null);
   const [srcCanvas, setSrcCanvas] = useState<HTMLCanvasElement | null>(null);
   const [crop, setCrop] = useState({ x: 10, y: 10, w: 80, h: 80 }); // percentages
@@ -349,18 +353,18 @@ export const CropImageTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*" label={file ? `Selected: ${file.name}` : 'Drop an image to crop'} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="image/*" label={file ? t('common.selected', { name: file.name }) : t('img.dropCrop')} onFiles={(fs) => setFile(fs[0])} />
       {srcCanvas && (
         <>
           <div className="grid-2">
-            <label className="field"><span className="field-label">Left ({crop.x}%)</span><input type="range" min={0} max={90} value={crop.x} onChange={(e) => setCrop((p) => ({ ...p, x: Number(e.target.value) }))} /></label>
-            <label className="field"><span className="field-label">Top ({crop.y}%)</span><input type="range" min={0} max={90} value={crop.y} onChange={(e) => setCrop((p) => ({ ...p, y: Number(e.target.value) }))} /></label>
-            <label className="field"><span className="field-label">Width ({crop.w}%)</span><input type="range" min={5} max={100 - crop.x} value={crop.w} onChange={(e) => setCrop((p) => ({ ...p, w: Number(e.target.value) }))} /></label>
-            <label className="field"><span className="field-label">Height ({crop.h}%)</span><input type="range" min={5} max={100 - crop.y} value={crop.h} onChange={(e) => setCrop((p) => ({ ...p, h: Number(e.target.value) }))} /></label>
+            <label className="field"><span className="field-label">{t('img.left', { value: crop.x })}</span><input type="range" min={0} max={90} value={crop.x} onChange={(e) => setCrop((p) => ({ ...p, x: Number(e.target.value) }))} /></label>
+            <label className="field"><span className="field-label">{t('img.top', { value: crop.y })}</span><input type="range" min={0} max={90} value={crop.y} onChange={(e) => setCrop((p) => ({ ...p, y: Number(e.target.value) }))} /></label>
+            <label className="field"><span className="field-label">{t('img.width', { value: crop.w })}</span><input type="range" min={5} max={100 - crop.x} value={crop.w} onChange={(e) => setCrop((p) => ({ ...p, w: Number(e.target.value) }))} /></label>
+            <label className="field"><span className="field-label">{t('img.height', { value: crop.h })}</span><input type="range" min={5} max={100 - crop.y} value={crop.h} onChange={(e) => setCrop((p) => ({ ...p, h: Number(e.target.value) }))} /></label>
           </div>
           <div className="row">
-            <button type="button" className="btn" onClick={runCrop}>Crop Image</button>
-            {out && <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}><Download size={16} /> Download {out.name}</button>}
+            <button type="button" className="btn" onClick={runCrop}>{t('img.crop')}</button>
+            {out && <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}><Download size={16} /> {t('common.download', { name: out.name })}</button>}
           </div>
         </>
       )}
@@ -370,6 +374,7 @@ export const CropImageTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
 
 /* 4. Color Palette from Image */
 export const ColorPaletteTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
+  const { t, intlLocale } = useI18n();
   const [colors, setColors] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('image/')) || null);
 
@@ -389,7 +394,7 @@ export const ColorPaletteTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*" label={file ? `Selected: ${file.name}` : 'Drop an image to extract its color palette'} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="image/*" label={file ? t('common.selected', { name: file.name }) : t('img.dropPalette')} onFiles={(fs) => setFile(fs[0])} />
       {colors.length > 0 && (
         <div className="grid-3">
           {colors.map((hex) => (
@@ -412,6 +417,7 @@ export const ColorPaletteTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
 
 /* 5. Favicon Pack */
 export const FaviconPackTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
+  const { t, intlLocale } = useI18n();
   const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('image/')) || null);
   const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
 
@@ -434,10 +440,10 @@ export const FaviconPackTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*" label={file ? `Selected: ${file.name}` : 'Drop a square logo to generate a full favicon pack'} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="image/*" label={file ? t('common.selected', { name: file.name }) : t('img.dropLogo')} onFiles={(fs) => setFile(fs[0])} />
       <div className="row">
-        <button type="button" className="btn" disabled={!file} onClick={build}>Generate Favicon Pack (ZIP)</button>
-        {out && <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}><Download size={16} /> Download {out.name}</button>}
+        <button type="button" className="btn" disabled={!file} onClick={build}>{t('img.faviconBuild')}</button>
+        {out && <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}><Download size={16} /> {t('common.download', { name: out.name })}</button>}
       </div>
     </div>
   );
@@ -445,6 +451,7 @@ export const FaviconPackTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
 /* 6. Passport Photo Sheet */
 export const PassportSheetTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
+  const { t, intlLocale } = useI18n();
   const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('image/')) || null);
   const [cols, setCols] = useState(4);
   const [rows, setRows] = useState(2);
@@ -475,16 +482,16 @@ export const PassportSheetTool: React.FC<ToolContextProps> = ({ attachedFiles })
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*" label={file ? `Selected: ${file.name}` : 'Drop a passport photo'} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="image/*" label={file ? t('common.selected', { name: file.name }) : t('img.dropPassport')} onFiles={(fs) => setFile(fs[0])} />
       <div className="grid-2">
-        <div className="field"><span className="field-label">Columns</span><input className="input" type="number" min={1} max={8} value={cols} onChange={(e) => setCols(Number(e.target.value))} /></div>
-        <div className="field"><span className="field-label">Rows</span><input className="input" type="number" min={1} max={6} value={rows} onChange={(e) => setRows(Number(e.target.value))} /></div>
+        <div className="field"><span className="field-label">{t('img.columns')}</span><input className="input" type="number" min={1} max={8} value={cols} onChange={(e) => setCols(Number(e.target.value))} /></div>
+        <div className="field"><span className="field-label">{t('img.rows')}</span><input className="input" type="number" min={1} max={6} value={rows} onChange={(e) => setRows(Number(e.target.value))} /></div>
       </div>
       <div className="row">
-        <button type="button" className="btn" disabled={!file} onClick={build}>Build 6×4" Printable Sheet</button>
-        {out && <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}><Download size={16} /> Download {out.name}</button>}
+        <button type="button" className="btn" disabled={!file} onClick={build}>{t('img.passportBuild')}</button>
+        {out && <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}><Download size={16} /> {t('common.download', { name: out.name })}</button>}
       </div>
-      {preview && <img src={preview} alt="Passport sheet" style={{ maxWidth: '100%', border: '2px solid var(--k)' }} />}
+      {preview && <img src={preview} alt={t('img.passportAlt')} style={{ maxWidth: '100%', border: '2px solid var(--k)' }} />}
     </div>
   );
 };
