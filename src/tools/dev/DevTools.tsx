@@ -3,9 +3,11 @@ import { diffLines } from 'diff';
 import * as XLSX from 'xlsx';
 import { copyToClipboard } from '../../utils/format';
 import type { ToolContextProps } from '../../types/tool';
+import { useI18n } from '../../i18n';
 
 /* 1. Hash Generator */
 export const HashGeneratorTool: React.FC<ToolContextProps> = ({ attachedText }) => {
+  const { t, intlLocale } = useI18n();
   const [input, setInput] = useState(attachedText || 'hello world');
   const [hashes, setHashes] = useState<Record<string, string>>({});
 
@@ -22,14 +24,14 @@ export const HashGeneratorTool: React.FC<ToolContextProps> = ({ attachedText }) 
 
   return (
     <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea mono" rows={3} value={input} onChange={(e) => setInput(e.target.value)} />
+      <textarea className="textarea mono" rows={3} aria-label={t('dev.input')} value={input} onChange={(e) => setInput(e.target.value)} />
       {Object.entries(hashes).map(([alg, hex]) => (
         <div key={alg} className="list-item">
           <div style={{ minWidth: 0, flex: 1 }}>
             <div className="field-label">{alg}</div>
             <div style={{ fontFamily: 'var(--mono)', fontSize: 12, wordBreak: 'break-all' }}>{hex}</div>
           </div>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => copyToClipboard(hex)}>Copy</button>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => copyToClipboard(hex)}>{t('common.copy')}</button>
         </div>
       ))}
     </div>
@@ -38,15 +40,16 @@ export const HashGeneratorTool: React.FC<ToolContextProps> = ({ attachedText }) 
 
 /* 2. UUID Generator */
 export const UuidGeneratorTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [count, setCount] = useState(5);
   const [list, setList] = useState<string[]>(() => Array.from({ length: 5 }, () => crypto.randomUUID()));
   const gen = () => setList(Array.from({ length: Math.min(100, Math.max(1, count)) }, () => crypto.randomUUID()));
   return (
     <div className="field" style={{ gap: 10 }}>
       <div className="row">
-        <input className="input" style={{ maxWidth: 100 }} type="number" min={1} max={100} value={count} onChange={(e) => setCount(Number(e.target.value))} />
-        <button type="button" className="btn" onClick={gen}>Generate UUIDs</button>
-        <button type="button" className="btn-ghost" onClick={() => copyToClipboard(list.join('\n'))}>Copy All</button>
+        <input className="input" style={{ maxWidth: 100 }} type="number" aria-label={t('dev.count')} min={1} max={100} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+        <button type="button" className="btn" onClick={gen}>{t('dev.generateUuids')}</button>
+        <button type="button" className="btn-ghost" onClick={() => copyToClipboard(list.join('\n'))}>{t('dev.copyAll')}</button>
       </div>
       <textarea className="textarea mono" rows={6} readOnly value={list.join('\n')} />
     </div>
@@ -55,6 +58,7 @@ export const UuidGeneratorTool: React.FC<ToolContextProps> = () => {
 
 /* 3. JWT Decoder */
 export const JwtDecoderTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [token, setToken] = useState((preset?.text as string) || attachedText || '');
   let header = '';
   let payload = '';
@@ -62,22 +66,22 @@ export const JwtDecoderTool: React.FC<ToolContextProps> = ({ attachedText, prese
   if (token.trim()) {
     try {
       const parts = token.trim().split('.');
-      if (parts.length < 2) throw new Error('JWT must have at least 2 dot-separated parts');
+      if (parts.length < 2) throw new Error(t('dev.jwtParts'));
       const dec = (s: string) => JSON.stringify(JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/'))), null, 2);
       header = dec(parts[0]);
       payload = dec(parts[1]);
     } catch (e: any) {
-      err = e?.message || 'Invalid JWT';
+      err = e?.message || t('dev.invalidJwt');
     }
   }
   return (
     <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea mono" rows={3} placeholder="Paste JWT (eyJ...)" value={token} onChange={(e) => setToken(e.target.value)} />
+      <textarea className="textarea mono" rows={3} placeholder={t('dev.jwtPlaceholder')} value={token} onChange={(e) => setToken(e.target.value)} />
       {err && <div className="notice warn">{err}</div>}
       {(header || payload) && (
         <div className="grid-2">
-          <div className="field"><span className="field-label">Header</span><textarea className="textarea mono" rows={6} readOnly value={header} /></div>
-          <div className="field"><span className="field-label">Payload</span><textarea className="textarea mono" rows={6} readOnly value={payload} /></div>
+          <div className="field"><span className="field-label">{t('dev.header')}</span><textarea className="textarea mono" rows={6} readOnly value={header} /></div>
+          <div className="field"><span className="field-label">{t('dev.payload')}</span><textarea className="textarea mono" rows={6} readOnly value={payload} /></div>
         </div>
       )}
     </div>
@@ -86,6 +90,7 @@ export const JwtDecoderTool: React.FC<ToolContextProps> = ({ attachedText, prese
 
 /* 4. Timestamp Converter */
 export const TimestampConverterTool: React.FC<ToolContextProps> = ({ preset }) => {
+  const { t, intlLocale } = useI18n();
   const [ts, setTs] = useState((preset?.text as string) || String(Math.floor(Date.now() / 1000)));
   const num = Number(ts);
   const ms = Math.abs(num) > 1e11 ? num : num * 1000;
@@ -96,13 +101,13 @@ export const TimestampConverterTool: React.FC<ToolContextProps> = ({ preset }) =
     <div className="field" style={{ gap: 10 }}>
       <div className="row">
         <input className="input mono" style={{ maxWidth: 260 }} value={ts} onChange={(e) => setTs(e.target.value)} />
-        <button type="button" className="btn-ghost" onClick={() => setTs(String(Math.floor(Date.now() / 1000)))}>Now (sec)</button>
-        <button type="button" className="btn-ghost" onClick={() => setTs(String(Date.now()))}>Now (ms)</button>
+        <button type="button" className="btn-ghost" onClick={() => setTs(String(Math.floor(Date.now() / 1000)))}>{t('dev.nowSec')}</button>
+        <button type="button" className="btn-ghost" onClick={() => setTs(String(Date.now()))}>{t('dev.nowMs')}</button>
       </div>
       {valid && (
         <div className="grid-2">
           <div className="stat-card"><div className="stat-label">UTC / ISO</div><div className="stat-val" style={{ fontSize: 15 }}>{d.toISOString()}</div></div>
-          <div className="stat-card"><div className="stat-label">Local Time</div><div className="stat-val" style={{ fontSize: 15 }}>{d.toLocaleString()}</div></div>
+          <div className="stat-card"><div className="stat-label">{t('dev.localTime')}</div><div className="stat-val" style={{ fontSize: 15 }}>{d.toLocaleString(intlLocale)}</div></div>
         </div>
       )}
     </div>
@@ -111,6 +116,7 @@ export const TimestampConverterTool: React.FC<ToolContextProps> = ({ preset }) =
 
 /* 5. Regex Tester */
 export const RegexTesterTool: React.FC<ToolContextProps> = ({ attachedText }) => {
+  const { t, intlLocale } = useI18n();
   const [pattern, setPattern] = useState('\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b');
   const [flags, setFlags] = useState('gi');
   const [text, setText] = useState(attachedText || 'Contact support@jepixo.com or sales@example.org');
@@ -125,25 +131,26 @@ export const RegexTesterTool: React.FC<ToolContextProps> = ({ attachedText }) =>
   return (
     <div className="field" style={{ gap: 10 }}>
       <div className="row">
-        <input className="input mono" style={{ flex: 1 }} value={pattern} onChange={(e) => setPattern(e.target.value)} placeholder="Pattern" />
-        <input className="input mono" style={{ width: 80 }} value={flags} onChange={(e) => setFlags(e.target.value)} placeholder="Flags" />
+        <input className="input mono" style={{ flex: 1 }} value={pattern} onChange={(e) => setPattern(e.target.value)} placeholder={t('dev.pattern')} />
+        <input className="input mono" style={{ width: 80 }} value={flags} onChange={(e) => setFlags(e.target.value)} placeholder={t('dev.flags')} />
       </div>
       <textarea className="textarea mono" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
-      {err ? <div className="notice warn">{err}</div> : <div className="notice">Matches ({matches.length}): {matches.join(', ') || 'none'}</div>}
+      {err ? <div className="notice warn">{err}</div> : <div className="notice">{t('dev.matches', { count: matches.length, list: matches.join(', ') || t('dev.noMatches') })}</div>}
     </div>
   );
 };
 
 /* 6. Text Diff */
 export const TextDiffTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [a, setA] = useState('Line 1\nLine 2\nLine 3');
   const [b, setB] = useState('Line 1\nLine 2 edited\nLine 3\nLine 4');
   const parts = diffLines(a, b);
   return (
     <div className="field" style={{ gap: 10 }}>
       <div className="grid-2">
-        <textarea className="textarea mono" rows={6} value={a} onChange={(e) => setA(e.target.value)} />
-        <textarea className="textarea mono" rows={6} value={b} onChange={(e) => setB(e.target.value)} />
+        <textarea className="textarea mono" rows={6} aria-label={t('dev.original')} value={a} onChange={(e) => setA(e.target.value)} />
+        <textarea className="textarea mono" rows={6} aria-label={t('dev.changed')} value={b} onChange={(e) => setB(e.target.value)} />
       </div>
       <div style={{ border: '2px solid var(--k)', padding: 10, fontFamily: 'var(--mono)', fontSize: 12, background: '#fafafa' }}>
         {parts.map((p, i) => (
@@ -158,6 +165,7 @@ export const TextDiffTool: React.FC<ToolContextProps> = () => {
 
 /* 7. JSON <-> CSV Converter */
 export const JsonCsvTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [input, setInput] = useState((preset?.text as string) || attachedText || '[{"name":"Alice","age":30},{"name":"Bob","age":25}]');
   const [output, setOutput] = useState('');
   const [err, setErr] = useState('');
@@ -179,11 +187,11 @@ export const JsonCsvTool: React.FC<ToolContextProps> = ({ attachedText, preset }
   };
   return (
     <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea mono" rows={6} value={input} onChange={(e) => setInput(e.target.value)} />
+      <textarea className="textarea mono" rows={6} aria-label={t('dev.input')} value={input} onChange={(e) => setInput(e.target.value)} />
       <div className="row">
         <button type="button" className="btn" onClick={jsonToCsv}>JSON → CSV</button>
         <button type="button" className="btn-ye" onClick={csvToJson}>CSV → JSON</button>
-        {output && <button type="button" className="btn-ghost" onClick={() => copyToClipboard(output)}>Copy</button>}
+        {output && <button type="button" className="btn-ghost" onClick={() => copyToClipboard(output)}>{t('common.copy')}</button>}
       </div>
       {err && <div className="notice warn">{err}</div>}
       {output && <textarea className="textarea mono" rows={6} readOnly value={output} />}
@@ -193,6 +201,7 @@ export const JsonCsvTool: React.FC<ToolContextProps> = ({ attachedText, preset }
 
 /* 8. Color Contrast Checker */
 export const ColorContrastTool: React.FC<ToolContextProps> = () => {
+  const { t, intlLocale } = useI18n();
   const [fg, setFg] = useState('#0a0a0a');
   const [bg, setBg] = useState('#ffe500');
   const lum = (hex: string) => {
@@ -208,16 +217,16 @@ export const ColorContrastTool: React.FC<ToolContextProps> = () => {
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="row">
-        <label className="row"><span>Foreground</span><input type="color" value={fg} onChange={(e) => setFg(e.target.value)} /><input className="input mono" style={{ width: 95 }} value={fg} onChange={(e) => setFg(e.target.value)} /></label>
-        <label className="row"><span>Background</span><input type="color" value={bg} onChange={(e) => setBg(e.target.value)} /><input className="input mono" style={{ width: 95 }} value={bg} onChange={(e) => setBg(e.target.value)} /></label>
+        <label className="row"><span>{t('dev.foreground')}</span><input type="color" value={fg} onChange={(e) => setFg(e.target.value)} /><input className="input mono" style={{ width: 95 }} value={fg} onChange={(e) => setFg(e.target.value)} /></label>
+        <label className="row"><span>{t('dev.background')}</span><input type="color" value={bg} onChange={(e) => setBg(e.target.value)} /><input className="input mono" style={{ width: 95 }} value={bg} onChange={(e) => setBg(e.target.value)} /></label>
       </div>
       <div style={{ background: bg, color: fg, border: '2px solid var(--k)', padding: 18, fontWeight: 700, fontSize: 18 }}>
-        Sample Preview Text | Contrast Ratio: {ratio.toFixed(2)}:1
+        {t('dev.sample', { ratio: ratio.toFixed(2) })}
       </div>
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">Ratio</div><div className="stat-val">{ratio.toFixed(2)}:1</div></div>
-        <div className="stat-card"><div className="stat-label">WCAG AA (Normal)</div><div className="stat-val">{ratio >= 4.5 ? 'PASS' : 'FAIL'}</div></div>
-        <div className="stat-card"><div className="stat-label">WCAG AAA</div><div className="stat-val">{ratio >= 7 ? 'PASS' : 'FAIL'}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('dev.ratio')}</div><div className="stat-val">{ratio.toFixed(2)}:1</div></div>
+        <div className="stat-card"><div className="stat-label">{t('dev.aaNormal')}</div><div className="stat-val">{ratio >= 4.5 ? t('dev.pass') : t('dev.fail')}</div></div>
+        <div className="stat-card"><div className="stat-label">WCAG AAA</div><div className="stat-val">{ratio >= 7 ? t('dev.pass') : t('dev.fail')}</div></div>
       </div>
     </div>
   );

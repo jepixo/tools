@@ -59,9 +59,9 @@ export const Pages: React.FC = () => {
   );
 };
 
-const SETS: { label: string; fields: Field[] }[] = [
-  { label: T.invoice, fields: [['Invoice number', 'text'], ['Invoice date', 'date'], ['Due date', 'date', 1], ['Seller name', 'text'], ['Seller tax ID', 'text', 1], ['Buyer name', 'text'], ['Buyer address', 'text', 1], ['Tax rate', 'number']].map(([name, type, o]) => ({ name, type, value: '', ...(o && { optional: true }) }) as Field) },
-  { label: T.letterP, fields: ['Recipient', 'Sender', 'Subject'].map((name) => ({ name, type: 'text' as const, value: '' })) }, { label: T.certificate, fields: [{ name: 'Awarded to', type: 'text', value: '' }, { name: 'Course', type: 'text', value: '' }, { name: 'Date', type: 'date', value: '' }] },
+const sets = (): { label: string; fields: Field[] }[] => [
+  { label: T.invoice, fields: [[T.invNo, 'text'], [T.invDate, 'date'], [T.dueDate, 'date', 1], [T.seller, 'text'], [T.sellerTax, 'text', 1], [T.buyer, 'text'], [T.buyerAddr, 'text', 1], [T.taxRate, 'number']].map(([name, type, o]) => ({ name, type, value: '', ...(o && { optional: true }) }) as Field) },
+  { label: T.letterP, fields: [T.recipient, T.sender, T.subject].map((name) => ({ name, type: 'text' as const, value: '' })) }, { label: T.certificate, fields: [{ name: T.awarded, type: 'text', value: '' }, { name: T.course, type: 'text', value: '' }, { name: T.date, type: 'date', value: '' }] },
 ];
 /** The label pills that used to sit bottom right. Red means still empty. */
 export const Fields: React.FC = () => {
@@ -79,7 +79,7 @@ export const Fields: React.FC = () => {
             <div className="pair"><button type="button" className="chip" aria-pressed={!f.optional} onClick={() => put(i, { optional: !f.optional || undefined })}>{f.optional ? T.optional : T.needed}</button><button type="button" className="ico" aria-label={T.delete} data-tip={T.delete} onClick={() => { edit((d) => ({ ...d, fields: d.fields.filter((_, k) => k !== i) })); setOpen(null); }}><IconTrash size={16} /></button><Elevated onClick={() => drop(f)}><IconTextPlus size={16} />{T.insert}</Elevated></div></div>}
         </div>))}
       <Elevated className="wide" onClick={() => { let k = fields.length + 1; while (fields.some((f) => f.name === `Field ${k}`)) k++; edit((d) => ({ ...d, fields: [...d.fields, { name: `Field ${k}`, type: 'text', value: '' }] })); setOpen(fields.length); }}><IconPlus size={16} />{T.addField}</Elevated>
-      {!fields.length && <><h4>{T.presets}</h4><div className="cats">{SETS.map((s) => <button key={s.label} type="button" className="chip" onClick={() => edit((d) => ({ ...d, fields: s.fields }))}>{s.label}</button>)}</div></>}
+      {!fields.length && <><h4>{T.presets}</h4><div className="cats">{sets().map((s) => <button key={s.label} type="button" className="chip" onClick={() => edit((d) => ({ ...d, fields: s.fields }))}>{s.label}</button>)}</div></>}
       {form.length > 0 && <><h4>{T.formFields}</h4>{form.map((n) => n.kind === 'check' || n.kind === 'radio' ? <button key={n.id} type="button" className="fld fld-top" onClick={() => set({ sel: [n.id] })}><IconCheckbox size={16} /><b>{n.key}</b><small>{n.value ? T.on : ''}</small></button> : <label key={n.id} className="fld form"><b>{n.key}</b><input className="input" value={n.value} onFocus={() => set({ sel: [n.id] })} onChange={(e) => patch([n.id], { value: e.target.value } as Partial<Node>, `field:${n.id}`)} /></label>)}</>}
     </div>
   );

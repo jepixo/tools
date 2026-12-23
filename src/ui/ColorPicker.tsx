@@ -1,3 +1,4 @@
+import { T } from '../i18n/live';
 import React, { useEffect, useRef, useState } from 'react';
 import { IconColorPicker } from '@tabler/icons-react';
 import { SWATCHES } from './palette';
@@ -60,7 +61,7 @@ export const ColorPicker: React.FC<{ value: string; onChange: (hex: string, done
         <input className="cp-hex" aria-label={`${label} hex`} spellCheck={false} value={text ?? value.toUpperCase()} onFocus={() => setText(value.toUpperCase())} onChange={(e) => setText(e.target.value)}
           onBlur={() => { if (text && /^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(text.trim())) { const v = fromHsva(toHsva(text.trim())); setC(toHsva(v)); sent.current = v; onChange(v, true); } setText(null); }}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-        {drop && <button type="button" className="ico" aria-label="Pick a colour from the screen" data-tip="Pick from screen" onClick={() => new drop().open().then((r) => { setC(toHsva(r.sRGBHex)); sent.current = r.sRGBHex; onChange(r.sRGBHex, true); }, () => {})}><IconColorPicker size={18} /></button>}
+        {drop && <button type="button" className="ico" aria-label={T.pickScreen} data-tip={T.pickScreen} onClick={() => new drop().open().then((r) => { setC(toHsva(r.sRGBHex)); sent.current = r.sRGBHex; onChange(r.sRGBHex, true); }, () => {})}><IconColorPicker size={18} /></button>}
       </div>
       <div className="cp-main">
         <div className="cp-rulers">

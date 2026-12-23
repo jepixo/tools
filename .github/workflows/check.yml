@@ -1,0 +1,36 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            docs/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: docs
+      - run: npm run typecheck
+      - run: npm run i18n:check
+      - run: npm run build
+      - run: npm run build
+        working-directory: docs
+      - run: node scripts/assemble-site.mjs
+      - run: npx --yes wrangler@4.177.0 deploy --dry-run

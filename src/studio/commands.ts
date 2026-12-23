@@ -1,3 +1,4 @@
+import { T } from './strings';
 import type { Geom } from 'polygon-clipping';
 import { addCanvas } from './assets';
 import { bez, boxOf, find, make, mapNodes, moveBy, outline, pathFrom, reId, rotateBy, spin, uid, unionBox, walk, type Node, type Page, type PathNode, type Sub } from './model';
@@ -47,7 +48,7 @@ export function moveNodes(ids: string[], parent: string | null, index: number) {
   edit((d) => setNodes(d, p.id, (ns) => go(ns, null)));
 }
 /* ---------- pages ---------- */
-export function addPage(copyOf?: Page) { const c = curPage(); const p = copyOf ? { ...copyOf, id: uid('p'), nodes: copyOf.nodes.map(reId) } : make.page(c.w, c.h, `Page ${get().doc.pages.length + 1}`, { bg: c.bg, margin: c.margin }); edit((d) => { const i = d.pages.findIndex((q) => q.id === c.id); return { ...d, pages: [...d.pages.slice(0, i + 1), p, ...d.pages.slice(i + 1)] }; }, '', { page: p.id, sel: [] }); }
+export function addPage(copyOf?: Page) { const c = curPage(); const p = copyOf ? { ...copyOf, id: uid('p'), nodes: copyOf.nodes.map(reId) } : make.page(c.w, c.h, `${T.page} ${get().doc.pages.length + 1}`, { bg: c.bg, margin: c.margin }); edit((d) => { const i = d.pages.findIndex((q) => q.id === c.id); return { ...d, pages: [...d.pages.slice(0, i + 1), p, ...d.pages.slice(i + 1)] }; }, '', { page: p.id, sel: [] }); }
 export function removePage(id: string) { const { doc, page } = get(); if (doc.pages.length < 2) return; const i = doc.pages.findIndex((p) => p.id === id); const pages = doc.pages.filter((p) => p.id !== id); edit((d) => ({ ...d, pages }), '', { sel: [], page: page === id ? pages[Math.min(i, pages.length - 1)].id : page }); }
 export function movePage(id: string, to: number) { edit((d) => { const i = d.pages.findIndex((p) => p.id === id); if (i < 0 || to === i || to === i + 1) return d; const pages = [...d.pages], [p] = pages.splice(i, 1); pages.splice(to > i ? to - 1 : to, 0, p); return { ...d, pages }; }); }
 export function rotatePage(id: string) { edit((d) => ({ ...d, pages: d.pages.map((p) => { if (p.id !== id) return p; const turn = (n: Node): Node => { const c = n.type === 'group' ? unionBox(n.kids) : n; const r = rotateBy(n, 90, c.x + c.w / 2, c.y + c.h / 2); const cx = c.x + c.w / 2, cy = c.y + c.h / 2; const m = moveBy(r, p.h - cy - cx, cx - cy); return n.type === 'field' ? { ...m, x: p.h - cy - n.h / 2, y: cx - n.w / 2, w: n.h, h: n.w, rot: 0 } as Node : m; }; return { ...p, w: p.h, h: p.w, src: p.src && { ...p.src, rot: (p.src.rot + 90) % 360 }, nodes: p.nodes.map(turn) }; }) })); }

@@ -2,7 +2,9 @@ import React from 'react';
 import { IconFileTypePdf, IconPhoto, IconVector, IconWaveSine } from '@tabler/icons-react';
 import { DashBorder, Elevated, FadeIn, Typewriter } from '../ui';
 import type { HistoryEntry } from '../types/tool';
-import { findToolByIdOrSlug } from '../registry/tools';
+import { IconBook2 } from '@tabler/icons-react';
+import type { ToolDefinition } from '../types/tool';
+import { LanguageSwitcher, useI18n } from '../i18n';
 import { CATEGORY } from './icons';
 import { S } from './strings';
 
@@ -14,7 +16,8 @@ const ago = (t: number) => {
   return m > -60 ? f.format(m, 'minute') : m > -1440 ? f.format(Math.round(m / 60), 'hour') : f.format(Math.round(m / 1440), 'day');
 };
 
-export const Home: React.FC<{ ask: React.ReactNode; dragging: boolean; history: HistoryEntry[]; onBrowse: () => void; onOpen: (id: string) => void; onClear: () => void }> = ({ ask, dragging, history, onBrowse, onOpen, onClear }) => {
+export const Home: React.FC<{ tools: ToolDefinition[]; ask: React.ReactNode; dragging: boolean; history: HistoryEntry[]; onBrowse: () => void; onOpen: (id: string) => void; onClear: () => void }> = ({ tools, ask, dragging, history, onBrowse, onOpen, onClear }) => {
+  const { t: tr, locale } = useI18n();
   const tiles = [
     { id: 'pdf-studio', label: S.pdf, icon: <IconFileTypePdf size={34} />, tint: '#f28473', hot: true }, { id: 'image-studio', label: S.image, icon: <IconPhoto size={34} />, tint: 'var(--lavender)' },
     { id: 'vector-studio', label: S.vector, icon: <IconVector size={34} />, tint: 'var(--yellow)' }, { id: 'audio-studio', label: S.audio, icon: <IconWaveSine size={34} />, tint: '#8fcbf8' },
@@ -44,10 +47,11 @@ export const Home: React.FC<{ ask: React.ReactNode; dragging: boolean; history: 
         <div className="well">
           {history.length === 0 && <p className="empty">{S.recentEmpty}</p>}
           {history.map((h, i) => {
-            const t = findToolByIdOrSlug(h.toolId); if (!t) return null;
+            const t = tools.find((x) => x.id === h.toolId); if (!t) return null;
             return <FadeIn key={h.id} from="right" delay={Math.min(i, 8) * 30}><Elevated className="recent-row" radius={16} onClick={() => onOpen(t.id)}>{CATEGORY[t.category].icon}<span>{t.name}</span><small>{ago(h.timestamp)}</small></Elevated></FadeIn>;
           })}
         </div>
+        <div className="recent-foot"><LanguageSwitcher /><a className="chip" href={`/docs/${locale === 'en' ? '' : `${locale}/`}`}><IconBook2 size={17} />{tr('shell.nav.docs')}</a></div>
       </section>
     </div>
   );

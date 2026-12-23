@@ -1,3 +1,4 @@
+import { T } from '../strings';
 import type { SceneGraph, SceneNode, Fill } from '@open-pencil/scene-graph';
 import { decodeImageToCanvas } from '../../utils/imageCodecs';
 import { addCanvas } from '../assets';
@@ -31,15 +32,15 @@ export async function readDesign(file: File): Promise<Doc> {
     else if (n.type === 'LINE') own = make.path({ ...box, h: 0.01 }, [{ closed: false, pts: [{ x: 0, y: 0 }, { x: n.width, y: 0 }] }], look); else if (look.fill || look.grad || look.stroke || top?.type === 'IMAGE') own = make.rect(box, { ...look, radius: n.cornerRadius || 0 });
     if (top?.type === 'IMAGE' && top.imageHash && own) { const id = await image(top.imageHash); if (id) own = make.image(box, id, { ...look, fill: null, radius: n.cornerRadius || 0 }); }
     const kids: Node[] = []; for (const id of n.childIds) { const k = graph.getNode(id); const c = k && (await conv(k, x, y)); if (c) kids.push(c); }
-    let r: Node | null = kids.length ? { ...make.group(own ? [{ ...own, name: 'Background', opacity: 1, blend: 'normal' } as Node, ...kids] : kids, n.name), opacity: n.opacity, blend: look.blend, open: false } : own; if (r && n.rotation) r = rotateBy(r, n.rotation, x + n.width / 2, y + n.height / 2); return r;
+    let r: Node | null = kids.length ? { ...make.group(own ? [{ ...own, name: T.background, opacity: 1, blend: 'normal' } as Node, ...kids] : kids, n.name), opacity: n.opacity, blend: look.blend, open: false } : own; if (r && n.rotation) r = rotateBy(r, n.rotation, x + n.width / 2, y + n.height / 2); return r;
   };
   const pages: Page[] = [];
   for (const pg of graph.getPages()) {
     const tops = pg.childIds.map((id) => graph.getNode(id)).filter((n): n is SceneNode => !!n && n.visible); const loose: Node[] = [];
-    for (const n of tops) { const c = await conv(n, 0, 0); if (!c) continue; if (/^(FRAME|COMPONENT|SECTION|SLIDE)$/.test(n.type) && n.width > 40) { const bg = c.type === 'group' && c.kids[0]?.name === 'Background' && c.kids[0].type === 'rect' && c.kids[0].fill && !c.kids[0].grad ? c.kids[0].fill : null; pages.push(make.page(n.width, n.height, n.name, { bg: bg ?? '#ffffff', nodes: shiftAll(c.type === 'group' ? (bg ? c.kids.slice(1) : c.kids) : [c], -n.x, -n.y) })); } else loose.push(c); }
+    for (const n of tops) { const c = await conv(n, 0, 0); if (!c) continue; if (/^(FRAME|COMPONENT|SECTION|SLIDE)$/.test(n.type) && n.width > 40) { const bg = c.type === 'group' && c.kids[0]?.name === T.background && c.kids[0].type === 'rect' && c.kids[0].fill && !c.kids[0].grad ? c.kids[0].fill : null; pages.push(make.page(n.width, n.height, n.name, { bg: bg ?? '#ffffff', nodes: shiftAll(c.type === 'group' ? (bg ? c.kids.slice(1) : c.kids) : [c], -n.x, -n.y) })); } else loose.push(c); }
     if (loose.length) { const b = unionBox(loose); pages.push(make.page(b.w + 80, b.h + 80, pg.name, { nodes: shiftAll(loose, 40 - b.x, 40 - b.y) })); }
   }
-  if (!pages.length) throw new Error('This file has no visible layers.'); return { id: uid('d'), name: file.name.replace(/\.[^.]+$/, ''), pages, fields: [] };
+  if (!pages.length) throw new Error(T.noVisible); return { id: uid('d'), name: file.name.replace(/\.[^.]+$/, ''), pages, fields: [] };
 }
 const shiftAll = (ns: Node[], dx: number, dy: number): Node[] => ns.map((n) => (n.type === 'group' ? { ...n, x: n.x + dx, y: n.y + dy, kids: shiftAll(n.kids, dx, dy) } : { ...n, x: n.x + dx, y: n.y + dy }));
 
@@ -58,6 +59,6 @@ export function readBbc(json: string): Doc {
     const boxes = ds.flatMap((d) => { const b = d.decoration, f = argb(b.color), s = b.border.top.width || b.border.left.width; return f || s ? [make.rect({ x: x + d.margin[2], y: y + d.margin[0], w: w - d.margin[2] - d.margin[3], h: h + ins[0] + ins[1] - d.margin[0] - d.margin[1] }, { name: d.name, fill: f, radius: b.borderRadius.tl, stroke: s ? argb(b.border.top.color) : null, strokeW: s })] : []; });
     const all = [...boxes, ...out]; return { nodes: n.kind === 'list' && all.length > 1 ? [{ ...make.group(all, n.name || 'Group'), open: false }] : all, h: h + ins[0] + ins[1] };
   };
-  const pages = l.docPropsList.map((p, i) => { const land = p.orientation === 'landscape', w = land ? Math.max(p.width, p.height) : p.width, h = land ? Math.min(p.width, p.height) : p.height, f = FORMATS.find((q) => q.k === 'A4')!; const m = p.useIndividualMargins ? [p.marginLeft, p.marginTop, p.marginRight] : [p.marginAll, p.marginAll, p.marginAll]; const root = l.spreadSheetList[i]; return make.page(w || f.w, h || f.h, `Page ${i + 1}`, { bg: argb(p.pageColor) ?? '#ffffff', margin: m[0], nodes: root ? place(root, m[0], m[1], (w || f.w) - m[0] - m[2]).nodes : [] }); });
+  const pages = l.docPropsList.map((p, i) => { const land = p.orientation === 'landscape', w = land ? Math.max(p.width, p.height) : p.width, h = land ? Math.min(p.width, p.height) : p.height, f = FORMATS.find((q) => q.k === 'A4')!; const m = p.useIndividualMargins ? [p.marginLeft, p.marginTop, p.marginRight] : [p.marginAll, p.marginAll, p.marginAll]; const root = l.spreadSheetList[i]; return make.page(w || f.w, h || f.h, `${T.page} ${i + 1}`, { bg: argb(p.pageColor) ?? '#ffffff', margin: m[0], nodes: root ? place(root, m[0], m[1], (w || f.w) - m[0] - m[2]).nodes : [] }); });
   const type = { string: 'text', integer: 'number', number: 'number', bool: 'text', date: 'date', time: 'time', phone: 'tel' } as const; const fields: Field[] = l.labelList.map((f) => ({ name: f.name, type: type[f.sheetTextType] ?? 'text', value: '', optional: f.isOptional })); return { id: uid('d'), name: l.name.replace(/\.bbc$/i, ''), pages, fields };
 }

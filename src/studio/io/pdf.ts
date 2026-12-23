@@ -1,3 +1,4 @@
+import { T } from '../strings';
 import { BlendMode as BM, PDFArray, PDFDocument, PDFName, PDFDict, PDFString, PDFHexString, StandardFonts, appendBezierCurve, beginText, clip, closePath, concatTransformationMatrix, drawObject, endPath, endText, fill, fillAndStroke, lineTo, moveTo, popGraphicsState, pushGraphicsState, rectangle, setCharacterSpacing, setDashPattern, setFillingRgbColor, setFontAndSize, setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingRgbColor, setTextMatrix, setTextRenderingMode, showText, stroke, PDFOperator, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { runQpdf } from '../../utils/pdfCore';
@@ -14,7 +15,7 @@ export async function openPdf(file: File, askPassword: (retry: boolean) => Promi
   let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer()); let locked = false;
   try { await PDFDocument.load(bytes, { updateMetadata: false }); } catch (e) { locked = /encrypt/i.test(String(e)); }
   if (locked) for (let pw: string | null = '', tries = 0; ; tries++) {
-    try { const k = pw; bytes = (await runQpdf(bytes, (i, o) => [`--password=${k}`, '--decrypt', i, o])).slice(); break; } catch { pw = await askPassword(tries > 0); if (pw === null) throw new Error('The PDF is locked and no password was given.'); }
+    try { const k = pw; bytes = (await runQpdf(bytes, (i, o) => [`--password=${k}`, '--decrypt', i, o])).slice(); break; } catch { pw = await askPassword(tries > 0); if (pw === null) throw new Error(T.pdfLocked); }
   }
   const a = await addPdf(bytes, file.name); const pages: Page[] = [];
   for (let i = 0; i < a.pdf!.numPages; i++) {
@@ -25,7 +26,7 @@ export async function openPdf(file: File, askPassword: (retry: boolean) => Promi
       const kind: FieldNode['kind'] = w.fieldType === 'Ch' ? 'select' : w.fieldType === 'Tx' ? 'text' : w.radioButton ? 'radio' : 'check'; const v = Array.isArray(w.fieldValue) ? w.fieldValue[0] : w.fieldValue; const opt = w.radioButton ? w.buttonValue : w.exportValue;
       nodes.push(make.field(r, kind, w.fieldName, { origin: true, locked: true, option: opt, multiline: !!w.multiLine, options: w.options?.map((o: { displayValue: string }) => o.displayValue), size: w.defaultAppearanceData?.fontSize || Math.min(12, Math.max(6, r.h * 0.62)), value: kind === 'text' || kind === 'select' ? String(v ?? '') : v && v !== 'Off' && v === opt ? 'on' : '' }));
     }
-    pages.push(make.page(vp.width, vp.height, `Page ${i + 1}`, { bg: '#ffffff', src: { asset: a.id, index: i, rot: 0 }, nodes }));
+    pages.push(make.page(vp.width, vp.height, `${T.page} ${i + 1}`, { bg: '#ffffff', src: { asset: a.id, index: i, rot: 0 }, nodes }));
   }
   return pages;
 }
@@ -34,7 +35,7 @@ export async function openPdf(file: File, askPassword: (retry: boolean) => Promi
 const fillEvenOdd = () => PDFOperator.of('f*' as never);
 const BLEND: Record<string, BM> = { multiply: BM.Multiply, screen: BM.Screen, overlay: BM.Overlay, darken: BM.Darken, lighten: BM.Lighten, 'color-dodge': BM.ColorDodge, 'color-burn': BM.ColorBurn, 'hard-light': BM.HardLight, 'soft-light': BM.SoftLight, difference: BM.Difference, exclusion: BM.Exclusion };
 type M = [number, number, number, number, number, number];
-const toBytes = (c: HTMLCanvasElement, type: string, q?: number) => new Promise<ArrayBuffer>((ok, no) => c.toBlob((b) => (b ? b.arrayBuffer().then(ok, no) : no(new Error('The browser could not encode an image.'))), type, q));
+const toBytes = (c: HTMLCanvasElement, type: string, q?: number) => new Promise<ArrayBuffer>((ok, no) => c.toBlob((b) => (b ? b.arrayBuffer().then(ok, no) : no(new Error(T.encodeFail))), type, q));
 const opaque = (c: HTMLCanvasElement) => { const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 255) return false; return true; };
 
 class Painter {

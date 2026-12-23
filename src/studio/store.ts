@@ -1,3 +1,4 @@
+import { T } from './strings';
 import { useSyncExternalStore } from 'react';
 import { assets } from './assets';
 import { find, make, mapNodes, uid, walk, type Doc, type Mode, type Node, type Page } from './model';
@@ -9,7 +10,7 @@ export interface State {
   doc: Doc; page: string; sel: string[]; tool: Tool; mode: Mode; view: { x: number; y: number; z: number }; color: string; color2: string; brush: Brush;
   cell: { r: number; c: number } | null; editing: string | null; left: 'pages' | 'layers' | 'fields'; card: string; past: number; future: number; saved: boolean; rev: number;
 }
-export const newDoc = (name = 'Untitled', pages: Page[] = [make.page()]): Doc => ({ id: uid('d'), name, pages, fields: [] });
+export const newDoc = (name: string = T.untitled, pages: Page[] = [make.page()]): Doc => ({ id: uid('d'), name, pages, fields: [] });
 const first = newDoc();
 let s: State = { doc: first, page: first.pages[0].id, sel: [], tool: 'select', mode: 'pdf', view: { x: 0, y: 0, z: 1 }, color: '#293132', color2: '#f9dc5c', brush: { size: 24, hard: 0.8, flow: 1, tolerance: 32 }, cell: null, editing: null, left: 'layers', card: '', past: 0, future: 0, saved: true, rev: 0 };
 type Snap = { doc: Doc; sel: string[]; page: string };

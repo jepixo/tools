@@ -1,3 +1,4 @@
+import { T } from './strings';
 import { addCanvas, assets, cloneCanvas, ctx2d, newCanvas } from './assets';
 import { make, mapNodes, spin, type ImageNode, type Page } from './model';
 import { curPage, edit, fresh, get, setNodes } from './store';
@@ -6,7 +7,7 @@ import { parseColor } from '../ui/ColorPicker';
 /** The selected picture, or a new transparent layer covering the page when there is none. */
 export function paintTarget(): { node: ImageNode; isNew: boolean } {
   const { sel } = get(), p: Page = curPage(); const hit = p.nodes.find((n) => n.id === sel[0]) ; let found: ImageNode | undefined = hit?.type === 'image' && !hit.locked ? hit : undefined; if (!found && sel.length === 1) mapNodes(p.nodes, (n) => { if (n.id === sel[0] && n.type === 'image') found = n; return n; });
-  if (found) return { node: found, isNew: false }; const k = Math.min(3, 4000 / Math.max(p.w, p.h), Math.max(1, 1400 / Math.max(p.w, p.h))); const a = addCanvas(newCanvas(p.w * k, p.h * k), 'Paint layer'); fresh.add(a.id); return { node: make.image({ x: 0, y: 0, w: p.w, h: p.h }, a.id, { name: 'Paint layer' }), isNew: true };
+  if (found) return { node: found, isNew: false }; const k = Math.min(3, 4000 / Math.max(p.w, p.h), Math.max(1, 1400 / Math.max(p.w, p.h))); const a = addCanvas(newCanvas(p.w * k, p.h * k), T.paintLayer); fresh.add(a.id); return { node: make.image({ x: 0, y: 0, w: p.w, h: p.h }, a.id, { name: T.paintLayer }), isNew: true };
 }
 export function toPixel(n: ImageNode, x: number, y: number): [number, number] {
   const c = assets.get(n.asset)!.canvas!; const [a, b] = n.rot ? spin(x, y, n.x + n.w / 2, n.y + n.h / 2, -n.rot) : [x, y]; let u = (a - n.x) / n.w, v = (b - n.y) / n.h; if (n.flipX) u = 1 - u; if (n.flipY) v = 1 - v; const k = n.crop ?? { x: 0, y: 0, w: 1, h: 1 }; return [(k.x + u * k.w) * c.width, (k.y + v * k.h) * c.height];

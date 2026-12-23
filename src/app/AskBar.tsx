@@ -9,7 +9,7 @@ export const AskBar: React.FC<{ value: string; onChange: (v: string) => void; on
     <div className="ask-bar">
       <IconSearch size={20} />
       <div className="ask-well">
-        {!value && <span className="ask-hint" aria-hidden><Typewriter speed={60} pause={2200} lines={S.hints.map((text) => ({ text }))} /></span>}
+        {!value && <span className="ask-hint" aria-hidden><Typewriter speed={60} pause={2200} key={S.hints} lines={S.hints.split('\n').map((text) => ({ text }))} /></span>}
         <input ref={inputRef} aria-label={S.askLabel} value={value} onChange={(e) => onChange(e.target.value)} />
         {value && <button type="button" className="ico" aria-label={S.clear} onClick={() => { onChange(''); inputRef.current?.focus(); }}><IconX size={16} /></button>}
       </div>

@@ -1,0 +1,35 @@
+/* Per-language layout. Loaded after app.css. Latin text comes from the theme fonts;
+   --indic adds a matching Noto face, and Indic scripts get room for their marks. */
+@import '@fontsource/noto-sans-devanagari/devanagari-400.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-600.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-700.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-800.css';
+@import '@fontsource/noto-sans-tamil/tamil-400.css';
+@import '@fontsource/noto-sans-tamil/tamil-600.css';
+@import '@fontsource/noto-sans-tamil/tamil-700.css';
+@import '@fontsource/noto-sans-tamil/tamil-800.css';
+@import '@fontsource/noto-sans-malayalam/malayalam-400.css';
+@import '@fontsource/noto-sans-malayalam/malayalam-600.css';
+@import '@fontsource/noto-sans-malayalam/malayalam-700.css';
+@import '@fontsource/noto-sans-malayalam/malayalam-800.css';
+
+/* Bungee, the pixel face and Abril have one heavy weight. These stand in for them at the same strength. */
+@font-face { font-family: 'Heavy Devanagari'; font-display: swap; src: url('@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Heavy Tamil'; font-display: swap; src: url('@fontsource/noto-sans-tamil/files/noto-sans-tamil-tamil-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Heavy Malayalam'; font-display: swap; src: url('@fontsource/noto-sans-malayalam/files/noto-sans-malayalam-malayalam-800-normal.woff2') format('woff2'); }
+
+:root:is(:lang(hi), :lang(mr)) { --indic: 'Noto Sans Devanagari'; --indic-x: 'Heavy Devanagari'; }
+:root:lang(ta) { --indic: 'Noto Sans Tamil'; --indic-x: 'Heavy Tamil'; --left: 250px; --left-s: 240px; }
+:root:lang(ml) { --indic: 'Noto Sans Malayalam'; --indic-x: 'Heavy Malayalam'; --left: 250px; --left-s: 240px; }
+
+/* Tracking breaks conjuncts, and tight leading clips the marks above and below. */
+:root:is(:lang(hi), :lang(mr), :lang(ta), :lang(ml)) :is(.studio-t, .studio-t .f-pixel, .studio-t .f-bungee) { font-size: 22px; line-height: 1.5; }
+:root:is(:lang(ta), :lang(ml)) .tabs3 button { font-size: 10.5px; padding: 4px 1px; }
+:root:is(:lang(hi), :lang(mr), :lang(ta), :lang(ml)) * { letter-spacing: normal !important; text-transform: none !important; }
+:root:is(:lang(hi), :lang(mr), :lang(ta), :lang(ml)) body { line-height: 1.6; }
+
+/* A word splits only when it cannot fit on a line of its own. */
+button, .field-label, .stat-label { overflow-wrap: break-word; }
+.grid-2 > *, .grid-3 > * { min-width: 0; }
+:root:is(:lang(ta), :lang(ml)) .props .opt > span { width: 92px; font-size: 12px; }
+:root:is(:lang(ta), :lang(ml)) .rk-gap { margin-inline: 3px; }

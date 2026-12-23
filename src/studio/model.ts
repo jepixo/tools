@@ -1,3 +1,4 @@
+import { T } from './strings';
 /** One layered, multi-page document shared by PDF, image and vector work. Units are PDF points (or px for images). */
 export type Mode = 'pdf' | 'image' | 'vector';
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity';
@@ -40,9 +41,9 @@ export interface Doc { id: string; name: string; pages: Page[]; fields: Field[] 
 
 let n = 0;
 export const uid = (p = 'n') => `${p}${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-export const NAMES: Record<Node['type'], string> = { rect: 'Rectangle', ellipse: 'Ellipse', polygon: 'Polygon', star: 'Star', path: 'Path', text: 'Text', image: 'Image', table: 'Table', redact: 'Redaction', field: 'Form field', group: 'Group' };
+export const nodeName = (t: Node['type']): string => ({ rect: T.t_rect, ellipse: T.t_ellipse, polygon: T.t_polygon, star: T.t_star, path: T.path, text: T.text, image: T.picture, table: T.table, redact: T.t_redact, field: T.t_field, group: T.group })[t];
 
-const base = (type: Node['type'], x: number, y: number, w: number, h: number) => ({ id: uid(), name: NAMES[type], x, y, w, h, rot: 0, opacity: 1, blend: 'normal' as Blend, fill: null as string | null, stroke: null as string | null, strokeW: 1 });
+const base = (type: Node['type'], x: number, y: number, w: number, h: number) => ({ id: uid(), name: nodeName(type), x, y, w, h, rot: 0, opacity: 1, blend: 'normal' as Blend, fill: null as string | null, stroke: null as string | null, strokeW: 1 });
 export const TEXT: TextStyle = { font: 'Lexend', size: 16, weight: 400, italic: false, underline: false, strike: false, align: 'left', line: 1.3, letter: 0, word: 0 };
 export type Rect = { x: number; y: number; w: number; h: number };
 export const make = {
@@ -59,7 +60,7 @@ export const make = {
   redact: (r: Rect): RedactNode => ({ ...base('redact', r.x, r.y, r.w, r.h), type: 'redact', fill: '#000000' }),
   field: (r: Rect, kind: FieldNode['kind'], key: string, p: Partial<FieldNode> = {}): FieldNode => ({ ...base('field', r.x, r.y, r.w, r.h), type: 'field', kind, key, value: '', size: 11, fill: '#ffffff', stroke: '#293132', ...p, name: key }),
   group: (kids: Node[], name = 'Group'): GroupNode => ({ ...base('group', 0, 0, 0, 0), ...unionBox(kids), type: 'group', name, kids, open: true }),
-  page: (w = 595.28, h = 841.89, name = 'Page', p: Partial<Page> = {}): Page => ({ id: uid('p'), name, w, h, bg: '#ffffff', margin: 24, nodes: [], ...p }),
+  page: (w = 595.28, h = 841.89, name: string = T.page, p: Partial<Page> = {}): Page => ({ id: uid('p'), name, w, h, bg: '#ffffff', margin: 24, nodes: [], ...p }),
 };
 
 /* ---------- tree ---------- */
@@ -174,6 +175,6 @@ export function smooth(pts: [number, number][], eps: number): Sub {
   return { closed: false, pts: p.map(([x, y], i) => { const a = p[i - 1] ?? p[i], b = p[i + 1] ?? p[i], tx = (b[0] - a[0]) / 6, ty = (b[1] - a[1]) / 6; return { x, y, ...(i > 0 && { ix: x - tx, iy: y - ty }), ...(i < p.length - 1 && { ox: x + tx, oy: y + ty }) }; }) };
 }
 export const FORMATS = [
-  { k: 'A3', w: 841.89, h: 1190.55 }, { k: 'A4', w: 595.28, h: 841.89 }, { k: 'A5', w: 419.53, h: 595.28 }, { k: 'B5', w: 498.9, h: 708.66 }, { k: 'LTR', name: 'Letter', w: 612, h: 792 }, { k: 'LGL', name: 'Legal', w: 612, h: 1008 }, { k: '80', name: 'Receipt 80mm', w: 226.77, h: 600 },
+  { k: 'A3', w: 841.89, h: 1190.55 }, { k: 'A4', w: 595.28, h: 841.89 }, { k: 'A5', w: 419.53, h: 595.28 }, { k: 'B5', w: 498.9, h: 708.66 }, { k: 'LTR', name: 'f_letter', w: 612, h: 792 }, { k: 'LGL', name: 'f_legal', w: 612, h: 1008 }, { k: '80', name: 'f_receipt', w: 226.77, h: 600 },
 ];
-export const FORMATS_PX = [{ k: '1:1', name: 'Square 1080', w: 1080, h: 1080 }, { k: '9:16', name: 'Story', w: 1080, h: 1920 }, { k: '4:5', name: 'Portrait post', w: 1080, h: 1350 }, { k: '16:9', name: 'HD 1920', w: 1920, h: 1080 }, { k: 'OG', name: 'Link preview', w: 1200, h: 630 }, { k: '4K', name: '4K', w: 3840, h: 2160 }];
+export const FORMATS_PX = [{ k: '1:1', name: 'f_square', w: 1080, h: 1080 }, { k: '9:16', name: 'f_story', w: 1080, h: 1920 }, { k: '4:5', name: 'f_portrait', w: 1080, h: 1350 }, { k: '16:9', name: 'HD 1920', w: 1920, h: 1080 }, { k: 'OG', name: 'f_preview', w: 1200, h: 630 }, { k: '4K', name: '4K', w: 3840, h: 2160 }];

@@ -6,9 +6,11 @@ import { DropZone } from '../../components/DropZone';
 import { baseName, formatBytes, parsePageRanges, pdfToBlob, triggerDownload } from '../../utils/format';
 import { isCanvasBlank, openPdfJsDocument, renderPdfPageToCanvas } from '../../utils/pdfCore';
 import type { ToolContextProps } from '../../types/tool';
+import { useI18n } from '../../i18n';
 
 /* 1. Merge PDFs (supports normal + odd/even interleave) */
 export const PdfMergeTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [files, setFiles] = useState<File[]>(() => attachedFiles.filter((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf'));
   const [interleave, setInterleave] = useState(Boolean(preset?.interleave));
   const [reverseSecond, setReverseSecond] = useState(false);
@@ -58,7 +60,7 @@ export const PdfMergeTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
       const blob = await pdfToBlob(merged);
       setOut({ blob, name: `${baseName(files[0].name)}-merged.pdf` });
     } catch (e: any) {
-      setErr(/encrypted/i.test(e?.message) ? 'One of the PDFs is password-protected. Use Unlock PDF first.' : e?.message || 'Merge failed');
+      setErr(/encrypted/i.test(e?.message) ? t('pdf.encryptedInput') : e?.message || t('pdf.mergeFailed'));
     } finally {
       setBusy(false);
     }
@@ -66,16 +68,16 @@ export const PdfMergeTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="application/pdf,.pdf" multiple label="Drop PDFs here or click to add" onFiles={(fs) => setFiles((p) => [...p, ...fs])} />
+      <DropZone accept="application/pdf,.pdf" multiple label={t('pdf.dropMerge')} onFiles={(fs) => setFiles((p) => [...p, ...fs])} />
       {files.length > 0 && (
         <div className="field" style={{ gap: 6 }}>
           {files.map((f, i) => (
             <div key={`${f.name}-${i}`} className="list-item">
               <span><b>{i + 1}.</b> {f.name} <small style={{ color: 'var(--mute)' }}>({formatBytes(f.size)})</small></span>
               <div className="row">
-                <button type="button" className="btn-ghost btn-sm" onClick={() => move(i, -1)} aria-label="Move up"><ArrowUp size={14} /></button>
-                <button type="button" className="btn-ghost btn-sm" onClick={() => move(i, 1)} aria-label="Move down"><ArrowDown size={14} /></button>
-                <button type="button" className="btn-ghost btn-sm" onClick={() => setFiles((p) => p.filter((_, idx) => idx !== i))} aria-label="Remove"><Trash2 size={14} /></button>
+                <button type="button" className="btn-ghost btn-sm" onClick={() => move(i, -1)} aria-label={t('common.moveUp')}><ArrowUp size={14} /></button>
+                <button type="button" className="btn-ghost btn-sm" onClick={() => move(i, 1)} aria-label={t('common.moveDown')}><ArrowDown size={14} /></button>
+                <button type="button" className="btn-ghost btn-sm" onClick={() => setFiles((p) => p.filter((_, idx) => idx !== i))} aria-label={t('common.remove')}><Trash2 size={14} /></button>
               </div>
             </div>
           ))}
@@ -85,23 +87,23 @@ export const PdfMergeTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
         <div className="row">
           <label className="row" style={{ gap: 6 }}>
             <input type="checkbox" checked={interleave} onChange={(e) => setInterleave(e.target.checked)} />
-            <span>Interleave odd/even scans (first 2 files)</span>
+            <span>{t('pdf.interleave')}</span>
           </label>
           {interleave && (
             <label className="row" style={{ gap: 6 }}>
               <input type="checkbox" checked={reverseSecond} onChange={(e) => setReverseSecond(e.target.checked)} />
-              <span>Reverse 2nd PDF order</span>
+              <span>{t('pdf.reverseSecond')}</span>
             </label>
           )}
         </div>
       )}
       <div className="row">
         <button type="button" className="btn" disabled={files.length < 2 || busy} onClick={runMerge}>
-          {busy ? 'Merging…' : `Merge ${files.length} PDFs`}
+          {busy ? t('pdf.merging') : t('pdf.mergeN', { count: files.length })}
         </button>
         {out && (
           <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
-            <Download size={16} /> Download {out.name} · {formatBytes(out.blob.size)}
+            <Download size={16} /> {t('common.download', { name: out.name })} · {formatBytes(out.blob.size)}
           </button>
         )}
       </div>
@@ -112,6 +114,7 @@ export const PdfMergeTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
 
 /* 2. Split PDF (by ranges, every N pages, or max file size) */
 export const PdfSplitTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => /\.pdf$/i.test(f.name)) || null);
   const [mode, setMode] = useState<'every' | 'ranges' | 'size'>((preset?.mode as any) || 'every');
   const [everyN, setEveryN] = useState(1);
@@ -186,7 +189,7 @@ export const PdfSplitTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
       const blob = await zip.generateAsync({ type: 'blob' });
       setZipOut({ blob, name: `${stem}-split.zip`, count: partIdx - 1 });
     } catch (e: any) {
-      setErr(e?.message || 'Split failed');
+      setErr(e?.message || t('pdf.splitFailed'));
     } finally {
       setBusy(false);
     }
@@ -194,40 +197,40 @@ export const PdfSplitTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="application/pdf,.pdf" label={file ? `Selected: ${file.name} (${formatBytes(file.size)})` : 'Drop a PDF here'} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="application/pdf,.pdf" label={file ? t('pdf.selectedSize', { name: file.name, size: formatBytes(file.size) }) : t('pdf.dropOne')} onFiles={(fs) => setFile(fs[0])} />
       <div className="grid-2">
         <div className="field">
-          <span className="field-label">Split Mode</span>
+          <span className="field-label">{t('pdf.splitMode')}</span>
           <select className="select" value={mode} onChange={(e) => setMode(e.target.value as any)}>
-            <option value="every">Every N pages</option>
-            <option value="ranges">By page ranges (use ; for separate files)</option>
-            <option value="size">By max file size (KB)</option>
+            <option value="every">{t('pdf.everyN')}</option>
+            <option value="ranges">{t('pdf.byRanges')}</option>
+            <option value="size">{t('pdf.bySize')}</option>
           </select>
         </div>
         {mode === 'every' && (
           <div className="field">
-            <span className="field-label">Pages per file</span>
+            <span className="field-label">{t('pdf.pagesPerFile')}</span>
             <input className="input" type="number" min={1} value={everyN} onChange={(e) => setEveryN(Number(e.target.value))} />
           </div>
         )}
         {mode === 'ranges' && (
           <div className="field">
-            <span className="field-label">Ranges (e.g. 1-3; 4-6)</span>
+            <span className="field-label">{t('pdf.rangesLabel')}</span>
             <input className="input" value={ranges} onChange={(e) => setRanges(e.target.value)} />
           </div>
         )}
         {mode === 'size' && (
           <div className="field">
-            <span className="field-label">Max size per PDF (KB)</span>
+            <span className="field-label">{t('pdf.maxSize')}</span>
             <input className="input" type="number" min={50} value={maxKb} onChange={(e) => setMaxKb(Number(e.target.value))} />
           </div>
         )}
       </div>
       <div className="row">
-        <button type="button" className="btn" disabled={!file || busy} onClick={runSplit}>{busy ? 'Splitting…' : 'Split PDF'}</button>
+        <button type="button" className="btn" disabled={!file || busy} onClick={runSplit}>{t(busy ? 'pdf.splitting' : 'pdf.split')}</button>
         {zipOut && (
           <button type="button" className="dl-link" onClick={() => triggerDownload(zipOut.blob, zipOut.name)}>
-            <Download size={16} /> Download {zipOut.name} ({zipOut.count} PDFs · {formatBytes(zipOut.blob.size)})
+            <Download size={16} /> {t('pdf.downloadSplit', { name: zipOut.name, count: zipOut.count, size: formatBytes(zipOut.blob.size) })}
           </button>
         )}
       </div>
@@ -238,6 +241,7 @@ export const PdfSplitTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
 
 /* 3. Unified Page Organizer (Extract, Remove, Rotate, Reorder, Reverse, Remove Blank, Crop, Resize, N-up) */
 export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => /\.pdf$/i.test(f.name)) || null);
   const [pageCount, setPageCount] = useState(0);
   const [thumbs, setThumbs] = useState<string[]>([]);
@@ -257,7 +261,7 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
     if (!file) return;
     let cancelled = false;
     (async () => {
-      setStatus('Loading page thumbnails…');
+      setStatus(t('pdf.loadingThumbs'));
       try {
         const doc = await openPdfJsDocument(file);
         if (cancelled) return;
@@ -275,7 +279,7 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
           setStatus('');
         }
       } catch (e: any) {
-        if (!cancelled) setStatus(e?.message || 'Could not preview PDF');
+        if (!cancelled) setStatus(e?.message || t('pdf.previewFailed'));
       }
     })();
     return () => { cancelled = true; };
@@ -285,7 +289,7 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
     if (!file) return;
     setBusy(true);
     setOut(null);
-    setStatus('Processing PDF…');
+    setStatus(t('pdf.processing'));
     try {
       const src = await PDFDocument.load(await file.arrayBuffer());
       const total = src.getPageCount();
@@ -298,7 +302,7 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
       } else if (action === 'remove') {
         const drop = new Set(selected);
         const keep = Array.from({ length: total }, (_, i) => i).filter((i) => !drop.has(i));
-        if (!keep.length) throw new Error('Cannot remove all pages');
+        if (!keep.length) throw new Error(t('pdf.cannotRemoveAll'));
         const pages = await outDoc.copyPages(src, keep);
         pages.forEach((p) => outDoc.addPage(p));
       } else if (action === 'reorder') {
@@ -343,7 +347,7 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
           const c = await renderPdfPageToCanvas(pdfJs, i, 0.5);
           if (!isCanvasBlank(c)) keep.push(i - 1);
         }
-        if (!keep.length) throw new Error('All pages appear blank');
+        if (!keep.length) throw new Error(t('pdf.allBlank'));
         const pages = await outDoc.copyPages(src, keep);
         pages.forEach((p) => outDoc.addPage(p));
       } else if (action === 'crop') {
@@ -390,9 +394,9 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
 
       const blob = await pdfToBlob(outDoc);
       setOut({ blob, name: `${baseName(file.name)}-${action}.pdf` });
-      setStatus(`Done! Output has ${outDoc.getPageCount()} page(s).`);
+      setStatus(t('pdf.done', { count: outDoc.getPageCount() }));
     } catch (e: any) {
-      setStatus(e?.message || 'Operation failed');
+      setStatus(e?.message || t('pdf.opFailed'));
     } finally {
       setBusy(false);
     }
@@ -400,50 +404,50 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="application/pdf,.pdf" label={file ? `Selected: ${file.name} (${pageCount || '?'} pages)` : 'Drop a PDF here'} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="application/pdf,.pdf" label={file ? t('pdf.selectedPages', { name: file.name, count: pageCount || '?' }) : t('pdf.dropOne')} onFiles={(fs) => setFile(fs[0])} />
       <div className="grid-2">
         <div className="field">
-          <span className="field-label">Page Operation</span>
+          <span className="field-label">{t('pdf.operation')}</span>
           <select className="select" value={action} onChange={(e) => setAction(e.target.value)}>
-            <option value="extract">Extract pages</option>
-            <option value="remove">Delete pages</option>
-            <option value="reorder">Reorder / Rotate thumbnails</option>
-            <option value="rotate">Rotate pages (bulk)</option>
-            <option value="reverse">Reverse page order</option>
-            <option value="duplicate">Duplicate pages</option>
-            <option value="insert-blank">Insert blank page after</option>
-            <option value="remove-blank">Auto-remove blank pages</option>
-            <option value="crop">Crop page margins</option>
-            <option value="resize">Resize pages (A4 / Letter / Legal)</option>
-            <option value="nup">N-up sheet (2-up / 4-up)</option>
+            <option value="extract">{t('pdf.op.extract')}</option>
+            <option value="remove">{t('pdf.op.remove')}</option>
+            <option value="reorder">{t('pdf.op.reorder')}</option>
+            <option value="rotate">{t('pdf.op.rotate')}</option>
+            <option value="reverse">{t('pdf.op.reverse')}</option>
+            <option value="duplicate">{t('pdf.op.duplicate')}</option>
+            <option value="insert-blank">{t('pdf.op.insert-blank')}</option>
+            <option value="remove-blank">{t('pdf.op.remove-blank')}</option>
+            <option value="crop">{t('pdf.op.crop')}</option>
+            <option value="resize">{t('pdf.op.resize')}</option>
+            <option value="nup">{t('pdf.op.nup')}</option>
           </select>
         </div>
 
         {['extract', 'remove', 'rotate', 'duplicate', 'insert-blank'].includes(action) && (
           <div className="field">
-            <span className="field-label">Page range (e.g. 1-3, 5; blank = all)</span>
+            <span className="field-label">{t('pdf.rangeHint')}</span>
             <input className="input" placeholder="1-3, 5" value={rangeText} onChange={(e) => setRangeText(e.target.value)} />
           </div>
         )}
         {action === 'rotate' && (
           <div className="field">
-            <span className="field-label">Rotation</span>
+            <span className="field-label">{t('pdf.rotation')}</span>
             <select className="select" value={rotDeg} onChange={(e) => setRotDeg(Number(e.target.value))}>
-              <option value={90}>90° clockwise</option>
+              <option value={90}>{t('pdf.cw')}</option>
               <option value={180}>180°</option>
-              <option value={270}>90° counter-clockwise</option>
+              <option value={270}>{t('pdf.ccw')}</option>
             </select>
           </div>
         )}
         {action === 'crop' && (
           <div className="field">
-            <span className="field-label">Margin to trim (pt)</span>
+            <span className="field-label">{t('pdf.margin')}</span>
             <input className="input" type="number" min={4} max={200} value={cropMargin} onChange={(e) => setCropMargin(Number(e.target.value))} />
           </div>
         )}
         {action === 'resize' && (
           <div className="field">
-            <span className="field-label">Target Paper Size</span>
+            <span className="field-label">{t('pdf.paperSize')}</span>
             <select className="select" value={targetSize} onChange={(e) => setTargetSize(e.target.value as any)}>
               <option value="A4">A4</option>
               <option value="Letter">US Letter</option>
@@ -453,10 +457,10 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
         )}
         {action === 'nup' && (
           <div className="field">
-            <span className="field-label">Pages per sheet</span>
+            <span className="field-label">{t('pdf.pagesPerSheet')}</span>
             <select className="select" value={nup} onChange={(e) => setNup(Number(e.target.value) as 2 | 4)}>
-              <option value={2}>2-up (side by side)</option>
-              <option value={4}>4-up (2×2 grid)</option>
+              <option value={2}>{t('pdf.2up')}</option>
+              <option value={4}>{t('pdf.4up')}</option>
             </select>
           </div>
         )}
@@ -469,11 +473,11 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
               {thumbs[origIdx] ? (
                 <img
                   src={thumbs[origIdx]}
-                  alt={`Page ${origIdx + 1}`}
+                  alt={t('pdf.pageN', { number: origIdx + 1 })}
                   style={{ width: '100%', height: 110, objectFit: 'contain', transform: `rotate(${rotations[origIdx] || 0}deg)` }}
                 />
               ) : (
-                <div style={{ height: 110, display: 'grid', placeItems: 'center' }}>Page {origIdx + 1}</div>
+                <div style={{ height: 110, display: 'grid', placeItems: 'center' }}>{t('pdf.pageN', { number: origIdx + 1 })}</div>
               )}
               <div style={{ fontSize: 12, fontWeight: 700, margin: '4px 0' }}>P.{origIdx + 1}</div>
               <div className="row" style={{ justifyContent: 'center', gap: 4 }}>
@@ -494,11 +498,11 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
 
       <div className="row">
         <button type="button" className="btn" disabled={!file || busy} onClick={runAction}>
-          <Sparkles size={16} /> {busy ? 'Working…' : 'Apply & Build PDF'}
+          <Sparkles size={16} /> {t(busy ? 'common.working' : 'pdf.apply')}
         </button>
         {out && (
           <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
-            <Download size={16} /> Download {out.name} · {formatBytes(out.blob.size)}
+            <Download size={16} /> {t('common.download', { name: out.name })} · {formatBytes(out.blob.size)}
           </button>
         )}
       </div>

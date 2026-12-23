@@ -36,6 +36,7 @@
 
 /* All tools and single tools share the drafting-table surface */
 .table-top { min-height: 100%; padding: 28px 28px 40px var(--knob); background-color: #f0f0f0; } .app-main > .studio-shell { padding-inline-start: var(--knob); }
+.chip.lang, .recent-foot a { display: inline-flex; align-items: center; gap: 6px; flex: none; background: var(--paper); } .recent-foot { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 10px; } .recent-foot a { text-decoration: none; color: inherit; }
 .tools-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; min-height: 60px; } .tools-head .pixel { font-size: clamp(26px,4vw,46px); }
 .tools-card { padding: 16px; box-shadow: none; } .tools-bar { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 14px; } .tools-bar .ask-well { flex: 1 1 260px; }
 .cats { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; } .chip { min-height: 30px; padding: 3px 13px; border: 1.3px solid var(--ink); border-radius: 99px; background: var(--paper); font-weight: 500; transition: background-color 150ms, color 150ms, transform 200ms var(--back); } .chip:hover { background: var(--well); } .chip:active { transform: scale(.94); } .chip[aria-pressed=true] { background: var(--ink); color: #fff; } .chip span { opacity: .6; margin-inline-start: 5px; font-size: 12px; }

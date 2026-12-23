@@ -17,6 +17,8 @@ import {
   type AudioEffectOptions,
 } from '../../utils/audioCore';
 import type { ToolContextProps } from '../../types/tool';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n';
 
 function useAudioPreview() {
   const nodeRef = useRef<AudioBufferSourceNode | null>(null);
@@ -51,6 +53,7 @@ function useAudioPreview() {
 
 /* 1. Trim & Fade Audio */
 export const AudioTrimTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
+  const { t, intlLocale } = useI18n();
   const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i.test(f.name)) || null);
   const [buf, setBuf] = useState<AudioBuffer | null>(null);
   const [startSec, setStartSec] = useState(0);
@@ -92,7 +95,7 @@ export const AudioTrimTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
     <div className="field" style={{ gap: 12 }}>
       <DropZone
         accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm"
-        label={file ? `Loaded: ${file.name}` : 'Drop an audio file to trim'}
+        label={file ? t('common.loaded', { name: file.name }) : t('au.dropTrim')}
         onFiles={(fs) => setFile(fs[0])}
       />
       {buf && (
@@ -100,30 +103,30 @@ export const AudioTrimTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
           <canvas ref={waveRef} width={800} height={110} style={{ width: '100%', height: 110, borderRadius: 10, border: '1.5px solid var(--ink)' }} />
           <div className="grid-2">
             <label className="field">
-              <span className="field-label">Start ({formatAudioTime(startSec)})</span>
+              <span className="field-label">{t('au.start', { time: formatAudioTime(startSec) })}</span>
               <input type="range" min={0} max={Math.max(0.1, endSec - 0.1)} step={0.05} value={startSec} onChange={(e) => setStartSec(Number(e.target.value))} />
             </label>
             <label className="field">
-              <span className="field-label">End ({formatAudioTime(endSec)})</span>
+              <span className="field-label">{t('au.end', { time: formatAudioTime(endSec) })}</span>
               <input type="range" min={Math.min(buf.duration, startSec + 0.1)} max={buf.duration} step={0.05} value={endSec} onChange={(e) => setEndSec(Number(e.target.value))} />
             </label>
             <label className="field">
-              <span className="field-label">Fade In ({fadeIn.toFixed(1)}s)</span>
+              <span className="field-label">{t('au.fadeInS', { value: fadeIn.toFixed(1) })}</span>
               <input type="range" min={0} max={5} step={0.1} value={fadeIn} onChange={(e) => setFadeIn(Number(e.target.value))} />
             </label>
             <label className="field">
-              <span className="field-label">Fade Out ({fadeOut.toFixed(1)}s)</span>
+              <span className="field-label">{t('au.fadeOutS', { value: fadeOut.toFixed(1) })}</span>
               <input type="range" min={0} max={5} step={0.1} value={fadeOut} onChange={(e) => setFadeOut(Number(e.target.value))} />
             </label>
           </div>
           <div className="row">
             <button type="button" className="btn-ghost" onClick={() => (playing ? stop() : play(trimAudioBuffer(buf, startSec, endSec, fadeIn, fadeOut)))}>
-              {playing ? <Square size={15} /> : <Play size={15} />} {playing ? 'Stop' : 'Preview Selection'}
+              {playing ? <Square size={15} /> : <Play size={15} />} {t(playing ? 'common.stop' : 'au.previewSelection')}
             </button>
-            <button type="button" className="btn" onClick={runTrim}>Trim &amp; Export WAV</button>
+            <button type="button" className="btn" onClick={runTrim}>{t('au.trimExport')}</button>
             {out && (
               <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
-                <Download size={15} /> Download {out.name} ({formatBytes(out.blob.size)})
+                <Download size={15} /> {t('common.download', { name: out.name })} ({formatBytes(out.blob.size)})
               </button>
             )}
           </div>
@@ -135,6 +138,7 @@ export const AudioTrimTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
 
 /* 2. Merge Audio with Crossfade Transitions */
 export const AudioMergeTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
+  const { t, intlLocale } = useI18n();
   const [items, setItems] = useState<{ id: string; file: File; buf: AudioBuffer }[]>([]);
   const [crossfade, setCrossfade] = useState(1.0);
   const [busy, setBusy] = useState(false);
@@ -184,7 +188,7 @@ export const AudioMergeTool: React.FC<ToolContextProps> = ({ attachedFiles }) =>
       <DropZone
         accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm"
         multiple
-        label="Drop 2 or more audio files to merge with crossfade"
+        label={t('au.dropMerge')}
         onFiles={addFiles}
       />
       {items.length > 0 && (
@@ -195,25 +199,25 @@ export const AudioMergeTool: React.FC<ToolContextProps> = ({ attachedFiles }) =>
                 {idx + 1}. {it.file.name} ({formatAudioTime(it.buf.duration)})
               </span>
               <div className="row" style={{ gap: 4 }}>
-                <button type="button" className="btn-ghost btn-sm" disabled={idx === 0} onClick={() => move(idx, -1)}><ArrowUp size={13} /></button>
-                <button type="button" className="btn-ghost btn-sm" disabled={idx === items.length - 1} onClick={() => move(idx, 1)}><ArrowDown size={13} /></button>
-                <button type="button" className="btn-ghost btn-sm" onClick={() => setItems((p) => p.filter((x) => x.id !== it.id))}><Trash2 size={13} /></button>
+                <button type="button" className="btn-ghost btn-sm" aria-label={t('common.moveUp')} disabled={idx === 0} onClick={() => move(idx, -1)}><ArrowUp size={13} /></button>
+                <button type="button" className="btn-ghost btn-sm" aria-label={t('common.moveDown')} disabled={idx === items.length - 1} onClick={() => move(idx, 1)}><ArrowDown size={13} /></button>
+                <button type="button" className="btn-ghost btn-sm" aria-label={t('common.remove')} onClick={() => setItems((p) => p.filter((x) => x.id !== it.id))}><Trash2 size={13} /></button>
               </div>
             </div>
           ))}
         </div>
       )}
       <label className="field">
-        <span className="field-label">Crossfade Transition ({crossfade.toFixed(1)}s)</span>
+        <span className="field-label">{t('au.crossfade', { value: crossfade.toFixed(1) })}</span>
         <input type="range" min={0} max={5} step={0.1} value={crossfade} onChange={(e) => setCrossfade(Number(e.target.value))} />
       </label>
       <div className="row">
         <button type="button" className="btn" disabled={items.length < 2 || busy} onClick={runMerge}>
-          Merge {items.length} Tracks
+          {t('au.mergeN', { count: items.length })}
         </button>
         {out && (
           <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
-            <Download size={15} /> Download {out.name} ({formatBytes(out.blob.size)})
+            <Download size={15} /> {t('common.download', { name: out.name })} ({formatBytes(out.blob.size)})
           </button>
         )}
       </div>
@@ -223,6 +227,7 @@ export const AudioMergeTool: React.FC<ToolContextProps> = ({ attachedFiles }) =>
 
 /* 3. Audio Effects (Reverb, Echo, EQ, Normalize, Reverse) */
 export const AudioEffectsTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
+  const { t, intlLocale } = useI18n();
   const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i.test(f.name)) || null);
   const [buf, setBuf] = useState<AudioBuffer | null>(null);
   const [reverbPreset, setReverbPreset] = useState<NonNullable<AudioEffectOptions['reverbPreset']>>((preset?.reverb as any) || 'hall');
@@ -271,50 +276,50 @@ export const AudioEffectsTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
     <div className="field" style={{ gap: 12 }}>
       <DropZone
         accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm"
-        label={file ? `Loaded: ${file.name}` : 'Drop audio to add Reverb, Echo, EQ & Speed'}
+        label={file ? t('common.loaded', { name: file.name }) : t('au.dropEffects')}
         onFiles={(fs) => setFile(fs[0])}
       />
       {buf && (
         <>
           <div className="grid-3">
             <div className="field">
-              <span className="field-label">Reverb Space</span>
+              <span className="field-label">{t('au.reverbSpace')}</span>
               <select className="select" value={reverbPreset} onChange={(e) => setReverbPreset(e.target.value as any)}>
-                <option value="none">None</option>
-                <option value="room">Small Room</option>
-                <option value="plate">Studio Plate</option>
-                <option value="hall">Concert Hall</option>
-                <option value="cathedral">Cathedral</option>
+                <option value="none">{t('common.none')}</option>
+                <option value="room">{t('au.room')}</option>
+                <option value="plate">{t('au.plate')}</option>
+                <option value="hall">{t('au.hall')}</option>
+                <option value="cathedral">{t('au.cathedral')}</option>
               </select>
             </div>
             <label className="field">
-              <span className="field-label">Reverb Mix ({Math.round(reverbMix * 100)}%)</span>
+              <span className="field-label">{t('au.reverbMix')} ({Math.round(reverbMix * 100)}%)</span>
               <input type="range" min={0} max={0.9} step={0.05} value={reverbMix} onChange={(e) => setReverbMix(Number(e.target.value))} />
             </label>
             <label className="field">
-              <span className="field-label">Echo Delay ({echoDelay.toFixed(2)}s)</span>
+              <span className="field-label">{t('au.echoDelay')} ({echoDelay.toFixed(2)}s)</span>
               <input type="range" min={0} max={0.8} step={0.02} value={echoDelay} onChange={(e) => setEchoDelay(Number(e.target.value))} />
             </label>
             <label className="field">
-              <span className="field-label">Bass ({bassDb} dB)</span>
+              <span className="field-label">{t('au.bass')} ({bassDb} dB)</span>
               <input type="range" min={-15} max={15} value={bassDb} onChange={(e) => setBassDb(Number(e.target.value))} />
             </label>
             <label className="field">
-              <span className="field-label">Mid ({midDb} dB)</span>
+              <span className="field-label">{t('au.mid')} ({midDb} dB)</span>
               <input type="range" min={-15} max={15} value={midDb} onChange={(e) => setMidDb(Number(e.target.value))} />
             </label>
             <label className="field">
-              <span className="field-label">Treble ({trebleDb} dB)</span>
+              <span className="field-label">{t('au.treble')} ({trebleDb} dB)</span>
               <input type="range" min={-15} max={15} value={trebleDb} onChange={(e) => setTrebleDb(Number(e.target.value))} />
             </label>
           </div>
           <div className="row">
             <label className="field" style={{ flex: 1 }}>
-              <span className="field-label">Speed / Pitch ({speed.toFixed(2)}×)</span>
+              <span className="field-label">{t('au.speed')} ({speed.toFixed(2)}×)</span>
               <input type="range" min={0.4} max={2.2} step={0.05} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
             </label>
-            <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={normalize} onChange={(e) => setNormalize(e.target.checked)} /> Normalize Peak</label>
-            <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={reverse} onChange={(e) => setReverse(e.target.checked)} /> Reverse</label>
+            <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={normalize} onChange={(e) => setNormalize(e.target.checked)} /> {t('au.normalizePeak')}</label>
+            <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={reverse} onChange={(e) => setReverse(e.target.checked)} /> {t('au.reverse')}</label>
           </div>
           <div className="row">
             <button
@@ -327,14 +332,14 @@ export const AudioEffectsTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
                 if (p) play(p);
               }}
             >
-              {playing ? <Square size={15} /> : <Play size={15} />} {playing ? 'Stop' : 'Preview'}
+              {playing ? <Square size={15} /> : <Play size={15} />} {t(playing ? 'common.stop' : 'common.preview')}
             </button>
             <button type="button" className="btn" disabled={busy} onClick={runRender}>
-              {busy ? 'Rendering...' : 'Render & Export WAV'}
+              {t(busy ? 'au.rendering' : 'au.renderExport')}
             </button>
             {out && (
               <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
-                <Download size={15} /> Download {out.name} ({formatBytes(out.blob.size)})
+                <Download size={15} /> {t('common.download', { name: out.name })} ({formatBytes(out.blob.size)})
               </button>
             )}
           </div>
@@ -346,6 +351,7 @@ export const AudioEffectsTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
 
 /* 4. Voice Changer Presets */
 export const VoiceChangerTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
+  const { t, intlLocale } = useI18n();
   const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i.test(f.name)) || null);
   const [buf, setBuf] = useState<AudioBuffer | null>(null);
   const [selectedId, setSelectedId] = useState(VOICE_PRESETS[0].id);
@@ -405,12 +411,12 @@ export const VoiceChangerTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <DropZone
           accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm"
-          label={file ? `Loaded: ${file.name}` : 'Drop a voice clip'}
+          label={file ? t('common.loaded', { name: file.name }) : t('au.dropVoice')}
           onFiles={(fs) => setFile(fs[0])}
         />
       </div>
       <button type="button" className={`btn-ghost ${recording ? 'btn-coral' : ''}`} onClick={toggleMic} style={{ alignSelf: 'flex-start' }}>
-        <Mic size={15} /> {recording ? 'Stop Recording' : 'Or Record Microphone'}
+        <Mic size={15} /> {t(recording ? 'au.stopRecording' : 'au.orRecord')}
       </button>
 
       <div className="grid-2" style={{ gap: 8 }}>
@@ -422,8 +428,8 @@ export const VoiceChangerTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
             style={{ padding: '10px 12px' }}
             onClick={() => setSelectedId(vp.id)}
           >
-            <span className="tool-card-title">{vp.name}</span>
-            <span className="tool-card-desc">{vp.desc}</span>
+            <span className="tool-card-title">{t(`au.voice.${vp.id}.name` as MessageKey)}</span>
+            <span className="tool-card-desc">{t(`au.voice.${vp.id}.desc` as MessageKey)}</span>
           </button>
         ))}
       </div>
@@ -431,14 +437,14 @@ export const VoiceChangerTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
       {buf && (
         <div className="row">
           <button type="button" className="btn-ghost" disabled={busy} onClick={() => (playing ? stop() : applyPreset(true))}>
-            {playing ? <Square size={15} /> : <Play size={15} />} {playing ? 'Stop' : 'Preview Preset'}
+            {playing ? <Square size={15} /> : <Play size={15} />} {t(playing ? 'common.stop' : 'au.previewPreset')}
           </button>
           <button type="button" className="btn" disabled={busy} onClick={() => applyPreset(false)}>
-            {busy ? 'Rendering...' : 'Apply & Export WAV'}
+            {t(busy ? 'au.rendering' : 'au.applyExport')}
           </button>
           {out && (
             <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
-              <Download size={15} /> Download {out.name} ({formatBytes(out.blob.size)})
+              <Download size={15} /> {t('common.download', { name: out.name })} ({formatBytes(out.blob.size)})
             </button>
           )}
         </div>
@@ -449,6 +455,7 @@ export const VoiceChangerTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
 
 /* 5. Audio Converter & Normalizer */
 export const AudioConvertTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
+  const { t, intlLocale } = useI18n();
   const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i.test(f.name)) || null);
   const [mono, setMono] = useState(false);
   const [normalize, setNormalize] = useState(true);
@@ -472,23 +479,23 @@ export const AudioConvertTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
     <div className="field" style={{ gap: 12 }}>
       <DropZone
         accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm"
-        label={file ? `Selected: ${file.name}` : 'Drop MP3, OGG, FLAC, M4A, or WebM to convert to 16-bit WAV'}
+        label={file ? t('common.selected', { name: file.name }) : t('au.dropConvert')}
         onFiles={(fs) => {
           setFile(fs[0]);
           setOut(null);
         }}
       />
       <div className="row">
-        <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={mono} onChange={(e) => setMono(e.target.checked)} /> Downmix to Mono</label>
-        <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={normalize} onChange={(e) => setNormalize(e.target.checked)} /> Normalize Peak Volume</label>
+        <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={mono} onChange={(e) => setMono(e.target.checked)} /> {t('au.mono')}</label>
+        <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={normalize} onChange={(e) => setNormalize(e.target.checked)} /> {t('au.normalizeVolume')}</label>
       </div>
       <div className="row">
         <button type="button" className="btn" disabled={!file || busy} onClick={runConvert}>
-          {busy ? 'Converting...' : 'Convert to WAV'}
+          {t(busy ? 'au.converting' : 'au.convert')}
         </button>
         {out && (
           <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
-            <Download size={15} /> Download {out.name} ({formatBytes(out.blob.size)})
+            <Download size={15} /> {t('common.download', { name: out.name })} ({formatBytes(out.blob.size)})
           </button>
         )}
       </div>

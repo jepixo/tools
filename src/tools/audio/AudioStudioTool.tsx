@@ -38,6 +38,8 @@ import {
   type AudioEffectOptions,
 } from '../../utils/audioCore';
 import type { ToolContextProps } from '../../types/tool';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n';
 
 interface AudioTrack {
   id: string;
@@ -121,6 +123,7 @@ const TrackClip: React.FC<{
   onMoveOffset: (nextOffset: number) => void;
   onTrimEdges: (trimStartSec: number, trimEndSec: number, nextOffsetSec: number) => void;
 }> = ({ track, pxPerSec, selStart, selEnd, playhead, active, onSelectRange, onSeek, onMoveOffset, onTrimEdges }) => {
+  const { t, intlLocale } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const modeRef = useRef<'none' | 'select' | 'move' | 'trim-l' | 'trim-r'>('none');
   const startClientX = useRef(0);
@@ -184,7 +187,7 @@ const TrackClip: React.FC<{
         onPointerUp={() => {
           modeRef.current = 'none';
         }}
-        title="Drag bar left/right to move clip on timeline"
+        title={t('daw.dragClip')} aria-label={t('daw.dragClip')}
         style={{
           height: 22,
           background: active ? '#293132' : '#5c6566',
@@ -234,7 +237,7 @@ const TrackClip: React.FC<{
 
         {/* Left Trim Handle */}
         <div
-          title="Drag right to trim start"
+          title={t('daw.trimStart')} aria-label={t('daw.trimStart')}
           onPointerDown={(e) => {
             e.stopPropagation();
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -273,7 +276,7 @@ const TrackClip: React.FC<{
 
         {/* Right Trim Handle */}
         <div
-          title="Drag left to trim end"
+          title={t('daw.trimEnd')} aria-label={t('daw.trimEnd')}
           onPointerDown={(e) => {
             e.stopPropagation();
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -315,6 +318,7 @@ const TrackClip: React.FC<{
 };
 
 export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
+  const { t, intlLocale } = useI18n();
   const [tracks, setTracks] = useState<AudioTrack[]>([]);
   const [activeId, setActiveId] = useState('');
   const [history, setHistory] = useState<AudioTrack[][]>([]);
@@ -508,7 +512,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
     }
     const tr: AudioTrack = {
       id: Math.random().toString(36).slice(2, 9),
-      name: '440Hz Tone',
+      name: t('daw.toneName'),
       buffer: buf,
       offsetSec: 0,
       gain: 1,
@@ -570,7 +574,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
     stopPlayback();
     const merged = mergeAudioBuffers(tracks.map((t) => t.buffer), crossfadeSec);
     const next: AudioTrack[] = [
-      { id: Math.random().toString(36).slice(2, 9), name: 'Merged Mix', buffer: merged, offsetSec: 0, gain: 1, muted: false, solo: false },
+      { id: Math.random().toString(36).slice(2, 9), name: t('daw.mergedName'), buffer: merged, offsetSec: 0, gain: 1, muted: false, solo: false },
     ];
     setTracks(next);
     setActiveId(next[0].id);
@@ -624,7 +628,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
             className="btn-ghost btn-sm"
             disabled={!tracks.length}
             onClick={() => { stopPlayback(); setPlayhead(0); }}
-            title="Skip to Start"
+            title={t('daw.skipStart')} aria-label={t('daw.skipStart')}
           >
             <SkipBack size={14} />
           </button>
@@ -635,14 +639,14 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
             onClick={() => (playing ? stopPlayback() : startPlayback(playhead))}
           >
             {playing ? <Pause size={14} /> : <Play size={14} />}
-            {playing ? 'Pause' : 'Play'}
+            {t(playing ? 'daw.pause' : 'daw.play')}
           </button>
           <button
             type="button"
             className="btn-ghost btn-sm"
             disabled={!tracks.length}
             onClick={() => { stopPlayback(); setPlayhead(0); }}
-            title="Stop"
+            title={t('common.stop')} aria-label={t('common.stop')}
           >
             <Square size={14} />
           </button>
@@ -650,7 +654,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
             type="button"
             className={`btn-ghost btn-sm ${loop ? 'btn-ye' : ''}`}
             onClick={() => setLoop((l) => !l)}
-            title="Loop"
+            title={t('daw.loop')} aria-label={t('daw.loop')}
           >
             <Repeat size={14} />
           </button>
@@ -665,26 +669,26 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
           {selStart !== null && selEnd !== null && selEnd - selStart > 0.03 && activeTrack && (
             <>
               <button type="button" className="btn-ye btn btn-sm" onClick={() => updateActiveBuffer(trimAudioBuffer(activeTrack.buffer, selStart, selEnd), activeTrack.offsetSec + selStart)}>
-                <Scissors size={13} /> Trim Selection
+                <Scissors size={13} /> {t('daw.trimSelection')}
               </button>
               <button type="button" className="btn-ghost btn-sm" onClick={() => updateActiveBuffer(cutRegionFromBuffer(activeTrack.buffer, selStart, selEnd))}>
-                Cut
+                {t('daw.cut')}
               </button>
             </>
           )}
           {activeTrack && (
             <>
               <button type="button" className="btn-ghost btn-sm" onClick={() => updateActiveBuffer(trimAudioBuffer(activeTrack.buffer, 0, activeTrack.buffer.duration, 1.0, 0))}>
-                Fade In
+                {t('daw.fadeIn')}
               </button>
               <button type="button" className="btn-ghost btn-sm" onClick={() => updateActiveBuffer(trimAudioBuffer(activeTrack.buffer, 0, activeTrack.buffer.duration, 0, 1.0))}>
-                Fade Out
+                {t('daw.fadeOut')}
               </button>
               <button type="button" className="btn-ghost btn-sm" onClick={() => updateActiveBuffer(normalizeAudioBuffer(activeTrack.buffer))}>
-                Normalize
+                {t('daw.normalize')}
               </button>
               <button type="button" className="btn-ghost btn-sm" onClick={() => updateActiveBuffer(reverseAudioBuffer(activeTrack.buffer))}>
-                Reverse
+                {t('au.reverse')}
               </button>
             </>
           )}
@@ -692,15 +696,16 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
         <div className="studio-group">
           <button type="button" className="btn-ghost btn-sm" onClick={() => fileAddRef.current?.click()}>
-            <Upload size={14} /> Add Track
+            <Upload size={14} /> {t('daw.addTrack')}
           </button>
           <button type="button" className={`btn-ghost btn-sm ${recording ? 'btn-coral' : ''}`} onClick={toggleMicRecord}>
-            <Mic size={14} /> {recording ? 'Stop' : 'Record'}
+            <Mic size={14} /> {t(recording ? 'common.stop' : 'daw.record')}
           </button>
           <button
             type="button"
             className="btn-ghost btn-sm"
             disabled={histIdx <= 0}
+            aria-label={t('daw.undo')}
             onClick={() => {
               const prev = history[histIdx - 1];
               if (prev) {
@@ -715,6 +720,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
             type="button"
             className="btn-ghost btn-sm"
             disabled={histIdx >= history.length - 1}
+            aria-label={t('daw.redo')}
             onClick={() => {
               const nxt = history[histIdx + 1];
               if (nxt) {
@@ -725,14 +731,14 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
           >
             <Redo2 size={14} />
           </button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => setPxPerSec((p) => Math.max(30, p - 20))} title="Zoom Out Timeline">
+          <button type="button" className="btn-ghost btn-sm" onClick={() => setPxPerSec((p) => Math.max(30, p - 20))} title={t('daw.zoomOut')} aria-label={t('daw.zoomOut')}>
             <Minus size={13} />
           </button>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => setPxPerSec((p) => Math.min(240, p + 20))} title="Zoom In Timeline">
+          <button type="button" className="btn-ghost btn-sm" onClick={() => setPxPerSec((p) => Math.min(240, p + 20))} title={t('daw.zoomIn')} aria-label={t('daw.zoomIn')}>
             <Plus size={13} />
           </button>
           <button type="button" className="btn btn-sm" onClick={exportWav} disabled={busy || !tracks.length}>
-            <Download size={14} /> Export WAV
+            <Download size={14} /> {t('daw.exportWav')}
           </button>
         </div>
       </div>
@@ -751,7 +757,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
           {/* Sticky Time Ruler Row */}
           <div style={{ display: 'flex', position: 'sticky', top: 0, zIndex: 10, borderBottom: '1.5px solid var(--ink)', background: 'var(--secondary)' }}>
             <div style={{ width: 210, flexShrink: 0, padding: '5px 10px', background: '#fff', color: 'var(--ink)', fontSize: 11, fontWeight: 700, borderRight: '1.5px solid var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span>TRACKS ({tracks.length})</span>
+              <span>{t('daw.tracksHeader', { count: tracks.length })}</span>
               <span style={{ fontFamily: 'var(--mono)', color: 'var(--bl-dark)' }}>{pxPerSec}px/s</span>
             </div>
             <div style={{ flex: 1, overflow: 'hidden' }}>
@@ -761,19 +767,19 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
           {tracks.length === 0 ? (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14, textAlign: 'center' }}>
-              <div style={{ fontSize: 18, fontWeight: 800 }}>Timeline is empty</div>
+              <div style={{ fontSize: 18, fontWeight: 800 }}>{t('daw.empty')}</div>
               <div style={{ fontSize: 13.5, color: 'var(--mute)', maxWidth: 440 }}>
-                Drop MP3, WAV, OGG, FLAC, M4A, or WebM files onto this timeline. Drag a clip header to move it, or drag its yellow side handles to trim.
+                {t('daw.emptyHelp')}
               </div>
               <div className="row">
                 <button type="button" className="btn" onClick={() => fileAddRef.current?.click()}>
-                  <Upload size={15} /> Open Audio File
+                  <Upload size={15} /> {t('daw.openFile')}
                 </button>
                 <button type="button" className="btn-ye btn" onClick={toggleMicRecord}>
-                  <Mic size={15} /> {recording ? 'Stop Recording' : 'Record Microphone'}
+                  <Mic size={15} /> {t(recording ? 'au.stopRecording' : 'daw.recordMic')}
                 </button>
                 <button type="button" className="btn-ghost" onClick={generateTone}>
-                  <Volume2 size={15} /> Add 440Hz Tone
+                  <Volume2 size={15} /> {t('daw.addTone')}
                 </button>
               </div>
             </div>
@@ -811,6 +817,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
                           type="button"
                           className="btn-ghost btn-sm"
                           style={{ padding: '2px 5px', border: 0, color: 'var(--err)' }}
+                          aria-label={t('common.remove')}
                           onClick={(e) => {
                             e.stopPropagation();
                             const next = tracks.filter((x) => x.id !== tr.id);
@@ -823,13 +830,14 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
                       </div>
 
                       <span style={{ fontSize: 10.5, fontFamily: 'var(--mono)', color: 'var(--mute)' }}>
-                        {formatAudioTime(tr.buffer.duration)} · Start {formatAudioTime(tr.offsetSec)}
+                        {formatAudioTime(tr.buffer.duration)} · {t('daw.trackStart', { time: formatAudioTime(tr.offsetSec) })}
                       </span>
 
                       <div className="row" style={{ gap: 4 }} onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
                           className={`btn-ghost btn-sm ${tr.muted ? 'btn-coral' : ''}`}
+                          title={t('daw.mute')}
                           style={{ padding: '2px 7px' }}
                           onClick={() => setTracks((p) => p.map((x) => (x.id === tr.id ? { ...x, muted: !x.muted } : x)))}
                         >
@@ -838,6 +846,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
                         <button
                           type="button"
                           className={`btn-ghost btn-sm ${tr.solo ? 'btn-ye' : ''}`}
+                          title={t('daw.solo')}
                           style={{ padding: '2px 7px' }}
                           onClick={() => setTracks((p) => p.map((x) => (x.id === tr.id ? { ...x, solo: !x.solo } : x)))}
                         >
@@ -893,13 +902,13 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
         <div className="studio-inspector">
           <div className="inspector-tabs">
             <button type="button" className={`inspector-tab ${rightTab === 'effects' ? 'active' : ''}`} onClick={() => setRightTab('effects')}>
-              <Sliders size={12} style={{ verticalAlign: -2, marginRight: 4 }} /> Effects
+              <Sliders size={12} style={{ verticalAlign: -2, marginRight: 4 }} /> {t('daw.tabEffects')}
             </button>
             <button type="button" className={`inspector-tab ${rightTab === 'voice' ? 'active' : ''}`} onClick={() => setRightTab('voice')}>
-              <Wand2 size={12} style={{ verticalAlign: -2, marginRight: 4 }} /> Voice
+              <Wand2 size={12} style={{ verticalAlign: -2, marginRight: 4 }} /> {t('daw.tabVoice')}
             </button>
             <button type="button" className={`inspector-tab ${rightTab === 'mix' ? 'active' : ''}`} onClick={() => setRightTab('mix')}>
-              <Plus size={12} style={{ verticalAlign: -2, marginRight: 4 }} /> Mix
+              <Plus size={12} style={{ verticalAlign: -2, marginRight: 4 }} /> {t('daw.tabMix')}
             </button>
           </div>
 
@@ -907,7 +916,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
             <div className="inspector-section" style={{ flex: 1 }}>
               <label className="field" style={{ gap: 2 }}>
                 <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ fontWeight: 600 }}>Speed / Pitch</span>
+                  <span style={{ fontWeight: 600 }}>{t('au.speed')}</span>
                   <span style={{ fontFamily: 'var(--mono)' }}>{speed.toFixed(2)}×</span>
                 </div>
                 <input type="range" min={0.4} max={2.2} step={0.05} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
@@ -915,7 +924,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
               <label className="field" style={{ gap: 2 }}>
                 <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ fontWeight: 600 }}>Bass (120Hz)</span>
+                  <span style={{ fontWeight: 600 }}>{t('au.bass')} (120Hz)</span>
                   <span style={{ fontFamily: 'var(--mono)' }}>{bassDb} dB</span>
                 </div>
                 <input type="range" min={-15} max={15} value={bassDb} onChange={(e) => setBassDb(Number(e.target.value))} />
@@ -923,7 +932,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
               <label className="field" style={{ gap: 2 }}>
                 <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ fontWeight: 600 }}>Mid (1kHz)</span>
+                  <span style={{ fontWeight: 600 }}>{t('au.mid')} (1kHz)</span>
                   <span style={{ fontFamily: 'var(--mono)' }}>{midDb} dB</span>
                 </div>
                 <input type="range" min={-15} max={15} value={midDb} onChange={(e) => setMidDb(Number(e.target.value))} />
@@ -931,27 +940,27 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
               <label className="field" style={{ gap: 2 }}>
                 <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ fontWeight: 600 }}>Treble (4.5kHz)</span>
+                  <span style={{ fontWeight: 600 }}>{t('au.treble')} (4.5kHz)</span>
                   <span style={{ fontFamily: 'var(--mono)' }}>{trebleDb} dB</span>
                 </div>
                 <input type="range" min={-15} max={15} value={trebleDb} onChange={(e) => setTrebleDb(Number(e.target.value))} />
               </label>
 
               <div className="field">
-                <span className="field-label">Reverb Space</span>
+                <span className="field-label">{t('au.reverbSpace')}</span>
                 <select className="select" value={reverbPreset} onChange={(e) => setReverbPreset(e.target.value as any)}>
-                  <option value="none">None</option>
-                  <option value="room">Small Room</option>
-                  <option value="plate">Studio Plate</option>
-                  <option value="hall">Concert Hall</option>
-                  <option value="cathedral">Cathedral</option>
+                  <option value="none">{t('common.none')}</option>
+                  <option value="room">{t('au.room')}</option>
+                  <option value="plate">{t('au.plate')}</option>
+                  <option value="hall">{t('au.hall')}</option>
+                  <option value="cathedral">{t('au.cathedral')}</option>
                 </select>
               </div>
 
               {reverbPreset !== 'none' && (
                 <label className="field" style={{ gap: 2 }}>
                   <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ fontWeight: 600 }}>Reverb Mix</span>
+                    <span style={{ fontWeight: 600 }}>{t('au.reverbMix')}</span>
                     <span style={{ fontFamily: 'var(--mono)' }}>{Math.round(reverbMix * 100)}%</span>
                   </div>
                   <input type="range" min={0.05} max={0.9} step={0.05} value={reverbMix} onChange={(e) => setReverbMix(Number(e.target.value))} />
@@ -960,7 +969,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
               <label className="field" style={{ gap: 2 }}>
                 <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ fontWeight: 600 }}>Echo Delay</span>
+                  <span style={{ fontWeight: 600 }}>{t('au.echoDelay')}</span>
                   <span style={{ fontFamily: 'var(--mono)' }}>{echoDelay.toFixed(2)}s</span>
                 </div>
                 <input type="range" min={0} max={0.8} step={0.02} value={echoDelay} onChange={(e) => setEchoDelay(Number(e.target.value))} />
@@ -968,21 +977,21 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
               <label className="field" style={{ gap: 2 }}>
                 <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ fontWeight: 600 }}>Distortion</span>
+                  <span style={{ fontWeight: 600 }}>{t('au.distortion')}</span>
                   <span style={{ fontFamily: 'var(--mono)' }}>{Math.round(distortion * 100)}%</span>
                 </div>
                 <input type="range" min={0} max={1} step={0.05} value={distortion} onChange={(e) => setDistortion(Number(e.target.value))} />
               </label>
 
               <button type="button" className="btn" disabled={busy || !activeTrack} onClick={applyCustomEffects}>
-                <Sparkles size={14} /> {busy ? 'Rendering...' : 'Apply Effects to Track'}
+                <Sparkles size={14} /> {t(busy ? 'au.rendering' : 'daw.applyToTrack')}
               </button>
             </div>
           )}
 
           {rightTab === 'voice' && (
             <div className="inspector-section" style={{ flex: 1 }}>
-              <span className="field-label">Voice Changer Presets</span>
+              <span className="field-label">{t('daw.voicePresets')}</span>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {VOICE_PRESETS.map((vp) => (
                   <button
@@ -993,8 +1002,8 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
                     disabled={busy || !activeTrack}
                     onClick={() => applyVoicePreset(vp.effects)}
                   >
-                    <b style={{ fontSize: 13 }}>{vp.name}</b>
-                    <span style={{ fontSize: 11.5, color: 'var(--mute)', fontWeight: 400 }}>{vp.desc}</span>
+                    <b style={{ fontSize: 13 }}>{t(`au.voice.${vp.id}.name` as MessageKey)}</b>
+                    <span style={{ fontSize: 11.5, color: 'var(--mute)', fontWeight: 400 }}>{t(`au.voice.${vp.id}.desc` as MessageKey)}</span>
                   </button>
                 ))}
               </div>
@@ -1003,20 +1012,20 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
           {rightTab === 'mix' && (
             <div className="inspector-section" style={{ flex: 1 }}>
-              <span className="field-label">Multi-Track Crossfade Merge</span>
+              <span className="field-label">{t('daw.multiMerge')}</span>
               <label className="field" style={{ gap: 2 }}>
                 <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ fontWeight: 600 }}>Crossfade Transition</span>
+                  <span style={{ fontWeight: 600 }}>{t('daw.crossfade')}</span>
                   <span style={{ fontFamily: 'var(--mono)' }}>{crossfadeSec.toFixed(1)}s</span>
                 </div>
                 <input type="range" min={0} max={5} step={0.1} value={crossfadeSec} onChange={(e) => setCrossfadeSec(Number(e.target.value))} />
               </label>
               <button type="button" className="btn" disabled={tracks.length < 2} onClick={mergeAllTracks}>
-                Merge {tracks.length} Tracks
+                {t('au.mergeN', { count: tracks.length })}
               </button>
               {out && (
                 <div className="notice ok">
-                  Exported <b>{out.name}</b> ({formatBytes(out.blob.size)})
+                  {t('daw.exported', { name: out.name, size: formatBytes(out.blob.size) })}
                 </div>
               )}
             </div>
@@ -1026,8 +1035,8 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
       {/* Status Bar */}
       <div className="studio-statusbar">
-        <span>{tracks.length} Track(s) | Drag clip header to move | Drag yellow side handles to trim</span>
-        <span>{busy ? 'Rendering DSP...' : 'Ready'}</span>
+        <span>{t('daw.status', { count: tracks.length })}</span>
+        <span>{t(busy ? 'au.rendering' : 'daw.ready')}</span>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { T } from '../strings';
 import { assets } from '../assets';
 import { cssFont } from '../fonts';
 import { arrowHead, cellBox, cellStyle, filterCss } from '../render';
@@ -72,7 +73,7 @@ const hex = (css: string, alpha = 1): string | null => { const m = /rgba?\(([\d.
 export const mapSubs = (subs: Sub[], m: { a: number; b: number; c: number; d: number; e: number; f: number }): Sub[] => { const T = (x: number, y: number) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]; return subs.map((s) => ({ ...s, pts: s.pts.map((p): Pt => { const [x, y] = T(p.x, p.y); const o: Pt = { x, y }; if (p.ix !== undefined) [o.ix, o.iy] = T(p.ix, p.iy!); if (p.ox !== undefined) [o.ox, o.oy] = T(p.ox, p.oy!); return o; }) })); };
 /** Shapes and text become editable layers. Anything else in the file is reported so the caller can fall back to an image. */
 export function readSvg(src: string): { w: number; h: number; nodes: Node[]; lossy: boolean } {
-  const root = new DOMParser().parseFromString(src, 'image/svg+xml').documentElement as unknown as SVGSVGElement; if (root.nodeName !== 'svg') throw new Error('This is not an SVG file.');
+  const root = new DOMParser().parseFromString(src, 'image/svg+xml').documentElement as unknown as SVGSVGElement; if (root.nodeName !== 'svg') throw new Error(T.notSvg);
   root.querySelectorAll('script,foreignObject').forEach((e) => e.remove()); root.querySelectorAll('*').forEach((e) => [...e.attributes].forEach((a) => { if (/^on/i.test(a.name) || (/href$/i.test(a.name) && !/^(#|data:image)/.test(a.value))) e.removeAttribute(a.name); }));
   const vb = root.viewBox.baseVal; const w = vb?.width || parseFloat(root.getAttribute('width') ?? '') || 300, h = vb?.height || parseFloat(root.getAttribute('height') ?? '') || 150;
   const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden'; const sh = host.attachShadow({ mode: 'closed' }); root.setAttribute('width', `${w}`); root.setAttribute('height', `${h}`); sh.append(root); document.body.append(host);
