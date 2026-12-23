@@ -5,10 +5,6 @@ import { TOOLS, findToolByIdOrSlug } from './registry/tools';
 import { classifyFile, matchTools } from './utils/matcher';
 import { formatBytes } from './utils/format';
 import type { HistoryEntry, ToolCategory, ToolDefinition } from './types/tool';
-import { version } from '../package.json';
-import { useI18n, type MessageKey } from './i18n';
-import { localizeMatcherMessage } from './i18n/matcherMessage';
-import { LanguageSwitcher } from './components/LanguageSwitcher';
 
 const CATEGORIES: ('All' | ToolCategory)[] = [
   'All',
@@ -39,21 +35,6 @@ function loadHistory(): HistoryEntry[] {
 const Workspace: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { t, toolName, toolDescription, locale, intlLocale } = useI18n();
-  const categoryLabel = (c: 'All' | ToolCategory) => t(`category.${c}` as MessageKey);
-
-  // Let search match the localized name and description as well as the English ones.
-  const searchable = useMemo(
-    () =>
-      locale === 'en'
-        ? TOOLS
-        : TOOLS.map((tool) => ({
-            ...tool,
-            keywords: [...tool.keywords, toolName(tool).toLocaleLowerCase(locale)],
-            phrases: [...tool.phrases, toolDescription(tool).toLocaleLowerCase(locale)],
-          })),
-    [locale],
-  );
 
   const [query, setQuery] = useState('');
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
@@ -63,7 +44,7 @@ const Workspace: React.FC = () => {
   const [sheet, setSheet] = useState<'none' | 'all' | 'history'>('none');
   const [sheetSearch, setSheetSearch] = useState('');
   const [history, setHistory] = useState<HistoryEntry[]>(loadHistory);
-  const [unsupported, setUnsupported] = useState('');
+  const [fileNotice, setFileNotice] = useState('');
   const [visibleCount, setVisibleCount] = useState(18);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -76,16 +57,16 @@ const Workspace: React.FC = () => {
   }, [location.pathname]);
 
   const matchResult = useMemo(() => {
-    const base = matchTools(searchable, query, attachedFiles, attachedText);
+    const base = matchTools(TOOLS, query, attachedFiles, attachedText);
     if (!query.trim() && !attachedFiles.length && !attachedText && activeCategory !== 'All') {
       return {
         ...base,
-        message: t('match.category', { category: categoryLabel(activeCategory) }),
+        message: `${activeCategory} tools:`,
         results: TOOLS.filter((t) => inCategory(t, activeCategory)),
       };
     }
-    return { ...base, message: localizeMatcherMessage(base.message, t) };
-  }, [query, attachedFiles, attachedText, activeCategory, searchable, t]);
+    return base;
+  }, [query, attachedFiles, attachedText, activeCategory]);
 
   const openTool = (tool: ToolDefinition, customPreset?: Record<string, unknown>) => {
     setPreset(customPreset || matchResult.preset || {});
@@ -130,7 +111,7 @@ const Workspace: React.FC = () => {
 
     if (usable.length) setAttachedFiles((prev) => [...prev, ...usable]);
     if (newText) setAttachedText(newText);
-    setUnsupported(bad.join(', '));
+    setFileNotice(bad.length ? `Unsupported file type: ${bad.join(', ')}. Supported: PDF, images, and text files.` : '');
   };
 
   // Global drag/drop, paste, and '/' shortcut
@@ -218,37 +199,31 @@ const Workspace: React.FC = () => {
           >
             <img src="./brand/jpxo-wordmark-white.png" alt="JPXO" className="brand-logo" />
             <span className="brand-divider" />
-            <span className="brand-tag">{t('brand.tools')}</span>
+            <span className="brand-tag">Tools</span>
           </button>
 
-          <div className="topbar-end">
           <div className="top-actions">
             <button
               type="button"
               className={`top-btn ${sheet === 'history' ? 'active' : ''}`}
               onClick={() => setSheet((s) => (s === 'history' ? 'none' : 'history'))}
             >
-              <History size={15} /> {t('nav.history')}
+              <History size={15} /> History
             </button>
             <button
               type="button"
               className={`top-btn ${sheet === 'all' ? 'active' : ''}`}
               onClick={() => setSheet((s) => (s === 'all' ? 'none' : 'all'))}
             >
-              <LayoutGrid size={15} /> {t('nav.allToolsCount', { count: TOOLS.length })}
+              <LayoutGrid size={15} /> All tools ({TOOLS.length})
             </button>
-          </div>
-            <a className="topbar-link" href={`./docs/${locale === 'en' ? '' : `${locale}/`}`}>
-              {t('nav.docs')}
-            </a>
-            <LanguageSwitcher />
           </div>
         </div>
       </header>
 
       <div className="shell-body">
         {/* PC Left Side Strip Menu */}
-        <aside className="left-strip" aria-label={t('nav.primary')}>
+        <aside className="left-strip" aria-label="Primary navigation">
           <button
             type="button"
             className={`strip-btn ${!activeTool ? 'active' : ''}`}
@@ -259,7 +234,7 @@ const Workspace: React.FC = () => {
             }}
           >
             <Home size={18} />
-            <span>{t('nav.home')}</span>
+            <span>Home</span>
           </button>
           <button
             type="button"
@@ -267,7 +242,7 @@ const Workspace: React.FC = () => {
             onClick={() => openStudioById('pdf-studio')}
           >
             <FileText size={18} />
-            <span>{t('nav.pdf')}</span>
+            <span>PDF</span>
           </button>
           <button
             type="button"
@@ -275,7 +250,7 @@ const Workspace: React.FC = () => {
             onClick={() => openStudioById('image-studio')}
           >
             <ImageIcon size={18} />
-            <span>{t('nav.image')}</span>
+            <span>Image</span>
           </button>
           <button
             type="button"
@@ -283,7 +258,7 @@ const Workspace: React.FC = () => {
             onClick={() => openStudioById('audio-studio')}
           >
             <AudioLines size={18} />
-            <span>{t('nav.audio')}</span>
+            <span>Audio</span>
           </button>
 
           <div className="strip-spacer" />
@@ -294,7 +269,7 @@ const Workspace: React.FC = () => {
             onClick={() => setSheet((s) => (s === 'all' ? 'none' : 'all'))}
           >
             <LayoutGrid size={18} />
-            <span>{t('nav.allTools')}</span>
+            <span>All Tools</span>
           </button>
           <button
             type="button"
@@ -302,25 +277,24 @@ const Workspace: React.FC = () => {
             onClick={() => setSheet((s) => (s === 'history' ? 'none' : 'history'))}
           >
             <History size={18} />
-            <span>{t('nav.history')}</span>
+            <span>History</span>
           </button>
-          <small className="app-version" title={t('shell.version', { version })}>v{version}</small>
         </aside>
 
         <main className="workspace">
         {!isStudio && (
           <div className="bot-msg" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div>
-              <h1 className="bot-text">{activeTool ? toolName(activeTool) : matchResult.message}</h1>
+              <h1 className="bot-text">{activeTool ? activeTool.name : matchResult.message}</h1>
               <p className="bot-sub">
                 {activeTool
-                  ? `${categoryLabel(activeTool.category)} · ${toolDescription(activeTool)}`
-                  : t('shell.tagline')}
+                  ? `${activeTool.category} · ${activeTool.description}`
+                  : 'Local browser tools. Files stay on your device.'}
               </p>
             </div>
             {activeTool && (
               <button type="button" className="panel-close" onClick={closeTool} style={{ flexShrink: 0 }}>
-                <ArrowLeft size={15} /> {t('shell.backToSearch')}
+                <ArrowLeft size={15} /> All / Search
               </button>
             )}
           </div>
@@ -333,7 +307,7 @@ const Workspace: React.FC = () => {
                 {f.name} · {formatBytes(f.size)}
                 <button
                   type="button"
-                  aria-label={t('shell.removeFile', { name: f.name })}
+                  aria-label={`Remove ${f.name}`}
                   onClick={() => setAttachedFiles((p) => p.filter((_, i) => i !== idx))}
                 >
                   ✕
@@ -342,8 +316,8 @@ const Workspace: React.FC = () => {
             ))}
             {attachedText && (
               <span className="file-chip">
-                {t('shell.textChip', { count: attachedText.length })}
-                <button type="button" aria-label={t('shell.removeText')} onClick={() => setAttachedText('')}>
+                Text ({attachedText.length} chars)
+                <button type="button" aria-label="Remove text" onClick={() => setAttachedText('')}>
                   ✕
                 </button>
               </span>
@@ -351,7 +325,7 @@ const Workspace: React.FC = () => {
           </div>
         )}
 
-        {unsupported && <div className="notice warn">{t('shell.unsupported', { files: unsupported })}</div>}
+        {fileNotice && <div className="notice warn">{fileNotice}</div>}
 
         {!activeTool && !query.trim() && !attachedFiles.length && !attachedText && (
           <>
@@ -365,9 +339,9 @@ const Workspace: React.FC = () => {
                   <Upload size={22} />
                 </div>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 15 }}>{t('shell.dropTitle')}</div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>Drop files anywhere or click to open</div>
                   <div style={{ fontSize: 12.5, color: 'var(--mute)' }}>
-                    {t('shell.dropHint')}
+                    PDF, PNG, JPG, WebP, PSD, MP3, WAV, JSON, CSV, or text files
                   </div>
                 </div>
               </div>
@@ -385,8 +359,7 @@ const Workspace: React.FC = () => {
                   <input
                     type="text"
                     className="hero-search-input"
-                    placeholder={t('shell.searchPlaceholder', { count: TOOLS.length })}
-                    aria-label={t('shell.searchPlaceholder', { count: TOOLS.length })}
+                    placeholder="Search 114 tools or type a command... (/)"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                   />
@@ -394,13 +367,13 @@ const Workspace: React.FC = () => {
 
                 <div className="mobile-quick-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
                   <button type="button" className="mobile-quick-btn" onClick={() => openStudioById('pdf-studio')}>
-                    <FileText size={15} /> {t('nav.pdf')}
+                    <FileText size={15} /> PDF
                   </button>
                   <button type="button" className="mobile-quick-btn" onClick={() => openStudioById('image-studio')}>
-                    <ImageIcon size={15} /> {t('nav.image')}
+                    <ImageIcon size={15} /> Image
                   </button>
                   <button type="button" className="mobile-quick-btn" onClick={() => openStudioById('audio-studio')}>
-                    <AudioLines size={15} /> {t('nav.audio')}
+                    <AudioLines size={15} /> Audio
                   </button>
                 </div>
               </div>
@@ -414,7 +387,7 @@ const Workspace: React.FC = () => {
                   className={`cat-pill ${activeCategory === cat ? 'active' : ''}`}
                   onClick={() => setActiveCategory(cat)}
                 >
-                  {categoryLabel(cat)}
+                  {cat}
                 </button>
               ))}
             </div>
@@ -432,7 +405,7 @@ const Workspace: React.FC = () => {
                     className={`tool-pill ${t.id === activeTool.id ? 'active' : ''}`}
                     onClick={() => openTool(t)}
                   >
-                    {toolName(t)}
+                    {t.name}
                   </button>
                 ))}
               </div>
@@ -443,16 +416,16 @@ const Workspace: React.FC = () => {
                 {activeTool.id !== 'pdf-studio' && (
                   <div className="studio-subbar">
                     <div>
-                      <span className="studio-subbar-title">{toolName(activeTool)}</span>
-                      <span className="studio-subbar-desc">{toolDescription(activeTool)}</span>
+                      <span className="studio-subbar-title">{activeTool.name}</span>
+                      <span className="studio-subbar-desc">{activeTool.description}</span>
                     </div>
                     <button type="button" className="panel-close" style={{ padding: '4px 10px', fontSize: 12 }} onClick={closeTool}>
-                      <ArrowLeft size={14} /> {t('nav.allTools')}
+                      <ArrowLeft size={14} /> All Tools
                     </button>
                   </div>
                 )}
                 {ActiveComponent && (
-                  <Suspense fallback={<div className="notice" style={{ margin: 16 }}>{t('shell.loadingStudio')}</div>}>
+                  <Suspense fallback={<div className="notice" style={{ margin: 16 }}>Loading studio...</div>}>
                     <ActiveComponent
                       key={activeTool.id}
                       attachedFiles={attachedFiles}
@@ -474,7 +447,7 @@ const Workspace: React.FC = () => {
             ) : (
               <div className="tool-bare-stage">
                 {ActiveComponent && (
-                  <Suspense fallback={<div className="notice">{t('shell.loadingTool')}</div>}>
+                  <Suspense fallback={<div className="notice">Loading tool...</div>}>
                     <ActiveComponent
                       key={activeTool.id}
                       attachedFiles={attachedFiles}
@@ -506,10 +479,10 @@ const Workspace: React.FC = () => {
                   onClick={() => openTool(tool)}
                 >
                   <div className="tool-card-head">
-                    <span className="tool-card-title">{toolName(tool)}</span>
-                    <span className="tool-card-cat">{categoryLabel(tool.category)}</span>
+                    <span className="tool-card-title">{tool.name}</span>
+                    <span className="tool-card-cat">{tool.category}</span>
                   </div>
-                  <span className="tool-card-desc">{toolDescription(tool)}</span>
+                  <span className="tool-card-desc">{tool.description}</span>
                 </button>
               ))}
             </div>
@@ -520,7 +493,7 @@ const Workspace: React.FC = () => {
                   className="btn-ghost btn-sm"
                   onClick={() => setVisibleCount((c) => Math.min(matchResult.results.length, c + 18))}
                 >
-                  {t('shell.loadMore', { count: matchResult.results.length - visibleCount })}
+                  Load more tools ({matchResult.results.length - visibleCount} remaining)
                 </button>
               </div>
             )}
@@ -537,8 +510,8 @@ const Workspace: React.FC = () => {
               <button
                 type="button"
                 className="composer-att"
-                aria-label={t('shell.attach')}
-                title={t('shell.attachTitle')}
+                aria-label="Attach files"
+                title="Attach PDF, image, or text file"
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Plus size={20} />
@@ -547,8 +520,7 @@ const Workspace: React.FC = () => {
                 ref={textareaRef}
                 className="composer-input"
                 rows={1}
-                placeholder={t('shell.composerPlaceholder')}
-                aria-label={t('shell.composerPlaceholder')}
+                placeholder="Ask for a tool, paste text/JSON, or drop a file"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
@@ -572,8 +544,8 @@ const Workspace: React.FC = () => {
                 }}
               />
             </div>
-            <button type="submit" className="composer-go" aria-label={t('shell.go')}>
-              {t('shell.go')}
+            <button type="submit" className="composer-go" aria-label="Go">
+              Go
             </button>
           </form>
         </div>
@@ -584,40 +556,36 @@ const Workspace: React.FC = () => {
         <div className="sheet-backdrop" onClick={() => setSheet('none')}>
           <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
-              <h2>
-                {t('nav.allTools')} ({TOOLS.length}) <small className="app-version">v{version}</small>
-              </h2>
-              <button type="button" className="btn-ghost btn-sm" aria-label={t('shell.close')} onClick={() => setSheet('none')}>
+              <h2>All Tools ({TOOLS.length})</h2>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setSheet('none')}>
                 <X size={16} />
               </button>
             </div>
             <div className="sheet-body">
               <input
                 className="input"
-                placeholder={t('shell.filterPlaceholder')}
+                placeholder="Filter tools…"
                 value={sheetSearch}
                 onChange={(e) => setSheetSearch(e.target.value)}
                 autoFocus
               />
               {CATEGORIES.filter((c) => c !== 'All').map((cat) => {
-                const needle = sheetSearch.trim().toLocaleLowerCase(locale);
                 const items = TOOLS.filter(
-                  (tool) =>
-                    inCategory(tool, cat) &&
-                    (!needle ||
-                      [tool.name, tool.description, toolName(tool), toolDescription(tool)].some((s) =>
-                        s.toLocaleLowerCase(locale).includes(needle),
-                      )),
+                  (t) =>
+                    inCategory(t, cat) &&
+                    (!sheetSearch.trim() ||
+                      t.name.toLowerCase().includes(sheetSearch.toLowerCase()) ||
+                      t.description.toLowerCase().includes(sheetSearch.toLowerCase())),
                 );
                 if (!items.length) return null;
                 return (
                   <div key={cat}>
-                    <h3 className="sheet-cat-title">{categoryLabel(cat)} ({items.length})</h3>
+                    <h3 className="sheet-cat-title">{cat} ({items.length})</h3>
                     <div className="sheet-grid">
                       {items.map((t) => (
                         <button key={t.id} type="button" className="sheet-item" onClick={() => openTool(t)}>
-                          <b>{toolName(t)}</b>
-                          <small>{toolDescription(t)}</small>
+                          <b>{t.name}</b>
+                          <small>{t.description}</small>
                         </button>
                       ))}
                     </div>
@@ -634,14 +602,14 @@ const Workspace: React.FC = () => {
         <div className="sheet-backdrop" onClick={() => setSheet('none')}>
           <div className="sheet-panel" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
-              <h2>{t('shell.recentHistory')}</h2>
-              <button type="button" className="btn-ghost btn-sm" aria-label={t('shell.close')} onClick={() => setSheet('none')}>
+              <h2>Recent History</h2>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setSheet('none')}>
                 <X size={16} />
               </button>
             </div>
             <div className="sheet-body">
               {history.length === 0 ? (
-                <div className="notice">{t('shell.noHistory')}</div>
+                <div className="notice">No tools used yet in this browser.</div>
               ) : (
                 <>
                   <button
@@ -653,17 +621,17 @@ const Workspace: React.FC = () => {
                       localStorage.removeItem(HISTORY_KEY);
                     }}
                   >
-                    {t('shell.clearHistory')}
+                    Clear History
                   </button>
                   {history.map((h) => {
                     const tool = findToolByIdOrSlug(h.toolId);
                     if (!tool) return null;
                     return (
                       <button key={h.id} type="button" className="sheet-item" onClick={() => openTool(tool)}>
-                        <b>{toolName(tool)}</b>
+                        <b>{h.toolName}</b>
                         <small>
-                          {h.query ? `${t('shell.historyQuery', { query: h.query })} · ` : ''}
-                          {new Date(h.timestamp).toLocaleString(intlLocale)}
+                          {h.query ? `Query: “${h.query}” · ` : ''}
+                          {new Date(h.timestamp).toLocaleString()}
                         </small>
                       </button>
                     );

@@ -1,6 +1,10 @@
 import { createContext, createElement, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ui from './locales/en/ui';
+import shell from './locales/en/shell';
 import studio from './locales/en/studio';
+
+export { LanguageSwitcher } from './LanguageSwitcher';
+export { localizeMatcherMessage } from './matcherMessage';
 
 export const LOCALES = ['en', 'hi', 'mr', 'ta', 'de', 'es', 'ml'] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -16,7 +20,7 @@ export const LOCALE_NAMES: Record<Locale, string> = {
 };
 
 export type Message = string | ({ other: string } & Partial<Record<Intl.LDMLPluralRule, string>>);
-const english = { ...ui, ...studio };
+const english = { ...ui, ...shell, ...studio };
 export type MessageKey = keyof typeof english;
 export type Messages = Record<MessageKey, Message>;
 /** tool id -> [name, description]. English comes from the registry. */
