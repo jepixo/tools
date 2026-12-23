@@ -7,6 +7,10 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/png', '@jsquash/webp'],
   },
+  // Built output and the docs site are not part of the app; rebuilding them should not reload it.
+  server: {
+    watch: { ignored: ['**/site/**', '**/docs/**', '**/dist/**', '**/.claude/**'] },
+  },
   worker: {
     format: 'es',
   },
