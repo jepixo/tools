@@ -8,10 +8,9 @@ const lazyTool = <T extends Record<string, unknown>>(
   React.lazy(() => loader().then((m) => ({ default: m[key] as React.ComponentType<ToolContextProps> })));
 
 const loadPdfOrg = () => import('../tools/pdf/PdfOrganizeTools');
-const loadPdfStudio = () => import('../tools/pdf/PdfStudioTools');
-const loadUnified = () => import('../tools/studio/UnifiedStudioTool');
+const loadPdfStamp = () => import('../tools/pdf/PdfStampTool');
+const loadStudio = () => import('../studio/Studio');
 const loadPdfSec = () => import('../tools/pdf/PdfSecurityAndConvertTools');
-const loadImgStudio = () => import('../tools/image/ImageStudioTool');
 const loadImgQuick = () => import('../tools/image/ImageQuickAndConvertTools');
 const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
 const loadAudioGranular = () => import('../tools/audio/AudioGranularTools');
@@ -23,9 +22,8 @@ const loadStudent = () => import('../tools/student/StudentAndUtilityTools');
 const PdfMergeTool = lazyTool(loadPdfOrg, 'PdfMergeTool');
 const PdfSplitTool = lazyTool(loadPdfOrg, 'PdfSplitTool');
 const PdfPageWorkshopTool = lazyTool(loadPdfOrg, 'PdfPageWorkshopTool');
-const PdfStudioTool = lazyTool(loadPdfStudio, 'PdfStudioTool');
-const PdfStampTool = lazyTool(loadPdfStudio, 'PdfStampTool');
-const UnifiedStudioTool = lazyTool(loadUnified, 'UnifiedStudioTool');
+const PdfStampTool = lazyTool(loadPdfStamp, 'PdfStampTool');
+const Studio = lazyTool(loadStudio, 'Studio');
 const PdfSecurityTool = lazyTool(loadPdfSec, 'PdfSecurityTool');
 const PdfCompressTool = lazyTool(loadPdfSec, 'PdfCompressTool');
 const PdfToImagesTool = lazyTool(loadPdfSec, 'PdfToImagesTool');
@@ -33,7 +31,6 @@ const ImagesToPdfTool = lazyTool(loadPdfSec, 'ImagesToPdfTool');
 const PdfExportTool = lazyTool(loadPdfSec, 'PdfExportTool');
 const PdfOcrTool = lazyTool(loadPdfSec, 'PdfOcrTool');
 const PdfCompareTool = lazyTool(loadPdfSec, 'PdfCompareTool');
-const ImageStudioTool = lazyTool(loadImgStudio, 'ImageStudioTool');
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const AudioTrimTool = lazyTool(loadAudioGranular, 'AudioTrimTool');
 const AudioMergeTool = lazyTool(loadAudioGranular, 'AudioMergeTool');
@@ -89,32 +86,47 @@ const withPreset = (
   return (props) => <Comp {...props} preset={{ ...fixedPreset, ...props.preset }} />;
 };
 
+/** One studio, opened on a workspace with a tool already in hand. `studio` tells the shell to give it the whole window. */
+const studio = (workspace: 'pdf' | 'image' | 'vector', mode?: string) =>
+  Object.assign(withPreset(Studio, { studio: workspace, ...(mode && { mode }) }), { studio: true });
+
 export const TOOLS: ToolDefinition[] = [
   // ================= COMBINED GUI STUDIOS =================
   {
     id: 'unified-studio',
     slug: 'studio',
-    name: 'PDF & Image Studio (All-in-One GUI)',
+    name: 'Studio',
     category: 'PDF',
     categories: ['PDF', 'Images'],
-    description: 'Full GUI editor suite combining PDF Editor, Page Workshop, Image Layer Studio & Animation Studio',
-    keywords: ['studio', 'all in one', 'gui editor', 'pdf and image', 'suite', 'workspace'],
-    phrases: ['open full pdf and image editor', 'all in one gui studio'],
+    description: 'One canvas for PDFs, images and vector art, with pages, layers, tables and form fields',
+    keywords: ['studio', 'all in one', 'design', 'editor', 'canva', 'figma', 'layout', 'invoice'],
+    phrases: ['design a page', 'open a figma file', 'open the studio'],
     accepts: ['pdf', 'image'],
     popular: true,
-    component: UnifiedStudioTool,
+    component: studio('pdf'),
   },
   {
     id: 'pdf-studio',
     slug: 'pdf-studio',
-    name: 'PDF Studio (Full GUI Editor)',
+    name: 'PDF Studio',
     category: 'PDF',
-    description: 'All-in-one PDF GUI: view, search, read aloud, draw, highlight, type, sign, forms & true redaction',
+    description: 'Open a PDF to type, sign, draw, highlight, fill forms, redact and rearrange pages, or design one from scratch',
     keywords: ['pdf studio', 'pdf editor', 'full pdf', 'gui pdf'],
     phrases: ['open full pdf studio', 'edit pdf in gui'],
     accepts: ['pdf'],
     popular: true,
-    component: PdfStudioTool,
+    component: studio('pdf'),
+  },
+  {
+    id: 'vector-studio',
+    slug: 'vector-studio',
+    name: 'Vector Studio',
+    category: 'Images',
+    description: 'Draw with a pen tool, shapes and point editing, combine shapes, and export clean SVG or PDF',
+    keywords: ['vector', 'svg editor', 'pen tool', 'logo', 'illustrator', 'draw svg'],
+    phrases: ['draw a logo', 'edit an svg', 'combine shapes'],
+    popular: true,
+    component: studio('vector'),
   },
   {
     id: 'audio-studio',
@@ -374,22 +386,22 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'pdf-viewer',
     name: 'PDF Viewer & Search',
     category: 'PDF',
-    description: 'View PDFs with zoom, page navigation, and full-text search',
+    description: 'Read a PDF, move through its pages and search the text',
     keywords: ['pdf viewer', 'read pdf', 'search pdf', 'find in pdf'],
     phrases: ['view and search pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfStudioTool, { mode: 'draw' }),
+    component: studio('pdf', 'read'),
   },
   {
     id: 'pdf-read-aloud',
     slug: 'read-pdf-aloud',
     name: 'Read PDF Aloud',
     category: 'PDF',
-    description: 'Listen to any PDF page read aloud with browser speech synthesis',
+    description: 'Hear a PDF page read aloud by your browser',
     keywords: ['read aloud', 'text to speech pdf', 'tts pdf', 'speak pdf'],
     phrases: ['read pdf aloud'],
     accepts: ['pdf'],
-    component: withPreset(PdfStudioTool, { mode: 'draw' }),
+    component: studio('pdf', 'read'),
   },
   {
     id: 'pdf-annotate',
@@ -401,74 +413,74 @@ export const TOOLS: ToolDefinition[] = [
     phrases: ['draw and annotate a pdf'],
     accepts: ['pdf'],
     popular: true,
-    component: withPreset(PdfStudioTool, { mode: 'draw' }),
+    component: studio('pdf', 'draw'),
   },
   {
     id: 'pdf-highlight',
     slug: 'highlight-pdf',
     name: 'Highlight PDF',
     category: 'PDF',
-    description: 'Add translucent yellow highlights over PDF sections',
+    description: 'Mark up a PDF with a see-through highlighter',
     keywords: ['highlight pdf', 'highlighter', 'mark pdf'],
     phrases: ['highlight text in pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfStudioTool, { mode: 'highlight' }),
+    component: studio('pdf', 'highlight'),
   },
   {
     id: 'pdf-type',
     slug: 'type-on-pdf',
     name: 'Type on PDF',
     category: 'PDF',
-    description: 'Stamp custom text anywhere on a PDF page',
+    description: 'Add text anywhere on a PDF page',
     keywords: ['type on pdf', 'add text to pdf', 'write on pdf'],
     phrases: ['type text onto a pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfStudioTool, { mode: 'text' }),
+    component: studio('pdf', 'text'),
   },
   {
     id: 'pdf-sign',
     slug: 'sign-pdf',
     name: 'Sign PDF',
     category: 'PDF',
-    description: 'Draw your visual e-signature and place it on any PDF page',
+    description: 'Draw your signature and place it on a page. This is a visual signature, not a certificate',
     keywords: ['sign pdf', 'signature', 'e-sign', 'esign'],
     phrases: ['sign a pdf document'],
     accepts: ['pdf'],
     popular: true,
-    component: withPreset(PdfStudioTool, { mode: 'sign' }),
+    component: studio('pdf', 'sign'),
   },
   {
     id: 'pdf-form',
     slug: 'fill-pdf-form',
     name: 'Fill PDF Form',
     category: 'PDF',
-    description: 'Auto-detect, fill, and optionally flatten PDF AcroForm fields',
+    description: 'Fill a PDF form, or add text fields and tick boxes to one',
     keywords: ['fill form', 'pdf form', 'acroform', 'flatten'],
     phrases: ['fill out a pdf form'],
     accepts: ['pdf'],
-    component: withPreset(PdfStudioTool, { mode: 'text' }),
+    component: studio('pdf', 'fill'),
   },
   {
     id: 'pdf-whiteout',
     slug: 'whiteout-pdf',
     name: 'Whiteout PDF',
     category: 'PDF',
-    description: 'Cover unwanted text or marks with clean white boxes',
+    description: 'Cover marks with white boxes. To remove text for good, use Redact PDF',
     keywords: ['whiteout', 'white out', 'cover text pdf'],
     phrases: ['whiteout text on pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfStudioTool, { mode: 'whiteout' }),
+    component: studio('pdf', 'whiteout'),
   },
   {
     id: 'pdf-redact',
     slug: 'redact-pdf',
-    name: 'Redact PDF (True Redaction)',
+    name: 'Redact PDF',
     category: 'PDF',
-    description: 'Permanently burn black redaction boxes by rasterizing affected pages',
+    description: 'Black out text for good. Redacted pages are saved as pictures, so nothing stays underneath',
     keywords: ['redact', 'redaction', 'black out', 'remove sensitive'],
     phrases: ['permanently redact pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfStudioTool, { mode: 'redact' }),
+    component: studio('pdf', 'redact'),
   },
   {
     id: 'pdf-num',
@@ -701,14 +713,14 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'image-studio',
     slug: 'image-studio',
-    name: 'Image Studio (Layers & Filters)',
+    name: 'Image Studio',
     category: 'Images',
-    description: 'Layered editor with blend modes, brushes, shapes, filters & PSD/AVIF export',
+    description: 'Layers, brushes, blend modes, adjustments, filters and crop, with PSD in and out',
     keywords: ['image studio', 'photo editor', 'layers', 'blend mode', 'filters'],
     phrases: ['edit image with layers'],
     accepts: ['image'],
     popular: true,
-    component: ImageStudioTool,
+    component: studio('image'),
   },
   {
     id: 'img-compress',

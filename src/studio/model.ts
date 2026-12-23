@@ -1,0 +1,179 @@
+/** One layered, multi-page document shared by PDF, image and vector work. Units are PDF points (or px for images). */
+export type Mode = 'pdf' | 'image' | 'vector';
+export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity';
+export const BLENDS: Blend[] = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
+
+export interface Gradient { kind: 'linear' | 'radial'; angle: number; stops: { at: number; color: string }[] }
+export interface Shadow { x: number; y: number; blur: number; color: string }
+export interface Adjust { brightness: number; contrast: number; saturate: number; hue: number; blur: number; grayscale: number; sepia: number; invert: number }
+export const NO_ADJUST: Adjust = { brightness: 100, contrast: 100, saturate: 100, hue: 0, blur: 0, grayscale: 0, sepia: 0, invert: 0 };
+
+interface Base {
+  id: string; name: string; x: number; y: number; w: number; h: number; rot: number;
+  opacity: number; hidden?: boolean; locked?: boolean; blend: Blend; shadow?: Shadow; adjust?: Partial<Adjust>;
+  fill: string | null; grad?: Gradient; stroke: string | null; strokeW: number; dash?: number[];
+}
+export interface Pt { x: number; y: number; ix?: number; iy?: number; ox?: number; oy?: number }
+export interface Sub { pts: Pt[]; closed: boolean }
+export interface RectNode extends Base { type: 'rect'; radius: number }
+export interface EllipseNode extends Base { type: 'ellipse' }
+export interface PolyNode extends Base { type: 'polygon' | 'star'; sides: number; inner: number }
+/** Path points sit in the node's own box: 0..w, 0..h. */
+export interface PathNode extends Base { type: 'path'; subs: Sub[]; arrow?: boolean; evenodd?: boolean }
+export interface TextStyle { font: string; size: number; weight: 400 | 500 | 600 | 700 | 800; italic: boolean; underline: boolean; strike: boolean; align: 'left' | 'center' | 'right' | 'justify'; line: number; letter: number; word: number }
+export interface TextNode extends Base, TextStyle { type: 'text'; text: string; auto: boolean; valign: 'top' | 'middle' | 'bottom'; list: 'none' | 'bullet' | 'number' }
+export interface ImageNode extends Base { type: 'image'; asset: string; crop?: { x: number; y: number; w: number; h: number }; flipX?: boolean; flipY?: boolean; radius: number }
+export interface Cell { t: string; align?: TextStyle['align']; bold?: boolean; italic?: boolean; fill?: string | null; color?: string }
+export interface TableNode extends Base, TextStyle { type: 'table'; cols: number[]; rows: number[]; cells: Cell[][]; head: boolean; headFill: string; headColor: string; pad: number }
+/** Black box in the editor. On export the page beneath is flattened to pixels so nothing survives under it. */
+export interface RedactNode extends Base { type: 'redact' }
+/** An AcroForm field. `origin` marks one that came with the opened PDF. */
+export interface FieldNode extends Base { type: 'field'; kind: 'text' | 'check' | 'radio' | 'select'; key: string; value: string; options?: string[]; option?: string; origin?: boolean; multiline?: boolean; size: number }
+/** Children keep page coordinates, so a group only organises and blends. */
+export interface GroupNode extends Base { type: 'group'; kids: Node[]; open?: boolean }
+export type Node = RectNode | EllipseNode | PolyNode | PathNode | TextNode | ImageNode | TableNode | RedactNode | FieldNode | GroupNode;
+
+export interface Page { id: string; name: string; w: number; h: number; bg: string | null; margin: number; src?: { asset: string; index: number; rot: number }; nodes: Node[] }
+/** Variables. Text and cells use them as {{name}}; unset required ones show red. */
+export interface Field { name: string; type: 'text' | 'number' | 'date' | 'time' | 'tel'; value: string; optional?: boolean }
+export interface Doc { id: string; name: string; pages: Page[]; fields: Field[] }
+
+let n = 0;
+export const uid = (p = 'n') => `${p}${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+export const NAMES: Record<Node['type'], string> = { rect: 'Rectangle', ellipse: 'Ellipse', polygon: 'Polygon', star: 'Star', path: 'Path', text: 'Text', image: 'Image', table: 'Table', redact: 'Redaction', field: 'Form field', group: 'Group' };
+
+const base = (type: Node['type'], x: number, y: number, w: number, h: number) => ({ id: uid(), name: NAMES[type], x, y, w, h, rot: 0, opacity: 1, blend: 'normal' as Blend, fill: null as string | null, stroke: null as string | null, strokeW: 1 });
+export const TEXT: TextStyle = { font: 'Lexend', size: 16, weight: 400, italic: false, underline: false, strike: false, align: 'left', line: 1.3, letter: 0, word: 0 };
+export type Rect = { x: number; y: number; w: number; h: number };
+export const make = {
+  rect: (r: Rect, p: Partial<RectNode> = {}): RectNode => ({ ...base('rect', r.x, r.y, r.w, r.h), type: 'rect', radius: 0, fill: '#4caf50', ...p }),
+  ellipse: (r: Rect, p: Partial<EllipseNode> = {}): EllipseNode => ({ ...base('ellipse', r.x, r.y, r.w, r.h), type: 'ellipse', fill: '#f9dc5c', ...p }),
+  poly: (type: 'polygon' | 'star', r: Rect, p: Partial<PolyNode> = {}): PolyNode => ({ ...base(type, r.x, r.y, r.w, r.h), type, sides: type === 'star' ? 5 : 6, inner: 0.45, fill: type === 'star' ? '#f6ae2d' : '#a594f9', ...p }),
+  path: (r: Rect, subs: Sub[], p: Partial<PathNode> = {}): PathNode => ({ ...base('path', r.x, r.y, r.w, r.h), type: 'path', subs, stroke: '#293132', strokeW: 2, ...p }),
+  text: (r: Rect, text: string, p: Partial<TextNode> = {}): TextNode => ({ ...base('text', r.x, r.y, r.w, r.h), type: 'text', ...TEXT, text, auto: true, valign: 'top', list: 'none', fill: '#293132', ...p }),
+  image: (r: Rect, asset: string, p: Partial<ImageNode> = {}): ImageNode => ({ ...base('image', r.x, r.y, r.w, r.h), type: 'image', asset, radius: 0, ...p }),
+  table: (x: number, y: number, w: number, rows = 4, cols = 3): TableNode => ({
+    ...base('table', x, y, w, rows * 28), type: 'table', ...TEXT, size: 11, cols: Array(cols).fill(w / cols), rows: Array(rows).fill(28),
+    cells: Array.from({ length: rows }, () => Array.from({ length: cols }, () => ({ t: '' }))), head: true, headFill: '#293132', headColor: '#ffffff', pad: 7, fill: '#ffffff', stroke: '#293132', strokeW: 1,
+  }),
+  redact: (r: Rect): RedactNode => ({ ...base('redact', r.x, r.y, r.w, r.h), type: 'redact', fill: '#000000' }),
+  field: (r: Rect, kind: FieldNode['kind'], key: string, p: Partial<FieldNode> = {}): FieldNode => ({ ...base('field', r.x, r.y, r.w, r.h), type: 'field', kind, key, value: '', size: 11, fill: '#ffffff', stroke: '#293132', ...p, name: key }),
+  group: (kids: Node[], name = 'Group'): GroupNode => ({ ...base('group', 0, 0, 0, 0), ...unionBox(kids), type: 'group', name, kids, open: true }),
+  page: (w = 595.28, h = 841.89, name = 'Page', p: Partial<Page> = {}): Page => ({ id: uid('p'), name, w, h, bg: '#ffffff', margin: 24, nodes: [], ...p }),
+};
+
+/* ---------- tree ---------- */
+/** Path-copying map: untouched branches keep their identity, so undo is cheap and React can skip them. */
+export function mapNodes(nodes: Node[], fn: (n: Node) => Node | null): Node[] {
+  let changed = false; const out: Node[] = [];
+  for (const node of nodes) {
+    let next = fn(node);
+    if (next && next === node && node.type === 'group') { const kids = mapNodes(node.kids, fn); if (kids !== node.kids) next = kids.length ? { ...node, kids, ...unionBox(kids) } : null; }
+    if (next !== node) changed = true;
+    if (next) out.push(next);
+  }
+  return changed ? out : nodes;
+}
+export function walk(nodes: Node[], fn: (n: Node, parent: GroupNode | null) => void, parent: GroupNode | null = null) { for (const x of nodes) { fn(x, parent); if (x.type === 'group') walk(x.kids, fn, x); } }
+export function find(nodes: Node[], id: string): Node | undefined { for (const x of nodes) { if (x.id === id) return x; if (x.type === 'group') { const k = find(x.kids, id); if (k) return k; } } return undefined; }
+export function reId(node: Node): Node { return node.type === 'group' ? { ...node, id: uid(), kids: node.kids.map(reId) } : { ...node, id: uid() }; }
+
+/* ---------- geometry ---------- */
+export const rad = (d: number) => (d * Math.PI) / 180;
+export function spin(x: number, y: number, cx: number, cy: number, deg: number): [number, number] {
+  const c = Math.cos(rad(deg)), s = Math.sin(rad(deg)); return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c];
+}
+export function boxOf(n: Node): Rect {
+  if (n.type === 'group') return unionBox(n.kids);
+  if (!n.rot) return { x: n.x, y: n.y, w: n.w, h: n.h };
+  const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+  const p = [[n.x, n.y], [n.x + n.w, n.y], [n.x, n.y + n.h], [n.x + n.w, n.y + n.h]].map(([x, y]) => spin(x, y, cx, cy, n.rot));
+  const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]); const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+export function unionBox(nodes: Node[]): Rect {
+  if (!nodes.length) return { x: 0, y: 0, w: 0, h: 0 };
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (const node of nodes) { const r = boxOf(node); a = Math.min(a, r.x); b = Math.min(b, r.y); c = Math.max(c, r.x + r.w); d = Math.max(d, r.y + r.h); }
+  return { x: a, y: b, w: c - a, h: d - b };
+}
+export function moveBy(n: Node, dx: number, dy: number): Node {
+  return n.type === 'group' ? { ...n, x: n.x + dx, y: n.y + dy, kids: n.kids.map((k) => moveBy(k, dx, dy)) } : { ...n, x: n.x + dx, y: n.y + dy };
+}
+export function rotateBy(n: Node, deg: number, cx: number, cy: number): Node {
+  if (n.type === 'group') { const kids = n.kids.map((k) => rotateBy(k, deg, cx, cy)); return { ...n, kids, ...unionBox(kids) }; }
+  const [x, y] = spin(n.x + n.w / 2, n.y + n.h / 2, cx, cy, deg);
+  return { ...n, x: x - n.w / 2, y: y - n.h / 2, rot: (((n.rot + deg) % 360) + 360) % 360 };
+}
+export const scaleSubs = (subs: Sub[], sx: number, sy: number): Sub[] => subs.map((s) => ({ ...s, pts: s.pts.map((p) => ({ x: p.x * sx, y: p.y * sy, ...(p.ix !== undefined && { ix: p.ix * sx, iy: p.iy! * sy }), ...(p.ox !== undefined && { ox: p.ox * sx, oy: p.oy! * sy }) })) }));
+/** Refit an unrotated box, carrying path points and table tracks along. `font` also scales type (group resize). */
+export function setBox(n: Node, r: Rect, font = false): Node {
+  const sx = n.w ? r.w / n.w : 1, sy = n.h ? r.h / n.h : 1;
+  if (n.type === 'group') { const o = unionBox(n.kids); const kx = o.w ? r.w / o.w : 1, ky = o.h ? r.h / o.h : 1; return { ...n, ...r, kids: n.kids.map((k) => scaleIn(k, o, r, kx, ky)) }; }
+  if (n.type === 'path') return { ...n, ...r, subs: scaleSubs(n.subs, sx, sy) };
+  if (n.type === 'table') return { ...n, ...r, cols: n.cols.map((c) => c * sx), rows: n.rows.map((c) => c * sy), ...(font && { size: n.size * Math.min(sx, sy) }) };
+  if (n.type === 'text') return { ...n, ...r, ...(font && { size: n.size * Math.min(sx, sy) }) };
+  return { ...n, ...r } as Node;
+}
+export function scaleIn(n: Node, from: Rect, to: Rect, kx: number, ky: number): Node {
+  if (n.type === 'group') { const kids = n.kids.map((k) => scaleIn(k, from, to, kx, ky)); return { ...n, kids, ...unionBox(kids) }; }
+  const cx = to.x + (n.x + n.w / 2 - from.x) * kx, cy = to.y + (n.y + n.h / 2 - from.y) * ky;
+  const quarter = Math.abs((n.rot % 180) - 90) < 45; const w = n.w * (quarter ? ky : kx), h = n.h * (quarter ? kx : ky);
+  return setBox(n, { x: cx - w / 2, y: cy - h / 2, w, h }, true);
+}
+/** Absolute page-space points to a path node with a tight box. */
+export function pathFrom(subs: Sub[], p: Partial<PathNode> = {}): PathNode {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  const add = (x: number, y: number) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); };
+  for (const s of subs) for (let i = 0; i < s.pts.length; i++) {
+    const p0 = s.pts[i], p1 = s.pts[(i + 1) % s.pts.length]; add(p0.x, p0.y);
+    if ((i + 1 < s.pts.length || s.closed) && (p0.ox !== undefined || p1.ix !== undefined)) for (let t = 0.1; t < 1; t += 0.1) add(...bez(p0, p1, t));
+  }
+  if (a === Infinity) a = b = c = d = 0;
+  return make.path({ x: a, y: b, w: Math.max(0.01, c - a), h: Math.max(0.01, d - b) }, shift(subs, -a, -b), p);
+}
+export const shift = (subs: Sub[], dx: number, dy: number): Sub[] => subs.map((s) => ({ ...s, pts: s.pts.map((p) => ({ x: p.x + dx, y: p.y + dy, ...(p.ix !== undefined && { ix: p.ix + dx, iy: p.iy! + dy }), ...(p.ox !== undefined && { ox: p.ox + dx, oy: p.oy! + dy }) })) }));
+export function bez(p: Pt, q: Pt, t: number): [number, number] {
+  const u = 1 - t, ax = p.ox ?? p.x, ay = p.oy ?? p.y, bx = q.ix ?? q.x, by = q.iy ?? q.y;
+  return [u ** 3 * p.x + 3 * u * u * t * ax + 3 * u * t * t * bx + t ** 3 * q.x, u ** 3 * p.y + 3 * u * u * t * ay + 3 * u * t * t * by + t ** 3 * q.y];
+}
+export function polyPoints(n: PolyNode): [number, number][] {
+  const k = n.type === 'star' ? n.sides * 2 : n.sides;
+  return Array.from({ length: k }, (_, i) => { const a = (i / k) * Math.PI * 2 - Math.PI / 2, r = n.type === 'star' && i % 2 ? n.inner : 1; return [n.w / 2 + (Math.cos(a) * r * n.w) / 2, n.h / 2 + (Math.sin(a) * r * n.h) / 2]; });
+}
+const K = 0.5522847498;
+/** Any shape as editable path points in its own box. */
+export function outline(n: Node): Sub[] {
+  const { w, h } = n;
+  if (n.type === 'path') return n.subs;
+  if (n.type === 'polygon' || n.type === 'star') return [{ closed: true, pts: polyPoints(n).map(([x, y]) => ({ x, y })) }];
+  if (n.type === 'ellipse') { const a = w / 2, b = h / 2, kx = a * K, ky = b * K; return [{ closed: true, pts: [{ x: a, y: 0, ix: a - kx, iy: 0, ox: a + kx, oy: 0 }, { x: w, y: b, ix: w, iy: b - ky, ox: w, oy: b + ky }, { x: a, y: h, ix: a + kx, iy: h, ox: a - kx, oy: h }, { x: 0, y: b, ix: 0, iy: b + ky, ox: 0, oy: b - ky }] }]; }
+  const r = 'radius' in n ? Math.min(n.radius, w / 2, h / 2) : 0;
+  if (!r) return [{ closed: true, pts: [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }] }];
+  const k = r * (1 - K);
+  return [{ closed: true, pts: [{ x: r, y: 0, ix: k, iy: 0 }, { x: w - r, y: 0, ox: w - k, oy: 0 }, { x: w, y: r, ix: w, iy: k }, { x: w, y: h - r, ox: w, oy: h - k }, { x: w - r, y: h, ix: w - k, iy: h }, { x: r, y: h, ox: k, oy: h }, { x: 0, y: h - r, ix: 0, iy: h - k }, { x: 0, y: r, ox: 0, oy: k }] }];
+}
+export function toD(subs: Sub[]): string {
+  const f = (v: number) => +v.toFixed(3);
+  return subs.map((s) => {
+    if (!s.pts.length) return '';
+    let d = `M${f(s.pts[0].x)} ${f(s.pts[0].y)}`; const m = s.closed ? s.pts.length : s.pts.length - 1;
+    for (let i = 0; i < m; i++) { const p = s.pts[i], q = s.pts[(i + 1) % s.pts.length]; d += p.ox !== undefined || q.ix !== undefined ? `C${f(p.ox ?? p.x)} ${f(p.oy ?? p.y)} ${f(q.ix ?? q.x)} ${f(q.iy ?? q.y)} ${f(q.x)} ${f(q.y)}` : `L${f(q.x)} ${f(q.y)}`; }
+    return d + (s.closed ? 'Z' : '');
+  }).join('');
+}
+/** Ramer-Douglas-Peucker, then Catmull-Rom handles: turns a scribble into a clean, editable curve. */
+export function smooth(pts: [number, number][], eps: number): Sub {
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1; const st: [number, number][] = [[0, pts.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop()!; let best = eps, at = -1; const [ax, ay] = pts[a], [bx, by] = pts[b], L = Math.hypot(bx - ax, by - ay);
+    for (let i = a + 1; i < b; i++) { const [x, y] = pts[i]; const d = L ? Math.abs((by - ay) * x - (bx - ax) * y + bx * ay - by * ax) / L : Math.hypot(x - ax, y - ay); if (d > best) { best = d; at = i; } }
+    if (at > 0) { keep[at] = 1; st.push([a, at], [at, b]); }
+  }
+  const p = pts.filter((_, i) => keep[i]);
+  return { closed: false, pts: p.map(([x, y], i) => { const a = p[i - 1] ?? p[i], b = p[i + 1] ?? p[i], tx = (b[0] - a[0]) / 6, ty = (b[1] - a[1]) / 6; return { x, y, ...(i > 0 && { ix: x - tx, iy: y - ty }), ...(i < p.length - 1 && { ox: x + tx, oy: y + ty }) }; }) };
+}
+export const FORMATS = [
+  { k: 'A3', w: 841.89, h: 1190.55 }, { k: 'A4', w: 595.28, h: 841.89 }, { k: 'A5', w: 419.53, h: 595.28 }, { k: 'B5', w: 498.9, h: 708.66 }, { k: 'LTR', name: 'Letter', w: 612, h: 792 }, { k: 'LGL', name: 'Legal', w: 612, h: 1008 }, { k: '80', name: 'Receipt 80mm', w: 226.77, h: 600 },
+];
+export const FORMATS_PX = [{ k: '1:1', name: 'Square 1080', w: 1080, h: 1080 }, { k: '9:16', name: 'Story', w: 1080, h: 1920 }, { k: '4:5', name: 'Portrait post', w: 1080, h: 1350 }, { k: '16:9', name: 'HD 1920', w: 1920, h: 1080 }, { k: 'OG', name: 'Link preview', w: 1200, h: 630 }, { k: '4K', name: '4K', w: 3840, h: 2160 }];

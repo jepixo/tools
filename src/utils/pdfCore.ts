@@ -26,7 +26,7 @@ export async function renderPdfPageToCanvas(
   canvas.width = Math.max(1, Math.floor(viewport.width));
   canvas.height = Math.max(1, Math.floor(viewport.height));
   const ctx = canvas.getContext('2d')!;
-  await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+  await page.render({ canvasContext: ctx, viewport, canvas, intent: document.hidden ? 'print' : 'display' }).promise;
   return canvas;
 }
 
