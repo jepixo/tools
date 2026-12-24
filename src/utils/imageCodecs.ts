@@ -144,6 +144,9 @@ export async function encodeCanvas(
   const h = canvas.height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
 
+  // For formats written without transparency, which would turn see-through areas black.
+  const flatPixels = () => flattenCanvas(canvas, bgHex).getContext('2d')!.getImageData(0, 0, w, h);
+
   if (format === 'jpeg') {
     const flat = flattenCanvas(canvas, bgHex);
     return canvasToBlob(flat, 'image/jpeg', q);
@@ -164,7 +167,7 @@ export async function encodeCanvas(
     return new Blob([buf], { type: 'image/avif' });
   }
   if (format === 'gif') {
-    const { data } = ctx.getImageData(0, 0, w, h);
+    const { data } = flatPixels();
     const palette = quantize(data, 256);
     const index = applyPalette(data, palette);
     const gif = GIFEncoder();
@@ -182,7 +185,7 @@ export async function encodeCanvas(
     return new Blob([buf], { type: 'image/vnd.adobe.photoshop' });
   }
   if (format === 'bmp') {
-    return new Blob([encodeBmp(ctx.getImageData(0, 0, w, h)).buffer as ArrayBuffer], { type: 'image/bmp' });
+    return new Blob([encodeBmp(flatPixels()).buffer as ArrayBuffer], { type: 'image/bmp' });
   }
   if (format === 'ico') {
     return encodeIco(canvas);
@@ -197,7 +200,7 @@ export async function encodeCanvas(
     return new Blob([encodeQoi(ctx.getImageData(0, 0, w, h)).buffer as ArrayBuffer], { type: 'image/qoi' });
   }
   if (format === 'pnm') {
-    return new Blob([encodePpm(ctx.getImageData(0, 0, w, h)).buffer as ArrayBuffer], { type: 'image/x-portable-pixmap' });
+    return new Blob([encodePpm(flatPixels()).buffer as ArrayBuffer], { type: 'image/x-portable-pixmap' });
   }
   if (format === 'pdf') {
     const pngBlob = await canvasToBlob(canvas, 'image/png');
@@ -282,14 +285,18 @@ function encodeBmp(img: ImageData): Uint8Array {
   return out;
 }
 
+/** Icons are square; the picture keeps its shape and is centred in them. */
+function square(canvas: HTMLCanvasElement, size: number): HTMLCanvasElement {
+  const c = document.createElement('canvas'), k = size / Math.max(canvas.width, canvas.height), w = canvas.width * k, h = canvas.height * k;
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d')!; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(canvas, (size - w) / 2, (size - h) / 2, w, h);
+  return c;
+}
+
 async function encodeIco(canvas: HTMLCanvasElement, sizes = [16, 32, 48, 256]): Promise<Blob> {
   const payloads: { size: number; data: Uint8Array }[] = [];
   for (const s of sizes) {
-    const c = document.createElement('canvas');
-    c.width = s;
-    c.height = s;
-    c.getContext('2d')!.drawImage(canvas, 0, 0, s, s);
-    const b = await canvasToBlob(c, 'image/png');
+    const b = await canvasToBlob(square(canvas, s), 'image/png');
     payloads.push({ size: s, data: new Uint8Array(await b.arrayBuffer()) });
   }
   const headerSize = 6 + 16 * payloads.length;
@@ -322,11 +329,7 @@ async function encodeIcns(canvas: HTMLCanvasElement): Promise<Blob> {
   ];
   const chunks: { type: string; data: Uint8Array }[] = [];
   for (const e of entries) {
-    const c = document.createElement('canvas');
-    c.width = e.size;
-    c.height = e.size;
-    c.getContext('2d')!.drawImage(canvas, 0, 0, e.size, e.size);
-    const b = await canvasToBlob(c, 'image/png');
+    const b = await canvasToBlob(square(canvas, e.size), 'image/png');
     chunks.push({ type: e.type, data: new Uint8Array(await b.arrayBuffer()) });
   }
   const total = 8 + chunks.reduce((a, ch) => a + 8 + ch.data.length, 0);

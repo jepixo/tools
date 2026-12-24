@@ -1,9 +1,14 @@
+import { Color } from '../parts/Color';
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Download } from 'lucide-react';
 import { copyToClipboard, triggerDownload } from '../../utils/format';
+import { Dial } from '../parts/Dial';
+import { Reel } from '../parts/Reel';
+import { Drum } from '../parts/Drum';
 import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
+import { Select } from '../parts/Select';
 
 /* 1. CGPA to Percentage */
 export const CgpaTool: React.FC<ToolContextProps> = () => {
@@ -16,7 +21,7 @@ export const CgpaTool: React.FC<ToolContextProps> = () => {
         <label className="field"><span className="field-label">{t('student.cgpa')}</span><input className="input" type="number" step={0.01} value={cgpa} onChange={(e) => setCgpa(Number(e.target.value))} /></label>
         <label className="field"><span className="field-label">{t('student.multiplier')}</span><input className="input" type="number" step={0.1} value={scale} onChange={(e) => setScale(Number(e.target.value))} /></label>
       </div>
-      <div className="stat-card"><div className="stat-label">{t('student.equivalent')}</div><div className="stat-val">{(cgpa * scale).toFixed(2)}%</div></div>
+      <div className="stat-card"><div className="stat-label">{t('student.equivalent')}</div><Drum>{(cgpa * scale).toFixed(2)}%</Drum></div>
     </div>
   );
 };
@@ -38,8 +43,8 @@ export const AttendanceTool: React.FC<ToolContextProps> = () => {
         <label className="field"><span className="field-label">{t('student.target')}</span><input className="input" type="number" value={target} onChange={(e) => setTarget(Number(e.target.value))} /></label>
       </div>
       <div className="grid-2">
-        <div className="stat-card"><div className="stat-label">{t('student.current')}</div><div className="stat-val">{current.toFixed(1)}%</div></div>
-        <div className="stat-card"><div className="stat-label">{t(current < target ? 'student.mustAttend' : 'student.canSkip')}</div><div className="stat-val">{t('student.classes', { count: current < target ? need : canSkip })}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('student.current')}</div><Drum>{current.toFixed(1)}%</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t(current < target ? 'student.mustAttend' : 'student.canSkip')}</div><Drum>{t('student.classes', { count: current < target ? need : canSkip })}</Drum></div>
       </div>
     </div>
   );
@@ -68,9 +73,9 @@ export const CitationTool: React.FC<ToolContextProps> = () => {
         <input className="input" placeholder={t('student.source')} value={source} onChange={(e) => setSource(e.target.value)} />
       </div>
       <div className="row">
-        <select className="select" style={{ maxWidth: 160 }} value={style} onChange={(e) => setStyle(e.target.value as any)}>
+        <Select style={{ maxWidth: 160 }} value={style} onChange={(v) => setStyle(v)}>
           <option value="APA">APA</option><option value="MLA">MLA</option><option value="Chicago">Chicago</option>
-        </select>
+        </Select>
         <button type="button" className="btn" onClick={() => copyToClipboard(out)}>{t('student.copyCitation')}</button>
       </div>
       <div className="notice">{out}</div>
@@ -88,13 +93,12 @@ export const PomodoroTool: React.FC<ToolContextProps> = () => {
     const t = setInterval(() => setSec((s) => (s > 0 ? s - 1 : 0)), 1000);
     return () => clearInterval(t);
   }, [running]);
-  const mm = String(Math.floor(sec / 60)).padStart(2, '0');
-  const ss = String(sec % 60).padStart(2, '0');
+  useEffect(() => { if (!sec) setRunning(false); }, [sec]);
   return (
     <div className="field" style={{ gap: 12, alignItems: 'center', textAlign: 'center' }}>
-      <div style={{ fontFamily: 'Archivo Black, sans-serif', fontSize: 56 }}>{mm}:{ss}</div>
+      <Dial seconds={sec} running={running} label={t('student.focus')} onWind={(s) => { setRunning(false); setSec(s); }} />
       <div className="row">
-        <button type="button" className="btn" onClick={() => setRunning((r) => !r)}>{t(running ? 'student.pause' : 'student.start')}</button>
+        <button type="button" className="btn" disabled={!sec} onClick={() => setRunning((r) => !r)}>{t(running ? 'student.pause' : 'student.start')}</button>
         <button type="button" className="btn-ghost" onClick={() => { setRunning(false); setSec(25 * 60); }}>{t('student.focus')}</button>
         <button type="button" className="btn-ghost" onClick={() => { setRunning(false); setSec(5 * 60); }}>{t('student.break')}</button>
       </div>
@@ -116,7 +120,7 @@ export const QrCodeTool: React.FC<ToolContextProps> = ({ preset, initialQuery })
       <input className="input" placeholder={t('student.qrPlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
       {dataUrl && (
         <div className="row" style={{ gap: 16 }}>
-          <img src={dataUrl} alt={t('student.qrAlt')} style={{ width: 180, height: 180, border: '2px solid var(--k)' }} />
+          <img src={dataUrl} alt={t('student.qrAlt')} style={{ width: 180, height: 180, borderRadius: 14 }} />
           <button type="button" className="dl-link" onClick={async () => triggerDownload(await (await fetch(dataUrl)).blob(), 'qrcode.png')}>
             <Download size={16} /> {t('student.downloadQr')}
           </button>
@@ -146,7 +150,7 @@ export const PasswordGenTool: React.FC<ToolContextProps> = () => {
         <button type="button" className="btn" onClick={() => setPw(gen())}>{t('student.regenerate')}</button>
         <button type="button" className="btn-ye" onClick={() => copyToClipboard(pw)}>{t('common.copy')}</button>
       </div>
-      <div className="stat-card"><div className="stat-val" style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{pw}</div></div>
+      <div className="stat-card"><Drum each style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{pw}</Drum></div>
     </div>
   );
 };
@@ -162,12 +166,12 @@ export const ColorConverterTool: React.FC<ToolContextProps> = ({ preset }) => {
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="row">
-        <input type="color" value={`#${full}`} onChange={(e) => setHex(e.target.value)} />
+        <Color label="HEX" value={`#${full}`} onChange={setHex} />
         <input className="input mono" style={{ maxWidth: 160 }} value={hex} onChange={(e) => setHex(e.target.value)} />
       </div>
       <div className="grid-2">
-        <div className="stat-card"><div className="stat-label">HEX</div><div className="stat-val" style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>#{full.toUpperCase()}</div></div>
-        <div className="stat-card"><div className="stat-label">RGB</div><div className="stat-val" style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>rgb({r}, {g}, {b})</div></div>
+        <div className="stat-card"><div className="stat-label">HEX</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>#{full.toUpperCase()}</Drum></div>
+        <div className="stat-card"><div className="stat-label">RGB</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>rgb({r}, {g}, {b})</Drum></div>
       </div>
     </div>
   );
@@ -183,7 +187,7 @@ export const TimeZoneTool: React.FC<ToolContextProps> = () => {
       {zones.map((tz) => (
         <div key={tz} className="stat-card">
           <div className="stat-label">{tz}</div>
-          <div className="stat-val" style={{ fontSize: 16 }}>{now.toLocaleString(intlLocale ?? 'en-US', { timeZone: tz, dateStyle: 'medium', timeStyle: 'short' })}</div>
+          <Drum style={{ fontSize: 16 }}>{now.toLocaleString(intlLocale ?? 'en-US', { timeZone: tz, dateStyle: 'medium', timeStyle: 'short' })}</Drum>
         </div>
       ))}
     </div>
@@ -196,12 +200,14 @@ export const RandomPickerTool: React.FC<ToolContextProps> = () => {
   const [itemsText, setItemsText] = useState('Alice\nBob\nCharlie\nDiana\nEvan\nFiona');
   const [teamsCount, setTeamsCount] = useState(2);
   const [winner, setWinner] = useState('');
+  const [spin, setSpin] = useState(0);
   const [teams, setTeams] = useState<string[][]>([]);
   const items = itemsText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
 
   const pickOne = () => {
     if (!items.length) return;
     setWinner(items[Math.floor(Math.random() * items.length)]);
+    setSpin((n) => n + 1);
     setTeams([]);
   };
   const makeTeams = () => {
@@ -221,7 +227,7 @@ export const RandomPickerTool: React.FC<ToolContextProps> = () => {
         <input className="input" style={{ width: 70 }} type="number" min={2} max={10} aria-label={t('student.teamCount')} value={teamsCount} onChange={(e) => setTeamsCount(Number(e.target.value))} />
         <button type="button" className="btn-ye" onClick={makeTeams}>{t('student.splitTeams')}</button>
       </div>
-      {winner && <div className="stat-card"><div className="stat-label">{t('student.winner')}</div><div className="stat-val">{winner}</div></div>}
+      {winner && <div className="stat-card"><div className="stat-label">{t('student.winner')}</div><Reel names={items.length ? items : [winner]} winner={winner} spin={spin} /></div>}
       {teams.length > 0 && (
         <div className="grid-2">
           {teams.map((g, i) => (

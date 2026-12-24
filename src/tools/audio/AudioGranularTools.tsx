@@ -1,6 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Download, Mic, Play, Square, Trash2 } from 'lucide-react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { Download, Mic, Play, Square } from 'lucide-react';
 import { DropZone } from '../../components/DropZone';
+import { IntakeContext } from '../../components/intake';
+import { FileOrder } from '../parts/FileOrder';
+import { useFiles, useResult } from '../parts/files';
 import { baseName, formatBytes, triggerDownload } from '../../utils/format';
 import {
   applyAudioEffects,
@@ -19,8 +22,10 @@ import {
 import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
 import type { MessageKey } from '../../i18n';
+import { Select } from '../parts/Select';
 
-function useAudioPreview() {
+/** Plays a sound. It stops when another file is ticked. */
+function useAudioPreview(of: File | null) {
   const nodeRef = useRef<AudioBufferSourceNode | null>(null);
   const [playing, setPlaying] = useState(false);
 
@@ -47,38 +52,41 @@ function useAudioPreview() {
     setPlaying(true);
   };
 
-  useEffect(() => () => stop(), []);
+  useEffect(() => () => stop(), [of]);
   return { playing, play, stop };
 }
 
 /* 1. Trim & Fade Audio */
 export const AudioTrimTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i.test(f.name)) || null);
-  const [buf, setBuf] = useState<AudioBuffer | null>(null);
+  const file = attachedFiles[0] ?? null;
+  const [buf, setBuf] = useResult<AudioBuffer | null>(file, null);
   const [startSec, setStartSec] = useState(0);
   const [endSec, setEndSec] = useState(0);
   const [fadeIn, setFadeIn] = useState(0);
   const [fadeOut, setFadeOut] = useState(0);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
   const waveRef = useRef<HTMLCanvasElement>(null);
-  const { playing, play, stop } = useAudioPreview();
+  const { playing, play, stop } = useAudioPreview(file);
 
   useEffect(() => {
     if (!file) return;
+    let off = false;
     decodeAudioFile(file).then((b) => {
+      if (off) return;
       setBuf(b);
       setStartSec(0);
       setEndSec(Number(b.duration.toFixed(2)));
       setOut(null);
     });
+    return () => { off = true; };
   }, [file]);
 
   useEffect(() => {
     if (!waveRef.current || !buf) return;
     drawWaveform(waveRef.current, buf, {
-      waveColor: '#4caf50',
-      bgColor: '#293132',
+      waveColor: '#3FC557',
+      bgColor: '#1f1f1f',
       selStart: startSec,
       selEnd: endSec,
     });
@@ -95,12 +103,11 @@ export const AudioTrimTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
     <div className="field" style={{ gap: 12 }}>
       <DropZone
         accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm"
-        label={file ? t('common.loaded', { name: file.name }) : t('au.dropTrim')}
-        onFiles={(fs) => setFile(fs[0])}
+        label={t('au.dropTrim')}
       />
       {buf && (
         <>
-          <canvas ref={waveRef} width={800} height={110} style={{ width: '100%', height: 110, borderRadius: 10, border: '1.5px solid var(--ink)' }} />
+          <canvas ref={waveRef} width={800} height={110} style={{ width: '100%', height: 110, borderRadius: 14 }} />
           <div className="grid-2">
             <label className="field">
               <span className="field-label">{t('au.start', { time: formatAudioTime(startSec) })}</span>
@@ -139,44 +146,30 @@ export const AudioTrimTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
 /* 2. Merge Audio with Crossfade Transitions */
 export const AudioMergeTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [items, setItems] = useState<{ id: string; file: File; buf: AudioBuffer }[]>([]);
+  const [files, setFiles] = useFiles(attachedFiles);
+  const [decoded, setDecoded] = useState(() => new Map<File, AudioBuffer>());
   const [crossfade, setCrossfade] = useState(1.0);
-  const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(files, null);
 
-  const addFiles = async (fs: File[]) => {
-    setBusy(true);
-    try {
-      const loaded: { id: string; file: File; buf: AudioBuffer }[] = [];
-      for (const f of fs) {
-        const buf = await decodeAudioFile(f);
-        loaded.push({ id: Math.random().toString(36).slice(2, 9), file: f, buf });
-      }
-      setItems((p) => [...p, ...loaded]);
-      setOut(null);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const ready = files.length > 1 && files.every((f) => decoded.has(f));
 
   useEffect(() => {
-    const auds = attachedFiles.filter((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i.test(f.name));
-    if (auds.length && items.length === 0) addFiles(auds);
-  }, [attachedFiles]);
-
-  const move = (idx: number, delta: -1 | 1) => {
-    const t = idx + delta;
-    if (t < 0 || t >= items.length) return;
-    const next = [...items];
-    const [it] = next.splice(idx, 1);
-    next.splice(t, 0, it);
-    setItems(next);
-  };
+    let off = false;
+    void (async () => {
+      for (const f of files) {
+        if (decoded.has(f)) continue;
+        const buf = await decodeAudioFile(f);
+        if (off) return;
+        setDecoded((d) => new Map(d).set(f, buf));
+      }
+    })();
+    return () => { off = true; };
+  }, [files]);
 
   const runMerge = () => {
-    if (items.length < 2) return;
+    if (!ready) return;
     const merged = mergeAudioBuffers(
-      items.map((i) => i.buf),
+      files.map((f) => decoded.get(f)!),
       crossfade,
     );
     const blob = encodeWavBlob(merged);
@@ -189,31 +182,15 @@ export const AudioMergeTool: React.FC<ToolContextProps> = ({ attachedFiles }) =>
         accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm"
         multiple
         label={t('au.dropMerge')}
-        onFiles={addFiles}
       />
-      {items.length > 0 && (
-        <div className="field" style={{ gap: 6 }}>
-          {items.map((it, idx) => (
-            <div key={it.id} className="list-item">
-              <span style={{ fontWeight: 600, fontSize: 13 }}>
-                {idx + 1}. {it.file.name} ({formatAudioTime(it.buf.duration)})
-              </span>
-              <div className="row" style={{ gap: 4 }}>
-                <button type="button" className="btn-ghost btn-sm" aria-label={t('common.moveUp')} disabled={idx === 0} onClick={() => move(idx, -1)}><ArrowUp size={13} /></button>
-                <button type="button" className="btn-ghost btn-sm" aria-label={t('common.moveDown')} disabled={idx === items.length - 1} onClick={() => move(idx, 1)}><ArrowDown size={13} /></button>
-                <button type="button" className="btn-ghost btn-sm" aria-label={t('common.remove')} onClick={() => setItems((p) => p.filter((x) => x.id !== it.id))}><Trash2 size={13} /></button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <FileOrder files={files} onOrder={setFiles} detail={(f) => (decoded.has(f) ? formatAudioTime(decoded.get(f)!.duration) : '…')} />
       <label className="field">
         <span className="field-label">{t('au.crossfade', { value: crossfade.toFixed(1) })}</span>
         <input type="range" min={0} max={5} step={0.1} value={crossfade} onChange={(e) => setCrossfade(Number(e.target.value))} />
       </label>
       <div className="row">
-        <button type="button" className="btn" disabled={items.length < 2 || busy} onClick={runMerge}>
-          {t('au.mergeN', { count: items.length })}
+        <button type="button" className="btn" disabled={!ready} onClick={runMerge}>
+          {t('au.mergeN', { count: files.length })}
         </button>
         {out && (
           <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
@@ -228,8 +205,8 @@ export const AudioMergeTool: React.FC<ToolContextProps> = ({ attachedFiles }) =>
 /* 3. Audio Effects (Reverb, Echo, EQ, Normalize, Reverse) */
 export const AudioEffectsTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i.test(f.name)) || null);
-  const [buf, setBuf] = useState<AudioBuffer | null>(null);
+  const file = attachedFiles[0] ?? null;
+  const [buf, setBuf] = useResult<AudioBuffer | null>(file, null);
   const [reverbPreset, setReverbPreset] = useState<NonNullable<AudioEffectOptions['reverbPreset']>>((preset?.reverb as any) || 'hall');
   const [reverbMix, setReverbMix] = useState(0.4);
   const [echoDelay, setEchoDelay] = useState(0);
@@ -240,15 +217,18 @@ export const AudioEffectsTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
   const [normalize, setNormalize] = useState(false);
   const [reverse, setReverse] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
-  const { playing, play, stop } = useAudioPreview();
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
+  const { playing, play, stop } = useAudioPreview(file);
 
   useEffect(() => {
     if (!file) return;
+    let off = false;
     decodeAudioFile(file).then((b) => {
+      if (off) return;
       setBuf(b);
       setOut(null);
     });
+    return () => { off = true; };
   }, [file]);
 
   const processBuffer = async (): Promise<AudioBuffer | null> => {
@@ -276,21 +256,20 @@ export const AudioEffectsTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
     <div className="field" style={{ gap: 12 }}>
       <DropZone
         accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm"
-        label={file ? t('common.loaded', { name: file.name }) : t('au.dropEffects')}
-        onFiles={(fs) => setFile(fs[0])}
+        label={t('au.dropEffects')}
       />
       {buf && (
         <>
           <div className="grid-3">
             <div className="field">
               <span className="field-label">{t('au.reverbSpace')}</span>
-              <select className="select" value={reverbPreset} onChange={(e) => setReverbPreset(e.target.value as any)}>
+              <Select label={t('au.reverbSpace')} value={reverbPreset} onChange={(v) => setReverbPreset(v)}>
                 <option value="none">{t('common.none')}</option>
                 <option value="room">{t('au.room')}</option>
                 <option value="plate">{t('au.plate')}</option>
                 <option value="hall">{t('au.hall')}</option>
                 <option value="cathedral">{t('au.cathedral')}</option>
-              </select>
+              </Select>
             </div>
             <label className="field">
               <span className="field-label">{t('au.reverbMix')} ({Math.round(reverbMix * 100)}%)</span>
@@ -352,21 +331,25 @@ export const AudioEffectsTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
 /* 4. Voice Changer Presets */
 export const VoiceChangerTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i.test(f.name)) || null);
-  const [buf, setBuf] = useState<AudioBuffer | null>(null);
+  const intake = useContext(IntakeContext);
+  const file = attachedFiles[0] ?? null;
+  const [buf, setBuf] = useResult<AudioBuffer | null>(file, null);
   const [selectedId, setSelectedId] = useState(VOICE_PRESETS[0].id);
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
   const recRef = useRef<MediaRecorder | null>(null);
-  const { playing, play, stop } = useAudioPreview();
+  const { playing, play, stop } = useAudioPreview(file);
 
   useEffect(() => {
     if (!file) return;
+    let off = false;
     decodeAudioFile(file).then((b) => {
+      if (off) return;
       setBuf(b);
       setOut(null);
     });
+    return () => { off = true; };
   }, [file]);
 
   const toggleMic = async () => {
@@ -382,7 +365,7 @@ export const VoiceChangerTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
     rec.onstop = () => {
       stream.getTracks().forEach((t) => t.stop());
       const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-      setFile(new File([blob], 'voice-clip.webm', { type: blob.type }));
+      intake?.add([new File([blob], 'voice-clip.webm', { type: blob.type })]);
     };
     recRef.current = rec;
     rec.start();
@@ -411,8 +394,7 @@ export const VoiceChangerTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <DropZone
           accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm"
-          label={file ? t('common.loaded', { name: file.name }) : t('au.dropVoice')}
-          onFiles={(fs) => setFile(fs[0])}
+          label={t('au.dropVoice')}
         />
       </div>
       <button type="button" className={`btn-ghost ${recording ? 'btn-coral' : ''}`} onClick={toggleMic} style={{ alignSelf: 'flex-start' }}>
@@ -456,11 +438,11 @@ export const VoiceChangerTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
 /* 5. Audio Converter & Normalizer */
 export const AudioConvertTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus|webm)$/i.test(f.name)) || null);
+  const file = attachedFiles[0] ?? null;
   const [mono, setMono] = useState(false);
   const [normalize, setNormalize] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
   const runConvert = async () => {
     if (!file) return;
@@ -479,11 +461,7 @@ export const AudioConvertTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
     <div className="field" style={{ gap: 12 }}>
       <DropZone
         accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm"
-        label={file ? t('common.selected', { name: file.name }) : t('au.dropConvert')}
-        onFiles={(fs) => {
-          setFile(fs[0]);
-          setOut(null);
-        }}
+        label={t('au.dropConvert')}
       />
       <div className="row">
         <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={mono} onChange={(e) => setMono(e.target.checked)} /> {t('au.mono')}</label>

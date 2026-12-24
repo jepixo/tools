@@ -3,17 +3,25 @@ import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { Download } from 'lucide-react';
 import { DropZone } from '../../components/DropZone';
 import { baseName, formatBytes, pdfToBlob, triggerDownload } from '../../utils/format';
+import { useI18n } from '../../i18n';
+import { useResult } from '../parts/files';
 import type { ToolContextProps } from '../../types/tool';
+import { Select } from '../parts/Select';
+import { useIdentity } from '../parts/identity';
+
+const STAMPS = { numbers: 'pdf-num', bates: 'pdf-bates', watermark: 'pdf-wm' };
 
 /* Watermark, Page Numbers / Bates / Header & Footer */
 export const PdfStampTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => /\.pdf$/i.test(f.name)) || null);
+  const { t } = useI18n();
+  const file = attachedFiles[0] ?? null;
   const [kind, setKind] = useState<'numbers' | 'watermark' | 'bates'>((preset?.kind as any) || 'numbers');
+  useIdentity(STAMPS, [kind], { kind });
   const [text, setText] = useState(kind === 'watermark' ? 'CONFIDENTIAL' : kind === 'bates' ? 'EX-' : 'Page {n} of {total}');
   const [pos, setPos] = useState<'bottom-center' | 'bottom-right' | 'top-right'>('bottom-center');
   const [opacity, setOpacity] = useState(0.25);
   const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
   const runStamp = async () => {
     if (!file) return;
@@ -58,15 +66,15 @@ export const PdfStampTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="application/pdf,.pdf" label={file ? `Selected: ${file.name}` : 'Drop a PDF here'} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="application/pdf,.pdf" label={t('pdf.dropOne')} />
       <div className="grid-3">
         <div className="field">
           <span className="field-label">Stamp Type</span>
-          <select className="select" value={kind} onChange={(e) => setKind(e.target.value as any)}>
+          <Select label="Stamp Type" value={kind} onChange={(v) => setKind(v)}>
             <option value="numbers">Page Numbers / Header & Footer</option>
             <option value="watermark">Diagonal Watermark</option>
             <option value="bates">Bates Numbering</option>
-          </select>
+          </Select>
         </div>
         <div className="field">
           <span className="field-label">Text / Format</span>
@@ -80,11 +88,11 @@ export const PdfStampTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
         ) : (
           <div className="field">
             <span className="field-label">Position</span>
-            <select className="select" value={pos} onChange={(e) => setPos(e.target.value as any)}>
+            <Select label="Position" value={pos} onChange={(v) => setPos(v)}>
               <option value="bottom-center">Bottom Center</option>
               <option value="bottom-right">Bottom Right</option>
               <option value="top-right">Top Right</option>
-            </select>
+            </Select>
           </div>
         )}
       </div>

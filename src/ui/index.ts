@@ -5,3 +5,4 @@ export * from './SwiperDeck';
 export * from './overlays';
 export * from './NavStrip';
 export * from './ColorPicker';
+export * from './Loader';

@@ -1,0 +1,42 @@
+/* The editor fills the space a tool has instead of scrolling with it. */
+.tool-scroll:has(.vec-wrap) .tool-body { height: 100%; min-height: 340px; max-width: none; } .tool-scroll:has(.vec-wrap) .tool-related { display: none; } .tool-scroll:has(.vec-wrap) { padding-bottom: 6px; }
+.vec-wrap { height: 100%; display: flex; flex-direction: column; gap: 8px; } .vec { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.vec button:not(.tint, .tint-pop *) { display: grid; grid-auto-flow: column; place-content: center; place-items: center; gap: 7px; min-width: 38px; height: 38px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; cursor: pointer; transition: background-color 150ms, color 150ms, opacity 150ms; }
+.vec button:not(.tint-pop *) svg { width: 20px; height: 20px; } .vec button:hover:not(:disabled, .tint, .tint-pop *) { background: color-mix(in srgb, var(--text) 10%, transparent); } .vec button:disabled { opacity: .35; cursor: default; }
+.vec-top { flex: none; display: flex; align-items: center; gap: 2px; }
+/* The name is as wide as its text: a hidden copy of it sets the width of the field. */
+.vec-name { flex: 1; min-width: 0; padding: 0 6px; } .vec-name label { display: flex; align-items: center; width: fit-content; max-width: 100%; height: 38px; padding: 0 10px; border-radius: 10px; cursor: text; transition: background-color 150ms; } .vec-name label:hover { background: color-mix(in srgb, var(--text) 10%, transparent); } .vec-name label:focus-within { background: var(--box); box-shadow: inset 0 0 0 2.5px var(--hue); }
+.vec-type { display: grid; min-width: 0; overflow: hidden; font-size: 15px; font-weight: 500; } .vec-type::after { content: attr(data-text); visibility: hidden; white-space: pre; padding-right: 2px; } .vec-type > *, .vec-type::after { grid-area: 1/1; min-width: 0; } .landing .vec .vec-type input { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-overflow: ellipsis; outline: 0; }
+.vec-name i { flex: none; font-style: normal; color: var(--quiet); } .vec-name svg { flex: none; width: 16px; height: 16px; margin-left: 7px; color: var(--quiet); } .vec-name label:focus-within svg { visibility: hidden; }
+.vec-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 13px; background: var(--box); } .vec .vec-tabs button { padding: 0 13px 0 10px; height: 34px; } .vec .vec-tabs [aria-selected=true] { background: var(--ground); color: var(--text); font-weight: 500; }
+.vec .vec-save { margin-left: 6px; padding: 0 14px 0 11px; background: var(--hue); color: #1f1f1f; font-weight: 500; } .vec .vec-save:hover:not(:disabled) { background: color-mix(in srgb, var(--hue) 88%, var(--text)); }
+
+.vec-stage { position: relative; flex: 1; min-height: 0; border-radius: 16px; overflow: hidden; background: var(--box); }
+.vec-area { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; outline: 0; cursor: default; background: radial-gradient(circle, color-mix(in srgb, var(--text) 16%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px; }
+.vec-area:is(.is-pen, .is-draw, .is-line, .is-rect, .is-ellipse) { cursor: crosshair; } .landing .tool-body .vec-area:focus-visible:not([data-clicked]) { outline: 0; box-shadow: inset 0 0 0 2.5px var(--hue); border-radius: 16px; }
+/* Mid-grey squares show white and black artwork alike. */
+.vec-paper { position: absolute; background: repeating-conic-gradient(#bfbfbf 0 25%, #b0b0b0 0 50%) 0 0 / 16px 16px; } .vec-host, .vec-over { position: absolute; inset: 0; width: 100%; height: 100%; } .vec-host { contain: strict; }
+.vec-over { overflow: hidden; pointer-events: none; fill: none; } .vec-halo { stroke: #fff; stroke-width: 4; opacity: .75; } .vec-line, .vec-over g line { stroke: var(--hue); stroke-width: 1.75; }
+.vec-lit { stroke: var(--hue); stroke-width: 2; fill: url(#vec-hatch); fill-rule: evenodd; animation: vec-lit 140ms ease-out; } #vec-hatch path { stroke: var(--hue); stroke-width: 2.5; } @keyframes vec-lit { from { opacity: 0; } }
+.vec-thick { stroke: var(--hue); stroke-width: 4.5; stroke-linecap: round; } .vec-thick.is-over { opacity: .65; } .vec-band { stroke: var(--hue); stroke-width: 1.5; stroke-dasharray: 5 4; fill: color-mix(in srgb, var(--hue) 12%, transparent); } .vec-area.is-hand { cursor: grab; } .vec-area.is-hand:active { cursor: grabbing; }
+.vec-rest { stroke: var(--hue); stroke-width: 9; stroke-linecap: round; } .vec-rest.is-in { stroke: #fff; stroke-width: 5.5; }
+.vec-dot { fill: #fff; stroke: var(--hue); stroke-width: 2; } .vec-dot.is-on { fill: var(--hue); stroke: #fff; } .vec-handle { fill: var(--hue); stroke: #fff; stroke-width: 1.5; }
+
+.vec-bar { position: absolute; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px; background: var(--ground); } .vec-look { top: 10px; left: 10px; gap: 4px; } .vec-acts { top: 10px; right: 10px; } .vec-tools { left: 50%; bottom: 10px; translate: -50% 0; } .vec-tools > i { width: 2px; height: 20px; margin: 0 4px; border-radius: 2px; background: var(--box); }
+.vec .vec-tools [aria-pressed=true] { background: var(--hue); color: #1f1f1f; }
+.landing .vec .vec-ink { width: 38px; height: 38px; min-width: 0; padding: 5px; } .vec-ink > i { border-radius: 9px; }
+.vec-ink.is-stroke:not(.is-none) > i { background: linear-gradient(var(--ground) 0 0) center / 12px 12px no-repeat, var(--c); }
+.vec-width { width: 62px; height: 34px; padding: 0 4px 0 10px; border: 0; border-radius: 9px; background: var(--box); color: var(--text); font: inherit; font-size: 14px; outline: 0; } .vec-width:focus { box-shadow: 0 0 0 2.5px var(--hue); }
+
+/* Code: the text field is see-through and sits on the coloured text, so both must be set exactly alike. */
+.vec-code { flex: 1; min-height: 0; overflow: hidden auto; border-radius: 16px; background: var(--box); } .vec-code:focus-within { box-shadow: inset 0 0 0 2.5px var(--hue); } .vec-code.is-bad { box-shadow: inset 0 0 0 2.5px #ff4a4a; } .vec-code > div { position: relative; min-height: 100%; }
+.vec-code :is(pre, textarea) { display: block; box-sizing: border-box; width: 100%; margin: 0; padding: 16px 18px; border: 0; background: none; font: 400 13.5px/1.6 var(--mono); letter-spacing: 0; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-all; font-variant-ligatures: none; }
+.vec-code pre { color: var(--text); } .vec-code textarea { position: absolute; inset: 0; height: 100%; color: transparent; caret-color: var(--text); resize: none; overflow: hidden; outline: 0; } .vec-code i { font-style: normal; color: var(--quiet); } .vec-code b { font-weight: 600; } .vec-code em { font-style: normal; color: var(--bl-dark); }
+.vec-bad { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--ye-soft); }
+@media (max-width: 760px) {
+  /* The canvas runs to the edges of the screen */
+  .vec-wrap, .vec { gap: 6px; } .vec-stage, .vec-code { margin: 0 -8px -8px; border-radius: 16px 16px 0 0; }
+  .vec-top { gap: 0; } .vec-top > button { flex: none; } .vec .vec-save span, .vec-tabs span { display: none; } .vec-name { padding: 0 2px 0 4px; } .vec-name label { padding: 0 6px; } .vec-name svg { display: none; } .vec-type { font-size: 16px; } .vec .vec-save { margin-left: 4px; padding: 0; min-width: 42px; height: 42px; }
+  .vec-tabs { min-width: 0; } .vec .vec-tabs button { min-width: 0; padding: 0 11px; height: 38px; } .vec-code textarea, .vec-code pre { font-size: 16px; padding: 12px 14px; }
+  .vec-tools { max-width: calc(100% - 12px); } .vec .vec-tools button { flex: 1 1 38px; min-width: 0; width: 38px; height: 44px; } .vec-look { top: 6px; left: 6px; gap: 2px; } .vec-acts { top: 6px; right: 6px; } .vec-tools { bottom: 6px; } .vec-tools > i { margin: 0; } .vec-width { width: 50px; font-size: 16px; }
+}

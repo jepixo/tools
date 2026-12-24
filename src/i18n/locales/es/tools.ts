@@ -3,6 +3,7 @@ import type { ToolMessages } from '../..';
 const tools: ToolMessages = {
   'unified-studio': ['Studio', 'Un lienzo para PDF, imágenes y arte vectorial, con páginas, capas, tablas y campos de formulario'],
   'pdf-studio': ['Estudio PDF', 'Abre un PDF para escribir, firmar, dibujar, resaltar, rellenar formularios, censurar y ordenar páginas, o diseña uno desde cero'],
+  'svg-editor': ['Editor de SVG', 'Mueve puntos, dibuja y cambia colores en un lienzo sin límites, o edita el mismo dibujo como código'],
   'vector-studio': ['Estudio vectorial', 'Dibuja con pluma, formas y edición de puntos, combina formas y exporta SVG o PDF limpios'],
   'audio-studio': ['Estudio de audio (DAW multipista)', 'Editor multipista: grabar, recortar, fundidos, EQ, reverberación, eco y voces'],
   'audio-trim': ['Recortar y fundir audio', 'Corta un tramo de la onda con fundidos suaves de entrada y salida'],

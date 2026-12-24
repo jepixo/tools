@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { copyToClipboard } from '../../utils/format';
+import { Drum } from '../parts/Drum';
 import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
 
@@ -18,12 +19,12 @@ export const WordCounterTool: React.FC<ToolContextProps> = ({ attachedText, pres
     <div className="field" style={{ gap: 12 }}>
       <textarea className="textarea" rows={7} placeholder={t('text.pastePlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">{t('text.words')}</div><div className="stat-val">{words}</div></div>
-        <div className="stat-card"><div className="stat-label">{t('text.characters')}</div><div className="stat-val">{chars}</div></div>
-        <div className="stat-card"><div className="stat-label">{t('text.noSpaces')}</div><div className="stat-val">{charsNoSpace}</div></div>
-        <div className="stat-card"><div className="stat-label">{t('text.sentences')}</div><div className="stat-val">{sentences}</div></div>
-        <div className="stat-card"><div className="stat-label">{t('text.lines')}</div><div className="stat-val">{lines}</div></div>
-        <div className="stat-card"><div className="stat-label">{t('text.readTime')}</div><div className="stat-val">{t('text.minutes', { count: words ? readMin : 0 })}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('text.words')}</div><Drum>{words}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('text.characters')}</div><Drum>{chars}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('text.noSpaces')}</div><Drum>{charsNoSpace}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('text.sentences')}</div><Drum>{sentences}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('text.lines')}</div><Drum>{lines}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('text.readTime')}</div><Drum>{t('text.minutes', { count: words ? readMin : 0 })}</Drum></div>
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconAdjustments, IconArrowBackUp, IconArrowForwardUp, IconFilePlus, IconFolderOpen, IconHome, IconLayoutSidebar, IconPackageExport, IconX } from '@tabler/icons-react';
 import type { ToolContextProps } from '../types/tool';
-import { Cradle, Elevated, Segmented, Typewriter, cx, toast, withToast } from '../ui';
+import { Elevated, Loader, Segmented, Typewriter, cx, toast, withToast } from '../ui';
 import { CLIP, copy, duplicate, group, hasClip, order, paste, selectAll, ungroup } from './commands';
 import { loadFonts } from './fonts';
 import { autosave, openFiles, pristine, restore } from './io/files';
@@ -56,12 +56,12 @@ export const Studio: React.FC<ToolContextProps> = ({ attachedFiles, preset, onCl
   }, []);
   useEffect(() => { if (sel.length && card === 'export') set({ card: '' }); }, [sel]);
   const change = (m: Mode) => { if (pristine()) open(blank(m), m, { left }); else set({ mode: m, tool: 'select' }); };
-  if (!ready) return <div className="loading"><Cradle label={T.loading} /></div>;
+  if (!ready) return <div className="loading"><Loader full label={T.loading} /></div>;
   return (
     <div ref={root} className={cx('studio', `m-${mode}`, side !== 'none' && `show-${side}`)}>
       <div className="bg-l grid-bg" /><div className="bg-r grid-bg on-green" /><Stage onDropFiles={(f, at) => void load(f, at)} />
       <header className="top">
-        <Elevated className="round home-b" radius={99} depth={4} base="var(--green)" tip={T.home} onClick={() => nav('/')}><IconHome size={22} /></Elevated>
+        <Elevated className="round home-b" radius={99} depth={4} base="var(--green)" tip={T.home} onClick={() => nav('/files')}><IconHome size={22} /></Elevated>
         <span className="studio-t"><Typewriter lines={[{ text: T.studio }, { text: T.studio, className: 'f-pixel' }, { text: T.studio, className: 'f-bungee' }]} pause={24000} /></span>
         <Segmented label={T.mode} value={mode} onChange={change} items={[{ value: 'pdf', label: T.pdf }, { value: 'image', label: T.image }, { value: 'vector', label: T.vector }]} />
         <div className="doc-n"><input aria-label={T.docName} value={name} onChange={(e) => edit((d) => ({ ...d, name: e.target.value }), 'docname')} spellCheck={false} /><small aria-live="polite">{saved ? T.saved : T.saving}</small></div>

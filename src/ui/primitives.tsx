@@ -186,7 +186,3 @@ export const FadeIn: React.FC<{ from?: 'up' | 'down' | 'left' | 'right'; dist?: 
     >{children}</div>
   );
 
-/** loading_animation_widget newtonCradle. */
-export const Cradle: React.FC<{ size?: number; label: string }> = ({ size = 90, label }) => (
-  <div className="cradle" role="status" aria-label={label} style={{ width: size, height: size }}><i /><i /><i /><i /></div>
-);
