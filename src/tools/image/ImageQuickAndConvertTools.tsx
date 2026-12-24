@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { Color } from '../parts/Color';
+import React, { useMemo, useEffect, useRef, useState } from 'react';
 import JSZip from 'jszip';
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import { parseGIF, decompressFrames } from 'gifuct-js';
@@ -15,12 +16,30 @@ import {
 } from '../../utils/imageCodecs';
 import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
+import { FileOrder } from '../parts/FileOrder';
+import { useFiles, useResult } from '../parts/files';
+import { MultiSelect, Select } from '../parts/Select';
+import { Results, type Result } from '../parts/Results';
+import { useIdentity } from '../parts/identity';
+
+const loads = (blob: Blob) => { const url = URL.createObjectURL(blob), img = new Image(); img.src = url; return img.decode().then(() => true, () => false).finally(() => URL.revokeObjectURL(url)); };
+/** The result as something the browser can show. PNM, PSD, TGA and the like are read back in and shown as PNG. */
+async function viewable({ blob, name, canvas }: { blob: Blob; name: string; canvas: HTMLCanvasElement }): Promise<Blob> {
+  if (blob.type.startsWith('image/') && await loads(blob)) return blob;
+  const back = blob.type.startsWith('image/') ? await decodeImageToCanvas(new File([blob], name, { type: blob.type })).catch(() => canvas) : canvas;
+  return canvasToBlob(back, 'image/png');
+}
+
+/** Which tool each format belongs to. */
+const MAKES: Record<OutputFormat, string> = { jpeg: 'img-jpg', png: 'img-png', webp: 'img-webp', avif: 'img-avif', gif: 'img-gif', bmp: 'img-bmp', ico: 'img-ico', icns: 'img-icns', tiff: 'img-tiff', psd: 'img-psd', tga: 'img-tga', qoi: 'img-qoi', pnm: 'img-pnm', pdf: 'img-pdf', svg: 'img-svg', base64: 'img-b64' };
+const HEIC = { ...MAKES, jpeg: 'heic2jpg' };
+const ANIMATES = { gif: 'gif-maker', apng: 'apng-maker', sprite: 'sprite-sheet', extract: 'gif-frames' };
 
 /* 1. Universal Image Converter / Compressor / Resizer / Watermark / B&W / Strip EXIF */
 export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
   const { t, intlLocale } = useI18n();
-  const [files, setFiles] = useState<File[]>(() => attachedFiles.filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|avif|gif|bmp|ico|svg|tiff?|psd|tga|qoi|pnm|heic|heif)$/i.test(f.name)));
-  const [fmt, setFmt] = useState<OutputFormat>((preset?.fmt as OutputFormat) || 'webp');
+  const [files] = useFiles(attachedFiles);
+  const [fmts, setFmts] = useState<OutputFormat[]>((preset?.fmts as OutputFormat[]) || [(preset?.fmt as OutputFormat) || 'webp']);
   const [quality, setQuality] = useState<number>((preset?.q as number) || 82);
   const [useTargetKb, setUseTargetKb] = useState(Boolean(preset?.kb));
   const [targetKb, setTargetKb] = useState<number>((preset?.kb as number) || 200);
@@ -31,13 +50,16 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
   const [watermarkText, setWatermarkText] = useState('');
   const [bgHex, setBgHex] = useState('#ffffff');
 
-  const [previewUrl, setPreviewUrl] = useState('');
-  const [previewInfo, setPreviewInfo] = useState('');
-  const [outputs, setOutputs] = useState<{ blob: Blob; name: string }[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  useIdentity(preset?.heic && fmts.join() === 'jpeg' ? HEIC : MAKES, fmts, { fmts });
 
-  const processOne = async (file: File): Promise<{ blob: Blob; name: string; canvas: HTMLCanvasElement }> => {
+  // A new object whenever something changes that the results depend on; results of an earlier one are out of date.
+  const job = useMemo(() => ({}), [files, fmts, quality, useTargetKb, targetKb, widthPx, rotateDeg, flipH, gray, watermarkText, bgHex]);
+  const [outputs, setOutputs] = useResult<(Result & { folder: string; job: object })[]>(files, []);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useResult(files, '');
+  const lossy = fmts.some((f) => FORMAT_META[f].lossy), total = files.length * fmts.length;
+
+  const draw = async (file: File): Promise<HTMLCanvasElement> => {
     const src = await decodeImageToCanvas(file);
     let w = src.width;
     let h = src.height;
@@ -74,80 +96,74 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
       ctx.restore();
     }
 
-    let blob: Blob;
-    if (useTargetKb && FORMAT_META[fmt].lossy) {
-      let lo = 10, hi = 95, best: Blob | null = null;
-      for (let step = 0; step < 6; step++) {
-        const mid = Math.round((lo + hi) / 2);
-        const b = await encodeCanvas(outC, fmt, mid, bgHex);
-        best = b;
-        if (b.size / 1024 > targetKb) hi = mid - 1;
-        else lo = mid + 1;
-      }
-      blob = best!;
-    } else {
-      blob = await encodeCanvas(outC, fmt, quality, bgHex);
-    }
+    return outC;
+  };
 
-    return { blob, name: `${baseName(file.name)}.${FORMAT_META[fmt].ext}`, canvas: outC };
+  const encode = async (canvas: HTMLCanvasElement, fmt: OutputFormat): Promise<Blob> => {
+    if (!useTargetKb || !FORMAT_META[fmt].lossy) return encodeCanvas(canvas, fmt, quality, bgHex);
+    let lo = 10, hi = 95, best: Blob | null = null;
+    for (let step = 0; step < 6; step++) {
+      const mid = Math.round((lo + hi) / 2);
+      best = await encodeCanvas(canvas, fmt, mid, bgHex);
+      if (best.size / 1024 > targetKb) hi = mid - 1;
+      else lo = mid + 1;
+    }
+    return best!;
   };
 
   useEffect(() => {
-    if (!files.length) return;
+    if (!files.length) { setBusy(false); return; }
     let cancelled = false;
+    setBusy(true);
     const timer = setTimeout(async () => {
-      setBusy(true);
       setErr('');
-      try {
-        const res = await processOne(files[0]);
-        if (cancelled) return;
-        setPreviewInfo(`${res.canvas.width}×${res.canvas.height} · ${formatBytes(files[0].size)} → ${formatBytes(res.blob.size)}`);
-        if (res.blob.type.startsWith('image/')) {
-          setPreviewUrl(URL.createObjectURL(res.blob));
-        } else {
-          setPreviewUrl('');
+      const done: typeof outputs = [], failed: string[] = [], names = new Set<string>();
+      const fail = (what: string, e: any) => failed.push(`${what}: ${e?.message || t('img.conversionFailed')}`);
+      for (const file of files) {
+        let canvas: HTMLCanvasElement;
+        try { canvas = await draw(file); } catch (e) { fail(file.name, e); continue; }
+        for (const fmt of fmts) {
+          if (cancelled) return;
+          const { ext, label } = FORMAT_META[fmt], folder = fmt === 'base64' ? 'base64' : ext;
+          try {
+            const blob = await encode(canvas, fmt);
+            // photo.jpg and photo.png would both become photo.webp.
+            let name = `${baseName(file.name)}.${ext}`; for (let n = 2; names.has(`${folder}/${name}`); n++) name = `${baseName(file.name)}-${n}.${ext}`;
+            names.add(`${folder}/${name}`);
+            const shown = await viewable({ blob, name, canvas });
+            done.push({ blob, name, folder, shown, job, info: `${canvas.width}×${canvas.height} · ${formatBytes(file.size)} → ${formatBytes(blob.size)}` });
+          } catch (e) { fail(`${file.name} → ${label}`, e); }
+          if (cancelled) return;
+          // Earlier results stay in place, dimmed, until the new ones take over.
+          setOutputs((was) => [...done, ...was.slice(done.length, total)]);
         }
-        const all = [res];
-        for (let i = 1; i < files.length; i++) {
-          all.push(await processOne(files[i]));
-        }
-        if (!cancelled) setOutputs(all.map((x) => ({ blob: x.blob, name: x.name })));
-      } catch (e: any) {
-        if (!cancelled) setErr(e?.message || t('img.conversionFailed'));
-      } finally {
-        if (!cancelled) setBusy(false);
       }
+      if (cancelled) return;
+      setOutputs(done); setErr(failed.join('\n')); setBusy(false);
     }, 180);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [files, fmt, quality, useTargetKb, targetKb, widthPx, rotateDeg, flipH, gray, watermarkText, bgHex]);
+  }, [job]);
 
   const downloadZip = async () => {
     const zip = new JSZip();
-    outputs.forEach((o) => zip.file(o.name, o.blob));
+    outputs.forEach((o) => zip.file(fmts.length > 1 ? `${o.folder}/${o.name}` : o.name, o.blob));
     const blob = await zip.generateAsync({ type: 'blob' });
     triggerDownload(blob, `converted-images.zip`);
   };
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone
-        accept="image/*,.heic,.heif,.tiff,.tif,.psd,.tga,.qoi,.pnm,.ppm,.pgm,.pbm,.pdf"
-        multiple
-        label={files.length ? t('img.filesLoaded', { count: files.length }) : t('img.dropImages')}
-        onFiles={(fs) => setFiles(fs)}
-      />
+      <DropZone accept="image/*,.heic,.heif,.tiff,.tif,.psd,.tga,.qoi,.pnm,.ppm,.pgm,.pbm" multiple label={t('img.dropImages')} />
+      {err && <div className="notice warn" style={{ whiteSpace: 'pre-line' }}>{err}</div>}
+      <Results items={outputs.map((o) => ({ ...o, old: o.job !== job }))} total={busy ? total : outputs.length} />
 
       <div className="grid-3">
         <div className="field">
           <span className="field-label">{t('img.outputFormat')}</span>
-          <select className="select" value={fmt} onChange={(e) => setFmt(e.target.value as OutputFormat)}>
-            {(Object.keys(FORMAT_META) as OutputFormat[]).map((k) => (
-              <option key={k} value={k}>{FORMAT_META[k].label} ({t(`img.fmt.${k}`)})</option>
-            ))}
-          </select>
+          <MultiSelect label={t('img.outputFormat')} value={fmts} onChange={setFmts} choices={(Object.keys(FORMAT_META) as OutputFormat[]).map((k) => ({ value: k, label: FORMAT_META[k].label, note: t(`img.fmt.${k}`) }))} />
         </div>
 
         <div className="field">
@@ -155,7 +171,7 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
           <input className="input" type="number" placeholder={t('img.keepOriginal')} value={widthPx} onChange={(e) => setWidthPx(e.target.value)} />
         </div>
 
-        {FORMAT_META[fmt].lossy && (
+        {lossy && (
           <div className="field">
             <span className="field-label">
               {useTargetKb ? t('img.targetSize', { value: targetKb }) : t('img.quality', { value: quality })}
@@ -170,7 +186,7 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
       </div>
 
       <div className="row" style={{ gap: 12 }}>
-        {FORMAT_META[fmt].lossy && (
+        {lossy && (
           <label className="row" style={{ gap: 6 }}>
             <input type="checkbox" checked={useTargetKb} onChange={(e) => setUseTargetKb(e.target.checked)} />
             <span>{t('img.targetMode')}</span>
@@ -185,27 +201,23 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
           <span>{t('img.flipH')}</span>
         </label>
         <button type="button" className="btn-ghost btn-sm" onClick={() => setRotateDeg((d) => (d + 90) % 360)}>{t('img.rotate90', { value: rotateDeg })}</button>
-        <input className="input" style={{ maxWidth: 180 }} placeholder={t('img.watermarkPlaceholder')} value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} />
-        {fmt === 'jpeg' && (
-          <label className="row" style={{ gap: 6 }}>
+        <input className="input" style={{ flex: '1 1 220px', maxWidth: 320 }} placeholder={t('img.watermarkPlaceholder')} value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} />
+        {fmts.some((f) => ['jpeg', 'bmp', 'gif', 'pnm'].includes(f)) && (
+          <div className="row" style={{ gap: 6 }}>
             <span>{t('img.bg')}</span>
-            <input type="color" value={bgHex} onChange={(e) => setBgHex(e.target.value)} />
-          </label>
+            <Color label={t('img.bg')} value={bgHex} onChange={setBgHex} />
+          </div>
         )}
       </div>
-
-      {err && <div className="notice warn">{err}</div>}
-      {previewInfo && <div className="notice">{busy ? `${t('img.encoding')} ` : ''}{previewInfo}</div>}
-      {previewUrl && <img src={previewUrl} alt={t('img.previewAlt')} style={{ maxWidth: '100%', maxHeight: 300, objectFit: 'contain', border: '2px solid var(--k)', background: 'var(--bg)' }} />}
 
       {outputs.length > 0 && (
         <div className="row">
           {outputs.length === 1 ? (
-            <button type="button" className="dl-link" onClick={() => triggerDownload(outputs[0].blob, outputs[0].name)}>
+            <button type="button" className="dl-link" disabled={busy} onClick={() => triggerDownload(outputs[0].blob, outputs[0].name)}>
               <Download size={16} /> {t('common.download', { name: outputs[0].name })} · {formatBytes(outputs[0].blob.size)}
             </button>
           ) : (
-            <button type="button" className="dl-link" onClick={downloadZip}>
+            <button type="button" className="dl-link" disabled={busy} onClick={downloadZip}>
               <Download size={16} /> {t('img.downloadAll', { count: outputs.length })}
             </button>
           )}
@@ -218,39 +230,40 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
 /* 2. Animation Studio (GIF / APNG / Sprite Sheet / Extract GIF Frames) */
 export const AnimationStudioTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
   const { t, intlLocale } = useI18n();
-  const [files, setFiles] = useState<File[]>(() => attachedFiles.filter((f) => f.type.startsWith('image/')));
+  const [files, setFiles] = useFiles(attachedFiles);
   const [mode, setMode] = useState<'gif' | 'apng' | 'sprite' | 'extract'>((preset?.mode as any) || 'gif');
+  useIdentity(ANIMATES, [mode], { mode });
   const [fps, setFps] = useState(6);
   const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
-  const [previewUrl, setPreviewUrl] = useState('');
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(files, null);
+  const [previewUrl, setPreviewUrl] = useResult(files, '');
+
+  const gifs = files.filter((f) => f.type === 'image/gif' || /\.gif$/i.test(f.name)), ready = (mode === 'extract' ? gifs : files).length > 0;
 
   const run = async () => {
-    if (!files.length) return;
+    if (!ready) return;
     setBusy(true);
     setOut(null);
     try {
       if (mode === 'extract') {
-        const buf = await files[0].arrayBuffer();
-        const gif = parseGIF(buf);
-        const frames = decompressFrames(gif, true);
         const zip = new JSZip();
-        const c = document.createElement('canvas');
-        c.width = gif.lsd.width;
-        c.height = gif.lsd.height;
-        const ctx = c.getContext('2d')!;
-        for (let i = 0; i < frames.length; i++) {
-          const f = frames[i];
-          const imgData = new ImageData(new Uint8ClampedArray(f.patch), f.dims.width, f.dims.height);
-          const tmp = document.createElement('canvas');
-          tmp.width = f.dims.width;
-          tmp.height = f.dims.height;
-          tmp.getContext('2d')!.putImageData(imgData, 0, 0);
-          ctx.drawImage(tmp, f.dims.left, f.dims.top);
-          zip.file(`frame-${String(i + 1).padStart(3, '0')}.png`, await canvasToBlob(c, 'image/png'));
+        for (const file of gifs) {
+          const gif = parseGIF(await file.arrayBuffer());
+          const c = document.createElement('canvas');
+          c.width = gif.lsd.width;
+          c.height = gif.lsd.height;
+          const ctx = c.getContext('2d')!;
+          for (const [i, f] of decompressFrames(gif, true).entries()) {
+            const tmp = document.createElement('canvas');
+            tmp.width = f.dims.width;
+            tmp.height = f.dims.height;
+            tmp.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(f.patch), f.dims.width, f.dims.height), 0, 0);
+            ctx.drawImage(tmp, f.dims.left, f.dims.top);
+            zip.file(`${gifs.length > 1 ? `${baseName(file.name)}-` : ''}frame-${String(i + 1).padStart(3, '0')}.png`, await canvasToBlob(c, 'image/png'));
+          }
         }
         const blob = await zip.generateAsync({ type: 'blob' });
-        setOut({ blob, name: `${baseName(files[0].name)}-frames.zip` });
+        setOut({ blob, name: `${baseName(gifs[0].name)}-frames.zip` });
       } else {
         const canvases = await Promise.all(files.map(decodeImageToCanvas));
         const w = canvases[0].width;
@@ -296,14 +309,17 @@ export const AnimationStudioTool: React.FC<ToolContextProps> = ({ attachedFiles,
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*" multiple label={files.length ? t('img.queued', { count: files.length }) : t('img.dropFrames')} onFiles={(fs) => setFiles(fs)} />
+      <DropZone accept="image/*" multiple label={t('img.dropFrames')} />
+      {previewUrl && <h3 className="out-title">{t('img.result')}</h3>}
+      {previewUrl && <img src={previewUrl} alt={t('img.animationAlt')} style={{ maxWidth: '100%', maxHeight: 280, objectFit: 'contain', borderRadius: 14 }} />}
+      {mode !== 'extract' && <FileOrder files={files} onOrder={setFiles} />}
       <div className="grid-2">
-        <select className="select" value={mode} onChange={(e) => setMode(e.target.value as any)}>
+        <Select value={mode} onChange={(v) => setMode(v)}>
           <option value="gif">{t('img.mode.gif')}</option>
           <option value="apng">{t('img.mode.apng')}</option>
           <option value="sprite">{t('img.mode.sprite')}</option>
           <option value="extract">{t('img.mode.extract')}</option>
-        </select>
+        </Select>
         {mode !== 'extract' && mode !== 'sprite' && (
           <div className="field">
             <span className="field-label">{t('img.speedFps', { value: fps })}</span>
@@ -312,14 +328,13 @@ export const AnimationStudioTool: React.FC<ToolContextProps> = ({ attachedFiles,
         )}
       </div>
       <div className="row">
-        <button type="button" className="btn" disabled={!files.length || busy} onClick={run}>{t(busy ? 'img.building' : 'img.generate')}</button>
+        <button type="button" className="btn" disabled={!ready || busy} onClick={run}>{t(busy ? 'img.building' : 'img.generate')}</button>
         {out && (
           <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
             <Download size={16} /> {t('common.download', { name: out.name })} · {formatBytes(out.blob.size)}
           </button>
         )}
       </div>
-      {previewUrl && <img src={previewUrl} alt={t('img.animationAlt')} style={{ maxWidth: '100%', maxHeight: 280, objectFit: 'contain', border: '2px solid var(--k)' }} />}
     </div>
   );
 };
@@ -327,10 +342,12 @@ export const AnimationStudioTool: React.FC<ToolContextProps> = ({ attachedFiles,
 /* 3. Crop Image */
 export const CropImageTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('image/')) || null);
-  const [srcCanvas, setSrcCanvas] = useState<HTMLCanvasElement | null>(null);
+  const file = attachedFiles[0] ?? null;
+  const [srcCanvas, setSrcCanvas] = useResult<HTMLCanvasElement | null>(file, null);
   const [crop, setCrop] = useState({ x: 10, y: 10, w: 80, h: 80 }); // percentages
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
+
+  const shown = useRef<{ el: HTMLCanvasElement; src: HTMLCanvasElement } | null>(null);
 
   useEffect(() => {
     if (!file) return;
@@ -353,7 +370,13 @@ export const CropImageTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*" label={file ? t('common.selected', { name: file.name }) : t('img.dropCrop')} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="image/*" label={t('img.dropCrop')} />
+      {srcCanvas && (
+        <div className="crop-view">
+          <canvas ref={(el) => { if (!el || shown.current?.el === el && shown.current.src === srcCanvas) return; shown.current = { el, src: srcCanvas }; const s = Math.min(1, 1200 / Math.max(srcCanvas.width, srcCanvas.height)); el.width = Math.max(1, Math.round(srcCanvas.width * s)); el.height = Math.max(1, Math.round(srcCanvas.height * s)); el.getContext('2d')!.drawImage(srcCanvas, 0, 0, el.width, el.height); }} />
+          <i style={{ left: `${crop.x}%`, top: `${crop.y}%`, width: `${Math.min(crop.w, 100 - crop.x)}%`, height: `${Math.min(crop.h, 100 - crop.y)}%` }} />
+        </div>
+      )}
       {srcCanvas && (
         <>
           <div className="grid-2">
@@ -375,8 +398,8 @@ export const CropImageTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
 /* 4. Color Palette from Image */
 export const ColorPaletteTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [colors, setColors] = useState<string[]>([]);
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('image/')) || null);
+  const file = attachedFiles[0] ?? null;
+  const [colors, setColors] = useResult<string[]>(file, []);
 
   useEffect(() => {
     if (!file) return;
@@ -394,7 +417,7 @@ export const ColorPaletteTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*" label={file ? t('common.selected', { name: file.name }) : t('img.dropPalette')} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="image/*" label={t('img.dropPalette')} />
       {colors.length > 0 && (
         <div className="grid-3">
           {colors.map((hex) => (
@@ -405,7 +428,7 @@ export const ColorPaletteTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
               style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
               onClick={() => navigator.clipboard?.writeText(hex)}
             >
-              <span style={{ width: 28, height: 28, background: hex, border: '2px solid var(--k)' }} />
+              <span style={{ width: 28, height: 28, background: hex, borderRadius: 14 }} />
               <b style={{ fontFamily: 'var(--mono)' }}>{hex.toUpperCase()}</b>
             </button>
           ))}
@@ -418,8 +441,8 @@ export const ColorPaletteTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
 /* 5. Favicon Pack */
 export const FaviconPackTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('image/')) || null);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const file = attachedFiles[0] ?? null;
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
   const build = async () => {
     if (!file) return;
@@ -440,7 +463,7 @@ export const FaviconPackTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*" label={file ? t('common.selected', { name: file.name }) : t('img.dropLogo')} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="image/*" label={t('img.dropLogo')} />
       <div className="row">
         <button type="button" className="btn" disabled={!file} onClick={build}>{t('img.faviconBuild')}</button>
         {out && <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}><Download size={16} /> {t('common.download', { name: out.name })}</button>}
@@ -452,11 +475,11 @@ export const FaviconPackTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 /* 6. Passport Photo Sheet */
 export const PassportSheetTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => f.type.startsWith('image/')) || null);
+  const file = attachedFiles[0] ?? null;
   const [cols, setCols] = useState(4);
   const [rows, setRows] = useState(2);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
-  const [preview, setPreview] = useState('');
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
+  const [preview, setPreview] = useResult(file, '');
 
   const build = async () => {
     if (!file) return;
@@ -482,7 +505,8 @@ export const PassportSheetTool: React.FC<ToolContextProps> = ({ attachedFiles })
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*" label={file ? t('common.selected', { name: file.name }) : t('img.dropPassport')} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="image/*" label={t('img.dropPassport')} />
+      {preview && <img src={preview} alt={t('img.passportAlt')} style={{ maxWidth: '100%', borderRadius: 14 }} />}
       <div className="grid-2">
         <div className="field"><span className="field-label">{t('img.columns')}</span><input className="input" type="number" min={1} max={8} value={cols} onChange={(e) => setCols(Number(e.target.value))} /></div>
         <div className="field"><span className="field-label">{t('img.rows')}</span><input className="input" type="number" min={1} max={6} value={rows} onChange={(e) => setRows(Number(e.target.value))} /></div>
@@ -491,7 +515,6 @@ export const PassportSheetTool: React.FC<ToolContextProps> = ({ attachedFiles })
         <button type="button" className="btn" disabled={!file} onClick={build}>{t('img.passportBuild')}</button>
         {out && <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}><Download size={16} /> {t('common.download', { name: out.name })}</button>}
       </div>
-      {preview && <img src={preview} alt={t('img.passportAlt')} style={{ maxWidth: '100%', border: '2px solid var(--k)' }} />}
     </div>
   );
 };

@@ -1,7 +1,9 @@
+import { Color } from '../parts/Color';
 import React, { useEffect, useState } from 'react';
 import { diffLines } from 'diff';
 import * as XLSX from 'xlsx';
 import { copyToClipboard } from '../../utils/format';
+import { Drum } from '../parts/Drum';
 import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
 
@@ -106,8 +108,8 @@ export const TimestampConverterTool: React.FC<ToolContextProps> = ({ preset }) =
       </div>
       {valid && (
         <div className="grid-2">
-          <div className="stat-card"><div className="stat-label">UTC / ISO</div><div className="stat-val" style={{ fontSize: 15 }}>{d.toISOString()}</div></div>
-          <div className="stat-card"><div className="stat-label">{t('dev.localTime')}</div><div className="stat-val" style={{ fontSize: 15 }}>{d.toLocaleString(intlLocale)}</div></div>
+          <div className="stat-card"><div className="stat-label">UTC / ISO</div><Drum style={{ fontSize: 15 }}>{d.toISOString()}</Drum></div>
+          <div className="stat-card"><div className="stat-label">{t('dev.localTime')}</div><Drum style={{ fontSize: 15 }}>{d.toLocaleString(intlLocale)}</Drum></div>
         </div>
       )}
     </div>
@@ -152,9 +154,9 @@ export const TextDiffTool: React.FC<ToolContextProps> = () => {
         <textarea className="textarea mono" rows={6} aria-label={t('dev.original')} value={a} onChange={(e) => setA(e.target.value)} />
         <textarea className="textarea mono" rows={6} aria-label={t('dev.changed')} value={b} onChange={(e) => setB(e.target.value)} />
       </div>
-      <div style={{ border: '2px solid var(--k)', padding: 10, fontFamily: 'var(--mono)', fontSize: 12, background: '#fafafa' }}>
+      <div style={{ borderRadius: 14, padding: 10, fontFamily: 'var(--mono)', fontSize: 12, background: 'var(--well)' }}>
         {parts.map((p, i) => (
-          <div key={i} style={{ background: p.added ? '#d4f8d4' : p.removed ? '#ffd6d6' : 'transparent', whiteSpace: 'pre-wrap' }}>
+          <div key={i} style={{ background: p.added ? 'var(--added)' : p.removed ? 'var(--removed)' : 'transparent', whiteSpace: 'pre-wrap' }}>
             {p.added ? '+ ' : p.removed ? '- ' : '  '}{p.value}
           </div>
         ))}
@@ -217,16 +219,16 @@ export const ColorContrastTool: React.FC<ToolContextProps> = () => {
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="row">
-        <label className="row"><span>{t('dev.foreground')}</span><input type="color" value={fg} onChange={(e) => setFg(e.target.value)} /><input className="input mono" style={{ width: 95 }} value={fg} onChange={(e) => setFg(e.target.value)} /></label>
-        <label className="row"><span>{t('dev.background')}</span><input type="color" value={bg} onChange={(e) => setBg(e.target.value)} /><input className="input mono" style={{ width: 95 }} value={bg} onChange={(e) => setBg(e.target.value)} /></label>
+        <div className="row"><span>{t('dev.foreground')}</span><Color label={t('dev.foreground')} value={fg} onChange={setFg} /><input className="input mono" aria-label={t('dev.foreground')} style={{ width: 95 }} value={fg} onChange={(e) => setFg(e.target.value)} /></div>
+        <div className="row"><span>{t('dev.background')}</span><Color label={t('dev.background')} value={bg} onChange={setBg} /><input className="input mono" aria-label={t('dev.background')} style={{ width: 95 }} value={bg} onChange={(e) => setBg(e.target.value)} /></div>
       </div>
-      <div style={{ background: bg, color: fg, border: '2px solid var(--k)', padding: 18, fontWeight: 700, fontSize: 18 }}>
+      <div style={{ background: bg, color: fg, borderRadius: 14, padding: 18, fontWeight: 700, fontSize: 18 }}>
         {t('dev.sample', { ratio: ratio.toFixed(2) })}
       </div>
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">{t('dev.ratio')}</div><div className="stat-val">{ratio.toFixed(2)}:1</div></div>
-        <div className="stat-card"><div className="stat-label">{t('dev.aaNormal')}</div><div className="stat-val">{ratio >= 4.5 ? t('dev.pass') : t('dev.fail')}</div></div>
-        <div className="stat-card"><div className="stat-label">WCAG AAA</div><div className="stat-val">{ratio >= 7 ? t('dev.pass') : t('dev.fail')}</div></div>
+        <div className="stat-card"><div className="stat-label">{t('dev.ratio')}</div><Drum>{ratio.toFixed(2)}:1</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('dev.aaNormal')}</div><Drum>{ratio >= 4.5 ? t('dev.pass') : t('dev.fail')}</Drum></div>
+        <div className="stat-card"><div className="stat-label">WCAG AAA</div><Drum>{ratio >= 7 ? t('dev.pass') : t('dev.fail')}</Drum></div>
       </div>
     </div>
   );

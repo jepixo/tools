@@ -110,10 +110,6 @@ h1, h2, h3, p { margin: 0; }
 @keyframes toast { from { transform: translate(-50%, 80px); opacity: 0; } }
 .spin { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin 900ms linear infinite; } @keyframes spin { to { transform: rotate(1turn); } }
 
-.cradle { display: flex; align-items: flex-end; justify-content: center; } .cradle i { width: 22%; height: 78%; border-left: 0; transform-origin: 50% 0; background: radial-gradient(circle closest-side at 50% calc(100% - 12%), currentColor 96%, transparent) , linear-gradient(currentColor,currentColor) 50% 0/2px 80% no-repeat; }
-.cradle i:first-child { animation: cradleL 1.2s ease-in-out infinite; } .cradle i:last-child { animation: cradleR 1.2s ease-in-out infinite; }
-@keyframes cradleL { 0% { transform: rotate(38deg); animation-timing-function: ease-in; } 25%, 75% { transform: none; animation-timing-function: ease-out; } 100% { transform: rotate(38deg); } }
-@keyframes cradleR { 0%, 25% { transform: none; animation-timing-function: ease-out; } 50% { transform: rotate(-38deg); animation-timing-function: ease-in; } 75%, 100% { transform: none; } }
 
 /* Swiper deck */
 .deck { position: relative; flex: 1; min-height: 0; margin: 0 var(--off) var(--off) 0; }

@@ -1,4 +1,5 @@
 import type { ToolDefinition } from '../types/tool';
+import { suggest } from './suggest';
 
 export type FileKind = 'pdf' | 'image' | 'audio' | 'text' | 'other';
 
@@ -118,32 +119,21 @@ export function matchTools(
   const preset = extractPreset(q);
 
   const fileKinds = Array.from(new Set(attachedFiles.map(classifyFile))).filter((k) => k !== 'other');
-  const content = attachedText ? detectContent(attachedText) : detectContent(q);
+  const byId = (ids: string[]) => ids.flatMap((id) => tools.find((t) => t.id === id) ?? []);
+  // Any attached text gets text tools, even when it is too short to say more about.
+  const content = attachedText ? detectContent(attachedText) ?? { message: 'Text pasted. What would you like to do with it?', toolIds: ['wc', 'case', 'clean', 'qr', 'b64', 'url', 'hash'] } : detectContent(q);
 
   if (attachedFiles.length > 0 || (content && !q)) {
     let pool = tools;
     if (fileKinds.length > 0) {
-      pool = tools.filter((t) => t.accepts?.some((a) => fileKinds.includes(a)));
+      pool = suggest(tools, attachedFiles);
     } else if (content) {
-      const idSet = new Set(content.toolIds);
-      pool = tools.filter((t) => idSet.has(t.id));
+      pool = byId(content.toolIds);
     }
 
-    if (attachedFiles.filter((f) => classifyFile(f) === 'pdf').length > 1) {
-      const merge = pool.find((t) => t.id === 'pdf-merge');
-      if (merge) {
-        pool = [merge, ...pool.filter((t) => t.id !== 'pdf-merge')];
-      }
-    }
-    if (attachedFiles.filter((f) => classifyFile(f) === 'audio').length > 1) {
-      const merge = pool.find((t) => t.id === 'audio-merge');
-      if (merge) {
-        pool = [merge, ...pool.filter((t) => t.id !== 'audio-merge')];
-      }
-    }
-
-    if (q && !content) {
-      const scored = scoreTools(pool, qLow);
+    // A search fits the files first; words that fit none of their tools search everything.
+    const scored = q && (!content || attachedText) ? scoreTools(pool, qLow).filter((s) => s.score > 0) : [];
+    if (scored.length) {
       return {
         message: `Best matches for “${q}” with your ${attachedFiles.length} file(s):`,
         results: scored.map((s) => s.tool),
@@ -157,12 +147,11 @@ export function matchTools(
         ? `${attachedFiles.length === 1 ? attachedFiles[0].name : `${attachedFiles.length} files`} attached. Pick a tool:`
         : content!.message;
 
-    return { message: msg, results: pool, strong: true, preset };
+    if (!q) return { message: msg, results: pool, strong: true, preset };
   }
 
-  if (content && q) {
-    const idSet = new Set(content.toolIds);
-    const matched = tools.filter((t) => idSet.has(t.id));
+  if (content && q && !attachedText) {
+    const matched = byId(content.toolIds);
     if (matched.length) {
       return { message: content.message, results: matched, strong: true, preset };
     }

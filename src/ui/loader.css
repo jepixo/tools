@@ -1,0 +1,26 @@
+/* --h0 is the one accent (Loader.tsx), --h1 to --h3 are greys, strongest first. */
+.loader { --h1: #3c3c3c; --h2: #777; --h3: #bfbfbf; } .loader[data-dark] { --h1: #eee; --h2: #bfbfbf; --h3: #777; }
+.loader { display: grid; place-items: center; font-size: clamp(24px, 2.4vw, 34px); animation: ld-in 200ms 140ms backwards; } @keyframes ld-in { from { opacity: 0; } }
+.ld-stage { position: relative; width: 6em; height: 4em; } .ld-stage svg { display: block; width: 100%; height: 100%; overflow: visible; fill: currentColor; }
+.loader.is-full { position: relative; width: 100%; height: 100%; font-size: clamp(34px, 4vw, 58px); background: #fff; color: #252525; } .loader.is-full[data-dark] { background: #252525; color: #eee; }
+.ld-logo { position: absolute; left: 0; right: 0; bottom: max(34px, 5vh); display: flex; justify-content: center; align-items: center; gap: 3px; color: #bfbfbf; } [data-dark] .ld-logo { color: #777; }
+.ld-logo i { width: 86px; aspect-ratio: 947 / 297; background: currentColor; -webkit-mask: url(/jpxo.svg) center / contain no-repeat; mask: url(/jpxo.svg) center / contain no-repeat; } .ld-logo b { color: #252525; font: 400 61px/.47 'Micro 5', var(--pixel); letter-spacing: -.08em; } [data-dark] .ld-logo b { color: #bfbfbf; }
+@media (max-width: 760px) { .ld-logo i { width: 50px; aspect-ratio: 846 / 466; -webkit-mask-image: url(/xo.svg); mask-image: url(/xo.svg); } }
+@keyframes ld-spin { to { transform: rotate(360deg); } }
+
+/* The logo puts itself together and comes apart. */
+.is-build .ld-x, .is-build .ld-o { position: absolute; top: .1em; width: 2.2em; height: 2.2em; animation: ld-from-left 3.6s infinite; } .is-build .ld-x { left: .7em; color: var(--h0); } .is-build .ld-o { left: 3.05em; color: var(--h1); animation-name: ld-from-right; animation-delay: 160ms; }
+.ld-word { position: absolute; left: 0; right: 0; bottom: .1em; display: flex; justify-content: center; } .ld-word b { font: 400 3.02em/.47 'Micro 5', var(--pixel); margin-right: -.08em; transform-origin: 50% 100%; animation: ld-drop 3.6s calc(var(--i) * 90ms + 420ms) infinite backwards; } .ld-word b:last-child { margin: 0; }
+@keyframes ld-from-left { 0% { transform: translateX(-1.4em) rotate(-200deg) scale(0); animation-timing-function: cubic-bezier(.34,1.4,.64,1); } 22%, 74% { transform: none; animation-timing-function: cubic-bezier(.5,-.4,.8,.5); } 88%, 100% { transform: rotate(120deg) scale(0); } }
+@keyframes ld-from-right { 0% { transform: translateX(1.4em) rotate(200deg) scale(0); animation-timing-function: cubic-bezier(.34,1.4,.64,1); } 22%, 74% { transform: none; animation-timing-function: cubic-bezier(.5,-.4,.8,.5); } 88%, 100% { transform: rotate(-120deg) scale(0); } }
+@keyframes ld-drop { 0% { transform: translateY(-.3em); opacity: 0; animation-timing-function: cubic-bezier(.5,0,.9,.6); } 7% { transform: scale(1.12, .74); opacity: 1; animation-timing-function: ease-out; } 12% { transform: translateY(-.035em); } 17%, 62% { transform: none; opacity: 1; animation-timing-function: ease-in; } 70%, 100% { transform: translateY(.17em); opacity: 0; } }
+
+.ld-gear { stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; animation: ld-spin 5s linear infinite; } .ld-gear:not([style*="--i: 0"]) { animation-direction: reverse; } .ld-gear .ld-hole { fill: var(--ld-ground, var(--ground, #fff)); stroke: none; } .is-full .ld-hole { --ld-ground: #fff; } .is-full[data-dark] .ld-hole { --ld-ground: #252525; }
+.ld-rail { color: var(--h1); fill: currentColor; opacity: .13; } :is(circle, path).ld-rail { fill: none; stroke: var(--rail, currentColor); stroke-width: 5; }
+.ld-head { animation: ld-slide 1.1s calc(var(--i) * -157ms) cubic-bezier(.37,0,.63,1) infinite alternate; } @keyframes ld-slide { from { transform: translateY(-21px); } to { transform: translateY(21px); } }
+.ld-ring, .ld-run { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; } .ld-ring { stroke-dasharray: 30 70; animation: ld-spin calc(2.6s - var(--i) * 350ms) cubic-bezier(.6,.1,.3,.9) infinite; } g:nth-child(even) > .ld-ring { animation-direction: reverse; }
+/* Three tiles, four places: each moves into the gap the last one left. */
+.ld-tile { animation: ld-shift 4.8s calc(var(--i) * 400ms) infinite backwards; } .ld-tiles { animation: ld-spin 14s linear infinite; }
+@keyframes ld-shift { 0% { transform: none; animation-timing-function: cubic-bezier(.7,0,.2,1); } 8.33%, 25% { transform: translate(0, 33px); animation-timing-function: cubic-bezier(.7,0,.2,1); } 33.33%, 50% { transform: translate(-33px, 33px); animation-timing-function: cubic-bezier(.7,0,.2,1); } 58.33%, 75% { transform: translate(-33px, 0); animation-timing-function: cubic-bezier(.7,0,.2,1); } 83.33%, 100% { transform: none; } }
+.is-loop :is(.ld-rail, .ld-run) { stroke-width: 3.4; stroke-linejoin: round; } .ld-run { stroke-dasharray: 12 88; animation: ld-run 5s calc(var(--i) * -1250ms) linear infinite; } @keyframes ld-run { to { stroke-dashoffset: -100; } }
+@media (prefers-reduced-motion: reduce) { .loader * { animation: none !important; } }

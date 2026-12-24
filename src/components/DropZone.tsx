@@ -1,78 +1,49 @@
-import React, { useRef, useState } from 'react';
-import { Upload } from 'lucide-react';
+import React, { useContext, useRef, useState } from 'react';
+import { IntakeContext, droppedFiles } from './intake';
 
 interface DropZoneProps {
   accept: string;
   multiple?: boolean;
   label: string;
-  hint?: string;
-  onFiles: (files: File[]) => void;
+  /** Something about the file in use, such as its number of pages. */
+  detail?: string;
 }
 
-export const DropZone: React.FC<DropZoneProps> = ({
-  accept,
-  multiple = false,
-  label,
-  hint,
-  onFiles,
-}) => {
-  const inputRef = useRef<HTMLInputElement>(null);
+/** A tray that catches files and opens while something hangs over it. Once there are files to use, a line saying what will happen to them takes its place. */
+export const DropZone: React.FC<DropZoneProps> = ({ accept, multiple = false, label, detail }) => {
+  const intake = useContext(IntakeContext);
+  const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
-  const filterAccepted = (list: FileList | File[]) => {
+  const take = (list: FileList | File[]) => {
     const tokens = accept.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-    const arr = Array.from(list).filter((file) => {
-      if (!tokens.length || tokens.includes('*/*')) return true;
-      const type = file.type.toLowerCase();
-      const name = file.name.toLowerCase();
-      return tokens.some((tok) => {
-        if (tok.startsWith('.')) return name.endsWith(tok);
-        if (tok.endsWith('/*')) return type.startsWith(tok.slice(0, -1));
-        return type === tok;
-      });
+    const fits = [...list].filter((file) => {
+      const type = file.type.toLowerCase(), name = file.name.toLowerCase();
+      return !tokens.length || tokens.some((k) => k === '*/*' || (k.startsWith('.') ? name.endsWith(k) : k.endsWith('/*') ? type.startsWith(k.slice(0, -1)) : type === k));
     });
-    if (!arr.length) return;
-    onFiles(multiple ? arr : [arr[0]]);
+    if (!fits.length) return;
+    intake?.add(multiple ? fits : [fits[0]]);
   };
 
+  if (intake?.note) return <p className="tool-note" role="status"><span>{intake.note}{detail && ` · ${detail}`}</span>{intake.hint && <small>{intake.hint}</small>}</p>;
   return (
     <div
-      className={`dropzone${over ? ' dragover' : ''}`}
-      onClick={() => inputRef.current?.click()}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setOver(false);
-        if (e.dataTransfer.files?.length) filterAccepted(e.dataTransfer.files);
-      }}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          inputRef.current?.click();
-        }
-      }}
+      className={`dropzone${over ? ' dragover' : ''}`} role="button" tabIndex={0}
+      onClick={() => input.current?.click()}
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }}
+      onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files?.length) void droppedFiles(e.dataTransfer).then(take); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.current?.click(); } }}
     >
-      <Upload size={20} />
-      <span>{label}</span>
-      {hint && <small style={{ color: 'var(--mute)', fontWeight: 400 }}>{hint}</small>}
-      <input
-        ref={inputRef}
-        type="file"
-        accept={accept}
-        multiple={multiple}
-        className="hide"
-        onChange={(e) => {
-          if (e.target.files?.length) filterAccepted(e.target.files);
-          e.target.value = '';
-        }}
-      />
+      <svg className="dz-edge" aria-hidden><rect x="1.5" y="1.5" rx="16" /></svg>
+      <svg className="dz-tray" viewBox="0 0 64 56" aria-hidden>
+        <path className="dz-back" d="M12 30h40l6 12v6a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6v-6z" />
+        <g className="dz-sheet"><path d="M22 4h14l10 10v28a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" /><path className="dz-fold" d="M36 4v7a3 3 0 0 0 3 3h7z" /></g>
+        <path className="dz-front" d="M6 38h14a3 3 0 0 1 3 2.6 3 3 0 0 0 3 2.4h12a3 3 0 0 0 3-2.4 3 3 0 0 1 3-2.6h14v10a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" />
+      </svg>
+      <span className="dz-label">{label}</span>
+      <input ref={input} type="file" accept={accept} multiple={multiple} className="hide" onClick={(e) => e.stopPropagation()}
+        onChange={(e) => { if (e.target.files?.length) take(e.target.files); e.target.value = ''; }} />
     </div>
   );
 };

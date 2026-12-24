@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { Download, Lock, Unlock, Wrench } from 'lucide-react';
 import { DropZone } from '../../components/DropZone';
@@ -7,16 +7,29 @@ import { openPdfJsDocument, renderPdfPageToCanvas, runQpdf } from '../../utils/p
 import { decodeImageToCanvas, canvasToBlob } from '../../utils/imageCodecs';
 import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
+import { FileOrder } from '../parts/FileOrder';
+import { asPdf } from '../parts/asPdf';
+import { useFiles, useResult } from '../parts/files';
+import { MultiSelect, Select } from '../parts/Select';
+import { useIdentity } from '../parts/identity';
+
+type Exports = 'txt' | 'docx' | 'xlsx' | 'pptx' | 'html' | 'json';
+const EXPORTS: Exports[] = ['txt', 'docx', 'xlsx', 'pptx', 'html', 'json'];
+const EXPORT_IDS = Object.fromEntries(EXPORTS.map((f) => [f, `pdf2${f}`]));
+const SECURITY = { protect: 'pdf-protect', unlock: 'pdf-unlock', repair: 'pdf-repair' };
+const OCR = { text: 'ocr-text', 'searchable-pdf': 'ocr-pdf' };
+type Shots = 'png' | 'jpeg' | 'webp';
 
 /* 1. Protect / Unlock / Repair PDF via QPDF WASM */
 export const PdfSecurityTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => /\.pdf$/i.test(f.name)) || null);
+  const file = attachedFiles[0] ?? null;
   const [mode, setMode] = useState<'protect' | 'unlock' | 'repair'>((preset?.mode as any) || 'protect');
+  useIdentity(SECURITY, [mode], { mode });
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const [err, setErr] = useResult(file, '');
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
   const run = async () => {
     if (!file) return;
@@ -47,15 +60,15 @@ export const PdfSecurityTool: React.FC<ToolContextProps> = ({ attachedFiles, pre
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="application/pdf,.pdf" label={file ? t('common.selected', { name: file.name }) : t('pdf.dropOne')} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="application/pdf,.pdf" label={t('pdf.dropOne')} />
       <div className="grid-2">
         <div className="field">
           <span className="field-label">{t('pdf.securityAction')}</span>
-          <select className="select" value={mode} onChange={(e) => setMode(e.target.value as any)}>
+          <Select label={t('pdf.securityAction')} value={mode} onChange={(v) => setMode(v)}>
             <option value="protect">{t('pdf.sec.protect')}</option>
             <option value="unlock">{t('pdf.sec.unlock')}</option>
             <option value="repair">{t('pdf.sec.repair')}</option>
-          </select>
+          </Select>
         </div>
         {mode !== 'repair' && (
           <div className="field">
@@ -83,12 +96,12 @@ export const PdfSecurityTool: React.FC<ToolContextProps> = ({ attachedFiles, pre
 /* 2. Compress PDF */
 export const PdfCompressTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => /\.pdf$/i.test(f.name)) || null);
+  const file = attachedFiles[0] ?? null;
   const [quality, setQuality] = useState(65);
   const [scale, setScale] = useState(1.2);
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState('');
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const [progress, setProgress] = useResult(file, '');
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
   const run = async () => {
     if (!file) return;
@@ -116,7 +129,7 @@ export const PdfCompressTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="application/pdf,.pdf" label={file ? t('pdf.selectedSize', { name: file.name, size: formatBytes(file.size) }) : t('pdf.dropCompress')} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="application/pdf,.pdf" label={t('pdf.dropCompress')} />
       <div className="grid-2">
         <div className="field">
           <span className="field-label">{t('pdf.jpegQuality', { value: quality })}</span>
@@ -124,11 +137,11 @@ export const PdfCompressTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
         </div>
         <div className="field">
           <span className="field-label">{t('pdf.resolution')}</span>
-          <select className="select" value={scale} onChange={(e) => setScale(Number(e.target.value))}>
+          <Select label={t('pdf.resolution')} value={scale} onChange={(v) => setScale(v)}>
             <option value={0.9}>{t('pdf.res.compact')}</option>
             <option value={1.2}>{t('pdf.res.balanced')}</option>
             <option value={1.6}>{t('pdf.res.crisp')}</option>
-          </select>
+          </Select>
         </div>
       </div>
       <div className="row">
@@ -147,11 +160,12 @@ export const PdfCompressTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 /* 3. PDF to Images */
 export const PdfToImagesTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => /\.pdf$/i.test(f.name)) || null);
-  const [fmt, setFmt] = useState<'png' | 'jpeg' | 'webp'>('png');
+  const file = attachedFiles[0] ?? null;
+  const [fmts, setFmts] = useState<Shots[]>(['png']);
   const [scale, setScale] = useState(2);
+  const job = useMemo(() => ({}), [file, fmts, scale]);
   const [busy, setBusy] = useState(false);
-  const [zipOut, setZipOut] = useState<{ blob: Blob; name: string; count: number } | null>(null);
+  const [zipOut, setZipOut] = useResult<{ blob: Blob; name: string; count: number } | null>(job, null);
 
   const run = async () => {
     if (!file) return;
@@ -162,14 +176,15 @@ export const PdfToImagesTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
       const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
       const stem = baseName(file.name);
-      const ext = fmt === 'jpeg' ? 'jpg' : fmt;
       for (let i = 1; i <= doc.numPages; i++) {
         const c = await renderPdfPageToCanvas(doc, i, scale);
-        const b = await canvasToBlob(c, `image/${fmt}`, 0.92);
-        zip.file(`${stem}-p${String(i).padStart(3, '0')}.${ext}`, b);
+        for (const fmt of fmts) {
+          const ext = fmt === 'jpeg' ? 'jpg' : fmt;
+          zip.file(`${fmts.length > 1 ? `${ext}/` : ''}${stem}-p${String(i).padStart(3, '0')}.${ext}`, await canvasToBlob(c, `image/${fmt}`, 0.92));
+        }
       }
       const blob = await zip.generateAsync({ type: 'blob' });
-      setZipOut({ blob, name: `${stem}-images.zip`, count: doc.numPages });
+      setZipOut({ blob, name: `${stem}-images.zip`, count: doc.numPages * fmts.length });
     } finally {
       setBusy(false);
     }
@@ -177,23 +192,19 @@ export const PdfToImagesTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="application/pdf,.pdf" label={file ? t('common.selected', { name: file.name }) : t('pdf.dropRender')} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="application/pdf,.pdf" label={t('pdf.dropRender')} />
       <div className="grid-2">
         <div className="field">
           <span className="field-label">{t('pdf.imageFormat')}</span>
-          <select className="select" value={fmt} onChange={(e) => setFmt(e.target.value as any)}>
-            <option value="png">{t('pdf.pngLossless')}</option>
-            <option value="jpeg">{t('pdf.jpegCompact')}</option>
-            <option value="webp">WebP</option>
-          </select>
+          <MultiSelect<Shots> label={t('pdf.imageFormat')} value={fmts} onChange={setFmts} choices={[{ value: 'png', label: t('pdf.pngLossless') }, { value: 'jpeg', label: t('pdf.jpegCompact') }, { value: 'webp', label: 'WebP' }]} />
         </div>
         <div className="field">
           <span className="field-label">{t('pdf.renderScale')}</span>
-          <select className="select" value={scale} onChange={(e) => setScale(Number(e.target.value))}>
+          <Select label={t('pdf.renderScale')} value={scale} onChange={(v) => setScale(v)}>
             <option value={1}>1x (72 DPI)</option>
             <option value={2}>2x (144 DPI)</option>
             <option value={3}>3x (216 DPI)</option>
-          </select>
+          </Select>
         </div>
       </div>
       <div className="row">
@@ -211,37 +222,27 @@ export const PdfToImagesTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 /* 4. Images / Scans to PDF */
 export const ImagesToPdfTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [files, setFiles] = useState<File[]>(() => attachedFiles.filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp|gif|heic)$/i.test(f.name)));
+  const [files, setFiles] = useFiles(attachedFiles);
   const [pageSize, setPageSize] = useState<'fit' | 'a4'>('a4');
   const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(files, null);
+  const [err, setErr] = useResult(files, '');
 
   const run = async () => {
     if (!files.length) return;
     setBusy(true);
     setOut(null);
+    setErr('');
     try {
       const pdf = await PDFDocument.create();
       for (const f of files) {
-        const canvas = await decodeImageToCanvas(f);
-        const pngBlob = await canvasToBlob(canvas, 'image/png');
-        const img = await pdf.embedPng(await pngBlob.arrayBuffer());
-        if (pageSize === 'fit') {
-          const p = pdf.addPage([canvas.width, canvas.height]);
-          p.drawImage(img, { x: 0, y: 0, width: canvas.width, height: canvas.height });
-        } else {
-          const p = pdf.addPage([595.28, 841.89]);
-          const margin = 24;
-          const maxW = 595.28 - margin * 2;
-          const maxH = 841.89 - margin * 2;
-          const s = Math.min(maxW / canvas.width, maxH / canvas.height);
-          const w = canvas.width * s;
-          const h = canvas.height * s;
-          p.drawImage(img, { x: (595.28 - w) / 2, y: (841.89 - h) / 2, width: w, height: h });
-        }
+        const src = await asPdf(f, pageSize);
+        (await pdf.copyPages(src, src.getPageIndices())).forEach((page) => pdf.addPage(page));
       }
       const blob = await pdfToBlob(pdf);
       setOut({ blob, name: `${baseName(files[0].name)}-images.pdf` });
+    } catch (e: any) {
+      setErr(/encrypted/i.test(e?.message) ? t('pdf.encryptedInput') : e?.message || t('pdf.mergeFailed'));
     } finally {
       setBusy(false);
     }
@@ -249,22 +250,15 @@ export const ImagesToPdfTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*,.heic,.heif,.tiff,.bmp,.webp" multiple label={t('pdf.dropImages')} onFiles={(fs) => setFiles((p) => [...p, ...fs])} />
-      {files.length > 0 && (
-        <div className="row" style={{ gap: 6 }}>
-          {files.map((f, i) => (
-            <span key={`${f.name}-${i}`} className="file-chip">
-              {i + 1}. {f.name}
-              <button type="button" aria-label={t('common.remove')} onClick={() => setFiles((p) => p.filter((_, idx) => idx !== i))}>✕</button>
-            </span>
-          ))}
-        </div>
-      )}
+      <DropZone accept="image/*,.heic,.heif,.tiff,.bmp,.webp,application/pdf,.pdf" multiple label={t('pdf.dropImages')} />
+      <FileOrder files={files} onOrder={setFiles} />
       <div className="row">
-        <select className="select" style={{ maxWidth: 240 }} value={pageSize} onChange={(e) => setPageSize(e.target.value as any)}>
+        <Select style={{ maxWidth: 240 }} value={pageSize} onChange={(v) => setPageSize(v)}>
           <option value="a4">{t('pdf.fitA4')}</option>
           <option value="fit">{t('pdf.matchSize')}</option>
-        </select>
+        </Select>
+      </div>
+      <div className="row">
         <button type="button" className="btn" disabled={!files.length || busy} onClick={run}>{busy ? t('pdf.building') : t('pdf.createN', { count: files.length })}</button>
         {out && (
           <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
@@ -272,6 +266,7 @@ export const ImagesToPdfTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
           </button>
         )}
       </div>
+      {err && <div className="notice warn">{err}</div>}
     </div>
   );
 };
@@ -279,11 +274,13 @@ export const ImagesToPdfTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 /* 5. Export PDF (Text, Word .docx, Excel .xlsx, PowerPoint .pptx, HTML, JSON) */
 export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles.find((f) => /\.pdf$/i.test(f.name)) || null);
-  const [format, setFormat] = useState<'txt' | 'docx' | 'xlsx' | 'pptx' | 'html' | 'json'>((preset?.format as any) || 'txt');
-  const [previewText, setPreviewText] = useState('');
+  const file = attachedFiles[0] ?? null;
+  const [formats, setFormats] = useState<Exports[]>((preset?.formats as Exports[]) || [(preset?.format as Exports) || 'txt']);
+  useIdentity(EXPORT_IDS, formats, { formats });
+  const job = useMemo(() => ({}), [file, formats]);
+  const [previewText, setPreviewText] = useResult(file, '');
   const [busy, setBusy] = useState(false);
-  const [out, setOut] = useState<{ blob: Blob; name: string } | null>(null);
+  const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(job, null);
 
   const run = async () => {
     if (!file) return;
@@ -301,39 +298,53 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
       setPreviewText(joined);
       const stem = baseName(file.name);
 
-      if (format === 'txt') {
-        setOut({ blob: new Blob([joined], { type: 'text/plain' }), name: `${stem}.txt` });
-      } else if (format === 'json') {
-        const json = JSON.stringify({ file: file.name, pages: pagesText.map((text, i) => ({ page: i + 1, text })) }, null, 2);
-        setOut({ blob: new Blob([json], { type: 'application/json' }), name: `${stem}.json` });
-      } else if (format === 'html') {
-        const html = `<!doctype html><html><meta charset="utf-8"><title>${stem}</title><body>${pagesText.map((t, i) => `<section><h2>Page ${i + 1}</h2><p>${t.replace(/</g, '&lt;')}</p></section>`).join('')}</body></html>`;
-        setOut({ blob: new Blob([html], { type: 'text/html' }), name: `${stem}.html` });
-      } else if (format === 'docx') {
-        const { Document, Packer, Paragraph } = await import('docx');
-        const docx = new Document({
-          sections: [{ children: pagesText.flatMap((t, i) => [new Paragraph({ text: `Page ${i + 1}` }), new Paragraph({ text: t })]) }],
-        });
-        const blob = await Packer.toBlob(docx);
-        setOut({ blob, name: `${stem}.docx` });
-      } else if (format === 'xlsx') {
-        const XLSX = await import('xlsx');
-        const wb = XLSX.utils.book_new();
-        const rows = pagesText.map((t, i) => ({ Page: i + 1, Text: t }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'PDF Text');
-        const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
-        setOut({ blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name: `${stem}.xlsx` });
-      } else if (format === 'pptx') {
-        const { default: PptxGenJS } = await import('pptxgenjs');
-        const pptx = new PptxGenJS();
-        pagesText.forEach((t, i) => {
-          const slide = pptx.addSlide();
-          slide.addText(`Page ${i + 1}`, { x: 0.5, y: 0.3, fontSize: 18, bold: true });
-          slide.addText(t.slice(0, 1800), { x: 0.5, y: 0.9, w: 9, h: 4.5, fontSize: 12 });
-        });
-        const blob = (await pptx.write({ outputType: 'blob' })) as Blob;
-        setOut({ blob, name: `${stem}.pptx` });
-      }
+      const make = async (format: Exports): Promise<Blob> => {
+        if (format === 'txt') {
+          return new Blob([joined], { type: 'text/plain' });
+        }
+        if (format === 'json') {
+          const json = JSON.stringify({ file: file.name, pages: pagesText.map((text, i) => ({ page: i + 1, text })) }, null, 2);
+          return new Blob([json], { type: 'application/json' });
+        }
+        if (format === 'html') {
+          const html = `<!doctype html><html><meta charset="utf-8"><title>${stem}</title><body>${pagesText.map((t, i) => `<section><h2>Page ${i + 1}</h2><p>${t.replace(/</g, '&lt;')}</p></section>`).join('')}</body></html>`;
+          return new Blob([html], { type: 'text/html' });
+        }
+        if (format === 'docx') {
+          const { Document, Packer, Paragraph } = await import('docx');
+          const docx = new Document({
+            sections: [{ children: pagesText.flatMap((t, i) => [new Paragraph({ text: `Page ${i + 1}` }), new Paragraph({ text: t })]) }],
+          });
+          const blob = await Packer.toBlob(docx);
+          return blob;
+        }
+        if (format === 'xlsx') {
+          const XLSX = await import('xlsx');
+          const wb = XLSX.utils.book_new();
+          const rows = pagesText.map((t, i) => ({ Page: i + 1, Text: t }));
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'PDF Text');
+          const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+          return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+        if (format === 'pptx') {
+          const { default: PptxGenJS } = await import('pptxgenjs');
+          const pptx = new PptxGenJS();
+          pagesText.forEach((t, i) => {
+            const slide = pptx.addSlide();
+            slide.addText(`Page ${i + 1}`, { x: 0.5, y: 0.3, fontSize: 18, bold: true });
+            slide.addText(t.slice(0, 1800), { x: 0.5, y: 0.9, w: 9, h: 4.5, fontSize: 12 });
+          });
+          const blob = (await pptx.write({ outputType: 'blob' })) as Blob;
+          return blob;
+        }
+      };
+      const made: { folder: string; blob: Blob }[] = [];
+      for (const f of formats) made.push({ folder: f, blob: await make(f) });
+      if (made.length === 1) return setOut({ blob: made[0].blob, name: `${stem}.${made[0].folder}` });
+      const { default: JSZip } = await import('jszip');
+      const zip = new JSZip();
+      made.forEach((m) => zip.file(`${m.folder}/${stem}.${m.folder}`, m.blob));
+      setOut({ blob: await zip.generateAsync({ type: 'blob' }), name: `${stem}-export.zip` });
     } finally {
       setBusy(false);
     }
@@ -341,16 +352,11 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="application/pdf,.pdf" label={file ? t('common.selected', { name: file.name }) : t('pdf.dropExport')} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="application/pdf,.pdf" label={t('pdf.dropExport')} />
       <div className="row">
-        <select className="select" style={{ maxWidth: 260 }} value={format} onChange={(e) => setFormat(e.target.value as any)}>
-          <option value="txt">{t('pdf.fmt.txt')}</option>
-          <option value="docx">{t('pdf.fmt.docx')}</option>
-          <option value="xlsx">{t('pdf.fmt.xlsx')}</option>
-          <option value="pptx">{t('pdf.fmt.pptx')}</option>
-          <option value="html">{t('pdf.fmt.html')}</option>
-          <option value="json">{t('pdf.fmt.json')}</option>
-        </select>
+        <MultiSelect<Exports> style={{ maxWidth: 320 }} label={t('img.outputFormat')} value={formats} onChange={setFormats} choices={EXPORTS.map((f) => ({ value: f, label: t(`pdf.fmt.${f}`) }))} />
+      </div>
+      <div className="row">
         <button type="button" className="btn" disabled={!file || busy} onClick={run}>{t(busy ? 'pdf.extracting' : 'pdf.extractExport')}</button>
         {out && (
           <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}>
@@ -366,13 +372,14 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
 /* 6. OCR (Image or PDF -> Text or Searchable PDF) */
 export const PdfOcrTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
   const { t, intlLocale } = useI18n();
-  const [file, setFile] = useState<File | null>(() => attachedFiles[0] || null);
+  const file = attachedFiles[0] ?? null;
   const [lang, setLang] = useState('eng');
   const [outputMode, setOutputMode] = useState<'text' | 'searchable-pdf'>((preset?.mode as any) || 'text');
-  const [text, setText] = useState('');
-  const [status, setStatus] = useState('');
+  useIdentity(OCR, [outputMode], { mode: outputMode });
+  const [text, setText] = useResult(file, '');
+  const [status, setStatus] = useResult(file, '');
   const [busy, setBusy] = useState(false);
-  const [outPdf, setOutPdf] = useState<{ blob: Blob; name: string } | null>(null);
+  const [outPdf, setOutPdf] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
   const run = async () => {
     if (!file) return;
@@ -440,22 +447,22 @@ export const PdfOcrTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <DropZone accept="image/*,application/pdf,.pdf" label={file ? t('common.selected', { name: file.name }) : t('pdf.dropOcr')} onFiles={(fs) => setFile(fs[0])} />
+      <DropZone accept="image/*,application/pdf,.pdf" label={t('pdf.dropOcr')} />
       <div className="grid-2">
         <div className="field">
           <span className="field-label">{t('pdf.ocrLanguage')}</span>
-          <select className="select" value={lang} onChange={(e) => setLang(e.target.value)}>
+          <Select label={t('pdf.ocrLanguage')} value={lang} onChange={(v) => setLang(v)}>
             <option value="eng">English (eng)</option>
             <option value="hin">Hindi (hin)</option>
             <option value="mar">Marathi (mar)</option>
-          </select>
+          </Select>
         </div>
         <div className="field">
           <span className="field-label">{t('pdf.output')}</span>
-          <select className="select" value={outputMode} onChange={(e) => setOutputMode(e.target.value as any)}>
+          <Select label={t('pdf.output')} value={outputMode} onChange={(v) => setOutputMode(v)}>
             <option value="text">{t('pdf.extractText')}</option>
             <option value="searchable-pdf">{t('pdf.searchable')}</option>
-          </select>
+          </Select>
         </div>
       </div>
       <div className="row">
@@ -475,11 +482,11 @@ export const PdfOcrTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }
 /* 7. Compare Two PDFs (Text Diff + Visual Pixel Diff) */
 export const PdfCompareTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t, intlLocale } = useI18n();
-  const [fileA, setFileA] = useState<File | null>(() => attachedFiles[0] || null);
-  const [fileB, setFileB] = useState<File | null>(() => attachedFiles[1] || null);
-  const [diffHtml, setDiffHtml] = useState<{ added?: boolean; removed?: boolean; value: string }[]>([]);
-  const [visualUrl, setVisualUrl] = useState('');
-  const [diffPixels, setDiffPixels] = useState<number | null>(null);
+  const [files, setFiles] = useFiles(attachedFiles);
+  const [fileA, fileB] = files;
+  const [diffHtml, setDiffHtml] = useResult<{ added?: boolean; removed?: boolean; value: string }[]>(files, []);
+  const [visualUrl, setVisualUrl] = useResult(files, '');
+  const [diffPixels, setDiffPixels] = useResult<number | null>(files, null);
   const [busy, setBusy] = useState(false);
 
   const run = async () => {
@@ -525,19 +532,17 @@ export const PdfCompareTool: React.FC<ToolContextProps> = ({ attachedFiles }) =>
 
   return (
     <div className="field" style={{ gap: 12 }}>
-      <div className="grid-2">
-        <DropZone accept="application/pdf,.pdf" label={fileA ? t('pdf.compareA', { name: fileA.name }) : t('pdf.dropOriginal')} onFiles={(fs) => setFileA(fs[0])} />
-        <DropZone accept="application/pdf,.pdf" label={fileB ? t('pdf.compareB', { name: fileB.name }) : t('pdf.dropRevised')} onFiles={(fs) => setFileB(fs[0])} />
-      </div>
-      <button type="button" className="btn" disabled={!fileA || !fileB || busy} onClick={run}>{t(busy ? 'pdf.comparing' : 'pdf.compare')}</button>
+      <DropZone accept="application/pdf,.pdf" multiple label={t('pdf.dropMerge')} />
       {diffPixels !== null && (
         <div className="notice">{t('pdf.visualDiff', { count: diffPixels.toLocaleString(intlLocale) })}</div>
       )}
-      {visualUrl && <img src={visualUrl} alt={t('pdf.visualDiffAlt')} style={{ maxWidth: '100%', border: '2px solid var(--k)' }} />}
+      {visualUrl && <img src={visualUrl} alt={t('pdf.visualDiffAlt')} style={{ maxWidth: '100%', borderRadius: 14 }} />}
+      <FileOrder files={files} onOrder={setFiles} />
+      <button type="button" className="btn" disabled={!fileA || !fileB || busy} onClick={run}>{t(busy ? 'pdf.comparing' : 'pdf.compare')}</button>
       {diffHtml.length > 0 && (
-        <div style={{ maxHeight: 260, overflow: 'auto', border: '2px solid var(--k)', padding: 10, fontFamily: 'var(--mono)', fontSize: 12, background: '#fafafa' }}>
+        <div style={{ maxHeight: 260, overflow: 'auto', borderRadius: 14, padding: 10, fontFamily: 'var(--mono)', fontSize: 12, background: 'var(--well)' }}>
           {diffHtml.map((part, i) => (
-            <div key={i} style={{ background: part.added ? '#d4f8d4' : part.removed ? '#ffd6d6' : 'transparent', whiteSpace: 'pre-wrap' }}>
+            <div key={i} style={{ background: part.added ? 'var(--added)' : part.removed ? 'var(--removed)' : 'transparent', whiteSpace: 'pre-wrap' }}>
               {part.added ? '+ ' : part.removed ? '- ' : '  '}{part.value}
             </div>
           ))}
