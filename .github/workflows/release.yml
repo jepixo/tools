@@ -73,25 +73,22 @@ jobs:
           case "$TAG" in *-*) flags+=(--prerelease) ;; esac
           gh release create "$TAG" "jpxo-tools-$TAG.zip" --title "$TAG" --generate-notes --verify-tag "${flags[@]}"
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: site
-          path: site
-          include-hidden-files: true
+      - name: List the docs snapshot files
+        run: |
+          { git ls-files --modified --others --exclude-standard docs; git diff --cached --name-only -- docs; } |
+            grep -E '^docs/(versions\.json$|src/content/versions/|src/content/docs/([a-z]{2}/)?v[0-9])' |
+            sort -u > ../snapshot-files || true
 
-      # Fails if the default branch is protected against the Actions bot; the release and deploy still go ahead.
+      # Fails if the default branch is protected against the Actions bot; the release and `releases` still go ahead.
       - name: Commit the docs snapshot
         if: ${{ !contains(github.ref_name, '-') }}
         continue-on-error: true
         run: |
           git worktree add ../default "origin/$DEFAULT_BRANCH"
-          { git ls-files --modified --others --exclude-standard docs; git diff --cached --name-only -- docs; } |
-            grep -E '^docs/(versions\.json$|src/content/versions/|src/content/docs/([a-z]{2}/)?v[0-9])' |
-            sort -u |
-            while read -r file; do
-              mkdir -p "../default/$(dirname "$file")"
-              cp "$file" "../default/$file"
-            done
+          while read -r file; do
+            mkdir -p "../default/$(dirname "$file")"
+            cp "$file" "../default/$file"
+          done < ../snapshot-files
           cd ../default
           git add docs
           if git diff --cached --quiet; then
@@ -102,33 +99,18 @@ jobs:
             commit -m "docs: snapshot $TAG"
           git push origin "HEAD:$DEFAULT_BRANCH"
 
-  deploy:
-    needs: release
-    if: ${{ !contains(github.ref_name, '-') }}
-    runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-    steps:
-      - name: Look for Cloudflare secrets
-        id: secrets
+      # Cloudflare builds from `releases`: the tagged code plus the docs snapshots.
+      # The branch is only ever written here, so it is safe to overwrite.
+      - name: Update the releases branch
+        if: ${{ !contains(github.ref_name, '-') }}
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set; skipping deploy."
-          fi
-      - uses: actions/checkout@v7
-        if: steps.secrets.outputs.present == 'true'
-      - uses: actions/download-artifact@v8
-        if: steps.secrets.outputs.present == 'true'
-        with:
-          name: site
-          path: site
-      - uses: actions/setup-node@v7
-        if: steps.secrets.outputs.present == 'true'
-        with:
-          node-version: 24
-      - name: Deploy
-        if: steps.secrets.outputs.present == 'true'
-        run: npx --yes wrangler@4.177.0 deploy
+          git worktree add --detach ../releases "$GITHUB_SHA"
+          while read -r file; do
+            mkdir -p "../releases/$(dirname "$file")"
+            cp "$file" "../releases/$file"
+          done < ../snapshot-files
+          cd ../releases
+          git add docs
+          git diff --cached --quiet || git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "release: $TAG"
+          git push --force origin HEAD:refs/heads/releases
