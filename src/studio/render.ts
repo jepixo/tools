@@ -1,11 +1,12 @@
 import { assets, newCanvas, pageShot } from './assets';
-import { NO_ADJUST, boxOf, unionBox, outline, rad, scaleSubs, toD, turned, type Adjust, type Field, type Gradient, type Node, type Page, type TableNode, type TextNode } from './model';
+import { NO_ADJUST, boxOf, unionBox, outline, rad, scaleSubs, toD, turned, type Adjust, type Field, type Gradient, type Node, type Page, type Rect, type TableNode, type TextNode } from './model';
 import { cutMask, cutOn, cutShape, drop, fancy, finish, grab, graphOf, maskOn, plain, preview, runGraph } from './fx';
 import { colName, show } from './sheet/formula';
 import { moment } from './time';
-import { mix, odd, touches } from './mix';
+import { mix, odd, reach as soFar, touches } from './mix';
 import { lineOf, reach, walkOn } from './line';
 import { flow, setType, type Line } from './text';
+import { drawInk } from './strokes';
 import { touched } from '../tools/video/grader';
 
 export interface Env { fields: Field[]; scale: number; ready: () => void; hide?: string | null; live?: Map<string, HTMLCanvasElement>; noSource?: boolean; edit?: boolean }
@@ -57,7 +58,7 @@ function body(c: CanvasRenderingContext2D, n: Node, env: Env) {
       c.save(); if (n.radius) c.clip(pathOf(n)); if (n.flipX || n.flipY) { c.translate(n.flipX ? n.w : 0, n.flipY ? n.h : 0); c.scale(n.flipX ? -1 : 1, n.flipY ? -1 : 1); }
       const k = n.crop ?? { x: 0, y: 0, w: 1, h: 1 }; const px = (n.w * env.scale) / (src.width * k.w); c.imageSmoothingEnabled = px < 4; c.imageSmoothingQuality = 'high';
       c.drawImage(src, k.x * src.width, k.y * src.height, k.w * src.width, k.h * src.height, 0, 0, n.w, n.h); c.restore();
-      if (n.stroke && n.strokeW) { ink(c, n); } return;
+      if (n.stroke && n.strokeW) { ink(c, n, env.scale); } return;
     }
     case 'table': return table(c, n, env);
     case 'field': {
@@ -75,15 +76,15 @@ function body(c: CanvasRenderingContext2D, n: Node, env: Env) {
     default: {
       const p = pathOf(n); if (n.fill || n.grad) { c.fillStyle = n.grad ? gradient(c, n.grad, n.w, n.h) : n.fill!; c.fill(p, n.type === 'path' && n.evenodd ? 'evenodd' : 'nonzero'); }
       if (n.stroke && n.strokeW) {
-        if (n.fill || n.grad) c.shadowColor = 'transparent'; ink(c, n);
-
+        if (n.fill || n.grad) c.shadowColor = 'transparent'; ink(c, n, env.scale);
       }
     }
   }
 }
 const fills = new WeakMap<object, Path2D>();
 /** The outline of a shape. */
-function ink(c: CanvasRenderingContext2D, n: Node) {
+function ink(c: CanvasRenderingContext2D, n: Node, scale: number) {
+  if (n.ink) { drawInk(c, n, scale); return; }
   const l = lineOf(n); if (!l) return; c.save(); if (l.keep) { if (l.keep === 'in') c.clip(pathOf(n), n.type === 'path' && n.evenodd ? 'evenodd' : 'nonzero'); else { const p = new Path2D(), m = n.strokeW * 12 + 10; p.rect(-m, -m, n.w + m * 2, n.h + m * 2); p.addPath(pathOf(n)); c.clip(p, 'evenodd'); } }
   if (l.width) { c.strokeStyle = n.stroke!; c.lineWidth = l.width; c.lineCap = l.cap; c.lineJoin = l.join; if (l.dash) { c.setLineDash(l.dash); c.lineDashOffset = l.shift; } c.stroke(pathOf(n)); }
   if (l.fill) { let p = fills.get(l); if (!p) { p = new Path2D(toD(l.fill)); fills.set(l, p); } c.fillStyle = n.stroke!; c.fill(p); } c.restore();
@@ -167,6 +168,14 @@ export async function rasterPage(p: Page, fields: Field[], scale: number, transp
   if (p.bg && !transparent) { c.fillStyle = p.bg; c.fillRect(0, 0, p.w, p.h); }
   if (p.src) { const { shootPage } = await import('./assets'); const s = await shootPage(p.src.asset, p.src.index, p.src.rot, scale); if (s) c.drawImage(s.canvas, 0, 0, p.w, p.h); }
   drawNodes(c, p.nodes, { fields, scale, ready: () => {} }); return o;
+}
+/** The box all of these layers paint in: their own boxes, and as much more as brushes, shadows and outlines really cover. */
+export function paintedBox(nodes: Node[], fields: Field[]): Rect {
+  let pad = 2, sum = 0; const far = (l: Node[], more: number) => { for (const n of l) { const r = more + soFar(n); sum = Math.max(sum, r); if (n.type === 'group') far(n.kids, r); } }; far(nodes, 0); pad += Math.min(4000, sum);
+  const box = unionBox(nodes), k = Math.min(1, 1400 / (Math.max(box.w, box.h) + pad * 2)), r = rasterNodes(nodes, fields, k, pad), { width: W, height: H } = r.canvas, d = r.canvas.getContext('2d')!.getImageData(0, 0, W, H).data; let l = W, t = H, e = -1, b = -1;
+  for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (d[i] > 2) { if (x < l) l = x; if (x > e) e = x; if (y < t) t = y; b = y; }
+  if (e < 0) return box; const u = r.w / W, v = r.h / H, x0 = Math.min(box.x, r.x + l * u - (l * u + r.x < box.x ? 1 : 0)), y0 = Math.min(box.y, r.y + t * v - (t * v + r.y < box.y ? 1 : 0)), x1 = Math.max(box.x + box.w, r.x + (e + 1) * u), y1 = Math.max(box.y + box.h, r.y + (b + 1) * v);
+  return { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1) - Math.floor(x0), h: Math.ceil(y1) - Math.floor(y0) };
 }
 export function rasterNodes(nodes: Node[], fields: Field[], scale: number, pad = 0): { canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number } {
   const bs = nodes.map(boxOf); const x = Math.min(...bs.map((b) => b.x)) - pad, y = Math.min(...bs.map((b) => b.y)) - pad, w = Math.max(...bs.map((b) => b.x + b.w)) + pad - x, h = Math.max(...bs.map((b) => b.y + b.h)) + pad - y;

@@ -77,7 +77,7 @@ export function shift(l: ColourNode[], id: string, by: 1 | -1): ColourNode[] | n
   const [a, b] = by < 0 ? [mate, n] : [n, mate]; return firm(w.map((x) => (x === a ? { ...x, from: [b.id], out: b.out, pos: b.pos } : x === b ? { ...x, from: a.from, out: a.out, pos: a.pos } : { ...x, from: x.from.map((y) => (y === b.id ? a.id : y === a.id ? b.id : y)) })));
 }
 /** The same nodes and wires under new names, so that a saved look can be used twice. */
-export const renew = (l: ColourNode[]): ColourNode[] => { const ids = new Map(l.map((n) => [n.id, uid()])), of = (id: string) => ids.get(id) ?? id; return firm(l).map((n) => ({ ...n, id: of(n.id), from: n.from.map(of), mask: n.mask && of(n.mask) })); };
+export const renew = (l: ColourNode[], ids = new Map<string, string>()): ColourNode[] => { for (const n of l) ids.set(n.id, uid()); const of = (id: string) => ids.get(id) ?? id; return firm(l).map((n) => ({ ...n, id: of(n.id), from: n.from.map(of), mask: n.mask && of(n.mask) })); };
 /** Puts one node in the place of another, wires and all. */
 export const replace = (l: ColourNode[], id: string, n: ColourNode): ColourNode[] => firm(l).map((x) => (x.id === id ? { ...n, from: x.from, mask: x.mask, maskOut: x.maskOut, pos: x.pos, out: x.out, alpha: x.alpha, alphaOut: x.alphaOut } : { ...x, from: x.from.map((y) => (y === id ? n.id : y)), mask: x.mask === id ? n.id : x.mask }));
 

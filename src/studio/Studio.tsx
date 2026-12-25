@@ -5,7 +5,7 @@ import type { ToolContextProps } from '../types/tool';
 import { Elevated, Loader, Segmented, Typewriter, cx, toast, withToast } from '../ui';
 import { CLIP, copy, duplicate, group, hasClip, order, paste, selectAll, ungroup } from './commands';
 import { loadFonts } from './fonts';
-import { autosave, openFiles, pristine, restore } from './io/files';
+import { autosave, openFiles, pristine, restore, OPENS } from './io/files';
 import { make, moveBy, type Mode, type Node } from './model';
 import { ConfirmDialog, PasswordDialog, SignDialog } from './panels/Dialogs';
 import { Inspector } from './panels/Inspector';
@@ -70,7 +70,7 @@ export const Studio: React.FC<ToolContextProps> = ({ attachedFiles, preset, onCl
       <aside className="side card" aria-label={T.panels}><button type="button" className="ico side-x" aria-label={T.close} onClick={() => setSide('none')}><IconX size={18} /></button><div className="tabs3" role="tablist">{(['pages', 'layers', 'fields'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={left === k} className={cx(left === k && 'on')} onClick={() => set({ left: k })}>{T[k]}</button>)}</div><div className="side-well">{left === 'pages' ? <Pages /> : left === 'layers' ? <Layers /> : <Fields />}</div></aside>
       <main className="mid"><Rack onImage={() => pic.current?.click()} onSign={() => setSign(true)} /></main>
       <aside className="right" aria-label={T.inspector}><button type="button" className="ico side-x" aria-label={T.close} onClick={() => setSide('none')}><IconX size={18} /></button><Inspector /></aside>{side !== 'none' && <div className="scrim" onPointerDown={() => setSide('none')} />}
-      <input ref={file} type="file" multiple hidden accept=".pdf,.psd,.svg,.fig,.pen,.sketch,.bbc,.jpxo,image/*,.tif,.tiff,.heic,.heif,.tga,.qoi,.avif" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void load(f); }} /><input ref={pic} type="file" multiple hidden accept="image/*,.svg,.psd,.tif,.tiff,.heic,.heif,.tga,.qoi" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void load(f); }} />
+      <input ref={file} type="file" multiple hidden accept={OPENS} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void load(f); }} /><input ref={pic} type="file" multiple hidden accept="image/*,.svg,.psd,.tif,.tiff,.heic,.heif,.tga,.qoi" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void load(f); }} />
       {sign && <SignDialog onClose={() => setSign(false)} />}{ask && <PasswordDialog key={String(ask.retry)} retry={ask.retry} onDone={ask.done} />}{confirm && <ConfirmDialog onDone={(y) => { setConfirm(false); if (y) open(blank(mode), mode); }} />}
     </div>
   );

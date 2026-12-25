@@ -9,9 +9,10 @@ import { useI18n } from '../../i18n';
 import { cx } from '../../ui';
 import { CurvesBody, CurvesHead, type CurvesProps } from '../media/curves';
 import type { Folds } from '../media/Channels';
-import { IconButton, Pick, Zoom, clamp, useClock } from '../media/kit';
+import { IconButton, Pick, UndoKeys, Zoom, clamp, useClock } from '../media/kit';
 import { Pop, leaf, leavesOf, split, type Editor, type Leaf, type PaneProps, type Space } from '../media/panes';
 import { Shape } from './AspectPicker';
+import { ExportBody } from './Export';
 import { AspectPicker, ProjectSettings } from './Settings';
 import { COLOUR_EDITORS, EffectStack, EffectsShelf, Over, useOver } from './colour';
 import { Grading, Inspector, tabsOf, type ClipTab } from './Inspector';
@@ -60,10 +61,10 @@ const PPS = [2, 400] as const, zoomOf = (opt: PaneProps['opt']) => (opt.pps as n
 const TimelineHead: React.FC<PaneProps> = ({ opt, set, w }) => {
   const s = useStudio(), item = s.sel && s.sel.kind !== 'cut', none = !s.total;
   return <>
-    <IconButton tip="Split" keys="S" disabled={none} onClick={s.split}><IconSlice size={17} /></IconButton><IconButton tip="Trim everything before" keys="Q" disabled={none} onClick={() => s.cutOff('left')}><IconArrowBarToRight size={17} /></IconButton><IconButton tip="Trim everything after" keys="W" disabled={none} onClick={() => s.cutOff('right')}><IconArrowBarToLeft size={17} /></IconButton>
+    <UndoKeys /><IconButton tip="Split" keys="S" disabled={none} onClick={s.split}><IconSlice size={17} /></IconButton><IconButton tip="Trim everything before" keys="Q" disabled={none} onClick={() => s.cutOff('left')}><IconArrowBarToRight size={17} /></IconButton><IconButton tip="Trim everything after" keys="W" disabled={none} onClick={() => s.cutOff('right')}><IconArrowBarToLeft size={17} /></IconButton>
     <IconButton tip="Duplicate" keys="Ctrl D" disabled={!item} onClick={s.copy}><IconCopy size={17} /></IconButton><IconButton tip="Delete" keys="Del" disabled={!s.sel} onClick={s.remove}><IconTrash size={17} /></IconButton>
     <span className="is-end" /><IconButton tip={s.recording ? 'Stop recording' : 'Record voiceover'} on={s.recording} onClick={s.record}><IconMicrophone size={17} /></IconButton><IconButton tip="Snap to edges" keys="N" on={s.snap} onClick={() => s.setSnap(!s.snap)}><IconMagnet size={17} /></IconButton>
-    <Zoom pps={zoomOf(opt)} min={PPS[0]} max={PPS[1]} label="Zoom" onChange={(pps) => set({ pps })} /><IconButton tip="Fit the whole video" disabled={none} onClick={() => set({ pps: clamp((w - (s.compact ? 40 : 100)) / s.total, ...PPS) })}><IconZoomScan size={17} /></IconButton>
+    {!(s.compact && w < 560) && <Zoom pps={zoomOf(opt)} min={PPS[0]} max={PPS[1]} label="Zoom" onChange={(pps) => set({ pps })} />}<IconButton tip="Fit the whole video" disabled={none} onClick={() => set({ pps: clamp((w - (s.compact ? 40 : 100)) / s.total, ...PPS) })}><IconZoomScan size={17} /></IconButton>
   </>;
 };
 const TimelineBody: React.FC<PaneProps> = ({ opt, set }) => {
@@ -121,6 +122,7 @@ export const EDITORS: Record<string, Editor> = {
   colour: { name: 'Adjust', group: 'Colour', icon: IconAdjustments, hue: HUE.blue, Head: ColourHead, Body: ColourBody },
   ...COLOUR_EDITORS,
   project: { name: 'Project', group: 'Project', icon: IconSettings, hue: HUE.yellow, Body: () => <ProjectSettings /> },
+  export: { name: 'Export', group: 'Project', icon: IconDownload, hue: HUE.green, Body: ExportBody },
   scopes: { name: 'Scopes', group: 'Measure', icon: IconChartHistogram, hue: HUE.red, Head: ScopesHead, Body: ScopesBody },
   // The audio studio, with the sound of the video on its tracks.
   ...Object.fromEntries(Object.entries(AUDIO_EDITORS).map(([id, e]) => [`au.${id}`, { ...e, group: 'Audio' }])),
@@ -129,16 +131,17 @@ export const EDITORS: Record<string, Editor> = {
 export const AUDIO = ['tracks', ...SHELF].map((id) => `au.${id}`);
 /** Compositing and colour share one panel. Finds the one that shows what is asked for, or says what to set. */
 export const asNodes = (kind: string, opt: Record<string, unknown> | undefined, all: Leaf[]): [string, Record<string, unknown> | undefined] => { if (kind !== 'comp' && kind !== 'nodes') return [kind, opt]; const mode = opt?.mode ?? (kind === 'comp' ? 'comp' : 'nodes'); return ['nodes', all.some((l) => l.kind === 'nodes' && (l.opt.mode ?? 'nodes') === mode) ? undefined : { ...opt, mode }]; };
-/** Layouts from before had a panel for each. */
-export const mended = (l: Leaf): Leaf => (l.kind === 'comp' ? { ...l, kind: 'nodes', opt: { ...l.opt, mode: 'comp' } } : l.kind === 'sound' ? { ...l, kind: 'au.mixer', opt: {} } : l);
+/** Layouts from before had a panel for each. The settings of a node are on the node now. */
+export const mended = (l: Leaf): Leaf => (l.kind === 'comp' || l.kind === 'node' ? { ...l, kind: 'nodes', opt: { ...l.opt, mode: 'comp' } } : l.kind === 'sound' ? { ...l, kind: 'au.mixer', opt: {} } : l);
 /** The simple sound workspace from before is the audio studio now. */
 export const renewed = (s: Space): Space => (s.id === 'sound' && leavesOf(s.root).some((l) => l.kind === 'sound') ? ship().find((x) => x.id === 'sound')! : s);
 /** The colour panels, in the order a phone lists them. */
-export const COLOUR = ['colour', 'looks', 'wheels', 'hdr', 'huecurves', 'warper', 'raw', 'nodes', 'node', 'track', 'effects', 'mask', 'window', 'mixer', 'detail'];
+export const COLOUR = ['colour', 'looks', 'wheels', 'hdr', 'huecurves', 'warper', 'raw', 'nodes', 'track', 'effects', 'mask', 'window', 'mixer', 'detail'];
 export const ship = (): Space[] => [
   { id: 'wide', name: 'Landscape', root: split('y', 0.58, split('x', 0.27, leaf('library'), split('x', 0.7, leaf('player'), leaf('props'))), leaf('timeline')) },
   { id: 'tall', name: 'Portrait', root: split('x', 0.67, split('y', 0.56, split('x', 0.52, leaf('library'), leaf('props')), leaf('timeline')), leaf('player')) },
   { id: 'move', name: 'Animate', root: split('y', 0.7, split('x', 0.42, leaf('player'), leaf('nodes', { mode: 'comp' })), split('x', 0.55, leaf('timeline', { folds: { main: true } }), leaf('curves'))) },
   { id: 'colour', name: 'Colour', root: split('y', 0.82, split('y', 0.5, split('x', 0.17, leaf('looks'), split('x', 0.5, leaf('player'), leaf('nodes'))), split('x', 0.4, leaf('wheels'), split('x', 0.38, leaf('huecurves'), split('x', 0.52, leaf('mask'), leaf('scopes'))))), leaf('timeline')) },
   { id: 'sound', name: 'Audio', root: split('x', 0.6, split('y', 0.58, leaf('au.tracks'), split('x', 0.58, leaf('au.wave'), leaf('au.rack', { aim: 'track' }))), split('y', 0.42, leaf('player'), leaf('au.mixer'))) },
+  { id: 'export', name: 'Export', root: split('x', 0.36, split('y', 0.62, leaf('export'), leaf('project')), split('y', 0.66, leaf('player'), leaf('timeline'))) },
 ];

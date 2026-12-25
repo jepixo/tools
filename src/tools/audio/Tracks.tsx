@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconArrowAutofitWidth, IconArrowsJoin, IconChevronRight, IconCopy, IconCut, IconMagnet, IconMusicPlus, IconPlugConnected, IconScissors, IconSlice, IconTrash, IconZoomScan } from '@tabler/icons-react';
 import { useI18n } from '../../i18n';
 import { cx } from '../../ui';
-import { Fader, IconButton, Playhead, Ruler, Wave, Zoom, clamp, peaksOf, useSize } from '../media/kit';
+import { Fader, IconButton, UndoKeys, Playhead, Ruler, Wave, Zoom, clamp, peaksOf, useSize } from '../media/kit';
 import { menu, openMenu } from '../media/Ctx';
 import { Pop, type PaneProps } from '../media/panes';
 import { clipActs, laneActs, trackActs } from './menus';
@@ -119,11 +119,11 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
 export const TracksHead: React.FC<PaneProps> = ({ opt, set, w }) => {
   const { t } = useI18n(), s = useStudio(), total = totalOf(s.project.tracks), pps = (opt.pps as number) ?? 80, [cross, setCross] = useState(1), many = s.project.tracks.filter((k) => k.clips.length).length;
   return <>
-    <IconButton tip={t('daw.split')} keys="S" disabled={!total} onClick={s.split}><IconSlice size={17} /></IconButton><IconButton tip={t('daw.duplicate')} keys="Ctrl D" disabled={!s.clip} onClick={s.copy}><IconCopy size={17} /></IconButton><IconButton tip={t('common.remove')} keys="Del" disabled={!s.clip && !s.track} onClick={s.remove}><IconTrash size={17} /></IconButton>
+    <UndoKeys /><IconButton tip={t('daw.split')} keys="S" disabled={!total} onClick={s.split}><IconSlice size={17} /></IconButton><IconButton tip={t('daw.duplicate')} keys="Ctrl D" disabled={!s.clip} onClick={s.copy}><IconCopy size={17} /></IconButton><IconButton tip={t('common.remove')} keys="Del" disabled={!s.clip && !s.track} onClick={s.remove}><IconTrash size={17} /></IconButton>
     {s.compact && <IconButton tip="Mark a range by dragging over a clip" on={!!opt.marking} onClick={() => { set({ marking: !opt.marking }); if (opt.marking) s.setRange(null); }}><IconArrowAutofitWidth size={17} /></IconButton>}
     {s.clip && s.range && <><IconButton tip={t('daw.trimSelection')} onClick={s.keep}><IconScissors size={17} /></IconButton><IconButton tip={t('daw.cut')} onClick={s.remove}><IconCut size={17} /></IconButton></>}
     <Pop tip={t('daw.multiMerge')} button={<IconArrowsJoin size={17} />}>{(shut) => <div className="au-merge"><Fader label={t('daw.crossfade')} value={cross} min={0} max={5} step={0.1} digits={1} unit="s" reset={1} onChange={setCross} /><button type="button" className="ms-btn" disabled={s.busy || many < 2} onClick={() => { shut(); void s.merge(cross); }}>{t('au.mergeN', { count: many })}</button></div>}</Pop>
     <span className="is-end"><IconButton tip={t('daw.snap')} keys="N" on={s.snap} onClick={() => s.setSnap(!s.snap)}><IconMagnet size={17} /></IconButton></span>
-    <Zoom pps={pps} min={4} max={600} label={t('daw.zoomIn')} onChange={(v) => set({ pps: v })} /><IconButton tip={t('daw.fit')} disabled={!total} onClick={() => set({ pps: clamp((w - (s.compact ? 92 : 190) - 40) / total, 4, 600) })}><IconZoomScan size={17} /></IconButton>
+    {!(s.compact && w < 560) && <Zoom pps={pps} min={4} max={600} label={t('daw.zoomIn')} onChange={(v) => set({ pps: v })} />}<IconButton tip={t('daw.fit')} disabled={!total} onClick={() => set({ pps: clamp((w - (s.compact ? 92 : 190) - 40) / total, 4, 600) })}><IconZoomScan size={17} /></IconButton>
   </>;
 };

@@ -2,6 +2,7 @@ import type { MultiPolygon, Polygon } from 'polygon-clipping';
 import { canPath, rebox, toPath } from './commands';
 import { above } from './ops';
 import { body, flatten, lineOf, reach, walkOn } from './line';
+import { drawInk } from './strokes';
 import { boxOf, find, make, mapNodes, moveBy, outline, pathFrom, rad, reId, rotateBy, scaleIn, scaleSubs, spin, toD, turned, unionBox, type Node, type PathNode, type Pt, type Sub } from './model';
 import { curPage, edit, get, patch, selected, set, setNodes } from './store';
 import { parseColor } from '../ui/ColorPicker';
@@ -78,9 +79,9 @@ export const offset = (d: number, keep = false) => safely(async () => {
 /** The outline becomes a shape of its own, and the filling stays beneath it. */
 export const expand = () => safely(async () => {
   const pc = await clipper(), to = new Map<string, Node[]>(); for (const n of shapes()) {
-    const l = lineOf(n); if (!l) continue; const s = await sure(async () => { let bits: Polygon[] = []; if (l.width) for (const s of outline(n)) { const p = flatten(s, wide(n)); if (!l.dash) bits.push(...body(p, p.map(() => l.width! / 2), s.closed, l.cap, l.join).map(loop)); else { const w = lineOf({ ...n, id: n.id, edge: { ...n.edge, wide: [1, 1] } } as Node); bits.push(...(w?.fill ?? []).map((q) => loop(q.pts.map((x) => [x.x, x.y])))); break; } }
+    const l = lineOf(n); if (!l && !(n.ink && n.stroke && n.strokeW)) continue; const s = !l ? drawn(n, reach(n) + 4, (g) => drawInk(g, n, 4)) : await sure(async () => { let bits: Polygon[] = []; if (l.width) for (const s of outline(n)) { const p = flatten(s, wide(n)); if (!l.dash) bits.push(...body(p, p.map(() => l.width! / 2), s.closed, l.cap, l.join).map(loop)); else { const w = lineOf({ ...n, id: n.id, edge: { ...n.edge, wide: [1, 1] } } as Node); bits.push(...(w?.fill ?? []).map((q) => loop(q.pts.map((x) => [x.x, x.y])))); break; } }
     bits.push(...(l.fill ?? []).filter((q) => q.pts.length > 2).map((q) => loop(q.pts.map((x) => [x.x, x.y])))); if (!bits.length) return []; if (bits.length > 4000) throw new Error('many'); let m = await join(bits); if (l.keep) m = l.keep === 'in' ? pc.intersection(m, await area(n)) : pc.difference(m, await area(n)); return back(m, wide(n)); }, () => drawn(n, reach(n) + 4, (g, path) => { if (l.keep) { const c = new Path2D(); if (l.keep === 'out') c.rect(-1e5, -1e5, 2e5, 2e5); c.addPath(path); g.clip(c, 'evenodd'); } if (l.width) { g.lineWidth = l.width; g.lineCap = l.cap; g.lineJoin = l.join; if (l.dash) { g.setLineDash(l.dash); g.lineDashOffset = l.shift; } g.stroke(path); } if (l.fill) g.fill(new Path2D(toD(l.fill))); }));
-    if (!s.length) continue; const line = become(n, s, { fill: n.stroke, grad: undefined, stroke: null, strokeW: 0, dash: undefined, edge: undefined, arrow: undefined, evenodd: true, shadow: undefined }); to.set(n.id, n.fill || n.grad ? [{ ...n, stroke: null, strokeW: 0, edge: undefined, dash: undefined } as Node, { ...line, id: reId(line).id, name: `${n.name} outline` }] : [line]);
+    if (!s.length) continue; const line = become(n, s, { fill: n.stroke, grad: undefined, stroke: null, strokeW: 0, dash: undefined, edge: undefined, ink: undefined, arrow: undefined, evenodd: true, shadow: undefined }); to.set(n.id, n.fill || n.grad ? [{ ...n, stroke: null, strokeW: 0, edge: undefined, ink: undefined, dash: undefined } as Node, { ...line, id: reId(line).id, name: `${n.name} outline` }] : [line]);
   }
   if (!to.size) { toast('Select a shape that has an outline.'); return; } edit((d) => setNodes(d, get().page, (ns) => { const go = (l: Node[]): Node[] => l.flatMap((n) => to.get(n.id) ?? [n.type === 'group' ? { ...n, kids: go(n.kids) } : n]); return go(ns); }), '', { sel: [...to.values()].map((l) => l[l.length - 1].id) });
 });

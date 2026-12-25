@@ -4,6 +4,7 @@ import type { ColourNode } from '../tools/video/nodes';
 import type { Drives } from '../tools/video/numbers';
 import type { Keys } from '../tools/media/keys';
 import type { Reel, Time } from './time';
+import type { Brush } from './store';
 /** One layered, multi-page document shared by PDF, image and vector work. Units are PDF points (or px for images). */
 export type Mode = 'pdf' | 'image' | 'vector';
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity' | 'dissolve' | 'linear-burn' | 'linear-dodge' | 'vivid-light' | 'linear-light' | 'pin-light' | 'hard-mix' | 'subtract' | 'divide' | 'darker-color' | 'lighter-color';
@@ -35,11 +36,15 @@ interface Base {
   mask?: Mask; cut?: Cut; fade?: Fade; /** Only shows where the layer beneath it has something. */ clip?: boolean; styles?: Styles;
   id: string; name: string; x: number; y: number; w: number; h: number; rot: number;
   opacity: number; hidden?: boolean; locked?: boolean; blend: Blend; shadow?: Shadow; adjust?: Partial<Adjust>;
-  fill: string | null; grad?: Gradient; stroke: string | null; strokeW: number; dash?: number[]; /** How the outline is drawn. */ edge?: LineLook;
+  fill: string | null; grad?: Gradient; stroke: string | null; strokeW: number; dash?: number[]; /** How the outline is drawn. */ edge?: LineLook; /** The outline is painted by a brush, and stays a line. */ ink?: Ink;
 }
 export type Head = 'none' | 'arrow' | 'sharp' | 'open' | 'dot' | 'ring' | 'square' | 'diamond' | 'bar';
 /** `wide` holds how wide the line is along its way, spread evenly, where 1 is its set width. */
 export interface LineLook { cap?: CanvasLineCap; join?: CanvasLineJoin; side?: 'in' | 'mid' | 'out'; start?: Head; end?: Head; size?: number; wide?: number[]; shift?: number }
+/** One thing that happens to a line before the brush follows it. */
+export interface Step { id: string; kind: string; off?: boolean; v: Record<string, number> }
+/** A brush on an outline. Its colour and size are those of the outline, its pressure is `edge.wide`. */
+export interface Ink { brush: Brush; color2?: string; seed: number; /** How the pen was held. */ lean?: number; tilt?: number; /** The part that is drawn, 0 to 1. */ from?: number; to?: number; steps?: Step[] }
 export interface Pt { x: number; y: number; ix?: number; iy?: number; ox?: number; oy?: number }
 export interface Sub { pts: Pt[]; closed: boolean }
 export interface RectNode extends Base { type: 'rect'; radius: number }
@@ -47,7 +52,7 @@ export interface EllipseNode extends Base { type: 'ellipse' }
 export interface PolyNode extends Base { type: 'polygon' | 'star'; sides: number; inner: number; round?: number }
 /** Path points sit in the node's own box: 0..w, 0..h. */
 export interface PathNode extends Base { type: 'path'; subs: Sub[]; arrow?: boolean; evenodd?: boolean; round?: number }
-export interface TextStyle { font: string; size: number; weight: 400 | 500 | 600 | 700 | 800; italic: boolean; underline: boolean; strike: boolean; align: 'left' | 'center' | 'right' | 'justify'; line: number; letter: number; word: number }
+export interface TextStyle { font: string; size: number; weight: 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900; italic: boolean; underline: boolean; strike: boolean; align: 'left' | 'center' | 'right' | 'justify'; line: number; letter: number; word: number }
 export interface TextNode extends Base, TextStyle { type: 'text'; text: string; auto: boolean; valign: 'top' | 'middle' | 'bottom'; list: 'none' | 'bullet' | 'number'; /** A line the letters stand on, in a box of its own size. */ along?: { subs: Sub[]; w: number; h: number; from?: number; lift?: number; flip?: boolean } }
 export interface ImageNode extends Base { type: 'image'; asset: string; crop?: { x: number; y: number; w: number; h: number }; flipX?: boolean; flipY?: boolean; radius: number }
 export interface Cell { t: string; align?: TextStyle['align']; bold?: boolean; italic?: boolean; fill?: string | null; color?: string }

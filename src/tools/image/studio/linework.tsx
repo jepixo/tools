@@ -21,7 +21,7 @@ const Widths: React.FC<{ value: number[]; onChange: (v: number[]) => void }> = (
 };
 /** Everything about how an outline is drawn. */
 export const LineSect: React.FC<{ n: Node }> = ({ n }) => {
-  const { sel } = useDoc(), e = n.edge ?? {}, isPath = n.type === 'path', up = (p: LineLook, key = '') => patch(sel, (x) => (canPath(x) || x.type === 'image' ? { ...x, edge: { ...x.edge, ...p } } : x), key); if (!n.stroke || !n.strokeW) return null;
+  const { sel } = useDoc(), e = n.edge ?? {}, isPath = n.type === 'path', up = (p: LineLook, key = '') => patch(sel, (x) => (canPath(x) || x.type === 'image' ? { ...x, edge: { ...x.edge, ...p } } : x), key); if (!n.stroke || !n.strokeW || n.ink) return null;
   const open = canPath(n) && isOpen(n), d = n.dash ?? [], kind = !d.length ? 'solid' : d[0] < n.strokeW * 0.2 ? 'dots' : 'dash', w = n.strokeW, heads = (which: 'start' | 'end') => <label className="ms-line"><span>{which === 'start' ? 'Start' : 'End'}</span><div><select className="ms-field" value={e[which] ?? (which === 'end' && isPath && n.arrow ? 'arrow' : 'none')} onChange={(q) => up({ [which]: q.target.value as Head })}>{HEADS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div></label>;
   return <Sect name="Line">
     {!open && <Three label="Lies" value={e.side ?? 'mid'} list={[['in', 'Inside'], ['mid', 'Middle'], ['out', 'Outside']]} onChange={(side) => up({ side })} />}

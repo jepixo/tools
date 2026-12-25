@@ -1,7 +1,7 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DialActs, dialMenu } from './dial';
 import { useNavigate } from 'react-router-dom';
-import { IconArrowBackUp, IconArrowForwardUp, IconMoon, IconSun, IconX } from '@tabler/icons-react';
+import { IconArrowBackUp, IconArrowForwardUp, IconMoon, IconSun } from '@tabler/icons-react';
 import { ToolIcon } from '../../app/ToolIcon';
 import type { Theme } from '../../app/theme';
 import { LanguageSwitcher, useI18n } from '../../i18n';
@@ -95,22 +95,26 @@ export function Pick<T extends string>({ label, value, items, onChange }: { labe
   );
 }
 
+/** Undo and redo for the row of tools over the timeline. On an upright phone they sit there and not in the bar on top. */
+export const UndoContext = React.createContext<{ undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean } | null>(null);
+export const UndoKeys: React.FC = () => { const u = useContext(UndoContext), { t } = useI18n(); return u && <><IconButton tip={t('daw.undo')} disabled={!u.canUndo} onClick={u.undo}><IconArrowBackUp size={19} /></IconButton><IconButton tip={t('daw.redo')} disabled={!u.canRedo} onClick={u.redo}><IconArrowForwardUp size={19} /></IconButton></>; };
+
 /** The bar on top of a studio: the way home, its name, the project's name, and what it makes. */
 export const TopBar: React.FC<{
   id: string; name: string; project: string; onProject: (v: string) => void; theme: Theme; onTheme: (t: Theme) => void;
   undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; /** The button that opens the projects. */ desk?: React.ReactNode; middle?: React.ReactNode; children?: React.ReactNode;
 }> = ({ id, name, project, onProject, theme, onTheme, undo, redo, canUndo, canRedo, desk, middle, children }) => {
-  const nav = useNavigate();
+  const nav = useNavigate(), below = useContext(UndoContext);
   const { t } = useI18n();
   return (
     <header className="ms-top">
       <button type="button" className="ms-home" aria-label={t('shell.navHome')} data-tip={t('shell.navHome')} onClick={() => nav('/')}><ToolIcon id="ui-toolkit" /></button>
       <h1><ToolIcon id={id} /><span>{name}</span></h1>
       {desk}<input className="ms-project" aria-label="Project name" placeholder="Untitled" value={project} spellCheck={false} onChange={(e) => onProject(e.target.value)} />
-      <div className="ms-undo">
+      {!below && <div className="ms-undo">
         <IconButton tip={t('daw.undo')} keys="Ctrl Z" disabled={!canUndo} onClick={undo}><IconArrowBackUp size={20} /></IconButton>
         <IconButton tip={t('daw.redo')} keys="Ctrl Y" disabled={!canRedo} onClick={redo}><IconArrowForwardUp size={20} /></IconButton>
-      </div>
+      </div>}
       {middle}
       <div className="ms-acts">
         <span className="ms-wide"><LanguageSwitcher compact /></span>
@@ -203,3 +207,7 @@ export const Zoom: React.FC<{ pps: number; min: number; max: number; label: stri
   const p = Math.log(pps / min) / Math.log(max / min);
   return <input className="ms-zoom" type="range" aria-label={label} data-tip={label} min={0} max={1} step={0.005} value={p} style={{ '--p': p } as React.CSSProperties} onChange={(e) => onChange(min * (max / min) ** Number(e.target.value))} />;
 };
+
+/** A number that is taken over when you are done typing. */
+export const Count: React.FC<{ label: string; value: number; min: number; max: number; onChange: (n: number) => void }> = ({ label, value, min, max, onChange }) => <input key={value} className="ms-field ms-count" inputMode="decimal" aria-label={label} defaultValue={value} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = String(value); e.currentTarget.blur(); } }} onBlur={(e) => { const n = Number(e.target.value.replace(',', '.')); if (Number.isFinite(n) && n > 0) { const v = clamp(n, min, max); e.target.value = String(v); if (v !== value) onChange(v); } else e.target.value = String(value); }} />;
+export const Choose: React.FC<{ label: string; value: string | number; items: [string | number, string][]; onChange: (v: string) => void }> = ({ label, value, items, onChange }) => <label className="ms-line"><span>{label}</span><select className="ms-field" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>{items.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label>;

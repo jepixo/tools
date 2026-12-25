@@ -3,13 +3,14 @@ import { SOUND, openSound, packSound, sizeOfSound } from '../media/keepSound';
 import { uid } from '../media/kit';
 import type { Pack } from '../media/vault';
 import { totalOf, type Project } from './mixer';
+import type { Out } from './Output';
 import type { Sound } from './studio';
 
 /** What a sound is called in storage, and the file it was read from if there is one. */
 const names = new WeakMap<AudioBuffer, string>(), from = new WeakMap<AudioBuffer, File>();
 export const cameFrom = (b: AudioBuffer, f: File) => { from.set(b, f); };
 const nameOf = (b: AudioBuffer) => { let n = names.get(b); if (!n) names.set(b, (n = uid())); return n; };
-export interface Body { v: 1; project: unknown; sounds: { id: string; name: string; buffer: string }[]; at: number }
+export interface Body { v: 1; project: unknown; sounds: { id: string; name: string; buffer: string }[]; at: number; out?: Partial<Out> }
 
 /** Copies a project with something else in place of each sound. */
 const swapped = (p: Project, how: (b: AudioBuffer) => unknown): Project => ({ ...p, tracks: p.tracks.map((k) => ({ ...k, clips: k.clips.map((c) => ({ ...c, buffer: how(c.buffer) as AudioBuffer, ...(c.voice && { voice: { ...c.voice, buffer: how(c.voice.buffer) as AudioBuffer } }) })) })) });
@@ -22,8 +23,8 @@ function shot(p: Project): string | undefined {
     for (let q = 0; q < n; q++) { let top = 0; const a = Math.floor(x.from * x.buffer.sampleRate + q * step), hop = Math.max(1, Math.floor(step / 60)); for (let s = a; s < a + step; s += hop) top = Math.max(top, Math.abs(d[s] ?? 0)); const t = Math.max(1.5, Math.min(1, top) * (h - 12)); g.fillRect(x0 + q * 3 + 1, y + h / 2 - t / 2, 2, t); }
   })); return c.toDataURL('image/webp', 0.8);
 }
-export function packAudio(project: Project, sounds: Sound[], at: number): Pack {
-  const all = new Map<string, AudioBuffer>(), name = (b: AudioBuffer) => { const n = nameOf(b); all.set(n, b); return n; }, body: Body = { v: 1, project: swapped(project, name), sounds: sounds.map((s) => ({ ...s, buffer: name(s.buffer) })), at };
+export function packAudio(project: Project, sounds: Sound[], at: number, out?: Out): Pack {
+  const all = new Map<string, AudioBuffer>(), name = (b: AudioBuffer) => { const n = nameOf(b); all.set(n, b); return n; }, body: Body = { v: 1, project: swapped(project, name), sounds: sounds.map((s) => ({ ...s, buffer: name(s.buffer) })), at, out };
   // The file as it came is smaller than the sound in it, unless it is a film.
   return { body, files: [...all].map(([n, b]) => [n, () => { const f = from.get(b); return f && f.size < sizeOfSound(b) ? f : packSound(b); }]), length: totalOf(project.tracks), thumb: shot(project), note: `${project.tracks.length} ${project.tracks.length === 1 ? 'track' : 'tracks'}` };
 }

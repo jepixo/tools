@@ -21,7 +21,7 @@ const ARC = 2 * Math.PI * 17, SWEEP = 0.75;
 
 /** Turn it by dragging up and down. Shift is finer, a double click puts it back, and the number can be typed. */
 export const Knob: React.FC<{ param: Param; value: number; onChange: (v: number) => void; small?: boolean; extra?: React.ReactNode }> = ({ param: q, value, onChange, small, extra }) => {
-  const drag = useRef<{ y: number; p: number } | null>(null), ref = useRef<HTMLDivElement>(null), [typed, setTyped] = useState<string>(), p = toP(q, value), now = useRef({ p, onChange }); now.current = { p, onChange };
+  const drag = useRef<{ x: number; y: number; p: number } | null>(null), ref = useRef<HTMLDivElement>(null), [typed, setTyped] = useState<string>(), p = toP(q, value), now = useRef({ p, onChange }); now.current = { p, onChange };
   const more = useContext(DialActs), two = q.min < 0 && !q.log, zero = two ? toP(q, 0) : 0, a = Math.min(p, zero), len = Math.abs(p - zero);
   useEffect(() => { const el = ref.current!, f = (e: WheelEvent) => { if (e.ctrlKey) return; e.preventDefault(); e.stopPropagation(); now.current.onChange(fromP(q, clamp(now.current.p - Math.sign(e.deltaY) * (q.digits === 0 && !q.log ? 1 / (q.max - q.min) : e.shiftKey ? 0.005 : 0.025), 0, 1))); }; el.addEventListener('wheel', f, { passive: false }); return () => el.removeEventListener('wheel', f); }, [q]);
   const done = () => { if (typed !== undefined) { const k = /k/i.test(typed) ? 1000 : 1, v = parseFloat(typed.replace(',', '.')); if (Number.isFinite(v)) onChange(clamp((v * k) / (q.scale ?? 1), q.min, q.max)); setTyped(undefined); } };
@@ -29,8 +29,8 @@ export const Knob: React.FC<{ param: Param; value: number; onChange: (v: number)
     <div className={cx('au-knob', small && 'is-small')} {...dialMenu({ name: q.name, value, min: q.min, max: q.max, say: (v) => say(q, v), def: q.def, set: onChange, type: (el) => el.querySelector('input')?.focus() }, more)}>
       <span>{q.name}</span>{extra}
       <div ref={ref} role="slider" tabIndex={0} aria-label={q.name} aria-valuemin={q.min} aria-valuemax={q.max} aria-valuenow={value} aria-valuetext={say(q, value)}
-        onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, p }; }}
-        onPointerMove={(e) => { const d = drag.current; if (!d) return; const next = clamp(d.p + (d.y - e.clientY) / (e.shiftKey ? 1200 : 170), 0, 1); drag.current = { y: e.clientY, p: next }; onChange(fromP(q, next)); }}
+        onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.currentTarget.focus(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, p }; }}
+        onPointerMove={(e) => { const d = drag.current; if (!d) return; const next = clamp(d.p + (d.y - e.clientY + (e.pointerType === 'touch' ? e.clientX - d.x : 0)) / (e.shiftKey ? 1200 : 170), 0, 1); drag.current = { x: e.clientX, y: e.clientY, p: next }; onChange(fromP(q, next)); }}
         onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onDoubleClick={() => onChange(q.def)}
         onKeyDown={(e) => { const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); onChange(fromP(q, clamp(p + by * (q.digits === 0 && !q.log ? 1 / (q.max - q.min) : 0.02), 0, 1))); } }}>
         <svg viewBox="0 0 40 40" aria-hidden><g transform="rotate(135 20 20)"><circle cx="20" cy="20" r="17" strokeDasharray={`${ARC * SWEEP} ${ARC}`} /><circle className="is-on" cx="20" cy="20" r="17" strokeDasharray={`${Math.max(0.01, ARC * SWEEP * len)} ${ARC}`} strokeDashoffset={-ARC * SWEEP * a} /></g><g style={{ transform: `rotate(${-135 + p * 270}deg)`, transformOrigin: '20px 20px' }}><circle className="is-cap" cx="20" cy="20" r="12.5" /><rect x="18.6" y="9" width="2.8" height="8" rx="1.4" /></g></svg>

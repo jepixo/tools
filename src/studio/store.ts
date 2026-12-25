@@ -25,11 +25,11 @@ export interface Area { page: string; canvas: HTMLCanvasElement; edge: Path2D; /
 export interface State {
   doc: Doc; page: string; sel: string[]; tool: Tool; mode: Mode; view: { x: number; y: number; z: number }; color: string; color2: string; brush: Brush;
   cell: { r: number; c: number } | null; editing: string | null; left: 'pages' | 'layers' | 'fields'; card: string; past: number; future: number; saved: boolean; rev: number;
-  /** Layer whose mask is painted on instead of its pixels. */ mask: string | null; area: Area | null; how: 'new' | 'add' | 'cut' | 'cross'; /** The brush paints the selected area instead of a layer. */ quick?: boolean; /** How a mask is shown while it is painted. */ seen?: 'off' | 'red' | 'grey';
+  /** Layer whose mask is painted on instead of its pixels. */ mask: string | null; area: Area | null; how: 'new' | 'add' | 'cut' | 'cross'; /** The brush paints the selected area instead of a layer. */ quick?: boolean; /** How a mask is shown while it is painted. */ seen?: 'off' | 'red' | 'grey'; /** The brush leaves lines that can be bent later, instead of pixels. */ asLines?: boolean;
 }
 export const newDoc = (name: string = T.untitled, pages: Page[] = [make.page()]): Doc => ({ id: uid('d'), name, pages, fields: [] });
 const first = newDoc();
-let s: State = { doc: first, page: first.pages[0].id, sel: [], tool: 'select', mode: 'pdf', view: { x: 0, y: 0, z: 1 }, color: '#293132', color2: '#f9dc5c', brush: { size: 24, hard: 0.8, flow: 1, tolerance: 32 }, cell: null, editing: null, left: 'layers', card: '', past: 0, future: 0, saved: true, rev: 0, mask: null, area: null, how: 'new' };
+let s: State = { doc: first, page: first.pages[0].id, sel: [], tool: 'select', mode: 'pdf', view: { x: 0, y: 0, z: 1 }, color: '#293132', color2: '#f9dc5c', brush: { size: 24, hard: 0.8, flow: 1, tolerance: 32 }, cell: null, editing: null, left: 'layers', card: '', past: 0, future: 0, saved: true, rev: 0, mask: null, area: null, how: 'new', asLines: (() => { try { return localStorage.getItem('jpxo_image_lines') === '1'; } catch { return false; } })() };
 type Snap = { doc: Doc; sel: string[]; page: string };
 let past: Snap[] = [], future: Snap[] = [], lastKey = '', lastAt = 0;
 const subs = new Set<() => void>();
@@ -61,10 +61,16 @@ export function edit(fn: (d: Doc) => Doc, key = '', extra: Partial<State> = {}) 
   if (!fold) { past.push({ doc: s.doc, sel: s.sel, page: s.page }); future = []; if (past.length % 10 === 0 || !key) queueMicrotask(trim); }
   lastKey = key; lastAt = now; set({ doc, saved: false, past: past.length, future: 0, ...extra });
 }
+/** Remembers this moment. What it gives back makes one undo of everything changed since. */
+export const mark = () => { const was = past[past.length - 1]; return () => { const i = was ? past.indexOf(was) : -1; if ((!was || i >= 0) && past.length > i + 2) { past.splice(i + 2); set({ past: past.length }); } lastKey = ''; }; };
+/** Several changes that one undo takes back. */
+export function asOne<R>(run: () => R): R { const join = mark(), out = run(); join(); return out; }
 export const endGesture = () => { lastKey = ''; };
 function step(from: Snap[], to: Snap[]) { const n = from.pop(); if (!n) return; to.push({ doc: s.doc, sel: s.sel, page: s.page }); lastKey = ''; set({ ...n, doc: poseDoc(n.doc), editing: null, cell: null, saved: false, past: past.length, future: future.length }); }
 export const undo = () => step(past, future);
 export const redo = () => step(future, past);
+/** Takes the last step back for good, as when a drag is called off. */
+export const forget = () => { undo(); future.pop(); set({ future: future.length }); };
 /** Every state that can be gone back to, the present one included, oldest first. */
 export const timeline = () => ({ docs: [...past.map((p) => p.doc), s.doc, ...future.map((p) => p.doc).reverse()], now: past.length });
 export function goTo(i: number) { while (past.length > i) undo(); while (past.length < i && future.length) redo(); }

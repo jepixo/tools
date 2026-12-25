@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import type { ToolDefinition } from '../types/tool';
-import { CATEGORY_HUE, iconMask } from './ToolIcon';
+import { CATEGORY_HUE, hueOf, iconMask } from './ToolIcon';
 import { aim, createHead, hang, type MovingHead } from './movingHead';
 import { createPace } from './pace';
 import { similarity } from './similar';
@@ -243,7 +243,7 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
       }
 
       if (aimed?.tool && aimed.tool.id !== shown) {
-        shown = aimed.tool.id; const hue = CATEGORY_HUE[aimed.tool.category];
+        shown = aimed.tool.id; const hue = hueOf(aimed.tool);
         if (hue !== beam) { beam = hue; for (const m of heads) { m.ray.style.setProperty('--beam', hue); m.body.style.setProperty('--beam', hue); } }
         live.current.onAim(aimed.tool);
       }

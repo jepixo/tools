@@ -2,8 +2,8 @@ import { NUMBERS } from './numbers';
 import { DRAG_TYPE } from './studio';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
-  IconAdjustmentsHorizontal, IconArrowBackUp, IconArrowLeft, IconArrowRight, IconBlur, IconBucketDroplet, IconCheck, IconCircle, IconColorPicker, IconColorSwatch, IconCopy, IconDots, IconDownload, IconEye, IconEyeOff, IconEaseInOutControlPoints, IconLasso,
-  IconChevronRight, IconCube, IconSunHigh, IconTopologyStar3, IconAperture, IconPower, IconMask, IconPlus, IconRectangle, IconShadow, IconSitemap, IconSquareToggle, IconTrash, IconVectorBezier2, IconVignette, IconArrowMerge, IconTransform, IconPerspective, IconShape, IconBinaryTree2, IconListDetails, IconWand, IconX, IconColorFilter, IconPlayerStop, IconLayoutRows, IconStack2, IconArrowsJoin, IconLayoutGrid, IconSparkles, IconPin, IconPinFilled,
+  IconAdjustmentsHorizontal, IconArrowBackUp, IconArrowLeft, IconArrowRight, IconBlur, IconBucketDroplet, IconCheck, IconCircle, IconColorPicker, IconColorSwatch, IconCopy, IconDots, IconDownload, IconEaseInOutControlPoints, IconLasso,
+  IconChevronRight, IconCube, IconSunHigh, IconTopologyStar3, IconAperture, IconPower, IconMask, IconPlus, IconRectangle, IconShadow, IconSitemap, IconSquareToggle, IconTrash, IconVectorBezier2, IconVignette, IconArrowMerge, IconTransform, IconPerspective, IconShape, IconWand, IconX, IconColorFilter, IconPlayerStop, IconStack2, IconLayoutGrid, IconSparkles, IconPin, IconPinFilled,
 } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
 import { cx, toast } from '../../ui';
@@ -16,11 +16,11 @@ import { Pop, type Editor, type PaneProps } from '../media/panes';
 import { Grader, works } from './grader';
 import { Turn } from './Inspector';
 import { assetOf, boardOf, fullOf, inside, layerOf, listOf, selOf, still, valueOf, type Clip, type Layer } from './model';
-import { FX_CARD, MASKS, maskFor, NodeProps, NodesBody, plant, topped, layEffect, nodeTypes, plantEffect } from './NodeGraph';
+import { FX_CARD, MASKS, maskFor, NodesBody, plant, topped, layEffect, nodeTypes, plantEffect } from './NodeGraph';
 import { EFFECTS, GROUPS, effectOf, type Effect } from './effects';
 import { menu, openMenu, type Acts } from '../media/Ctx';
-import { MOST, after, ahead, before, beside, firm, outOf, outside, remove, renew, replace, room, shift } from './graph';
-import { OPLIST, HDR, DETAIL, KEYER, LOGS, LOOKS, LUTMIX, MIX, MIXER, PRIMARY, RANGES, ROUND, WHEELS, WINDOW, fromWheel, named, newNode, nodeDial, nodeValue, readCube, putShape, restOf, shapeAt, smooth, toWheel, writeCube, joins, labelOf, type Blend, type Board, type FormId, type ColourNode, type CurveId, type Pt, type Shape, type WindowKind } from './nodes';
+import { MOST, after, before, firm, outOf, remove, renew, replace, room, shift } from './graph';
+import { OPLIST, HDR, DETAIL, KEYER, LOGS, LOOKS, MIX, MIXER, PRIMARY, RANGES, ROUND, WHEELS, WINDOW, fromWheel, named, newNode, nodeDial, nodeValue, readCube, putShape, restOf, shapeAt, smooth, toWheel, writeCube, joins, labelOf, type Blend, type Board, type FormId, type ColourNode, type CurveId, type Pt, type Shape, type WindowKind } from './nodes';
 import { BoardContext, LayerContext, NodeContext, useLayer, useNear, useStudio, type Still, type Studio } from './studio';
 import { follow, thin } from './track';
 import { MagicPanel, RotoCatch, RotoLines, RotoPanel, mark } from './draw';
@@ -32,10 +32,11 @@ import './colour.css';
 export function useGrade() {
   const s = useStudio(), clip = useLayer(s), own = useContext(BoardContext), only = useContext(NodeContext), board: Board = own ?? (clip?.nodes?.some((n) => n.id === s.colour.node) ? 'nodes' : clip && boardOf(clip, s.colour.node) === 'comp' ? 'comp' : s.colour.board), nodes = clip ? listOf(clip, board) : [], node = nodes.find((n) => n.id === (only ?? s.colour.node)) ?? nodes.at(-1), at = node ? nodes.indexOf(node) : -1, sel = clip ? selOf(clip) : { kind: 'clip' as const, id: '' };
   /** Changes the graph the panel works on. */
-  const edit = (fn: (l: ColourNode[]) => ColourNode[], tag?: string) => { if (clip) s.onNodes(clip.id, fn, tag, board); };
+  const edit = (fn: (l: ColourNode[]) => ColourNode[], tag?: string, then?: Then) => { if (clip) s.onNodes(clip.id, fn, tag, board, then); };
   const patch = (fn: (n: ColourNode) => ColourNode, tag?: string) => { if (node) edit((l) => l.map((n) => (n.id === node.id ? fn(n) : n)), tag); };
   return { s, clip, nodes, node, at, sel, board, edit, patch };
 }
+export type Then = Parameters<Studio['onNodes']>[4];
 export type Grade = ReturnType<typeof useGrade>; type Form = FormId;
 const given = (n: ColourNode, id: Form, p: Pt[]): ColourNode => (id === 'pen' ? { ...n, pen: p } : id.startsWith('r:') ? { ...n, roto: n.roto?.map((x) => (x.id === id.slice(2) ? { ...x, p } : x)) } : { ...n, curves: { ...n.curves, [id]: p } });
 /** Changes a curve or an outline. One with keyframes gets a keyframe at the playhead. */
@@ -74,7 +75,7 @@ export function usePicture(on: () => void, keys: unknown[]) {
 const drawer = (p: PaneProps) => (p.opt.fx as boolean | undefined) ?? p.w >= 560;
 const NodesHead: React.FC<PaneProps> = (p) => {
   const g = useGrade(), { s, clip, nodes } = g, mates: Layer[] = g.sel.kind === 'text' ? s.project.texts : g.sel.kind === 'whole' ? [] : s.project.clips; const { setColour } = s; useEffect(() => () => setColour({ before: false, tool: '' }), [setColour]);
-  const put = (fn: (l: ColourNode[], id: string, n: ColourNode) => ColourNode[], kind: Partial<ColourNode> = {}) => { const n = { ...newNode(), ...kind }; g.edit((l) => room(fn(l, g.node?.id ?? '', n))); setColour({ board: g.board, node: n.id }); }, full = !clip || nodes.length >= MOST, plain = !g.node?.kind;
+  const put = (fn: (l: ColourNode[], id: string, n: ColourNode) => ColourNode[], kind: Partial<ColourNode> = {}) => { const n = { ...newNode(), ...kind }; g.edit((l) => room(fn(l, g.node?.id ?? '', n))); setColour({ board: g.board, node: n.id }); }, full = !clip || nodes.length >= MOST;
   return <>
     <IconButton tip="Add a node" disabled={full} onClick={() => put(after)}><IconPlus size={18} /></IconButton>
     <IconButton tip="Add another kind of node" disabled={full} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 6, preventDefault: () => undefined, stopPropagation: () => e.stopPropagation() }, nodeTypes(g), 'Add a node'); }}><IconSitemap size={17} /></IconButton>
@@ -363,7 +364,7 @@ const EffectsBody: React.FC<PaneProps> = ({ opt, set }) => {
   if (!clip) return <Empty />;
   if (show) return <div className="ms-insp-body is-many"><Resting g={g} n={node!} /><KeyColour g={g} n={node!} /><Dials g={g} ids={[...now.dials.map((d) => d.id), MIX.id]} /><label className="ms-line"><span>Mix as</span><select className="ms-field" aria-label="Mix as" value={node!.blend ?? 'normal'} onChange={(e) => g.patch((n) => ({ ...n, blend: e.target.value as Blend }))}>{BLENDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label><button type="button" className="ms-btn" onClick={() => { g.edit((l) => remove(l, node!.id)); set({ tab: 'list' }); }}><IconTrash size={17} />Remove</button></div>;
   const groups = GROUPS.map((name) => [name, EFFECTS.filter((e) => e.group === name && hit(e))] as const).filter(([, l]) => l.length);
-  return <div className="ms-lib"><div className="ms-grid fx-list" ref={box}>{groups.map(([name, l]) => <React.Fragment key={name}><h4>{name}</h4>{l.map((e) => <div key={e.id} className="cg-look"><button type="button" className="ms-card" aria-pressed={now === e} draggable onDragStart={(x) => { x.dataTransfer.setData(FX_CARD, e.id); x.dataTransfer.effectAllowed = 'copy'; }} onClick={() => { plantEffect(g, e.id); set({ tab: 'set' }); }} onContextMenu={(x) => openMenu(x, [{ name: 'Add after this node', run: () => plantEffect(g, e.id) }, { name: 'Add at the end', run: () => plantEffect(g, e.id, outOf(g.nodes)) }], e.name)}><canvas data-fx={e.id} width={96} height={72} /><span>{e.name}</span></button></div>)}</React.Fragment>)}{!groups.length && <p className="ms-note">No effect with that name.</p>}</div></div>;
+  return <div className="ms-lib"><div className="ms-grid fx-list" ref={box}>{groups.map(([name, l]) => <React.Fragment key={name}><h4>{name}</h4>{l.map((e) => <div key={e.id} className="cg-look"><button type="button" className="ms-card" aria-pressed={now === e} draggable onDragStart={(x) => { x.dataTransfer.setData(FX_CARD, e.id); x.dataTransfer.effectAllowed = 'copy'; }} onClick={() => { plantEffect(g, e.id); /* A graph in sight shows the settings on the node itself. */ if (!document.querySelector('.ms .ng')) set({ tab: 'set' }); }} onContextMenu={(x) => openMenu(x, [{ name: 'Add after this node', run: () => plantEffect(g, e.id) }, { name: 'Add at the end', run: () => plantEffect(g, e.id, outOf(g.nodes)) }], e.name)}><canvas data-fx={e.id} width={96} height={72} /><span>{e.name}</span></button></div>)}</React.Fragment>)}{!groups.length && <p className="ms-note">No effect with that name.</p>}</div></div>;
 };
 const own = (Body: React.FC<PaneProps>): React.FC<PaneProps> => (p) => { const { node } = useGrade(); return node?.kind ? <p className="ms-note kf-empty">This node has no colours of its own. Choose another one to change its colours.</p> : <Body {...p} />; };
 /** What a compositor reaches for most, above the graph. */
@@ -375,13 +376,6 @@ const CompBody: React.FC<PaneProps> = (p) => {
     { name: 'Merge', icon: <IconArrowMerge size={17} />, more: () => [{ name: 'A file underneath', off: !files.length, more: () => files.map((a) => ({ name: a.name, run: () => topped(g, id, a.id, true) })) }, { name: 'A file on top', off: !files.length, more: () => files.map((a) => ({ name: a.name, run: () => topped(g, id, a.id) })) }, null, ...OPLIST.map(([group, l]) => ({ name: group, more: () => l.map(([how, name]) => ({ name, run: () => plant(g, id, after, { kind: 'merge', how }) })) }))] },
     { name: 'Mask', icon: <IconVignette size={17} />, more: () => MASKS.map(([k, name]) => ({ name, run: () => maskFor(g, id, k) })) }, fx('Transform', <IconTransform size={17} />, 'xform'), fx('Corner pin', <IconPerspective size={17} />, 'pin'), { name: 'Matte', icon: <IconMask size={17} />, more: () => EFFECTS.filter((e) => e.group === 'Matte').map((e) => ({ name: e.name, run: () => plantEffect(g, e.id) })) }, { name: 'Create', icon: <IconShape size={17} />, more: () => EFFECTS.filter((e) => e.group === 'Create').map((e) => ({ name: e.name, run: () => plantEffect(g, e.id) })) }, { name: 'Channels', icon: <IconStack2 size={17} />, more: () => EFFECTS.filter((e) => e.group === 'Channels').map((e) => ({ name: e.name, run: () => plantEffect(g, e.id) })) }];
   return <div className="cm-comp"><div className="cm-tools" role="toolbar" aria-label="Add a node">{tools.map((t) => <button key={t.name} type="button" className="ms-chip" onClick={(e) => (t.run ? t.run() : openMenu(e, t.more!(), t.name))}>{t.icon}{t.name}</button>)}</div><div className="cm-graph"><GraphBody {...p} h={Math.max(80, p.h - 42)} /></div></div>;
-};
-const Fold: React.FC<React.PropsWithChildren<{ name: string; used: boolean; show?: boolean }>> = ({ name, used, show, children }) => { const [open, setOpen] = useState(!!show); return <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}><summary>{name}{used && <i />}</summary>{open && children}</details>; };
-const NodeHead: React.FC<PaneProps> = () => { const g = useGrade(), { node: n } = g; if (!n) return null; return <div className="cm-title"><input className="ms-field" aria-label="Name of the node" placeholder={labelOf(n, firm(g.nodes), g.s.byId)} value={n.name ?? ''} onChange={(e) => g.patch((x) => ({ ...x, name: e.target.value || undefined }), 'name')} /><IconButton tip={n.off ? 'Turn on' : 'Turn off'} on={!n.off} onClick={() => g.patch((x) => ({ ...x, off: !x.off }))}><IconPower size={17} /></IconButton></div>; };
-/** Everything about the chosen node of either graph. */
-const NodeBody: React.FC<PaneProps> = (p) => {
-  const g = useGrade(), { node: n } = g; if (!g.clip || !n) return <Empty />; const has = (l: { id: string }[]) => l.some((d) => d.id in n.v || g.clip!.keys?.[named(n.id, d.id)]);
-  return <div className="ms-insp-body cm-node" key={n.id}><div className="ng-props">{<NodeProps />}</div>{!n.kind && <><Fold name="Window, roto and magic mask" used={!!n.window} show={!!n.window}><WindowBody {...p} /></Fold><Fold name="Colour mask" used={!!n.key}><MaskBody {...p} /></Fold><Fold name="Colours" used={has(PRIMARY)}><div className="ms-insp-body is-many"><Dials g={g} ids={idsOf(PRIMARY)} /></div></Fold><Fold name="Sharpness, blur and grain" used={has(DETAIL)}><div className="ms-insp-body is-many"><Dials g={g} ids={idsOf(DETAIL)} /></div></Fold></>}</div>;
 };
 type Mode = 'comp' | 'nodes' | 'whole';
 const MODES: [Mode, string][] = [['comp', 'Compositing'], ['nodes', 'Colour'], ['whole', 'Whole video']];
@@ -402,7 +396,6 @@ const ModeHead: React.FC<PaneProps> = (p) => {
 };
 const ModeBody: React.FC<PaneProps> = (p) => { const { mode, id } = useShown(p); return <Moded p={p} body>{mode === 'comp' ? <CompBody key={id} {...p} /> : <GraphBody key={`${mode}${id}`} {...p} />}</Moded>; };
 export const COLOUR_EDITORS: Record<string, Editor> = {
-  node: { name: 'Node settings', group: 'Compositing', icon: IconListDetails, hue: HUE.green, Head: NodeHead, Body: NodeBody },
   nodes: { name: 'Nodes', group: 'Compositing', icon: IconSitemap, hue: HUE.blue, Head: ModeHead, Body: ModeBody },
   effects: { name: 'Effects', group: 'Colour', icon: IconSparkles, hue: HUE.yellow, Head: EffectsHead, Body: EffectsBody },
   wheels: { name: 'Wheels', group: 'Colour', icon: IconColorFilter, hue: HUE.blue, Head: WheelsHead, Body: own(WheelsBody) },

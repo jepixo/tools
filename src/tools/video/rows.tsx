@@ -41,15 +41,17 @@ const drawn = (n: ColourNode, id: FormId, keys: Key[] | undefined, now: number):
   const old = n.shapes?.[id], at = (t: number) => (old?.length ? shapeAt(old, t, id) : id === 'pen' ? n.pen ?? [] : id.startsWith('r:') ? n.roto?.find((x) => x.id === id.slice(2))?.p ?? [] : n.curves?.[id as CurveId] ?? restOf(id as CurveId)), shapes = { ...n.shapes }; if (keys?.length) shapes[id] = keys.map((k): Shape => ({ t: k.t, p: k.p ?? at(k.t) })); else delete shapes[id];
   const p = at(now), out = { ...n, shapes: Object.keys(shapes).length ? shapes : undefined }; return keys?.length ? out : id.startsWith('r:') ? { ...out, roto: n.roto?.map((x) => (x.id === id.slice(2) ? { ...x, p } : x)) } : id === 'pen' ? { ...out, pen: p } : { ...out, curves: { ...n.curves, [id]: p } };
 };
+/** Sets the points of several rows in one step. */
+export const putLanes = (s: Studio, sel: NonNullable<Selection>, list: Change[], tag?: string) => {
+  const forms = list.filter(([l]) => l.form), nums = list.filter(([l]) => !l.form), as = tag ?? (forms.length && nums.length ? `both${Date.now()}` : undefined); if (nums.length) s.setMany(sel, Object.fromEntries(nums.map(([lane, keys]) => [lane.id, { keys }])), as); if (!forms.length) return; const now = inside(s.project, sel)?.of(s.engine.clock.t) ?? 0;
+  const layer = layerOf(s.project, sel.id)!; for (const b of ['comp', 'nodes'] as const) if (forms.some(([lane]) => boardOf(layer, partsOf(lane.id)[0]) === b)) s.onNodes(sel.id, (l) => l.map((n) => forms.reduce((x, [lane, keys]) => { const [node, form] = partsOf(lane.id); return node === n.id ? drawn(x, form.slice(1) as FormId, keys, now) : x; }, n)), as ?? `forms${Math.round(now * 1000)}`, b);
+};
 /** The sliders of one thing on a row: the picked one, or else the one at the playhead. */
 export const ItemRows: React.FC<{ id: string; kind: 'clip' | 'text' | 'audio' | 'whole'; items: { id: string; start: number; end: number }[]; pps: number; pad: number; head: boolean; folds: Folds; setFolds: (f: Folds) => void }> = ({ id, kind, items, ...rest }) => {
   const s = useStudio(), t = useClock(s.engine.clock), it = items.find((x) => s.sel?.kind === kind && s.sel.id === x.id) ?? items.find((x) => t >= x.start && t < x.end) ?? items[0], one = it?.id;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const lanes = useMemo(() => (one ? lanesOf(s, { kind, id: one }, '', true) : []), [s.project, s.byId, kind, one]); if (!it) return null; const sel = { kind, id: it.id };
-  const put = (list: Change[], tag?: string) => {
-    const forms = list.filter(([l]) => l.form), nums = list.filter(([l]) => !l.form), as = tag ?? (forms.length && nums.length ? `both${Date.now()}` : undefined); if (nums.length) s.setMany(sel, Object.fromEntries(nums.map(([lane, keys]) => [lane.id, { keys }])), as); if (!forms.length) return; const now = inside(s.project, sel)?.of(s.engine.clock.t) ?? 0;
-    const layer = layerOf(s.project, it.id)!; for (const b of ['comp', 'nodes'] as const) if (forms.some(([lane]) => boardOf(layer, partsOf(lane.id)[0]) === b)) s.onNodes(it.id, (l) => l.map((n) => forms.reduce((x, [lane, keys]) => { const [node, form] = partsOf(lane.id); return node === n.id ? drawn(x, form.slice(1) as FormId, keys, now) : x; }, n)), as ?? `forms${Math.round(now * 1000)}`, b);
-  };
+  const put = (list: Change[], tag?: string) => putLanes(s, sel, list, tag);
   return <Channels key={it.id} id={id} lanes={lanes} how="smooth" clock={s.engine.clock} snap={s.snap} put={put} turn={(l, v, tag) => s.turn(sel, { [l.id]: v }, tag)} clearFns={(l) => s.setFns(sel, l.id, undefined)} graph={(l) => { s.select(sel); s.graph(l.id); }}
     seek={(x) => { s.engine.pause(); s.engine.seek(x); }} {...rest} />;
 };

@@ -21,7 +21,7 @@ export const Tray: React.FC<{ label: string; icon: React.ReactNode; onClick: () 
 export const Library: React.FC<{
   tab: LibraryTab; assets: Asset[]; used: Set<string>; busy: boolean; recording: boolean; theme: string; /** The clip that a filter goes on. */ clip?: Clip; still?: string; /** The clip whose way in a transition changes. */ cut?: Clip; canCut: boolean;
   onImport: (kind: 'media' | 'audio') => void; onAdd: (a: Asset) => void; onHide: (a: Asset) => void; onRecord: () => void; onText: (style: Omit<TextItem, 'id' | 'start' | 'duration'>) => void;
-  onGrade: (g: Grade) => void; onTransition: (kind: TransitionKind | null) => void; onLength: (s: number) => void; onAllCuts: () => void; /** What a right click on a file offers. */ actsOf: (a: Asset) => Acts;
+  onGrade: (g: Grade) => void; onTransition: (kind: TransitionKind | null) => void; onLength: (s: number) => void; onAllCuts: () => void; /** What a right click on a file offers. */ actsOf: (a: Asset) => Acts; /** Other words, where there is no timeline. */ words?: { media: string; look: string; add: string };
 }> = (p) => {
   if (p.tab === 'media' || p.tab === 'audio') {
     const sound = p.tab === 'audio', list = p.assets.filter((a) => !a.hidden && (a.kind === 'audio') === sound);
@@ -31,12 +31,12 @@ export const Library: React.FC<{
           <Tray slim label={p.busy ? 'Reading…' : 'Import'} icon={<IconMusic size={20} />} onClick={() => p.onImport('audio')} />
           <button type="button" className={cx('ms-btn', p.recording && 'is-hot')} onClick={p.onRecord}><IconMicrophone size={18} />{p.recording ? 'Stop recording' : 'Record voice'}</button>
         </div> : !list.length && <Tray label={p.busy ? 'Reading…' : 'Import'} icon={<IconMovie size={20} />} onClick={() => p.onImport('media')} />}
-        {!list.length && <p className="ms-note">{sound ? 'Add music or sound effects, or record your voice while the video plays.' : 'Bring in videos and pictures. They stay on this device.'}</p>}
+        {!list.length && <p className="ms-note">{sound ? 'Add music or sound effects, or record your voice while the video plays.' : p.words?.media ?? 'Bring in videos and pictures. They stay on this device.'}</p>}
         <div className={sound ? 'ms-sounds' : 'ms-grid'}>
           {!sound && list.length > 0 && <button type="button" className="ms-tray is-tile" onClick={() => p.onImport('media')}><svg aria-hidden><rect x="1.5" y="1.5" rx="10" /></svg><IconPlus size={26} stroke={2.2} /><span>{p.busy ? 'Reading…' : 'Import'}</span></button>}
           {list.map((a) => (
             <div key={a.id} className={cx('ms-asset', p.used.has(a.id) && 'is-used')} onContextMenu={(e) => openMenu(e, p.actsOf(a), a.name)} draggable onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, a.id); e.dataTransfer.effectAllowed = 'copy'; }}>
-              <button type="button" className="ms-asset-b" aria-label={`Add ${a.name} to the timeline`} onClick={() => p.onAdd(a)}>
+              <button type="button" className="ms-asset-b" aria-label={`Add ${a.name} to the ${p.words?.add ?? 'timeline'}`} onClick={() => p.onAdd(a)}>
                 {a.thumb ? <img src={a.thumb} alt="" draggable={false} /> : a.peaks && <Wave peaks={a.peaks} rate={PEAKS} from={0} to={a.duration} width={180} height={34} theme={p.theme} />}
                 {a.kind !== 'image' && <em>{formatAudioTime(a.duration).slice(0, 5)}</em>}<i><IconPlus size={17} stroke={2.6} /></i>
               </button>
@@ -60,7 +60,7 @@ export const Library: React.FC<{
   );
   return (
     <div className="ms-lib">
-      {!p.clip && <p className="ms-note">Pick a clip on the timeline, then choose its look.</p>}
+      {!p.clip && <p className="ms-note">{p.words?.look ?? 'Pick a clip on the timeline, then choose its look.'}</p>}
       <div className="ms-grid is-three">{FILTERS.map((f) => <button key={f.name} type="button" className="ms-card" disabled={!p.clip} aria-pressed={!!p.clip && sameGrade(p.clip.grade, f.grade)} onClick={() => p.onGrade(f.grade)}>{p.still ? <img src={p.still} alt="" style={{ filter: cssFilter(f.grade, 0.3) }} /> : <i className="ms-look" style={{ filter: cssFilter(f.grade, 0.3) }} />}<span>{f.name}</span></button>)}</div>
     </div>
   );

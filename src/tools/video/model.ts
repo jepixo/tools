@@ -14,7 +14,7 @@ export type Aspect = keyof typeof ASPECTS | 'own';
 /** What holds for the whole project. */
 export interface Settings { fps: number; /** Pixels on the short side. */ short: number; /** Width and height of a shape of your own. */ own: [number, number]; /** Seconds a new picture stays. */ still: number; /** Seconds a new transition takes. */ cut: number; /** Loudness an export is brought to, in LUFS. 0 leaves it as mixed. */ loud: number }
 export const SET: Settings = { fps: 30, short: 1080, own: [1920, 1080], still: 4, cut: 0.5, loud: 0 };
-export const FPS = [12, 15, 23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60], SHORTS: [number, string][] = [[480, '480p'], [720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']], LOUD: [number, string][] = [[0, 'As mixed'], [-14, 'Streaming, -14 LUFS'], [-16, 'Podcast, -16 LUFS'], [-23, 'Broadcast, -23 LUFS']];
+export const FPS = [12, 15, 23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60], SHORTS: [number, string][] = [[480, '480p'], [720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']];
 type Shaped = Pick<Project, 'aspect' | 'set'>;
 export const setOf = (p: Shaped): Settings => (p.set ? { ...SET, ...p.set } : SET), ratioOf = (p: Shaped): readonly [number, number] => (p.aspect === 'own' ? setOf(p).own : ASPECTS[p.aspect]), isTall = (p: Shaped) => ratioOf(p)[0] < ratioOf(p)[1];
 /** Pixels on the short side of the finished picture. */
@@ -122,6 +122,20 @@ export const listOf = (c: Graphs, b: Board) => c[b] ?? START[b];
 export const nodesOf = (c: Graphs) => c.nodes ?? START.nodes;
 /** Everything that is done to a layer's picture, in one list. */
 export const fullOf = (c: Graphs) => chain(c.comp, nodesOf(c));
+/** What belongs to some nodes of a layer besides the nodes: the numbers wired into their sliders, their keyframes and their functions. */
+export interface Bag { at: number; nums: ColourNode[]; drives: Drives; keys: Keys; fns: Fns }
+const startOf = (x: Layer) => ('asset' in x ? x.from : 0);
+export const bagOf = (x: Layer, ids: string[]): Bag => {
+  const all = new Set(ids), nums: ColourNode[] = [], drives: Drives = {}, todo = [...ids];
+  for (let id = todo.pop(); id; id = todo.pop()) for (const [k, from] of Object.entries(x.drives ?? {})) { if (!isNamed(k) || partsOf(k)[0] !== id) continue; const n = x.nums?.find((y) => y.id === from); if (!n) continue; drives[k] = from; if (!all.has(from)) { all.add(from); nums.push(n); todo.push(from); } }
+  const mine = <V,>(l?: Record<string, V>) => Object.fromEntries(Object.entries(l ?? {}).filter(([k]) => isNamed(k) && all.has(partsOf(k)[0]))); return { at: startOf(x), nums, drives, keys: mine(x.keys), fns: mine(x.fns) };
+};
+/** Gives copied nodes what the first ones had. Numbers that this graph has already are shared, others come along. `ids` tells the new name of each node. */
+export const unbag = <T extends Layer>(x: T, b: Bag, ids: Map<string, string>, home: Board): T => {
+  const to = new Map(ids), extra: ColourNode[] = [], had = new Set<string>(); for (const n of b.nums) { const same = x.nums?.find((y) => y.id === n.id); if (same && (same.home ?? 'comp') === home) { had.add(n.id); continue; } const id = same ? uid() : n.id; to.set(n.id, id); extra.push({ ...n, id, home }); }
+  const over = new Set(ids.values()), put = <V,>(now: Record<string, V> | undefined, more: Record<string, V>, on: (v: V) => V): Record<string, V> | undefined => { const out = Object.fromEntries(Object.entries(now ?? {}).filter(([k]) => !isNamed(k) || !over.has(partsOf(k)[0]))); for (const [k, v] of Object.entries(more)) { const [n, d] = partsOf(k); if (!had.has(n) && to.has(n)) out[`n:${to.get(n)}:${d}`] = on(v); } return Object.keys(out).length ? out : undefined; };
+  const late = moveKeys({ keys: b.keys, fns: b.fns }, startOf(x) - b.at); return { ...x, nums: extra.length ? [...(x.nums ?? []), ...extra] : x.nums, drives: put(x.drives, b.drives, (id) => to.get(id) ?? id), keys: put(x.keys, late.keys ?? {}, (l) => l), fns: put(x.fns, late.fns ?? {}, (l) => l) };
+};
 /** Which graph a node is in. */
 export const boardOf = (c: Graphs, node: string): Board => (c.nums?.some((n) => n.id === node) ? 'nums' : listOf(c, 'comp').some((n) => n.id === node) ? 'comp' : 'nodes');
 const nodeIn = (c: Graphs, node: string) => nodesOf(c).find((n) => n.id === node) ?? listOf(c, 'comp').find((n) => n.id === node) ?? c.nums?.find((n) => n.id === node);
@@ -235,6 +249,8 @@ export function removed(p: Project, sel: Selection): Project {
   return { ...p, clips: p.clips.filter(keep) };
 }
 
+/** The marked stretch after its start or end moves to `t`. */
+export const marked = (r: { a: number; b: number } | null, side: 'i' | 'o', t: number, total: number) => { const n = side === 'i' ? { a: t, b: r && r.b > t ? r.b : total } : { a: r && r.a < t ? r.a : 0, b: Math.min(t, total) }; return n.b - n.a > 0.01 ? n : r; };
 export const timecode = (t: number, fps: number) => { const n = Math.round(fps), f = Math.floor(t * exact(fps) + 0.001), two = (x: number) => String(Math.floor(x)).padStart(2, '0'); return `${two(f / n / 60)}:${two((f / n) % 60)}:${two(f % n)}`; };
 /** 29.97 and its like stand for a thousand and one parts. */
 export const exact = (fps: number) => (Math.abs(fps - Math.round(fps)) < 1e-6 ? fps : (Math.round(fps) * 1000) / 1001);

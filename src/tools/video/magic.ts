@@ -1,4 +1,5 @@
 /** Finds the thing someone pointed at and keeps finding it in the pictures that follow. No trained model: it looks at how far every spot is from the marks, where a step over an edge or into an unlike colour counts as a long way, and learns the colours of the thing and of what is around it as it goes. */
+import { goTo } from './track';
 export const WIDE = 320;
 export interface Mark { x: number; y: number; out?: boolean }
 type Pix = Uint8ClampedArray;
@@ -65,8 +66,8 @@ export async function trace(url: string, from: number, to: number, first: Uint8A
   const el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = url;
   const wait = (name: string) => new Promise<void>((ok, no) => { const stop = setTimeout(() => no(new Error('The video did not answer')), 8000); el.addEventListener(name, () => { clearTimeout(stop); ok(); }, { once: true }); el.addEventListener('error', () => { clearTimeout(stop); no(new Error('The video could not be read')); }, { once: true }); });
   try {
-    await wait('loadeddata'); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!, grab = async (t: number) => { if (Math.abs(el.currentTime - t) > 1e-3) { const done = wait('seeked'); el.currentTime = t; await done; } g.drawImage(el, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
-    let was = await grab(from), mask = first; const dir = Math.sign(to - from), all = Math.abs(to - from), size = (m: Uint8Array) => { let s = 0; for (const v of m) s += v; return s / 255; }, start = size(first);
-    for (let k = step; k <= all + 1e-6; k += step) { const now = await grab(from + dir * k); mask = segment(now, w, h, [], carry(was, now, mask, w, h)); was = now; if (size(mask) < start * 0.04) return false; if (!on(k / all, from + dir * k, mask)) return true; } return true;
+    await wait('loadeddata'); let at = from, last = from; const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!, grab = async (t: number) => { at = await goTo(el, t, wait); g.drawImage(el, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
+    let was = await grab(from), mask = first; last = at; const dir = Math.sign(to - from), all = Math.abs(to - from), size = (m: Uint8Array) => { let s = 0; for (const v of m) s += v; return s / 255; }, start = size(first);
+    for (let k = step; k <= all + 1e-6; k += step) { const now = await grab(from + dir * k); if (Math.abs(at - last) < 1e-3) continue; last = at; mask = segment(now, w, h, [], carry(was, now, mask, w, h)); was = now; if (size(mask) < start * 0.04) return false; if (!on(k / all, at, mask)) return true; } return true;
   } finally { el.removeAttribute('src'); el.load(); }
 }

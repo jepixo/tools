@@ -21,12 +21,12 @@ const LiveTool: React.FC<ToolContextProps & { tool: ToolDefinition }> = ({ tool,
   return <Suspense fallback={<div className="loading"><Loader label={S.loading} /></div>}><tool.component {...first} {...rest} /></Suspense>;
 };
 const STUDIO = new Set(['unified-studio', 'pdf-studio', 'image-studio', 'vector-studio', 'audio-studio', 'video-studio']);
-const DESIGN = /\.(fig|pen|sketch|bbc)$/i;
+const DESIGN = /\.(fig|pen|sketch|xd|ait?|eps|idml|ind[dt]|psb|ora|kra|xcf|afdesign|afphoto|afpub|af|cdr|bbc)$/i;
 /** Billblaze's home mark: a soft house with a short door line. */
 const HomeIcon = () => <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10.1 2.9 3.7 7.9A3.6 3.6 0 0 0 2.4 11l1.1 7.1a4 4 0 0 0 3.9 3.3h9.2a4 4 0 0 0 3.9-3.3l1.1-7.1a3.6 3.6 0 0 0-1.3-3.1l-6.4-5a3.2 3.2 0 0 0-3.8 0Z" /><path d="M12 14.6v2.8" /></svg>;
 const nav = () => [
   { id: '', label: S.navHome, icon: <HomeIcon /> },
-  { id: 'studio', label: S.navStudio, icon: <IconVector size={27} stroke={1.6} /> },
+  { id: 'image-studio', label: S.navStudio, icon: <IconVector size={27} stroke={1.6} /> },
   { id: 'audio-studio', label: S.navAudio, icon: <IconWaveSine size={27} stroke={1.6} /> },
   { id: 'video-studio', label: 'Video Studio', icon: <IconMovie size={27} stroke={1.6} /> },
   { id: 'tools', label: S.navTools, icon: <IconLayoutGrid size={27} stroke={1.6} /> },
@@ -97,7 +97,7 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
       setFiles((p) => [...p, ...fresh]);
     }
     if (bad.length) toast(`${S.unsupported} ${bad.slice(0, 4).join(', ')}${bad.length > 4 ? ` … (${bad.length})` : ''}`, 'bad', 5000);
-    if (fresh.some((f) => DESIGN.test(f.name))) openId('unified-studio');
+    if (fresh.some((f) => DESIGN.test(f.name))) openId('image-studio');
     else if (every.length > bad.length && !live.current.slug) navigate('/files');
   };
   const live = useRef({ add, isStudio, slug, tool, files, ticks }); live.current = { add, isStudio, slug, tool, files, ticks };

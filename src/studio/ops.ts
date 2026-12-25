@@ -1,12 +1,13 @@
 import { addCanvas, assets, newCanvas } from './assets';
 import { areaBox, areaOf, none, subject } from './area';
+import type { Area } from './store';
 import { addMask, areaOn, layerPixels, patchUp, put, type Target } from './brush';
 import { newNode } from '../tools/video/nodes';
 import { canPath, rebox } from './commands';
 import { maskRect } from './fx';
 import { boxOf, find, make, mapNodes, moveBy, outline, rad, scaleIn, unionBox, walk, type ImageNode, type Node, type Page, type Rect } from './model';
 import { rasterNodes } from './render';
-import { add, curPage, edit, endGesture, fresh, get, patch, selected, set, setNodes, setPage } from './store';
+import { asOne, add, curPage, edit, endGesture, fresh, get, patch, selected, set, setNodes, setPage } from './store';
 import { toast } from '../ui';
 
 const env = () => ({ fields: get().doc.fields });
@@ -18,9 +19,16 @@ const asLayer = (c: HTMLCanvasElement, r: Rect, name: string, more: Partial<Imag
 
 /* ---------- with the selection ---------- */
 const need = () => { const a = areaOf(); if (!a) toast('Select an area first, for example with the lasso.'); return a; };
+/** Lets a plain picture grow to where the area reaches, so that a fill does not stop at its edge. */
+function widen(t: Target, a: Area, color: string): boolean {
+  const n = t.node, p = curPage(), b = areaBox(a); if (!b || n.type !== 'image' || n.rot || n.flipX || n.flipY || n.crop || n.mask || n.radius) return false;
+  const l = p.loose ? { x: b.x, y: b.y, r: b.x + b.w, b: b.y + b.h } : { x: Math.max(0, b.x), y: Math.max(0, b.y), r: Math.min(p.w, b.x + b.w), b: Math.min(p.h, b.y + b.h) }; if (l.r <= l.x || l.b <= l.y) return false; const x0 = Math.min(n.x, l.x), y0 = Math.min(n.y, l.y), x1 = Math.max(n.x + n.w, l.r), y1 = Math.max(n.y + n.h, l.b); if (x0 > n.x - 0.5 && y0 > n.y - 0.5 && x1 < n.x + n.w + 0.5 && y1 < n.y + n.h + 0.5) return false;
+  const kx = t.canvas.width / n.w, ky = t.canvas.height / n.h, k = Math.min(1, 8000 / Math.max((x1 - x0) * kx, (y1 - y0) * ky)), W = Math.max(1, Math.round((x1 - x0) * kx * k)), H = Math.max(1, Math.round((y1 - y0) * ky * k)), r = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, on = areaOn(make.image(r, ''), W, H, p); if (!on) return false;
+  const o = on.getContext('2d')!, c = newCanvas(W, H), g = c.getContext('2d')!; o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-in'; o.fillStyle = color; o.fillRect(0, 0, W, H); g.drawImage(t.canvas, Math.round((n.x - x0) * kx * k), Math.round((n.y - y0) * ky * k), t.canvas.width * k, t.canvas.height * k); g.drawImage(on, 0, 0); const as = addCanvas(c, n.name); patch([n.id], { ...r, asset: as.id } as Partial<Node>); return true;
+}
 /** Fills the selected area with a colour, on the selected picture or on a new layer. */
 export function fillArea(color = get().color) {
-  const a = need(), p = curPage(); if (!a) return; const box = p.loose ? areaBox(a) ?? a.box : a.box, t = picture(), k = t ? 1 : layerPixels(box), W = t?.canvas.width ?? box.w * k, H = t?.canvas.height ?? box.h * k; const node = t?.node ?? make.image(box, ''), on = areaOn(node, W, H, p)!, c = newCanvas(W, H), g = c.getContext('2d')!, o = on.getContext('2d')!; o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-in'; o.fillStyle = color; o.fillRect(0, 0, on.width, on.height); if (t) g.drawImage(t.canvas, 0, 0); g.drawImage(on, 0, 0); if (t) put(t, c); else above(asLayer(c, box, 'Fill'));
+  const a = need(), p = curPage(); if (!a) return; const box = p.loose ? areaBox(a) ?? a.box : a.box, t = picture(); if (t && widen(t, a, color)) return; const k = t ? 1 : layerPixels(box), W = t?.canvas.width ?? box.w * k, H = t?.canvas.height ?? box.h * k; const node = t?.node ?? make.image(box, ''), on = areaOn(node, W, H, p)!, c = newCanvas(W, H), g = c.getContext('2d')!, o = on.getContext('2d')!; o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-in'; o.fillStyle = color; o.fillRect(0, 0, on.width, on.height); if (t) g.drawImage(t.canvas, 0, 0); g.drawImage(on, 0, 0); if (t) put(t, c); else above(asLayer(c, box, 'Fill'));
 }
 /** Takes the selected pixels out of the picture. */
 export function clearArea() { const a = areaOf(), t = picture(); if (!a || !t) return false; const c = newCanvas(t.canvas.width, t.canvas.height), g = c.getContext('2d')!; g.drawImage(t.canvas, 0, 0); g.globalCompositeOperation = 'destination-out'; g.drawImage(areaOn(t.node, c.width, c.height)!, 0, 0); put(t, c); return true; }
@@ -37,9 +45,9 @@ export function cutOut() { const n = selected()[0]; if (n?.type !== 'image' || !
 
 /* ---------- layers ---------- */
 /** An adjustment that changes everything beneath it, or with `clip` only the layer it lies on. */
-export function addAdjust(v: Record<string, number> = {}, name = 'Adjustment', more: Partial<ReturnType<typeof newNode>> = {}, clip = false) {
+export const addAdjust = (v: Record<string, number> = {}, name = 'Adjustment', more: Partial<ReturnType<typeof newNode>> = {}, clip = false) => asOne(() => {
   const p = curPage(), s = selected(), b = p.loose ? (p.nodes.length ? unionBox(p.nodes) : { x: 0, y: 0, w: p.w, h: p.h }) : { x: 0, y: 0, w: p.w, h: p.h }; const n = make.adjust(b, { name, nodes: [{ ...newNode(), ...more, v }], clip: clip && s.length ? true : undefined }); above(n); if (areaOf()) { addMask([n.id]); none(); } return n.id;
-}
+});
 /** Joins layers into one picture. */
 export function merge(ids = get().sel) { const p = curPage(), l = p.nodes.filter((n) => ids.includes(n.id)); if (l.length < 2) return; const b = unionBox(l), k = Math.min(4, 6000 / Math.max(b.w, b.h), Math.max(1, ...l.map((n) => (n.type === 'image' ? (assets.get(n.asset)?.w ?? n.w) / n.w : 2)))), r = rasterNodes(l, env().fields, k, 2 + Math.max(0, ...l.map((n) => (n.shadow?.blur ?? 0) * 1.5 + n.strokeW + (n.styles?.glow?.size ?? 0) * 2))), node = asLayer(r.canvas, { x: r.x, y: r.y, w: r.w, h: r.h }, l[l.length - 1].name), S = new Set(ids), top = l[l.length - 1].id; edit((d) => setNodes(d, p.id, (ns) => ns.flatMap((n) => (n.id === top ? [node] : S.has(n.id) ? [] : [n]))), '', { sel: [node.id], mask: null }); fresh.delete((node as ImageNode).asset); }
 export function mergeDown() { const p = curPage(), i = p.nodes.findIndex((n) => n.id === get().sel[0]); if (i > 0) merge([p.nodes[i - 1].id, p.nodes[i].id]); }

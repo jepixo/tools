@@ -33,7 +33,7 @@ const shell: Record<keyof typeof en, Message> = {
   'shell.detect.text': 'உரை ஒட்டப்பட்டது. அதை என்ன செய்ய வேண்டும்?',
   'shell.navHome': 'முகப்பு',
   'shell.navTools': 'எல்லாக் கருவிகள்',
-  'shell.navStudio': 'ஸ்டுடியோ',
+  'shell.navStudio': 'படம்/PDF ஸ்டுடியோ',
   'shell.navAudio': 'ஆடியோ ஸ்டுடியோ',
   'shell.nav': 'முதன்மை வழிசெலுத்தல்',
   'shell.askLabel': 'கருவியைத் தேடவும் அல்லது பணியை விவரிக்கவும்',

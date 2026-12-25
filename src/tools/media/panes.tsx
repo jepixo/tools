@@ -151,17 +151,17 @@ const Kinds: React.FC<{ editors: Record<string, Editor>; now: string; onPick: (k
 
 /** Named layouts kept in this browser. The ones we ship can always be brought back. */
 export function useSpaces(key: string, ship: () => Space[], valid: (kind: string) => boolean, /** Brings panels of an older version up to date. */ mend?: (l: Leaf) => Leaf, /** The same for a whole workspace. */ renew?: (s: Space) => Space) {
-  const [state, setState] = useState<{ on: string; list: Space[] }>(() => {
-    try { const s = JSON.parse(localStorage.getItem(key) ?? '') as { on: string; list: Space[] }; if (renew) s.list = s.list.map(renew); if (mend) { const go = (n: Node): Node => (isLeaf(n) ? mend(n) : { ...n, a: go(n.a), b: go(n.b) }); s.list.forEach((x) => { x.root = go(x.root); }); } if (s.list.length && s.list.every((x) => leavesOf(x.root).every((l) => valid(l.kind) && !!l.opt))) return s; } catch { /* first visit */ }
-    const list = ship(); return { on: list[0].id, list };
+  const [state, setState] = useState<{ on: string; list: Space[]; /** What was shipped when this was kept. Anything newer is added once, so a layout you removed stays away. */ knew?: string[] }>(() => {
+    try { const s = JSON.parse(localStorage.getItem(key) ?? '') as { on: string; list: Space[]; knew?: string[] }; if (renew) s.list = s.list.map(renew); if (mend) { const go = (n: Node): Node => (isLeaf(n) ? mend(n) : { ...n, a: go(n.a), b: go(n.b) }); s.list.forEach((x) => { x.root = go(x.root); }); } if (s.list.length && s.list.every((x) => leavesOf(x.root).every((l) => valid(l.kind) && !!l.opt))) { const all = ship(), knew = s.knew ?? all.map((x) => x.id).filter((id) => id !== 'export'); return { on: s.on, list: [...s.list, ...all.filter((x) => !knew.includes(x.id) && !s.list.some((y) => y.id === x.id))], knew: all.map((x) => x.id) }; } } catch { /* first visit */ }
+    const list = ship(); return { on: list[0].id, list, knew: list.map((x) => x.id) };
   });
   const born = useRef(key); useEffect(() => { if (born.current !== key) return; const w = setTimeout(() => { try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* private window */ } }, 300); return () => clearTimeout(w); }, [key, state]);
   const now = state.list.find((s) => s.id === state.on) ?? state.list[0], patch = (id: string, p: Partial<Space>) => setState((s) => ({ ...s, list: s.list.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
   return {
     list: state.list, now, setRoot: (root: Node | ((was: Node) => Node)) => setState((s) => ({ ...s, list: s.list.map((x) => (x.id === now.id ? { ...x, root: typeof root === 'function' ? root(x.root) : root } : x)) })), go: (on: string) => setState((s) => ({ ...s, on })), rename: (id: string, name: string) => patch(id, { name }),
-    add: () => { const n: Space = { id: uid(), name: `${now.name} 2`, root: copyOf(now.root) }; setState((s) => ({ on: n.id, list: [...s.list, n] })); },
-    remove: (id: string) => setState((s) => { const list = s.list.filter((x) => x.id !== id); return list.length ? { list, on: s.on === id ? list[0].id : s.on } : s; }),
-    reset: () => { const fresh = ship(), same = fresh.find((s) => s.id === now.id); if (same) patch(now.id, same); else setState((s) => ({ on: fresh[0].id, list: [...fresh, ...s.list.filter((x) => !fresh.some((f) => f.id === x.id))] })); },
+    add: () => { const n: Space = { id: uid(), name: `${now.name} 2`, root: copyOf(now.root) }; setState((s) => ({ ...s, on: n.id, list: [...s.list, n] })); },
+    remove: (id: string) => setState((s) => { const list = s.list.filter((x) => x.id !== id); return list.length ? { ...s, list, on: s.on === id ? list[0].id : s.on } : s; }),
+    reset: () => { const fresh = ship(), same = fresh.find((s) => s.id === now.id); if (same) patch(now.id, same); else setState((s) => ({ ...s, on: fresh[0].id, list: [...fresh, ...s.list.filter((x) => !fresh.some((f) => f.id === x.id))] })); },
   };
 }
 

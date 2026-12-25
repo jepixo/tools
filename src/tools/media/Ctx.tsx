@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { IconCheck, IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { cx } from '../../ui';
+import { guard } from './guard';
 import { carryIn } from './carry';
 
 /** One line of a right-click menu. `more` opens another list in its place. */
@@ -37,7 +38,7 @@ export const MenuHost: React.FC = () => {
     window.addEventListener('pointerdown', out, true); window.addEventListener('wheel', out, true); window.addEventListener('blur', shut); window.addEventListener('resize', shut);
     return () => { window.removeEventListener('pointerdown', out, true); window.removeEventListener('wheel', out, true); window.removeEventListener('blur', shut); window.removeEventListener('resize', shut); };
   }, [open]);
-  useEffect(() => () => { now = null; }, []); useEffect(() => { const root = ref.current!.closest('.ms') as HTMLElement | null; return root ? carryIn(root) : undefined; }, []);
+  useEffect(() => () => { now = null; }, []); useEffect(() => { const root = ref.current!.closest('.ms') as HTMLElement | null; return root ? carryIn(root) : undefined; }, []); useEffect(() => { const root = ref.current!.closest('.ms') as HTMLElement | null; return root ? guard(root) : undefined; }, []);
   useEffect(() => {
     const root = ref.current!.closest('.ms') as HTMLElement | null; if (!root) return; let timer = 0, at = { x: 0, y: 0 }, id = 0, el: Element | null = null;
     const stop = () => clearTimeout(timer), key = (e: PointerEvent) => { if (e.pointerType === 'touch') id = e.pointerId; };

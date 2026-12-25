@@ -1,6 +1,7 @@
 import { putKey, run, type Key, type Keys, type Span } from '../tools/media/keys';
 import { nodeDial, nodeValue, partsOf } from '../tools/video/nodes';
 import { withNode } from '../tools/video/model';
+import { maker, stirs, valuesOf } from './steps';
 import { NO_ADJUST, setBox, walk, type Adjust, type Doc, type GroupNode, type Node, type Page } from './model';
 
 /** Where the playhead stands, in seconds. The layers of a page always hold the values of this moment, so every tool works on what is seen. */
@@ -18,6 +19,7 @@ const box = (id: 'x' | 'y' | 'w' | 'h', name: string): Channel => ({ id, name, .
 const rgb = (c: string): number[] | undefined => { const m = /^#([0-9a-f]{6})/i.exec(c); return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : undefined; };
 const ink = (of: 'fill' | 'stroke', i: number): Channel => ({ id: `${of}.${'rgb'[i]}`, name: `${of === 'fill' ? 'Colour' : 'Outline colour'} ${['red', 'green', 'blue'][i]}`, min: 0, max: 255, get: (n) => (n[of] ? rgb(n[of])?.[i] : undefined), put: (n, v) => { const l = rgb(n[of] ?? '#000000') ?? [0, 0, 0]; l[i] = Math.round(Math.min(255, Math.max(0, v))); return { ...n, [of]: `#${l.map((x) => x.toString(16).padStart(2, '0')).join('')}` } as Node; } });
 const light = (id: keyof Adjust, name: string, max: number, unit: string): Channel => ({ id: `a.${id}`, name, min: 0, max, unit, get: (n) => ({ ...NO_ADJUST, ...n.adjust })[id], put: (n, v) => ({ ...n, adjust: { ...n.adjust, [id]: v } }) });
+const part = (id: 'from' | 'to', name: string, def: number): Channel => ({ id: `ink.${id}`, name, min: 0, max: 1, scale: 100, unit: '%', get: (n) => (n.ink ? n.ink[id] ?? def : undefined), put: (n, v) => (n.ink ? { ...n, ink: { ...n.ink, [id]: v } } : n) });
 const LIST: Channel[] = [
   box('x', 'Across'), box('y', 'Down'), box('w', 'Width'), box('h', 'Height'),
   { id: 'rot', name: 'Turn', ...HUGE, unit: '°', get: (n) => (n.type === 'group' ? undefined : n.rot), put: (n, v) => ({ ...n, rot: ((v % 360) + 360) % 360 }) as Node },
@@ -28,10 +30,17 @@ const LIST: Channel[] = [
   { ...plainOf('size', 'Text size', { min: 1, max: 5000 }, 'px'), get: (n) => (n.type === 'text' ? n.size : undefined) }, { ...plainOf('letter', 'Letter spacing', { min: -200, max: 2000 }), get: (n) => (n.type === 'text' ? n.letter : undefined) },
   { id: 'along', name: 'Place on its line', min: -10, max: 10, scale: 100, unit: '%', get: (n) => (n.type === 'text' && n.along ? n.along.from ?? 0 : undefined), put: (n, v) => (n.type === 'text' && n.along ? { ...n, along: { ...n.along, from: v } } : n) },
   light('brightness', 'Brightness', 300, '%'), light('contrast', 'Contrast', 300, '%'), light('saturate', 'Saturation', 300, '%'), light('hue', 'Hue', 3600, '°'), light('blur', 'Blur', 500, 'px'), light('grayscale', 'Grey', 100, '%'), light('sepia', 'Sepia', 100, '%'), light('invert', 'Inverted', 100, '%'),
+  part('from', 'Drawn from', 0), part('to', 'Drawn up to', 1),
 ];
 const BY = new Map(LIST.map((c) => [c.id, c])), made = new Map<string, Channel>();
+/** The dial of a step a brushed line goes through, as `m:step:kind:dial`. */
+export const stepDial = (step: string, kind: string, dial: string) => `m:${step}:${kind}:${dial}`;
+function dialOf(id: string): Channel | undefined {
+  const [, s, kind, k] = id.split(':'), m = maker(kind), d = m?.dials.find((x) => x.id === k); if (!m || !d) return undefined;
+  return { id, name: `${m.name}: ${d.name}`, min: d.min, max: d.max, unit: d.unit, get: (n) => { const x = n.ink?.steps?.find((y) => y.id === s); return x ? valuesOf(x)[k] : undefined; }, put: (n, v) => (n.ink?.steps ? { ...n, ink: { ...n.ink, steps: n.ink.steps.map((y) => (y.id === s ? { ...y, v: { ...y.v, [k]: v } } : y)) } } : n) };
+}
 export const channel = (id: string): Channel | undefined => {
-  if (!id.startsWith('n:')) return BY.get(id); let c = made.get(id);
+  if (id.startsWith('m:')) { let c = made.get(id); if (!c && (c = dialOf(id))) made.set(id, c); return c; } if (!id.startsWith('n:')) return BY.get(id); let c = made.get(id);
   if (!c) { const d = nodeDial(id) as Span & { name?: string; label?: string; unit?: string }; c = { ...d, id, name: d.name ?? d.label ?? 'Effect', get: (n) => { const x = [...(n.nodes ?? []), ...(n.comp ?? []), ...(n.nums ?? [])].find((y) => y.id === partsOf(id)[0]); return x ? nodeValue(x, partsOf(id)[1]) : undefined; }, put: (n, v) => withNode(n, id, v) }; made.set(id, c); } return c;
 };
 /** Everything of a layer that could change right now. */
@@ -49,10 +58,10 @@ export function turnOf(g: GroupNode, t: number, fps: number): number {
 const valueNow = (l: Key[], t: number, c: Channel) => run(l, undefined, 0, t, c);
 export const timed = (n: Node) => !!(n.keys || n.span || (n.type === 'group' && n.reel));
 /** Effects that move by themselves have to be worked out anew at every moment. */
-export const restless = (n: Node) => !!(n.drives || [...(n.nodes ?? []), ...(n.comp ?? [])].some((x) => x.when || x.magic || x.shapes));
+export const restless = (n: Node) => !!(n.drives || stirs(n) || [...(n.nodes ?? []), ...(n.comp ?? [])].some((x) => x.when || x.magic || x.shapes));
 export function poseNode(n: Node, t: number, time: Time): Node {
   let o = n; if (n.type === 'group') { const now = n.reel ? turnOf(n, t, time.fps) : -1; let hit = false; const kids = n.kids.map((k, i) => { let q = poseNode(k, t, time); if (now >= 0 && !!q.hidden !== (i !== now)) q = { ...q, hidden: i !== now || undefined }; if (q !== k) hit = true; return q; }); if (hit) o = { ...n, kids }; }
-  if (n.keys) for (const [id, l] of Object.entries(n.keys)) { const c = channel(id), was = c?.get(o); if (!c || was === undefined || !l.length) continue; const v = valueNow(l, t, c); if (!near(id === 'rot' ? ((v % 360) + 360) % 360 : id.includes('.') && id[0] !== 'n' && id[0] !== 'a' ? Math.round(v) : v, was)) o = c.put(o, v); }
+  if (n.keys) for (const [id, l] of Object.entries(n.keys)) { const c = channel(id), was = c?.get(o); if (!c || was === undefined || !l.length) continue; const v = valueNow(l, t, c); if (!near(id === 'rot' ? ((v % 360) + 360) % 360 : /^(fill|stroke)\./.test(id) ? Math.round(v) : v, was)) o = c.put(o, v); }
   if (n.span) { const off = t < n.span[0] - 1e-4 || t >= n.span[1] - 1e-4; if (!!o.hidden !== off) o = { ...o, hidden: off || undefined }; }
   return o;
 }

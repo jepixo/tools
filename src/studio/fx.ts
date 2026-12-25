@@ -105,7 +105,7 @@ export function grain(n: Node, scale: number, edit?: boolean): number {
 }
 /** The layer before its effects. */
 export function plain(n: Node, k: number, e: Pick<Way, 'live' | 'extra' | 'draw'>): Sprite {
-  const pad = n.type === 'image' ? 0 : Math.min(400, 0.15 * Math.max(n.w, n.h) + Math.max(n.strokeW * 1.5, reach(n)) + 2), live = !!e.live?.size && (n.type === 'group' || e.live.has(n.id));
+  const pad = n.type === 'image' ? 0 : Math.min(n.ink ? 4000 : 400, 0.15 * Math.max(n.w, n.h) + Math.max(n.strokeW * 1.5, reach(n)) + 2), live = !!e.live?.size && (n.type === 'group' || e.live.has(n.id));
   return once(`${n.id}@${k.toFixed(3)}:0`, [...looks(n), ...e.extra, ...(n.type === 'group' ? [n.x, n.y] : [])], !live, () => { const w = n.w + pad * 2, h = n.h + pad * 2, c = newCanvas(w * k, h * k), g = c.getContext('2d')!; g.scale(c.width / w, c.height / h); g.translate(pad, pad); e.draw(g, k); return { canvas: c, x: -pad, y: -pad, w, h }; });
 }
 export function finish(n: Node, e: Way): Sprite {

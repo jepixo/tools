@@ -46,12 +46,12 @@ class Painter {
   font(name: string, weight: number, italic: boolean) {
     const fam = family(name); let key: string, make1: () => Promise<PDFFont>;
     if (fam.std) { const b = weight >= 600; const std = fam.std === 'Times' ? (b && italic ? StandardFonts.TimesRomanBoldItalic : b ? StandardFonts.TimesRomanBold : italic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman) : StandardFonts[`${fam.std}${b && italic ? 'BoldOblique' : b ? 'Bold' : italic ? 'Oblique' : ''}` as 'Helvetica']; key = std; make1 = () => this.doc.embedFont(std); }
-    else { const ws = Object.keys(fam.ttf!).map(Number); const w = ws.reduce((a, b) => (Math.abs(b - weight) < Math.abs(a - weight) ? b : a)); key = `${name}/${w}`; make1 = async () => { const r = await fetch(fam.ttf![w]!); if (!r.ok) throw new Error(`The font ${name} could not be loaded.`); return this.doc.embedFont(await r.arrayBuffer(), { subset: true }); }; }
+    else { const ws = Object.keys(fam.ttf!).map(Number); const w = ws.reduce((a, b) => (Math.abs(b - weight) < Math.abs(a - weight) ? b : a)), url = (italic && fam.lean?.[w]) || fam.ttf![w]!; key = url; make1 = async () => { const r = await fetch(url); if (!r.ok) throw new Error(`The font ${name} could not be loaded.`); return this.doc.embedFont(await r.arrayBuffer(), { subset: true }); }; }
     let p = this.fonts.get(key); if (!p) this.fonts.set(key, (p = make1())); return p;
   }
   /** Can this font draw every letter? If not the layer is embedded as an image, so no script is ever dropped. */
   async covers(t: string, s: { font: string; weight: number; italic: boolean }) {
-    const fn = await this.font(s.font, s.weight, s.italic); const e = (fn as unknown as { embedder: { font: { hasGlyphForCodePoint?: (n: number) => boolean } } }).embedder.font;
+    const fam = family(s.font); if (!fam.std && !Object.keys(fam.ttf ?? {}).length) return false; let fn: PDFFont; try { fn = await this.font(s.font, s.weight, s.italic); } catch (x) { if (!fam.weights) throw x; console.warn(x); return false; } const e = (fn as unknown as { embedder: { font: { hasGlyphForCodePoint?: (n: number) => boolean } } }).embedder.font;
     if (e.hasGlyphForCodePoint) return [...t].every((c) => c === '\n' || e.hasGlyphForCodePoint!(c.codePointAt(0)!)); try { fn.encodeText(t.replace(/\n/g, '')); return true; } catch { return false; }
   }
   gs(o: number, blend: string) { const s: Record<string, unknown> = { Type: 'ExtGState', ca: o, CA: o }; if (blend !== 'normal') s.BM = BLEND[blend] ?? PDFName.of(blend[0].toUpperCase() + blend.slice(1)); this.ops.push(setGraphicsState(this.page.node.newExtGState('GS', this.doc.context.obj(s as never) as unknown as PDFDict))); }
@@ -64,7 +64,7 @@ class Painter {
     for (const s of subs) { if (!s.pts.length) continue; this.ops.push(moveTo(s.pts[0].x, s.pts[0].y)); const m = s.closed ? s.pts.length : s.pts.length - 1; for (let i = 0; i < m; i++) { const p = s.pts[i], q = s.pts[(i + 1) % s.pts.length]; this.ops.push(p.ox !== undefined || q.ix !== undefined ? appendBezierCurve(p.ox ?? p.x, p.oy ?? p.y, q.ix ?? q.x, q.iy ?? q.y, q.x, q.y) : lineTo(q.x, q.y)); } if (s.closed) this.ops.push(closePath()); }
   }
   async lines(ls: Line[], s: { font: string; size: number; weight: number; italic: boolean; letter: number; underline: boolean; strike: boolean }, x: number, y: number, color: string, alpha: number, blend: string) {
-    const fn = await this.font(s.font, s.weight, s.italic), fam = family(s.font), name = this.page.node.newFontDictionary('F', fn.ref); const fakeBold = !fam.std && s.weight >= 600 && Math.max(...Object.keys(fam.ttf!).map(Number)) < 600, slant = s.italic && !fam.std ? 0.25 : 0;
+    const fn = await this.font(s.font, s.weight, s.italic), fam = family(s.font), name = this.page.node.newFontDictionary('F', fn.ref); const fakeBold = !fam.std && s.weight >= 600 && Math.max(...Object.keys(fam.ttf!).map(Number)) < 600, slant = s.italic && !fam.std && !fam.lean ? 0.25 : 0;
     this.ops.push(pushGraphicsState()); const a = this.fillC(color); if (a * alpha < 1) this.gs(a * alpha, blend); if (fakeBold) { this.lineC(color); this.ops.push(setLineWidth(s.size / 28)); }
     this.ops.push(beginText(), setFontAndSize(name, s.size), setCharacterSpacing(s.letter), setTextRenderingMode(fakeBold ? 2 : 0));
     for (const l of ls) for (const w of l.words ?? [{ text: l.text, x: l.x }]) if (w.text) this.ops.push(setTextMatrix(1, 0, slant, -1, x + w.x, y + l.y), showText(fn.encodeText(w.text)));
@@ -78,7 +78,7 @@ class Painter {
     if (n.type === 'group' && n.opacity >= 1 && n.blend === 'normal' && !n.shadow) { for (const k of n.kids) await this.node(k); return; }
     const texts = n.type === 'text' ? [{ t: show(n.text, this.d.fields), s: n }] : n.type === 'table' ? n.cells.flatMap((r, i) => r.map((c, j) => ({ t: show(c.t, this.d.fields, n.cells, colName(j) + (i + 1)), s: cellStyle(n, i, j) }))) : []; let ok = true; for (const x of texts) if (x.t && !(await this.covers(x.t, x.s))) { ok = false; break; }
     const filtered = n.adjust && Object.keys(n.adjust).length > 0;
-    if (n.type === 'group' || filtered || n.shadow || n.grad || !ok || (n.type === 'text' && n.stroke && n.strokeW)) {
+    if (n.type === 'group' || filtered || n.shadow || n.grad || n.ink || !ok || (n.type === 'text' && n.stroke && n.strokeW)) {
       const pad = (n.shadow ? n.shadow.blur * 1.5 + Math.max(Math.abs(n.shadow.x), Math.abs(n.shadow.y)) : 0) + (n.adjust?.blur ?? 0) * 3 + Math.max(n.strokeW, reach(n)) + 2; const r = rasterNodes([{ ...n, opacity: 1, blend: 'normal' } as Node], this.d.fields, 3, pad); const img = await this.image(uid(), r.canvas);
       O.push(pushGraphicsState()); if (n.opacity < 1 || n.blend !== 'normal') this.gs(n.opacity, n.blend); this.xobj(img, r.x, r.y, r.w, r.h); O.push(popGraphicsState()); return;
     }

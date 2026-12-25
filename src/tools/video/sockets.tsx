@@ -42,7 +42,7 @@ export const driveActs = (s: Studio, sel: NonNullable<Selection>, d: Dial, home:
 export const nameOf = (n: ColourNode, l: ColourNode[]) => { if (n.name) return n.name; const m = numOf(n), same = l.filter((x) => !x.name && numOf(x) === m); return same.length > 1 ? `${m.name} ${same.indexOf(n) + 1}` : m.name; };
 
 /** What a node shows on itself, from top to bottom: sliders, or something of its own that is so many rows high. */
-export type Line = { dial: Dial; extra?: undefined; rows?: undefined; tile?: undefined; part?: undefined } | { extra: 'how' | 'key' | 'file'; rows: number; dial?: undefined; tile?: undefined; part?: undefined } | { extra: Show; rows: number; part: Part; dial?: undefined; tile?: undefined } | TileLine;
+export type Line = { dial: Dial; extra?: undefined; rows?: undefined; tile?: undefined; part?: undefined } | { extra: 'how' | 'key' | 'file' | 'rest' | 'blend' | 'first' | 'alphaOut' | 'maskOut'; rows: number; dial?: undefined; tile?: undefined; part?: undefined } | { extra: Show; rows: number; part: Part; dial?: undefined; tile?: undefined } | TileLine;
 export interface TileLine { tile: Part; open: boolean; used: boolean; deep: number; rows: 1; extra?: undefined; dial?: undefined; part?: undefined }
 export const isTile = (x: Line): x is TileLine => !!x.tile;
 type Show = 'wheel' | 'net' | 'curve' | 'chosen' | 'window';
@@ -58,7 +58,8 @@ export const linesOf = (n: ColourNode, x: Layer, board: Board): Line[] => {
   const main: Dial[] = n.kind === 'source' ? SOURCE_DIALS : n.kind === 'masks' ? [] : [...(e?.dials ?? []), ...(OP_DIALS[n.how!] ?? []), ...(n.lut ? [LUTMIX] : []), MIX];
   const worked = (p: Part): boolean => (p.id === 'curves' ? !!Object.keys(n.curves ?? {}).length || !!Object.keys(n.shapes ?? {}).some((k) => k !== 'pen' && !k.startsWith('r:')) : p.id === 'key' ? !!n.key : p.id === 'window' ? !!n.window : every(p).some(used));
   const tile = (p: Part, deep: number): Line[] => { const on = open.has(p.id), use = worked(p); if (e && !use && !on) return []; const l: Line[] = [{ tile: p, open: on, used: use, deep, rows: 1 }]; if (!on) return l; if (p.show) l.push({ extra: p.show[0], rows: p.show[1], part: p }); if ((p.id === 'key' && !n.key) || (p.id === 'window' && (!n.window || n.window === 'magic'))) return l; return [...l, ...p.dials.filter((d) => !p.few || used(d)).map(at), ...(p.parts ?? []).flatMap((q) => tile(q, deep + 1))]; };
-  return [...(n.kind === 'merge' || n.kind === 'masks' ? [{ extra: 'how' as const, rows: 1 }] : []), ...(n.kind === 'source' ? [{ extra: 'file' as const, rows: 1 }] : []), ...(e?.group === 'Keying' && e.names.includes('hue') ? [{ extra: 'key' as const, rows: 2 }] : []), ...main.map(at), ...(n.kind ? [] : TILES.flatMap((p) => tile(p, 0)))];
+  const own: Line[] = ([['blend', !n.kind || n.how === 'layers'], ['first', (n.kind === 'merge' || n.kind === 'masks') && (n.from?.length ?? 0) > 1], ['alphaOut', n.alpha], ['maskOut', n.mask || n.how === 'hold']] as const).flatMap(([extra, on]) => (on ? [{ extra, rows: 1 }] : []));
+  return [...(n.kind === 'merge' || n.kind === 'masks' ? [{ extra: 'how' as const, rows: 1 }] : []), ...(n.kind === 'source' ? [{ extra: 'file' as const, rows: 1 }] : []), ...(e?.group === 'Keying' && e.names.includes('hue') ? [{ extra: 'key' as const, rows: 2 }] : []), ...(n.when ? [{ extra: 'rest' as const, rows: 1 }] : []), ...main.map(at), ...own, ...(n.kind ? [] : TILES.flatMap((p) => tile(p, 0)))];
 };
 export const highOf = (l: Line[]) => l.reduce((a, x) => a + (x.dial ? 1 : x.rows) * ROW, 0) + (l.length ? 8 : 0);
 

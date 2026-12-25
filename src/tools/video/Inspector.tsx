@@ -1,11 +1,10 @@
 import React from 'react';
 import { IconAlignCenter, IconAlignLeft, IconAlignRight, IconFlipHorizontal, IconFlipVertical, IconPlugConnected, IconRotateClockwise2, IconStack2, IconTrash, IconVolume, IconVolumeOff, IconX } from '@tabler/icons-react';
-import { cx } from '../../ui';
 import { KeyDot, dotOf } from '../media/curves';
 import { DialActs } from '../media/dial';
 import { FnButton, pointActs } from '../media/functions';
 import { Fader, IconButton, Pick, useClock } from '../media/kit';
-import { AUDIO_DIALS, CLIP_DIALS, FONTS, FONT_NAMES, GRADE_DIALS, MIXES, PLAIN, TEXT_DIALS, endOf, inside, lengthOf, lifted, still, timecode, valueOf, type AudioItem, type Clip, type Dial, type Grade, type Mix, type Selection, type TextItem } from './model';
+import { AUDIO_DIALS, CLIP_DIALS, FONTS, FONT_NAMES, GRADE_DIALS, MIXES, TEXT_DIALS, inside, lengthOf, lifted, still, valueOf, type AudioItem, type Clip, type Dial, type Mix, type Selection, type TextItem } from './model';
 import { isQuiet } from './sound';
 import { driveActs, feedOf, momentIn, nameOf } from './sockets';
 import { useStudio } from './studio';

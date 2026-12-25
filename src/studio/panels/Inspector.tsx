@@ -4,7 +4,8 @@ import { BalloonSlider, ColorPicker, DashBorder, DualSwitch, Elevated, PieButton
 import { FORMAT_META } from '../../utils/imageCodecs';
 import { addPage, align, removePage, rotatePage, toggle, type Align } from '../commands';
 import { assets, ctx2d } from '../assets';
-import { addFont, allFamilies, cssFont, family } from '../fonts';
+import { family } from '../fonts';
+import { FontPicker } from '../FontPicker';
 import { exportDoc, type ExportOpts, type Format } from '../io/files';
 import { BLENDS, FORMATS, FORMATS_PX, NO_ADJUST, moveBy, setBox, unionBox, walk, type Adjust, type Cell, type FieldNode, type ImageNode, type Node, type Page, type TableNode, type TextNode, type TextStyle } from '../model';
 import { effect, type Effect } from '../paint';
@@ -44,9 +45,9 @@ const PageCard: React.FC = () => {
 /* ---------- text ---------- */
 type Styled = TextNode | TableNode;
 const TextRows: React.FC<{ n: Styled; put: (p: Partial<TextStyle>) => void }> = ({ n, put }) => {
-  const file = useRef<HTMLInputElement>(null), [, bump] = useState(0); const f = family(n.font); const ws = f.std ? [400, 700] : Object.keys(f.ttf!).map(Number).concat(Object.keys(f.ttf!).length === 1 ? [700] : []);
-  return <><Head end={<button type="button" className="link" onClick={() => file.current?.click()}>{T.addFont}</button>}>{T.font}</Head><input ref={file} type="file" hidden accept=".ttf,.otf,.woff" onChange={(e) => { const x = e.target.files?.[0]; if (x) void withToast(T.opening, T.opened, T.openFail, async () => { put({ font: await addFont(x), weight: 400 }); bump((v) => v + 1); }); e.target.value = ''; }} />
-    <select className="select" aria-label={T.font} value={n.font} style={{ font: cssFont({ ...n, size: 15, italic: false, weight: 400 }) }} onChange={(e) => put({ font: e.target.value })}>{allFamilies().map((q) => <option key={q.name} style={{ fontFamily: q.css }}>{q.name}</option>)}</select>
+  const f = family(n.font); const ws = f.weights ?? (f.std ? [400, 700] : Object.keys(f.ttf!).map(Number).concat(Object.keys(f.ttf!).length === 1 ? [700] : []));
+  return <><Head>{T.font}</Head>
+    <FontPicker className="select" value={n.font} onChange={(font) => put({ font })} />
     <div className="weights">{[...new Set(ws)].map((w) => <button key={w} type="button" className="chip" aria-pressed={n.weight === w} style={{ fontWeight: w }} onClick={() => put({ weight: w as 400 })}>{w}</button>)}</div>
     <Pair><Num label={T.size} value={n.size} min={1} max={2000} onChange={(size) => put({ size })} /><Num label={T.line} value={n.line} min={0.5} max={5} step={0.05} onChange={(line) => put({ line })} /><Num label={T.letter} value={n.letter} min={-50} max={200} step={0.1} onChange={(letter) => put({ letter })} /><Num label={T.word} value={n.word} min={-50} max={200} step={0.5} onChange={(word) => put({ word })} /></Pair></>;
 };

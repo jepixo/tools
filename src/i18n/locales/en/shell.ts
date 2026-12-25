@@ -33,7 +33,7 @@ export default {
   'shell.detect.text': 'Text pasted. What would you like to do with it?',
   'shell.navHome': 'Home',
   'shell.navTools': 'All tools',
-  'shell.navStudio': 'Studio',
+  'shell.navStudio': 'Image/PDF studio',
   'shell.navAudio': 'Audio studio',
   'shell.nav': 'Main navigation',
   'shell.askLabel': 'Find a tool or describe a task',

@@ -1,8 +1,8 @@
 import { getAudioContext } from '../../utils/audioCore';
 import { Clock, uid } from '../media/kit';
 import { allAt, anyMoving, boostAt, deviceAt, masterAt, shiftOf, trackAt, varied, type Moving } from './auto';
-import { KINDS, Unit, freshOf, origin, ready, setEase, setPen, turn, type Device } from './devices';
-import { toAmp } from './dsp';
+import { KINDS, Unit, freshOf, newDevice, origin, ready, setEase, setPen, turn, type Device } from './devices';
+import { loudness, toAmp } from './dsp';
 
 /** A stretch of sound on a track. Trimming only moves `from` and `to`, so what was trimmed can be pulled out again. */
 export interface Piece extends Moving {
@@ -12,7 +12,11 @@ export interface Piece extends Moving {
   voice?: { id: string; buffer: AudioBuffer; from: number; to: number };
 }
 export interface Track extends Moving { id: string; name: string; hue: string; gain: number; pan: number; muted: boolean; solo: boolean; clips: Piece[]; fx: Device[]; /** A bus has no clips: it plays what other tracks send to it. */ bus?: boolean; sends: Record<string, number> }
-export interface Project { tracks: Track[]; master: { gain: number; fx: Device[] } & Moving }
+/** What holds for the whole project. An export starts from these. */
+export interface Settings { rate: number; bits: 16 | 24 | 32; /** Loudness an export is brought to, in LUFS. 0 leaves it as mixed. */ loud: number }
+export const SET: Settings = { rate: 48000, bits: 24, loud: 0 };
+export const RATES = [44100, 48000, 88200, 96000], LOUD: [number, string][] = [[0, 'As mixed'], [-14, 'Streaming, -14 LUFS'], [-16, 'Podcast, -16 LUFS'], [-23, 'Broadcast, -23 LUFS']];
+export interface Project { set?: Partial<Settings>; tracks: Track[]; master: { gain: number; fx: Device[] } & Moving }
 export const MASTER = 'master';
 export const EMPTY: Project = { tracks: [], master: { gain: 1, fx: [] } };
 
@@ -146,6 +150,8 @@ export async function mixdown(project: Project, from = 0, to?: number, rate = ge
   let n = want; const a = raw.getChannelData(0), b = raw.getChannelData(1), least = to === undefined ? Math.min(want, Math.ceil(totalOf(project.tracks) * rate)) : want; while (n > least && Math.abs(a[n - 1 + rig.late]) < 3e-5 && Math.abs(b[n - 1 + rig.late]) < 3e-5) n--;
   const out = getAudioContext().createBuffer(2, n, rate); out.copyToChannel(a.subarray(rig.late, rig.late + n), 0); out.copyToChannel(b.subarray(rig.late, rig.late + n), 1); return out;
 }
+/** Brings a mix to a loudness. That can push peaks over the top, so a limiter catches them. */
+export async function leveled(mix: AudioBuffer, aim: number): Promise<AudioBuffer> { const by = aim ? aim - loudness(mix) : NaN; if (!Number.isFinite(by)) return mix; const k = trackOf('mix', '', [{ ...pieceOf('mix', mix), gain: by }]); return mixdown({ tracks: [k], master: { gain: 1, fx: [newDevice('limit')] } }, 0, mix.duration, mix.sampleRate); }
 
 const names = new WeakMap<AudioBuffer, number>(); let nextName = 0;
 const nameOf = (b: AudioBuffer) => { if (!names.has(b)) names.set(b, nextName++); return names.get(b)!; };

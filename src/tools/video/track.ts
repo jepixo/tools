@@ -5,14 +5,19 @@ interface Pose { x: number; y: number; /** Size and turn together, as `size * co
 interface Spot { x: number; y: number; /** What it has to say: spots in the middle of the window count most. */ k: number }
 type Grey = Float32Array;
 
+/** Goes to a moment of a video and tells when the picture that is shown there really begins, which can be a little earlier than asked for. */
+export async function goTo(el: HTMLVideoElement, t: number, wait: (name: string) => Promise<void>): Promise<number> {
+  if (Math.abs(el.currentTime - t) < 1e-3) return t; let shown: number | undefined, tell = () => {}; const seen = new Promise<void>((ok) => { tell = ok; }), id = el.requestVideoFrameCallback?.((_, m) => { shown = m.mediaTime; tell(); }), done = wait('seeked'); el.currentTime = t; await done;
+  if (id !== undefined && shown === undefined) { await Promise.race([seen, new Promise((r) => setTimeout(r, 120))]); if (shown === undefined) el.cancelVideoFrameCallback(id); } return shown !== undefined && Math.abs(shown - t) < 0.25 ? shown : t;
+}
 export async function follow(url: string, from: number, to: number, at: { x: number; y: number; w: number; h: number; turn?: number; round?: boolean }, step: number, onStep: (share: number) => boolean): Promise<{ path: Seen[]; lost: boolean }> {
   const el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = url;
   const wait = (name: string) => new Promise<void>((ok, no) => { const stop = setTimeout(() => no(new Error('The video did not answer')), 8000); el.addEventListener(name, () => { clearTimeout(stop); ok(); }, { once: true }); el.addEventListener('error', () => { clearTimeout(stop); no(new Error('The video could not be read')); }, { once: true }); });
   try {
     await wait('loadeddata'); const H = Math.max(2, Math.round((W * el.videoHeight) / el.videoWidth)), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true })!;
-    const grab = async (t: number): Promise<Grey> => { if (Math.abs(el.currentTime - t) > 1e-3) { const done = wait('seeked'); el.currentTime = t; await done; } g.drawImage(el, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, out = new Float32Array(W * H); for (let i = 0; i < out.length; i++) out[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]; return out; };
+    let at0 = from; const grab = async (t: number): Promise<Grey> => { at0 = await goTo(el, t, wait); g.drawImage(el, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, out = new Float32Array(W * H); for (let i = 0; i < out.length; i++) out[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]; return out; };
     const first = await grab(from), path: Seen[] = [{ t: from, dx: 0, dy: 0, size: 1, turn: 0 }], dir = Math.sign(to - from), all = Math.abs(to - from); let lost = false; const f = follower(first, W, H, { x: at.x * W, y: at.y * H, w: Math.max(12, at.w * W), h: Math.max(12, at.h * H), turn: at.turn ?? 0, round: !!at.round });
-    for (let k = step; k <= all + 1e-6; k += step) { const t = from + dir * k, p = f(await grab(t)); if (!p) { lost = true; break; } path.push({ t, dx: p.x / W, dy: p.y / H, size: Math.hypot(p.c, p.s), turn: (Math.atan2(p.s, p.c) * 180) / Math.PI }); if (!onStep(k / all)) break; }
+    for (let k = step; k <= all + 1e-6; k += step) { const t = from + dir * k, p = f(await grab(t)); if (!p) { lost = true; break; } if (dir * (at0 - path.at(-1)!.t) > 1e-3) path.push({ t: at0, dx: p.x / W, dy: p.y / H, size: Math.hypot(p.c, p.s), turn: (Math.atan2(p.s, p.c) * 180) / Math.PI }); if (!onStep(k / all)) break; }
     for (let i = 1; i < path.length; i++) { let d = path[i].turn - path[i - 1].turn; while (d > 180) { path[i].turn -= 360; d -= 360; } while (d < -180) { path[i].turn += 360; d += 360; } } return { path, lost };
   } finally { el.removeAttribute('src'); el.load(); }
 }

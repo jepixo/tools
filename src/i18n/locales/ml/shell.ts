@@ -33,7 +33,7 @@ const shell: Record<keyof typeof en, Message> = {
   'shell.detect.text': 'ടെക്സ്റ്റ് ഒട്ടിച്ചു. ഇനി എന്തു ചെയ്യണം?',
   'shell.navHome': 'ഹോം',
   'shell.navTools': 'എല്ലാ ടൂളുകളും',
-  'shell.navStudio': 'സ്റ്റുഡിയോ',
+  'shell.navStudio': 'ഇമേജ്/PDF സ്റ്റുഡിയോ',
   'shell.navAudio': 'ഓഡിയോ സ്റ്റുഡിയോ',
   'shell.nav': 'പ്രധാന നാവിഗേഷൻ',
   'shell.askLabel': 'ടൂൾ തിരയുക അല്ലെങ്കിൽ ജോലി വിവരിക്കുക',

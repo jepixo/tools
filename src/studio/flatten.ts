@@ -6,7 +6,7 @@ import { bakeIn, mergeAll } from './ops';
 import { edges, expand, trace } from './paths';
 import { cellBox, cellStyle, rasterNodes, rasterPage } from './render';
 import { colName, show } from './sheet/formula';
-import { curPage, edit, endGesture, fresh, get, set, setNodes, setPage } from './store';
+import { curPage, edit, endGesture, fresh, get, mark, set, setNodes, setPage } from './store';
 import { flow, setType } from './text';
 import { toast } from '../ui';
 
@@ -36,12 +36,12 @@ function glyph(g: Glyph, k: number, dx: number, dy: number, lean: number): Sub[]
 interface Letter { name: string; subs: Sub[] }
 /** Straight from the font: exactly as drawn. Null if the font has no file or lacks a letter, or would come out differently. */
 async function exact(n: TextNode, t: string): Promise<Letter[] | null> {
-  const f = family(n.font), ws = Object.keys(f.ttf ?? {}).map(Number); if (!ws.length || n.along || (n.weight >= 600 && Math.max(...ws) < 600)) return null; const w = ws.reduce((a, b) => (Math.abs(b - n.weight) < Math.abs(a - n.weight) ? b : a)); let font: Font; try { font = await fontFile(f.ttf![w]!); } catch (e) { console.warn(e); return null; }
+  const f = family(n.font), ws = Object.keys(f.ttf ?? {}).map(Number); if (!ws.length || n.along || (n.weight >= 600 && Math.max(...ws) < 600)) return null; const w = ws.reduce((a, b) => (Math.abs(b - n.weight) < Math.abs(a - n.weight) ? b : a)); let font: Font; const own = n.italic && f.lean?.[w]; try { font = await fontFile(own || f.ttf![w]!); } catch (e) { console.warn(e); return null; }
   const l = flow(t, n, n.w, n.list), y0 = n.valign === 'middle' ? (n.h - l.h) / 2 : n.valign === 'bottom' ? n.h - l.h : 0, k = n.size / font.unitsPerEm, out: Letter[] = [], bars: { x: number; y: number; w: number }[] = [], thick = Math.max(0.6, n.size / 16); setType(probe, n);
   for (const line of l.lines) {
     for (const p of line.words ?? [{ text: line.text, x: line.x }]) {
       if (!p.text) continue; if ([...p.text].some((c) => !font.hasGlyphForCodePoint(c.codePointAt(0)!))) return null; const run = font.layout(p.text); let x = p.x, wide = 0; const from = out.length;
-      run.glyphs.forEach((g, i) => { const o = run.positions[i], subs = glyph(g, k, x + o.xOffset * k, y0 + line.y - o.yOffset * k, n.italic ? 0.25 : 0), step = o.xAdvance * k + n.letter + (g.codePoints.includes(32) ? n.word : 0); if (subs.length) out.push({ name: String.fromCodePoint(...g.codePoints), subs }); x += step; wide += step; });
+      run.glyphs.forEach((g, i) => { const o = run.positions[i], subs = glyph(g, k, x + o.xOffset * k, y0 + line.y - o.yOffset * k, n.italic && !own ? 0.25 : 0), step = o.xAdvance * k + n.letter + (g.codePoints.includes(32) ? n.word : 0); if (subs.length) out.push({ name: String.fromCodePoint(...g.codePoints), subs }); x += step; wide += step; });
       if (Math.abs(wide - probe.measureText(p.text).width) > Math.max(0.6, n.size * 0.02 * Math.sqrt(p.text.length))) { out.length = from; return null; }
     }
     if (line.w && n.underline) bars.push({ x: line.x, y: y0 + line.y + n.size * 0.12, w: line.w }); if (line.w && n.strike) bars.push({ x: line.x, y: y0 + line.y - n.size * 0.27, w: line.w });
@@ -62,7 +62,7 @@ function followed(n: TextNode): Letter[] {
   return sets.sort((x, y) => (Math.abs(x[0].c - y[0].c) > n.size * 0.7 ? x[0].c - y[0].c : x[0].a - y[0].a)).map((l, i) => ({ name: `Letter ${i + 1}`, subs: l.map((q) => q.s) }));
 }
 /** What a layer keeps when it becomes something else. */
-const looks = (n: Node): Partial<PathNode> => { const { name, x, y, w, h, rot, opacity, blend, hidden, locked, clip, shadow, adjust, styles, mask, cut, fade, nodes, comp, nums, drives, keys, span, fill, grad, stroke, strokeW, dash, edge } = n; return { name, x, y, w, h, rot, opacity, blend, hidden, locked, clip, shadow, adjust, styles, mask, cut, fade, nodes, comp, nums, drives, keys, span, fill, grad, stroke, strokeW, dash, edge }; };
+const looks = (n: Node): Partial<PathNode> => { const { name, x, y, w, h, rot, opacity, blend, hidden, locked, clip, shadow, adjust, styles, mask, cut, fade, nodes, comp, nums, drives, keys, span, fill, grad, stroke, strokeW, dash, edge, ink } = n; return { name, x, y, w, h, rot, opacity, blend, hidden, locked, clip, shadow, adjust, styles, mask, cut, fade, nodes, comp, nums, drives, keys, span, fill, grad, stroke, strokeW, dash, edge, ink }; };
 const tied = (n: Node) => !!(n.mask || n.cut || n.nodes?.length || n.comp?.length || n.fade || n.keys || n.shadow || n.styles);
 async function letters(n: TextNode, o: ToShapes): Promise<Node[]> {
   const t = show(n.text, get().doc.fields); if (!t.trim()) return [n]; if (/\p{Extended_Pictographic}/u.test(t) && !/^[\d\s#*©®™]*$/u.test(t)) return coloured(n, 'many');
@@ -122,8 +122,8 @@ export async function toShapes(ids = get().sel, o: ToShapes = {}) {
   if (busy) return; const page = get().page, l = meant(ids).filter((n) => n.type !== 'adjust' && n.type !== 'field'); if (!l.length) { toast('Select what should become shapes.'); return; } busy = true; const slow = window.setTimeout(() => toast('Turning it into shapes…'), 500);
   try {
     const to = new Map<string, { was: Node; now: Node[] }>(); for (const n of l) { const now = await shaped(n, o); if (now.length !== 1 || now[0] !== n) to.set(n.id, { was: n, now }); } clearTimeout(slow);
-    if (to.size) { const key = `g:shapes${performance.now()}`; const go = (q: Node[]): Node[] => { let hit = false; const r = q.flatMap((n) => { const t = to.get(n.id); if (t && t.was === n) { hit = true; return t.now; } if (n.type !== 'group') return [n]; const kids = go(n.kids); if (kids === n.kids) return [n]; hit = true; return [{ ...n, kids, ...unionBox(kids) }]; }); return hit ? r : q; }; edit((d) => setNodes(d, page, go), key, { sel: get().page === page ? l.map((n) => n.id) : get().sel, editing: null, cell: null, mask: null }); endGesture(); }
-    if (o.lines && l.some((n) => canPath(n) && n.stroke && n.strokeW)) await expand(); else if (!to.size) toast(l.every((n) => n.locked) ? 'Unlock it first.' : l.some((n) => n.type === 'image') ? 'Choose how many colours the picture should be drawn in.' : 'These are shapes already.'); else toast(to.size > 1 ? `${to.size} layers are shapes now` : 'It is made of shapes now', 'ok');
+    const join = mark(); if (to.size) { const key = `g:shapes${performance.now()}`; const go = (q: Node[]): Node[] => { let hit = false; const r = q.flatMap((n) => { const t = to.get(n.id); if (t && t.was === n) { hit = true; return t.now; } if (n.type !== 'group') return [n]; const kids = go(n.kids); if (kids === n.kids) return [n]; hit = true; return [{ ...n, kids, ...unionBox(kids) }]; }); return hit ? r : q; }; edit((d) => setNodes(d, page, go), key, { sel: get().page === page ? l.map((n) => n.id) : get().sel, editing: null, cell: null, mask: null }); endGesture(); }
+    if (o.lines && l.some((n) => canPath(n) && n.stroke && n.strokeW)) { await expand(); join(); } else if (!to.size) toast(l.every((n) => n.locked) ? 'Unlock it first.' : l.some((n) => n.type === 'image') ? 'Choose how many colours the picture should be drawn in.' : 'These are shapes already.'); else toast(to.size > 1 ? `${to.size} layers are shapes now` : 'It is made of shapes now', 'ok');
   } catch (e) { clearTimeout(slow); console.error(e); toast('That could not be turned into shapes', 'bad'); } finally { busy = false; }
 }
 /** Turns layers into pictures, each on its own. */

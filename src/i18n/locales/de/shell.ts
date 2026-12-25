@@ -33,7 +33,7 @@ const shell: Record<keyof typeof en, Message> = {
   'shell.detect.text': 'Text eingefügt. Was möchten Sie damit tun?',
   'shell.navHome': 'Start',
   'shell.navTools': 'Alle Tools',
-  'shell.navStudio': 'Studio',
+  'shell.navStudio': 'Bild-/PDF-Studio',
   'shell.navAudio': 'Audiostudio',
   'shell.nav': 'Hauptnavigation',
   'shell.askLabel': 'Tool suchen oder Aufgabe beschreiben',

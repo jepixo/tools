@@ -3,7 +3,7 @@ import { IconArrowUpRight, IconBook2, IconMoon, IconPlus, IconSun, IconX } from 
 import type { HistoryEntry, ToolCategory, ToolDefinition } from '../types/tool';
 import { LOCALES, LOCALE_NAMES, useI18n } from '../i18n';
 import { Belt } from './Belt';
-import { CATEGORY_HUE, ToolIcon } from './ToolIcon';
+import { CATEGORY_HUE, hueOf, ToolIcon } from './ToolIcon';
 import { Scene } from './Scene';
 import { Shelf, type ShelfProps } from './Shelf';
 import { ToolStage, ToolView } from './ToolView';
@@ -11,7 +11,7 @@ import { S } from './strings';
 import { useTheme } from './theme';
 import './home.css';
 
-const hue = (t: ToolDefinition) => ({ '--hue': CATEGORY_HUE[t.category] }) as React.CSSProperties;
+const hue = (t: ToolDefinition) => ({ '--hue': hueOf(t) }) as React.CSSProperties;
 const useMedia = (q: string) => useSyncExternalStore((on) => { const mq = matchMedia(q); mq.addEventListener('change', on); return () => mq.removeEventListener('change', on); }, () => matchMedia(q).matches);
 const ago = (t: number) => {
   const m = Math.round((t - Date.now()) / 60000); const f = new Intl.RelativeTimeFormat(document.documentElement.lang || 'en', { numeric: 'auto', style: 'narrow' });
@@ -117,7 +117,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
   const go = () => { if (pick) onOpen(pick); else if (tool && !typed) setSheet('tools'); else onGo(); };
   const row = (t: ToolDefinition, extra?: React.ReactNode, label = t.name) => <button key={t.id} type="button" className="sheet-row" style={hue(t)} onClick={() => onOpen(t)}><ToolIcon id={t.id} /><span>{label}</span>{extra}</button>;
   const cats = Object.keys(CATEGORY_HUE) as ToolCategory[];
-  const studios = ['unified-studio', 'audio-studio', 'video-studio'].map(byId).filter((t) => !!t);
+  const studios = ['image-studio', 'audio-studio', 'video-studio'].map(byId).filter((t) => !!t);
 
   return (
     <div ref={root} className="landing" data-theme={theme} data-tool={tool ? '' : undefined} data-roomy={roomy ? (chat ? 'ask' : '') : undefined} data-one={held === 1 ? '' : undefined} data-empty={held ? undefined : ''} data-stage={pick && wide ? '' : undefined} data-picked={pick ? '' : undefined}>
@@ -171,7 +171,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
         <Sheet className="sheet-tools" label={S.navTools} onClose={close}>
           <div className="sheet-studios">{studios.map((t) => row(t, null, t.id === 'audio-studio' ? S.navAudio : t.id === 'video-studio' ? 'Video studio' : S.navStudio))}</div>
           <div className="sheet-list">
-            {cats.map((c) => <section key={c} style={{ '--hue': CATEGORY_HUE[c] } as React.CSSProperties}><h3>{tr(`shell.category.${c}`)}</h3><div>{tools.filter((t) => t.category === c && !studios.includes(t)).map((t) => row(t))}</div></section>)}
+            {cats.map((c) => <section key={c} style={{ '--hue': CATEGORY_HUE[c] } as React.CSSProperties}><h3>{tr(`shell.category.${c}`)}</h3><div>{tools.filter((t) => t.category === c && !studios.includes(t) && t.id !== 'unified-studio' /* the same as PDF Studio */).map((t) => row(t))}</div></section>)}
           </div>
           <footer>
             <div className="sheet-lang" role="group" aria-label={S.language}>{LOCALES.map((l) => <button key={l} type="button" lang={l} aria-pressed={l === locale} onClick={() => setLocale(l)}>{LOCALE_NAMES[l]}</button>)}</div>

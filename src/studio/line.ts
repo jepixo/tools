@@ -49,8 +49,10 @@ function head(kind: Head, x: number, y: number, a: number, sw: number, size: num
 /** What has to be drawn for the outline of a shape. */
 export interface Drawn { /** A plain stroke. */ width?: number; cap: CanvasLineCap; join: CanvasLineJoin; dash?: number[]; shift: number; /** Shapes to fill in the colour of the outline. */ fill?: Sub[]; /** The part of the outline that may show. */ keep?: 'in' | 'out' }
 const kept = new WeakMap<Node, Drawn | null>();
+/** Tells how far a line painted by a brush reaches. Whoever paints them fills this in. */
+export const brushed: { reach?: (n: Node) => number } = {};
 export function lineOf(n: Node): Drawn | null {
-  if (!n.stroke || !n.strokeW) return null; const had = kept.get(n); if (had !== undefined) return had; const l = n.edge ?? {}, isPath = n.type === 'path', subs = outline(n), shut = subs.length > 0 && subs.every((s) => s.closed);
+  if (!n.stroke || !n.strokeW || n.ink) return null; const had = kept.get(n); if (had !== undefined) return had; const l = n.edge ?? {}, isPath = n.type === 'path', subs = outline(n), shut = subs.length > 0 && subs.every((s) => s.closed);
   const keep = shut && (l.side === 'in' || l.side === 'out') ? l.side : undefined, w = n.strokeW * (keep ? 2 : 1), cap = l.cap ?? (isPath ? 'round' : 'butt'), join = l.join ?? (isPath ? 'round' : 'miter'), dash = n.dash?.length ? n.dash : undefined, out: Drawn = { cap, join, shift: l.shift ?? 0, dash, keep }, fill: P[][] = [];
   if (!l.wide || l.wide.length < 2) out.width = w; else for (const s of subs) {
     let pts = flatten(s); if (pts.length < 2) continue; if (s.closed) pts.push(pts[0]); const all = gaps(pts).pop() || 1; pts = dense(pts, Math.max(1, all / 120));
@@ -63,7 +65,7 @@ export function lineOf(n: Node): Drawn | null {
 }
 /** How far the drawing of a layer may reach past its box. */
 export function reach(n: Node): number {
-  let r = n.type === 'text' && n.along ? n.size * 1.5 : 0; if (!n.stroke || !n.strokeW) return r; const l = n.edge, w = n.strokeW * Math.max(1, ...(l?.wide ?? [])); r = Math.max(r, w * (l?.side === 'out' ? 1 : 0.5) * ((l?.join ?? (n.type === 'path' ? 'round' : 'miter')) === 'miter' && ['star', 'polygon', 'path'].includes(n.type) ? 4 : 1.5));
+  let r = n.type === 'text' && n.along ? n.size * 1.5 : 0; if (!n.stroke || !n.strokeW) return r; if (n.ink) return Math.max(r, brushed.reach?.(n) ?? n.strokeW); const l = n.edge, w = n.strokeW * Math.max(1, ...(l?.wide ?? [])); r = Math.max(r, w * (l?.side === 'out' ? 1 : 0.5) * ((l?.join ?? (n.type === 'path' ? 'round' : 'miter')) === 'miter' && ['star', 'polygon', 'path'].includes(n.type) ? 4 : 1.5));
   return n.type === 'path' && (n.arrow || l?.start || l?.end) ? Math.max(r, (6 + n.strokeW * 3.2) * (l?.size ?? 1) * 1.15) : r;
 }
 /** Rounds the corners of an outline. Curves are left as they are. */

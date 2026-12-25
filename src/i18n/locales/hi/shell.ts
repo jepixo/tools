@@ -33,7 +33,7 @@ const shell: Record<keyof typeof en, Message> = {
   'shell.detect.text': 'टेक्स्ट पेस्ट हुआ। इसके साथ क्या करना है?',
   'shell.navHome': 'होम',
   'shell.navTools': 'सभी टूल्स',
-  'shell.navStudio': 'स्टूडियो',
+  'shell.navStudio': 'इमेज/PDF स्टूडियो',
   'shell.navAudio': 'ऑडियो स्टूडियो',
   'shell.nav': 'मुख्य नेविगेशन',
   'shell.askLabel': 'टूल खोजें या काम बताएँ',

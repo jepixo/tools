@@ -1,11 +1,15 @@
+import { OLD, isOld, renewed, silent, soundOf } from './old';
 import { RAWS, readRaw, type Deep } from './raw';
+import { speaks } from '../video/film';
+import { reading } from './Reading';
+import { toast } from '../../ui/overlays';
 
 /** Opens in the studios what the other tools of this site can read, by making something of it that every browser shows. */
 const PICTURES = /\.(hei[cf]|tiff?|psd|psb|tga|qoi|pnm|ppm|pgm|pbm|ico)$/i, PAGES = /\.(pdf|ai)$/i, DESIGNS = /\.(fig|pen|sketch|jpxo)$/i, SOUNDS = /\.(aiff?|aifc)$/i;
 export const SUBTITLES = /\.(srt|vtt)$/i;
 const rest = (r: RegExp) => r.source.match(/\((.*)\)/)![1].replace('hei[cf]', 'heic|heif').replace('tiff?', 'tif|tiff').replace('aiff?', 'aif|aiff').split('|').map((x) => `.${x}`).join(',');
-export const PICKS = ['video/*,image/*,.mkv,.mov,.m4v', ...[PICTURES, PAGES, DESIGNS, RAWS, SUBTITLES].map(rest)].join(','), HEARS = `audio/*,video/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm,.mkv,.mov,${rest(SOUNDS)}`;
-export const opens = (f: File) => [PICTURES, PAGES, DESIGNS, RAWS, SOUNDS].some((r) => r.test(f.name)) || /^(video|image|audio)\//.test(f.type) || /\.(mp4|webm|mov|m4v|ogv|mkv|png|jpe?g|webp|gif|bmp|avif|svg|mp3|wav|ogg|m4a|aac|opus|flac)$/i.test(f.name);
+export const PICKS = ['video/*,image/*,.mkv,.mov,.m4v,.avi,.divx', ...[PICTURES, PAGES, DESIGNS, RAWS, SUBTITLES].map(rest)].join(','), HEARS = `audio/*,video/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.webm,.mkv,.mov,.avi,.divx,${rest(SOUNDS)}`;
+export const opens = (f: File) => [PICTURES, PAGES, DESIGNS, RAWS, SOUNDS, OLD].some((r) => r.test(f.name)) || /^(video|image|audio)\//.test(f.type) || /\.(mp4|webm|mov|m4v|ogv|mkv|png|jpe?g|webp|gif|bmp|avif|svg|mp3|wav|ogg|m4a|aac|opus|flac)$/i.test(f.name);
 
 /** A picture that moves, such as a GIF: its frames, and the second each one ends at. */
 export interface Moving { frames: HTMLCanvasElement[]; ends: number[] }
@@ -45,11 +49,18 @@ export async function opened(file: File): Promise<File[]> {
   const name = file.name.replace(/\.[^.]+$/, '');
   if (RAWS.test(file.name)) { const { file: f, deep } = await readRaw(file); if (deep) extras.set(f, { deep }); return [f]; }
   if (SOUNDS.test(file.name)) return [await aiff(file)];
+  if (await isOld(file)) { const strip = reading(file.name); try { const f = await renewed(file, strip.tell); if (f && silent.has(file)) toast(`The sound of ${file.name} is of a kind that cannot be read here`, 'bad', 6000); return f ? [f] : []; } finally { strip.done(); } }
   if (PAGES.test(file.name) || file.type === 'application/pdf') { const { openPdfJsDocument, renderPdfPageToCanvas } = await import('../../utils/pdfCore'), doc = await openPdfJsDocument(file), out: File[] = [], n = Math.min(60, doc.numPages); for (let i = 1; i <= n; i++) out.push(await png(await renderPdfPageToCanvas(doc, i, 2), n > 1 ? `${name} ${i}` : name)); return out; }
   if (DESIGNS.test(file.name)) { const { rasterPage } = await import('../../studio/render'), doc = /\.jpxo$/i.test(file.name) ? (await (await import('../../studio/io/files')).readProject(file)).doc : await (await import('../../studio/io/design')).readDesign(file), out: File[] = []; for (const p of doc.pages.slice(0, 60)) out.push(await png(await rasterPage(p, doc.fields, Math.min(3, Math.max(1, 1920 / Math.max(p.w, p.h))), true), doc.pages.length > 1 ? `${name} ${p.name || out.length + 1}` : name)); return out; }
   if (PICTURES.test(file.name) || /image\/(hei[cf]|tiff|vnd\.adobe|x-(tga|portable|icon))/.test(file.type)) { const { decodeImageToCanvas } = await import('../../utils/imageCodecs'); return [await png(await decodeImageToCanvas(file), name)]; }
   try { const m = await moving(file); if (m) extras.set(file, { moving: m }); } catch (e) { console.warn('Shown as a still picture', e); } return [file];
 }
+
+/** A file whose sound the browser can read. Of a film only the sound is taken. */
+export async function heard(file: File): Promise<File> { return SOUNDS.test(file.name) ? aiff(file) : (await isOld(file)) ? ((await soundOf(file).catch(() => undefined)) ?? file) : file; }
+
+/** Whether this is a film without any sound. */
+export async function mute(file: File): Promise<boolean> { if (await isOld(file)) return !(await soundOf(file).catch(() => file)); if (!/^video\//.test(file.type)) return false; const url = URL.createObjectURL(file); try { return !(await speaks(url)); } finally { URL.revokeObjectURL(url); } }
 
 /** The lines of an .srt or .vtt file. */
 export function subtitles(text: string): { from: number; to: number; text: string }[] {
