@@ -430,5 +430,15 @@ const ui: Record<keyof typeof en, Message> = {
   'daw.exported': '{name} निर्यात झाली ({size})',
   'daw.status': 'ट्रॅक: {count} · हलवण्यासाठी वरची पट्टी ओढा · कापण्यासाठी पिवळ्या कडा ओढा',
   'daw.ready': 'तयार',
+  'daw.split': 'प्लेहेडवर विभागा',
+  'daw.duplicate': 'प्रत बनवा',
+  'daw.snap': 'कडांना चिकटवा',
+  'daw.fit': 'विंडोमध्ये बसवा',
+  'daw.volume': 'आवाज',
+  'daw.pan': 'पॅन',
+  'daw.applyToClip': 'क्लिपवर लागू करा',
+  'daw.pickClip': 'आवाज बदलण्यासाठी एक क्लिप निवडा.',
+  'daw.unreadable': '{name} उघडता आली नाही',
+  'daw.noMic': 'मायक्रोफोन उपलब्ध नाही',
 };
 export default ui;

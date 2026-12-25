@@ -430,5 +430,15 @@ const ui: Record<keyof typeof en, Message> = {
   'daw.exported': '{name} എക്സ്പോർട്ട് ചെയ്തു ({size})',
   'daw.status': 'ട്രാക്കുകൾ: {count} · നീക്കാൻ തലക്കെട്ട് വലിക്കുക · ട്രിം ചെയ്യാൻ മഞ്ഞ അരികുകൾ വലിക്കുക',
   'daw.ready': 'തയ്യാർ',
+  'daw.split': 'പ്ലേഹെഡിൽ വിഭജിക്കുക',
+  'daw.duplicate': 'പകർപ്പെടുക്കുക',
+  'daw.snap': 'അരികുകളിൽ ചേർക്കുക',
+  'daw.fit': 'വിൻഡോയിൽ ഒതുക്കുക',
+  'daw.volume': 'ശബ്ദം',
+  'daw.pan': 'പാൻ',
+  'daw.applyToClip': 'ക്ലിപ്പിൽ പ്രയോഗിക്കുക',
+  'daw.pickClip': 'ശബ്ദം മാറ്റാൻ ഒരു ക്ലിപ്പ് തിരഞ്ഞെടുക്കുക.',
+  'daw.unreadable': '{name} തുറക്കാനായില്ല',
+  'daw.noMic': 'മൈക്രോഫോൺ ലഭ്യമല്ല',
 };
 export default ui;

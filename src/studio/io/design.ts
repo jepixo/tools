@@ -8,7 +8,7 @@ import { importBbcJson, type ItemDecoration, type SheetNode, type SheetTextNode 
 
 const h2 = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0');
 const hex = (c: { r: number; g: number; b: number; a?: number }, o = 1) => { const a = (c.a ?? 1) * o; return `#${h2(c.r)}${h2(c.g)}${h2(c.b)}${a < 1 ? h2(a) : ''}`; };
-const blend = (b?: string): Blend => (!b || b === 'PASS_THROUGH' || /LINEAR/.test(b) ? 'normal' : (b.toLowerCase().replace('_', '-') as Blend));
+const blend = (b?: string): Blend => (!b || b === 'PASS_THROUGH' ? 'normal' : (b.toLowerCase().replace('_', '-') as Blend));
 const nearest = (n: string) => FAMILIES.find((f) => f.name.toLowerCase() === n.toLowerCase())?.name ?? (/courier|mono|code|consol/i.test(n) ? 'Courier' : /times|serif|georgia|garamond|playfair/i.test(n) && !/sans/i.test(n) ? 'Times' : /helvetica|arial|inter|roboto|sf pro/i.test(n) ? 'Helvetica' : 'Lexend');
 
 /** Figma, Pencil and Sketch files, read by OpenPencil's engine and flattened to our layers. */

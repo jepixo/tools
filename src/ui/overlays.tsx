@@ -144,7 +144,7 @@ const subs = new Set<() => void>();
 const push = () => subs.forEach((f) => f());
 const drop = (id: number) => { toasts = toasts.filter((t) => t.id !== id); push(); };
 export function toast(text: string, kind: Toast['kind'] = 'info', ms = 2600) {
-  const id = ++seq; toasts = [...toasts, { id, text, kind }].slice(-4); push();
+  const id = ++seq; toasts = [...toasts.filter((t) => t.kind === 'busy' || t.text !== text), { id, text, kind }].slice(-4); push(); // the same note twice replaces itself
   if (kind !== 'busy') window.setTimeout(() => drop(id), ms);
   return { done: (t: string, k: 'ok' | 'bad' = 'ok') => { toasts = toasts.map((x) => (x.id === id ? { ...x, text: t, kind: k } : x)); push(); window.setTimeout(() => drop(id), k === 'bad' ? 5000 : 2000); } };
 }

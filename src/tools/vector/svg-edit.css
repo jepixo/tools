@@ -9,7 +9,7 @@
 .vec-type { display: grid; min-width: 0; overflow: hidden; font-size: 15px; font-weight: 500; } .vec-type::after { content: attr(data-text); visibility: hidden; white-space: pre; padding-right: 2px; } .vec-type > *, .vec-type::after { grid-area: 1/1; min-width: 0; } .landing .vec .vec-type input { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-overflow: ellipsis; outline: 0; }
 .vec-name i { flex: none; font-style: normal; color: var(--quiet); } .vec-name svg { flex: none; width: 16px; height: 16px; margin-left: 7px; color: var(--quiet); } .vec-name label:focus-within svg { visibility: hidden; }
 .vec-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 13px; background: var(--box); } .vec .vec-tabs button { padding: 0 13px 0 10px; height: 34px; } .vec .vec-tabs [aria-selected=true] { background: var(--ground); color: var(--text); font-weight: 500; }
-.vec .vec-save { margin-left: 6px; padding: 0 14px 0 11px; background: var(--hue); color: #1f1f1f; font-weight: 500; } .vec .vec-save:hover:not(:disabled) { background: color-mix(in srgb, var(--hue) 88%, var(--text)); }
+.vec .vec-save { margin-left: 6px; padding: 0 14px 0 11px; background: var(--hue); color: var(--on); font-weight: 500; } .vec .vec-save:hover:not(:disabled) { background: color-mix(in srgb, var(--hue) 88%, var(--text)); }
 
 .vec-stage { position: relative; flex: 1; min-height: 0; border-radius: 16px; overflow: hidden; background: var(--box); }
 .vec-area { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; outline: 0; cursor: default; background: radial-gradient(circle, color-mix(in srgb, var(--text) 16%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px; }
@@ -23,7 +23,7 @@
 .vec-dot { fill: #fff; stroke: var(--hue); stroke-width: 2; } .vec-dot.is-on { fill: var(--hue); stroke: #fff; } .vec-handle { fill: var(--hue); stroke: #fff; stroke-width: 1.5; }
 
 .vec-bar { position: absolute; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px; background: var(--ground); } .vec-look { top: 10px; left: 10px; gap: 4px; } .vec-acts { top: 10px; right: 10px; } .vec-tools { left: 50%; bottom: 10px; translate: -50% 0; } .vec-tools > i { width: 2px; height: 20px; margin: 0 4px; border-radius: 2px; background: var(--box); }
-.vec .vec-tools [aria-pressed=true] { background: var(--hue); color: #1f1f1f; }
+.vec .vec-tools [aria-pressed=true] { background: var(--hue); color: var(--on); }
 .landing .vec .vec-ink { width: 38px; height: 38px; min-width: 0; padding: 5px; } .vec-ink > i { border-radius: 9px; }
 .vec-ink.is-stroke:not(.is-none) > i { background: linear-gradient(var(--ground) 0 0) center / 12px 12px no-repeat, var(--c); }
 .vec-width { width: 62px; height: 34px; padding: 0 4px 0 10px; border: 0; border-radius: 9px; background: var(--box); color: var(--text); font: inherit; font-size: 14px; outline: 0; } .vec-width:focus { box-shadow: 0 0 0 2.5px var(--hue); }

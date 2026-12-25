@@ -1,0 +1,192 @@
+import { getAudioContext } from '../../utils/audioCore';
+import { Clock, uid } from '../media/kit';
+import { allAt, anyMoving, boostAt, deviceAt, masterAt, shiftOf, trackAt, varied, type Moving } from './auto';
+import { KINDS, Unit, freshOf, origin, ready, setEase, setPen, turn, type Device } from './devices';
+import { toAmp } from './dsp';
+
+/** A stretch of sound on a track. Trimming only moves `from` and `to`, so what was trimmed can be pulled out again. */
+export interface Piece extends Moving {
+  id: string; name: string; buffer: AudioBuffer; start: number; from: number; to: number; fadeIn: number; fadeOut: number;
+  /** In decibels, or as a share of the full sound when it is `plain`, which is how the video studio counts. */ gain: number; plain?: boolean; /** Makes no sound. */ off?: boolean; fx: Device[];
+  /** The voice it wears, and how it sounded before. */
+  voice?: { id: string; buffer: AudioBuffer; from: number; to: number };
+}
+export interface Track extends Moving { id: string; name: string; hue: string; gain: number; pan: number; muted: boolean; solo: boolean; clips: Piece[]; fx: Device[]; /** A bus has no clips: it plays what other tracks send to it. */ bus?: boolean; sends: Record<string, number> }
+export interface Project { tracks: Track[]; master: { gain: number; fx: Device[] } & Moving }
+export const MASTER = 'master';
+export const EMPTY: Project = { tracks: [], master: { gain: 1, fx: [] } };
+
+/** How much louder or quieter a clip is made. */
+export const ampOf = (c: Piece, gain = c.gain) => (c.plain ? gain : toAmp(gain));
+export const lengthOf = (c: Piece) => c.to - c.from;
+export const endOf = (c: Piece) => c.start + lengthOf(c);
+export const totalOf = (tracks: Track[]) => Math.max(0, ...tracks.flatMap((t) => t.clips.map(endOf)));
+export const pieceOf = (name: string, buffer: AudioBuffer, start = 0): Piece => ({ id: uid(), name, buffer, start, from: 0, to: buffer.duration, fadeIn: 0, fadeOut: 0, gain: 0, fx: [] });
+export const trackOf = (name: string, hue: string, clips: Piece[] = [], bus = false): Track => ({ id: uid(), name, hue, gain: 1, pan: 0, muted: false, solo: false, clips, fx: [], bus, sends: {} });
+/** A bus keeps playing while something else is soloed, or its reverb would go missing. */
+export const heard = (t: Track, all: Track[]) => !t.muted && (t.solo || !!t.bus || !all.some((x) => x.solo && !x.bus)) && !(!t.solo && t.bus && all.some((x) => x.solo && x.bus));
+
+/** Cuts a clip in two at a time on the timeline. */
+export function halves(c: Piece, t: number): [Piece, Piece] | null {
+  if (t <= c.start + 0.02 || t >= endOf(c) - 0.02) return null;
+  const at = c.from + t - c.start, a = t - c.start, b = endOf(c) - t;
+  return [{ ...c, to: at, fadeIn: Math.min(c.fadeIn, a), fadeOut: 0, voice: undefined }, { ...c, id: uid(), start: t, from: at, fadeIn: 0, fadeOut: Math.min(c.fadeOut, b), fx: freshOf(c.fx), voice: undefined }];
+}
+
+/** A row of plugins between two fixed ends. Plugins that stay keep running while others come and go. Rewiring a running sound clicks, so it is faded down for a moment around it. */
+class Chain {
+  input: GainNode; output: GainNode; late = 0; units: Unit[] = []; private ids = ''; private ctx: BaseAudioContext; private all: Map<string, Unit>; private next: Device[] = []; private timer = 0; private used = false;
+  constructor(ctx: BaseAudioContext, all: Map<string, Unit>) { this.ctx = ctx; this.all = all; this.input = ctx.createGain(); this.output = ctx.createGain(); this.input.connect(this.output); }
+  sync(list: Device[]) {
+    const fx = list.filter((d) => KINDS[d.kind]), ids = fx.map((d) => d.id).join(), ctx = this.ctx, g = this.output.gain; this.next = fx;
+    if (ids !== this.ids) {
+      this.ids = ids; this.late = fx.reduce((n, d) => n + (KINDS[d.kind].late?.(ctx.sampleRate) ?? 0), 0);
+      if (this.used && ctx instanceof AudioContext && ctx.state === 'running') {
+        if (!this.timer) { g.cancelScheduledValues(ctx.currentTime); g.setTargetAtTime(0, ctx.currentTime, 0.003); this.timer = window.setTimeout(() => { this.timer = 0; this.wire(); const at = ctx.currentTime + this.late / ctx.sampleRate + 0.006; g.cancelScheduledValues(ctx.currentTime); g.setValueAtTime(0, ctx.currentTime); g.setTargetAtTime(1, at, 0.005); }, 30); }
+      } else this.wire();
+    }
+    this.used = true; if (!this.timer) this.next.forEach((d, i) => this.units[i].set(d));
+  }
+  private wire() {
+    const next = this.next.map((d) => { let u = this.all.get(d.id); if (!u || !this.units.includes(u)) { u = new Unit(this.ctx, d); this.all.set(d.id, u); } else u.set(d); return u; });
+    this.input.disconnect(); this.units.forEach((u) => u.output.disconnect()); this.units.filter((u) => !next.includes(u)).forEach((u) => { u.die(); for (const [k, v] of this.all) if (v === u) this.all.delete(k); });
+    next.reduce<AudioNode>((a, u) => { a.connect(u.input); return u.output; }, this.input).connect(this.output); this.units = next;
+  }
+  die() { clearTimeout(this.timer); this.units.forEach((u) => { u.die(); for (const [k, v] of this.all) if (v === u) this.all.delete(k); }); this.units = []; this.input.disconnect(); this.output.disconnect(); }
+}
+
+/** Two ears on a signal, for meters and pictures. */
+export class Tap {
+  l: AnalyserNode; r: AnalyserNode; /** Both sides together, in finer steps, for drawing. */ f: AnalyserNode; private s: ChannelSplitterNode; private buf = new Float32Array(2048); private seen = -1; private last: [number, number] = [0, 0];
+  constructor(ctx: BaseAudioContext, from: AudioNode) { this.s = ctx.createChannelSplitter(2); const up = ctx.createGain(); up.channelCount = 2; up.channelCountMode = 'explicit'; this.l = ctx.createAnalyser(); this.r = ctx.createAnalyser(); this.l.fftSize = this.r.fftSize = 2048; this.l.smoothingTimeConstant = this.r.smoothingTimeConstant = 0.72; from.connect(up).connect(this.s); this.f = ctx.createAnalyser(); this.f.fftSize = 8192; this.f.smoothingTimeConstant = 0.72; up.connect(this.f); this.s.connect(this.l, 0); this.s.connect(this.r, 1); }
+  peaks(): [number, number] { const now = performance.now(); if (now - this.seen < 8) return this.last; this.seen = now; this.last = [this.l, this.r].map((a) => { a.getFloatTimeDomainData(this.buf); let m = 0; for (let i = 512; i < 2048; i++) { const v = Math.abs(this.buf[i]); if (v > m) m = v; } return m; }) as [number, number]; return this.last; }
+}
+
+interface Strip { chain: Chain; clips: GainNode; gain: GainNode; pan: StereoPannerNode; hold: DelayNode; sends: Map<string, GainNode>; tap?: Tap }
+const glide = (p: AudioParam, v: number, now: number, first: boolean) => { if (first) p.value = v; else p.setTargetAtTime(v, now, 0.015); };
+
+/** One clip being played. `gate` can cut the sound off before its plugins, `cut` after them. */
+interface Bit { of: string; vol: GainNode; src: AudioBufferSourceNode; shape: GainNode; gate: GainNode; cut: GainNode; chain?: Chain; hold?: DelayNode; old?: boolean }
+/** The whole project as an audio graph. Playing and exporting both use it, so they sound the same. */
+export class Rig {
+  units = new Map<string, Unit>(); strips = new Map<string, Strip>(); master: Chain; gain: GainNode; tap?: Tap; loud?: AudioWorkletNode; late = 0;
+  private bits: Bit[] = []; private ctx: BaseAudioContext; private live: boolean;
+  constructor(ctx: BaseAudioContext, live: boolean, to: AudioNode = ctx.destination) {
+    this.ctx = ctx; this.live = live; this.master = new Chain(ctx, this.units); this.gain = ctx.createGain(); this.master.output.connect(this.gain).connect(to);
+    if (live) { this.tap = new Tap(ctx, this.gain); this.loud = new AudioWorkletNode(ctx, 'jx-loud', { outputChannelCount: [1] }); this.gain.connect(this.loud).connect(to); }
+  }
+  sync({ tracks, master }: Project) {
+    const ctx = this.ctx, now = ctx.currentTime;
+    for (const [id, s] of this.strips) if (!tracks.some((t) => t.id === id)) { s.chain.die(); s.clips.disconnect(); s.gain.disconnect(); s.pan.disconnect(); s.hold.disconnect(); s.sends.forEach((g) => g.disconnect()); this.strips.delete(id); }
+    const fresh = new Set<string>();
+    for (const t of tracks) if (!this.strips.has(t.id)) { const s: Strip = { chain: new Chain(ctx, this.units), clips: ctx.createGain(), gain: ctx.createGain(), pan: ctx.createStereoPanner(), hold: ctx.createDelay(1), sends: new Map() }; /* Always two sides, so a mono sound is as loud with a plugin on it as without. */ s.pan.channelCount = 2; s.pan.channelCountMode = 'explicit'; s.clips.connect(s.chain.input); s.chain.output.connect(s.gain).connect(s.pan).connect(s.hold).connect(this.master.input); if (this.live) s.tap = new Tap(ctx, s.pan); this.strips.set(t.id, s); fresh.add(t.id); }
+    const lates = new Map<string, number>();
+    for (const t of tracks) {
+      const s = this.strips.get(t.id)!, first = fresh.has(t.id); s.chain.sync(t.fx); glide(s.gain.gain, heard(t, tracks) ? t.gain : 0, now, first); glide(s.pan.pan, t.pan, now, first); lates.set(t.id, this.lateOf(t) + s.chain.late);
+      for (const [id, g] of s.sends) if (!(id in t.sends) || !this.strips.has(id)) { g.disconnect(); s.sends.delete(id); }
+      if (!t.bus) for (const [id, v] of Object.entries(t.sends)) { const to = this.strips.get(id); if (!to) continue; let g = s.sends.get(id); if (!g) { g = ctx.createGain(); g.gain.value = v; s.pan.connect(g).connect(to.clips); s.sends.set(id, g); } else glide(g.gain, v, now, first); }
+    }
+    // Every track waits for the slowest one, so plugins that look ahead never push things out of time.
+    const most = Math.max(0, ...lates.values()); for (const t of tracks) { const p = this.strips.get(t.id)!.hold.delayTime, v = (most - lates.get(t.id)!) / ctx.sampleRate; if (Math.abs(p.value - v) > 1e-6) glide(p, v, now, !this.live || fresh.has(t.id)); }
+    this.master.sync(master.fx); glide(this.gain.gain, master.gain, now, !this.live); this.late = most + this.master.late;
+    for (const t of tracks) for (const c of t.clips) { for (const d of c.fx) this.units.get(d.id)?.set(d); for (const b of this.bits) if (b.of === c.id) turn(ctx, b.vol.gain, ampOf(c), false); }
+  }
+  /** Turns every knob that moves by itself to where it is at `s` on the timeline. What sits behind plugins that hold the sound back gets the sound later, so it is turned later as well. */
+  move(p: Project, s: number, loop?: { a: number; b: number } | null) {
+    const ctx = this.ctx, sr = ctx.sampleRate, at = (behind: number) => { const x = s - behind / sr; return loop && x >= loop.b ? x - loop.b + loop.a : x; };
+    const chain = (fx: Device[], behind: number, by: number) => { for (const d of fx) { if (varied(d)) this.units.get(d.id)?.set(deviceAt(d, at(behind) - by)); behind += KINDS[d.kind]?.late?.(sr) ?? 0; } return behind; };
+    let most = 0;
+    for (const k of p.tracks) {
+      for (const c of k.clips) if (varied(c) || c.fx.some(varied)) { const by = shiftOf(c); chain(c.fx, 0, by); if (varied(c)) for (const b of this.bits) if (b.of === c.id) turn(ctx, b.vol.gain, ampOf(c, boostAt(c, at(0) - by)), false); }
+      const strip = this.strips.get(k.id), end = chain(k.fx, this.lateOf(k), 0); most = Math.max(most, end); if (!strip || !varied(k)) continue;
+      const now = trackAt(k, at(end)); turn(ctx, strip.gain.gain, heard(k, p.tracks) ? now.gain : 0, false); turn(ctx, strip.pan.pan, now.pan, false); strip.sends.forEach((g, id) => turn(ctx, g.gain, now.sends[id] ?? 0, false));
+    }
+    const end = chain(p.master.fx, most, 0); if (varied(p.master)) turn(ctx, this.gain.gain, masterAt(p.master, at(end)), false);
+  }
+  /** Writes down every movement for an export, from `from` on the timeline for so many seconds. */
+  async plan(p: Project, from: number, long: number) {
+    if (!anyMoving(p)) return; const step = 0.008, pen = { t: 0, step, last: new Map() }; setPen(pen);
+    // In short stretches, so the page stays usable. The pen is put down in between, as playing uses the same functions.
+    let since = performance.now(); try { for (let t = 0; t < long + step; t += step) { pen.t = t; this.move(p, from + t); if (performance.now() - since > 24) { setPen(null); await new Promise((r) => setTimeout(r)); setPen(pen); since = performance.now(); } } } finally { setPen(null); }
+  }
+  private lateOf(t: Track) { return Math.max(0, ...t.clips.map((c) => c.fx.reduce((n, d) => n + (KINDS[d.kind]?.late?.(this.ctx.sampleRate) ?? 0), 0))); }
+  /** Lines up every clip so that `from` on the timeline sounds at `at`. */
+  start({ tracks }: Project, from: number, at: number) {
+    const ctx = this.ctx; origin.set(ctx, at - from); if (this.live) this.units.forEach((u) => u.guts.clock?.(at - from, at));
+    for (const track of tracks) {
+      const strip = this.strips.get(track.id)!, most = this.lateOf(track);
+      for (const c of track.clips) {
+        if (c.off) continue; const len = lengthOf(c), skip = Math.max(0, from - c.start); if (skip >= len) continue;
+        const src = ctx.createBufferSource(), shape = ctx.createGain(), when = (local: number) => at + c.start + local - from, vol = ctx.createGain(); vol.gain.value = ampOf(c); src.buffer = c.buffer; src.connect(shape);
+        const level = (local: number) => Math.max(0, Math.min(c.fadeIn ? local / c.fadeIn : 1, c.fadeOut ? (len - local) / c.fadeOut : 1, 1));
+        shape.gain.setValueAtTime(level(skip), when(skip)); for (const p of [c.fadeIn, len - c.fadeOut, len]) if (p > skip && (c.fadeIn || c.fadeOut)) shape.gain.linearRampToValueAtTime(level(p), when(p));
+        const gate = ctx.createGain(), cut = ctx.createGain(); shape.connect(vol).connect(gate); if (this.live && skip > 0) { gate.gain.setValueAtTime(0, when(skip)); gate.gain.linearRampToValueAtTime(1, when(skip) + 0.004); }
+        let end: AudioNode = gate, chain: Chain | undefined, hold: DelayNode | undefined; if (c.fx.length) { chain = new Chain(ctx, this.units); chain.sync(c.fx); gate.connect(chain.input); end = chain.output; }
+        const wait = most - (chain?.late ?? 0); if (wait > 0) { hold = ctx.createDelay(1); hold.delayTime.value = wait / ctx.sampleRate; end.connect(hold); end = hold; } end.connect(cut).connect(strip.clips); src.start(when(skip), c.from + skip, len - skip); this.bits.push({ of: c.id, vol, src, shape, gate, cut, chain, hold });
+      }
+    }
+  }
+  private drop(l: Bit[]) { for (const b of l) { try { b.src.stop(); } catch { /* over already */ } b.src.disconnect(); b.shape.disconnect(); b.vol.disconnect(); b.gate.disconnect(); b.cut.disconnect(); b.chain?.die(); b.hold?.disconnect(); } }
+  /** Silences every clip, with a fade too short to hear. */
+  hush() { const l = this.bits, now = this.ctx.currentTime; this.bits = []; if (!l.length) return; for (const b of l) b.cut.gain.setTargetAtTime(0, now, 0.003); setTimeout(() => this.drop(l), 35); }
+  /** For loops: what plays now ends exactly at `at`, and the project goes on from `from` in the same instant. Plugins on clips may ring out. */
+  again(p: Project, from: number, at: number) {
+    const l = this.bits.filter((b) => !b.old); for (const b of l) { b.old = true; b.gate.gain.setValueAtTime(1, Math.max(at - 0.004, this.ctx.currentTime)); b.gate.gain.linearRampToValueAtTime(0, at); try { b.src.stop(at); } catch { /* over already */ } }
+    setTimeout(() => { const gone = l.filter((b) => this.bits.includes(b)); this.bits = this.bits.filter((b) => !gone.includes(b)); this.drop(gone); }, (at - this.ctx.currentTime + 3) * 1000); this.start(p, from, at);
+  }
+}
+
+/** How long things ring on after the last clip. */
+const ring = (p: Project) => { const top = (d: Device) => (d.keys ? { ...d.p, ...Object.fromEntries(Object.entries(d.keys).map(([id, l]) => [id, Math.max(...l.map((k) => k.v))])) } : d.p), of = (l: Device[]) => l.reduce((n, d) => n + (d.on ? KINDS[d.kind]?.tail?.(top(d)) ?? 0 : 0), 0); return Math.min(15, of(p.master.fx) + Math.max(0, ...p.tracks.map((t) => of(t.fx) + Math.max(0, ...t.clips.map((c) => of(c.fx)))))); };
+
+/** Everything that can be heard, as one stereo recording. */
+export async function mixdown(project: Project, from = 0, to?: number, rate = getAudioContext().sampleRate): Promise<AudioBuffer> {
+  const end = to ?? totalOf(project.tracks) + ring(project), late = Math.ceil(rate * 0.6), want = Math.max(1, Math.ceil((end - from) * rate)), ctx = new OfflineAudioContext(2, want + late, rate);
+  await ready(ctx); origin.set(ctx, -from); const rig = new Rig(ctx, false); rig.sync(allAt(project, from)); rig.start(project, from, 0); await rig.plan(project, from, (want + late) / rate); const raw = await ctx.startRendering(); rig.units.forEach((u) => u.guts.stop?.());
+  let n = want; const a = raw.getChannelData(0), b = raw.getChannelData(1), least = to === undefined ? Math.min(want, Math.ceil(totalOf(project.tracks) * rate)) : want; while (n > least && Math.abs(a[n - 1 + rig.late]) < 3e-5 && Math.abs(b[n - 1 + rig.late]) < 3e-5) n--;
+  const out = getAudioContext().createBuffer(2, n, rate); out.copyToChannel(a.subarray(rig.late, rig.late + n), 0); out.copyToChannel(b.subarray(rig.late, rig.late + n), 1); return out;
+}
+
+const names = new WeakMap<AudioBuffer, number>(); let nextName = 0;
+const nameOf = (b: AudioBuffer) => { if (!names.has(b)) names.set(b, nextName++); return names.get(b)!; };
+/** What has to be started again when it changes. Everything else is turned on the running sound. */
+export const laid = (p: Project) => p.tracks.map((t) => `${t.id}:${t.clips.map((c) => [nameOf(c.buffer), c.off ? 1 : 0, c.start, c.from, c.to, c.fadeIn, c.fadeOut, ...c.fx.map((d) => d.id)].join()).join(';')}`).join('|');
+
+export interface Loudness { m: number; s: number; i: number; top: number; l: number; r: number; alike: number }
+export class Player {
+  clock = new Clock(); playing = false; loop = false; range: { a: number; b: number } | null = null; rig?: Rig; loud?: Loudness;
+  /** While recording, time runs on past the last clip. */
+  open = false;
+  onState = () => undefined as void;
+  private project = EMPTY; private raf = 0; private beat = 0; private zero = 0; /** When moving knobs were last turned. */ private seen = 0; private asked = 0; private sig = '';
+
+  async boot() { const ctx = getAudioContext(); await ready(ctx); if (!this.rig) { this.rig = new Rig(ctx, true); this.rig.loud!.port.onmessage = (e) => { this.loud = e.data as Loudness; }; this.rig.sync(allAt(this.project, this.clock.t)); } return this.rig; }
+  load(p: Project) { const sig = laid(p), same = sig === this.sig; this.project = p; this.sig = sig; this.rig?.sync(allAt(p, this.clock.t)); if (this.playing && !same) void this.play(); else if (!same && !totalOf(p.tracks)) this.clock.set(0); }
+  resetLoud() { this.loud = undefined; this.rig?.loud?.port.postMessage('reset'); }
+  async play(from = this.clock.t) {
+    const ask = ++this.asked, ctx = getAudioContext(), rig = await this.boot(); if (ctx.state === 'suspended') await ctx.resume(); if (ask !== this.asked) return;
+    const total = totalOf(this.project.tracks); if (!total && !this.open) { this.stop(); return; }
+    cancelAnimationFrame(this.raf); rig.hush(); if (!this.open && from >= total - 0.01) from = 0; rig.sync(allAt(this.project, from)); const at = ctx.currentTime + 0.04, late = rig.late / ctx.sampleRate; this.zero = at - from + late; rig.start(allAt(this.project, from), from, at); this.seen = 0; this.clock.set(from);
+    if (!this.playing) { this.playing = true; this.onState(); }
+    // Screen frames pause in a hidden tab, so a timer keeps time as well.
+    let next: { a: number; b: number } | null = null;
+    const step = () => {
+      if (ask !== this.asked) return; if (ctx.currentTime - this.seen > 0.012 && anyMoving(this.project)) { setEase(this.seen ? Math.min(0.08, (ctx.currentTime - this.seen) * 0.6) : 0); rig.move(this.project, Math.max(from, ctx.currentTime + 0.012 - this.zero + late), next); setEase(0); this.seen = ctx.currentTime; }
+      const t = Math.max(from, ctx.currentTime - this.zero), end = totalOf(this.project.tracks), a = this.range?.a ?? 0, b = Math.min(this.range?.b ?? end, end), round = this.loop && !this.open && from < b && b - a > 0.02;
+      if (next && (!round || next.a !== a || next.b !== b)) { void this.play(Math.min(t, end)); return; }
+      if (round) {
+        if (!next && t < b && t > b - 0.3) { next = { a, b }; rig.again(allAt(this.project, a), a, Math.max(ctx.currentTime + 0.005, this.zero - late + b)); }
+        if (t >= b) { if (!next) { void this.play(a); return; } this.zero += b - a; from = a; next = null; this.clock.set(Math.max(a, ctx.currentTime - this.zero)); return; }
+      }
+      if (t >= end && !this.open) { this.stop(); this.clock.set(0); return; }
+      this.clock.set(t);
+    };
+    const tick = () => { step(); if (ask === this.asked) this.raf = requestAnimationFrame(tick); };
+    clearInterval(this.beat); this.beat = window.setInterval(step, 100); this.raf = requestAnimationFrame(tick);
+  }
+  stop() { this.asked++; cancelAnimationFrame(this.raf); clearInterval(this.beat); this.rig?.hush(); if (this.playing) { this.playing = false; this.onState(); } }
+  toggle() { if (this.playing) this.stop(); else void this.play(); }
+  seek(t: number) { this.clock.set(Math.max(0, t)); if (this.playing) void this.play(); }
+  /** Leaving the studio. */
+  close() { this.stop(); this.rig?.units.forEach((u) => u.die()); this.rig?.gain.disconnect(); this.rig?.loud?.port.postMessage('die'); this.rig = undefined; }
+}

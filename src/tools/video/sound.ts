@@ -1,0 +1,167 @@
+import { HUE } from '../../app/ToolIcon';
+import { getAudioContext } from '../../utils/audioCore';
+import { varied } from '../audio/auto';
+import { freshOf, type Device } from '../audio/devices';
+import { ampOf, type Piece, type Project as Desk, type Track } from '../audio/mixer';
+import { peaksOf, uid } from '../media/kit';
+import { moveKeys, type Fn, type Key } from '../media/keys';
+import { paced, speaks } from './film';
+import { PEAKS, placeOf, placesOf, stackOf, type Asset, type AudioItem, type Clip, type Place, type Project } from './model';
+
+/* The audio studio works on tracks of sounds. Here the clips and songs of a video are shown to it that way, and what it changes is carried back.
+   It never touches the picture: once the sound of a clip is moved, cut or replaced, it becomes a sound of its own that still goes where the clip goes. */
+
+/** What the audio studio keeps with a video: its tracks without their sounds, and the master. */
+export interface Sounds { tracks: Omit<Track, 'clips'>[]; master: Desk['master'] }
+const FLAT: Desk['master'] = { gain: 1, fx: [] };
+/** A file longer than this, in seconds or bytes, stays on the disk and plays from there. */
+const LONG = 900, HEAVY = 6e8;
+
+/** Files read into memory, so that they start to the sample and can go through the plugins. */
+export class Reels {
+  private all = new Map<string, AudioBuffer | null | Promise<void>>(); private names = new WeakMap<AudioBuffer, string>(); private made = new Map<string, AudioBuffer>(); private subs = new Set<() => void>(); private n = 0;
+  /** Hears of a new sound that came out of the audio studio. */ onMade: (a: Asset) => void = () => undefined;
+  /** Hears what a file looks like once it was read. */ onPeaks: (id: string, peaks: Float32Array) => void = () => undefined; private big = new Set<string>();
+  sub = (on: () => void) => { this.subs.add(on); return () => { this.subs.delete(on); }; };
+  count = () => this.n;
+  private put(key: string, b: AudioBuffer | null) { this.all.set(key, b); this.n++; this.subs.forEach((f) => f()); }
+  /** The sound of a file, null if it has none or is too long, undefined while it is read. */
+  get(asset: string, speed = 1): AudioBuffer | null | undefined { const b = this.made.get(asset); if (b && speed === 1) return b; const x = this.all.get(`${asset}@${speed}`); return x instanceof Promise ? undefined : x; }
+  /** Reads what a project needs and lets go of the rest. `every` leaves nothing out, however long it is. */
+  async want(p: Project, assets: Map<string, Asset>, every = false) {
+    const need = new Map<string, [Asset, number]>(), add = (id: string | undefined, speed: number) => { const a = id && assets.get(id); if (a && a.kind !== 'image') { if (speed !== 1) need.set(`${a.id}@1`, [a, 1]); need.set(`${a.id}@${speed}`, [a, speed]); } };
+    assets.forEach((a) => { if (a.kind === 'audio' && !a.hidden) add(a.id, 1); }); for (const c of p.clips) add(c.asset, c.speed); for (const a of p.audios) { add(a.asset, 1); add(a.voice?.asset, 1); }
+    if (!every) for (const k of this.all.keys()) if (!need.has(k)) this.all.delete(k);
+    const jobs: Promise<void>[] = []; for (const [k, [a, speed]] of need) { const had = this.all.get(k); if (had instanceof Promise) jobs.push(had); else if (had === undefined || (every && had === null)) { if (every) this.big.add(k); const job = this.read(k, a, speed, every); if (job) { this.all.set(k, job); jobs.push(job); } } }
+    await Promise.all(jobs);
+  }
+  /** Starts over with the sounds of another project. */
+  reset(made: [string, AudioBuffer][]) { this.all.clear(); this.big.clear(); this.made = new Map(made); made.forEach(([id, b]) => this.names.set(b, id)); this.n++; this.subs.forEach((f) => f()); }
+  /** Lets go of what was only read for an export. */
+  trim() { this.big.forEach((k) => { if (this.all.has(k)) this.put(k, null); }); this.big.clear(); }
+  private read(key: string, a: Asset, speed: number, every: boolean): Promise<void> | undefined {
+    const keep = (b: AudioBuffer | null) => { if (this.all.has(key)) this.put(key, b); };
+    if (this.made.has(a.id) && speed === 1) return undefined;
+    if (speed !== 1) return (async () => { const had = this.all.get(`${a.id}@1`); await (had instanceof Promise ? had : undefined); const b = this.get(a.id); if (!b) { keep(null); return; } const l = await paced(Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, i) => b.getChannelData(i)), speed), n = getAudioContext().createBuffer(l.length, Math.max(1, l[0].length), b.sampleRate); l.forEach((d, i) => n.copyToChannel(d as Float32Array<ArrayBuffer>, i)); keep(n); })();
+    if (!every && a.duration > LONG) return Promise.resolve().then(() => keep(null));
+    return (async () => {
+      let b: AudioBuffer | null = null;
+      try { const file = await (await fetch(a.url)).blob(); if (every || file.size < HEAVY) { b = await getAudioContext().decodeAudioData(await file.arrayBuffer()); this.names.set(b, a.id); } }
+      catch { if (every && (a.kind === 'audio' || (await speaks(a.url)))) { keep(null); throw new Error('The sound could not be read'); } }
+      if (b && !a.peaks) this.onPeaks(a.id, peaksOf(b, PEAKS)); keep(b);
+    })();
+  }
+  /** The file a sound belongs to. A sound that is new becomes one. */
+  home(b: AudioBuffer, name: string, hidden: boolean): string {
+    const had = this.names.get(b); if (had) return had; const id = uid(); this.names.set(b, id); this.made.set(id, b);
+    queueMicrotask(() => this.onMade({ id, kind: 'audio', name, url: '', duration: b.duration, w: 0, h: 0, peaks: peaksOf(b, PEAKS), hidden })); return id;
+  }
+}
+
+/* ---------- Tracks ---------- */
+export const isFilm = (id: string) => id === 'video' || /^over\d+$/.test(id);
+const HUES = [HUE.green, HUE.blue, HUE.red];
+const trackOf = (id: string, name: string, hue: string): Sounds['tracks'][number] => ({ id, name, hue, gain: 1, pan: 0, muted: false, solo: false, fx: [], sends: {} });
+/** The clips of the video, each with the track its sound is on. */
+const filmsOf = (p: Project): [string, Place[]][] => [['video', placesOf(p.clips)], ...stackOf(p.clips).map((row, i): [string, Place[]] => [`over${i}`, row])];
+/** All tracks of a video. The picture has one for each of its rows, in front of the others. */
+function tracksOf(p: Project): Sounds['tracks'] {
+  const had = p.sound?.tracks ?? [], out = [...had], rows = Math.max(0, filmsOf(p).length - 1); let after = -1;
+  for (let i = -1; i < rows; i++) { const id = i < 0 ? 'video' : `over${i}`, at = out.findIndex((t) => t.id === id); if (at >= 0) { after = at; continue; } out.splice(++after, 0, trackOf(id, i < 0 ? 'Video' : `Overlay ${i + 1}`, i % 2 ? HUE.blue : HUE.red)); }
+  return out;
+}
+const OWN = /~s\d*$/;
+/** The sound that was taken off a clip goes by the name of the clip, as long as the clip itself is silent. */
+const nameIn = (p: Project, a: AudioItem) => { if (!OWN.test(a.id)) return a.id; const id = a.id.replace(OWN, ''), c = p.clips.find((x) => x.id === id); return c?.muted && p.audios.find((x) => x.id.replace(OWN, '') === id && OWN.test(x.id)) === a ? id : a.id; };
+/** What the audio studio calls something from the video, and the way back. */
+export const pieceOf = (p: Project, kind: 'clip' | 'audio', id: string) => { const a = kind === 'audio' && p.audios.find((x) => x.id === id); return a ? nameIn(p, a) : id; };
+export function itemOf(p: Project, piece: string): { kind: 'clip' | 'audio'; id: string } | null { const a = p.audios.find((x) => nameIn(p, x) === piece); return a ? { kind: 'audio', id: a.id } : p.clips.some((x) => x.id === piece) ? { kind: 'clip', id: piece } : null; }
+
+const slowed = (l: Device[] | undefined, by: number) => (!l ? [] : by === 1 ? l : l.map((d) => (varied(d) ? { ...d, ...moveKeys(d, 0, by) } : d)));
+/** The volume of an item over time, under the name the audio studio has for it. */
+function gainFrom(x: Clip | AudioItem, long: number): Pick<Piece, 'keys' | 'fns'> { const k = x.keys?.volume, f = x.fns?.volume; if (!k && !f) return {}; const all = { ...(k && { keys: { gain: k } }), ...(f && { fns: { gain: f } }) }; return long === 1 ? all : moveKeys(all, 0, long); }
+/** Everything that can be heard in a video, as the audio studio sees it. */
+export function deskOf(p: Project, reels: Reels, assets: Map<string, Asset>): Desk {
+  const on = new Map<string, Piece[]>(), empty = new Set<string>(), add = (track: string, c: Piece) => { const l = on.get(track); if (l) l.push(c); else on.set(track, [c]); }, rows = filmsOf(p), its = tracksOf(p), torn = new Set(p.audios.filter((a) => OWN.test(a.id)).map((a) => a.id.replace(OWN, '')));
+  for (const [track, places] of rows) for (const { clip: c, start } of places) {
+    if (c.muted && (c.gone || torn.has(c.id))) continue; const a = assets.get(c.asset), buffer = a?.kind === 'video' && reels.get(a.id, c.speed); if (!buffer) { if (a?.kind === 'video' && !c.muted) empty.add(track); continue; } const from = c.from / c.speed;
+    add(track, { id: c.id, name: c.name ?? a.name, buffer, start, from, to: Math.max(from + 0.01, Math.min(c.to / c.speed, buffer.duration)), fadeIn: c.fadeIn, fadeOut: c.fadeOut, gain: c.volume, plain: true, off: c.muted, fx: slowed(c.sfx, 1 / c.speed), ...gainFrom(c, 1 / c.speed) });
+  }
+  for (const a of p.audios) { const f = assets.get(a.asset), buffer = reels.get(a.asset); if (!buffer) continue; const dry = a.voice && reels.get(a.voice.asset); add(its.some((t) => t.id === a.track) ? a.track! : its.find((t) => !isFilm(t.id) && !t.bus)?.id ?? 'video', { id: nameIn(p, a), name: a.name ?? f?.name ?? 'Sound', buffer, start: a.start, from: a.from, to: Math.max(a.from + 0.01, Math.min(a.to, buffer.duration)), fadeIn: a.fadeIn, fadeOut: a.fadeOut, gain: a.volume, plain: true, off: a.muted, fx: a.sfx ?? [], ...gainFrom(a, 1), ...(a.voice && dry && { voice: { id: a.voice.id, buffer: dry, from: a.voice.from, to: a.voice.to } }) }); }
+  return { master: p.sound?.master ?? FLAT, tracks: its.filter((t) => !isFilm(t.id) || on.has(t.id) || empty.has(t.id)).map((t) => ({ ...t, muted: t.muted || (p.quiet && isFilm(t.id)), clips: on.get(t.id) ?? [] })) };
+}
+/** What of the video plays through the mixer. The rest plays from its file. */
+export const voicedOf = (p: Project, d: Desk) => new Set(d.tracks.flatMap((t) => t.clips.map((c) => itemOf(p, c.id)?.id ?? c.id)));
+/** Which track the sound of an item goes to. */
+export const routeOf = (p: Project): Map<string, string> => new Map([...filmsOf(p).flatMap(([t, l]) => l.map((x): [string, string] => [x.clip.id, t])), ...p.audios.map((a): [string, string] => [a.id, a.track ?? 'video'])]);
+
+const clean = <T extends Record<string, unknown>>(all: T | undefined, id: string, v: unknown): T | undefined => { const { [id]: _, ...rest } = (all ?? {}) as Record<string, unknown>, next = v ? { ...rest, [id]: v } : rest; return Object.keys(next).length ? (next as T) : undefined; };
+/** What is turned on a sound, without what moves it. */
+function turned<T extends Clip | AudioItem>(x: T, was: Piece | undefined, c: Piece, long: number): Partial<T> {
+  const out: Partial<Clip & AudioItem> = {}, back = long === 1 ? c : { ...c, ...moveKeys(c, 0, long) };
+  if (!was || was.gain !== c.gain || was.plain !== c.plain) out.volume = Math.min(2, ampOf(c)); if (!was || was.fadeIn !== c.fadeIn) out.fadeIn = c.fadeIn; if (!was || was.fadeOut !== c.fadeOut) out.fadeOut = c.fadeOut;
+  if (!was || !!was.off !== !!c.off) out.muted = !!c.off; if (was ? was.name !== c.name : true) out.name = c.name; if (!was || was.fx !== c.fx) out.sfx = c.fx.length ? slowed(c.fx, long) : undefined;
+  if (was?.keys !== c.keys) out.keys = clean(x.keys, 'volume', back.keys?.gain as Key[] | undefined); if (was?.fns !== c.fns) out.fns = clean(x.fns, 'volume', back.fns?.gain as Fn[] | undefined);
+  return out as Partial<T>;
+}
+/** Carries what the audio studio made of `a` back into the video. */
+export function carried(p: Project, a: Desk, b: Desk, reels: Reels): Project {
+  const flat = (d: Desk) => new Map(d.tracks.flatMap((t) => t.clips.map((c): [string, { c: Piece; track: string }] => [c.id, { c, track: t.id }]))), was = flat(a), now = flat(b), films = new Set(p.clips.map((c) => c.id)), fresh: AudioItem[] = [], known = new Set<string>();
+  const moved = (x: { c: Piece; track: string }, y: { c: Piece; track: string }) => x.track !== y.track || (['start', 'from', 'to', 'buffer', 'voice'] as const).some((k) => x.c[k] !== y.c[k]);
+  const item = (id: string, { c, track }: { c: Piece; track: string }, of?: string, hidden = false): AudioItem => { const base: AudioItem = { id, asset: reels.home(c.buffer, c.name, hidden), start: c.start, from: c.from, to: c.to, volume: 1, muted: false, fadeIn: 0, fadeOut: 0, track, ...(of && { of }), ...(c.voice && { voice: { id: c.voice.id, asset: reels.home(c.voice.buffer, c.name, true), from: c.voice.from, to: c.voice.to } }) }; return { ...base, ...turned(base, undefined, c, 1) }; };
+  const mine = new Map(p.audios.map((x) => [nameIn(p, x), x]));
+  const clips = p.clips.map((c) => {
+    const x = was.get(c.id); if (!x || mine.has(c.id)) return c; const y = now.get(c.id); known.add(c.id); if (!y) return { ...c, muted: true, gone: true }; if (x.c === y.c && x.track === y.track) return c;
+    if (!moved(x, y)) return { ...c, ...turned(c, x.c, y.c, c.speed) };
+    let id = `${c.id}~s`; for (let n = 2; p.audios.some((k) => k.id === id); n++) id = `${c.id}~s${n}`; fresh.push(item(id, y, c.id, true)); return { ...c, muted: true };
+  });
+  const audios = p.audios.flatMap((k) => {
+    const name = nameIn(p, k), x = was.get(name), y = now.get(name); if (!x) return [k]; known.add(name); if (!y) return []; if (x.c === y.c && x.track === y.track) return [k]; const n = y.c;
+    return [{ ...k, ...turned(k, x.c, n, 1), track: y.track, start: n.start, from: n.from, to: n.to, ...(x.c.buffer !== n.buffer && { asset: reels.home(n.buffer, n.name, true) }), ...(x.c.voice !== n.voice && { voice: n.voice && { id: n.voice.id, asset: reels.home(n.voice.buffer, n.name, true), from: n.voice.from, to: n.voice.to } }) }];
+  });
+  // The other half of a cut sound still belongs to the same clip.
+  for (const [id, y] of now) if (!known.has(id) && !was.has(id)) { const kin = [...was.values()].find((x) => x.c.buffer === y.c.buffer && Math.abs(x.c.start - x.c.from - y.c.start + y.c.from) < 1e-4), of = kin && (films.has(kin.c.id) ? kin.c.id : mine.get(kin.c.id)?.of); fresh.push(item(id, y, of)); }
+  const had = tracksOf(p), seen = new Set(a.tracks.map((t) => t.id)), lift = p.quiet && b.tracks.some((t) => isFilm(t.id) && !t.muted && a.tracks.find((x) => x.id === t.id)?.muted);
+  const tracks = [...had.filter((t) => !seen.has(t.id)), ...b.tracks.map(({ clips: _, ...t }) => { const x = had.find((k) => k.id === t.id), same = a.tracks.find((k) => k.id === t.id)?.muted === t.muted; return p.quiet && x && isFilm(t.id) && same && !lift ? { ...t, muted: x.muted } : t; })];
+  return { ...p, clips, audios: fresh.length ? [...audios, ...fresh] : audios, quiet: p.quiet && !lift, sound: { tracks, master: b.master } };
+}
+
+/** Where the first moment of a clip's file would stand on the timeline. */
+const zeroOf = (p: Project, id: string) => { const x = placeOf(p.clips, id); return x && { c: x.clip, t: x.start - x.clip.from / x.clip.speed, start: x.start }; };
+/** Puts a project in order after any change: sounds taken off a clip follow it, every sound has a track, and no two plugins share a name. `far` tells a change made in the audio studio, where an empty track is left alone. */
+export function tidy(old: Project, p: Project, far = false): Project {
+  if (old.clips === p.clips && old.audios === p.audios) return p; let audios = p.audios, clips = p.clips;
+  if (clips.some((c) => c.gone && !c.muted)) clips = clips.map((c) => (c.gone && !c.muted ? { ...c, gone: undefined } : c));
+  if (!far && audios.some((a) => a.of) && old.clips !== p.clips) {
+    const more: AudioItem[] = [], known = new Set(old.clips.map((c) => c.id)), added = p.clips.filter((c) => !known.has(c.id));
+    audios = audios.flatMap((a) => {
+      if (!a.of) return [a]; const x = zeroOf(old, a.of), before = old.audios.find((k) => k.id === a.id); let y = zeroOf(p, a.of), of = a.of;
+      // Of a clip cut in two, only the second half was kept.
+      if (!y && x) { const heir = added.find((c) => c.asset === x.c.asset && c.speed === x.c.speed && c.from < x.c.to && c.to > x.c.from); if (heir) { of = heir.id; y = zeroOf(p, of); } }
+      if (!y) return x ? [] : [a]; if (!x || !before) return [a];
+      let n = of === a.of ? a : { ...a, of }; const by = x.c.speed === y.c.speed ? y.t - x.t : y.start - x.start; if (Math.abs(by) > 1e-6 && before.start === a.start) { const start = a.start + by, over = Math.max(0, -start); if (over >= a.to - a.from) return []; n = { ...n, start: start + over, from: a.from + over }; }
+      for (const c of added) {
+        if (c.id === of || c.asset !== y.c.asset || c.speed !== x.c.speed) continue; const z = zeroOf(p, c.id)!, own = (k: AudioItem) => ({ ...k, id: OWN.test(k.id) ? `${c.id}~s` : uid(), of: c.id });
+        // The clip was cut in two, or a copy of it was made.
+        if (Math.abs(c.from - y.c.to) < 1e-6 && Math.abs(c.to - x.c.to) < 1e-6 && c.from > x.c.from) { const cut = z.start - n.start; if (cut > 0.02 && cut < n.to - n.from - 0.02) { more.push({ ...own(n), start: z.start, from: n.from + cut, fadeIn: 0, voice: undefined }); n = { ...n, to: n.from + cut, fadeOut: 0, voice: undefined }; } else if (cut <= 0.02) n = { ...n, of: c.id }; }
+        else if (c.from === x.c.from && c.to === x.c.to) more.push({ ...own(n), start: Math.max(0, n.start + z.t - y.t) });
+      }
+      return [n];
+    });
+    if (more.length) audios = [...audios, ...more];
+  }
+  let list = tracksOf(p); const ends = (a: AudioItem) => a.start + a.to - a.from;
+  if (audios.some((a) => !list.some((t) => t.id === a.track))) for (const a of audios) if (!list.some((t) => t.id === a.track)) {
+    let to = list.find((t) => !isFilm(t.id) && !t.bus && !audios.some((x) => x.id !== a.id && x.track === t.id && x.start < ends(a) - 0.001 && ends(x) > a.start + 0.001))?.id;
+    if (!to) { const n = list.filter((t) => !isFilm(t.id) && !t.bus).length; to = `t-${a.id}`; const at = list.findIndex((t) => t.bus), t = trackOf(to, `Audio ${n + 1}`, HUES[n % HUES.length]); list = at < 0 ? [...list, t] : [...list.slice(0, at), t, ...list.slice(at)]; }
+    audios = audios.map((x) => (x.id === a.id ? { ...x, track: to } : x));
+  }
+  // A track that was only made for a sound goes with it, unless something was set on it.
+  if (!far) list = list.filter((t) => !t.id.startsWith('t-') || t.fx.length || t.gain !== 1 || t.pan || t.keys || t.fns || Object.keys(t.sends).length || audios.some((a) => a.track === t.id) || !old.audios.some((a) => a.track === t.id));
+  const ids = new Set<string>(), one = <T extends { sfx?: Device[] }>(x: T): T => { if (!x.sfx) return x; if (x.sfx.some((d) => ids.has(d.id))) return { ...x, sfx: freshOf(x.sfx) }; x.sfx.forEach((d) => ids.add(d.id)); return x; };
+  if ([...clips, ...audios].filter((x) => x.sfx).length > 1) { clips = clips.map(one); audios = audios.map(one); }
+  const sound = p.sound || audios.length ? { tracks: list, master: p.sound?.master ?? FLAT } : undefined; return { ...p, clips, audios, sound };
+}
+/** Whether the sound of all clips is off, and the way to turn it off or on. */
+export const isQuiet = (p: Project) => p.quiet || !!p.sound?.tracks.find((t) => t.id === 'video')?.muted;
+export const hushed = (p: Project): Partial<Project> => (isQuiet(p) ? { quiet: false, sound: p.sound && { ...p.sound, tracks: p.sound.tracks.map((t) => (isFilm(t.id) && t.muted ? { ...t, muted: false } : t)) } } : { quiet: true });

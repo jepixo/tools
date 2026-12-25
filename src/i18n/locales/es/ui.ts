@@ -430,5 +430,15 @@ const ui: Record<keyof typeof en, Message> = {
   'daw.exported': 'Exportado {name} ({size})',
   'daw.status': 'Pistas: {count} · Arrastra la cabecera para mover · Los tiradores amarillos recortan',
   'daw.ready': 'Listo',
+  'daw.split': 'Dividir en el cabezal',
+  'daw.duplicate': 'Duplicar',
+  'daw.snap': 'Ajustar a los bordes',
+  'daw.fit': 'Ajustar a la ventana',
+  'daw.volume': 'Volumen',
+  'daw.pan': 'Panorama',
+  'daw.applyToClip': 'Aplicar al clip',
+  'daw.pickClip': 'Selecciona un clip para cambiar cómo suena.',
+  'daw.unreadable': 'No se pudo abrir {name}',
+  'daw.noMic': 'El micrófono no está disponible',
 };
 export default ui;

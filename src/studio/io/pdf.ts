@@ -1,14 +1,15 @@
 import { T } from '../strings';
-import { BlendMode as BM, PDFArray, PDFDocument, PDFName, PDFDict, PDFString, PDFHexString, StandardFonts, appendBezierCurve, beginText, clip, closePath, concatTransformationMatrix, drawObject, endPath, endText, fill, fillAndStroke, lineTo, moveTo, popGraphicsState, pushGraphicsState, rectangle, setCharacterSpacing, setDashPattern, setFillingRgbColor, setFontAndSize, setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingRgbColor, setTextMatrix, setTextRenderingMode, showText, stroke, PDFOperator, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
+import { BlendMode as BM, PDFArray, PDFDocument, PDFName, PDFDict, PDFString, PDFHexString, StandardFonts, appendBezierCurve, beginText, clip, clipEvenOdd, closePath, concatTransformationMatrix, drawObject, endPath, endText, fill, fillAndStroke, lineTo, moveTo, popGraphicsState, pushGraphicsState, rectangle, setCharacterSpacing, setDashPattern, setFillingRgbColor, setFontAndSize, setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingRgbColor, setTextMatrix, setTextRenderingMode, showText, stroke, PDFOperator, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { runQpdf } from '../../utils/pdfCore';
 import { parseColor } from '../../ui/ColorPicker';
 import { addPdf, assets, newCanvas } from '../assets';
 import { family } from '../fonts';
-import { arrowHead, cellBox, cellStyle, rasterNodes, rasterPage } from '../render';
+import { cellBox, cellStyle, rasterNodes, rasterPage } from '../render';
 import { make, outline, rad, uid, walk, type Doc, type FieldNode, type Node, type Page, type Sub } from '../model';
 import { colName, show } from '../sheet/formula';
 import { flow, type Line } from '../text';
+import { lineOf, reach, type Drawn } from '../line';
 
 /* ---------- open ---------- */
 export async function openPdf(file: File, askPassword: (retry: boolean) => Promise<string | null>): Promise<Page[]> {
@@ -56,6 +57,9 @@ class Painter {
   gs(o: number, blend: string) { const s: Record<string, unknown> = { Type: 'ExtGState', ca: o, CA: o }; if (blend !== 'normal') s.BM = BLEND[blend] ?? PDFName.of(blend[0].toUpperCase() + blend.slice(1)); this.ops.push(setGraphicsState(this.page.node.newExtGState('GS', this.doc.context.obj(s as never) as unknown as PDFDict))); }
   fillC(h: string) { const c = parseColor(h); this.ops.push(setFillingRgbColor(c.r / 255, c.g / 255, c.b / 255)); return c.a; }
   lineC(h: string) { const c = parseColor(h); this.ops.push(setStrokingRgbColor(c.r / 255, c.g / 255, c.b / 255)); return c.a; }
+  pen(l: Drawn) { this.ops.push(setLineWidth(l.width ?? 1), setLineCap(l.cap === 'round' ? 1 : l.cap === 'square' ? 2 : 0), setLineJoin(l.join === 'round' ? 1 : l.join === 'bevel' ? 2 : 0)); if (l.dash) this.ops.push(setDashPattern(l.dash, l.shift)); }
+  /** An outline that lies inside or outside of its shape, or changes its width. */
+  around(n: Node, l: Drawn) { const O = this.ops; O.push(pushGraphicsState()); if (l.keep) { const m = n.strokeW * 12 + 10; if (l.keep === 'out') O.push(rectangle(-m, -m, n.w + m * 2, n.h + m * 2)); this.trace(outline(n)); O.push(l.keep === 'out' || (n.type === 'path' && n.evenodd) ? clipEvenOdd() : clip(), endPath()); } if (l.width) { this.pen(l); this.trace(outline(n)); O.push(stroke()); } if (l.fill) { this.fillC(n.stroke!); this.trace(l.fill); O.push(fill()); } O.push(popGraphicsState()); }
   trace(subs: Sub[]) {
     for (const s of subs) { if (!s.pts.length) continue; this.ops.push(moveTo(s.pts[0].x, s.pts[0].y)); const m = s.closed ? s.pts.length : s.pts.length - 1; for (let i = 0; i < m; i++) { const p = s.pts[i], q = s.pts[(i + 1) % s.pts.length]; this.ops.push(p.ox !== undefined || q.ix !== undefined ? appendBezierCurve(p.ox ?? p.x, p.oy ?? p.y, q.ix ?? q.x, q.iy ?? q.y, q.x, q.y) : lineTo(q.x, q.y)); } if (s.closed) this.ops.push(closePath()); }
   }
@@ -75,7 +79,7 @@ class Painter {
     const texts = n.type === 'text' ? [{ t: show(n.text, this.d.fields), s: n }] : n.type === 'table' ? n.cells.flatMap((r, i) => r.map((c, j) => ({ t: show(c.t, this.d.fields, n.cells, colName(j) + (i + 1)), s: cellStyle(n, i, j) }))) : []; let ok = true; for (const x of texts) if (x.t && !(await this.covers(x.t, x.s))) { ok = false; break; }
     const filtered = n.adjust && Object.keys(n.adjust).length > 0;
     if (n.type === 'group' || filtered || n.shadow || n.grad || !ok || (n.type === 'text' && n.stroke && n.strokeW)) {
-      const pad = (n.shadow ? n.shadow.blur * 1.5 + Math.max(Math.abs(n.shadow.x), Math.abs(n.shadow.y)) : 0) + (n.adjust?.blur ?? 0) * 3 + n.strokeW + 2; const r = rasterNodes([{ ...n, opacity: 1, blend: 'normal' } as Node], this.d.fields, 3, pad); const img = await this.image(uid(), r.canvas);
+      const pad = (n.shadow ? n.shadow.blur * 1.5 + Math.max(Math.abs(n.shadow.x), Math.abs(n.shadow.y)) : 0) + (n.adjust?.blur ?? 0) * 3 + Math.max(n.strokeW, reach(n)) + 2; const r = rasterNodes([{ ...n, opacity: 1, blend: 'normal' } as Node], this.d.fields, 3, pad); const img = await this.image(uid(), r.canvas);
       O.push(pushGraphicsState()); if (n.opacity < 1 || n.blend !== 'normal') this.gs(n.opacity, n.blend); this.xobj(img, r.x, r.y, r.w, r.h); O.push(popGraphicsState()); return;
     }
     O.push(pushGraphicsState()); if (n.opacity < 1 || n.blend !== 'normal') this.gs(n.opacity, n.blend);
@@ -83,17 +87,17 @@ class Painter {
     if (n.type === 'text') { const t = texts[0].t; if (t && n.fill) { const f = flow(t, n, n.w, n.list); await this.lines(f.lines, n, 0, n.valign === 'middle' ? (n.h - f.h) / 2 : n.valign === 'bottom' ? n.h - f.h : 0, n.fill, n.opacity, n.blend); } }
     else if (n.type === 'image') {
       const src = assets.get(n.asset)?.canvas;
-      if (src) { let c = src, key = n.asset; if (n.crop || n.flipX || n.flipY) { const k = n.crop ?? { x: 0, y: 0, w: 1, h: 1 }; c = newCanvas(k.w * src.width, k.h * src.height); const x = c.getContext('2d', { willReadFrequently: true })!; x.translate(n.flipX ? c.width : 0, n.flipY ? c.height : 0); x.scale(n.flipX ? -1 : 1, n.flipY ? -1 : 1); x.drawImage(src, k.x * src.width, k.y * src.height, c.width, c.height, 0, 0, c.width, c.height); key = uid(); } const img = await this.image(key, c); if (n.radius) { this.trace(outline(n)); O.push(clip(), endPath()); } this.xobj(img, 0, 0, n.w, n.h); }
+      if (src) { let c = src, key = n.asset; if (n.crop || n.flipX || n.flipY) { const k = n.crop ?? { x: 0, y: 0, w: 1, h: 1 }; c = newCanvas(k.w * src.width, k.h * src.height); const x = c.getContext('2d', { willReadFrequently: true })!; x.translate(n.flipX ? c.width : 0, n.flipY ? c.height : 0); x.scale(n.flipX ? -1 : 1, n.flipY ? -1 : 1); x.drawImage(src, k.x * src.width, k.y * src.height, c.width, c.height, 0, 0, c.width, c.height); key = uid(); } const img = await this.image(key, c); if (n.radius) { O.push(pushGraphicsState()); this.trace(outline(n)); O.push(clip(), endPath()); } this.xobj(img, 0, 0, n.w, n.h); if (n.radius) O.push(popGraphicsState()); const l = lineOf(n); if (l) { const b = this.lineC(n.stroke!); if (b < 1) this.gs(b * n.opacity, n.blend); if (l.width && !l.keep) { this.pen(l); this.trace(outline(n)); O.push(stroke()); } else this.around(n, l); } }
     } else if (n.type === 'table') {
       if (n.fill) { this.fillC(n.fill); O.push(rectangle(0, 0, n.w, n.h), fill()); }
       for (let r = 0; r < n.rows.length; r++) for (let c = 0; c < n.cols.length; c++) { const b = cellBox(n, r, c), s = cellStyle(n, r, c); if (s.bg) { this.fillC(s.bg); O.push(rectangle(b.x, b.y, b.w, b.h), fill()); } const t = texts[r * n.cols.length + c].t; if (t) { const f = flow(t, s, b.w - n.pad * 2); O.push(pushGraphicsState(), rectangle(b.x, b.y, b.w, b.h), clip(), endPath()); await this.lines(f.lines, s, b.x + n.pad, b.y + Math.max(1, (b.h - f.h) / 2), s.color, n.opacity, n.blend); O.push(popGraphicsState()); } }
       if (n.stroke && n.strokeW) { this.lineC(n.stroke); O.push(setLineWidth(n.strokeW)); let x = 0, y = 0; for (const w of [0, ...n.cols]) { x += w; O.push(moveTo(x, 0), lineTo(x, n.h)); } for (const h of [0, ...n.rows]) { y += h; O.push(moveTo(0, y), lineTo(n.w, y)); } O.push(stroke()); }
     } else if (n.type === 'redact') { this.fillC('#000000'); O.push(rectangle(0, 0, n.w, n.h), fill()); }
     else {
-      const lined = !!(n.stroke && n.strokeW); const a = n.fill ? this.fillC(n.fill) : 1, b = lined ? this.lineC(n.stroke!) : 1; if (lined) { O.push(setLineWidth(n.strokeW), setLineCap(n.type === 'path' ? 1 : 0), setLineJoin(n.type === 'path' ? 1 : 0)); if (n.dash?.length) O.push(setDashPattern(n.dash, 0)); }
+      const l = lineOf(n), lined = !!l?.width && !l.keep; const a = n.fill ? this.fillC(n.fill) : 1, b = l ? this.lineC(n.stroke!) : 1; if (lined) this.pen(l!);
       const eo = n.type === 'path' && n.evenodd;
-      if (n.fill && lined && a === 1 && b === 1 && !eo) { this.trace(outline(n)); O.push(fillAndStroke()); } else { if (n.fill) { if (a < 1) this.gs(a * n.opacity, n.blend); this.trace(outline(n)); O.push(eo ? fillEvenOdd() : fill()); } if (lined) { if (a < 1 || b < 1) this.gs(b * n.opacity, n.blend); this.trace(outline(n)); O.push(stroke()); } }
-      if (n.type === 'path' && n.arrow && lined) { const h = arrowHead(n.subs[0].pts, n.strokeW); if (h) { this.fillC(n.stroke!); this.trace([{ closed: true, pts: h.map(([x, y]) => ({ x, y })) }]); O.push(fill()); } }
+      if (n.fill && lined && a === 1 && b === 1 && !eo) { this.trace(outline(n)); O.push(fillAndStroke()); } else { if (n.fill) { if (a < 1) this.gs(a * n.opacity, n.blend); this.trace(outline(n)); O.push(eo ? fillEvenOdd() : fill()); } if (l) { if (a < 1 || b < 1) this.gs(b * n.opacity, n.blend); if (lined) { this.trace(outline(n)); O.push(stroke()); } } } if (l && !lined) this.around(n, l);
+      if (l?.fill && lined) { this.fillC(n.stroke!); this.trace(l.fill); O.push(fill()); }
     }
     O.push(popGraphicsState());
   }

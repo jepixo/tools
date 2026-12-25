@@ -6,6 +6,7 @@ const tools: ToolMessages = {
   'svg-editor': ['SVG-Editor', 'Punkte verschieben, zeichnen und Formen umfärben auf einer endlosen Zeichenfläche, oder dieselbe Zeichnung als Code bearbeiten'],
   'vector-studio': ['Vektorstudio', 'Mit Zeichenfeder, Formen und Punkten zeichnen, Formen kombinieren und als sauberes SVG oder PDF exportieren'],
   'audio-studio': ['Audiostudio (Mehrspur-DAW)', 'Mehrspur-Editor: Aufnehmen, Trimmen, Schneiden, Crossfade, EQ, Hall, Echo und Stimm-Presets'],
+  'video-studio': ['Videostudio', 'Timeline-Videoeditor: Clips trimmen, teilen und ordnen, Farbkorrektur, Text-Overlays, Tonspur und WebM-Export'],
   'audio-trim': ['Audio trimmen und ein-/ausblenden', 'Bereich in der Wellenform schneiden, mit sanftem Ein- und Ausblenden'],
   'audio-merge': ['Audio zusammenfügen (Crossfade)', 'Mehrere Spuren mit einstellbaren Überblendungen verbinden'],
   'audio-effects': ['Audioeffekte (Hall, EQ, Tempo)', 'Raumhall, Echo, 3-Band-EQ, Tempo/Tonhöhe, Normalisieren und Rückwärts'],

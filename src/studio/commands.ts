@@ -3,6 +3,7 @@ import type { Geom } from 'polygon-clipping';
 import { addCanvas } from './assets';
 import { bez, boxOf, find, make, mapNodes, moveBy, outline, pathFrom, reId, rotateBy, spin, uid, unionBox, walk, type Node, type Page, type PathNode, type Sub } from './model';
 import { rasterNodes } from './render';
+import { reach } from './line';
 import { add, curPage, edit, get, patch, selected, set, setNodes } from './store';
 
 let clip: Node[] = [];
@@ -29,7 +30,7 @@ export const rotateSel = (deg: number) => { const b = unionBox(selected()); patc
 /** Refit the box after its points changed, keeping rotated paths where they are. */
 export function rebox(n: PathNode, subs: Sub[]): PathNode { const t = pathFrom(subs); const [cx, cy] = spin(n.x + t.x + t.w / 2, n.y + t.y + t.h / 2, n.x + n.w / 2, n.y + n.h / 2, n.rot); return { ...n, subs: t.subs, w: t.w, h: t.h, x: cx - t.w / 2, y: cy - t.h / 2 }; }
 export const canPath = (n: Node) => ['rect', 'ellipse', 'polygon', 'star', 'path'].includes(n.type);
-export function toPath(n: Node): PathNode { if (n.type === 'path') return n; const { x, y, w, h, id, name, rot, opacity, blend, fill, grad, stroke, strokeW, dash, shadow, adjust, locked, hidden } = n; return { type: 'path', subs: outline(n), x, y, w, h, id, name, rot, opacity, blend, fill, grad, stroke, strokeW, dash, shadow, adjust, locked, hidden }; }
+export function toPath(n: Node): PathNode { if (n.type === 'path') return n; const { x, y, w, h, id, name, rot, opacity, blend, fill, grad, stroke, strokeW, dash, shadow, adjust, locked, hidden, nodes, comp, nums, drives, mask, clip, styles, cut, fade, edge } = n; return { type: 'path', subs: outline(n), x, y, w, h, id, name, rot, opacity, blend, fill, grad, stroke, strokeW, dash, shadow, adjust, locked, hidden, nodes, comp, nums, drives, mask, clip, styles, cut, fade, edge }; }
 export function editPoints() { const n = selected()[0]; if (!n || !canPath(n)) return; if (n.type !== 'path') patch([n.id], toPath); set({ tool: 'nodes', sel: [n.id] }); }
 export async function combine(how: 'union' | 'intersection' | 'xor' | 'difference'): Promise<boolean> {
   const s = curPage().nodes.filter((n) => get().sel.includes(n.id) && canPath(n)); if (s.length < 2) return false; const pc = (await import('polygon-clipping')).default;
@@ -38,7 +39,7 @@ export async function combine(how: 'union' | 'intersection' | 'xor' | 'differenc
   const p = pathFrom(out.flatMap((poly) => poly.map((r): Sub => ({ closed: true, pts: r.slice(0, -1).map(([x, y]) => ({ x, y })) }))), { fill: base.fill, grad: base.grad, stroke: base.stroke, strokeW: base.strokeW, opacity: base.opacity, blend: base.blend, evenodd: true, name: base.name });
   edit((d) => setNodes(d, get().page, (ns) => ns.flatMap((n) => (n.id === top.id ? [p] : ids.has(n.id) ? [] : [n]))), '', { sel: [p.id] }); return true;
 }
-export function rasterise() { const s = selected(), st = get(); if (!s.length) return; const k = Math.min(3, 4000 / Math.max(unionBox(s).w, unionBox(s).h)); const r = rasterNodes(s, st.doc.fields, k, 2 + Math.max(...s.map((n) => n.strokeW + (n.shadow?.blur ?? 0) * 1.5))); const ids = new Set(st.sel); const n = make.image({ x: r.x, y: r.y, w: r.w, h: r.h }, addCanvas(r.canvas, s[0].name).id, { name: s[0].name }); let placed = false; edit((d) => setNodes(d, st.page, (ns) => mapNodes(ns, (q) => { if (!ids.has(q.id)) return q; if (placed) return null; placed = true; return n; })), '', { sel: [n.id] }); }
+export function rasterise() { const s = selected(), st = get(); if (!s.length) return; const k = Math.min(3, 4000 / Math.max(unionBox(s).w, unionBox(s).h)); const r = rasterNodes(s, st.doc.fields, k, 2 + Math.max(...s.map((n) => Math.max(n.strokeW, reach(n)) + (n.shadow?.blur ?? 0) * 1.5))); const ids = new Set(st.sel); const n = make.image({ x: r.x, y: r.y, w: r.w, h: r.h }, addCanvas(r.canvas, s[0].name).id, { name: s[0].name }); let placed = false; edit((d) => setNodes(d, st.page, (ns) => mapNodes(ns, (q) => { if (!ids.has(q.id)) return q; if (placed) return null; placed = true; return n; })), '', { sel: [n.id] }); }
 
 /* ---------- tree moves ---------- */
 export function moveNodes(ids: string[], parent: string | null, index: number) {

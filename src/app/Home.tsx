@@ -117,13 +117,13 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
   const go = () => { if (pick) onOpen(pick); else if (tool && !typed) setSheet('tools'); else onGo(); };
   const row = (t: ToolDefinition, extra?: React.ReactNode, label = t.name) => <button key={t.id} type="button" className="sheet-row" style={hue(t)} onClick={() => onOpen(t)}><ToolIcon id={t.id} /><span>{label}</span>{extra}</button>;
   const cats = Object.keys(CATEGORY_HUE) as ToolCategory[];
-  const studios = ['unified-studio', 'audio-studio'].map(byId).filter((t) => !!t);
+  const studios = ['unified-studio', 'audio-studio', 'video-studio'].map(byId).filter((t) => !!t);
 
   return (
     <div ref={root} className="landing" data-theme={theme} data-tool={tool ? '' : undefined} data-roomy={roomy ? (chat ? 'ask' : '') : undefined} data-one={held === 1 ? '' : undefined} data-empty={held ? undefined : ''} data-stage={pick && wide ? '' : undefined} data-picked={pick ? '' : undefined}>
       <div className="landing-mark" aria-hidden />
       <Belt tools={tools} match={best} away={away} onAim={setAimed} onOpen={onOpen} />
-      <Shelf {...shelf} ticks={inUse && ticks(inUse)} open={working} dark={theme === 'dark'} onRecents={() => setSheet('recents')} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+      <Shelf {...shelf} plain={roomy} ticks={inUse && ticks(inUse)} open={working} dark={theme === 'dark'} onRecents={() => setSheet('recents')} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
       <button type="button" className="toolbox" aria-label={S.navTools} data-tip={S.navTools} data-tip-side="right" onClick={() => setSheet('tools')}><ToolIcon id="ui-toolkit" /></button>
 
       <h1 className="landing-title" aria-hidden={!!tool}>
@@ -169,7 +169,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
 
       {sheet === 'tools' && (
         <Sheet className="sheet-tools" label={S.navTools} onClose={close}>
-          <div className="sheet-studios">{studios.map((t) => row(t, null, t.id === 'audio-studio' ? S.navAudio : S.navStudio))}</div>
+          <div className="sheet-studios">{studios.map((t) => row(t, null, t.id === 'audio-studio' ? S.navAudio : t.id === 'video-studio' ? 'Video studio' : S.navStudio))}</div>
           <div className="sheet-list">
             {cats.map((c) => <section key={c} style={{ '--hue': CATEGORY_HUE[c] } as React.CSSProperties}><h3>{tr(`shell.category.${c}`)}</h3><div>{tools.filter((t) => t.category === c && !studios.includes(t)).map((t) => row(t))}</div></section>)}
           </div>

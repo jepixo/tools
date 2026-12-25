@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { IconCheckbox, IconChevronRight, IconCopy, IconEye, IconEyeOff, IconForms, IconLock, IconLockOpen, IconPhoto, IconPlus, IconRotateClockwise, IconRectangle, IconCircle, IconPolygon, IconStar, IconVectorBezier, IconLetterT, IconTable, IconFolder, IconEyeClosed, IconTrash, IconTextPlus } from '@tabler/icons-react';
+import { IconAdjustments, IconCheckbox, IconChevronRight, IconCopy, IconEye, IconEyeOff, IconForms, IconLock, IconLockOpen, IconPhoto, IconPlus, IconRotateClockwise, IconRectangle, IconCircle, IconPolygon, IconStar, IconVectorBezier, IconLetterT, IconTable, IconFolder, IconEyeClosed, IconTrash, IconTextPlus } from '@tabler/icons-react';
 import { ContextMenu, Elevated, RollingNumber, cx } from '../../ui';
 import { addPage, moveNodes, movePage, removePage, rotatePage } from '../commands';
 import { find, make, walk, type Field, type Node, type Page } from '../model';
@@ -11,7 +11,7 @@ import { T } from '../strings';
 import { fit } from '../text';
 import { useReorder } from './useReorder';
 
-const ICON: Record<Node['type'], React.ReactNode> = { rect: <IconRectangle size={17} />, ellipse: <IconCircle size={17} />, polygon: <IconPolygon size={17} />, star: <IconStar size={17} />, path: <IconVectorBezier size={17} />, text: <IconLetterT size={17} />, image: <IconPhoto size={17} />, table: <IconTable size={17} />, redact: <IconEyeClosed size={17} />, field: <IconForms size={17} />, group: <IconFolder size={17} /> };
+const ICON: Record<Node['type'], React.ReactNode> = { adjust: <IconAdjustments size={17} />, rect: <IconRectangle size={17} />, ellipse: <IconCircle size={17} />, polygon: <IconPolygon size={17} />, star: <IconStar size={17} />, path: <IconVectorBezier size={17} />, text: <IconLetterT size={17} />, image: <IconPhoto size={17} />, table: <IconTable size={17} />, redact: <IconEyeClosed size={17} />, field: <IconForms size={17} />, group: <IconFolder size={17} /> };
 const title = (n: Node) => (n.type === 'text' && n.name === 'Text' && n.text.trim() ? n.text.trim().split('\n')[0].slice(0, 40) : n.name);
 
 /** Canvas layers as Billblaze item pills: white capsule, grey icon well, drag to restack or nest. */

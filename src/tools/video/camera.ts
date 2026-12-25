@@ -1,0 +1,168 @@
+/** Works out how the camera moved from a video alone. Many small spots are followed through all pictures, and then one set of places in space and one path of the camera are looked for that explain all of them at once. */
+export const WIDE = 512;
+export interface Path { /** The first picture it was seen in. */ from: number; /** x and y for each picture after that, as shares of the picture's width, counted from its middle. */ at: number[] }
+type Grey = Float32Array; interface Level { d: Grey; w: number; h: number }
+export type M3 = [number, number, number, number, number, number, number, number, number]; export type V3 = [number, number, number];
+export interface Shot { r: M3; t: V3 }
+export interface Point { id: number; p: V3 }
+export interface Solved { /** Seconds of the file, one for each picture. */ times: number[]; shots: Shot[]; points: Point[]; paths: Path[]; /** Distance of the lens in widths of the picture. */ focal: number; /** Height against width. */ high: number; /** How far off the points are, in pixels of a Full HD picture. */ error: number; /** The camera only turned, so nothing is known about depth. */ turns: boolean }
+
+/* Following spots */
+const half = (a: Level): Level => { const w = a.w >> 1, h = a.h >> 1, d = new Float32Array(w * h), at = (x: number, y: number) => a.d[Math.min(a.h - 1, Math.max(0, y)) * a.w + Math.min(a.w - 1, Math.max(0, x))]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let j = -1; j <= 2; j++) for (let i = -1; i <= 2; i++) s += at(2 * x + i, 2 * y + j) * (i === -1 || i === 2 ? 1 : 3) * (j === -1 || j === 2 ? 1 : 3); d[y * w + x] = s / 64; } return { d, w, h }; };
+export const pyramid = (d: Grey, w: number, h: number): Level[] => { const l = [{ d, w, h }]; while (l.length < 4 && l.at(-1)!.w > 60) l.push(half(l.at(-1)!)); return l; };
+const look = ({ d, w }: Level, x: number, y: number) => { const i = x | 0, j = y | 0, a = x - i, b = y - j, o = j * w + i; return (d[o] * (1 - a) + d[o + 1] * a) * (1 - b) + (d[o + w] * (1 - a) + d[o + w + 1] * a) * b; };
+const R = 7, SIDE = 2 * R + 1, N = SIDE * SIDE, T = new Float32Array(N), GX = new Float32Array(N), GY = new Float32Array(N);
+/** Moves a spot of picture `a` to where it is in picture `b`, starting from a guess. Gives nothing where it does not settle. */
+function step(a: Level, b: Level, x: number, y: number, gx: number, gy: number, rounds: number): [number, number, number] | null {
+  if (x < R + 1 || y < R + 1 || x > a.w - R - 3 || y > a.h - R - 3) return null; let xx = 0, xy = 0, yy = 0, mean = 0, k = 0;
+  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++, k++) { const X = x + i, Y = y + j; T[k] = look(a, X, Y); mean += T[k]; GX[k] = (look(a, X + 1, Y) - look(a, X - 1, Y)) / 2; GY[k] = (look(a, X, Y + 1) - look(a, X, Y - 1)) / 2; xx += GX[k] ** 2; yy += GY[k] ** 2; xy += GX[k] * GY[k]; }
+  mean /= N; const det = xx * yy - xy * xy; if (det < 1) return null; let q = 0;
+  for (let n = 0; n < rounds; n++) {
+    if (gx < R + 1 || gy < R + 1 || gx > b.w - R - 3 || gy > b.h - R - 3) return null; let m = 0, ex = 0, ey = 0; const V = new Float32Array(N); k = 0; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++, k++) { V[k] = look(b, gx + i, gy + j); m += V[k]; } m /= N; q = 0; for (k = 0; k < N; k++) { const e = T[k] - mean - V[k] + m; ex += e * GX[k]; ey += e * GY[k]; q += e * e; }
+    const dx = (yy * ex - xy * ey) / det, dy = (xx * ey - xy * ex) / det; gx += dx; gy += dy; if (Math.abs(dx) + Math.abs(dy) < 0.01) break;
+  }
+  let var1 = 0; for (k = 0; k < N; k++) var1 += (T[k] - mean) ** 2; return [gx, gy, 1 - q / Math.max(1, var1)];
+}
+/** The same over several sizes of the picture, so that fast movement is found too. */
+const chase = (a: Level[], b: Level[], x: number, y: number, vx: number, vy: number) => { let gx = x + vx, gy = y + vy, out: [number, number, number] | null = null; for (let l = a.length - 1; l >= 0; l--) { const k = 2 ** l, at = (v: number) => (v + 0.5) / k - 0.5; out = step(a[l], b[l], at(x), at(y), at(gx), at(gy), l ? 8 : 14); if (out) { gx = (out[0] + 0.5) * k - 0.5; gy = (out[1] + 0.5) * k - 0.5; } else if (!l) return null; } return out; };
+interface Live { path: Path; x: number; y: number; vx: number; vy: number; /** The picture and the place it is compared with, so that small errors do not add up. */ home: Level; hx: number; hy: number }
+/** Follows spots through the pictures it is handed. */
+export function spotter(high: number, most = 180, within?: (x: number, y: number) => boolean) {
+  const paths: Path[] = []; let live: Live[] = [], was: Level[] | null = null, k = 0;
+  const share = (x: number, y: number, w: number, h: number) => [(x + 0.5 - w / 2) / w, (y + 0.5 - h / 2) / w];
+  const plant = (a: Level) => {
+    const cell = Math.sqrt((a.w * a.h) / most), cols = Math.ceil(a.w / cell), rows = Math.ceil(a.h / cell), full = new Uint8Array(cols * rows), best: ({ x: number; y: number; q: number } | undefined)[] = []; for (const l of live) full[Math.min(rows - 1, (l.y / cell) | 0) * cols + Math.min(cols - 1, (l.x / cell) | 0)] = 1;
+    for (let y = R + 3; y < a.h - R - 4; y += 2) for (let x = R + 3; x < a.w - R - 4; x += 2) { const c = ((y / cell) | 0) * cols + ((x / cell) | 0); if (full[c] || (within && !within((x + 0.5 - a.w / 2) / a.w, (y + 0.5 - a.h / 2) / a.w))) continue; let xx = 0, yy = 0, xy = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const o = (y + j) * a.w + x + i, dx = a.d[o + 1] - a.d[o - 1], dy = a.d[o + a.w] - a.d[o - a.w]; xx += dx * dx; yy += dy * dy; xy += dx * dy; } const q = (xx + yy) / 2 - Math.sqrt(((xx - yy) / 2) ** 2 + xy * xy); if (q > 700 && q > (best[c]?.q ?? 0)) best[c] = { x, y, q }; }
+    for (const b of best) if (b && !live.some((l) => Math.hypot(l.x - b.x, l.y - b.y) < cell * 0.5)) { const path: Path = { from: k, at: share(b.x, b.y, a.w, a.h) }; paths.push(path); live.push({ path, x: b.x, y: b.y, vx: 0, vy: 0, home: a, hx: b.x, hy: b.y }); }
+  };
+  return { paths, next(d: Grey, w: number) {
+    const now = pyramid(d, w, Math.round(w * high)), a = now[0];
+    if (was) { const old = was; live = live.filter((l) => {
+      const f = chase(old, now, l.x, l.y, l.vx, l.vy) ?? chase(old, now, l.x, l.y, 0, 0); if (!f || f[2] < 0.55) return false; const b = chase(now, old, f[0], f[1], l.x - f[0], l.y - f[1]); if (!b || Math.hypot(b[0] - l.x, b[1] - l.y) > 0.8) return false;
+      let [x, y] = f; const fine = step(l.home, a, l.hx, l.hy, x, y, 14); if (fine && fine[2] > 0.72 && Math.hypot(fine[0] - x, fine[1] - y) < 2) { x = fine[0]; y = fine[1]; } if (!fine || fine[2] < 0.82) { l.home = a; l.hx = x; l.hy = y; }
+      if (x < R + 2 || y < R + 2 || x > a.w - R - 4 || y > a.h - R - 4) return false; l.vx = x - l.x; l.vy = y - l.y; l.x = x; l.y = y; l.path.at.push(...share(x, y, a.w, a.h)); return true; }); }
+    if (!k || (!within && live.length < most * 0.75) || k % 5 === 0) plant(a); was = now; k++; return live.length;
+  } };
+}
+
+/* Small sums */
+export const turned = (r: M3, p: V3): V3 => [r[0] * p[0] + r[1] * p[1] + r[2] * p[2], r[3] * p[0] + r[4] * p[1] + r[5] * p[2], r[6] * p[0] + r[7] * p[1] + r[8] * p[2]];
+export const back = (r: M3, p: V3): V3 => [r[0] * p[0] + r[3] * p[1] + r[6] * p[2], r[1] * p[0] + r[4] * p[1] + r[7] * p[2], r[2] * p[0] + r[5] * p[1] + r[8] * p[2]];
+const times = (a: M3, b: M3): M3 => { const o = [] as number[]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o.push(a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]); return o as M3; };
+const spin = (x: number, y: number, z: number): M3 => { const a = Math.hypot(x, y, z); if (a < 1e-12) return [1, -z, y, z, 1, -x, -y, x, 1]; const c = Math.cos(a), s = Math.sin(a), k = 1 - c; x /= a; y /= a; z /= a; return [c + x * x * k, x * y * k - z * s, x * z * k + y * s, y * x * k + z * s, c + y * y * k, y * z * k - x * s, z * x * k - y * s, z * y * k + x * s, c + z * z * k]; };
+/** Solves a square set of sums that is the same mirrored at its diagonal. */
+function cholesky(A: Float64Array, b: Float64Array, n: number): boolean {
+  for (let j = 0; j < n; j++) { let d = A[j * n + j]; for (let k = 0; k < j; k++) d -= A[j * n + k] ** 2; if (!(d > 1e-18)) return false; d = Math.sqrt(d); A[j * n + j] = d; for (let i = j + 1; i < n; i++) { let s = A[i * n + j]; const p = i * n, q = j * n; for (let k = 0; k < j; k++) s -= A[p + k] * A[q + k]; A[p + j] = s / d; } }
+  for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= A[i * n + k] * b[k]; b[i] = s / A[i * n + i]; } for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let k = i + 1; k < n; k++) s -= A[k * n + i] * b[k]; b[i] = s / A[i * n + i]; } return true;
+}
+interface Obs { c: number; p: number; u: number; v: number }
+const LIMIT = 0.0016; // beyond this a point counts less: it may sit on something that moves by itself
+const REST: Shot = { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+export const project = (s: Shot, p: V3, f: number): [number, number, number] => { const q = turned(s.r, p), z = q[2] + s.t[2]; return [(f * (q[0] + s.t[0])) / z, (f * (q[1] + s.t[1])) / z, z]; };
+const cost = (cams: Shot[], pts: V3[], obs: Obs[], f: number) => { let s = 0; for (const o of obs) { const [u, v, z] = project(cams[o.c], pts[o.p], f); if (z < 1e-3) { s += 40 * LIMIT * LIMIT; continue; } const e = Math.hypot(u - o.u, v - o.v); s += e < LIMIT ? e * e : 2 * LIMIT * e - LIMIT * LIMIT; } return s; };
+
+/** Moves cameras, points and the lens until they fit what was seen as well as they can. The first camera stays. `turns`: cameras only turn. `alone`: points stay. */
+function bundle(cams: Shot[], pts: V3[], obs: Obs[], f: number, { rounds = 15, lens = false, turns = false, alone = false }): { cams: Shot[]; pts: V3[]; f: number; e: number } {
+  const D = turns ? 3 : 6, held = alone ? 0 : 1, n = (cams.length - held) * D + (lens ? 1 : 0), F = n - 1; let e = cost(cams, pts, obs, f), damp = 1e-3; const by: Obs[][] = pts.map(() => []); for (const o of obs) by[o.p].push(o);
+  for (let round = 0; round < rounds && n; round++) {
+    const S = new Float64Array(n * n), g = new Float64Array(n), keep: { inv: number[]; b: number[]; w: [number, Float64Array][] }[] = [];
+    pts.forEach((p, pi) => {
+      const V = [0, 0, 0, 0, 0, 0], b = [0, 0, 0], W = new Map<number, Float64Array>(), wf = new Float64Array(3);
+      for (const o of by[pi]) {
+        const { r, t } = cams[o.c], q = turned(r, p), X = q[0] + t[0], Y = q[1] + t[1], Z = q[2] + t[2]; if (Z < 1e-3) continue; const u = (f * X) / Z, v = (f * Y) / Z, eu = o.u - u, ev = o.v - v, far = Math.hypot(eu, ev), k = far < LIMIT ? 1 : LIMIT / far, iz = f / Z, a: V3 = [iz, 0, -u / Z], c: V3 = [0, iz, -v / Z];
+        const ja = [a[2] * q[1] - a[1] * q[2], a[0] * q[2] - a[2] * q[0], a[1] * q[0] - a[0] * q[1], ...a], jc = [c[2] * q[1] - c[1] * q[2], c[0] * q[2] - c[2] * q[0], c[1] * q[0] - c[0] * q[1], ...c], fa = X / Z, fc = Y / Z, i0 = (o.c - held) * D, mine = i0 >= 0;
+        if (mine) for (let i = 0; i < D; i++) { g[i0 + i] += k * (ja[i] * eu + jc[i] * ev); for (let j = 0; j <= i; j++) S[(i0 + i) * n + i0 + j] += k * (ja[i] * ja[j] + jc[i] * jc[j]); if (lens) S[F * n + i0 + i] += k * (fa * ja[i] + fc * jc[i]); } if (lens) { g[F] += k * (fa * eu + fc * ev); S[F * n + F] += k * (fa * fa + fc * fc); }
+        if (alone) continue; const pa = back(r, a), pc = back(r, c); for (let i = 0; i < 3; i++) b[i] += k * (pa[i] * eu + pc[i] * ev); V[0] += k * (pa[0] ** 2 + pc[0] ** 2); V[1] += k * (pa[0] * pa[1] + pc[0] * pc[1]); V[2] += k * (pa[0] * pa[2] + pc[0] * pc[2]); V[3] += k * (pa[1] ** 2 + pc[1] ** 2); V[4] += k * (pa[1] * pa[2] + pc[1] * pc[2]); V[5] += k * (pa[2] ** 2 + pc[2] ** 2);
+        if (mine) { const w = W.get(i0) ?? new Float64Array(D * 3); for (let i = 0; i < D; i++) for (let j = 0; j < 3; j++) w[i * 3 + j] += k * (ja[i] * pa[j] + jc[i] * pc[j]); W.set(i0, w); } if (lens) for (let j = 0; j < 3; j++) wf[j] += k * (fa * pa[j] + fc * pc[j]);
+      }
+      if (alone) return; const m = damp * (V[0] + V[3] + V[5]) / 3 + 1e-9, A = V[0] + m, B = V[1], C = V[2], E = V[3] + m, G = V[4], H = V[5] + m, c0 = E * H - G * G, c1 = C * G - B * H, c2 = B * G - C * E, det = A * c0 + B * c1 + C * c2, inv = det ? [c0 / det, c1 / det, c2 / det, (A * H - C * C) / det, (B * C - A * G) / det, (A * E - B * B) / det] : [0, 0, 0, 0, 0, 0], w: [number, Float64Array][] = [...W]; if (lens) w.push([F, wf]); w.sort((x, y) => x[0] - y[0]); keep[pi] = { inv, b, w };
+      const mul = (x: number, y: number, z: number) => [inv[0] * x + inv[1] * y + inv[2] * z, inv[1] * x + inv[3] * y + inv[4] * z, inv[2] * x + inv[4] * y + inv[5] * z];
+      for (let s = 0; s < w.length; s++) { const [i0, wi] = w[s]; for (let i = 0; i < wi.length / 3; i++) { const y = mul(wi[i * 3], wi[i * 3 + 1], wi[i * 3 + 2]); g[i0 + i] -= y[0] * b[0] + y[1] * b[1] + y[2] * b[2]; const row = (i0 + i) * n; for (let q = 0; q <= s; q++) { const [j0, wj] = w[q]; for (let j = 0; j < wj.length / 3; j++) if (j0 + j <= i0 + i) S[row + j0 + j] -= y[0] * wj[j * 3] + y[1] * wj[j * 3 + 1] + y[2] * wj[j * 3 + 2]; } } }
+    });
+    let top = 0; for (let i = 0; i < n; i++) top = Math.max(top, S[i * n + i]); for (let i = 0; i < n; i++) S[i * n + i] += damp * Math.abs(S[i * n + i]) + 1e-9 * top + 1e-12;
+    if (!cholesky(S, g, n)) { damp = Math.min(1e6, damp * 10); continue; }
+    const cams2 = cams.map((c, i): Shot => { const o = (i - held) * D; return o < 0 ? c : { r: times(spin(g[o], g[o + 1], g[o + 2]), c.r), t: turns ? c.t : [c.t[0] + g[o + 3], c.t[1] + g[o + 4], c.t[2] + g[o + 5]] }; }), f2 = lens ? Math.min(8, Math.max(0.3, f + g[F])) : f;
+    const pts2 = alone ? pts : pts.map((p, i): V3 => { const { inv, b, w } = keep[i], q = [...b]; for (const [o, m] of w) for (let k = 0; k < m.length / 3; k++) for (let j = 0; j < 3; j++) q[j] -= m[k * 3 + j] * g[o + k]; return [p[0] + inv[0] * q[0] + inv[1] * q[1] + inv[2] * q[2], p[1] + inv[1] * q[0] + inv[3] * q[1] + inv[4] * q[2], p[2] + inv[2] * q[0] + inv[4] * q[1] + inv[5] * q[2]]; });
+    const e2 = cost(cams2, pts2, obs, f2); if (e2 < e) { const small = (e - e2) / e < 1e-5; cams = cams2; pts = pts2; f = f2; e = e2; damp = Math.max(1e-8, damp / 5); if (small) break; } else { damp *= 8; if (damp > 1e7) break; }
+  }
+  return { cams, pts, f, e };
+}
+
+/** Where the lines of sight to a spot meet, and how wide the angle between them is. */
+function meet(l: { s: Shot; u: number; v: number }[], f: number): { p: V3; wide: number } | null {
+  const A = [0, 0, 0, 0, 0, 0], b = [0, 0, 0], ds: V3[] = []; for (const { s, u, v } of l) { const q = Math.hypot(u / f, v / f, 1), d = back(s.r, [u / f / q, v / f / q, 1 / q]), c = back(s.r, [-s.t[0], -s.t[1], -s.t[2]]); ds.push(d); const m = [1 - d[0] * d[0], -d[0] * d[1], -d[0] * d[2], 1 - d[1] * d[1], -d[1] * d[2], 1 - d[2] * d[2]]; for (let i = 0; i < 6; i++) A[i] += m[i]; b[0] += m[0] * c[0] + m[1] * c[1] + m[2] * c[2]; b[1] += m[1] * c[0] + m[3] * c[1] + m[4] * c[2]; b[2] += m[2] * c[0] + m[4] * c[1] + m[5] * c[2]; }
+  const c0 = A[3] * A[5] - A[4] ** 2, c1 = A[2] * A[4] - A[1] * A[5], c2 = A[1] * A[4] - A[2] * A[3], det = A[0] * c0 + A[1] * c1 + A[2] * c2; if (Math.abs(det) < 1e-12) return null;
+  const p: V3 = [(c0 * b[0] + c1 * b[1] + c2 * b[2]) / det, (c1 * b[0] + (A[0] * A[5] - A[2] ** 2) * b[1] + (A[1] * A[2] - A[0] * A[4]) * b[2]) / det, (c2 * b[0] + (A[1] * A[2] - A[0] * A[4]) * b[1] + (A[0] * A[3] - A[1] ** 2) * b[2]) / det]; let wide = 0; for (const d of ds) wide = Math.max(wide, Math.acos(Math.min(1, d[0] * ds[0][0] + d[1] * ds[0][1] + d[2] * ds[0][2]))); return { p, wide };
+}
+const median = (l: number[]) => (l.length ? [...l].sort((a, b) => a - b)[l.length >> 1] : 0), spaced = (a: number, b: number, n: number) => { const l = new Set<number>(); for (let i = 0; i < n; i++) l.add(Math.round(a + ((b - a) * i) / Math.max(1, n - 1))); return [...l]; };
+const LENSES = [0.6, 0.8, 1.05, 1.4, 1.9, 2.8];
+
+export async function solve(paths: Path[], count: number, on: (share: number) => boolean | Promise<boolean>): Promise<Omit<Solved, 'times' | 'high' | 'paths'> | null> {
+  const seen = (p: Path, k: number): [number, number] | null => { const i = (k - p.from) * 2; return i >= 0 && i < p.at.length ? [p.at[i], p.at[i + 1]] : null; }, long = paths.map((p, id) => ({ p, id })).filter(({ p }) => p.at.length >= 8);
+  const gather = (frames: number[], ids: number[]): Obs[] => ids.flatMap((id, p) => frames.flatMap((k, c) => { const q = seen(paths[id], k); return q ? [{ c, p, u: q[0], v: q[1] }] : []; })), common = (a: number, b: number) => long.filter(({ p }) => seen(p, a) && seen(p, b)), off = (cams: Shot[], pts: V3[], obs: Obs[], f: number) => median(obs.map((o) => { const [u, v, z] = project(cams[o.c], pts[o.p], f); return z < 1e-3 ? 1 : Math.hypot(u - o.u, v - o.v); }));
+  let end = 0; for (let k = 1; k < count; k++) { const l = common(0, k); if (l.length < 24) break; end = k; if (median(l.map(({ p }) => { const a = seen(p, 0)!, b = seen(p, k)!; return Math.hypot(a[0] - b[0], a[1] - b[1]); })) > 0.09) break; } if (end < 2) return null;
+  // The start: a handful of pictures, tried with several lenses. Everything begins at the same distance.
+  const first = spaced(0, end, 8), ids = common(0, end).map((x) => x.id), obs = gather(first, ids), flat = (f: number): V3[] => ids.map((id) => { const [u, v] = seen(paths[id], 0)!; return [u / f, v / f, 1]; });
+  const tries: { cams: Shot[]; pts: V3[]; f: number; e: number }[] = []; let round = 0;
+  for (const f of LENSES) {
+    const a = bundle(first.map(() => REST), flat(f), obs, f, { rounds: 30 }), mid = median(a.pts.map((p) => p[2])); // the same picture can also come from a scene turned inside out, so that is tried as well
+    const c = bundle(a.cams.map((s) => ({ r: [s.r[0], s.r[3], s.r[6], s.r[1], s.r[4], s.r[7], s.r[2], s.r[5], s.r[8]], t: [-s.t[0], -s.t[1], s.t[2]] })), a.pts.map((p): V3 => { const z = Math.max(0.1, 2 * mid - p[2]); return [(p[0] / p[2]) * z, (p[1] / p[2]) * z, z]; }), obs, f, { rounds: 30 }); const best = [a, c].filter((x) => x.pts.filter((p) => p[2] > 0).length > x.pts.length * 0.8).sort((x, y) => x.e - y.e)[0] ?? a;
+    tries.push(bundle(best.cams, best.pts, obs, f, { rounds: 20, lens: true })); if (!(await on((++round / LENSES.length) * 0.25))) return null;
+  }
+  // The other idea: the camera stands still and only turns.
+  const spun = LENSES.map((f) => bundle(first.map(() => REST), flat(f), obs, f, { rounds: 25, turns: true, lens: true })).sort((a, b) => a.e - b.e)[0], best = Math.min(...tries.map((x) => x.e)), only = off(spun.cams, spun.pts, obs, spun.f), full = median(tries.filter((x) => x.e === best).map((x) => off(x.cams, x.pts, obs, x.f))), turns = only < 0.00045 || only < full * 1.35;
+  const starts = turns ? [spun] : tries.sort((a, b) => a.e - b.e).filter((x, i, l) => !l.slice(0, i).some((y) => Math.abs(Math.log(x.f / y.f)) < 0.12)).slice(0, 3), ends: { shots: Shot[]; pts: Map<number, V3>; f: number; e: number }[] = [];
+  for (const [n, s0] of starts.entries()) {
+    const shots: Shot[] = []; first.forEach((k, i) => { shots[k] = s0.cams[i]; }); const pts = new Map(ids.map((id, i) => [id, s0.pts[i]])); let f = s0.f, reached = end; const scale = 1 / Math.max(1e-6, median(s0.pts.map((p) => p[2])));
+    if (!turns) { pts.forEach((p, id) => pts.set(id, [p[0] * scale, p[1] * scale, p[2] * scale])); first.forEach((k) => { const t = shots[k].t; shots[k] = { r: shots[k].r, t: [t[0] * scale, t[1] * scale, t[2] * scale] }; }); }
+    const place = (k: number, guess: Shot, rounds = 12) => { const l = [...pts].flatMap(([id, p]) => { const q = seen(paths[id], k); return q ? [{ p, u: q[0], v: q[1] }] : []; }); if (l.length < 6) return null; return bundle([guess], l.map((x) => x.p), l.map((x, p) => ({ c: 0, p, u: x.u, v: x.v })), f, { rounds, turns, alone: true }).cams[0]; };
+    const grow = (k: number) => { for (const { p, id } of long) { if (pts.has(id) || !seen(p, k)) continue; const l: { s: Shot; u: number; v: number }[] = []; for (let j = p.from; j <= k; j += Math.max(1, Math.floor((k - p.from) / 6))) { const q = seen(p, j); if (q && shots[j]) l.push({ s: shots[j], u: q[0], v: q[1] }); } if (l.length < 3) continue; if (turns) { const { s, u, v } = l[0]; pts.set(id, back(s.r, [u / f, v / f, 1])); continue; } const m = meet(l, f); if (!m || m.wide < 0.025) continue; if (l.every((x) => { const [u, v, z] = project(x.s, m.p, f); return z > 0.02 && Math.hypot(u - x.u, v - x.v) < 0.004; })) pts.set(id, m.p); } };
+    const settle = (upTo: number, most: number, rounds: number) => { const frames = spaced(0, upTo, most).filter((k) => shots[k]), id2 = [...pts.keys()].filter((id) => frames.filter((k) => seen(paths[id], k)).length >= 2), o = gather(frames, id2), b = bundle(frames.map((k) => shots[k]), id2.map((id) => pts.get(id)!), o, f, { rounds, lens: true, turns }); f = b.f; frames.forEach((k, i) => { shots[k] = b.cams[i]; }); const sum = new Map<number, number[]>(); o.forEach((x) => { const [u, v, z] = project(b.cams[x.c], b.pts[x.p], f), l = sum.get(x.p) ?? []; l.push(z < 1e-3 ? 1 : Math.hypot(u - x.u, v - x.v)); sum.set(x.p, l); }); const all = median([...sum.values()].flat()); id2.forEach((id, i) => { if (median(sum.get(i) ?? [0]) > Math.max(0.0012, all * 5)) pts.delete(id); else pts.set(id, b.pts[i]); }); return b; };
+    for (let k = 1; k <= end; k++) shots[k] ??= place(k, shots[k - 1]) ?? shots[k - 1]; grow(end); settle(end, 16, 15);
+    for (let k = end + 1; k < count; k++) { const a = shots[k - 1], s = place(k, a); if (!s) break; shots[k] = s; reached = k; if (k % 4 === 0) grow(k); if ((k - end) % 12 === 0) { settle(k, 24, 6); if (!(await on(0.25 + ((n + k / count) / starts.length) * 0.65))) return null; } }
+    grow(reached); settle(reached, 36, 12); for (let k = 0; k <= reached; k++) shots[k] = place(k, shots[k], 6) ?? shots[k]; settle(reached, 44, 15); for (let k = 1; k <= reached; k++) shots[k] = place(k, shots[k], 8) ?? shots[k];
+    const errs: number[] = []; for (let k = 0; k <= reached; k += 2) for (const [id, p] of pts) { const q = seen(paths[id], k); if (!q) continue; const [u, v] = project(shots[k], p, f); errs.push(Math.hypot(u - q[0], v - q[1])); } ends.push({ shots: shots.slice(0, reached + 1), pts, f, e: median(errs) / ((reached + 1) / count) ** 2 }); if (!(await on(0.25 + ((n + 1) / starts.length) * 0.65))) return null;
+  }
+  const b = ends.sort((x, y) => x.e - y.e)[0]; if (!b || b.pts.size < 8) return null; return { shots: b.shots, points: [...b.pts].map(([id, p]) => ({ id, p })), focal: b.f, error: b.e * 1920, turns };
+}
+
+/** Goes through a part of a video, picture by picture. */
+export async function walk(url: string, times: number[], w: number, on: (d: Grey, high: number, share: number) => boolean | Promise<boolean>) {
+  const el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = url;
+  const wait = (name: string) => new Promise<void>((ok, no) => { const stop = setTimeout(() => no(new Error('The video did not answer')), 8000); el.addEventListener(name, () => { clearTimeout(stop); ok(); }, { once: true }); el.addEventListener('error', () => { clearTimeout(stop); no(new Error('The video could not be read')); }, { once: true }); });
+  try { await wait('loadeddata'); const high = el.videoHeight / el.videoWidth, h = Math.round(w * high), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true })!; g.imageSmoothingQuality = 'high'; for (const [i, t] of times.entries()) { if (Math.abs(el.currentTime - t) > 1e-3) { const done = wait('seeked'); el.currentTime = t; await done; } g.drawImage(el, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, o = new Float32Array(w * h); for (let k = 0; k < o.length; k++) o[k] = 0.3 * d[k * 4] + 0.59 * d[k * 4 + 1] + 0.11 * d[k * 4 + 2]; if (!(await on(o, high, (i + 1) / times.length))) return false; } return true; } finally { el.removeAttribute('src'); el.load(); }
+}
+export async function camera(url: string, from: number, to: number, on: (what: 'see' | 'solve', share: number) => boolean): Promise<Solved | null> {
+  const n = Math.max(6, Math.min(150, Math.round((to - from) * 15) + 1)), list = Array.from({ length: n }, (_, i) => from + ((to - from) * i) / (n - 1)); let spots: ReturnType<typeof spotter> | undefined, high = 1; const rest = () => new Promise((r) => setTimeout(r));
+  if (!(await walk(url, list, WIDE, (d, h, share) => { spots ??= spotter((high = Math.round(WIDE * h) / WIDE)); spots.next(d, WIDE); return on('see', share); }))) return null;
+  const s = await solve(spots!.paths, n, async (q) => { await rest(); return on('solve', q); }); return s && { ...s, times: list.slice(0, s.shots.length), high, paths: spots!.paths };
+}
+
+/** The camera at any moment between two pictures. */
+export function shotAt(s: Solved, t: number): Shot { const l = s.times; if (t <= l[0]) return s.shots[0]; const i = l.findIndex((x) => x > t); if (i < 0) return s.shots.at(-1)!; const k = (t - l[i - 1]) / (l[i] - l[i - 1]), a = s.shots[i - 1], b = s.shots[i], d = times(b.r, [a.r[0], a.r[3], a.r[6], a.r[1], a.r[4], a.r[7], a.r[2], a.r[5], a.r[8]]), r = times(spin(((d[7] - d[5]) / 2) * k, ((d[2] - d[6]) / 2) * k, ((d[3] - d[1]) / 2) * k), a.r); return { r, t: [0, 1, 2].map((j) => a.t[j] + (b.t[j] - a.t[j]) * k) as V3 }; }
+/** From space to shares of the picture, 0 to 1, and how far away it is. */
+export const onPicture = (s: Solved, shot: Shot, p: V3): V3 => { const [u, v, z] = project(shot, p, s.focal); return [u + 0.5, v / s.high + 0.5, z]; };
+
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], minus = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, along = (a: V3, d: V3, k: number): V3 => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
+export type Stand = 'on' | 'up' | 'face';
+/** The four corners of a sheet in space: lying on the surface around a place in the picture, standing on it, or facing the camera. `size` is its width as a share of the picture. */
+export function sheet(s: Solved, t: number, at: [number, number], ids: number[], how: Stand, size: number, turn: number, wide: number): V3[] | null {
+  const shot = shotAt(s, t), eye = back(shot.r, [-shot.t[0], -shot.t[1], -shot.t[2]]), ray = unit(back(shot.r, [(at[0] - 0.5) / s.focal, ((at[1] - 0.5) * s.high) / s.focal, 1])), ahead = back(shot.r, [0, 0, 1]), right = back(shot.r, [1, 0, 0]), up = back(shot.r, [0, -1, 0]);
+  const near = s.points.map((q) => { const [x, y, z] = onPicture(s, shot, q.p); return { ...q, z, d: Math.hypot(x - at[0], (y - at[1]) * s.high) }; }).filter((q) => q.z > 0), mine = ids.length > 2 ? near.filter((q) => ids.includes(q.id)) : near.sort((a, b) => a.d - b.d).slice(0, 14); if (mine.length < 3) return null; const z = median(mine.map((q) => q.z));
+  let n: V3 = [-ahead[0], -ahead[1], -ahead[2]], o = along(eye, ray, z / dot(ray, ahead));
+  if (!s.turns && how !== 'face') { let best = -1; for (let i = 0; i < mine.length; i++) for (let j = i + 1; j < mine.length; j++) for (let k = j + 1; k < mine.length; k++) { const a = mine[i].p, c = cross(minus(mine[j].p, a), minus(mine[k].p, a)); if (Math.hypot(...c) < z * z * 1e-4) continue; const m = unit(c), v = mine.reduce((q, x) => { const e = Math.abs(dot(minus(x.p, a), m)) / (z * 0.02); return q + 1 / (1 + e * e); }, 0); if (v > best) { best = v; n = m; o = a; } }
+    if (best > 0) { const fit = mine.filter((x) => Math.abs(dot(minus(x.p, o), n)) < z * 0.03).map((x) => x.p); if (fit.length > 3) { const c = fit.reduce((a, p) => along(a, p, 1 / fit.length), [0, 0, 0] as V3); let m = n; for (let r = 0; r < 40; r++) { const g = fit.reduce((a, p) => { const d = minus(p, c); return along(a, d, dot(d, m)); }, [0, 0, 0] as V3); m = unit(along(m, g, -0.5 / (fit.length * z * z * 0.2))); } if (dot(m, n) > 0.9) { n = m; o = c; } } } if (dot(n, ray) > 0) n = [-n[0], -n[1], -n[2]]; const q = dot(ray, n); if (Math.abs(q) < 0.03) return null; o = along(eye, ray, dot(minus(o, eye), n) / q); if (dot(minus(o, eye), ahead) <= 0) return null; }
+  const far = dot(minus(o, eye), ahead), W = (size * far) / s.focal, H = W * wide; let x: V3, y: V3; if (how === 'up') { x = unit(minus(right, along([0, 0, 0], n, dot(right, n)))); y = n; o = along(o, y, H / 2); } else { const flat = Math.abs(dot(up, n)) > 0.8 ? ahead : up; y = unit(minus(flat, along([0, 0, 0], n, dot(flat, n)))); x = cross(y, n); if (dot(x, right) < 0) x = [-x[0], -x[1], -x[2]]; }
+  const c = Math.cos((turn * Math.PI) / 180), q = Math.sin((turn * Math.PI) / 180); return ([[-1, 1], [1, 1], [1, -1], [-1, -1]] as const).map(([i, j]) => { const a = (i * W) / 2, b = (j * H) / 2; return along(along(o, x, a * c + b * q), y, b * c - a * q); });
+}
+
+/* Flat things that move by themselves, and holding a picture still */
+type Pair = [number, number, number, number];
+/** The change of view that takes four or more places to where they are now. */
+export function warpOf(l: Pair[]): number[] | null { const n = 8, A = new Float64Array(64), b = new Float64Array(8); for (const [x, y, u, v] of l) for (const [row, q] of [[[x, y, 1, 0, 0, 0, -u * x, -u * y], u], [[0, 0, 0, x, y, 1, -v * x, -v * y], v]] as [number[], number][]) for (let i = 0; i < n; i++) { b[i] += row[i] * q; for (let j = 0; j < n; j++) A[i * n + j] += row[i] * row[j]; } for (let i = 0; i < n; i++) A[i * n + i] += 1e-10; return cholesky(A, b, n) ? [...b, 1] : null; }
+export const warped = (m: number[], x: number, y: number): [number, number] => { const w = m[6] * x + m[7] * y + 1; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w]; };
+/** The movement most pairs agree with. `stiff`: only moving, turning and growing. */
+export function agreed(l: Pair[], stiff: boolean): number[] | null {
+  const fit = (q: Pair[]): number[] | null => { if (!stiff) return warpOf(q); let ax = 0, ay = 0, bx = 0, by = 0; for (const p of q) { ax += p[0]; ay += p[1]; bx += p[2]; by += p[3]; } const n = q.length; ax /= n; ay /= n; bx /= n; by /= n; let d = 0, c = 0, s = 0; for (const p of q) { const x = p[0] - ax, y = p[1] - ay, X = p[2] - bx, Y = p[3] - by; d += x * x + y * y; c += x * X + y * Y; s += x * Y - y * X; } if (d < 1e-9) return null; c /= d; s /= d; return [c, -s, bx - c * ax + s * ay, s, c, by - s * ax - c * ay, 0, 0, 1]; }, need = stiff ? 2 : 4; if (l.length < need) return null; const off = (m: number[], p: Pair) => { const [x, y] = warped(m, p[0], p[1]); return Math.hypot(x - p[2], y - p[3]); }; let best: Pair[] = [], seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 160; k++) { const q = Array.from({ length: need }, () => l[Math.floor(rnd() * l.length)]); if (new Set(q).size < need) continue; const m = fit(q); if (!m) continue; const inn = l.filter((p) => off(m, p) < 0.003); if (inn.length > best.length) best = inn; } if (best.length < need) return null; let m = fit(best); for (let k = 0; k < 2 && m; k++) { const inn = l.filter((p) => off(m!, p) < 0.0025); if (inn.length < need) break; m = fit(inn); } return m;
+}

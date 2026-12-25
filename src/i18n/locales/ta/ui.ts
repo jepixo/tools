@@ -430,5 +430,15 @@ const ui: Record<keyof typeof en, Message> = {
   'daw.exported': '{name} ஏற்றுமதியானது ({size})',
   'daw.status': 'டிராக்குகள்: {count} · நகர்த்தத் தலைப்பை இழுக்கவும் · வெட்ட மஞ்சள் ஓரங்களை இழுக்கவும்',
   'daw.ready': 'தயார்',
+  'daw.split': 'பிளேஹெட்டில் பிரி',
+  'daw.duplicate': 'நகலெடு',
+  'daw.snap': 'ஓரங்களில் ஒட்டு',
+  'daw.fit': 'சாளரத்தில் பொருத்து',
+  'daw.volume': 'ஒலியளவு',
+  'daw.pan': 'பான்',
+  'daw.applyToClip': 'கிளிப்பில் பயன்படுத்து',
+  'daw.pickClip': 'ஒலியை மாற்ற ஒரு கிளிப்பைத் தேர்ந்தெடுக்கவும்.',
+  'daw.unreadable': '{name} ஐத் திறக்க முடியவில்லை',
+  'daw.noMic': 'மைக்ரோஃபோன் கிடைக்கவில்லை',
 };
 export default ui;

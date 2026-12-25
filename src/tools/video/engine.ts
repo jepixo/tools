@@ -1,0 +1,374 @@
+import { allAt, anyMoving } from '../audio/auto';
+import { ready, setEase } from '../audio/devices';
+import { EMPTY, Rig, laid, mixdown, type Loudness, type Project as Desk } from '../audio/mixer';
+import { RATE, fade, film } from './film';
+import { deskOf, routeOf, voicedOf, type Reels } from './sound';
+import { getAudioContext } from '../../utils/audioCore';
+import { Clock, clamp } from '../media/kit';
+import { frameAt } from '../media/open';
+import { Grader, active, deepen, grader, seeThrough, touched } from './grader';
+import { NATIVE, drawLook } from './looks';
+import { nodeValue, type ColourNode } from './nodes';
+import { before, upTo } from './graph';
+import { BLANK, PLAIN, cssFilter, endOf, inside, lengthOf, fullOf, placesOf, sizeOf, stackOf, still, wholeOf, type Asset, type AudioItem, type Clip, type Layer, type Place, type Project, type Selection, type TextItem } from './model';
+
+let second: Grader | undefined; const helper = () => (second ??= new Grader());
+type Playable = HTMLVideoElement | HTMLAudioElement;
+/** Where an item is on the picture: its centre and size in pixels, and its turn in degrees. */
+export interface Box { x: number; y: number; w: number; h: number; turn: number }
+export interface ExportOptions { short: number; fps: number; mime: string; bits: number }
+const PREVIEW = 720, EPS = 1e-4;
+const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+
+/** Plays and draws a project. Each clip has a media element of its own, so two halves of one file can stand at different places. */
+export class Engine {
+  clock = new Clock();
+  playing = false; loop = false; exporting = false;
+  onState: () => void = () => {};
+  private project: Project = BLANK; private places: Place[] = []; private overs: Place[] = []; private total = 0;
+  private assets = new Map<string, Asset>();
+  /** The picture itself. Panels show copies of it, so any number can be open, or none, and an export still works. */
+  readonly picture = document.createElement('canvas'); private short = PREVIEW; private watchers = new Set<() => void>();
+  private media = new Map<string, Playable>(); private images = new Map<string, HTMLImageElement>(); private gains = new Map<Playable, { g: GainNode; to: AudioNode }>();
+  private master?: GainNode; private speakers?: GainNode;
+  /** Shows what one node picks out: 1 leaves the rest grey, 2 is black and white. */ peek?: { clip: string; id: string; how: 1 | 2 }; /** Shows a picture from the middle of a graph. */ view?: { clip: string; id: string; /** What goes into the node instead of what comes out. */ into?: boolean }; /** Shows the clips without any colour work. */ before = false;
+  private raf = 0; private last = 0; private held = 0; private shown = '';
+  /** The sound goes through the mixer of the audio studio. It runs on the sound clock, and the film keeps to it. */
+  rig?: Rig; loudness?: Loudness; range: { a: number; b: number } | null = null; private desk: Desk = EMPTY; private voiced = new Set<string>(); private route = new Map<string, string>(); private sig = '';
+  /** Whether the mixer sounds. */ private on = false; /** Sound clock minus film clock. */ private zero = 0; /** Where it set off, and whether the film waits there until it can be heard. */ private from = 0; private hold = false; /** When moving knobs were last turned. */ private turned = 0;
+  private waiting = false; private begun = -1; private reels: Reels;
+  constructor(reels: Reels) { this.reels = reels; }
+  private stopExport?: (done: boolean) => void;
+
+  load(project: Project, assets: Map<string, Asset>, desk: Desk) {
+    this.project = project; this.assets = assets; this.places = placesOf(project.clips); this.overs = stackOf(project.clips).flat(); this.total = endOf(project);
+    const used = new Set([...project.clips, ...project.audios].map((x) => x.id)); [...project.clips, ...project.texts, wholeOf(project)].forEach((c) => [...(c.nodes ?? []), ...(c.comp ?? [])].forEach((n) => n.asset && used.add(`${c.id}/${n.id}`)));
+    for (const [id, el] of this.media) if (!used.has(id)) this.drop(id, el);
+    const sig = laid(desk); this.desk = desk; this.voiced = voicedOf(project, desk); this.route = routeOf(project); if (sig !== this.sig) { this.sig = sig; this.hush(); } this.rig?.sync(allAt(desk, this.clock.t));
+    if (this.clock.t > this.total) this.clock.set(this.total);
+    if (!this.playing) this.draw();
+  }
+  /** Starts the mixer. Without it, films still play their own sound. */
+  async boot() { this.gone = false; const ctx = getAudioContext(); await ready(ctx); if (this.gone || this.rig) return; this.rig = new Rig(ctx, true, this.out()); this.rig.loud!.port.onmessage = (e) => { this.loudness = e.data as Loudness; }; this.rig.sync(allAt(this.desk, this.clock.t)); }
+  private gone = false;
+  get loud() { return this.loudness; }
+  resetLoud() { this.loudness = undefined; this.rig?.loud?.port.postMessage('reset'); }
+  stop() { this.pause(); }
+  private hush() { this.on = false; this.rig?.hush(); }
+  /** Lets the mixer sound from `t` on. At the start the film waits for it, later it sets off a little ahead so the picture never stops. */
+  private strike(t: number, first: boolean) {
+    const ctx = getAudioContext(), rig = this.rig!; rig.hush(); const lead = 0.04 + rig.late / ctx.sampleRate, from = first ? t : t + lead, at = ctx.currentTime + 0.04, now = allAt(this.desk, from);
+    rig.sync(now); this.zero = at - from + rig.late / ctx.sampleRate; rig.start(now, from, at); this.from = from; this.hold = first; this.turned = 0; this.on = true;
+  }
+  /** Where the film should be by the sound clock, given where it would go by itself. */
+  private heard(t: number, dt: number): number {
+    const ctx = getAudioContext(); if (!this.rig || ctx.state !== 'running' || this.waiting || !this.voiced.size) { if (this.on) this.hush(); return t; }
+    if (!this.on) { if (!dt) return t; const first = this.fresh; this.fresh = false; this.strike(first ? this.clock.t : t, first); return first ? this.clock.t : t; }
+    const s = ctx.currentTime - this.zero; if (this.hold) { if (s < this.from) return this.clock.t; this.hold = false; }
+    if (!dt) { if (s - t > 0.09) this.hush(); return t; }
+    return Math.abs(s - t) > 0.09 ? Math.max(0, s) : t + (s - t) * 0.05;
+  }
+  private fresh = false;
+  private knobs() {
+    if (!this.on || !anyMoving(this.desk)) return; const now = getAudioContext().currentTime; if (now - this.turned < 0.012) return;
+    setEase(this.turned ? Math.min(0.08, (now - this.turned) * 0.6) : 0); this.rig!.move(this.desk, Math.max(this.from, now + 0.012 - this.zero + this.rig!.late / getAudioContext().sampleRate)); setEase(0); this.turned = now;
+  }
+  /** Calls back after every new picture, and once right away. */
+  watch(on: () => void) { this.watchers.add(on); on(); return () => { this.watchers.delete(on); }; }
+  /** Keeps a canvas showing the picture. */
+  show(view: HTMLCanvasElement) {
+    const g = view.getContext('2d')!;
+    return this.watch(() => { const { w, h } = sizeOf(this.project, PREVIEW, 2560); if (view.width !== w || view.height !== h) { view.width = w; view.height = h; } g.clearRect(0, 0, w, h); g.drawImage(this.picture, 0, 0, w, h); });
+  }
+
+  seek(t: number) { if (this.exporting) return; this.clock.set(clamp(t, 0, this.total)); this.last = performance.now(); if (this.playing) this.hush(); else this.draw(); }
+  toggle() { if (this.exporting) return; if (this.playing) this.pause(); else this.play(); }
+  play() {
+    if (this.playing || this.total <= 0) return;
+    if (this.clock.t >= this.total - 0.02) this.clock.set(0);
+    void getAudioContext().resume(); this.playing = true; this.shown = ''; this.last = performance.now(); this.held = 0; this.begun = -1; this.waiting = true; this.fresh = true; this.raf = requestAnimationFrame(this.tick); this.onState();
+  }
+  pause() {
+    if (!this.playing) return; cancelAnimationFrame(this.raf); this.hush(); this.playing = false; this.media.forEach((el) => el.pause()); this.onState(); this.draw();
+  }
+  /** Lets go of everything before another project comes. */
+  clear(t = 0) { this.stopExport?.(false); this.pause(); this.media.forEach((el, id) => this.drop(id, el)); this.images.clear(); this.pages.clear(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
+  /** Leaving the studio. */
+  dispose() { this.gone = true; this.stopExport?.(false); this.pause(); this.media.forEach((el) => el.pause()); const rig = this.rig; if (!rig) return; rig.hush(); rig.units.forEach((u) => u.die()); rig.gain.disconnect(); rig.loud?.port.postMessage('die'); this.rig = undefined; }
+
+  private tick = (now: number) => {
+    if (!this.playing) return;
+    let dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
+    // The clock waits a moment for a clip that is still finding its place, so its first frames are not lost.
+    const at = this.places[this.index(this.clock.t)], el = at && this.media.get(at.clip.id);
+    if (el && this.shown === at.clip.id && !el.ended && (el.seeking || el.readyState < 2) && this.held < 1.5) { this.held += dt; dt = 0; } else if (dt) this.held = Math.max(0, this.held - dt);
+    // At the very start it waits until the clip is really running, so picture and sound set off together.
+    if (this.waiting) { if (this.held < 0.5 && getAudioContext().state !== 'running') { this.held += dt; dt = 0; } else if (el instanceof HTMLVideoElement && this.held < 0.6 && (this.begun < 0 || el.paused || el.currentTime <= this.begun + 0.002)) { if (this.begun < 0 || el.seeking) this.begun = el.currentTime; this.held += dt; dt = 0; } else { this.waiting = false; this.held = 0; dt = 0; } }
+    const was = this.clock.t; let t = this.heard(was + dt, dt); this.knobs(); const end = this.range && !this.stopExport ? Math.min(this.range.b, this.total) : this.total;
+    if (this.loop && this.range && !this.stopExport && was < end && t >= end && end < this.total) { t = Math.min(this.range.a, end); this.shown = ''; this.hush(); this.fresh = true; this.media.forEach((m) => m.pause()); }
+    if (t >= this.total) {
+      if (this.stopExport) { this.clock.set(this.total); this.draw(); const stop = this.stopExport; this.stopExport = undefined; setTimeout(() => stop(true), 150); this.pause(); return; }
+      if (!this.loop) { this.clock.set(this.total); this.pause(); return; }
+      t = this.range && !this.stopExport ? Math.min(this.range.a, this.total) : 0; this.shown = ''; this.hush(); this.fresh = true; this.media.forEach((m) => m.pause());
+    }
+    this.clock.set(t); this.draw(true); this.raf = requestAnimationFrame(this.tick);
+  };
+
+  private index(t: number) { const k = Math.min(t, this.total - EPS); return this.places.findIndex((p) => k >= p.start && k < p.end); }
+
+  private seen = new Map<Playable, number>(); private turn = 0;
+  private drop(id: string, el: Playable) { el.onseeked = el.onloadeddata = null; el.pause(); el.removeAttribute('src'); el.load(); this.gains.get(el)?.g.disconnect(); this.gains.delete(el); this.seen.delete(el); this.media.delete(id); }
+  private element(item: Clip | AudioItem, kind: 'video' | 'audio'): Playable | undefined {
+    const had = this.media.get(item.id); if (had) { this.seen.set(had, this.turn); return had; }
+    // A device can only keep so many films open, so those that have not been needed for longest are closed.
+    if (this.media.size >= 14) { const idle = [...this.media].filter(([, el]) => el.paused && this.turn - (this.seen.get(el) ?? 0) > 3).sort((a, b) => (this.seen.get(a[1]) ?? 0) - (this.seen.get(b[1]) ?? 0)); idle.slice(0, this.media.size - 13).forEach(([id, el]) => this.drop(id, el)); }
+    const a = this.assets.get(item.asset); if (!a) return undefined;
+    const el = document.createElement(kind) as Playable; el.preload = 'auto'; if (el instanceof HTMLVideoElement) el.playsInline = true;
+    el.src = a.url; el.onseeked = el.onloadeddata = () => { if (!this.playing && !this.exact) this.draw(); };
+    this.media.set(item.id, el); this.seen.set(el, this.turn); return el;
+  }
+  private still = new WeakSet<object>();
+  private image(a: Asset, at = 0): HTMLImageElement | HTMLCanvasElement | undefined {
+    if (a.moving) { const c = frameAt(a.moving, at); if (!this.still.has(c)) { this.still.add(c); touched(c); } return c; }
+    let img = this.images.get(a.id); if (!img) { img = new Image(); img.onload = () => { if (!this.playing) this.draw(); }; img.src = a.url; this.images.set(a.id, img); if (a.deep) deepen(img, a.deep); }
+    return img.complete && img.naturalWidth ? img : undefined;
+  }
+  private out(): GainNode {
+    if (this.master) return this.master; const ctx = getAudioContext(), m = (this.master = ctx.createGain()); m.channelCount = 2; m.channelCountMode = 'explicit'; this.speakers = ctx.createGain(); m.connect(this.speakers).connect(ctx.destination); return m;
+  }
+  /** Sends an element's sound through the mixer, where it can be louder than the file and be recorded. */
+  private voice(el: Playable, volume: number, id: string) {
+    const quiet = this.voiced.has(id) || !volume, had = this.gains.get(el); if (el.muted !== quiet) el.muted = quiet; if (quiet && !had) return;
+    const ctx = getAudioContext(), to = this.rig?.strips.get(this.route.get(id) ?? '')?.clips ?? this.out(); let x = had;
+    if (!x) { x = { g: ctx.createGain(), to }; ctx.createMediaElementSource(el).connect(x.g).connect(to); this.gains.set(el, x); } else if (x.to !== to) { x.g.disconnect(); x.g.connect(to); x.to = to; }
+    x.g.gain.value = quiet ? 0 : volume;
+  }
+
+  private follow(el: Playable, target: number, speed: number, volume: number, live: boolean, fresh: boolean, id = '') {
+    if (!live) { const to = this.exact ? target + 0.004 : target; if (!el.paused) el.pause(); if (!el.seeking && Math.abs(el.currentTime - to) > (this.exact ? 5e-4 : 0.02)) el.currentTime = to; return; } // A hair later, so that rounding never picks the frame before.
+    this.voice(el, volume, id); const late = target - el.currentTime, far = !el.seeking && Math.abs(late) > (fresh ? 0.05 : 0.25);
+    // A little behind or ahead is made up by running slightly faster or slower; a jump would be heard and seen.
+    const pull = fresh || far || el.paused || Math.abs(late) < (el.playbackRate === speed ? 0.03 : 0.012) ? 1 : 1 + clamp(Math.round(late * 75) / 50, -0.08, 0.08), rate = speed * pull; if (el.playbackRate !== rate) el.playbackRate = rate;
+    if (far) el.currentTime = target;
+    if (el.paused && !el.ended) void el.play().catch(() => undefined);
+  }
+
+  /** The picture of a clip `local` seconds after its start, or undefined while it loads. */
+  private source(clip: Clip, local: number, live: boolean, hold = false): { src: CanvasImageSource; w: number; h: number } | undefined {
+    const a = this.assets.get(clip.asset); if (!a) return undefined;
+    if (a.kind === 'image') { const src = this.image(a, clip.from + local * clip.speed); return src && { src, w: a.w, h: a.h }; }
+    const el = this.element(clip, 'video') as HTMLVideoElement | undefined; if (!el) return undefined;
+    const target = clamp(clip.from + local * clip.speed, clip.from, Math.max(clip.from, Math.min(clip.to, a.duration) - 0.03));
+    if (hold && !this.exact) { if (!el.paused) el.pause(); if (!el.seeking && Math.abs(el.currentTime - target) > (live ? 0.3 : 0.02)) el.currentTime = target; }
+    else this.follow(el, target, clip.speed, clip.muted || this.project.quiet ? 0 : clip.volume * fade(local, lengthOf(clip), clip.fadeIn, clip.fadeOut), live, clip.over === undefined ? this.shown !== clip.id : el.paused, clip.id);
+    return el.readyState >= 2 ? { src: el, w: el.videoWidth, h: el.videoHeight } : undefined;
+  }
+
+  /** A layer's picture as it is, for panels that measure it. */
+  raw(clip: Layer): { src: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement; w: number; h: number } | undefined {
+    if ('text' in clip) { const its = inside(this.project, { kind: 'text', id: clip.id }), { w, h } = sizeOf(this.project, PREVIEW, 2560), x = its ? still(clip, its.of(this.clock.t)) : clip; return this.sheet(x, this.measure(this.picture.getContext('2d')!, w, h, x), Infinity); }
+    if (!('asset' in clip)) return { src: this.plain ?? this.picture, w: this.picture.width, h: this.picture.height };
+    const a = this.assets.get(clip.asset); if (!a) return undefined; if (a.kind === 'image') { const src = this.image(a); return src && { src, w: a.w, h: a.h }; }
+    const el = this.media.get(clip.id); return el instanceof HTMLVideoElement && el.readyState >= 2 ? { src: el, w: el.videoWidth, h: el.videoHeight } : undefined;
+  }
+  /** The picture of the file a source node brings in. A film in it runs along with the clip, over and over. */
+  private feeder = (clip: Layer, local?: number, live = false) => (n: ColourNode) => {
+    const a = n.asset ? this.assets.get(n.asset) : undefined; if (!a || a.kind === 'audio') return undefined; if (a.kind === 'image') return this.image(a, Math.max(0, (local ?? 0) * nodeValue(n, 's.speed') - nodeValue(n, 's.late'))); const id = `${clip.id}/${n.id}`, el = this.element({ id, asset: a.id } as Clip, 'video') as HTMLVideoElement | undefined; if (!el) return undefined;
+    if (local !== undefined) { this.fed.add(id); const long = Math.max(0.1, a.duration - 0.05), fast = nodeValue(n, 's.speed') * ('speed' in clip ? clip.speed : 1), hold = nodeValue(n, 's.hold') > 0.5 || fast < 0.06, late = nodeValue(n, 's.late'), at = nodeValue(n, 's.hold') > 0.5 ? Math.max(0, late) : local * fast - late; this.follow(el, ((at % long) + long) % long, Math.min(16, Math.max(0.0625, fast)), 0, live && !hold, el.paused); } return el.readyState >= 2 ? el : undefined;
+  };
+  private feedAll(x: Layer, local: number) { const of = this.feeder(x, local); [...(x.nodes ?? []), ...(x.comp ?? [])].forEach((n) => n.kind === 'source' && of(n)); }
+  private fed = new Set<string>();
+  /** A small copy of a clip's picture after the given nodes. */
+  small(clip: Layer, nodes: ColourNode[], max: number, into = document.createElement('canvas')): HTMLCanvasElement | null {
+    const s = this.raw(clip); if (!s) return null; const k = Math.min(1, max / Math.max(s.w, s.h)), w = Math.max(1, Math.round(s.w * k)), h = Math.max(1, Math.round(s.h * k)), out = active(nodes) ? (helper().feed = this.feeder(clip), helper()).run(s.src, w, h, nodes, this.clock.t) : null;
+    if (into.width !== w || into.height !== h) { into.width = w; into.height = h; } const g = into.getContext('2d', { willReadFrequently: true })!; g.clearRect(0, 0, w, h); g.drawImage(out ?? s.src, 0, 0, w, h); return into;
+  }
+  /** Runs a clip's colour nodes over its picture, as large as it is shown. */
+  private graded(clip: Layer, s: { src: CanvasImageSource; w: number; h: number }, k: number, local: number, live: boolean): CanvasImageSource {
+    const view = this.view?.clip === clip.id && !this.exporting ? this.view.id : ''; if (!clip.nodes && !clip.comp && this.peek?.clip !== clip.id) return s.src; const peek = this.peek?.clip === clip.id && !this.exporting ? this.peek : undefined; let l = this.before && !this.exporting ? [] : fullOf(clip); if (view && l.some((n) => n.id === view)) l = this.view!.into ? before(l, view) : upTo(l, view); if (!peek && !active(l)) return s.src;
+    const q = Math.min(1, k, 4096 / Math.max(s.w, s.h)) * (this.exporting || this.exactly ? 1 : this.quality); grader().feed = this.feeder(clip, local, live); grader().exact = !!this.exact; return grader().run(s.src as TexImageSource, s.w * q, s.h * q, l, this.clock.t, peek) ?? s.src;
+  }
+
+  private paint(g: CanvasRenderingContext2D, W: number, H: number, raw: Clip, local: number, live: boolean, hold = false, how: { alpha?: number; dx?: number; dy?: number; zoom?: number } = {}) {
+    let clip = still(raw, raw.from + local * raw.speed); const s = this.source(clip, local, live, hold); if (this.exact === 'find') { this.feedAll(clip, local); return; } if (!s) return; if ((this.before && !this.exporting) || this.peek?.clip === clip.id) clip = { ...clip, grade: PLAIN };
+    const k = (clip.fill ? Math.max : Math.min)(W / s.w, H / s.h) * clip.scale * (how.zoom ?? 1), w = s.w * k, h = s.h * k, u = Math.min(W, H) / 720;
+    s.src = this.graded(clip, s, k, local, live);
+    const alpha = clamp((how.alpha ?? 1) * fade(local, lengthOf(clip), clip.fadeIn, clip.fadeOut), 0, 1);
+    const over = clip.over !== undefined, loose = over || seeThrough(clip.nodes) || seeThrough(clip.comp);
+    if (this.project.back === 'blur' && !over) {
+      const c = Math.max(W / s.w, H / s.h) * 1.15; const x = (W - s.w * c) / 2 + (how.dx ?? 0) * W, y = (H - s.h * c) / 2 + (how.dy ?? 0) * H, px = Math.round(28 * u); g.save(); g.globalAlpha = alpha;
+      if (NATIVE) { g.filter = `blur(${px}px) brightness(.7)`; g.drawImage(s.src, x, y, s.w * c, s.h * c); } else drawLook(g, s.src, x, y, s.w * c, s.h * c, { ...PLAIN, brightness: 0.7 }, px); g.restore();
+    }
+    g.save(); g.translate(W / 2 + (clip.x + (how.dx ?? 0)) * W, H / 2 + (clip.y + (how.dy ?? 0)) * H); g.rotate((clip.rotation * Math.PI) / 180); g.scale(clip.flipX ? -1 : 1, clip.flipY ? -1 : 1);
+    g.globalAlpha = alpha * clip.opacity; if (over && clip.mix) g.globalCompositeOperation = clip.mix;
+    if (loose && (clip.grade.warmth || clip.grade.vignette)) { g.drawImage(this.tinted(clip, s.src, Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), u), -w / 2, -h / 2, w, h); g.restore(); return; }
+    if (NATIVE) { g.filter = cssFilter(clip.grade, u); g.drawImage(s.src, -w / 2, -h / 2, w, h); g.filter = 'none'; } else drawLook(g, s.src, -w / 2, -h / 2, w, h, clip.grade, clip.grade.blur * u);
+    if (clip.grade.warmth) { g.globalAlpha *= Math.abs(clip.grade.warmth) * 0.6; g.globalCompositeOperation = 'soft-light'; g.fillStyle = clip.grade.warmth > 0 ? '#ff8a00' : '#0084ff'; g.fillRect(-w / 2, -h / 2, w, h); }
+    g.restore();
+    if (clip.grade.vignette) {
+      const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.56); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${clip.grade.vignette * 0.85 * alpha})`); g.fillStyle = v; g.fillRect(0, 0, W, H);
+    }
+  }
+
+  private scratch?: HTMLCanvasElement;
+  /** Warmth and vignette for a clip with see-through parts: they stay off what lies under it. */
+  private tinted(clip: Clip, src: CanvasImageSource, w: number, h: number, u: number) {
+    const c = (this.scratch ??= document.createElement('canvas')), q = Math.min(1, 2048 / Math.max(w, h)); w = Math.max(1, Math.round(w * q)); h = Math.max(1, Math.round(h * q)); c.width = w; c.height = h; const g = c.getContext('2d')!, look = () => { if (NATIVE) { g.filter = cssFilter(clip.grade, u * q); g.drawImage(src, 0, 0, w, h); g.filter = 'none'; } else drawLook(g, src, 0, 0, w, h, clip.grade, clip.grade.blur * u * q); }; look();
+    if (clip.grade.warmth) { g.globalAlpha = Math.abs(clip.grade.warmth) * 0.6; g.globalCompositeOperation = 'soft-light'; g.fillStyle = clip.grade.warmth > 0 ? '#ff8a00' : '#0084ff'; g.fillRect(0, 0, w, h); }
+    if (clip.grade.vignette) { g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.hypot(w, h) * 0.56); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${clip.grade.vignette * 0.85})`); g.fillStyle = v; g.fillRect(0, 0, w, h); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; look(); g.globalCompositeOperation = 'source-over'; return c;
+  }
+
+  /** How fine the nodes are worked out in the player. Exports are always full. */ quality = 1;
+  /** Shows squares where there is nothing, in the player only. */ chess = false; private exactly = false;
+  /** Paints what lies behind the clips, or leaves it see-through. */
+  private behind(g: CanvasRenderingContext2D, W: number, H: number) { const { back } = this.project; if (this.exporting ? false : back === 'none' || (this.chess && !this.exactly)) { g.clearRect(0, 0, W, H); return; } g.fillStyle = back === 'blur' || back === 'none' ? '#000' : back; g.fillRect(0, 0, W, H); }
+  draw(live = false) { this.compose(live); this.watchers.forEach((f) => f()); }
+  private compose(live: boolean) {
+    const c = this.picture; this.fed.clear(); this.turn++;
+    const { w: W, h: H } = sizeOf(this.project, this.short, this.exporting ? 8192 : 2560); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; this.behind(g, W, H);
+    const t = Math.min(this.clock.t, Math.max(0, this.total - EPS)), i = this.index(t), at = this.places[i], before = this.places[i - 1], busy = new Set<string>();
+    if (at) {
+      const { clip } = at, local = t - at.start, len = clip.enter && before ? Math.min(clip.enter.duration, lengthOf(clip) * 0.8) : 0; busy.add(clip.id);
+      if (clip.enter && before && local < len) {
+        const p = local / len, e = ease(p), old = lengthOf(before.clip), was = (how: object) => this.paint(g, W, H, before.clip, old - Math.max(0.04, before.clip.fadeOut), false, true, how), now = (how: object) => this.paint(g, W, H, clip, local, live, false, how); busy.add(before.clip.id);
+        const kind = clip.enter.kind;
+        if (kind === 'dissolve') { was({}); now({ alpha: p }); }
+        else if (kind === 'slide') { was({ dx: -e }); now({ dx: 1 - e }); }
+        else if (kind === 'push') { was({ dy: -e }); now({ dy: 1 - e }); }
+        else if (kind === 'zoom') { now({}); was({ zoom: 1 + e * 0.8, alpha: 1 - e }); }
+        else if (kind === 'wipe') { was({}); g.save(); g.beginPath(); g.rect(0, 0, W * e, H); g.clip(); this.behind(g, W, H); now({}); g.restore(); }
+        else { g.fillStyle = kind === 'white' ? '#fff' : '#000'; if (p < 0.5) { now({ alpha: 0 }); g.fillRect(0, 0, W, H); was({ alpha: 1 - 2 * p }); } else { g.fillRect(0, 0, W, H); now({ alpha: 2 * p - 1 }); } }
+      } else this.paint(g, W, H, clip, local, live);
+      this.shown = clip.id;
+      // The next clip finds its first frame before its turn comes.
+      const next = this.places[i + 1]; if (live && next && at.end - t < 1.2 && this.assets.get(next.clip.asset)?.kind === 'video') { busy.add(next.clip.id); const el = this.element(next.clip, 'video')!; if (!el.seeking && el.paused && Math.abs(el.currentTime - next.clip.from) > 0.03) el.currentTime = next.clip.from; }
+    }
+    for (const x of this.overs) {
+      if (t >= x.start && t < x.end) { busy.add(x.clip.id); this.paint(g, W, H, x.clip, t - x.start, live); }
+      else if (live && x.start > t && x.start - t < 1.2 && this.assets.get(x.clip.asset)?.kind === 'video') { busy.add(x.clip.id); const el = this.element(x.clip, 'video')!; if (!el.seeking && el.paused && Math.abs(el.currentTime - x.clip.from) > 0.03) el.currentTime = x.clip.from; }
+    }
+    for (const a of this.project.audios) {
+      const local = t - a.start, len = a.to - a.from; if (local < 0 || local >= len || !live || this.voiced.has(a.id) || !this.assets.get(a.asset)?.url) continue; const vol = a.muted ? 0 : still(a, a.from + local).volume * fade(local, len, a.fadeIn, a.fadeOut);
+      const el = this.element(a, 'audio'); if (!el) continue; busy.add(a.id); this.follow(el, a.from + local, 1, vol, true, el.paused, a.id);
+    }
+    this.media.forEach((el, id) => { if (!busy.has(id) && !this.fed.has(id) && !el.paused) el.pause(); });
+    for (const x of this.project.texts) if (t >= x.start && t < x.start + x.duration) if (this.exact === 'find') this.feedAll(still(x, t - x.start), t - x.start); else this.write(g, W, H, this.playing || this.exporting ? x : { ...x, motion: 'none' }, t - x.start, live); // Standing still, a text shows whole: at its first moment there would be nothing to grab.
+    this.finish(g, W, H, t, live);
+  }
+
+  /** The finished picture before the nodes of the whole video. Kept only while there are any. */
+  private plain?: HTMLCanvasElement;
+  /** Runs the nodes of the whole video over the picture with all layers in it. */
+  private finish(g: CanvasRenderingContext2D, W: number, H: number, t: number, live: boolean) {
+    const raw = this.project.whole; if (!raw && this.peek?.clip !== 'whole' && this.view?.clip !== 'whole') { this.plain = undefined; return; } const x = still(wholeOf(this.project), t); if (this.exact === 'find') { this.feedAll(x, t); return; }
+    const c = (this.plain ??= document.createElement('canvas')); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const p = c.getContext('2d')!; p.globalCompositeOperation = 'copy'; p.drawImage(this.picture, 0, 0); touched(c);
+    const out = this.graded(x, { src: c, w: W, h: H }, 1, t, live); if (out === c) return; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'copy'; g.drawImage(out, 0, 0, W, H); g.globalCompositeOperation = 'source-over';
+  }
+  private font(x: TextItem, px: number) { return `${x.font === 'Lexend' ? 700 : 400} ${px}px "${x.font}", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Malayalam", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; }
+  private measure(g: CanvasRenderingContext2D, W: number, H: number, x: TextItem) {
+    const px = (x.size / 720) * Math.min(W, H), lines = x.text.split('\n'); g.font = this.font(x, px);
+    return { px, lines, w: Math.max(px * 0.4, ...lines.map((l) => g.measureText(l).width)), h: lines.length * px * 1.25 };
+  }
+  /** The room a text gets for its effects: its box and some space around it, where a glow or a shadow can go. */
+  private frame(m: { px: number; w: number; h: number }) { return { w: m.w + m.px * 2.44, h: m.h + m.px * 1.96 }; }
+  private pages = new Map<string, { c: HTMLCanvasElement; key: string }>();
+  /** A text on a see-through picture of its own. Drawn again only when it looks different. */
+  private sheet(x: TextItem, m: ReturnType<Engine['measure']>, budget: number) {
+    const f = this.frame(m), q = Math.min(1, 4096 / Math.max(f.w, f.h)), w = Math.max(1, Math.ceil(f.w * q)), h = Math.max(1, Math.ceil(f.h * q)), slot = `${x.id}${this.exporting}`, key = [x.text, x.font, x.color, x.box, x.outline, x.align, m.px, w, h, budget, document.fonts?.status].join('|'); let p = this.pages.get(slot);
+    if (!p) { p = { c: document.createElement('canvas'), key: '' }; this.pages.set(slot, p); if (this.pages.size > 24) this.pages.delete(this.pages.keys().next().value!); }
+    if (p.key !== key) { p.key = key; p.c.width = w; p.c.height = h; const g = p.c.getContext('2d')!; g.setTransform(q, 0, 0, q, w / 2, h / 2); g.font = this.font(x, m.px); this.letters(g, x, m, budget); touched(p.c); } return { src: p.c, w: f.w, h: f.h };
+  }
+  private write(g: CanvasRenderingContext2D, W: number, H: number, raw: TextItem, local: number, live: boolean) {
+    const x = still(raw, local); g.save(); const m = this.measure(g, W, H, x), p = clamp(local / 0.45, 0, 1), out = 1 - (1 - p) ** 3, back = 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2;
+    g.translate(W / 2 + x.x * W, H / 2 + x.y * H + (x.motion === 'rise' ? (1 - out) * m.px * 0.9 : 0)); g.rotate((x.rotation * Math.PI) / 180);
+    if (x.motion === 'pop') g.scale(Math.max(0.01, back), Math.max(0.01, back));
+    if (x.motion === 'fade' || x.motion === 'rise') g.globalAlpha = Math.min(out, clamp((x.duration - local) / 0.3, 0, 1));
+    g.globalAlpha *= clamp(x.opacity ?? 1, 0, 1); const budget = x.motion === 'type' ? Math.floor(local * 18) : Infinity;
+    if (x.nodes || x.comp || this.peek?.clip === x.id) { const s = this.sheet(x, m, budget), out = this.graded(x, s, 1, local, live); g.drawImage(out, -s.w / 2, -s.h / 2, s.w, s.h); } else this.letters(g, x, m, budget);
+    g.restore();
+  }
+  private letters(g: CanvasRenderingContext2D, x: TextItem, m: ReturnType<Engine['measure']>, budget: number) {
+    if (x.box) { g.fillStyle = x.box; g.beginPath(); g.roundRect(-m.w / 2 - m.px * 0.42, -m.h / 2 - m.px * 0.18, m.w + m.px * 0.84, m.h + m.px * 0.36, m.px * 0.32); g.fill(); }
+    g.textBaseline = 'middle'; g.textAlign = x.align; g.lineJoin = 'round'; const left = x.align === 'left' ? -m.w / 2 : x.align === 'right' ? m.w / 2 : 0;
+    m.lines.forEach((l, i) => {
+      const chars = [...l], shown = budget >= chars.length ? l : chars.slice(0, Math.max(0, budget)).join(''); budget -= chars.length; const y = -m.h / 2 + m.px * 1.25 * (i + 0.5) + m.px * 0.03;
+      if (x.outline) { g.strokeStyle = x.outline; g.lineWidth = m.px * 0.16; g.strokeText(shown, left, y); }
+      g.fillStyle = x.color; g.fillText(shown, left, y);
+    });
+  }
+  /** Where a layer's whole picture is: for a text that is more than the box around its letters. */
+  frameOf(sel: Selection): Box | null {
+    if (sel?.kind === 'whole') return { x: this.picture.width / 2, y: this.picture.height / 2, w: this.picture.width, h: this.picture.height, turn: 0 };
+    const b = this.boxOf(sel); if (!b || sel?.kind !== 'text') return b; const raw = this.project.texts.find((x) => x.id === sel.id)!, x = still(raw, this.clock.t - raw.start), g = this.picture.getContext('2d')!; g.save(); const m = this.measure(g, this.picture.width, this.picture.height, x); g.restore(); return { ...b, ...this.frame(m) };
+  }
+
+  boxOf(sel: Selection): Box | null {
+    const c = this.picture; if (!sel) return null; const W = c.width, H = c.height, t = Math.min(this.clock.t, Math.max(0, this.total - EPS));
+    if (sel.kind === 'text') {
+      const raw = this.project.texts.find((i) => i.id === sel.id); if (!raw || t < raw.start || t >= raw.start + raw.duration) return null; const x = still(raw, t - raw.start);
+      const g = c.getContext('2d')!; g.save(); const m = this.measure(g, W, H, x); g.restore(); const pad = x.box ? 0.84 : 0.3;
+      return { x: W / 2 + x.x * W, y: H / 2 + x.y * H, w: m.w + m.px * pad, h: m.h + m.px * (x.box ? 0.36 : 0), turn: x.rotation };
+    }
+    const at = this.overs.find((x) => x.clip.id === sel.id && t >= x.start && t < x.end) ?? this.places[this.index(t)], a = at && this.assets.get(at.clip.asset); if (sel.kind !== 'clip' || !a || at.clip.id !== sel.id) return null;
+    const c1 = still(at.clip, at.clip.from + (t - at.start) * at.clip.speed), k = (c1.fill ? Math.max : Math.min)(W / a.w, H / a.h) * c1.scale; return { x: W / 2 + c1.x * W, y: H / 2 + c1.y * H, w: a.w * k, h: a.h * k, turn: c1.rotation };
+  }
+  /** What is under a point of the picture, given as shares of its width and height. */
+  hit(px: number, py: number): Selection {
+    const c = this.picture, at = this.places[this.index(this.clock.t)], over = this.overs.filter((x) => this.clock.t >= x.start && this.clock.t < x.end).reverse();
+    for (const sel of [...[...this.project.texts].reverse().map((x) => ({ kind: 'text' as const, id: x.id })), ...[...over, ...(at ? [at] : [])].map((x) => ({ kind: 'clip' as const, id: x.clip.id }))]) {
+      const b = this.boxOf(sel); if (!b) continue; const r = (-b.turn * Math.PI) / 180, dx = px * c.width - b.x, dy = py * c.height - b.y;
+      if (Math.abs(dx * Math.cos(r) - dy * Math.sin(r)) <= b.w / 2 && Math.abs(dx * Math.sin(r) + dy * Math.cos(r)) <= b.h / 2) return sel;
+    }
+    return null;
+  }
+
+  /** Set while every frame is made one by one: first all films find their place, then the picture is drawn. */
+  private exact?: 'find' | 'draw';
+  /** Makes the file frame by frame. Nothing is dropped, and it takes as long as it takes. */
+  async film({ short, fps, ext, bits }: { short: number; fps: number; ext: string; bits: number }): Promise<Blob | null> {
+    if (this.total <= 0 || this.exporting) return null; this.pause(); const back = this.clock.t, { w, h } = sizeOf(this.project, short); let off = false, shown = 0;
+    this.stopExport = () => { off = true; }; this.exporting = true; this.short = short; this.exact = 'draw'; this.onState();
+    const frame = async (t: number) => {
+      this.clock.set(t); this.exact = 'find'; this.compose(false); this.exact = 'draw';
+      for (let i = 0; i < 1500 && !off && [...this.media.values()].some((el) => el instanceof HTMLVideoElement && !el.error && (el.seeking || (el.readyState < 2 && el.currentTime > 0))); i++) await new Promise((ok) => setTimeout(ok, i < 100 ? 1 : 10));
+      this.compose(false); if (performance.now() - shown > 400) { shown = performance.now(); this.watchers.forEach((f) => f()); }
+    };
+    try {
+      await document.fonts?.ready; await frame(0); await Promise.all(this.project.clips.map((c) => { const a = this.assets.get(c.asset); return a?.kind === 'image' && this.image(a) === undefined ? this.images.get(a.id)?.decode().catch(() => undefined) : undefined; }));
+      await this.reels.want(this.project, this.assets, true); if (off) return null; const all = deskOf(this.project, this.reels, this.assets), sound = all.tracks.some((k) => k.clips.some((c) => !c.off)) ? await mixdown(all, 0, this.total, RATE) : undefined; return off ? null : await film({ ext, w, h, fps, bits }, this.total, this.picture, sound, frame, () => off);
+    } finally { this.reels.trim(); this.stopExport = undefined; this.exact = undefined; this.short = PREVIEW; this.exporting = false; this.clock.set(Math.min(back, this.total)); this.draw(); this.onState(); }
+  }
+
+  photo(): Promise<Blob | null> { this.exactly = true; this.compose(false); this.exactly = false; const p = new Promise<Blob | null>((ok) => this.picture.toBlob(ok, 'image/png')); this.draw(); return p; }
+
+  /** Plays the project once from the start and records picture and sound. Resolves with nothing when it was called off. */
+  async export({ short, fps, mime, bits }: ExportOptions): Promise<Blob | null> {
+    const c = this.picture; if (this.total <= 0 || this.exporting) return null;
+    this.pause(); const back = this.clock.t, ctx = getAudioContext(); await ctx.resume();
+    this.short = short; this.clock.set(0); this.draw(); this.exporting = true; this.onState();
+    // Gives the first clip and the fonts time to be ready.
+    const first = this.places[0] && this.media.get(this.places[0].clip.id), lying = this.overs.filter((x) => x.start < 0.1).map((x) => this.media.get(x.clip.id)); for (let i = 0; i < 40 && [first, ...lying].some((el) => el && (el.seeking || el.readyState < 3)); i++) await new Promise((ok) => setTimeout(ok, 50));
+    await this.reels.want(this.project, this.assets); await new Promise((ok) => setTimeout(ok, 60)); this.draw();
+    const master = this.out(), sink = ctx.createMediaStreamDestination(); master.connect(sink); this.speakers!.gain.value = 0;
+    const stream = c.captureStream(fps); sink.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+    const loop = this.loop; this.loop = false; const parts: Blob[] = [];
+    const away = () => { if (document.hidden) { rec.pause(); cancelAnimationFrame(this.raf); this.hush(); this.media.forEach((el) => el.pause()); } else if (this.playing) { rec.resume(); this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); } };
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bits, audioBitsPerSecond: 192_000 });
+    try {
+      return await new Promise<Blob | null>((ok, no) => {
+        let good = false; rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); }; rec.onerror = () => no(new Error('The recording stopped')); rec.onstop = () => ok(good ? new Blob(parts, { type: mime.split(';')[0] }) : null);
+        this.stopExport = (done) => { good = done; this.stopExport = undefined; if (rec.state !== 'inactive') rec.stop(); else ok(null); };
+        document.addEventListener('visibilitychange', away); rec.start(500); this.play();
+      });
+    } finally {
+      document.removeEventListener('visibilitychange', away); master.disconnect(sink); this.speakers!.gain.value = 1; stream.getTracks().forEach((tr) => tr.stop());
+      this.stopExport = undefined; this.pause(); this.loop = loop; this.short = PREVIEW; this.exporting = false; this.clock.set(Math.min(back, this.total)); this.draw(); this.onState();
+    }
+  }
+  cancel() { this.stopExport?.(false); }
+}
+
+const MIMES = [['MP4', 'mp4', ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1,opus']], ['WebM', 'webm', ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']]] as const;
+export const formats = () => (typeof MediaRecorder === 'undefined' ? [] : MIMES.flatMap(([name, ext, list]) => { const mime = list.find((m) => MediaRecorder.isTypeSupported(m)); return mime ? [{ name, ext, mime }] : []; }));

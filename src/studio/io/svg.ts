@@ -1,10 +1,11 @@
 import { T } from '../strings';
 import { assets } from '../assets';
 import { cssFont } from '../fonts';
-import { arrowHead, cellBox, cellStyle, filterCss } from '../render';
+import { cellBox, cellStyle, filterCss } from '../render';
 import { make, outline, pathFrom, rad, shift, toD, type Blend, type Field, type Node, type Page, type Pt, type Sub } from '../model';
 import { colName, show } from '../sheet/formula';
 import { flow, type Line } from '../text';
+import { lineOf } from '../line';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const f = (v: number) => +v.toFixed(3);
@@ -14,6 +15,12 @@ export function pageSvg(p: Page, fields: Field[], source?: string): string {
   const lines = (ls: Line[], s: Parameters<typeof cssFont>[0] & { letter: number; underline: boolean; strike: boolean }, x: number, y: number, fill: string) => {
     const deco = [s.underline && 'underline', s.strike && 'line-through'].filter(Boolean).join(' ');
     return `<g style="font:${esc(cssFont(s))};letter-spacing:${s.letter}px${deco ? `;text-decoration:${deco}` : ''}" fill="${fill}" xml:space="preserve">${ls.flatMap((l) => (l.words ?? [{ text: l.text, x: l.x }]).map((w) => `<text x="${f(x + w.x)}" y="${f(y + l.y)}">${esc(w.text)}</text>`)).join('')}</g>`;
+  };
+  /** The outline: as attributes of the shape itself, as shapes to fill, and all of it as something that stands alone. */
+  const penOf = (n: Node): { attr: string; fill: string; all: string } => {
+    const l = lineOf(n); if (!l) return { attr: '', fill: '', all: '' }; const d = toD(outline(n)); const attr = l.width ? ` stroke="${n.stroke}" stroke-width="${f(l.width)}" stroke-linecap="${l.cap}" stroke-linejoin="${l.join}"${l.join === 'miter' ? ' stroke-miterlimit="10"' : ''}${l.dash ? ` stroke-dasharray="${l.dash.map(f).join(' ')}"${l.shift ? ` stroke-dashoffset="${f(l.shift)}"` : ''}` : ''}` : '';
+    const fill = l.fill ? `<path d="${toD(l.fill)}" fill="${n.stroke}"/>` : ''; let all = `${attr ? `<path d="${d}" fill="none"${attr}/>` : ''}${fill}`;
+    if (l.keep) { const id = `c${defs.length}`, m = f(n.strokeW * 12 + 10); defs.push(`<clipPath id="${id}"><path d="${l.keep === 'out' ? `M-${m} -${m}H${f(n.w + m)}V${f(n.h + m)}H-${m}Z` : ''}${d}"${l.keep === 'out' || (n.type === 'path' && n.evenodd) ? ' clip-rule="evenodd"' : ''}/></clipPath>`); all = `<g clip-path="url(#${id})">${all}</g>`; } return { attr, fill, all };
   };
   const draw = (n: Node): string => {
     if (n.hidden) return '';
@@ -30,13 +37,13 @@ export function pageSvg(p: Page, fields: Field[], source?: string): string {
     else if (n.type === 'image') {
       const c = assets.get(n.asset)?.canvas; if (!c) return ''; const k = n.crop ?? { x: 0, y: 0, w: 1, h: 1 }; const id = `c${defs.length}`; defs.push(`<clipPath id="${id}"><path d="${toD(outline(n))}"/></clipPath>`);
       const fl = n.flipX || n.flipY ? ` transform="translate(${n.flipX ? f(n.w) : 0} ${n.flipY ? f(n.h) : 0}) scale(${n.flipX ? -1 : 1} ${n.flipY ? -1 : 1})"` : '';
-      inner = `<g clip-path="url(#${id})"><g${fl}><image href="${c.toDataURL('image/png')}" preserveAspectRatio="none" x="${f((-k.x * n.w) / k.w)}" y="${f((-k.y * n.h) / k.h)}" width="${f(n.w / k.w)}" height="${f(n.h / k.h)}"/></g></g>${line ? `<path d="${toD(outline(n))}" fill="none"${line}/>` : ''}`;
+      inner = `<g clip-path="url(#${id})"><g${fl}><image href="${c.toDataURL('image/png')}" preserveAspectRatio="none" x="${f((-k.x * n.w) / k.w)}" y="${f((-k.y * n.h) / k.h)}" width="${f(n.w / k.w)}" height="${f(n.h / k.h)}"/></g></g>${penOf(n).all}`;
     } else if (n.type === 'table') {
       inner = `<rect width="${f(n.w)}" height="${f(n.h)}" fill="${fill}"/>`;
       n.cells.forEach((row, r) => row.forEach((k, c) => { const b = cellBox(n, r, c), s = cellStyle(n, r, c); if (s.bg) inner += `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" fill="${s.bg}"/>`; const t = show(k.t, fields, n.cells, colName(c) + (r + 1)); if (t) { const fl = flow(t, s, b.w - n.pad * 2); inner += lines(fl.lines, s, b.x + n.pad, b.y + Math.max(1, (b.h - fl.h) / 2), s.color); } }));
       if (line) { let x = 0, y = 0, d = ''; [0, ...n.cols].forEach((w) => { x += w; d += `M${f(x)} 0V${f(n.h)}`; }); [0, ...n.rows].forEach((h) => { y += h; d += `M0 ${f(y)}H${f(n.w)}`; }); inner += `<path d="${d}" fill="none"${line}/>`; }
     } else if (n.type === 'field') { inner = `<rect width="${f(n.w)}" height="${f(n.h)}" fill="${n.origin ? 'none' : fill}"${n.origin ? '' : line}/>`; if (n.value && n.kind !== 'check' && n.kind !== 'radio') inner += `<text x="2" y="${f(n.h / 2 + n.size * 0.35)}" font-family="Helvetica, Arial" font-size="${n.size}">${esc(n.value)}</text>`; else if (n.value) inner += `<path d="M${f(n.w * 0.22)} ${f(n.h * 0.52)}L${f(n.w * 0.43)} ${f(n.h * 0.74)}L${f(n.w * 0.8)} ${f(n.h * 0.26)}" fill="none" stroke="#293132" stroke-width="${f(n.w / 9)}"/>`; }
-    else { const join = n.type === 'path' ? ' stroke-linecap="round" stroke-linejoin="round"' : ''; inner = `<path d="${toD(outline(n))}" fill="${fill}"${n.type === 'path' && n.evenodd ? ' fill-rule="evenodd"' : ''}${line}${line && join}/>`; if (n.type === 'path' && n.arrow && n.stroke) { const h = arrowHead(n.subs[0].pts, n.strokeW); if (h) inner += `<path d="M${h.map((q) => q.map(f).join(' ')).join('L')}Z" fill="${n.stroke}"/>`; } }
+    else { const eo = n.type === 'path' && n.evenodd ? ' fill-rule="evenodd"' : '', l = lineOf(n), pen = penOf(n); inner = l && !l.keep && l.width ? `<path d="${toD(outline(n))}" fill="${fill}"${eo}${pen.attr}/>${pen.fill}` : `<path d="${toD(outline(n))}" fill="${fill}"${eo}/>${pen.all}`; }
     return `<g transform="${tr}"${at}>${inner}</g>`;
   };
   const kids = p.nodes.map(draw).join('');

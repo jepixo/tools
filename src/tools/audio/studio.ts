@@ -1,0 +1,69 @@
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
+import type { Fn, Key } from '../media/keys';
+import { shiftOf, type Spot } from './auto';
+import type { Device, Param } from './devices';
+import type { Loudness, Piece, Project, Rig, Tap, Track } from './mixer';
+import type { Clock } from '../media/kit';
+import { MASTER } from './mixer';
+import { moveKeys } from '../media/keys';
+
+/** A stretch of the timeline and, when it was drawn on the spectrum, the pitches it covers. */
+export interface Range { a: number; b: number; lo?: number; hi?: number }
+export type Aim = 'clip' | 'track' | 'master';
+export interface Sound { id: string; name: string; buffer: AudioBuffer }
+
+/** What plays the project: the player here, or that of the video studio. */
+export interface Deck { clock: Clock; readonly playing: boolean; seek(t: number): void; stop(): void; rig?: Rig; loud?: Loudness; resetLoud(): void }
+/** What every panel shares. A panel keeps only its own view, such as its zoom, so two of the same kind can look at different things. */
+export interface Studio {
+  project: Project; player: Deck; playing: boolean; theme: string; compact: boolean; busy: boolean; snap: boolean; setSnap: (v: boolean) => void;
+  track?: Track; clip?: Piece; range: Range | null; setRange: (r: Range | null) => void; pick: (track: string, clip: string) => void;
+  edit: (fn: (l: Track[]) => Track[], tag?: string) => void; patchTrack: (id: string, p: Partial<Track>, tag?: string) => void; patchClip: (id: string, p: Partial<Piece>, tag?: string) => void; setMaster: (gain: number) => void;
+  /** Turns a knob: at the playhead when it has points, or else for good. */
+  turn: (at: Spot, all: Record<string, number>, tag?: string) => void;
+  putKeys: (list: { at: Spot; id: string; keys?: Key[]; /** What the knob stays at when no points are left. */ last?: number }[], tag?: string) => void; setFns: (at: Spot, id: string, fns: Fn[] | undefined, tag?: string) => void;
+  /** Brings the automation panel up. */ graph: () => void;
+  setFx: (home: string, fn: (l: Device[]) => Device[], tag?: string) => void; addDevice: (d: Device, home?: string, at?: number) => void;
+  sounds: Sound[]; browse: () => void; open: (f: File[], into?: string, at?: number) => void; lay: (p: Piece[], into?: string) => void; addBus: () => void;
+  /** Changes the sound of a clip itself. */
+  bake: (c: Piece, how: (b: AudioBuffer) => AudioBuffer | Promise<AudioBuffer>, voice?: string) => Promise<void>;
+  split: () => void; remove: () => void; copy: () => void; keep: () => void; merge: (cross: number) => Promise<void>;
+  board: { current: AudioBuffer | null };
+}
+export const StudioContext = createContext<Studio>(null as unknown as Studio);
+export const useStudio = () => useContext(StudioContext);
+
+/** What the rack last used points at, so the browser adds plugins where they can be seen. */
+let last: Aim = 'track'; const hear = new Set<() => void>();
+export const setLastAim = (a: Aim) => { if (a !== last) { last = a; hear.forEach((f) => f()); } };
+export const useLastAim = () => useSyncExternalStore((f) => { hear.add(f); return () => hear.delete(f); }, () => last);
+/** Whose plugins a rack shows. Its home is the id of a clip or a track, or the master. */
+export function aimed(s: Studio, aim: Aim): { home: string; name: string; hue?: string; fx: Device[]; tap?: Tap } | null {
+  if (aim === 'master') return { home: MASTER, name: 'Master', fx: s.project.master.fx, tap: s.player.rig?.tap };
+  if (aim === 'clip') return s.clip ? { home: s.clip.id, name: s.clip.name, hue: s.track?.hue, fx: s.clip.fx, tap: s.player.rig?.strips.get(s.track?.id ?? '')?.tap } : null;
+  return s.track ? { home: s.track.id, name: s.track.name, hue: s.track.hue, fx: s.track.fx, tap: s.player.rig?.strips.get(s.track.id)?.tap } : null;
+}
+
+/** What is being dragged from one panel to another. */
+export type Cargo = { type: 'new'; device: () => Device } | { type: 'move'; home: string; id: string } | { type: 'sound'; sound: Sound };
+export const cargo: { now: Cargo | null } = { now: null };
+export const carry = (c: Cargo, label: string) => ({ draggable: true, onDragStart: (e: React.DragEvent) => { e.stopPropagation(); cargo.now = c; e.dataTransfer.setData('text/plain', label); e.dataTransfer.effectAllowed = 'copyMove'; }, onDragEnd: () => { cargo.now = null; } });
+/** Takes a dragged plugin, new or from another rack. */
+export function receive(s: Studio, home: string, at?: number, copy = false) {
+  const c = cargo.now; cargo.now = null; if (!c || c.type === 'sound') return false;
+  if (c.type === 'new') { s.addDevice(c.device(), home, at); return true; }
+  const p = s.project, from = c.home === MASTER ? p.master.fx : p.tracks.find((t) => t.id === c.home)?.fx ?? p.tracks.flatMap((t) => t.clips).find((x) => x.id === c.home)?.fx, d = from?.find((x) => x.id === c.id); if (!d) return false;
+  if (c.home === home) { s.setFx(home, (l) => { const i = l.findIndex((x) => x.id === d.id), rest = l.filter((x) => x.id !== d.id), to = at ?? rest.length; return [...rest.slice(0, to > i ? to - 1 : to), d, ...rest.slice(to > i ? to - 1 : to)]; }); return true; }
+  const by = (id: string) => { const x = p.tracks.flatMap((t) => t.clips).find((k) => k.id === id); return x ? shiftOf(x) : 0; };
+  if (!copy) s.setFx(c.home, (l) => l.filter((x) => x.id !== d.id)); s.addDevice({ ...d, ...moveKeys(d, by(c.home) - by(home)), id: Math.random().toString(36).slice(2, 10) }, home, at); return true;
+}
+
+/** Runs on every frame while the panel is there. */
+export function useFrame(fn: () => void) { const f = useRef(fn); f.current = fn; useEffect(() => { let id = 0; const go = () => { f.current(); id = requestAnimationFrame(go); }; id = requestAnimationFrame(go); return () => cancelAnimationFrame(id); }, []); }
+/** Makes a canvas as sharp as the screen and clears it. */
+export function sheet(c: HTMLCanvasElement | null) { if (!c) return null; const d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; if (!w || !h) return null; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(d, 0, 0, d, 0, 0); return { g, w, h }; }
+export const tint = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
+export const freqAt = (p: number) => 20 * 1000 ** p, freqTo = (f: number) => Math.log(Math.max(f, 1) / 20) / Math.log(1000);
+export const hz = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(f >= 10000 ? 1 : 2).replace(/\.?0+$/, '')}k` : `${Math.round(f)}`);
+/** A knob's value in words. */
+export const say = (q: Param, v: number) => { const x = v * (q.scale ?? 1); return q.unit === ' Hz' && q.log && q.max > 100 ? `${hz(x)}${x >= 1000 ? 'Hz' : ' Hz'}` : `${x.toFixed(q.digits ?? 0)}${q.unit ?? ''}`; };

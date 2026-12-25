@@ -1,28 +1,54 @@
+import { soften } from './line';
 import { T } from './strings';
+import type { ColourNode } from '../tools/video/nodes';
+import type { Drives } from '../tools/video/numbers';
+import type { Keys } from '../tools/media/keys';
+import type { Reel, Time } from './time';
 /** One layered, multi-page document shared by PDF, image and vector work. Units are PDF points (or px for images). */
 export type Mode = 'pdf' | 'image' | 'vector';
-export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity';
+export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity' | 'dissolve' | 'linear-burn' | 'linear-dodge' | 'vivid-light' | 'linear-light' | 'pin-light' | 'hard-mix' | 'subtract' | 'divide' | 'darker-color' | 'lighter-color';
 export const BLENDS: Blend[] = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
+
+/** Every way of blending, by what it does. */
+export const BLEND_SETS: [string, Blend[]][] = [['Plain', ['normal', 'dissolve']], ['Darker', ['darken', 'multiply', 'color-burn', 'linear-burn', 'darker-color']], ['Lighter', ['lighten', 'screen', 'color-dodge', 'linear-dodge', 'lighter-color']], ['Contrast', ['overlay', 'soft-light', 'hard-light', 'vivid-light', 'linear-light', 'pin-light', 'hard-mix']], ['Difference', ['difference', 'exclusion', 'subtract', 'divide']], ['Colour', ['hue', 'saturation', 'color', 'luminosity']]];
+export const blendName = (b: Blend) => (b === 'color' ? 'Colour' : b === 'linear-dodge' ? 'Add' : (b[0].toUpperCase() + b.slice(1).replace('-', ' ')).replace('color', 'colour').replace('Color', 'Colour'));
 
 export interface Gradient { kind: 'linear' | 'radial'; angle: number; stops: { at: number; color: string }[] }
 export interface Shadow { x: number; y: number; blur: number; color: string }
 export interface Adjust { brightness: number; contrast: number; saturate: number; hue: number; blur: number; grayscale: number; sepia: number; invert: number }
 export const NO_ADJUST: Adjust = { brightness: 100, contrast: 100, saturate: 100, hue: 0, blur: 0, grayscale: 0, sepia: 0, invert: 0 };
 
+/** Extra looks around and on a layer, drawn from its outline. */
+export interface Styles {
+  glow?: { color: string; size: number; strength: number }; outline?: { color: string; size: number }; inner?: { color: string; x: number; y: number; blur: number };
+  tint?: { color: string; amount: number }; blendGrad?: { grad: Gradient; amount: number }; bevel?: { size: number; amount: number; angle: number };
+}
+/** What hides parts of a layer: opaque pixels show it. */
+export interface Mask { asset: string; off?: boolean; invert?: boolean; /** How much it hides, 0 to 1. */ density?: number; /** Softens its edges, in units of the layer. */ feather?: number }
+/** A shape that cuts a layer. Its points lie in a box of `w` by `h`, which follows the box of the layer. */
+export interface Cut { subs: Sub[]; w: number; h: number; evenodd?: boolean; off?: boolean; invert?: boolean; feather?: number }
+/** Shows a layer only where it, or what lies beneath, has a certain brightness. All from 0 to 1. */
+export interface Fade { of: 'light' | 'red' | 'green' | 'blue'; own: [number, number]; under: [number, number]; soft: number }
 interface Base {
+  /** Effects as graphs, in the same form as on a clip of the video studio. */ nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; drives?: Drives;
+  /** Points over time, by what they change. */ keys?: Keys; /** The stretch of time it is there for. */ span?: [number, number];
+  mask?: Mask; cut?: Cut; fade?: Fade; /** Only shows where the layer beneath it has something. */ clip?: boolean; styles?: Styles;
   id: string; name: string; x: number; y: number; w: number; h: number; rot: number;
   opacity: number; hidden?: boolean; locked?: boolean; blend: Blend; shadow?: Shadow; adjust?: Partial<Adjust>;
-  fill: string | null; grad?: Gradient; stroke: string | null; strokeW: number; dash?: number[];
+  fill: string | null; grad?: Gradient; stroke: string | null; strokeW: number; dash?: number[]; /** How the outline is drawn. */ edge?: LineLook;
 }
+export type Head = 'none' | 'arrow' | 'sharp' | 'open' | 'dot' | 'ring' | 'square' | 'diamond' | 'bar';
+/** `wide` holds how wide the line is along its way, spread evenly, where 1 is its set width. */
+export interface LineLook { cap?: CanvasLineCap; join?: CanvasLineJoin; side?: 'in' | 'mid' | 'out'; start?: Head; end?: Head; size?: number; wide?: number[]; shift?: number }
 export interface Pt { x: number; y: number; ix?: number; iy?: number; ox?: number; oy?: number }
 export interface Sub { pts: Pt[]; closed: boolean }
 export interface RectNode extends Base { type: 'rect'; radius: number }
 export interface EllipseNode extends Base { type: 'ellipse' }
-export interface PolyNode extends Base { type: 'polygon' | 'star'; sides: number; inner: number }
+export interface PolyNode extends Base { type: 'polygon' | 'star'; sides: number; inner: number; round?: number }
 /** Path points sit in the node's own box: 0..w, 0..h. */
-export interface PathNode extends Base { type: 'path'; subs: Sub[]; arrow?: boolean; evenodd?: boolean }
+export interface PathNode extends Base { type: 'path'; subs: Sub[]; arrow?: boolean; evenodd?: boolean; round?: number }
 export interface TextStyle { font: string; size: number; weight: 400 | 500 | 600 | 700 | 800; italic: boolean; underline: boolean; strike: boolean; align: 'left' | 'center' | 'right' | 'justify'; line: number; letter: number; word: number }
-export interface TextNode extends Base, TextStyle { type: 'text'; text: string; auto: boolean; valign: 'top' | 'middle' | 'bottom'; list: 'none' | 'bullet' | 'number' }
+export interface TextNode extends Base, TextStyle { type: 'text'; text: string; auto: boolean; valign: 'top' | 'middle' | 'bottom'; list: 'none' | 'bullet' | 'number'; /** A line the letters stand on, in a box of its own size. */ along?: { subs: Sub[]; w: number; h: number; from?: number; lift?: number; flip?: boolean } }
 export interface ImageNode extends Base { type: 'image'; asset: string; crop?: { x: number; y: number; w: number; h: number }; flipX?: boolean; flipY?: boolean; radius: number }
 export interface Cell { t: string; align?: TextStyle['align']; bold?: boolean; italic?: boolean; fill?: string | null; color?: string }
 export interface TableNode extends Base, TextStyle { type: 'table'; cols: number[]; rows: number[]; cells: Cell[][]; head: boolean; headFill: string; headColor: string; pad: number }
@@ -30,18 +56,27 @@ export interface TableNode extends Base, TextStyle { type: 'table'; cols: number
 export interface RedactNode extends Base { type: 'redact' }
 /** An AcroForm field. `origin` marks one that came with the opened PDF. */
 export interface FieldNode extends Base { type: 'field'; kind: 'text' | 'check' | 'radio' | 'select'; key: string; value: string; options?: string[]; option?: string; origin?: boolean; multiline?: boolean; size: number }
+/** Changes the look of everything beneath it on its level. */
+export interface AdjustNode extends Base { type: 'adjust' }
 /** Children keep page coordinates, so a group only organises and blends. */
-export interface GroupNode extends Base { type: 'group'; kids: Node[]; open?: boolean }
-export type Node = RectNode | EllipseNode | PolyNode | PathNode | TextNode | ImageNode | TableNode | RedactNode | FieldNode | GroupNode;
+export interface GroupNode extends Base { type: 'group'; kids: Node[]; open?: boolean; /** Its layers take turns, one at a time. */ reel?: Reel }
+export type Node = RectNode | EllipseNode | PolyNode | PathNode | TextNode | ImageNode | TableNode | RedactNode | FieldNode | GroupNode | AdjustNode;
 
-export interface Page { id: string; name: string; w: number; h: number; bg: string | null; margin: number; src?: { asset: string; index: number; rot: number }; nodes: Node[] }
+export type GuideKind = 'square' | 'iso' | 'tri' | 'diagonal' | 'one' | 'two' | 'three' | 'circle' | 'ellipse' | 'ruler';
+/** Lines on a page that help with drawing. Points are vanishing points, a middle, or the ends of a ruler. */
+export interface DrawGuide { kind: GuideKind; off?: boolean; /** Strokes follow the lines. */ snap?: boolean; size: number; parts: number; angle: number; color: string; alpha: number; pts: { x: number; y: number }[] }
+export interface Mirror { kind: 'x' | 'y' | 'both' | 'turn' | 'kaleido'; n: number; x: number; y: number; angle: number; off?: boolean }
+export type Unit = 'px' | 'mm' | 'cm' | 'in' | 'pt';
+export interface Page { id: string; name: string; w: number; h: number; bg: string | null; margin: number; src?: { asset: string; index: number; rot: number }; nodes: Node[]; guides?: { x: number[]; y: number[] }; cols?: { n: number; gap: number }; bleed?: number; /** Lines to draw along, and what repeats every stroke. */ draw?: DrawGuide; mirror?: Mirror;
+  /** Set once something on it moves. */ time?: Time; /** The canvas it lies on, and where. */ board?: string; at?: { x: number; y: number }; /** The endless room around the pages of a canvas. */ loose?: boolean }
+export interface Board { id: string; name: string; /** How its pages lie: freely, or lined up. */ flow?: 'free' | 'column' | 'row' | 'spread' }
 /** Variables. Text and cells use them as {{name}}; unset required ones show red. */
 export interface Field { name: string; type: 'text' | 'number' | 'date' | 'time' | 'tel'; value: string; optional?: boolean }
-export interface Doc { id: string; name: string; pages: Page[]; fields: Field[] }
+export interface Doc { id: string; name: string; pages: Page[]; fields: Field[]; boards?: Board[]; /** Saved colours. */ swatches?: string[]; /** What rulers count in, dots per inch, and how much larger the real thing is. */ unit?: Unit; dpi?: number; ratio?: number }
 
 let n = 0;
 export const uid = (p = 'n') => `${p}${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-export const nodeName = (t: Node['type']): string => ({ rect: T.t_rect, ellipse: T.t_ellipse, polygon: T.t_polygon, star: T.t_star, path: T.path, text: T.text, image: T.picture, table: T.table, redact: T.t_redact, field: T.t_field, group: T.group })[t];
+export const nodeName = (t: Node['type']): string => ({ rect: T.t_rect, ellipse: T.t_ellipse, polygon: T.t_polygon, star: T.t_star, path: T.path, text: T.text, image: T.picture, table: T.table, redact: T.t_redact, field: T.t_field, group: T.group, adjust: 'Adjustment' })[t];
 
 const base = (type: Node['type'], x: number, y: number, w: number, h: number) => ({ id: uid(), name: nodeName(type), x, y, w, h, rot: 0, opacity: 1, blend: 'normal' as Blend, fill: null as string | null, stroke: null as string | null, strokeW: 1 });
 export const TEXT: TextStyle = { font: 'Lexend', size: 16, weight: 400, italic: false, underline: false, strike: false, align: 'left', line: 1.3, letter: 0, word: 0 };
@@ -59,6 +94,7 @@ export const make = {
   }),
   redact: (r: Rect): RedactNode => ({ ...base('redact', r.x, r.y, r.w, r.h), type: 'redact', fill: '#000000' }),
   field: (r: Rect, kind: FieldNode['kind'], key: string, p: Partial<FieldNode> = {}): FieldNode => ({ ...base('field', r.x, r.y, r.w, r.h), type: 'field', kind, key, value: '', size: 11, fill: '#ffffff', stroke: '#293132', ...p, name: key }),
+  adjust: (r: Rect, p: Partial<AdjustNode> = {}): AdjustNode => ({ ...base('adjust', r.x, r.y, r.w, r.h), type: 'adjust', ...p }),
   group: (kids: Node[], name = 'Group'): GroupNode => ({ ...base('group', 0, 0, 0, 0), ...unionBox(kids), type: 'group', name, kids, open: true }),
   page: (w = 595.28, h = 841.89, name: string = T.page, p: Partial<Page> = {}): Page => ({ id: uid('p'), name, w, h, bg: '#ffffff', margin: 24, nodes: [], ...p }),
 };
@@ -77,6 +113,8 @@ export function mapNodes(nodes: Node[], fn: (n: Node) => Node | null): Node[] {
 }
 export function walk(nodes: Node[], fn: (n: Node, parent: GroupNode | null) => void, parent: GroupNode | null = null) { for (const x of nodes) { fn(x, parent); if (x.type === 'group') walk(x.kids, fn, x); } }
 export function find(nodes: Node[], id: string): Node | undefined { for (const x of nodes) { if (x.id === id) return x; if (x.type === 'group') { const k = find(x.kids, id); if (k) return k; } } return undefined; }
+/** Every bitmap a layer needs, without those of its children. */
+export const assetsOf = (n: Node): string[] => [...(n.type === 'image' ? [n.asset] : []), ...(n.mask ? [n.mask.asset] : []), ...[...(n.nodes ?? []), ...(n.comp ?? [])].flatMap((x) => (x.kind === 'source' && x.asset ? [x.asset] : []))];
 export function reId(node: Node): Node { return node.type === 'group' ? { ...node, id: uid(), kids: node.kids.map(reId) } : { ...node, id: uid() }; }
 
 /* ---------- geometry ---------- */
@@ -106,6 +144,8 @@ export function rotateBy(n: Node, deg: number, cx: number, cy: number): Node {
   const [x, y] = spin(n.x + n.w / 2, n.y + n.h / 2, cx, cy, deg);
   return { ...n, x: x - n.w / 2, y: y - n.h / 2, rot: (((n.rot + deg) % 360) + 360) % 360 };
 }
+/** The same line, walked the other way. */
+export const turned = (s: Sub): Sub => ({ ...s, pts: [...s.pts].reverse().map((p) => ({ x: p.x, y: p.y, ...(p.ox !== undefined && { ix: p.ox, iy: p.oy }), ...(p.ix !== undefined && { ox: p.ix, oy: p.iy }) })) });
 export const scaleSubs = (subs: Sub[], sx: number, sy: number): Sub[] => subs.map((s) => ({ ...s, pts: s.pts.map((p) => ({ x: p.x * sx, y: p.y * sy, ...(p.ix !== undefined && { ix: p.ix * sx, iy: p.iy! * sy }), ...(p.ox !== undefined && { ox: p.ox * sx, oy: p.oy! * sy }) })) }));
 /** Refit an unrotated box, carrying path points and table tracks along. `font` also scales type (group resize). */
 export function setBox(n: Node, r: Rect, font = false): Node {
@@ -146,8 +186,8 @@ const K = 0.5522847498;
 /** Any shape as editable path points in its own box. */
 export function outline(n: Node): Sub[] {
   const { w, h } = n;
-  if (n.type === 'path') return n.subs;
-  if (n.type === 'polygon' || n.type === 'star') return [{ closed: true, pts: polyPoints(n).map(([x, y]) => ({ x, y })) }];
+  if (n.type === 'path') return n.round ? soften(n.subs, n.round) : n.subs;
+  if (n.type === 'polygon' || n.type === 'star') return soften([{ closed: true, pts: polyPoints(n).map(([x, y]) => ({ x, y })) }], n.round ?? 0);
   if (n.type === 'ellipse') { const a = w / 2, b = h / 2, kx = a * K, ky = b * K; return [{ closed: true, pts: [{ x: a, y: 0, ix: a - kx, iy: 0, ox: a + kx, oy: 0 }, { x: w, y: b, ix: w, iy: b - ky, ox: w, oy: b + ky }, { x: a, y: h, ix: a + kx, iy: h, ox: a - kx, oy: h }, { x: 0, y: b, ix: 0, iy: b + ky, ox: 0, oy: b - ky }] }]; }
   const r = 'radius' in n ? Math.min(n.radius, w / 2, h / 2) : 0;
   if (!r) return [{ closed: true, pts: [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }] }];

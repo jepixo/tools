@@ -3,6 +3,7 @@
  * tilts between the yoke's arms. The pose is worked out in 3D and drawn as plain shapes. Pan and tilt are separate springs
  * of different weight, so the two joints never move quite together. All lengths are in barrel radii.
  */
+const LENGTH = 300; // px, the ray's own length before it is stretched to its target
 const ARM = 1.28, ARM_THICK = 0.26, ARM_BROAD = 0.5, HANG = 1.6, BAR = 0.3;
 const BACK = 0.35, FRONT = 1.3, LENS = 0.78; // BACK is the centre of the dome
 
@@ -15,13 +16,15 @@ export interface MovingHead {
   pan: number; tilt: number; panV: number; tiltV: number;
   /** Where the light points on the page, in degrees, 0 being left; and how far it reaches. */
   turn: number; far: number;
+  /** The last drawn height and mouth of the ray. They only change with the layout. */
+  sized: string;
 }
 
 const f = (n: number) => n.toFixed(2);
 
 export function createHead(ray: HTMLElement, body: SVGSVGElement, quick: number): MovingHead {
   body.innerHTML = '<g><rect/><path class="m-barrel"/><ellipse class="m-lens"/><rect/><rect/><rect/></g>';
-  return { ray, body, beam: ray.firstElementChild as HTMLElement, x: 0, y: 0, r: 0, depth: 1, neck: 0, quick, pan: Math.PI / 2, tilt: 0.25, panV: 0, tiltV: 0, turn: -90, far: 0 };
+  return { ray, body, beam: ray.firstElementChild as HTMLElement, x: 0, y: 0, r: 0, depth: 1, neck: 0, quick, pan: Math.PI / 2, tilt: 0.25, panV: 0, tiltV: 0, turn: -90, far: 0, sized: '' };
 }
 
 /** Hangs (or stands) the light from a point by a neck of the given length. */
@@ -76,6 +79,8 @@ function draw(m: MovingHead, wide: number) {
   m.turn = angle <= 0 ? angle + 180 : angle - 180;
   m.ray.style.transform = `translate(${f(m.x)}px, ${f(m.y)}px) rotate(${f(m.turn)}deg)`;
   // The ray leaves the lens at its width and reaches the icon at the icon's, faded out by the time it touches its edge.
-  m.beam.style.right = `${f(x1)}px`; m.beam.style.width = `${f(Math.max(1, m.far - x1 - wide / 2))}px`; m.beam.style.height = `${f(wide)}px`;
-  m.beam.style.setProperty('--mouth', `${f(r * LENS)}px`);
+  // It is stretched rather than resized, so the graphics chip can move it without laying out or painting anything.
+  m.beam.style.transform = `translate(${f(-x1)}px, -50%) scaleX(${(Math.max(1, m.far - x1 - wide / 2) / LENGTH).toFixed(4)})`;
+  const sized = `${f(wide)} ${f(r * LENS)}`;
+  if (sized !== m.sized) { m.sized = sized; m.beam.style.width = `${LENGTH}px`; m.beam.style.height = `${f(wide)}px`; m.beam.style.setProperty('--mouth', `${f(r * LENS)}px`); }
 }

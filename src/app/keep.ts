@@ -11,6 +11,8 @@ const ask = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = 
 
 // Each file is stored under a key that grows over time, which keeps their order. Two open tabs only touch the files they know.
 const keys = new Map<File, number>(); let last = 0, savedText = '';
+/** When a file was put into the workspace. */
+export const addedAt = (f: File) => (keys.has(f) ? keys.get(f)! / 1000 : Date.now());
 const nextKey = () => (last = Math.max(last + 1, Date.now() * 1000));
 
 async function read(isLate: () => boolean): Promise<Kept> {

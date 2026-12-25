@@ -7,7 +7,7 @@ const MASKS = Object.fromEntries(Object.entries(files).map(([path, svg]) => [pat
 export const iconMask = (id: string) => MASKS[id] ?? MASKS['ui-toolkit'];
 
 /** Suite's four lamp colours. */
-export const HUE = { yellow: '#F2AA00', blue: '#3FC8FF', red: '#FF4A4A', green: '#3FC557' };
+export const HUE = { yellow: '#F2AA00', blue: '#3FC8FF', red: '#E03131', green: '#3FC557' };
 const { yellow, blue, red, green } = HUE;
 export const CATEGORY_HUE: Record<ToolCategory, string> = {
   PDF: blue, 'File Conversion': yellow, Images: red, Audio: green, Text: green, Developer: yellow, Calculators: red, Student: green, Utilities: blue,

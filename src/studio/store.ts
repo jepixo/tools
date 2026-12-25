@@ -1,18 +1,35 @@
 import { T } from './strings';
 import { useSyncExternalStore } from 'react';
 import { assets } from './assets';
-import { find, make, mapNodes, uid, walk, type Doc, type Mode, type Node, type Page } from './model';
+import { assetsOf, find, make, mapNodes, uid, walk, type Doc, type Mode, type Node, type Page, type Rect } from './model';
 import { setSheets } from './sheet/formula';
+import { keyed, moment, poseDoc } from './time';
 
-export type Tool = 'select' | 'hand' | 'text' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'line' | 'arrow' | 'pen' | 'pencil' | 'highlight' | 'whiteout' | 'redact' | 'table' | 'field' | 'check' | 'brush' | 'eraser' | 'blur' | 'bucket' | 'wand' | 'gradient' | 'pick' | 'crop' | 'nodes';
-export interface Brush { size: number; hard: number; flow: number; tolerance: number }
+export type Tool = 'select' | 'hand' | 'text' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'line' | 'arrow' | 'pen' | 'pencil' | 'highlight' | 'whiteout' | 'redact' | 'table' | 'field' | 'check' | 'brush' | 'eraser' | 'blur' | 'bucket' | 'wand' | 'gradient' | 'pick' | 'crop' | 'nodes' | More;
+/** Tools of the full image studio. */
+export type More = 'marquee' | 'oval' | 'lasso' | 'quick' | 'magic' | 'clone' | 'heal' | 'smudge' | 'mixer' | 'melt' | 'dodge' | 'burn' | 'sponge' | 'sharpen' | 'zoom' | 'frame' | 'page' | 'measure';
+/** Everything a brush can do. Whatever is left out keeps its plain value. */
+export interface Brush {
+  size: number; hard: number; /** How strong the whole stroke is. */ flow: number; tolerance: number; name?: string;
+  /** Distance between two marks, as a part of the size. */ space?: number; /** The magic wand takes that colour everywhere. */ apart?: boolean; saturate?: boolean;
+  tip?: string; round?: number; angle?: number; turn?: 'fixed' | 'stroke' | 'pen' | 'random';
+  scatter?: number; count?: number; sizeJit?: number; angleJit?: number; roundJit?: number; flowJit?: number;
+  /** How much paint each mark leaves. */ build?: number; /** Keeps spraying while the pointer rests. */ air?: boolean;
+  /** Pen pressure changes the size, and the paint. */ pressure?: boolean; penFlow?: boolean; least?: number; speed?: number; taperIn?: number; taperOut?: number; /** Steadies the hand. */ smooth?: number;
+  hueJit?: number; satJit?: number; lightJit?: number; second?: number; wet?: number; edge?: number;
+  /** Which tool it belongs to, if not the plain brush. */ as?: 'mixer' | 'melt' | 'smudge'; /** How much fresh paint the mixing brush takes. */ load?: number; /** It runs dry after so many brush sizes. */ dry?: number; /** Picks up from all layers together. */ every?: boolean; /** Keeps its dirt for the next stroke. */ dirty?: boolean; /** What the blending brush blends. */ melt?: 'both' | 'edge' | 'tone';
+  paper?: string; grain?: number; paperSize?: number; mode?: string; /** Paints only where there is paint already. */ lock?: boolean; /** A second tip that takes turns with the first. */ next?: string; /** Glows round a bright middle. */ halo?: number; /** Colours of its own, and what picks among them: how far along, how hard, how high, or chance. */ colors?: string[]; pick?: 'way' | 'press' | 'rise' | 'random'; cycle?: number; /** How far marks fly up, shrinking, in brush sizes. */ rise?: number; /** Which way marks scatter. */ axis?: 'all' | 'across' | 'x' | 'y'; /** Threads to earlier parts of the stroke, in brush sizes, and how they run. */ web?: number; threads?: 'web' | 'fur'; /** Winds round the stroke: how far out, how long a turn is, and how many strands. */ orbit?: number; wave?: number; strands?: number; /** A pen held flat paints wider and lighter. */ tilt?: number; /** Pressing hard scatters further. */ penScatter?: boolean; /** Holding still at the end turns the stroke into a clean shape. */ neat?: boolean;
+}
+/** Selected pixels, drawn over the whole page: opaque is selected. */
+export interface Area { page: string; canvas: HTMLCanvasElement; edge: Path2D; /** What the canvas covers, in units of the page. */ box: Rect }
 export interface State {
   doc: Doc; page: string; sel: string[]; tool: Tool; mode: Mode; view: { x: number; y: number; z: number }; color: string; color2: string; brush: Brush;
   cell: { r: number; c: number } | null; editing: string | null; left: 'pages' | 'layers' | 'fields'; card: string; past: number; future: number; saved: boolean; rev: number;
+  /** Layer whose mask is painted on instead of its pixels. */ mask: string | null; area: Area | null; how: 'new' | 'add' | 'cut' | 'cross'; /** The brush paints the selected area instead of a layer. */ quick?: boolean; /** How a mask is shown while it is painted. */ seen?: 'off' | 'red' | 'grey';
 }
 export const newDoc = (name: string = T.untitled, pages: Page[] = [make.page()]): Doc => ({ id: uid('d'), name, pages, fields: [] });
 const first = newDoc();
-let s: State = { doc: first, page: first.pages[0].id, sel: [], tool: 'select', mode: 'pdf', view: { x: 0, y: 0, z: 1 }, color: '#293132', color2: '#f9dc5c', brush: { size: 24, hard: 0.8, flow: 1, tolerance: 32 }, cell: null, editing: null, left: 'layers', card: '', past: 0, future: 0, saved: true, rev: 0 };
+let s: State = { doc: first, page: first.pages[0].id, sel: [], tool: 'select', mode: 'pdf', view: { x: 0, y: 0, z: 1 }, color: '#293132', color2: '#f9dc5c', brush: { size: 24, hard: 0.8, flow: 1, tolerance: 32 }, cell: null, editing: null, left: 'layers', card: '', past: 0, future: 0, saved: true, rev: 0, mask: null, area: null, how: 'new' };
 type Snap = { doc: Doc; sel: string[]; page: string };
 let past: Snap[] = [], future: Snap[] = [], lastKey = '', lastAt = 0;
 const subs = new Set<() => void>();
@@ -22,7 +39,7 @@ export function set(p: Partial<State>) { s = { ...s, ...p, rev: s.rev + 1 }; sub
 export const redraw = () => set({});
 export const useStudio = <T,>(pick: (s: State) => T): T => useSyncExternalStore(subscribe, () => pick(s));
 
-const weigh = (docs: Doc[]) => { const ids = new Set<string>(); for (const d of docs) for (const p of d.pages) { if (p.src) ids.add(p.src.asset); walk(p.nodes, (n) => { if (n.type === 'image') ids.add(n.asset); }); } return ids; };
+const weigh = (docs: Doc[]) => { const ids = new Set<string>(); for (const d of docs) for (const p of d.pages) { if (p.src) ids.add(p.src.asset); walk(p.nodes, (n) => assetsOf(n).forEach((id) => ids.add(id))); } return ids; };
 /** Undo depth is bounded by steps and by pixel memory, since every paint stroke keeps a bitmap. */
 setSheets((name) => { let hit: Extract<Node, { type: 'table' }> | undefined; s.doc.pages.forEach((p) => walk(p.nodes, (n) => { if (!hit && n.type === 'table' && n.name === name) hit = n; })); return hit?.cells; });
 function trim() {
@@ -39,16 +56,19 @@ function trim() {
 export const fresh = new Set<string>();
 /** Apply an edit. Calls sharing a `key` within a second (or one gesture) fold into one undo step. */
 export function edit(fn: (d: Doc) => Doc, key = '', extra: Partial<State> = {}) {
-  const doc = fn(s.doc); if (doc === s.doc) { if (Object.keys(extra).length) set(extra); return; }
+  const made = fn(s.doc), doc = made === s.doc ? made : poseDoc(keyed(made, s.doc)); if (doc === s.doc) { if (Object.keys(extra).length) set(extra); return; }
   const now = performance.now(); const fold = key && key === lastKey && (now - lastAt < 1000 || key.startsWith('g:'));
   if (!fold) { past.push({ doc: s.doc, sel: s.sel, page: s.page }); future = []; if (past.length % 10 === 0 || !key) queueMicrotask(trim); }
   lastKey = key; lastAt = now; set({ doc, saved: false, past: past.length, future: 0, ...extra });
 }
 export const endGesture = () => { lastKey = ''; };
-function step(from: Snap[], to: Snap[]) { const n = from.pop(); if (!n) return; to.push({ doc: s.doc, sel: s.sel, page: s.page }); lastKey = ''; set({ ...n, editing: null, cell: null, saved: false, past: past.length, future: future.length }); }
+function step(from: Snap[], to: Snap[]) { const n = from.pop(); if (!n) return; to.push({ doc: s.doc, sel: s.sel, page: s.page }); lastKey = ''; set({ ...n, doc: poseDoc(n.doc), editing: null, cell: null, saved: false, past: past.length, future: future.length }); }
 export const undo = () => step(past, future);
 export const redo = () => step(future, past);
-export function open(doc: Doc, mode: Mode = s.mode, extra: Partial<State> = {}) { past = []; future = []; lastKey = ''; set({ doc, mode, page: doc.pages[0].id, sel: [], editing: null, cell: null, tool: 'select', past: 0, future: 0, saved: true, ...extra }); trim(); }
+/** Every state that can be gone back to, the present one included, oldest first. */
+export const timeline = () => ({ docs: [...past.map((p) => p.doc), s.doc, ...future.map((p) => p.doc).reverse()], now: past.length });
+export function goTo(i: number) { while (past.length > i) undo(); while (past.length < i && future.length) redo(); }
+export function open(doc: Doc, mode: Mode = s.mode, extra: Partial<State> = {}) { past = []; future = []; lastKey = ''; moment.t = moment.live = 0; moment.playing = false; set({ doc: poseDoc(doc), mode, page: doc.pages[0].id, sel: [], editing: null, cell: null, mask: null, area: null, quick: false, tool: 'select', past: 0, future: 0, saved: true, ...extra }); trim(); }
 
 /* ---------- document edits ---------- */
 export const curPage = (st: State = s): Page => st.doc.pages.find((p) => p.id === st.page) ?? st.doc.pages[0];

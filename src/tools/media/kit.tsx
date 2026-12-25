@@ -1,0 +1,205 @@
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { DialActs, dialMenu } from './dial';
+import { useNavigate } from 'react-router-dom';
+import { IconArrowBackUp, IconArrowForwardUp, IconMoon, IconSun, IconX } from '@tabler/icons-react';
+import { ToolIcon } from '../../app/ToolIcon';
+import type { Theme } from '../../app/theme';
+import { LanguageSwitcher, useI18n } from '../../i18n';
+import { cx } from '../../ui';
+import './mediaStudio.css';
+
+export const uid = () => Math.random().toString(36).slice(2, 10);
+export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** The playhead. It moves on every frame, so only what shows it listens to it and the rest of the studio stays still. */
+export class Clock {
+  t = 0;
+  private subs = new Set<() => void>();
+  set(t: number) { if (t === this.t) return; this.t = t; this.subs.forEach((f) => f()); }
+  sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
+  get = () => this.t;
+}
+export const useClock = (c: Clock) => useSyncExternalStore(c.sub, c.get);
+
+/** Undo and redo. Edits with the same tag in quick succession, such as one drag of a slider, are one step. */
+export function useHistory<T>(first: T) {
+  const [h, setH] = useState({ past: [] as T[], now: first, next: [] as T[] });
+  const last = useRef({ tag: '', at: 0 });
+  const edit = useCallback((fn: (v: T) => T, tag = '') => {
+    const at = performance.now(), join = !!tag && last.current.tag === tag && at - last.current.at < 900;
+    last.current = { tag, at };
+    setH((s) => { const now = fn(s.now); return now === s.now ? s : { past: join ? s.past : [...s.past, s.now].slice(-80), now, next: [] }; });
+  }, []);
+  const undo = useCallback(() => { last.current.tag = ''; setH((s) => (s.past.length ? { past: s.past.slice(0, -1), now: s.past[s.past.length - 1], next: [s.now, ...s.next] } : s)); }, []);
+  const redo = useCallback(() => { last.current.tag = ''; setH((s) => (s.next.length ? { past: [...s.past, s.now], now: s.next[0], next: s.next.slice(1) } : s)); }, []);
+  /** Starts over with something else, and nothing to take back. */
+  const reset = useCallback((now: T) => { last.current.tag = ''; setH({ past: [], now, next: [] }); }, []);
+  return { value: h.now, edit, reset, undo, redo, canUndo: h.past.length > 0, canRedo: h.next.length > 0 };
+}
+
+export function useMedia(query: string) {
+  const [on, setOn] = useState(() => matchMedia(query).matches);
+  useEffect(() => { const mq = matchMedia(query), f = () => setOn(mq.matches); f(); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, [query]);
+  return on;
+}
+
+/** Width and height of an element, kept up to date. */
+export function useSize(ref: React.RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const read = () => setSize((s) => (s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
+    read(); const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
+  }, [ref]);
+  return size;
+}
+
+type IconButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { tip: string; keys?: string; on?: boolean };
+export const IconButton: React.FC<IconButtonProps> = ({ tip, keys, on, className, children, ...rest }) => (
+  <button type="button" className={cx('ms-ico', on && 'is-on', className)} aria-label={tip} aria-pressed={on} data-tip={keys ? `${tip}  ${keys}` : tip} {...rest}>{children}</button>
+);
+
+/** A labelled fader, the workspace's heavy block on a rail. Its value can be typed too, and a double click on the name puts it back. */
+export const Fader: React.FC<{
+  label: string; value: number; min: number; max: number; step?: number; unit?: string; scale?: number; digits?: number; reset?: number; /** Goes between the name and the number. */ extra?: React.ReactNode; onChange: (v: number) => void;
+}> = ({ label, value, min, max, step = 0.01, unit = '', scale = 1, digits = 0, reset, extra, onChange }) => {
+  const [typed, setTyped] = useState<string>();
+  const [lean, setLean] = useState(0);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const p = max > min ? clamp((value - min) / (max - min), 0, 1) : 0;
+  const say = (v: number) => `${(v * scale).toFixed(digits)}${unit}`, text = say(value), more = useContext(DialActs);
+  const done = () => { if (typed !== undefined) { const v = parseFloat(typed.replace(',', '.')); if (Number.isFinite(v)) onChange(clamp(v / scale, min, max)); setTyped(undefined); } };
+  return (
+    <div className={cx('ms-fader', !!extra && 'has-extra')} {...dialMenu({ name: label, value, min, max, say, def: reset, set: onChange, type: (el) => el.querySelector<HTMLInputElement>('.ms-num')?.focus() }, more)}>
+      <span onDoubleClick={() => reset !== undefined && onChange(reset)}>{label}</span>{extra}
+      <input className="ms-num" aria-label={label} value={typed ?? text} onFocus={(e) => { setTyped(text); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onChange={(e) => setTyped(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+      <input
+        type="range" aria-label={label} min={min} max={max} step={step} value={clamp(value, min, max)} style={{ '--p': p, '--lean': `${lean}deg` } as React.CSSProperties}
+        onChange={(e) => {
+          const v = Number(e.target.value); setLean(clamp((-(v - value) / (max - min)) * 420, -22, 22)); clearTimeout(timer.current); timer.current = window.setTimeout(() => setLean(0), 70); onChange(v);
+        }}
+      />
+    </div>
+  );
+};
+
+export function Pick<T extends string>({ label, value, items, onChange }: { label: string; value: T | undefined; items: { value: T; label: React.ReactNode; tip?: string }[]; onChange: (v: T) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  // The choice stays in sight when the row around it scrolls.
+  useEffect(() => { const on = box.current?.querySelector<HTMLElement>('[aria-checked=true]'), row = box.current?.closest<HTMLElement>('.pn-tools'); if (!on || !row) return; const a = on.getBoundingClientRect(), b = row.getBoundingClientRect(); if (a.right > b.right - 24) row.scrollLeft += a.right - b.right + 28; else if (a.left < b.left) row.scrollLeft -= b.left - a.left + 12; }, [value]);
+  return (
+    <div ref={box} className="ms-pick" role="radiogroup" aria-label={label}>
+      {items.map((it) => <button key={it.value} type="button" role="radio" aria-checked={it.value === value} aria-label={it.tip} data-tip={it.tip} onClick={() => onChange(it.value)}>{it.label}</button>)}
+    </div>
+  );
+}
+
+/** The bar on top of a studio: the way home, its name, the project's name, and what it makes. */
+export const TopBar: React.FC<{
+  id: string; name: string; project: string; onProject: (v: string) => void; theme: Theme; onTheme: (t: Theme) => void;
+  undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; /** The button that opens the projects. */ desk?: React.ReactNode; middle?: React.ReactNode; children?: React.ReactNode;
+}> = ({ id, name, project, onProject, theme, onTheme, undo, redo, canUndo, canRedo, desk, middle, children }) => {
+  const nav = useNavigate();
+  const { t } = useI18n();
+  return (
+    <header className="ms-top">
+      <button type="button" className="ms-home" aria-label={t('shell.navHome')} data-tip={t('shell.navHome')} onClick={() => nav('/')}><ToolIcon id="ui-toolkit" /></button>
+      <h1><ToolIcon id={id} /><span>{name}</span></h1>
+      {desk}<input className="ms-project" aria-label="Project name" placeholder="Untitled" value={project} spellCheck={false} onChange={(e) => onProject(e.target.value)} />
+      <div className="ms-undo">
+        <IconButton tip={t('daw.undo')} keys="Ctrl Z" disabled={!canUndo} onClick={undo}><IconArrowBackUp size={20} /></IconButton>
+        <IconButton tip={t('daw.redo')} keys="Ctrl Y" disabled={!canRedo} onClick={redo}><IconArrowForwardUp size={20} /></IconButton>
+      </div>
+      {middle}
+      <div className="ms-acts">
+        <span className="ms-wide"><LanguageSwitcher compact /></span>
+        <IconButton className="ms-wide" tip={theme === 'dark' ? 'Light' : 'Dark'} onClick={() => onTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <IconSun size={20} /> : <IconMoon size={20} />}</IconButton>
+        {children}
+      </div>
+    </header>
+  );
+};
+
+const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+/** Seconds along the top of a timeline. Only the part in view is drawn, so a long project costs the same as a short one. */
+export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; width: number; theme: string; onSeek: (t: number) => void }> = ({ scroller, pps, pad, head, width, theme, onSeek }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const box = scroller.current, c = ref.current; if (!box || !c) return;
+    const draw = () => {
+      const w = Math.max(1, box.clientWidth - head), h = 26, dpr = devicePixelRatio || 1;
+      c.width = w * dpr; c.height = h * dpr; c.style.width = `${w}px`;
+      const g = c.getContext('2d')!; g.scale(dpr, dpr);
+      g.fillStyle = g.strokeStyle = getComputedStyle(c).color; g.font = '400 10.5px Lexend, sans-serif'; g.textBaseline = 'middle';
+      const step = STEPS.find((s) => s * pps >= 64) ?? 600, part = step / 5, from = box.scrollLeft - pad;
+      for (let i = Math.max(0, Math.floor(from / pps / part)); ; i++) {
+        const s = i * part, x = Math.round(s * pps - from) + 0.5; if (x > w) break;
+        const big = i % 5 === 0; g.globalAlpha = big ? 1 : 0.4;
+        g.beginPath(); g.moveTo(x, big ? 15 : 20); g.lineTo(x, h); g.stroke();
+        if (big) g.fillText(step < 1 ? `${s.toFixed(1)}s` : `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.round(s % 60)).padStart(2, '0')}`, x + 4, 10);
+      }
+    };
+    draw(); box.addEventListener('scroll', draw, { passive: true }); const ro = new ResizeObserver(draw); ro.observe(box);
+    return () => { box.removeEventListener('scroll', draw); ro.disconnect(); };
+  }, [scroller, pps, pad, head, theme]);
+  const at = (e: React.PointerEvent) => { const box = scroller.current!; onSeek(Math.max(0, (e.clientX - box.getBoundingClientRect().left - head + box.scrollLeft - pad) / pps)); };
+  return (
+    <div className="ms-ruler" style={{ width }} onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); at(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) at(e); }}>
+      <canvas ref={ref} height={26} style={{ left: head }} />
+    </div>
+  );
+};
+
+/** The line that shows the time. On a phone it stays in the middle and the timeline runs under it. */
+export const Playhead: React.FC<{ clock: Clock; scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; centred?: boolean; playing: boolean }> = ({ clock, scroller, pps, pad, head, centred, playing }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const before = useRef(pps);
+  useEffect(() => {
+    const box = scroller.current; if (!box) return;
+    // Zooming keeps the playhead where it was on the screen.
+    if (!centred && before.current !== pps) box.scrollLeft += clock.t * (pps - before.current);
+    before.current = pps;
+    const place = () => {
+      const x = clock.t * pps;
+      if (centred) { if (Math.abs(box.scrollLeft - x) > 1) { box.scrollLeft = x; delete box.dataset.hand; } return; }
+      if (ref.current) ref.current.style.transform = `translateX(${head + pad + x}px)`;
+      const seen = pad + x - box.scrollLeft, room = box.clientWidth - head;
+      if (playing && (seen > room - 24 || seen < 0)) box.scrollLeft = pad + x - 60;
+    };
+    place(); return clock.sub(place);
+  }, [clock, scroller, pps, pad, head, centred, playing]);
+  return <div ref={ref} className={cx('ms-playhead', centred && 'is-centred')} aria-hidden><i /></div>;
+};
+
+const css = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
+/** Loudness over time as rounded bars. `peaks` holds `rate` values a second, `from` and `to` are the seconds in use. */
+export const Wave: React.FC<{ peaks: Float32Array; rate: number; from: number; to: number; width: number; height: number; gain?: number; theme: string }> = ({ peaks, rate, from, to, width, height, gain = 1, theme }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current; if (!c) return;
+    const w = Math.round(clamp(width, 1, 16000)); c.width = w; c.height = height;
+    const g = c.getContext('2d')!; g.fillStyle = css(c, '--wave') || '#1f1f1f';
+    for (let x = 0; x < w; x += 3) {
+      const a = Math.floor((from + ((to - from) * x) / w) * rate), b = Math.max(a + 1, Math.floor((from + ((to - from) * (x + 3)) / w) * rate));
+      let top = 0; for (let i = a; i < b && i < peaks.length; i++) top = Math.max(top, peaks[i]);
+      const h = Math.max(1.5, Math.min(1, top * gain) * (height - 4)); g.fillRect(x, (height - h) / 2, 2, h);
+    }
+  }, [peaks, rate, from, to, width, height, gain, theme]);
+  return <canvas ref={ref} className="ms-wave" aria-hidden />;
+};
+
+export function peaksOf(buffer: AudioBuffer, rate: number): Float32Array {
+  const step = buffer.sampleRate / rate, out = new Float32Array(Math.ceil(buffer.length / step));
+  for (let ch = 0; ch < Math.min(2, buffer.numberOfChannels); ch++) {
+    const d = buffer.getChannelData(ch);
+    for (let i = 0; i < out.length; i++) { let top = out[i]; for (let j = Math.floor(i * step), end = Math.min(d.length, Math.floor((i + 1) * step)); j < end; j++) { const v = Math.abs(d[j]); if (v > top) top = v; } out[i] = top; }
+  }
+  return out;
+}
+
+/** Zoom runs on a curve, so each step looks the same size. */
+export const Zoom: React.FC<{ pps: number; min: number; max: number; label: string; onChange: (v: number) => void }> = ({ pps, min, max, label, onChange }) => {
+  const p = Math.log(pps / min) / Math.log(max / min);
+  return <input className="ms-zoom" type="range" aria-label={label} data-tip={label} min={0} max={1} step={0.005} value={p} style={{ '--p': p } as React.CSSProperties} onChange={(e) => onChange(min * (max / min) ** Number(e.target.value))} />;
+};

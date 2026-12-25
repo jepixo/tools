@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import type { ToolDefinition } from '../types/tool';
 import { CATEGORY_HUE, iconMask } from './ToolIcon';
 import { aim, createHead, hang, type MovingHead } from './movingHead';
+import { createPace } from './pace';
 import { similarity } from './similar';
 
 const RAD = Math.PI / 180;
@@ -14,7 +15,7 @@ interface Point { x: number; y: number; lean: number }
 interface Point2 { x: number; y: number }
 interface Lane { dir: 1 | -1; length: number; at: (d: number) => Point }
 interface Geometry { size: number; step: number; reach: number; edge: number; rest: { x: number; y: number }; lanes: Lane[] }
-interface Slot { el: HTMLElement; lane: number; i: number; d: number; x: number; y: number; lean: number; lit: number; tool?: ToolDefinition }
+interface Slot { el: HTMLElement; lane: number; i: number; d: number; x: number; y: number; lean: number; lit: number; tool?: ToolDefinition; set: Record<string, string> }
 
 function slope(x0: number, y0: number, angle: number, end: number, dir: 1 | -1): Lane {
   const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -81,11 +82,15 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
     root.current!.style.setProperty('--grain', grain());
     const stage = root.current!, still = matchMedia('(prefers-reduced-motion: reduce)');
     const order = beltOrder(live.current.tools);
-    let geo: Geometry, slots: Slot[] = [], offsets: number[] = [], next = 0, raf = 0, last = performance.now(), speed = 0, on = false;
+    let geo: Geometry, slots: Slot[] = [], offsets: number[] = [], next = 0, raf = 0, last = performance.now(), seen = last, speed = 0, on = false;
     let aimed: Slot | undefined, resting: Slot | undefined, shown = '', matchId = '', lent: Slot | undefined, lentId = '', before: Slot | undefined;
     const born = last, alike = similarity(order);
     const heads = [0, 1, 2].map((k) => createHead(rig.current!.querySelector<HTMLElement>(`.ray[data-k='${k}']`)!, rig.current!.querySelector<SVGSVGElement>(`.head[data-k='${k}']`)!, k === 1 ? 2 : 1));
     const [left, main, right] = heads;
+    const pace = createPace((p) => { stage.dataset.pace = `${p}`; });
+    // The colour goes only onto the lights and the lit icons. On the whole stage, every change repainted every icon.
+    let beam = '#3FC8FF';
+    const put = (s: Slot, name: string, value: string) => { if (s.set[name] !== value) { s.set[name] = value; s.el.style.setProperty(name, value); } };
     // The two companions of the tool in the main light: which slots, and which tool they were chosen for.
     let mates: { head: MovingHead; slot: Slot; tool: ToolDefinition }[] = [], matesOf = '', since = 0, looked = 0, wanted = '';
     // `away` sends the belts off the end and packs the lights up; clearing it brings everything back in.
@@ -144,7 +149,7 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
         if (!s) {
           const el = document.createElement('div');
           el.className = 'belt-item'; el.innerHTML = '<b class="halo"></b><b class="fringe is-warm"></b><b class="fringe is-cool"></b><span><i></i></span>'; belt.current!.append(el);
-          s = slots[k] = { el, ...at, d: 0, x: 0, y: 0, lean: 1, lit: 0 };
+          s = slots[k] = { el, ...at, d: 0, x: 0, y: 0, lean: 1, lit: 0, set: {} };
           el.addEventListener('pointerdown', () => { before = aimed; });
           // A finger cannot hover, so the first tap aims the light and the second opens the tool.
           el.addEventListener('click', (e) => { if (s.tool && ((e as PointerEvent).pointerType !== 'touch' || before === s)) live.current.onOpen(s.tool); });
@@ -190,6 +195,7 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame); if (!geo && live.current.away) return;
+      if (now - seen > 0) { const gap = now - seen; seen = now; if (!pace.due(now, gap, on && !out && now - turned > 2000)) return; }
       const dt = Math.min(50, now - last) / 16.6; last = now;
       if (out !== live.current.away) {
         out = live.current.away; turned = now; on = false; pointer.x = pointer.y = -1e4;
@@ -236,6 +242,11 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
         aim(b, mate?.slot ?? { pan: Math.PI / 2 + 0.8 * Math.sin(t), tilt: 0.7 + 0.3 * Math.cos(t * 1.3) }, wide, dt, quiet);
       }
 
+      if (aimed?.tool && aimed.tool.id !== shown) {
+        shown = aimed.tool.id; const hue = CATEGORY_HUE[aimed.tool.category];
+        if (hue !== beam) { beam = hue; for (const m of heads) { m.ray.style.setProperty('--beam', hue); m.body.style.setProperty('--beam', hue); } }
+        live.current.onAim(aimed.tool);
+      }
       for (const s of slots) {
         // Companions light up as their ray swings onto them.
         const mate = s === best ? undefined : mates.find((m) => m.slot === s), a = angleTo(mate?.head ?? main, s);
@@ -247,12 +258,13 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
         s.el.classList.toggle('is-lit', s.lit > 0.02);
         if (s.lit > 0.02) {
           const to = (a - lean) * RAD;
-          s.el.style.setProperty('--lit', s.lit.toFixed(3)); s.el.style.setProperty('--ray', `${Math.round(a - 90 - lean)}deg`);
-          s.el.style.setProperty('--dx', Math.cos(to).toFixed(3)); s.el.style.setProperty('--dy', Math.sin(to).toFixed(3));
+          // An icon the light has left keeps its colour while it fades. Coarse steps, so a steady icon is not painted again.
+          if (s === best || (mate && matesOf === shown) || !s.set['--beam']) put(s, '--beam', beam);
+          put(s, '--lit', s.lit > 0.99 ? '1' : s.lit.toFixed(2)); put(s, '--ray', `${Math.round((a - 90 - lean) / 3) * 3}deg`);
+          put(s, '--dx', Math.cos(to).toFixed(1)); put(s, '--dy', Math.sin(to).toFixed(1));
         }
         s.el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${lean.toFixed(1)}deg) scale(${(1 + GROW * s.lit).toFixed(3)})`;
       }
-      if (aimed?.tool && aimed.tool.id !== shown) { shown = aimed.tool.id; stage.style.setProperty('--beam', CATEGORY_HUE[aimed.tool.category]); live.current.onAim(aimed.tool); }
     };
 
     const move = (e: PointerEvent) => { const r = stage.getBoundingClientRect(); pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; pointer.until = e.pointerType === 'touch' ? performance.now() + 5000 : 0; };

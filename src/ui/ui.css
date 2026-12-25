@@ -21,14 +21,12 @@ h1, h2, h3, p { margin: 0; }
 :focus-visible { outline: 2.5px solid var(--blue); outline-offset: 2px; }
 .hide { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* ScrollbarUltima: white capsule, ink outline */
-* { scrollbar-width: thin; scrollbar-color: var(--ink) transparent; }
-@supports selector(::-webkit-scrollbar) {
-  * { scrollbar-width: auto; scrollbar-color: auto; }
-  ::-webkit-scrollbar { width: 11px; height: 11px; }
-  ::-webkit-scrollbar-thumb { background: var(--paper); border: 1.3px solid var(--ink); border-radius: 99px; background-clip: padding-box; box-shadow: inset 0 0 0 2px var(--paper); min-height: 40px; }
-  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-}
+/* Scrollbars: a slim bar in the shade of the text beside it, so it fits light, dark and any tool. It thickens under the pointer, and its ends keep clear of round corners. */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 32%, transparent) transparent; } }
+::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; } ::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; } ::-webkit-scrollbar-track:vertical { margin-block: 4px; } ::-webkit-scrollbar-track:horizontal { margin-inline: 4px; }
+::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 99px; background: color-mix(in srgb, currentColor 32%, transparent) content-box; min-height: 40px; min-width: 40px; }
+::-webkit-scrollbar-thumb:hover { border-width: 3px; background-color: color-mix(in srgb, currentColor 52%, transparent); } ::-webkit-scrollbar-thumb:active { border-width: 3px; background-color: color-mix(in srgb, currentColor 70%, transparent); }
 
 /* The dashed drafting grid behind every Billblaze surface */
 .grid-bg { background-image:
@@ -142,3 +140,7 @@ h1, h2, h3, p { margin: 0; }
 .cp-sw { display: grid; grid-template-columns: repeat(auto-fill,minmax(20px,1fr)); gap: 5px; } .cp-sw button { aspect-ratio: 1; padding: 0; border: 1.2px solid var(--ink); border-radius: 50%; transition: transform 200ms var(--back); } .cp-sw button:hover { transform: scale(1.2); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
+
+/* What is written on an accent: white on the red, near-black on the lighter ones. */
+:where(.landing, .ms, .vec), [style*="--hue"] { --on: #1f1f1f; }
+@supports (color: oklch(from red calc(l * 2) 0 0)) { :where(.landing, .ms, .vec), [style*="--hue"] { --on: oklch(from var(--hue, #fff) calc(.24 + .76 * clamp(0, (.66 - l) * 1000, 1)) 0 0); } }

@@ -1,0 +1,36 @@
+/* Finding things among the attached files: search, order, filters, and the question before clearing. */
+@property --seek { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.file-card[hidden], .shelf-bar[hidden] { display: none !important; } .landing .shelf ul[data-tuned] .file-card { animation-delay: 0ms; }
+.shelf h2 .shelf-acts { flex: none; display: flex; align-items: center; } .landing .shelf-icon { display: none; }
+
+.shelf-seek { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 0 1.8vw 12px 1.5vw; font-size: 14px; letter-spacing: -.03em; }
+.shelf-seek label { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 4px 0 10px; border-radius: 11px; background: var(--ground); cursor: text; } .shelf-seek label:focus-within { box-shadow: inset 0 0 0 2.5px var(--big); } .shelf-seek svg { flex: none; color: var(--quiet); }
+.landing .shelf-seek input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; } .shelf-seek input::placeholder { color: var(--quiet); opacity: 1; }
+.shelf-seek label button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; } .landing .shelf-seek label button:hover { background: var(--box); }
+.landing .shelf-by { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px; border-radius: 11px; background: var(--rise); transition: background-color 150ms; } .landing .shelf-by:hover { background: color-mix(in srgb, var(--text) 16%, transparent); } .landing .shelf-by[data-on] { background: var(--big); color: var(--ground); svg { color: inherit; } }
+.shelf-by span { flex: 1; min-width: 0; overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; } :is(.shelf-by, .shelf-tune) .is-down { transform: rotate(180deg); } :is(.shelf-by, .shelf-tune) .tabler-icon-arrow-up { transition: transform 300ms var(--back); }
+.shelf ul .shelf-none { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 4px; font-size: 14px; letter-spacing: -.03em; color: var(--quiet); } .shelf-none button { min-height: 32px; color: var(--text) !important; text-decoration: underline; text-underline-offset: 3px; }
+
+.shelf-tune { position: fixed; inset: auto; width: min(320px, 100vw - 16px); margin: 0; padding: 14px; border: 0; border-radius: 18px; background: var(--ground); color: var(--text); box-shadow: 0 0 0 2px var(--box), 0 10px 28px rgba(0,0,0,.24); overflow: hidden auto; opacity: 0; font-size: 14px; letter-spacing: -.03em; }
+.shelf-tune:popover-open { display: grid; gap: 14px; } .shelf-tune[data-placed] { opacity: 1; animation: tune-in 260ms var(--back); } @keyframes tune-in { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
+.shelf-tune h3 { margin: 0 0 6px 2px; font-size: 13px; font-weight: 400; color: var(--quiet); } .shelf-tune section > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.landing .shelf-tune button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 11px; border-radius: 10px; background: var(--box); transition: background-color 150ms, color 150ms; } .landing .shelf-tune button:hover { background: color-mix(in srgb, var(--text) 20%, var(--ground)); } .landing .shelf-tune button[aria-pressed=true] { background: var(--big); color: var(--ground); }
+.shelf-tune .is-type i { width: 11px; height: 11px; border-radius: 4px; background: var(--file); } .landing .shelf-tune .is-type[aria-pressed=true] { background: var(--file); color: #1f1f1f; i { background: #1f1f1f; } } .is-type small { font-size: 12px; opacity: .75; }
+.landing .shelf-tune .shelf-reset { justify-content: center; } .landing .shelf-tune .shelf-reset:disabled { opacity: .45; cursor: default; }
+
+.sheet.shelf-sure { width: min(430px, calc(100vw - 24px)); height: fit-content; margin: auto; border-radius: 20px; overflow: hidden; font-size: 15px; line-height: 1.45; animation: rise 240ms var(--ease); }
+.shelf-sure > div { padding: 22px 22px 0; } .sheet.shelf-sure h3 { margin: 0 0 8px; font-size: 21px; line-height: 1.2; color: var(--text); } .shelf-sure p { margin: 0 0 10px; color: var(--quiet); text-wrap: pretty; }
+.sheet.shelf-sure footer { flex-wrap: wrap; gap: 8px; padding: 10px 0 20px; background: none; } .landing .sheet.shelf-sure footer button { flex: 1 1 auto; justify-content: center; min-height: 46px; padding: 0 16px !important; border-radius: 13px; background: var(--box); text-decoration: none; transition: transform 250ms var(--back); &:hover { transform: translateY(-2px); } &.is-sure { background: #E03131; color: #fff; } }
+
+.shelf-bar { display: none; }
+@media (max-width: 760px) {
+  .landing:has(.shelf.is-finding) { --seek: 46px; }
+  .landing .shelf h2 { align-items: center; } .landing .shelf-icon { position: relative; display: grid; place-items: center; width: 32px; height: 32px; color: var(--quiet); } .shelf-icon::after { content: ''; position: absolute; inset: -6px 0; } .landing .shelf-icon:is([aria-expanded=true], [data-on]) { color: var(--text); }
+  .shelf-icon[data-on]::before { content: ''; position: absolute; top: 4px; right: 2px; width: 9px; height: 9px; border-radius: 4px; background: var(--blue); box-shadow: 0 0 0 2px var(--box); } .landing .shelf-clear { padding: 0 6px; line-height: 32px; } .shelf-clear::after { inset: -6px 0; }
+  .shelf-seek { height: var(--seek); padding: 0 var(--side); overflow: hidden; visibility: hidden; transition: visibility 0s 320ms; } .is-finding .shelf-seek { visibility: visible; transition-delay: 0s; } .landing .shelf-seek input { font-size: 16px; } .landing .shelf-by { display: none; }
+  .shelf ul .shelf-none { flex-direction: row; align-items: center; align-self: center; }
+  /* The pull-down tab hangs below the strip, so an open tool starts under it. */
+  .landing[data-phase=files]:not([data-empty], [data-roomy]):has(.shelf-more) .tool-view { top: calc(17.5vw + var(--strip) + 32px); }
+  .shelf-bar { position: absolute; display: block; left: var(--side); right: var(--side); bottom: calc((var(--side) - 3px) / 2); height: 3px; touch-action: none; } .shelf-bar::after { content: ''; position: absolute; inset: -4px 0; } .shelf-bar i { position: absolute; inset: 0 auto 0 var(--x); width: var(--w); border-radius: 2px; background: var(--faint); }
+  :is(.is-wide, .landing[data-roomy], .landing[data-phase=home]) .shelf-bar { display: none; }
+}

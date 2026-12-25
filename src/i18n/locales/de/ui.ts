@@ -430,5 +430,15 @@ const ui: Record<keyof typeof en, Message> = {
   'daw.exported': '{name} exportiert ({size})',
   'daw.status': 'Spuren: {count} · Kopfleiste ziehen zum Verschieben · Gelbe Griffe zum Trimmen',
   'daw.ready': 'Bereit',
+  'daw.split': 'Am Abspielkopf teilen',
+  'daw.duplicate': 'Duplizieren',
+  'daw.snap': 'An Kanten einrasten',
+  'daw.fit': 'An Fenster anpassen',
+  'daw.volume': 'Lautstärke',
+  'daw.pan': 'Panorama',
+  'daw.applyToClip': 'Auf Clip anwenden',
+  'daw.pickClip': 'Wähle einen Clip, um seinen Klang zu ändern.',
+  'daw.unreadable': '{name} konnte nicht geöffnet werden',
+  'daw.noMic': 'Das Mikrofon ist nicht verfügbar',
 };
 export default ui;

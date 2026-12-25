@@ -430,5 +430,15 @@ const ui: Record<keyof typeof en, Message> = {
   'daw.exported': '{name} एक्सपोर्ट हुई ({size})',
   'daw.status': 'ट्रैक: {count} · खिसकाने को क्लिप का ऊपरी भाग खींचें · काटने को पीले किनारे खींचें',
   'daw.ready': 'तैयार',
+  'daw.split': 'प्लेहेड पर बाँटें',
+  'daw.duplicate': 'डुप्लिकेट करें',
+  'daw.snap': 'किनारों से चिपकाएँ',
+  'daw.fit': 'विंडो में फ़िट करें',
+  'daw.volume': 'वॉल्यूम',
+  'daw.pan': 'पैन',
+  'daw.applyToClip': 'क्लिप पर लागू करें',
+  'daw.pickClip': 'आवाज़ बदलने के लिए कोई क्लिप चुनें।',
+  'daw.unreadable': '{name} नहीं खुल सकी',
+  'daw.noMic': 'माइक्रोफ़ोन उपलब्ध नहीं है',
 };
 export default ui;

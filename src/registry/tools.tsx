@@ -13,6 +13,8 @@ const loadStudio = () => import('../studio/Studio');
 const loadPdfSec = () => import('../tools/pdf/PdfSecurityAndConvertTools');
 const loadImgQuick = () => import('../tools/image/ImageQuickAndConvertTools');
 const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
+const loadVideoStudio = () => import('../tools/video/VideoStudioTool');
+const loadImageStudio = () => import('../tools/image/studio/ImageStudio');
 const loadAudioGranular = () => import('../tools/audio/AudioGranularTools');
 const loadText = () => import('../tools/text/TextTools');
 const loadDev = () => import('../tools/dev/DevTools');
@@ -32,6 +34,8 @@ const PdfExportTool = lazyTool(loadPdfSec, 'PdfExportTool');
 const PdfOcrTool = lazyTool(loadPdfSec, 'PdfOcrTool');
 const PdfCompareTool = lazyTool(loadPdfSec, 'PdfCompareTool');
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
+const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
+const ImageStudio = lazyTool(loadImageStudio, 'ImageStudio');
 const AudioTrimTool = lazyTool(loadAudioGranular, 'AudioTrimTool');
 const AudioMergeTool = lazyTool(loadAudioGranular, 'AudioMergeTool');
 const AudioEffectsTool = lazyTool(loadAudioGranular, 'AudioEffectsTool');
@@ -150,7 +154,20 @@ export const TOOLS: ToolDefinition[] = [
     phrases: ['open audio studio', 'edit audio multitrack'],
     accepts: ['audio'],
     popular: true,
-    component: AudioStudioTool,
+    component: Object.assign(AudioStudioTool, { studio: true }),
+  },
+  {
+    id: 'video-studio',
+    slug: 'video-studio',
+    name: 'Video Studio',
+    category: 'Images',
+    categories: ['Images', 'Audio'],
+    description: 'Timeline video editor: trim, split, reorder clips, color grade, text overlays, audio track & WebM export',
+    keywords: ['video studio', 'video editor', 'timeline', 'trim video', 'split video', 'captions', 'webm'],
+    phrases: ['open video studio', 'edit a video', 'trim a video'],
+    accepts: ['image', 'audio'],
+    popular: true,
+    component: Object.assign(VideoStudioTool, { studio: true }),
   },
   {
     id: 'audio-trim',
@@ -732,7 +749,7 @@ export const TOOLS: ToolDefinition[] = [
     phrases: ['edit image with layers'],
     accepts: ['image'],
     popular: true,
-    component: studio('image'),
+    component: Object.assign(ImageStudio, { studio: true }),
   },
   {
     id: 'img-compress',

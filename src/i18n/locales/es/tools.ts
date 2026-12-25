@@ -6,6 +6,7 @@ const tools: ToolMessages = {
   'svg-editor': ['Editor de SVG', 'Mueve puntos, dibuja y cambia colores en un lienzo sin límites, o edita el mismo dibujo como código'],
   'vector-studio': ['Estudio vectorial', 'Dibuja con pluma, formas y edición de puntos, combina formas y exporta SVG o PDF limpios'],
   'audio-studio': ['Estudio de audio (DAW multipista)', 'Editor multipista: grabar, recortar, fundidos, EQ, reverberación, eco y voces'],
+  'video-studio': ['Estudio de video', 'Editor de video con línea de tiempo: recortar, dividir y ordenar clips, color, texto, audio y exportación WebM'],
   'audio-trim': ['Recortar y fundir audio', 'Corta un tramo de la onda con fundidos suaves de entrada y salida'],
   'audio-merge': ['Unir audio (fundido cruzado)', 'Une varias pistas con transiciones ajustables'],
   'audio-effects': ['Efectos de audio (reverb, EQ y velocidad)', 'Reverberación, eco, EQ de 3 bandas, velocidad/tono, normalizar e invertir'],

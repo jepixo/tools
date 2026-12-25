@@ -5,7 +5,7 @@
 .landing {
   --ground: #fff; --mark: #eee; --text: #252525; --big: #1f1f1f; --soft: #777; --faint: #bfbfbf; --box: #eee; --box-ink: #252525; --unlit: #1f1f1f; --housing: #777; --lens-off: #3c3c3c; --bloom: .5;
   --lead: var(--soft); --my: var(--big); --rest: var(--big); --edge: rgba(31,31,31,.22);
-  position: relative; height: 100%; min-height: 340px; overflow: hidden; background: var(--ground); color: var(--text); font-family: var(--body); letter-spacing: -.05em; color-scheme: light; transition: background-color 300ms;
+  position: relative; height: 100%; min-height: 340px; overflow: hidden; background: var(--ground); color: var(--text); font-family: var(--body); letter-spacing: -.05em; color-scheme: light; transition: background-color 300ms, --seek 320ms cubic-bezier(.3,.9,.3,1);
 }
 .landing[data-theme=dark] {
   --ground: #252525; --mark: #1f1f1f; --text: #eee; --big: #bfbfbf; --soft: #777; --faint: #777; --box: #3c3c3c; --box-ink: #bfbfbf; --unlit: #777; --housing: #eee; --lens-off: #3c3c3c; --bloom: .6;
@@ -16,16 +16,17 @@
 .landing-mark { position: absolute; top: 0; right: -1vw; width: 92vw; aspect-ratio: 947/297; background: var(--mark); -webkit-mask: url(/jpxo.svg) center / contain no-repeat; mask: url(/jpxo.svg) center / contain no-repeat; pointer-events: none; }
 
 /* Belts and lights */
-.belt-stage { isolation: isolate; position: absolute; inset: 0; overflow: hidden; --beam: #3FC8FF; transition: --beam 500ms ease; }
+.belt-stage { isolation: isolate; position: absolute; inset: 0; overflow: hidden; }
+.belt-stage :is(.ray, .head) { --beam: #3FC8FF; transition: --beam 500ms ease; }
 .belt { position: relative; z-index: 1; } /* in front of the lights, so icons catch the light instead of fogging over */
 .belt-item { position: absolute; left: 0; top: 0; width: var(--size); height: var(--size); cursor: pointer; will-change: transform; }
 /* Icons are plain solid shapes. The only colour on them is what the lights cast: strongest on the side facing it, gone on the far side. */
 .belt-item span { position: absolute; inset: 0; background: var(--unlit); transition: background-color 300ms; -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; }
 .belt-item i { position: absolute; inset: 0; overflow: hidden; opacity: var(--lit, 0); background: linear-gradient(var(--ray, 200deg), color-mix(in srgb, var(--beam) 45%, #fff) 0%, var(--beam) 32%, color-mix(in srgb, var(--beam) 62%, transparent) 68%, color-mix(in srgb, var(--beam) 18%, transparent) 100%); }
 /* Light on a lit icon: a soft bloom behind it, a hint of colour fringe along the ray, a faint shimmer of grain and a slow sheen. */
-.belt-item b, .belt-item i::before, .belt-item i::after, .belt-item span::after { display: none; pointer-events: none; }
+.belt-item b, .belt-item i, .belt-item i::before, .belt-item i::after, .belt-item span::after { display: none; pointer-events: none; }
 .belt-item.is-lit { z-index: 1; }
-.belt-item.is-lit b, .belt-item.is-lit i::before, .belt-item.is-lit i::after, .belt-item.is-lit span::after { display: block; position: absolute; content: ''; }
+.belt-item.is-lit b, .belt-item.is-lit i, .belt-item.is-lit i::before, .belt-item.is-lit i::after, .belt-item.is-lit span::after { display: block; position: absolute; content: ''; }
 .belt-item .halo { inset: 0; opacity: calc(var(--lit) * var(--bloom)); filter: blur(calc(var(--size) * .2)); transform: scale(1.22); }
 .belt-item .halo::before { content: ''; position: absolute; inset: 0; background: var(--beam); -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; }
 .belt-item .fringe { inset: 0; opacity: calc(var(--lit) * .28); background: var(--fringe); -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; --o: calc(var(--size) * .018 * var(--lit) * var(--side)); transform: translate(calc(var(--dx) * var(--o)), calc(var(--dy) * var(--o))); }
@@ -33,6 +34,10 @@
 .belt-item i::before, .belt-item i::after { inset: -64px; background: var(--grain) 0 0 / 96px; opacity: .045; animation: grain 900ms steps(1) infinite; }
 .belt-item i::after { background-size: 150px; opacity: .03; animation: grain 1400ms steps(1) infinite reverse; }
 .belt-item span::after { inset: -20%; opacity: calc(var(--lit) * var(--lit) * .22); background: linear-gradient(115deg, transparent 34%, #fff 50%, transparent 66%); animation: glare 3.2s ease-in-out infinite; }
+/* Slower devices (pace.ts) keep the coloured icons and the rays, without the layers that cost the most to draw. At phone size the grain and fringe are finer than a pixel. */
+.belt-stage:is([data-pace='1'], [data-pace='2']) .belt-item { b, i::before, i::after, span::after { display: none !important; } }
+.belt-stage[data-pace='2'] :is(.ray, .head) { transition: none; }
+@media (max-width: 760px) { .belt-stage .belt-item { .fringe, i::before, i::after { display: none !important; } } }
 /* Plain moving heads: yoke, half-capsule housing, lens. movingHead.ts poses them. On PC they share a curved rod; phones have two, each on its own rod. */
 .rod { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--big); pointer-events: none; } .is-post { display: none; z-index: 2; }
 .rig { position: absolute; inset: 0; pointer-events: none; }
@@ -43,7 +48,7 @@
 .ray { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .ray.is-side .lamp-beam { opacity: .7; transition: opacity 300ms; } .ray.is-off .lamp-beam { opacity: 0; }
 /* One clean ray: full colour just off the lens, gone where it meets the icon. Belt.tsx sizes it. */
-.lamp-beam { position: absolute; top: 0; transform: translateY(-50%); }
+.lamp-beam { position: absolute; top: 0; right: 0; transform-origin: right; will-change: transform; }
 .lamp-beam i { position: absolute; inset: 0; clip-path: polygon(0 0, 100% calc(50% - var(--mouth)), 100% calc(50% + var(--mouth)), 0 100%); background: linear-gradient(to left, var(--beam), transparent); transform-origin: right; }
 /* The entrance, after Suite: rods grow in, lamps pop onto them, then the rays sweep out. Leaving runs it backwards. */
 [data-k] { --at: 1s; } [data-k='0'] { --at: 1.13s; } [data-k='2'] { --at: 1.26s; }
@@ -101,7 +106,7 @@
 .sheet-x { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; } .sheet-x:hover { background: var(--box) !important; }
 .sheet-tools { width: min(620px, 100vw); height: 100dvh; right: auto; animation: slide 260ms var(--ease); } @keyframes slide { from { transform: translateX(-40px); opacity: 0; } }
 .sheet-recents { width: min(420px, 94vw); height: min(560px, 70dvh); inset: auto 1.1% 2.6% auto; border-radius: 18px; animation: rise 220ms var(--ease); } @keyframes rise { from { transform: translateY(20px); opacity: 0; } }
-.sheet-studios { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 20px 14px; } .sheet-studios .sheet-row { background: var(--box); padding: 16px; font-size: 17px; font-weight: 500; }
+.sheet-studios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 4px 20px 14px; } .sheet-studios .sheet-row { background: var(--box); padding: 14px; font-size: 16px; font-weight: 500; }
 .sheet-studios .tool-glyph { color: var(--hue); font-size: 26px; }
 .sheet-list { flex: 1; min-height: 0; overflow: auto; padding: 0 20px 20px; } .sheet-list section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 0 10px; }
 .sheet h3 { margin: 18px 4px 6px; font-size: 14px; font-weight: 500; color: var(--soft); } .landing[data-theme=dark] .sheet :is(h3, small, .sheet-empty) { color: #bfbfbf; }
@@ -120,7 +125,7 @@
   .landing:lang(en) .landing-links button { text-transform: lowercase; }
   .landing-ask { --f: max(14px, 4.1vw); left: 3.4vw; right: 3.4vw; bottom: calc(2.4vw + env(safe-area-inset-bottom)); } .ask-name { font-size: 1.45em; margin-bottom: .35em !important; } .ask-line { margin-bottom: .5em; }
   .ask-box { height: 19vw; min-height: 70px; padding: 8px; border-radius: 14px; } .ask-attach { width: 24vw; } .ask-box input { font-size: 16px; } .ask-go { width: 13vw; min-width: 48px; }
-  .sheet-recents { width: auto; left: 3vw; right: 3vw; } .sheet-list { padding: 0 12px 16px; } .sheet-studios { padding: 4px 14px 10px; }
+  .sheet-recents { width: auto; left: 3vw; right: 3vw; } .sheet-list { padding: 0 12px 16px; } .sheet-studios { grid-template-columns: 1fr 1fr; padding: 4px 14px 10px; }
 }
 /* With files attached (Home.tsx sets data-phase): rail, files, and the page to the right of them. On phones, a strip under the logo. */
 .landing { --blue: #3FC8FF; --rail: max(50px, 6.2vw); --panel: clamp(150px, 18.9vw, 330px); --line: #bfbfbf; } .landing[data-theme=dark] { --line: #777; }
@@ -150,9 +155,9 @@
 .shelf-rail button { display: grid; place-items: center; width: 44px; height: 44px; font-size: clamp(22px, 2.5vw, 40px); color: var(--big); } .shelf-rail button .tool-glyph { transition: transform 300ms var(--back); } .shelf-rail button:hover .tool-glyph { transform: translateY(-3px); }
 .shelf-theme::before { content: ''; width: clamp(28px, 4vw, 56px); aspect-ratio: 1; max-width: 100%; border-radius: 50%; background: var(--big); transition: transform 300ms var(--back); } .shelf-theme:hover::before { transform: scale(1.1); }
 .shelf-files { width: var(--panel); display: flex; flex-direction: column; min-height: 0; } .shelf h2 { padding: 1.7vw 1.8vw 1.1vw; font-size: clamp(14px, 1.75vw, 28px); font-weight: 400; line-height: 1.2; }
-.shelf ul { flex: 1; min-height: 0; margin: 0; padding: 4px 1.8vw 1.8vw 1.5vw; list-style: none; overflow: hidden auto; scrollbar-width: thin; }
+.shelf ul { flex: 1; min-height: 0; margin: 0; padding: 4px 1.8vw 1.8vw 1.5vw; list-style: none; overflow: hidden auto; }
 .file-card { display: flex; flex-direction: column; aspect-ratio: 120/72; margin-bottom: 1.6vw; padding: 0 3px 3px; border-radius: clamp(8px, .9vw, 14px); background: var(--file); color: #1f1f1f; }
-.file-name { display: flex; align-items: center; min-height: 0; padding: .3em .3em .3em .5em; font-size: clamp(10.5px, 1.15vw, 18px); line-height: 1.2; white-space: nowrap; } .file-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .file-name b { flex: none; font-weight: inherit; }
+.file-name { display: flex; align-items: center; min-height: 0; padding: .3em .3em .3em .5em; font-size: clamp(10.5px, 1.15vw, 18px); line-height: 1.2; white-space: pre; } .file-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .file-name b { flex: none; font-weight: inherit; }
 .file-name button { position: relative; flex: none; margin-inline-start: auto; line-height: 0; } .file-name button::after { content: ''; position: absolute; inset: -9px -6px -9px -9px; } .file-name button:hover { transform: scale(1.25); }
 .file-view { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; border-radius: clamp(6px, .7vw, 11px); background: #eee; color: #777; } .file-view img { width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: top; } .file-view .tool-glyph { font-size: clamp(24px, 2.8vw, 46px); }
 .file-view p { align-self: start; justify-self: start; padding: 6px 8px; font: 9px/1.4 'JetBrains Mono', monospace; letter-spacing: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #3c3c3c; }
@@ -195,11 +200,12 @@
     .row-text small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 3px; font-size: 12.5px; line-height: 1.3; color: var(--quiet); animation: name 300ms var(--back); }
     .ask-pick .scene { flex: none; width: 128px; height: 72px; }
   }
-  .landing { --strip: calc(20px + 21vw); }
+  /* The files strip: its title row, the search row while that is open, the cards, and the same gap below them as beside them. */
+  .landing { --side: 2.4vw; --strip: calc(32px + var(--seek) + 21vw - 11px + var(--side)); }
   .shelf { z-index: 1; inset: 17.5vw 0 auto; display: block; transform: translateY(calc(-101% - 18vw)); } .shelf-rail { display: none; }
-  .shelf-files { width: auto; } .shelf h2 { padding: 5px 3vw 3px; font-size: 13px; line-height: 15px; }
-  .shelf ul { display: flex; flex: none; gap: 1.6vw; height: calc(var(--strip) - 23px); padding: 2px 2.4vw 6px; overflow: auto hidden; scrollbar-width: none; } .file-card { flex: none; width: 29vw; height: calc(var(--strip) - 31px); aspect-ratio: auto; margin: 0; padding: 0 2px 2px; border-radius: 8px; } .file-name { font-size: 11px; } .file-view { border-radius: 6px; }
-  .shelf.is-wide ul { flex-wrap: wrap; align-content: flex-start; height: auto; max-height: 55dvh; overflow: hidden auto; } .is-wide .file-card { height: calc(var(--strip) - 31px); width: calc((100% - 3.2vw) / 3); }
+  .shelf-files { width: auto; } .shelf h2 { height: 32px; padding: 0 calc(var(--side) - 6px) 0 var(--side); font-size: 13px; line-height: 15px; }
+  .shelf ul { display: flex; flex: none; gap: 1.6vw; height: calc(21vw - 11px + var(--side)); padding: 0 var(--side) var(--side); overflow: auto hidden; scrollbar-width: none; } .file-card { flex: none; width: 29vw; height: calc(21vw - 11px); aspect-ratio: auto; margin: 0; padding: 0 2px 2px; border-radius: 8px; } .file-name { font-size: 11px; } .file-view { border-radius: 6px; }
+  .shelf.is-wide ul { flex-wrap: wrap; align-content: flex-start; height: auto; max-height: 55dvh; overflow: hidden auto; } .is-wide .file-card { height: calc(21vw - 11px); width: calc((100% - 3.2vw) / 3); }
   .shelf-more { position: absolute; top: 100%; left: 50%; display: grid; place-items: center; width: 64px; height: 26px; margin-left: -32px; border-radius: 0 0 10px 10px; background: var(--box) !important; transition: opacity 200ms 350ms; } .landing[data-phase=home] .shelf-more { opacity: 0; transition: opacity 80ms; } .shelf-more svg { transition: transform 300ms var(--back); } .is-wide .shelf-more svg { transform: rotate(180deg); }
 }
 
