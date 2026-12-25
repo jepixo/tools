@@ -1,0 +1,60 @@
+{
+  "sidebar": [
+    {
+      "slug": "getting-started"
+    },
+    {
+      "slug": "privacy"
+    },
+    {
+      "label": "Tools",
+      "translations": {
+        "hi": "टूल्स",
+        "mr": "टूल्स",
+        "ta": "கருவிகள்",
+        "de": "Tools",
+        "es": "Herramientas",
+        "ml": "ടൂളുകൾ"
+      },
+      "items": [
+        {
+          "slug": "tools/pdf"
+        },
+        {
+          "slug": "tools/images"
+        },
+        {
+          "slug": "tools/audio"
+        },
+        {
+          "slug": "tools/text"
+        },
+        {
+          "slug": "tools/developer"
+        },
+        {
+          "slug": "tools/calculators"
+        },
+        {
+          "slug": "tools/student"
+        },
+        {
+          "slug": "tools/utilities"
+        },
+        {
+          "slug": "tools/file-conversion"
+        }
+      ]
+    },
+    {
+      "slug": "studios"
+    },
+    {
+      "slug": "contributing"
+    },
+    {
+      "slug": "releases"
+    }
+  ],
+  "excluded": []
+}
