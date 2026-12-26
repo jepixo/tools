@@ -28,8 +28,8 @@ const PIN = ['ax', 'ay', 'bx', 'by', 'cx', 'cy', 'dx', 'dy'];
 /** Lays a file into four corners that move: a source, a corner pin with keyframes, and a merge on top of the clip. */
 function pinned(g: Grade, file: Asset, path: { t: number; p: Pt[] }[]) {
   const { s, clip } = g; if (!clip || path.length < 1) return; const src: ColourNode = { ...newNode(), kind: 'source', asset: file.id, from: [], v: { 's.fit': 2 } }, pin: ColourNode = { ...newNode(), fx: 'pin', from: [src.id], name: 'Tracked' }, over: ColourNode = { ...newNode(), kind: 'merge', how: 'over' };
-  s.onNodes(clip.id, (l) => { const w = firm(l), end = outOf(w); return room(firm([src, pin, ...after(w, end, over).map((n) => (n.id === over.id ? { ...n, from: [n.from![0], pin.id] } : n))])); }, undefined, 'comp');
-  const l = thinned(path.map((x) => ({ t: x.t, v: x.p.flat().map((v) => clamp(v, -4, 5)) })), 0.0006); s.setMany(g.sel, Object.fromEntries(PIN.map((k, j) => [named(pin.id, `f.pin.${k}`), { keys: keysOf(l, j) }]))); s.setColour({ board: 'comp', node: pin.id }); toast('It is in the compositing graph now: a file, a corner pin and a merge', 'ok', 5000);
+  s.onNodes(clip.id, (l) => { const w = firm(l), end = outOf(w); return room(firm([src, pin, ...after(w, end, over).map((n) => (n.id === over.id ? { ...n, from: [n.from![0], pin.id] } : n))])); }, undefined, 'nodes');
+  const l = thinned(path.map((x) => ({ t: x.t, v: x.p.flat().map((v) => clamp(v, -4, 5)) })), 0.0006); s.setMany(g.sel, Object.fromEntries(PIN.map((k, j) => [named(pin.id, `f.pin.${k}`), { keys: keysOf(l, j) }]))); s.setColour({ board: 'nodes', node: pin.id }); toast('It is in the node graph now: a file, a corner pin and a merge', 'ok', 5000);
 }
 /** The corners of the sheet on every picture that was looked at. Where it is behind the camera it stays where it was last. */
 const sheetPath = (f: Found, quad: V3[]) => { const s = f.solved!; let last: Pt[] | undefined; return s.times.flatMap((t, i) => { const p = quad.map((q) => onPicture(s, s.shots[i], q)); if (p.every((q) => q[2] > 0.02)) last = p.map((q): Pt => [q[0], q[1]]); return last ? [{ t, p: last }] : []; }); };

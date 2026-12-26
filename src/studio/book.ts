@@ -3,7 +3,7 @@ import { counted } from '../tools/video/numbers';
 import { dialsIn, labelOf, named, nodeValue, type ColourNode } from '../tools/video/nodes';
 import type { Fn, Fns, Keys } from '../tools/media/keys';
 import { boxOf, mapNodes, walk, type Doc, type Node, type Page } from './model';
-import { show } from './sheet/formula';
+import { highOf, show } from './sheet/formula';
 import { channel, channels, dialNow, moment } from './time';
 
 /** Everything a formula can find in a document: its fields, tables, pages and layers with all of their dials. */
@@ -31,7 +31,7 @@ export function readLayer(d: Doc, p: Page, n: Node, id: string, t: number, tag =
 }
 /** Only what says how long a page is, and what it is called. */
 const pageProps: Prop[] = [{ id: 'number', name: 'Number' }, { id: 'w', name: 'Width' }, { id: 'h', name: 'Height' }, { id: 'len', name: 'Length in seconds' }];
-export const tablesIn = (d: Doc, here?: string) => (name: string): Sheet | undefined => { const k = name.toLowerCase(); let hit: Sheet | undefined; for (const p of d.pages) walk(p.nodes, (n) => { if (n.type === 'table' && n.name.toLowerCase() === k && (!hit || (p.id === here && hit.where !== here))) hit = { cells: n.cells, where: p.id }; }); if (!hit) { const p = d.pages.find((q) => q.name.toLowerCase() === k), t = p?.nodes.find((n) => n.type === 'table'); if (t?.type === 'table') hit = { cells: t.cells, where: p!.id }; } return hit; };
+export const tablesIn = (d: Doc, here?: string) => (name: string): Sheet | undefined => { const k = name.toLowerCase(); const own = d.pages.find((p) => p.id === here)?.board, near = (p?: Page) => (!p ? -1 : p.id === here ? 2 : p.board === own ? 1 : 0); let hit: Sheet | undefined, best = -1; for (const p of d.pages) walk(p.nodes, (n) => { if (n.type === 'table' && n.name.toLowerCase() === k && near(p) > best) { best = near(p); hit = { cells: n.cells, where: p.id, endless: n.sheet }; highOf.set(n.cells, n.rows); } }); if (!hit) { const l = d.pages.filter((q) => q.name.toLowerCase() === k), p = l.find((q) => q.board === own) ?? l[0], t = p?.nodes.find((n) => n.type === 'table'); if (t?.type === 'table') { hit = { cells: t.cells, where: p!.id, endless: t.sheet }; highOf.set(t.cells, t.rows); } } return hit; };
 /** The layers of a document, its pages last. `of` turns the time of the file into its own. */
 export function thingsOf(d: Doc, of: () => number, tag = ''): Thing[] {
   const l: Thing[] = [], groups: Thing[] = [];

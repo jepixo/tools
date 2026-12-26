@@ -86,11 +86,14 @@ export const playOf = (a: Act): Play => ({ id: a.id, long: a.long, by: a.by, gap
 export const actedAt = (n: Node, now: number, from: number | null, to: number | null): Acting | null => { const s = n.show; if (!s) return null; const li = s.in?.long || 0.001, lo = s.out?.long || 0.001, a = from === null ? (s.in ? 0 : 1) : max(0, min(1, (now - from) / li)), b = to === null ? 1 : 1 - max(0, min(1, (now - to) / lo)); return a < 1 || b < 1 || s.loop ? { in: a, out: b, at: now - (from ?? 0), show: s } : null; };
 
 /* ---------- when ---------- */
-export interface Acting { in: number; out: number; at: number; show: Show }
+export interface Acting { in: number; out: number; at: number; show: Show; /** Where the paragraphs of a text move one after another: what each of them is doing. */ parts?: (par: number) => { in: number; out: number; at: number } }
+const free = new WeakMap<Show, { s: Show | null }>();
+/** The movements that follow the timeline. Those that something sets off wait until the pages are shown. */
+const untied = (s: Show): Show | null => { let v = free.get(s); if (!v) { const o = Object.fromEntries(Object.entries(s).filter(([, p]) => p && !p.on)) as Show; free.set(s, (v = { s: Object.keys(o).length ? o : null })); } return v.s; };
 /** What a layer is doing right now, or nothing while it rests. */
 export function acting(n: Node, t = moment.live, len = moment.len): Acting | null {
   if (moment.cues) return moment.cues(n);
-  const s = n.show; if (!s || !len) return null; const from = n.span?.[0] ?? 0, to = min(n.span?.[1] ?? len, len), li = s.in?.long ?? 0, lo = s.out?.long ?? 0, k = li + lo > to - from ? (to - from) / (li + lo) : 1;
+  const s = n.show && untied(n.show); if (!s || !len) return null; const from = n.span?.[0] ?? 0, to = min(n.span?.[1] ?? len, len), li = s.in?.long ?? 0, lo = s.out?.long ?? 0, k = li + lo > to - from ? (to - from) / (li + lo) : 1;
   const a = li ? (t - from) / (li * k) : 1, b = lo ? (to - t) / (lo * k) : 1; return a < 1 || b < 1 || s.loop ? { in: max(0, min(1, a)), out: max(0, min(1, b)), at: t - from, show: s } : null;
 }
 const chance = (i: number, k: number) => { let h = Math.imul(i * 374761393 + k * 668265263 + 1274126177, 1103515245); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -110,15 +113,17 @@ const cutOf = (w: Acting): Play['by'] => ([w.in < 1 && w.show.in, w.out < 1 && w
 
 /* ---------- pieces ---------- */
 type Bit = Words;
-interface Piece { text: string; /** Its cell in the layer's box. */ x: number; y: number; w: number; h: number; base: number; s?: Bit['s'] }
+interface Piece { text: string; /** Its cell in the layer's box. */ x: number; y: number; w: number; h: number; base: number; s?: Bit['s']; par?: number }
 let cutter: Intl.Segmenter | undefined; const letters = (t: string) => (typeof Intl !== 'undefined' && 'Segmenter' in Intl ? [...(cutter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' })).segment(t)].map((x) => x.segment) : [...t]);
 /** Scripts whose letters join up, or run the other way, are not taken apart. */
 const JOINED = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
 const measure = newCanvas(1, 1).getContext('2d')!;
 function piecesOf(n: Node & { type: 'text' }, e: Way, by: Play['by']): Piece[] {
   const { lines, y } = e.words!.lines(), out: Piece[] = [], lh = n.size * n.line; let styled = false; e.words!.write(measure, ''); const wid = (t: string) => measure.measureText(t).width;
-  for (const l of lines) for (const r of (l.words ?? [{ text: l.text, x: l.x }]) as Bit[]) { if (r.s || styled) { e.words!.write(measure, '', r.s); styled = !!r.s; } const base = y + l.y - (r.s?.up ?? 0), size = r.s?.size ?? n.size, how = JOINED.test(r.text) ? 'line' : by, bits = how === 'letter' ? letters(r.text) : how === 'word' ? r.text.split(/(?<=\s)(?=\S)/) : [r.text]; let done = ''; for (const b of bits) { const x = r.x + wid(done); done += b; const t = b.trimEnd(); if (t) out.push({ text: t, x, w: max(1, wid(t)), y: base - size * 0.95, h: max((lh * size) / n.size, size * 1.25), base, s: r.s }); } } return out;
+  for (const l of lines) for (const r of (l.words ?? [{ text: l.text, x: l.x }]) as Bit[]) { if (r.s || styled) { e.words!.write(measure, '', r.s); styled = !!r.s; } const base = y + l.y - (r.s?.up ?? 0), size = r.s?.size ?? n.size, how = JOINED.test(r.text) ? 'line' : by, bits = how === 'letter' ? letters(r.text) : how === 'word' ? r.text.split(/(?<=\s)(?=\S)/) : [r.text]; let done = ''; for (const b of bits) { const x = r.x + wid(done); done += b; const t = b.trimEnd(); if (t) out.push({ text: t, x, w: max(1, wid(t)), y: base - size * 0.95, h: max((lh * size) / n.size, size * 1.25), base, s: r.s, par: l.par }); } } return out;
 }
+/** The pieces of each paragraph and the room they take. */
+function groups(l: Piece[]) { const o = new Map<number, { at: number; n: number; box: { x: number; y: number; w: number; h: number } }>(); l.forEach((p, i) => { const g = o.get(p.par ?? 0), b = g?.box; if (!g || !b) return void o.set(p.par ?? 0, { at: i, n: 1, box: { x: p.x, y: p.y, w: p.w, h: p.h } }); g.n++; const x = min(b.x, p.x), y = min(b.y, p.y); g.box = { x, y, w: max(b.x + b.w, p.x + p.w) - x, h: max(b.y + b.h, p.y + p.h) - y }; }); return o; }
 const kinds = { back: 'b', front: 'f' } as const;
 /** One piece of a text with all its looks. What lies behind the letters comes on its own, so that no letter covers its neighbour. */
 function written(n: Node & { type: 'text' }, e: Way, k: number, p: Piece, text: string, part: 'back' | 'front'): Sprite {
@@ -133,8 +138,8 @@ function written(n: Node & { type: 'text' }, e: Way, k: number, p: Piece, text: 
 }
 /** Draws a layer while it moves. The canvas already stands in the layer's box, with its strength and shadow set. */
 export function drawShow(c: CanvasRenderingContext2D, n: Node, e: Way, w: Acting, filter: string) {
-  const by = n.styles?.hollow && n.styles.plate ? 'whole' : cutOf(w), alpha = c.globalAlpha, base = filter && filter !== 'none' ? `${filter} ` : '', shade = c.shadowColor, k = grain(n, e.scale, e.edit); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-  const worded = n.type === 'text' && !!e.words && !n.nodes && !n.comp && !n.mask && !n.cut && by !== 'whole', em = n.type === 'text' ? n.size : max(8, min(n.w, n.h) * 0.4);
+  const apart = !!w.parts && n.type === 'text', by = n.styles?.hollow && n.styles.plate ? 'whole' : cutOf(w), alpha = c.globalAlpha, base = filter && filter !== 'none' ? `${filter} ` : '', shade = c.shadowColor, k = grain(n, e.scale, e.edit); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  const worded = n.type === 'text' && !!e.words && !n.nodes && !n.comp && !n.mask && !n.cut && (by !== 'whole' || apart), em = n.type === 'text' ? n.size : max(8, min(n.w, n.h) * 0.4);
   /** One picture, moved. */
   const put = (s: Sprite, l: Look, cell: { x: number; y: number; w: number; h: number }, from?: { x: number; y: number; w: number; h: number }) => {
     const a = max(0, min(1, l.a ?? 1)); if (a <= 0.002 || !(l.s ?? 1)) return; const sc = l.s ?? 1, cx = cell.x + cell.w * (l.px ?? 0.5), cy = cell.y + cell.h * (l.py ?? 0.5), q = from ?? { x: s.x, y: s.y, w: s.w, h: s.h }, ux = s.canvas.width / s.w, uy = s.canvas.height / s.h;
@@ -149,9 +154,9 @@ export function drawShow(c: CanvasRenderingContext2D, n: Node, e: Way, w: Acting
     if (l.split && l.split > 0.005) { const deep = 'grayscale(1) brightness(0.55) sepia(1) saturate(9) '; paint(-l.split, 0, a * 0.7, `${deep}hue-rotate(-50deg) `); paint(l.split, 0, a * 0.7, `${deep}hue-rotate(140deg) `); } paint(0, 0, a);
   };
   if (worded) {
-    const t = n as Node & { type: 'text' }, l = piecesOf(t, e, by), rich = hasStyles(n.styles && { ...n.styles, plate: undefined }), now = l.map((p, i) => lookNow(w, i, l.length, p.text, (p.x + p.w / 2) / max(1, n.w), (p.y + p.h / 2) / max(1, n.h)));
+    const t = n as Node & { type: 'text' }, l = piecesOf(t, e, by === 'whole' ? 'line' : by), rich = hasStyles(n.styles && { ...n.styles, plate: undefined }), of = apart ? groups(l) : null, now = l.map((p, i) => { const g = of?.get(p.par ?? 0), x = g ? { ...w, ...w.parts!(p.par ?? 0) } : w; return lookNow(x, by === 'whole' ? 0 : g ? i - g.at : i, by === 'whole' ? 1 : g ? g.n : l.length, p.text, (p.x + p.w / 2) / max(1, n.w), (p.y + p.h / 2) / max(1, n.h)); });
     if (n.styles?.plate) { c.save(); const q = min(w.show.in ? w.in : 1, w.show.out ? w.out : 1), r = out(min(1, q * 2)); c.globalAlpha = alpha * min(1, q * 4); drawPlate(c, n.styles.plate, { x: 0, y: 0, w: n.w, h: n.h }, r); c.restore(); }
-    for (const part of rich ? (['back', 'front'] as const) : (['front'] as const)) { l.forEach((p, i) => { const q = now[i], as = q.as && q.as !== p.text ? q.as : undefined; const s = written(t, e, k, p, as ?? p.text, part); put(as ? { ...s, x: s.x + (p.w - (s.w - (p.x - s.x) * 2)) / 2 } : s, q, p); }); if (part === 'back') c.shadowColor = 'transparent'; } c.shadowColor = shade; return;
+    for (const part of rich ? (['back', 'front'] as const) : (['front'] as const)) { l.forEach((p, i) => { const q = now[i], as = q.as && q.as !== p.text ? q.as : undefined; const s = written(t, e, k, p, as ?? p.text, part); put(as ? { ...s, x: s.x + (p.w - (s.w - (p.x - s.x) * 2)) / 2 } : s, q, by === 'whole' && of ? of.get(p.par ?? 0)!.box : p, p); }); if (part === 'back') c.shadowColor = 'transparent'; } c.shadowColor = shade; return;
   }
   const s = finish(n, e); if (by === 'whole') { put(s, lookNow(w, 0, 1, '', 0.5, 0.5), { x: 0, y: 0, w: n.w, h: n.h }); return; }
   const cols = by === 'line' ? 1 : by === 'word' ? 9 : max(2, min(14, Math.round(Math.sqrt((36 * n.w) / n.h)))), rows = by === 'word' ? 1 : by === 'line' ? 9 : max(2, min(14, Math.round(36 / cols))), all = cols * rows, W = s.w / cols, H = s.h / rows;

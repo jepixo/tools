@@ -12,7 +12,11 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 | `hours` | Films of 5 and 8 hours with films, texts, keyframes, keying and graphs on top |
 | `exports` | Finished films, sound files and GIFs, measured after they are made |
 | `projects` | Saving by itself, project files, moving between the studios |
-| `nodes` | Both node graphs: wiring, undo, effects, keyframes |
+| `nodes` | The node graph of a layer: wiring, undo, effects, keyframes |
+| `graph` | The rules of a graph without the page, with hundreds of made-up graphs |
+| `graph-ui` | The graph editor: buttons, menus, wires, keys, fingers |
+| `pictures` | The picture every effect, slider and merge makes, in the player and in the export |
+| `heavy` | Slow ones: 128 nodes, 300 clips with a graph each, graphs by chance |
 | `texts` | Texts: looks, movement, effects |
 | `drawings` | Design files, pictures and effects inside a drawing |
 | `solver` | 3D tracking, on a made-up camera path with a known answer |

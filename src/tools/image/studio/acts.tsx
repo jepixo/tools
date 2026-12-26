@@ -11,6 +11,7 @@ import { boardOf, moveLayers, pagesOf } from '../../../studio/boards';
 import { areaToMask, clearArea, cropToArea, cutWith, fillArea, maskFrom, mendArea, uncut, cutOut, flip, intoFrame, liftArea, merge, mergeDown } from '../../../studio/ops';
 import { exportDoc, type Format } from '../../../studio/io/files';
 import { curPage, get, patch, patchDeep, remove, selected, set } from '../../../studio/store';
+import { blockActs } from './writing';
 import { BLEND_SETS, blendName, type Node, type PathNode, type TableNode } from '../../../studio/model';
 import { toast } from '../../../ui';
 import type { Acts } from '../../media/Ctx';
@@ -59,7 +60,7 @@ function ownActs(n: Node): Acts {
 export function layerActs(at?: { x: number; y: number }): Acts {
   const s = selected(), n = s[0], pasteIt = { name: 'Paste', keys: 'Ctrl V', off: !hasClip(), run: () => paste(undefined, at) }; if (!n) return [];
   if (at && s.length === 1 && n.type === 'table') { const c = cellAt(n, at); if (c) set({ cell: c }); }
-  const like = curPage().nodes.filter((x) => x.type === n.type && !x.locked && !x.hidden), own = s.length === 1 ? ownActs(n) : [];
+  const like = curPage().nodes.filter((x) => x.type === n.type && !x.locked && !x.hidden), own = [...(s.length === 1 ? ownActs(n) : []), ...blockActs(n)];
   return [
     ...own, own.length > 0 && null, !!areaOf() && { name: 'Selected area', more: areaActs },
     { name: 'Cut', keys: 'Ctrl X', run: () => { copy(); remove(); } }, { name: 'Copy', keys: 'Ctrl C', run: () => { copy(); } }, pasteIt, { name: 'Duplicate', keys: 'Ctrl D', run: duplicate }, like.length > 1 && { name: 'Select all of this kind', run: () => set({ sel: like.map((x) => x.id) }) }, { name: 'Move to', more: () => places(false) }, { name: 'Copy to', more: () => places(true) }, null,

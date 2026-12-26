@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Clock } from '../../media/kit';
 import type { Engine } from '../../video/engine';
 import { Grader, active } from '../../video/grader';
-import { PLAIN, listOf, newClip, valueOf, withNode, type Asset, type Clip, type Item, type Layer, type Project, type Selection } from '../../video/model';
+import { PLAIN, listOf, merged, newClip, valueOf, withNode, type Asset, type Clip, type Item, type Layer, type Project, type Selection } from '../../video/model';
 import { isNamed, partsOf, type ColourNode } from '../../video/nodes';
 import type { ColourView, Still, Studio } from '../../video/studio';
 import { flat } from '../../../studio/area';
@@ -21,7 +21,7 @@ import type { Key } from '../../media/keys';
 /** The panels of the video studio work on clips. Here every layer looks like one, standing still at its first moment. */
 const clips = new WeakMap<Node, Clip>(); const NOTHING = { kind: 'image', url: '', duration: 5, w: 1, h: 1 } as const;
 export function clipOf(n: Node): Clip {
-  let c = clips.get(n); if (!c) { c = { ...newClip({ ...NOTHING, id: `layer:${n.id}`, name: n.name }), to: 3600, id: n.id, over: 0, keys: named(n.keys), fns: named(n.fns), nodes: n.nodes, comp: n.comp, nums: n.nums, drives: n.drives } as Clip; clips.set(n, c); } return c;
+  let c = clips.get(n); if (!c) { c = merged({ ...newClip({ ...NOTHING, id: `layer:${n.id}`, name: n.name }), to: 3600, id: n.id, over: 0, keys: named(n.keys), fns: named(n.fns), nodes: n.nodes, comp: n.comp, nums: n.nums, drives: n.drives } as Clip); clips.set(n, c); } return c;
 }
 const some = <T,>(o: Record<string, T> | undefined, ok: (k: string) => boolean) => { const l = Object.entries(o ?? {}).filter(([k]) => ok(k)); return l.length ? Object.fromEntries(l) : undefined; };
 const named = <T,>(o: Record<string, T> | undefined) => some(o, isNamed), others = <T,>(o: Record<string, T> | undefined) => some(o, (k) => !isNamed(k));
@@ -61,7 +61,7 @@ const fileOf = (id: string): Asset | undefined => { let f = files.get(id); if (!
 export const shelf: { ids: string[] } = { ids: [] };
 
 const lay = (id: string, fn: (n: Node) => Node, tag?: string) => edit((d) => setNodes(d, get().page, (l) => mapNodes(l, (n) => (n.id === id ? fn(n) : n))), tag ? `${id}${tag}` : '');
-const back = (n: Node, c: Item): Node => { const x = c as Clip; return { ...n, nodes: x.nodes, comp: x.comp, nums: x.nums, drives: x.drives }; };
+const back = (n: Node, c: Item): Node => { const x = c as Clip; return { ...n, nodes: x.nodes, comp: undefined, nums: x.nums, drives: x.drives }; };
 /** Points set in one of the shared panels. The page starts to have a time with the first one. */
 const keep = (id: string, all: Record<string, { keys?: Key[]; last?: number }>, tag?: string) => { const any = Object.values(all).some((w) => w.keys?.length); if (any && !begin()) { toast('Things can only move on a page. Move the layer onto one.'); return; }
   rekey([id], (n) => { const c = clipOf(n), o = back(n, Object.entries(all).reduce<Item>((x, [k, w]) => base(x, k, w.last ?? valueOf(c, k)), c)), keys = { ...n.keys }; for (const [k, w] of Object.entries(all)) if (isNamed(k)) { if (w.keys?.length) keys[k] = w.keys; else delete keys[k]; } return { ...o, keys: Object.keys(keys).length ? keys : undefined }; }, tag ? `${id}${tag}` : ''); };
@@ -76,7 +76,7 @@ export function useBridge(o: { theme: string; compact: boolean; show: Studio['sh
   useEffect(() => { try { localStorage.setItem(STILLS, JSON.stringify(stills)); } catch { /* full or shut off */ } }, [stills]);
   useEffect(() => () => { preview.before = false; preview.view = preview.peek = undefined; }, []);
   const onNodes: Studio['onNodes'] = (at, fn, tag, board = 'nodes') => lay(at, (n) => {
-    const c = clipOf(n), nodes = fn(listOf(c, board)), all = (['nodes', 'comp', 'nums'] as const).flatMap((b) => (b === board ? nodes : listOf(c, b))), live = Object.entries(c.drives ?? {}).filter(([k, from]) => (!isNamed(k) || all.some((x) => x.id === partsOf(k)[0])) && all.some((x) => x.id === from)); return { ...n, [board]: nodes, drives: live.length ? Object.fromEntries(live) : undefined };
+    const c = clipOf(n), at = board === 'nums' ? 'nums' : 'nodes', nodes = fn(listOf(c, at)), all = (['nodes', 'nums'] as const).flatMap((b) => (b === at ? nodes : listOf(c, b))), live = Object.entries(c.drives ?? {}).filter(([k, from]) => (!isNamed(k) || all.some((x) => x.id === partsOf(k)[0])) && all.some((x) => x.id === from)); return { ...back(n, c), [at]: nodes, drives: live.length ? Object.fromEntries(live) : undefined };
   }, tag);
   // The same function every time: panels tidy up after themselves when it changes.
   const setColour = useCallback((p: Partial<ColourView>) => setView((v) => (Object.entries(p).every(([k, x]) => v[k as keyof ColourView] === x) ? v : { ...v, ...p })), []);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconMathFunction, IconBook2, IconForms, IconSignature, IconAdjustments, IconPlayerPlay, IconTypography, IconAdjustmentsHorizontal, IconScribble, IconBrush, IconChartHistogram, IconDownload, IconFiles, IconFrame, IconHistory, IconKeyframes, IconLibraryPhoto, IconListTree, IconSitemap, IconPalette, IconRuler2, IconShadow } from '@tabler/icons-react';
+import { IconListDetails, IconMathFunction, IconBook2, IconForms, IconSignature, IconAdjustments, IconPlayerPlay, IconTypography, IconAdjustmentsHorizontal, IconScribble, IconBrush, IconChartHistogram, IconDownload, IconFiles, IconFrame, IconHistory, IconKeyframes, IconLibraryPhoto, IconListTree, IconSitemap, IconPalette, IconRuler2, IconShadow } from '@tabler/icons-react';
 import { CATEGORY_HUE, HUE } from '../../../app/ToolIcon';
 import { COLOUR_EDITORS } from '../../video/colour';
 import { ScopesBody, ScopesHead } from '../../video/Scopes';
@@ -14,6 +14,7 @@ import { StrokePane } from './inkpane';
 import { Timeline } from './timeline';
 import { GuidePane } from './drawing';
 import { FieldsPane, ReadPane, SignPane } from './papers';
+import { ContentsPane } from './writing';
 import { Colour, ExportPane, Light, Properties, StylesPane } from './settings';
 import { FormulasBody } from '../../media/formulas';
 
@@ -25,7 +26,7 @@ export const EDITORS: Record<string, Editor> = {
   outliner: { name: 'Layers', group: 'File', icon: IconListTree, hue: yellow, Body: Outliner }, pages: { name: 'Pages', group: 'File', icon: IconFiles, hue: yellow, Body: Pages },
   library: { name: 'Library', group: 'File', icon: IconLibraryPhoto, hue: yellow, Body: Library }, history: { name: 'History', group: 'File', icon: IconHistory, hue: yellow, Body: History }, export: { name: 'Export', group: 'File', icon: IconDownload, hue: yellow, Body: ExportPane },
   formulas: { name: 'Formulas', group: 'Settings', icon: IconMathFunction, hue: red, Body: FormulasBody },
-  fields: { name: 'Form and labels', group: 'Documents', icon: IconForms, hue: green, Body: FieldsPane }, read: { name: 'Read and find', group: 'Documents', icon: IconBook2, hue: green, Body: ReadPane }, sign: { name: 'Sign', group: 'Documents', icon: IconSignature, hue: green, Body: SignPane },
+  contents: { name: 'Contents', group: 'Documents', icon: IconListDetails, hue: green, Body: ContentsPane }, fields: { name: 'Form and labels', group: 'Documents', icon: IconForms, hue: green, Body: FieldsPane }, read: { name: 'Read and find', group: 'Documents', icon: IconBook2, hue: green, Body: ReadPane }, sign: { name: 'Sign', group: 'Documents', icon: IconSignature, hue: green, Body: SignPane },
   props: { name: 'Properties', group: 'Settings', icon: IconAdjustments, hue: red, Body: Properties }, light: { name: 'Light and colour', group: 'Settings', icon: IconAdjustmentsHorizontal, hue: red, Body: Light }, styles: { name: 'Styles', group: 'Settings', icon: IconShadow, hue: red, Body: StylesPane }, words: { name: 'Text styles', group: 'Settings', icon: IconTypography, hue: red, Body: WordsPane }, moves: { name: 'Animate', group: 'Settings', icon: IconPlayerPlay, hue: red, Body: MovesPane }, colour: { name: 'Colours', group: 'Settings', icon: IconPalette, hue: red, Body: Colour }, brush: { name: 'Brush', group: 'Settings', icon: IconBrush, hue: red, Body: BrushPane }, stroke: { name: 'Brush and steps', group: 'Settings', icon: IconScribble, hue: red, Body: StrokePane }, time: { name: 'Timeline', group: 'File', icon: IconKeyframes, hue: red, Body: Timeline }, guides: { name: 'Drawing guides', group: 'Settings', icon: IconRuler2, hue: red, Body: GuidePane },
   ...Object.fromEntries(Object.entries(COLOUR_EDITORS).map(([k, e]) => [k, onLayer(e)])),
   ...(COLOUR_EDITORS.track && { track: { ...COLOUR_EDITORS.track, Head: undefined, group: 'Colour and effects', Body: () => <p className="ms-note im-none">Tracking follows something through filmed footage, and a layer here is a single picture, so there is nothing to follow. To make a layer move, open the Timeline.</p> } }),
@@ -53,6 +54,8 @@ export const ship = (): Space[] => [
 /** The same for documents. */
 export const shipPdf = (): Space[] => [
   { id: 'edit', name: 'Edit', root: split('x', 0.13, leaf('pages'), split('x', 0.75, leaf('canvas', { tools: 'pdf' }), col([0.62, leaf('props')], [1, leaf('outliner', { small: true, scope: 'page' })]))) },
+  { id: 'write', name: 'Write', root: split('x', 0.17, col([0.5, leaf('contents')], [1, leaf('pages')]), split('x', 0.76, leaf('canvas', { tools: 'write' }), leaf('props'))) },
+  { id: 'sheets', name: 'Sheets', root: split('x', 0.82, leaf('canvas', { tools: 'sheet' }), col([0.62, leaf('props')], [1, leaf('outliner', { small: true })])) },
   { id: 'read', name: 'Read', root: split('x', 0.13, leaf('pages'), split('x', 0.75, leaf('canvas', { tools: 'reading', clean: true }), leaf('read'))) },
   { id: 'mark', name: 'Mark up', root: split('x', 0.13, leaf('pages'), split('x', 0.77, leaf('canvas', { tools: 'mark', clean: true }), col([0.55, leaf('props')], [1, leaf('colour')]))) },
   { id: 'sign', name: 'Sign', root: split('x', 0.13, leaf('pages'), split('x', 0.77, leaf('canvas', { tools: 'signing', clean: true }), col([0.42, leaf('sign')], [1, leaf('props')]))) },

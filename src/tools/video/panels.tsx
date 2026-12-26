@@ -143,10 +143,10 @@ export const EDITORS: Record<string, Editor> = {
 };
 /** Its panels in the order a phone lists them. */
 export const AUDIO = ['tracks', ...SHELF].map((id) => `au.${id}`);
-/** Compositing and colour share one panel. Finds the one that shows what is asked for, or says what to set. */
-export const asNodes = (kind: string, opt: Record<string, unknown> | undefined, all: Leaf[]): [string, Record<string, unknown> | undefined] => { if (kind !== 'comp' && kind !== 'nodes') return [kind, opt]; const mode = opt?.mode ?? (kind === 'comp' ? 'comp' : 'nodes'); return ['nodes', all.some((l) => l.kind === 'nodes' && (l.opt.mode ?? 'nodes') === mode) ? undefined : { ...opt, mode }]; };
+/** Every layer has one graph. Finds the one that shows what is asked for, or says what to set. */
+export const asNodes = (kind: string, opt: Record<string, unknown> | undefined, all: Leaf[]): [string, Record<string, unknown> | undefined] => { if (kind !== 'comp' && kind !== 'nodes') return [kind, opt]; const mode = opt?.mode === 'whole' ? 'whole' : 'nodes', shows = (l: Leaf) => (l.opt.mode === 'whole' ? 'whole' : 'nodes'); return ['nodes', all.some((l) => l.kind === 'nodes' && shows(l) === mode) ? undefined : { ...opt, mode }]; };
 /** Layouts from before had a panel for each. The settings of a node are on the node now. */
-export const mended = (l: Leaf): Leaf => (l.kind === 'comp' || l.kind === 'node' ? { ...l, kind: 'nodes', opt: { ...l.opt, mode: 'comp' } } : l.kind === 'sound' ? { ...l, kind: 'au.mixer', opt: {} } : l);
+export const mended = (l: Leaf): Leaf => (l.kind === 'comp' || l.kind === 'node' || (l.kind === 'nodes' && l.opt.mode === 'comp') ? { ...l, kind: 'nodes', opt: { tools: true, ...l.opt, mode: 'nodes' } } : l.kind === 'sound' ? { ...l, kind: 'au.mixer', opt: {} } : l);
 /** The simple sound workspace from before is the audio studio now. */
 export const renewed = (s: Space): Space => (s.id === 'sound' && leavesOf(s.root).some((l) => l.kind === 'sound') ? ship().find((x) => x.id === 'sound')! : s);
 /** The colour panels, in the order a phone lists them. */
@@ -154,7 +154,7 @@ export const COLOUR = ['colour', 'looks', 'wheels', 'hdr', 'huecurves', 'warper'
 export const ship = (): Space[] => [
   { id: 'wide', name: 'Landscape', root: split('y', 0.58, split('x', 0.27, leaf('library'), split('x', 0.7, leaf('player'), leaf('props'))), leaf('timeline')) },
   { id: 'tall', name: 'Portrait', root: split('x', 0.67, split('y', 0.56, split('x', 0.52, leaf('library'), leaf('props')), leaf('timeline')), leaf('player')) },
-  { id: 'move', name: 'Animate', root: split('y', 0.7, split('x', 0.42, leaf('player'), leaf('nodes', { mode: 'comp' })), split('x', 0.55, leaf('timeline', { folds: { main: true } }), leaf('curves'))) },
+  { id: 'move', name: 'Animate', root: split('y', 0.7, split('x', 0.42, leaf('player'), leaf('nodes', { tools: true })), split('x', 0.55, leaf('timeline', { folds: { main: true } }), leaf('curves'))) },
   { id: 'colour', name: 'Colour', root: split('y', 0.82, split('y', 0.5, split('x', 0.17, leaf('looks'), split('x', 0.5, leaf('player'), leaf('nodes'))), split('x', 0.4, leaf('wheels'), split('x', 0.38, leaf('huecurves'), split('x', 0.52, leaf('mask'), leaf('scopes'))))), leaf('timeline')) },
   { id: 'draw', name: 'Draw', root: split('y', 0.7, split('x', 0.2, split('y', 0.6, leaf('d.brush'), leaf('d.colour')), split('x', 0.72, leaf('d.canvas'), split('y', 0.55, leaf('d.props'), leaf('d.outliner')))), leaf('timeline')) },
   { id: 'sound', name: 'Audio', root: split('x', 0.6, split('y', 0.58, leaf('au.tracks'), split('x', 0.58, leaf('au.wave'), leaf('au.rack', { aim: 'track' }))), split('y', 0.42, leaf('player'), leaf('au.mixer'))) },

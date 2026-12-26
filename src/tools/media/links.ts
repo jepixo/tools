@@ -7,7 +7,7 @@ export interface Thing {
   id: string; name: string; kind: string; /** The page, track or part of the file it is in. */ where?: { id: string; name: string };
   props: () => Prop[]; /** What it holds at the moment of the book, in the units that are shown. Nothing if there is no such property. */ read: (id: string) => V | undefined; /** The property its name alone stands for. */ main?: string; /** What its dials do by themselves. */ fns?: () => Fns | undefined;
 }
-export interface Sheet { cells: { t: string }[][]; where?: string }
+export interface Sheet { cells: { t: string }[][]; where?: string; /** A spreadsheet, which reckons as Excel does. */ endless?: boolean }
 export interface Book { /** The project it was made from, and the studio that made it. */ of: object; by: 'doc' | 'video' | 'audio'; /** Seconds into the file. */ time: number; fields: { name: string; type: string; value: string }[]; sheet: (name: string, here?: string) => Sheet | undefined; things: () => Thing[]; /** Which page of how many this is. */ leaf?: (id?: string) => { no: number; of: number }; /** The same file at another moment. */ at: (t: number) => Book }
 /** What stops a formula. The message is shown in place of the result. */
 export class FormulaError extends Error {}

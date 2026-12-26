@@ -7,9 +7,10 @@ import type { Theme } from '../../app/theme';
 import { LanguageSwitcher, useI18n } from '../../i18n';
 import { cx } from '../../ui';
 import './mediaStudio.css';
+import { clamp, uid } from './small';
 
-export const uid = () => Math.random().toString(36).slice(2, 10);
-export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+export { clamp, uid };
+
 
 /** The playhead. It moves on every frame, so only what shows it listens to it and the rest of the studio stays still. */
 export class Clock {

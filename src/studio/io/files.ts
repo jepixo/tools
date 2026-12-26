@@ -15,17 +15,25 @@ import { toast } from '../../ui/overlays';
 import { notes, told } from './kit';
 import { bake, needsBake } from './bake';
 import { pageSvg, readSvg } from './svg';
+import { isGridded, isWordy, type Gridded, type Wordy } from './wordy';
 
 /** Every kind of file that opens, for the file picker. */
-export const OPENS = '.pdf,.ai,.ait,.eps,.psd,.psb,.idml,.indd,.svg,.fig,.pen,.sketch,.xd,.ora,.kra,.xcf,.afdesign,.afphoto,.afpub,.af,.cdr,.bbc,.jpxo,.docx,.docm,.dotx,.rtf,.md,.markdown,.txt,.html,.htm,image/*,.tif,.tiff,.heic,.heif,.tga,.qoi,.avif';
+export const OPENS = '.pdf,.ai,.ait,.eps,.psd,.psb,.idml,.indd,.svg,.fig,.pen,.sketch,.xd,.ora,.kra,.xcf,.afdesign,.afphoto,.afpub,.af,.cdr,.bbc,.jpxo,.docx,.docm,.dotx,.rtf,.md,.markdown,.txt,.html,.htm,.xlsx,.xlsm,.xltx,.xltm,.xls,.xlsb,.ods,.csv,.tsv,.pptx,.pptm,.ppsx,.ppsm,.potx,.potm,.ppt,image/*,.tif,.tiff,.heic,.heif,.tga,.qoi,.avif';
 /** Design files that other apps make. */
 export const DESIGNS = /\.(fig|pen|sketch|xd|ait?|eps|idml|ind[dt]|psb|ora|kra|xcf|afdesign|afphoto|afpub|af|cdr|bbc)$/i;
 /** Written documents. Each becomes a canvas of its own. */
-export const WRITTEN = /\.(do[ct][xm]?|rtf|md|markdown|mdown|txt|text|html?|odt)$/i;
+export const WRITTEN = /\.(do[ct][xm]?|rtf|md|markdown|mdown|txt|text|html?|odt|xl[st][xm]?|xlsb|ods|csv|tsv|tab|p(pt|ps|ot)[xm]?)$/i;
+const DECKS = /^p(pt|ps|ot)[xm]?$/;
+const BOOKS = /^(xl[st][xm]?|xlsb|ods)$/;
+async function ofBook(name: string, f: File): Promise<Doc> {
+  const x = await import('./xlsx'), locked = (e: unknown) => /password|encrypt/i.test(String((e as Error)?.message));
+  try { if (await zipped(f) && !/\.(ods|xlsb)$/i.test(f.name)) return await x.readXlsx(name, f); } catch (e) { if ((e as Error).message !== 'binary') throw e; }
+  try { return await x.readBook(name, f); } catch (e) { throw locked(e) ? new Error('This workbook is locked with a password. Take the password off in the app it was made in and open it again.') : e; }
+}
 const ofWritten = async (f: File, ext: string): Promise<Doc> => {
-  const name = baseName(f.name); if (/^do[ct][xm]?$/.test(ext) && (await zipped(f))) return (await import('./docx')).readDocx(name, f); const head = new Uint8Array(await f.slice(0, 8).arrayBuffer()); if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('This is a file of the old Word, from before 2007. Save it as .docx there or in another writing app and open that.'); if (ext === 'odt') throw new Error('OpenDocument text cannot be read yet. Save it as .docx and open that.');
+  const name = baseName(f.name); if (BOOKS.test(ext)) return ofBook(name, f); if (DECKS.test(ext)) { if (await zipped(f)) return (await import('./pptx')).readPptx(name, f); throw new Error('This is a presentation of the old PowerPoint, from before 2007, or it is locked with a password. Save it as .pptx without a password and open that.'); } if (/^do[ct][xm]?$/.test(ext) && (await zipped(f))) return (await import('./docx')).readDocx(name, f); const head = new Uint8Array(await f.slice(0, 8).arrayBuffer()); if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('This is a file of the old Word, from before 2007. Save it as .docx there or in another writing app and open that.'); if (ext === 'odt') throw new Error('OpenDocument text cannot be read yet. Save it as .docx and open that.');
   const b = new Uint8Array(await f.arrayBuffer()), t = b[0] === 0xff && b[1] === 0xfe ? new TextDecoder('utf-16le').decode(b) : b[0] === 0xfe && b[1] === 0xff ? new TextDecoder('utf-16be').decode(b) : (() => { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); } })();
-  if (ext === 'rtf' || t.startsWith('{\\rtf')) return (await import('./rtf')).readRtf(name, t.startsWith('{\\rtf') ? new TextDecoder('windows-1252').decode(b) : t); if (/^(md|markdown|mdown)$/.test(ext)) return (await import('./md')).readMd(name, t); const h = await import('./html'); return /^html?$/.test(ext) || (/^do[ct]$/.test(ext) && /<html/i.test(t)) ? h.readHtml(name, t) : h.readTxt(name, t);
+  if (/^(csv|tsv|tab)$/.test(ext)) return (await import('./xlsx')).readCsv(name, t, ext !== 'csv'); if (ext === 'rtf' || t.startsWith('{\\rtf')) return (await import('./rtf')).readRtf(name, t.startsWith('{\\rtf') ? new TextDecoder('windows-1252').decode(b) : t); if (/^(md|markdown|mdown)$/.test(ext)) return (await import('./md')).readMd(name, t); const h = await import('./html'); return /^html?$/.test(ext) || (/^do[ct]$/.test(ext) && /<html/i.test(t)) ? h.readHtml(name, t) : h.readTxt(name, t);
 };
 const ofDesign = async (f: File, ext: string): Promise<Doc | null> => {
   if (/^(fig|pen|sketch)$/.test(ext)) return (await import('./design')).readDesign(f); if (ext === 'bbc') return (await import('./design')).readBbc(await f.text()); if (/^ps[db]$/.test(ext)) return (await import('./psd')).readPsdFile(f); if (/^(ait?|eps)$/.test(ext)) return (await import('./ai')).readAi(f); if (ext === 'idml') return (await import('./idml')).readIdml(f);
@@ -64,7 +72,7 @@ async function placeImage(f: File, blank: boolean, at?: { x: number; y: number }
 }
 
 /* ---------- export ---------- */
-export type Format = OutputFormat | 'jpxo';
+export type Format = OutputFormat | 'jpxo' | Wordy | Gridded;
 export interface ExportOpts { format: Format; scale: number; quality: number; scope: 'all' | 'page' | 'selection'; flatten: boolean; transparent: boolean }
 async function psd(p0: Page, d: Doc, scale: number): Promise<Blob> {
   const { page: p, done } = await bake(p0, d.fields, scale, true); try { return await layered(p, d, scale); } finally { done(); }
@@ -73,10 +81,13 @@ async function layered(p: Page, d: Doc, scale: number): Promise<Blob> {
   const comp = await rasterPage(p, d.fields, scale); const layer = (n: Node): Layer => { const o = { name: n.name, opacity: n.opacity, hidden: !!n.hidden, clipping: !!n.clip, blendMode: n.blend.replace('-', ' ') as Layer['blendMode'] }; if (n.type === 'group' && !fancy(n)) return { ...o, opened: n.open, children: n.kids.map(layer) }; const r = rasterNodes([{ ...n, opacity: 1, blend: 'normal', hidden: false, clip: false } as Node], d.fields, scale, (n.shadow?.blur ?? 0) * 1.5 + n.strokeW + 1 + (fancy(n) && n.type !== 'image' ? 0.15 * Math.max(n.w, n.h) : 0) + styleReach(n.styles)); return { ...o, left: Math.round(r.x * scale), top: Math.round(r.y * scale), canvas: r.canvas }; };
   const under = await rasterPage({ ...p, nodes: [] }, d.fields, scale); return new Blob([writePsd({ width: comp.width, height: comp.height, canvas: comp, children: [...(p.bg || p.src ? [{ name: T.background, canvas: under } as Layer] : []), ...p.nodes.map(layer)] })], { type: 'image/vnd.adobe.photoshop' });
 }
-export async function exportDoc(o: ExportOpts): Promise<void> {
+/** Saves the file. What comes back is something to tell about it. */
+export async function exportDoc(o: ExportOpts): Promise<string | void> {
   const { doc: d, sel } = get(); const name = d.name.trim() || T.untitled; const cur = curPage();
-  if (o.format === 'jpxo') return triggerDownload(await writeProject(), `${name}.jpxo`); await fontsOf(d);
-  let pages = o.scope === 'all' ? printable(d) : [bounded(cur)];
+  if (o.format === 'jpxo') return triggerDownload(await writeProject(), `${name}.jpxo`); await fontsOf(d); const how = o.format;
+  if (isWordy(how)) return (await import('./writes')).saveWords(d, how, cur.id, o.scope, sel);
+  if (isGridded(how)) { const lost = await (await import('./sheets')).saveSheets(d, how, cur.id, o.scope === 'all'); return lost ? `Saved. ${lost === 1 ? 'One formula uses' : `${lost} formulas use`} something Excel does not have, so ${lost === 1 ? 'its value was' : 'their values were'} saved instead` : undefined; }
+  let pages = o.scope === 'all' ? printable(d) : [bounded(cur)]; if (pages.some((p) => !p.skip)) pages = pages.filter((p) => !p.skip);
   if (o.scope === 'selection' && sel.length) { const ns: Node[] = []; walk(cur.nodes, (n) => { if (sel.includes(n.id)) ns.push(n); }); const r = paintedBox(ns, d.fields); pages = [{ ...cur, id: uid('p'), src: undefined, bg: null, w: r.w, h: r.h, nodes: [{ ...make.group(ns), kids: ns.map((n) => mv(n, -r.x, -r.y)) }] }]; }
   if (o.format === 'pdf') { const undo: (() => void)[] = [], base = pages, ready = await Promise.all(base.map(async (p) => { if (!needsBake(p)) return p; const r = await bake(p, d.fields, 2); undo.push(r.done); return r.page; })); const b = await writePdf({ ...d, pages: ready }, { flatten: o.flatten, pages: pages.map((p) => p.id) }); undo.forEach((f) => f()); return triggerDownload(new Blob([b.slice().buffer as ArrayBuffer], { type: 'application/pdf' }), `${name}.pdf`); }
   const one = async (p: Page): Promise<Blob> => {

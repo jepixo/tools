@@ -1,8 +1,8 @@
-import { uid } from '../media/kit';
+import { uid } from '../media/small';
 import { newNode, type ColourNode, type Join } from './nodes';
 
 /** The wires between colour nodes. A list without wires is a plain row, each node after the one before it. */
-export const IN = 'in', MOST = 64;
+export const IN = 'in', MOST = 128;
 /** A list with every wire written out, sorted so that nodes come after what they need. */
 export interface Wired extends ColourNode { from: string[] }
 export const firm = (l: ColourNode[]): Wired[] => {
@@ -13,7 +13,7 @@ export const firm = (l: ColourNode[]): Wired[] => {
   all.forEach(visit); return order;
 };
 const needs = (n: ColourNode) => [...(n.from ?? []), ...(n.mask ? [n.mask] : [])].filter((id) => id !== IN);
-/** Both graphs of a layer as one: the colours start with what the compositing made. */
+/** Both graphs of an old layer as one: the colours start with what the compositing made. */
 export const chain = (comp: ColourNode[] | undefined, nodes: ColourNode[]): ColourNode[] => {
   if (!comp) return nodes; const a = firm(comp), end = a.find((n) => n.out), cutBy = a.find((n) => n.alpha); if (!end) return nodes; const hold: ColourNode[] = cutBy ? [{ id: '~cut', v: {}, kind: 'merge', how: 'hold', maskOut: cutBy.alphaOut, from: [end.id, cutBy.id] }] : [], last = cutBy ? '~cut' : end.id;
   return [...a.map((n) => ({ ...n, out: undefined, alpha: undefined, alphaOut: undefined })), ...hold, ...firm(nodes).map((n) => ({ ...n, from: n.from.map((x) => (x === IN ? last : x)) }))];

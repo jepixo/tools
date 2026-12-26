@@ -12,7 +12,7 @@ import { drawInk } from './strokes';
 import { touched } from '../tools/video/grader';
 import { onPage } from '../tools/media/links';
 
-export interface Env { fields: Field[]; scale: number; ready: () => void; hide?: string | null; live?: Map<string, HTMLCanvasElement>; noSource?: boolean; edit?: boolean }
+export interface Env { fields: Field[]; scale: number; ready: () => void; hide?: string | null; live?: Map<string, HTMLCanvasElement>; noSource?: boolean; edit?: boolean; /** The part of the picture that is wanted, in its own pixels. */ area?: Rect }
 const paths = new WeakMap<object, Path2D>();
 export function pathOf(n: Node): Path2D { let p = paths.get(n); if (!p) { p = new Path2D(toD(outline(n))); paths.set(n, p); } return p; }
 export function gradient(c: CanvasRenderingContext2D, g: Gradient, w: number, h: number): CanvasGradient {
@@ -37,9 +37,10 @@ export function drawLines(c: CanvasRenderingContext2D, lines: Line[], s: { size:
 export { cellBox, cellStyle } from './cells';
 function table(c: CanvasRenderingContext2D, n: TableNode, env: Env) {
   if (n.fill) { c.fillStyle = n.fill; c.fillRect(0, 0, n.w, n.h); }
-  const m = c.getTransform(), view = env.edit && !m.b && !m.c && m.a > 0 ? { x: -m.e / m.a, y: -m.f / m.d, w: c.canvas.width / m.a, h: c.canvas.height / m.d } : undefined; if (view && (view.x > n.w || view.y > n.h || view.x + view.w < 0 || view.y + view.h < 0)) return;
+  const m = c.getTransform(), view = env.edit && !m.b && !m.c && m.a > 0 ? { x: ((env.area?.x ?? 0) - m.e) / m.a, y: ((env.area?.y ?? 0) - m.f) / m.d, w: (env.area?.w ?? c.canvas.width) / m.a, h: (env.area?.h ?? c.canvas.height) / m.d } : undefined; if (view && (view.x > n.w || view.y > n.h || view.x + view.w < 0 || view.y + view.h < 0)) return;
   const grid = () => { if (!n.stroke || !n.strokeW) return; c.strokeStyle = n.stroke; c.lineWidth = n.strokeW; c.beginPath(); for (const [a, b, x, y] of gridOf(n, view)) { c.moveTo(a, b); c.lineTo(x, y); } c.stroke(); }; if (n.sheet) grid();
   const all = [...cellsOf(n, env.fields, view)]; for (const p of all) if (p.s.bg) { c.fillStyle = p.s.bg; c.fillRect(p.box.x, p.box.y, p.box.w, p.box.h); }
+  for (const p of all) if (p.bar) { c.fillStyle = p.bar.color; c.fillRect(p.bar.x, p.bar.y, p.bar.w, p.bar.h); }
   for (const p of all) { if (!p.t) continue; c.save(); c.beginPath(); c.rect(p.clip.x, p.clip.y, p.clip.w, p.clip.h); c.clip(); setType(c, p.s); c.fillStyle = p.s.color; drawLines(c, p.lines, p.s, p.x, p.y); c.restore(); }
   if (!n.sheet) grid(); for (const p of all) for (const e of edgesOf(p)) { c.save(); c.strokeStyle = e.color; c.lineWidth = e.w; if (e.dash) c.setLineDash(e.dash); c.beginPath(); c.moveTo(e.l[0], e.l[1]); c.lineTo(e.l[2], e.l[3]); c.stroke(); c.restore(); }
 }
@@ -98,11 +99,13 @@ export function arrowHead(p: { x: number; y: number; ix?: number; iy?: number; o
   return [[b.x + Math.cos(a) * L * 0.35, b.y + Math.sin(a) * L * 0.35], [b.x - Math.cos(a - 0.5) * L, b.y - Math.sin(a - 0.5) * L], [b.x - Math.cos(a + 0.5) * L, b.y - Math.sin(a + 0.5) * L]];
 }
 export const op = (b: Node['blend']): GlobalCompositeOperation => (b === 'normal' ? 'source-over' : (b as GlobalCompositeOperation));
+/** A paragraph that is being written in keeps its sign, its bar and what lies behind it. */
+const blank = (n: TextNode): TextNode => ({ ...n, text: ' ', marks: undefined, underline: false, strike: false });
 export function drawNode(c: CanvasRenderingContext2D, n: Node, env: Env) {
-  if (n.hidden || env.hide === n.id) return;
+  if (n.hidden) return; if (env.hide === n.id) { if (n.type !== 'text' || !n.block) return; n = blank(n); env = { ...env, hide: null }; }
   if (n.type === 'adjust') return tune(c, n, env);
   if (odd(n)) { const o = grab(c.canvas.width, c.canvas.height); o.setTransform(c.getTransform()); drawNode(o, { ...n, opacity: 1, blend: 'normal', fade: undefined } as Node, env); mix(c, o, n, touches(c, n)); drop(o); return; }
-  const rich = fancy(n, env.edit, env.live), moves = env.edit && !moment.playing && !moment.live ? null : acting(n);
+  const rich = fancy(n, env.edit, env.live), moves = env.edit && !moment.cues && !moment.playing && !moment.live ? null : acting(n);
   if (n.type === 'group' && !rich && !moves) {
     if (n.reel && env.edit && moment.onion && !moment.playing) through(c, n, env);
     if (n.opacity >= 1 && n.blend === 'normal' && !n.shadow && !n.kids.some((k) => k.type === 'adjust')) { drawNodes(c, n.kids, env); return; }
@@ -123,7 +126,7 @@ export function bare(n: Node, fields: Field[], max: number) { const k = Math.min
 /** Layers from bottom to top. One marked `clip` shows only on the layer beneath, and those stay together. */
 export function drawNodes(c: CanvasRenderingContext2D, nodes: Node[], env: Env) {
   for (let i = 0; i < nodes.length; i++) {
-    const n = nodes[i]; let j = i + 1; if (n.type !== 'adjust') while (nodes[j]?.clip) j++; const on = nodes.slice(i + 1, j).filter((k) => !k.hidden); i = j - 1; if (n.hidden || env.hide === n.id && !on.length) continue; if (!on.length) { drawNode(c, n, env); continue; }
+    const n = nodes[i]; let j = i + 1; if (n.type !== 'adjust') while (nodes[j]?.clip) j++; const on = nodes.slice(i + 1, j).filter((k) => !k.hidden); i = j - 1; if (n.hidden || (env.hide === n.id && !on.length && !n.block)) continue; if (!on.length) { drawNode(c, n, env); continue; }
     const t = c.getTransform(), W = c.canvas.width, H = c.canvas.height, a = grab(W, H), shape = grab(W, H); a.setTransform(t); drawNode(a, { ...n, opacity: 1, blend: 'normal', fade: undefined, shadow: undefined } as Node, env); shape.drawImage(a.canvas, 0, 0);
     for (const k of on) { if (k.type === 'adjust') { tune(a, k, env); continue; } const f = grab(W, H); f.setTransform(t); drawNode(f, { ...k, opacity: 1, blend: 'normal', fade: undefined } as Node, env); f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'destination-in'; f.drawImage(shape.canvas, 0, 0); if (odd(k)) { mix(a, f, k, touches(a, k)); drop(f); continue; } a.save(); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = k.opacity; a.globalCompositeOperation = op(k.blend); a.drawImage(f.canvas, 0, 0); a.restore(); drop(f); }
     drop(shape); lay(c, a, n, env);
@@ -163,8 +166,10 @@ function paintPage(c: CanvasRenderingContext2D, p: Page, env: Env, clip: boolean
   if (heavy(p.nodes)) {
     // Beside the pages there is no edge: the picture is as large as what lies there.
     const r = p.loose ? unionBox(p.nodes) : { x: 0, y: 0, w: p.w, h: p.h }; if (p.loose) { const m = 60 + 0.1 * Math.max(r.w, r.h); r.x -= m; r.y -= m; r.w += m * 2; r.h += m * 2; }
-    const k = Math.min(2 ** (Math.ceil(Math.log2(Math.max(0.01, env.scale)) * 2 - 0.02) / 2), Math.max(p.loose ? 0 : 1, 4096 / Math.max(r.w, r.h))), deps = [p, k, p.time && moment.live, env.fields, env.hide, env.edit && JSON.stringify(preview), !!env.noSource]; let o = whole;
-    if (!o || env.live?.size || o.deps.some((d, i) => d !== deps[i])) { const canvas = newCanvas(r.w * k, r.h * k), g = canvas.getContext('2d')!; g.scale(canvas.width / r.w, canvas.height / r.h); g.translate(-r.x, -r.y); if (p.bg) { g.fillStyle = p.bg; g.fillRect(0, 0, p.w, p.h); } if (p.src && !env.noSource) { const s = pageShot(p.src.asset, p.src.index, p.src.rot, k, () => { whole = undefined; env.ready(); }); if (s) g.drawImage(s, 0, 0, p.w, p.h); } drawNodes(g, p.nodes, { ...env, scale: k }); o = { deps, canvas }; if (!env.live?.size) whole = o; }
+    // Of a spreadsheet only what shows is made, however far it goes on.
+    const a = env.area, m0 = c.getTransform(); if (a) { r.x = (a.x - m0.e) / m0.a; r.y = (a.y - m0.f) / m0.d; r.w = a.w / m0.a; r.h = a.h / m0.d; }
+    const k = a ? env.scale : Math.min(2 ** (Math.ceil(Math.log2(Math.max(0.01, env.scale)) * 2 - 0.02) / 2), Math.max(p.loose ? 0 : 1, 4096 / Math.max(r.w, r.h))), deps = [p, k, p.time && moment.live, env.fields, env.hide, env.edit && JSON.stringify(preview), !!env.noSource, ...(a ? [r.x, r.y, r.w, r.h] : [])]; let o = whole;
+    if (!o || env.live?.size || o.deps.length !== deps.length || o.deps.some((d, i) => d !== deps[i])) { const canvas = newCanvas(r.w * k, r.h * k), g = canvas.getContext('2d')!; g.scale(canvas.width / r.w, canvas.height / r.h); g.translate(-r.x, -r.y); if (p.bg) { g.fillStyle = p.bg; g.fillRect(0, 0, p.w, p.h); } if (p.src && !env.noSource) { const s = pageShot(p.src.asset, p.src.index, p.src.rot, k, () => { whole = undefined; env.ready(); }); if (s) g.drawImage(s, 0, 0, p.w, p.h); } drawNodes(g, p.nodes, { ...env, scale: k, area: undefined }); o = { deps, canvas }; if (!env.live?.size) whole = o; }
     c.imageSmoothingQuality = 'high'; c.imageSmoothingEnabled = env.scale / k < 4; c.drawImage(o.canvas, r.x, r.y, r.w, r.h); c.restore(); return;
   }
   drawNodes(c, p.nodes, env); c.restore();

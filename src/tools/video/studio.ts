@@ -7,7 +7,7 @@ import type { Board, ColourNode, CurveId } from './nodes';
 import { layerOf, placesOf, wholeOf, type Asset, type AudioItem, type Clip, type Grade, type Layer, type Project, type Selection, type TextItem, type TransitionKind } from './model';
 
 /** Which graph the panels inside work on, where it is not the one of the chosen node. */
-export const BoardContext = createContext<Board | undefined>(undefined);
+
 /** Keeps what is inside it to one node, whichever is chosen. */
 export const NodeContext = createContext<string | undefined>(undefined);
 /** Keeps what is inside it to one layer, whichever is selected. */

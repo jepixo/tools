@@ -7,6 +7,8 @@ import { intoFrame } from '../../../studio/ops';
 import { make, moveBy, unionBox, walk, type Node } from '../../../studio/model';
 import { fitPage, viewCentre } from '../../../studio/Stage';
 import { add, curPage, edit, get, patch, redraw, selected, set, useStudio } from '../../../studio/store';
+import { insertBlock, nearest, written } from '../../../studio/write';
+import { asBlock, isBlock } from '../../../studio/written';
 import { fit } from '../../../studio/text';
 import { Moves, TextLooks } from '../../../studio/Shelves';
 import { wearLook, isText, type TextLook } from '../../../studio/looks';
@@ -46,7 +48,7 @@ const Sketch: React.FC<{ make: () => Node[]; w?: number; h?: number; bg?: string
 const starOf = (n: Node) => { if (n.type !== 'star' && n.type !== 'polygon') return ''; const k = n.type === 'star' ? n.sides * 2 : n.sides; return Array.from({ length: k }, (_, i) => { const a = (i / k) * Math.PI * 2 - Math.PI / 2, r = n.type === 'star' && i % 2 ? n.inner : 1; return `${n.x + n.w / 2 + (Math.cos(a) * r * n.w) / 2},${n.y + n.h / 2 + (Math.sin(a) * r * n.h) / 2}`; }).join(' '); };
 /** Puts layers in the middle of what is in view, or where they are dropped. */
 export function drop(nodes: Node[], at = viewCentre()) { const p = curPage(), b = unionBox(nodes), k = p.loose ? 1 : Math.min(3, Math.max(0.2, Math.min(p.w, p.h) / 1000)); void k; add(nodes.map((n) => moveBy(n, at.x - b.x - b.w / 2, at.y - b.y - b.h / 2))); set({ tool: 'select' }); }
-export function placePicture(id: string, at = viewCentre()) { const a = assets.get(id); if (!a) return; const s = selected()[0]; if (s?.type === 'image' && !s.asset) { intoFrame(s.id, id); return; } const p = curPage(), k = p.loose ? Math.min(1, 900 / Math.max(a.w, a.h)) : Math.min(1, (p.w * 0.8) / a.w, (p.h * 0.8) / a.h); add([make.image({ x: at.x - (a.w * k) / 2, y: at.y - (a.h * k) / 2, w: a.w * k, h: a.h * k }, id, { name: a.name })]); }
+export function placePicture(id: string, at = viewCentre()) { const a = assets.get(id); if (!a) return; const s = selected()[0]; if (s?.type === 'image' && !s.asset) { intoFrame(s.id, id); return; } const p = curPage(); if (!p.loose && written()) { const w = Math.min(a.w * 0.75, p.w - 2 * (p.margin || 0)), near = selected()[0], node = asBlock(make.image({ x: 0, y: 0, w, h: (w * a.h) / a.w }, id, { name: a.name }), 'image'); if (!near || !isBlock(near)) { const q = nearest(p, at.y); if (q) set({ sel: [q.id], editing: null }); } insertBlock(node); return; } const k = p.loose ? Math.min(1, 900 / Math.max(a.w, a.h)) : Math.min(1, (p.w * 0.8) / a.w, (p.h * 0.8) / a.h); add([make.image({ x: at.x - (a.w * k) / 2, y: at.y - (a.h * k) / 2, w: a.w * k, h: a.h * k }, id, { name: a.name })]); }
 /** The library is the one of the video studio, with templates and elements next to its shelves. */
 type Shelf = LibraryTab | 'pages' | 'parts' | 'moves';
 const own = (id: LibraryTab) => VIDEO.find((x) => x.id === id)!;

@@ -4,9 +4,9 @@ import type { Moving } from '../media/open';
 import type { Sounds } from './sound';
 import type { Deep } from '../media/raw';
 import { counted, type Drives } from './numbers';
-import { clamp, uid } from '../media/kit';
+import { clamp, uid } from '../media/small';
 import { moveKeys, run, type Fns, type Keys } from '../media/keys';
-import { chain } from './graph';
+import { chain, firm } from './graph';
 import { START, formed, isNamed, nodeDial, nodeValue, partsOf, setNode, type Board, type ColourNode } from './nodes';
 
 export const ASPECTS = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [1, 1], '4:5': [4, 5], '3:4': [3, 4], '4:3': [4, 3], '21:9': [21, 9] } as const;
@@ -122,11 +122,21 @@ export const AUDIO_DIALS: Dial[] = [{ id: 'volume', name: 'Volume', min: 0, max:
 export const said = (d: Dial, v: number) => `${(v * (d.scale ?? 1)).toFixed(d.digits ?? 0)}${d.unit ?? ''}`;
 export type Item = Clip | TextItem | AudioItem | Whole;
 interface Graphs { nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[] }
-/** One of a layer's two graphs. */
+/** The graph of a layer, or its number nodes. */
 export const listOf = (c: Graphs, b: Board) => c[b] ?? START[b];
 export const nodesOf = (c: Graphs) => c.nodes ?? START.nodes;
 /** Everything that is done to a layer's picture, in one list. */
 export const fullOf = (c: Graphs) => chain(c.comp, nodesOf(c));
+const TRACE = new Set(['id', 'v', 'from', 'pos', 'open', 'tiles', 'out', 'hue', 'name', 'frame']), idle = (n: ColourNode) => !Object.keys(n.v).length && Object.entries(n).every(([k, v]) => v === undefined || TRACE.has(k));
+/** An old layer had two graphs, one that put pictures together and one for colours. This gives it one that makes the same picture. A layer that has one already comes back as it is. */
+export const merged = <T extends Graphs & { drives?: Drives; keys?: Keys; fns?: Fns }>(x: T): T => {
+  if (!x.comp) return x; const { comp, ...rest } = x, nums = x.nums?.map((n) => ({ ...n, home: undefined, pos: undefined })), used = (id: string) => [x.keys, x.fns, x.drives].some((l) => Object.keys(l ?? {}).some((k) => isNamed(k) && partsOf(k)[0] === id));
+  if (!comp.length) return rest as T; if (!x.nodes?.length || (x.nodes.length === 1 && idle(x.nodes[0]) && !used(x.nodes[0].id))) return { ...rest, nodes: comp, nums: x.nums?.map((n) => ({ ...n, home: undefined })) } as unknown as T;
+  // Values that change over time belong to the node of the first graph when both have one of that name.
+  const took = new Set(comp.map((n) => n.id)), to = new Map(x.nodes.filter((n) => took.has(n.id)).map((n) => [n.id, uid()])), of = (id: string) => to.get(id) ?? id, late = to.size ? firm(x.nodes).map((n) => ({ ...n, id: of(n.id), from: n.from.map(of), mask: n.mask && of(n.mask) })) : x.nodes;
+  const hold = uid(), say = (id: string) => (id === '~cut' ? hold : id); return { ...rest, nodes: chain(comp, late).map((n) => ({ ...n, id: say(n.id), from: n.from?.map(say), pos: undefined })), nums } as unknown as T;
+};
+export const mergedAll = (p: Project): Project => ({ ...p, clips: p.clips.map(merged), texts: p.texts.map(merged), whole: p.whole && merged(p.whole) });
 /** What belongs to some nodes of a layer besides the nodes: the numbers wired into their sliders, their keyframes and their functions. */
 export interface Bag { at: number; nums: ColourNode[]; drives: Drives; keys: Keys; fns: Fns }
 const startOf = (x: Layer) => ('asset' in x ? x.from : 0);
@@ -135,15 +145,15 @@ export const bagOf = (x: Layer, ids: string[]): Bag => {
   for (let id = todo.pop(); id; id = todo.pop()) for (const [k, from] of Object.entries(x.drives ?? {})) { if (!isNamed(k) || partsOf(k)[0] !== id) continue; const n = x.nums?.find((y) => y.id === from); if (!n) continue; drives[k] = from; if (!all.has(from)) { all.add(from); nums.push(n); todo.push(from); } }
   const mine = <V,>(l?: Record<string, V>) => Object.fromEntries(Object.entries(l ?? {}).filter(([k]) => isNamed(k) && all.has(partsOf(k)[0]))); return { at: startOf(x), nums, drives, keys: mine(x.keys), fns: mine(x.fns) };
 };
-/** Gives copied nodes what the first ones had. Numbers that this graph has already are shared, others come along. `ids` tells the new name of each node. */
-export const unbag = <T extends Layer>(x: T, b: Bag, ids: Map<string, string>, home: Board): T => {
-  const to = new Map(ids), extra: ColourNode[] = [], had = new Set<string>(); for (const n of b.nums) { const same = x.nums?.find((y) => y.id === n.id); if (same && (same.home ?? 'comp') === home) { had.add(n.id); continue; } const id = same ? uid() : n.id; to.set(n.id, id); extra.push({ ...n, id, home }); }
+/** Gives copied nodes what the first ones had. Numbers that this layer has already are shared, others come along. `ids` tells the new name of each node. */
+export const unbag = <T extends Layer>(x: T, b: Bag, ids: Map<string, string>): T => {
+  const to = new Map(ids), extra: ColourNode[] = [], had = new Set<string>(); for (const n of b.nums) { const same = x.nums?.find((y) => y.id === n.id); if (same) { had.add(n.id); continue; } to.set(n.id, n.id); extra.push(n); }
   const over = new Set(ids.values()), put = <V,>(now: Record<string, V> | undefined, more: Record<string, V>, on: (v: V) => V): Record<string, V> | undefined => { const out = Object.fromEntries(Object.entries(now ?? {}).filter(([k]) => !isNamed(k) || !over.has(partsOf(k)[0]))); for (const [k, v] of Object.entries(more)) { const [n, d] = partsOf(k); if (!had.has(n) && to.has(n)) out[`n:${to.get(n)}:${d}`] = on(v); } return Object.keys(out).length ? out : undefined; };
   const late = moveKeys({ keys: b.keys, fns: b.fns }, startOf(x) - b.at); return { ...x, nums: extra.length ? [...(x.nums ?? []), ...extra] : x.nums, drives: put(x.drives, b.drives, (id) => to.get(id) ?? id), keys: put(x.keys, late.keys ?? {}, (l) => l), fns: put(x.fns, late.fns ?? {}, (l) => l) };
 };
 /** Which graph a node is in. */
-export const boardOf = (c: Graphs, node: string): Board => (c.nums?.some((n) => n.id === node) ? 'nums' : listOf(c, 'comp').some((n) => n.id === node) ? 'comp' : 'nodes');
-const nodeIn = (c: Graphs, node: string) => nodesOf(c).find((n) => n.id === node) ?? listOf(c, 'comp').find((n) => n.id === node) ?? c.nums?.find((n) => n.id === node);
+export const boardOf = (c: Graphs, node: string): Board => (c.nums?.some((n) => n.id === node) ? 'nums' : c.comp?.some((n) => n.id === node) ? 'comp' : 'nodes');
+const nodeIn = (c: Graphs, node: string) => nodesOf(c).find((n) => n.id === node) ?? c.comp?.find((n) => n.id === node) ?? c.nums?.find((n) => n.id === node);
 /** Sets a value of a node, wherever it is. */
 export const withNode = <T extends object>(c: T, id: string, v: number): T => { const b = boardOf(c as Graphs, partsOf(id)[0]); return { ...c, [b]: setNode(listOf(c as Graphs, b), id, v) }; };
 export const kindOf = (x: Layer) => ('text' in x ? 'text' as const : 'asset' in x ? 'clip' as const : 'whole' as const);

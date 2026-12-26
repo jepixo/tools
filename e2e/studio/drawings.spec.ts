@@ -22,7 +22,7 @@ at(ALL, () => {
   });
   test('an effect on a drawing changes it, and drawing goes on under it', async ({ vid: page }) => {
     await draw(page); await dropOn(page, STAGE, { name: 'red.svg', type: 'image/svg+xml', bytes: Buffer.from(svg('#e01010')) }); await near(page, [224, 16, 16]);
-    await page.evaluate(() => { const s = window.S(), c = s.project.clips.at(-1); s.onNodes(c.id, () => [{ id: 'fx1', v: {}, fx: 'invert', from: ['in'], out: true }], undefined, 'comp'); }); await near(page, [31, 239, 239]);
+    await page.evaluate(() => { const s = window.S(), c = s.project.clips.at(-1); s.onNodes(c.id, () => [{ id: 'fx1', v: {}, fx: 'invert', from: ['in'], out: true }], undefined, 'nodes'); }); await near(page, [31, 239, 239]);
     await dropOn(page, STAGE, { name: 'green.svg', type: 'image/svg+xml', bytes: Buffer.from(svg('#10e010')) }); await near(page, [239, 31, 239]);
   });
   test('undo takes a dropped picture out again and redo brings it back', async ({ vid: page }) => {

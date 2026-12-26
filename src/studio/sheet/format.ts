@@ -27,8 +27,10 @@ function number(v: number, f: string): string {
   return lit(f.slice(0, m.index)) + out + lit(f.slice(m.index + core.length));
 }
 /** A value as its format writes it, and the colour the format asks for. */
+/** A number as it reads without a format: as many digits as say something. */
+const general = (v: number): string => { const a = Math.abs(v); if (!Number.isFinite(v)) return '#NUM!'; if (a && (a >= 1e15 || a < 1e-9)) return v.toExponential(5).replace(/\.?0+e/, 'e').replace(/e([+-])(\d)$/, 'e$10$2').toUpperCase(); return String(Number.isInteger(v) ? v : +v.toFixed(Math.max(0, 9 - Math.max(0, Math.floor(Math.log10(a)))))); };
 export function write(v: string | number, f?: string): { t: string; color?: string } {
-  if (!f || f === 'General' || f === '@' && typeof v === 'string') return { t: String(v) }; const parts = f.match(/(?:"[^"]*"|\\.|\[[^\]]*\]|[^;])+/g) ?? [f]; if (typeof v === 'string') return { t: parts[3] ? parts[3].replace(/@/g, v).replace(/"([^"]*)"|\\(.)|_.|\*./g, (_, q, e) => q ?? e ?? '') : v }; if (f === '@') return { t: String(v) };
+  if (!f || f === 'General' || f === '@' && typeof v === 'string') return { t: typeof v === 'number' ? general(v) : v }; const parts = f.match(/(?:"[^"]*"|\\.|\[[^\]]*\]|[^;])+/g) ?? [f]; if (typeof v === 'string') return { t: parts[3] ? parts[3].replace(/@/g, v).replace(/"([^"]*)"|\\(.)|_.|\*./g, (_, q, e) => q ?? e ?? '') : v }; if (f === '@') return { t: String(v) };
   const p = v < 0 && parts[1] ? parts[1] : v === 0 && parts[2] ? parts[2] : parts[0], c = /\[(red|blue|green|yellow|magenta|cyan|white|black)\]/i.exec(p)?.[1].toLowerCase(), color = c && { red: '#ff0000', blue: '#0000ff', green: '#008000', yellow: '#ffff00', magenta: '#ff00ff', cyan: '#00ffff', white: '#ffffff', black: '#000000' }[c]; if (/^general$/i.test(p.replace(/\[[^\]]*\]/g, ''))) return { t: String(v), color };
   if (isDate(p)) return { t: v < 0 ? '#####' : date(v, p), color }; const n = v < 0 && parts[1] ? -v : v, t = number(Math.abs(n), p); return { t: n < 0 ? `-${t}` : t, color };
 }

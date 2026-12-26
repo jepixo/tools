@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { addBoard, boardOf, copyBoard, copyPage, dropPage, goBoard, newPage, pageTo, pagesOf, patchBoard, removeBoard } from '../../../studio/boards';
+import { addBoard, boardOf, copyBoard, copyPage, dropPage, goBoard, newBook, newPage, pageTo, pagesOf, patchBoard, removeBoard } from '../../../studio/boards';
 import { hasClip, paste, selectAll } from '../../../studio/commands';
 import { onPage, flattenPage } from '../../../studio/flatten';
 import { GUIDES, MIRRORS, UNITS } from '../../../studio/guide';
@@ -7,10 +7,14 @@ import type { Page } from '../../../studio/model';
 import { mergeAll, setGuides, sizePage, trimPage, turnPage } from '../../../studio/ops';
 import { fitAll, fitPage } from '../../../studio/Stage';
 import { edit, get, goTo, redo, set, setPage, timeline, undo } from '../../../studio/store';
+import { newWriting } from '../../../studio/write';
+import { goSheet } from '../../../studio/sheet/look';
 import { toast } from '../../../ui';
 import type { Acts } from '../../media/Ctx';
 import { adjustList } from './adjust';
 import { setGuide, setMirror } from './drawing';
+import { sheetIn } from '../../../studio/sheet/make';
+import { sheetTabActs } from './sheet';
 
 export const SIZES: [string, [string, number, number][]][] = [
   ['Paper', [['A3', 842, 1191], ['A4', 595, 842], ['A5', 420, 595], ['Letter', 612, 792], ['Business card', 241, 156]]], ['Screen', [['HD', 1920, 1080], ['4K', 3840, 2160], ['Phone', 390, 844], ['Tablet', 820, 1180], ['Link preview', 1200, 630]]], ['Social', [['Square', 1080, 1080], ['Portrait', 1080, 1350], ['Story', 1080, 1920], ['Banner', 1500, 500], ['Thumbnail', 1280, 720]]], ['Photo', [['3:2', 2400, 1600], ['4:3', 2400, 1800], ['10 × 15', 1200, 1800], ['Poster', 2400, 3600]]],
@@ -32,7 +36,7 @@ const steps = (): Acts => [{ name: 'Undo', keys: 'Ctrl Z', off: !get().past, run
 const guides = (p: Page): Acts => [{ name: 'Drawing guide', more: () => [{ name: 'None', on: !p.draw, run: () => setGuide(null) }, ...GUIDES.map(([k, name]) => ({ name, on: p.draw?.kind === k, run: () => setGuide(k) }))] }, { name: 'Symmetry', more: () => [{ name: 'None', on: !p.mirror, run: () => setMirror(null) }, ...MIRRORS.map(([k, name]) => ({ name, on: p.mirror?.kind === k, run: () => setMirror(k) }))] }];
 /** Everything one can do with a page. `at` is the place pressed, when it was pressed on the canvas. */
 export const pageActs = (p: Page, rename?: () => void, at?: { x: number; y: number }): Acts => {
-  if (p.loose) return canvasActs(at); const d = get().doc, b = boardOf(d, p.id), mates = pagesOf(d, b?.id).filter((q) => !q.loose), i = mates.findIndex((q) => q.id === p.id), on = (f: () => void) => () => { if (get().page !== p.id) set({ page: p.id, sel: [], mask: null }); f(); };
+  if (p.loose) return canvasActs(at); if (sheetIn(p)) return sheetTabActs(p); const d = get().doc, b = boardOf(d, p.id), mates = pagesOf(d, b?.id).filter((q) => !q.loose), i = mates.findIndex((q) => q.id === p.id), on = (f: () => void) => () => { if (get().page !== p.id) set({ page: p.id, sel: [], mask: null }); f(); };
   return [
     { name: 'Rename', keys: 'F2', run: rename ?? (() => namePage(p.id)) }, { name: 'Show it whole', keys: 'Ctrl 0', run: () => fitPage(p.id) }, null,
     { name: 'Paste', keys: 'Ctrl V', off: !hasClip(), run: on(() => paste(undefined, at)) }, { name: 'Select all on it', keys: 'Ctrl A', off: !p.nodes.length, run: on(selectAll) }, ...(at ? steps() : []), null,
@@ -53,8 +57,8 @@ let view: Acts = []; /** The open canvas panel tells which of its parts can be s
 export const setView = (l: Acts) => { view = l; };
 const flows = (id: string): Acts => { const b = get().doc.boards?.find((x) => x.id === id); return ([['free', 'Freely'], ['row', 'In a row'], ['column', 'In a column'], ['spread', 'As a booklet']] as const).map(([f, name]) => ({ name, on: (b?.flow ?? 'column') === f, run: () => patchBoard(id, { flow: f }) })); };
 export const deleteBoard = (id: string) => { const l = get().doc.boards ?? [], b = l.find((x) => x.id === id); if (!b) return; if (l.length < 2) { toast('A file needs at least one canvas.'); return; } removeBoard(id); toast(`${b.name} is deleted. Ctrl Z brings it back.`); };
-export const boardActs = (id: string, rename: () => void): Acts => { const d = get().doc, go = (f: () => void) => () => { goBoard(id); later(f); }; return [{ name: 'Rename', keys: 'F2', run: rename }, { name: 'Show it whole', keys: 'Ctrl 1', run: go(() => fitAll()) }, { name: 'Duplicate canvas', run: () => copyBoard(id) }, { name: 'Add a page', more: () => sizes((w, h, name) => go(() => { newPage(w, h, undefined, { name }); later(() => fitPage()); })()) }, { name: 'Add a canvas', more: newCanvases }, 'Pages lie', ...flows(id), null, { name: 'Delete canvas', keys: 'Del', bad: true, off: d.boards!.length < 2, run: () => deleteBoard(id) }]; };
-export const newCanvases = (): Acts => { const add = (k: 'pages' | 'sketch', s?: { w: number; h: number; n?: number }) => () => { addBoard(k, s); later(() => fitAll()); }; return [{ name: 'Sketchboard', keys: 'no edges', run: add('sketch') }, { name: 'Magazine', keys: '10 × A4', run: add('pages', { w: 595, h: 842, n: 10 }) }, { name: 'Carousel', keys: '5 × square', run: add('pages', { w: 1080, h: 1080, n: 5 }) }, { name: 'Screen', keys: '1920 × 1080', run: add('pages', { w: 1920, h: 1080, n: 1 }) }, { name: 'One page', keys: '1600 × 1000', run: add('pages', { w: 1600, h: 1000 }) }]; };
+export const boardActs = (id: string, rename: () => void): Acts => { const d = get().doc, go = (f: () => void) => () => { goBoard(id); later(f); }; return [{ name: 'Rename', keys: 'F2', run: rename }, { name: 'Show it whole', keys: 'Ctrl 1', run: go(() => fitAll()) }, { name: 'Duplicate canvas', run: () => copyBoard(id) }, d.boards!.find((x) => x.id === id)?.kind === 'sheet' ? { name: 'Add a sheet', run: go(() => { newPage(1, 1); goSheet(get().page); }) } : { name: 'Add a page', more: () => sizes((w, h, name) => go(() => { newPage(w, h, undefined, { name }); later(() => fitPage()); })()) }, { name: 'Add a canvas', more: newCanvases }, 'Pages lie', ...flows(id), null, { name: 'Delete canvas', keys: 'Del', bad: true, off: d.boards!.length < 2, run: () => deleteBoard(id) }]; };
+export const newCanvases = (): Acts => { const add = (k: 'pages' | 'sketch', s?: { w: number; h: number; n?: number }) => () => { addBoard(k, s); later(() => fitAll()); }; return [{ name: 'Document', keys: 'A4, written', run: () => { newWriting(); later(() => fitPage()); } }, { name: 'Spreadsheet', keys: 'rows and columns', run: () => { newBook(); later(() => goSheet(get().page)); } }, { name: 'Sketchboard', keys: 'no edges', run: add('sketch') }, { name: 'Magazine', keys: '10 × A4', run: add('pages', { w: 595, h: 842, n: 10 }) }, { name: 'Carousel', keys: '5 × square', run: add('pages', { w: 1080, h: 1080, n: 5 }) }, { name: 'Screen', keys: '1920 × 1080', run: add('pages', { w: 1920, h: 1080, n: 1 }) }, { name: 'One page', keys: '1600 × 1000', run: add('pages', { w: 1600, h: 1000 }) }]; };
 /** The canvas itself, around and between the pages. */
 export const canvasActs = (at?: { x: number; y: number }): Acts => {
   const d = get().doc, b = boardOf(d, get().page), room = pagesOf(d, b?.id).find((q) => q.loose), on = (f: () => void) => () => { if (room && get().page !== room.id) set({ page: room.id, sel: [], mask: null }); f(); }, n = room?.nodes.length ?? 0;

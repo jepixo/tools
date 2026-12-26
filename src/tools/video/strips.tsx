@@ -11,7 +11,7 @@ import { labelOf, named, type Board, type ColourNode } from './nodes';
 import { useStudio } from './studio';
 
 type Bar = { id: string; start: number; end: number };
-const effectsOf = (c: Parameters<typeof listOf>[0] | undefined): [Board, ColourNode][] => (c ? (['comp', 'nodes'] as const).flatMap((b) => firm(listOf(c, b)).filter((n) => n.fx).map((n): [Board, ColourNode] => [b, n])) : []);
+const effectsOf = (c: Parameters<typeof listOf>[0] | undefined): [Board, ColourNode][] => (c ? firm(listOf(c, 'nodes')).filter((n) => n.fx).map((n): [Board, ColourNode] => ['nodes', n]) : []);
 
 /** The effects of a row, each as a strip of its own under the layer it works on. Pulling an end makes it work for a part of the layer only. */
 export const FxRows: React.FC<{ items: Bar[]; kind: 'clip' | 'text' | 'whole'; left: (t: number) => number; pps: number; head: boolean }> = ({ items, kind, left, pps, head }) => {

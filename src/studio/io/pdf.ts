@@ -98,7 +98,7 @@ class Painter {
     } else if (n.type === 'table') {
       if (n.fill) { this.fillC(n.fill); O.push(rectangle(0, 0, n.w, n.h), fill()); }
       const grid = () => { if (!n.stroke || !n.strokeW) return; this.lineC(n.stroke); O.push(setLineWidth(n.strokeW)); for (const [a, b, x, y] of gridOf(n)) O.push(moveTo(a, b), lineTo(x, y)); O.push(stroke()); }, all = [...cellsOf(n, this.d.fields)]; if (n.sheet) grid();
-      for (const p of all) if (p.s.bg) { this.fillC(p.s.bg); O.push(rectangle(p.box.x, p.box.y, p.box.w, p.box.h), fill()); }
+      for (const p of all) if (p.s.bg) { this.fillC(p.s.bg); O.push(rectangle(p.box.x, p.box.y, p.box.w, p.box.h), fill()); } for (const p of all) if (p.bar) { this.fillC(p.bar.color); O.push(rectangle(p.bar.x, p.bar.y, p.bar.w, p.bar.h), fill()); }
       for (const p of all) if (p.t) { O.push(pushGraphicsState(), rectangle(p.clip.x, p.clip.y, p.clip.w, p.clip.h), clip(), endPath()); await this.lines(p.lines, p.s, p.x, p.y, p.s.color, n.opacity, n.blend); O.push(popGraphicsState()); }
       if (!n.sheet) grid(); for (const p of all) for (const e of edgesOf(p)) { O.push(pushGraphicsState()); this.lineC(e.color); O.push(setLineWidth(e.w)); if (e.dash) O.push(setDashPattern(e.dash, 0)); O.push(moveTo(e.l[0], e.l[1]), lineTo(e.l[2], e.l[3]), stroke(), popGraphicsState()); }
     } else if (n.type === 'redact') { this.fillC('#000000'); O.push(rectangle(0, 0, n.w, n.h), fill()); }

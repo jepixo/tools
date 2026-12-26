@@ -8,8 +8,8 @@ const lit = (page: Page) => page.evaluate(() => { const c = document.createEleme
 const write = async (page: Page) => { await still(page, '#101010'); await page.evaluate((t) => window.S().addText(t), HELLO); await page.evaluate(() => { const s = window.S(); s.onText(s.project.texts[0].id, { start: 0, duration: 3 }); s.engine.seek(1); }); await expect.poll(() => lit(page)).toBeGreaterThan(100); };
 at(ALL, () => {
   test('a text is in the picture, only in its time, and an effect works on it alone', async ({ vid: page }) => {
-    await write(page); const n = await lit(page); await page.evaluate(() => { const s = window.S(); s.onNodes(s.project.texts[0].id, () => [{ id: 'f1', v: {}, fx: 'invert', from: ['in'], out: true }], 'e', 'comp'); }); await expect.poll(() => lit(page)).toBeLessThan(n / 3); expect((await page.evaluate(() => window.seen(0.02, 0.02)))[0]).toBeLessThan(60);
-    await page.evaluate(() => { const s = window.S(); s.onNodes(s.project.texts[0].id, () => [], 'e2', 'comp'); s.engine.seek(3.5); }); await expect.poll(() => lit(page)).toBeLessThan(5);
+    await write(page); const n = await lit(page); await page.evaluate(() => { const s = window.S(); s.onNodes(s.project.texts[0].id, () => [{ id: 'f1', v: {}, fx: 'invert', from: ['in'], out: true }], 'e', 'nodes'); }); await expect.poll(() => lit(page)).toBeLessThan(n / 3); expect((await page.evaluate(() => window.seen(0.02, 0.02)))[0]).toBeLessThan(60);
+    await page.evaluate(() => { const s = window.S(); s.onNodes(s.project.texts[0].id, () => [], 'e2', 'nodes'); s.engine.seek(3.5); }); await expect.poll(() => lit(page)).toBeLessThan(5);
   });
   test('dragging through the time shows the picture all the while', async ({ vid: page, film, size }) => {
     const path = await film('short', { seconds: 12 }), { give } = await import('./kit'); await give(page, path); await page.waitForTimeout(500); await page.evaluate(() => { window.S().select(null); }); const lane = page.locator('.ms-item.is-clip, .ms-lines .ms-item').first(), r = (await lane.boundingBox())!, dark: number[] = [];

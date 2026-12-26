@@ -4,6 +4,12 @@ import { cx, toast } from '../../../ui';
 import { assets } from '../../../studio/assets';
 import { make, walk, type Cell, type Field, type FieldNode, type Node, type Page, type TableNode } from '../../../studio/model';
 import { addCol, addRow, dropCol, dropRow } from '../../../studio/grid';
+import { NONE } from '../../../studio/sheet/make';
+import { change, dress, over, shownWide } from '../../../studio/sheet/pick';
+import { addLines, dropLines } from '../../../studio/sheet/press';
+import { shownOf } from '../../../studio/cells';
+import { write } from '../../../studio/sheet/format';
+import { forTyping, typed } from '../../../studio/sheet/typed';
 import { colName, show as shownAs } from '../../../studio/sheet/formula';
 import { ALL_SHEET_FUNCTIONS_CATALOG } from '../../../studio/sheet/functions';
 import { goPage, viewCentre } from '../../../studio/Stage';
@@ -32,14 +38,15 @@ export const FieldSect: React.FC<{ n: FieldNode }> = ({ n }) => {
 
 /* ---------- a cell of a table ---------- */
 export const CellSect: React.FC<{ n: TableNode }> = ({ n }) => {
-  const cell = useStudio((s) => s.cell), fields = useStudio((s) => s.doc.fields), box = useRef<HTMLTextAreaElement>(null), r = Math.min(cell?.r ?? 0, n.rows.length - 1), c = Math.min(cell?.c ?? 0, n.cols.length - 1), k = n.cells[r][c], ref = `${colName(c)}${r + 1}`, res = shownAs(k.t, fields, n.cells, ref);
-  const put = (f: (t: TableNode) => TableNode, key = '') => patch([n.id], (q) => (q.type === 'table' ? f(q) : q), key), pc = (p: Partial<Cell>, key = '') => put((t) => ({ ...t, cells: t.cells.map((row, i) => (i === r ? row.map((x, j) => (j === c ? { ...x, ...p } : x)) : row)) }), key && `${key}${r}.${c}`), bold = k.bold ?? (n.head && r === 0);
+  const cell = useStudio((s) => s.cell), fields = useStudio((s) => s.doc.fields), box = useRef<HTMLTextAreaElement>(null), own = !!n.sheet, r = own ? cell?.r ?? 0 : Math.min(cell?.r ?? 0, n.rows.length - 1), c = own ? cell?.c ?? 0 : Math.min(cell?.c ?? 0, n.cols.length - 1), k = n.cells[r]?.[c] ?? NONE, ref = `${colName(c)}${r + 1}`, res = own ? (k.t.startsWith('=') ? shownWide(n, r, c) : k.t) : shownAs(k.t, fields, n.cells, ref);
+  const [raw, setRaw] = useState(''), side = own && !k.align ? (typeof shownOf(n, r, c, fields).v === 'number' ? 'right' : 'left') : k.align ?? n.align;
+  const put = (f: (t: TableNode) => TableNode, key = '') => patch([n.id], (q) => (q.type === 'table' ? f(q) : q), key), pc = (p: Partial<Cell>, key = '') => own ? ('t' in p ? change((m) => over(m, [[r, c, 1, 1]], (x) => ({ ...x, ...p, marks: undefined })), key) : dress(p, key)) : put((t) => ({ ...t, cells: t.cells.map((row, i) => (i === r ? row.map((x, j) => (j === c ? { ...x, ...p } : x)) : row)) }), key && `${key}${r}.${c}`), bold = k.bold ?? (n.head && r === 0);
   return <Sect name="Cell" end={<b className="im-ref">{ref}</b>}>
-    <textarea ref={box} className="ms-field" rows={2} aria-label={`Cell ${ref}`} placeholder="Text, or a sum such as =A1+B1" value={k.t} onFocus={() => { if (!cell) set({ cell: { r, c } }); }} onChange={(e) => pc({ t: e.target.value }, 'cell')} onBlur={endGesture} />{k.t.startsWith('=') && <p className={cx('ms-note', res.startsWith('#') && 'is-bad')}>{res}</p>}
+    <textarea ref={box} className="ms-field" rows={2} aria-label={`Cell ${ref}`} placeholder="Text, or a sum such as =A1+B1" value={own && raw !== ref ? forTyping(k, (v, f) => write(v, f).t) : k.t} onFocus={() => { if (!cell) set({ cell: { r, c } }); }} onChange={(e) => { if (own) setRaw(ref); pc({ t: e.target.value }, 'cell'); }} onBlur={() => { if (own && raw === ref) { pc(typed(k.t, k), 'cell'); setRaw(''); } endGesture(); }} />{k.t.startsWith('=') && <p className={cx('ms-note', res.startsWith('#') && 'is-bad')}>{res}</p>}
     <select className="ms-field" aria-label="Functions" value="" onChange={(e) => { const v = e.target.value; pc({ t: k.t.startsWith('=') ? `${k.t}${v}(` : `=${v}(` }); box.current?.focus(); }}><option value="">Put in a function</option>{ALL_SHEET_FUNCTIONS_CATALOG.filter((f) => f !== 'UID').map((f) => <option key={f}>{f}</option>)}</select>
-    <div className="im-wrap"><Chip on={bold} tip="Bold" onClick={() => pc({ bold: !bold })}><IconBold size={17} /></Chip>{([['left', 'Left', IconAlignLeft], ['center', 'Middle', IconAlignCenter], ['right', 'Right', IconAlignRight]] as const).map(([a, l, I]) => <Chip key={a} on={(k.align ?? n.align) === a} tip={l} onClick={() => pc({ align: a })}><I size={17} /></Chip>)}<Ink label="Colour of the cell" none value={k.fill} onChange={(fill) => pc({ fill }, 'cfill')} /><Ink label="Colour of its text" none value={k.color} onChange={(v) => pc({ color: v ?? undefined }, 'ccol')} /></div>
-    <div className="im-wrap"><Chip tip="Add a row below" onClick={() => addRow(n.id, r + 1)}><IconRowInsertBottom size={17} /></Chip><Chip tip="Add a column to the right" onClick={() => addCol(n.id, c + 1)}><IconColumnInsertRight size={17} /></Chip>
-      <Chip tip="Take this row out" onClick={() => dropRow(n.id, r)}><IconRowRemove size={17} /></Chip><Chip tip="Take this column out" onClick={() => dropCol(n.id, c)}><IconColumnRemove size={17} /></Chip></div>
+    <div className="im-wrap"><Chip on={bold} tip="Bold" onClick={() => pc({ bold: !bold })}><IconBold size={17} /></Chip>{([['left', 'Left', IconAlignLeft], ['center', 'Middle', IconAlignCenter], ['right', 'Right', IconAlignRight]] as const).map(([a, l, I]) => <Chip key={a} on={side === a} tip={l} onClick={() => pc({ align: a })}><I size={17} /></Chip>)}<Ink label="Colour of the cell" none value={k.fill} onChange={(fill) => pc({ fill }, 'cfill')} /><Ink label="Colour of its text" none value={k.color} onChange={(v) => pc({ color: v ?? undefined }, 'ccol')} /></div>
+    <div className="im-wrap"><Chip tip="Add a row below" onClick={() => (own ? addLines('rows', true) : addRow(n.id, r + 1))}><IconRowInsertBottom size={17} /></Chip><Chip tip="Add a column to the right" onClick={() => (own ? addLines('cols', true) : addCol(n.id, c + 1))}><IconColumnInsertRight size={17} /></Chip>
+      <Chip tip="Take this row out" onClick={() => (own ? dropLines('rows') : dropRow(n.id, r))}><IconRowRemove size={17} /></Chip><Chip tip="Take this column out" onClick={() => (own ? dropLines('cols') : dropCol(n.id, c))}><IconColumnRemove size={17} /></Chip></div>
   </Sect>;
 };
 

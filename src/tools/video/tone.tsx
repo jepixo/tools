@@ -5,7 +5,7 @@ import { IconButton, Pick, clamp, useClock } from '../media/kit';
 import { Pop, type PaneProps } from '../media/panes';
 import { Dials, Empty, Reset, Wheel, Which, nowOf, useGrade, usePicture, type Grade } from './colour';
 import { effectOf } from './effects';
-import { ahead, before, firm } from './graph';
+import { IN, before, firm } from './graph';
 import { assetOf, fullOf, listOf } from './model';
 import { HDR, WARP, WARP_HUES, WARP_RINGS, ZONES, named, newNode, nodeValue, zoneShare, type ColourNode, type Pt } from './nodes';
 
@@ -82,7 +82,7 @@ export const RawHead: React.FC<PaneProps> = () => {
 const PARTS: [string, string[]][] = [['White balance', ['temp', 'tint']], ['Light', ['ev', 'con', 'high', 'shade', 'white', 'black']], ['Character', ['tex', 'clar', 'haze', 'vib', 'sat']], ['Detail', ['sharp', 'noise', 'cnoise']]];
 export const RawBody: React.FC<PaneProps> = () => {
   const g = useGrade(), { s, clip } = g, n = rawOf(g), deep = clip && 'asset' in clip ? s.byId.get(assetOf(clip) ?? '')?.deep : undefined; if (!clip) return <Empty />;
-  const start = () => { const x: ColourNode = { ...newNode(), fx: 'raw' }; s.onNodes(clip.id, (l) => { const w = firm(l), first = w[0]; return first && !first.kind ? ahead(l, first.id, x) : [x, ...l]; }, undefined, 'nodes'); s.setColour({ board: 'nodes', node: x.id }); }, note = deep ? 'This RAW photo keeps more light than the screen shows. Lower the exposure or the highlights to bring back bright parts.' : 'This file has no hidden light: parts that are fully white stay white. RAW photos (DNG) keep more.';
+  const start = () => { const x: ColourNode = { ...newNode(), fx: 'raw' }; s.onNodes(clip.id, (l) => { return firm([{ ...x, from: [IN] }, ...firm(l).map((n) => ({ ...n, from: n.from.map((f) => (f === IN ? x.id : f)) }))]); }, undefined, 'nodes'); s.setColour({ board: 'nodes', node: x.id }); }, note = deep ? 'This RAW photo keeps more light than the screen shows. Lower the exposure or the highlights to bring back bright parts.' : 'This file has no hidden light: parts that are fully white stay white. RAW photos (DNG) keep more.';
   if (!n) return <div className="ms-insp-body"><button type="button" className="ms-btn is-go" onClick={start}><IconPlus size={17} />Turn on Camera RAW</button><p className="ms-note">{note}</p></div>;
   const q: Grade = { ...g, board: 'nodes', node: n, at: clip.nodes!.indexOf(n) }; return <div className="ms-insp-body cg-body">{PARTS.map(([name, l]) => <section key={name}><h4 className="hz-name">{name}</h4><div className="ms-many"><Dials g={q} ids={l.map((k) => `f.raw.${k}`)} /></div></section>)}<p className="ms-note">{note}</p></div>;
 };

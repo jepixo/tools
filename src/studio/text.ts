@@ -1,7 +1,7 @@
 import { cssFont } from './fonts';
-import type { Mark, TabStop, TextNode, TextStyle } from './model';
+import type { Mark, Par, TabStop, TextNode, TextStyle } from './model';
 const probe = document.createElement('canvas').getContext('2d')!;
-export interface Line { text: string; x: number; y: number; w: number; words?: Piece[] }
+export interface Line { text: string; x: number; y: number; w: number; words?: Piece[]; /** The paragraph it belongs to. */ par?: number }
 /** A stretch of a line. One with a look of its own carries it. */
 export interface Piece { text: string; x: number; w?: number; s?: TextStyle & { fill?: string; back?: string; link?: string; up: number } }
 type Spaced = CanvasRenderingContext2D & { letterSpacing: string; wordSpacing: string };
@@ -16,9 +16,9 @@ const signOf = (list: TextNode['list'], own: Partial<TextNode>, no: number) => (
 export function flow(text: string, s: TextStyle, width: number | null, list: TextNode['list'] = 'none'): { lines: Line[]; w: number; h: number } {
   const own = s as Partial<TextNode>, dent = own.indent ?? 0; if (own.marks?.length || text.includes('\t')) return rich(text, s, width, list, (own.text === undefined || own.text === text ? own.marks : shiftMarks(own.marks, own.text, text)) ?? [], own);
   setType(probe, s); const wid = (t: string) => { const m = probe.measureText(t).width; return s.letter ? m - s.letter : m; };
-  const lh = s.size * s.line, lines: Line[] = []; let y = (lh - s.size) / 2 + s.size * (ASCENT + 0.1), max = 0, no = (own.first ?? 1) - 1;
+  const lh = s.size * s.line, lines: Line[] = []; let y = (lh - s.size) / 2 + s.size * (ASCENT + 0.1), max = 0, nth = -1, no = (own.first ?? 1) - 1;
   for (const para of text.split('\n')) {
-    const mark = list === 'none' || !para ? '' : signOf(list, own, ++no); const pad = mark ? Math.max(wid('00.  '), wid(mark)) : 0, wide = width === null ? Infinity : width - pad, inset = (i: number) => (i ? Math.max(0, -dent) : Math.max(0, dent)), roomAt = (i: number) => Math.max(s.size * 0.5, wide - inset(i)); let room = roomAt(0);
+    nth++; const mark = list === 'none' || !para ? '' : signOf(list, own, ++no); const pad = mark ? Math.max(wid('00.  '), wid(mark)) : 0, wide = width === null ? Infinity : width - pad, inset = (i: number) => (i ? Math.max(0, -dent) : Math.max(0, dent)), roomAt = (i: number) => Math.max(s.size * 0.5, wide - inset(i)); let room = roomAt(0);
     const rows: string[] = []; let row = '';
     for (const w of para.split(/(?<=\s)/)) {
       if (row && wid((row + w).trimEnd()) > room) { rows.push(row.trimEnd()); row = ''; room = roomAt(rows.length); }
@@ -30,8 +30,8 @@ export function flow(text: string, s: TextStyle, width: number | null, list: Tex
       const w = wid(t), W = width === null ? w : width - pad - inset(i), left = pad + inset(i); let x = left;
       if (s.align === 'center') x += (W - w) / 2; else if (s.align === 'right') x += W - w;
       const words = s.align === 'justify' && (i < rows.length - 1 || own.more) && t.includes(' ') ? (() => { const ws = t.split(/ +/), gap = (W - ws.reduce((a, q) => a + wid(q), 0)) / (ws.length - 1); let at = left; return ws.map((q) => { const r = { text: q, x: at }; at += wid(q) + gap; return r; }); })() : undefined;
-      if (mark && i === 0) lines.push({ text: mark.trim(), x: Math.max(0, x - pad), y, w: 0 });
-      lines.push({ text: t, x, y, w: words ? W : w, words }); max = Math.max(max, w + left); y += lh;
+      if (mark && i === 0) lines.push({ text: mark.trim(), x: Math.max(0, x - pad), y, w: 0, par: nth });
+      lines.push({ text: t, x, y, w: words ? W : w, words, par: nth }); max = Math.max(max, w + left); y += lh;
     });
   }
   return { lines, w: max, h: y - ((lh - s.size) / 2 + s.size * (ASCENT + 0.1)) };
@@ -45,11 +45,13 @@ export function fit(n: TextNode, shown: string): TextNode { if (n.along) return 
 
 /** Text whose stretches look different. Every line is as high as the largest of them asks for. */
 function rich(text: string, s: TextStyle, width: number | null, list: TextNode['list'], marks: Mark[], own: Partial<TextNode>): { lines: Line[]; w: number; h: number } {
-  type Bit = { text: string; s: TextStyle; mark?: Mark; w: number; lead?: { text: string; x: number; w: number }; tab?: boolean }; const lines: Line[] = []; let at = 0, y = 0, max = 0, no = (own.first ?? 1) - 1; const dent = own.indent ?? 0;
+  type Bit = { text: string; s: TextStyle; mark?: Mark; w: number; lead?: { text: string; x: number; w: number }; tab?: boolean }; const lines: Line[] = []; let at = 0, y = 0, max = 0, nth = -1; const nos: number[] = [];
   const look = (m?: Mark): TextStyle => (m ? { ...s, font: m.font ?? s.font, size: s.size * (m.k ?? 1), weight: m.weight ?? s.weight, italic: m.italic ?? s.italic, underline: m.underline ?? s.underline, strike: m.strike ?? s.strike } : s), looks = new Map(marks.map((m) => [m, look(m)]));
   let last: TextStyle | null = null; const wid = (t: string, k: TextStyle) => { if (last !== k) { setType(probe, k); last = k; } return probe.measureText(t).width; };
   for (const para of text.split('\n')) {
-    const from = at, end = at + para.length; at = end + 1; const mark = list === 'none' || !para ? '' : signOf(list, own, ++no), pad = mark ? Math.max(wid('00.  ', s), wid(mark, s)) : 0, wide = width === null ? Infinity : width - pad, inset = (i: number) => (i ? Math.max(0, -dent) : Math.max(0, dent)), roomAt = (i: number) => Math.max(s.size * 0.5, wide - inset(i)); let room = roomAt(0);
+    const from = at, end = at + para.length; at = end + 1; nth++; const pm = marks.find((m) => m.par && m.a <= end && m.b > from), par = pm?.par, kind = par?.list ?? list, deep = par?.deep ?? 0, al = par?.align ?? s.align, high = par?.line ?? s.line; if (par && nth) y += par.before ?? 0;
+    if (kind !== 'none' && para) { nos.length = Math.min(nos.length, deep + 1); if (par && kind !== 'number') nos.length = Math.min(nos.length, deep); else nos[deep] = nos[deep] === undefined || (par?.first !== undefined && marks.find((m) => m.par === par) === pm && pm!.a >= from) ? par?.first ?? own.first ?? 1 : nos[deep] + 1; } else if (par && para) nos.length = Math.min(nos.length, deep);
+    const mark = kind === 'none' || !para ? '' : signOf(kind, par?.mark ? { mark: par.mark } : own, nos[deep] ?? 1), dent = par?.hang !== undefined || par?.in !== undefined ? (mark ? 0 : -(par.hang ?? 0)) : own.indent ?? 0, sign = mark ? Math.max(wid('00.  ', s), wid(mark, s)) : 0, pad = par?.in !== undefined ? (mark ? Math.max(par.in, par.in - (par.hang ?? 0) + wid(mark.trim(), s)) : par.in - Math.max(0, par.hang ?? 0)) : sign + deep * s.size * 1.5, wide = width === null ? Infinity : width - pad, inset = (i: number) => (i ? Math.max(0, -dent) : Math.max(0, dent)), roomAt = (i: number) => Math.max(s.size * 0.5, wide - inset(i)); let room = roomAt(0);
     // A tab goes to the next stop to the right. Without one there is a stop every 36 points.
     const stopAt = (x: number, i: number): TabStop => { const from = pad + inset(i), at = from + x; return own.tabs?.find((t) => t.x > at + 0.5) ?? (i === 0 && dent < 0 && at < pad - dent - 0.5 ? { x: pad - dent } : { x: (Math.floor((at + 0.5) / 36) + 1) * 36 }); };
     const next = () => { rows.push(row); row = []; used = 0; room = roomAt(rows.length); };
@@ -65,18 +67,19 @@ function rich(text: string, s: TextStyle, width: number | null, list: TextNode['
     }
     rows.push(row);
     rows.forEach((r, i) => {
-      const said = r.map((b) => b.text).join('').trimEnd(), big = r.length ? Math.max(...r.map((b) => b.s.size)) : s.size, lh = big * s.line; if (r.length) { const b = r[r.length - 1], t = b.text.trimEnd(); r = [...r.slice(0, -1), { ...b, text: t, w: wid(t, b.s) }]; }
+      const said = r.map((b) => b.text).join('').trimEnd(), blank = !para && marks.find((m) => m.a <= from && m.b > from), big = r.length ? Math.max(...r.map((b) => b.s.size)) : blank ? looks.get(blank)!.size : s.size, lh = big * high; if (r.length) { const b = r[r.length - 1], t = b.text.trimEnd(); r = [...r.slice(0, -1), { ...b, text: t, w: wid(t, b.s) }]; }
       const left = pad + inset(i), tabbed = r.some((b) => b.text.includes('\t'));
       if (tabbed) { let at = 0; r = r.map((b, k) => { if (!b.text.endsWith('\t')) { at += b.w; return b; } const words = b.text.trimEnd(), real = words ? wid(words, b.s) : 0, st = stopAt(at + real, i); let tail = 0; for (let q = k + 1; q < r.length; q++) { const e = r[q].text.endsWith('\t'); tail += e ? bare(r[q]) : r[q].w; if (e) break; } const to = st.x - left - (st.to === 'right' ? tail : st.to === 'center' ? tail / 2 : 0), end = Math.max(at + real + s.size * 0.2, st.to && width !== null ? Math.min(to, width - left - tail) : to), gap = end - at - real, dot = st.lead ? wid(st.lead, b.s) : 0, n = dot ? Math.floor((gap - s.size * 0.5) / dot) : 0; at = end; return { ...b, text: words, w: real + gap, lead: n > 0 ? { text: st.lead!.repeat(n), x: real + gap - n * dot - s.size * 0.2, w: n * dot } : undefined, tab: true }; }); }
-      const w = r.reduce((a, b) => a + b.w, 0), W = width === null ? w : width - left, gaps = tabbed ? 0 : r.slice(0, -1).filter((b) => /\s$/.test(b.text)).length, wide = s.align === 'justify' && (i < rows.length - 1 || own.more) && gaps ? (W - w) / gaps : 0, base = y + (lh - big) / 2 + big * (ASCENT + 0.1); let x = left + (tabbed ? 0 : s.align === 'center' ? (W - w) / 2 : s.align === 'right' ? W - w : 0); const x0 = x, words: Piece[] = [];
+      const w = r.reduce((a, b) => a + b.w, 0), W = width === null ? w : width - left, gaps = tabbed ? 0 : r.slice(0, -1).filter((b) => /\s$/.test(b.text)).length, wide = al === 'justify' && (i < rows.length - 1 || own.more) && gaps ? (W - w) / gaps : 0, base = y + (lh - big) / 2 + big * (ASCENT + 0.1); let x = left + (tabbed ? 0 : al === 'center' ? (W - w) / 2 : al === 'right' ? W - w : 0); const x0 = x, words: Piece[] = [];
       let after = false; for (const b of r) { const p = words[words.length - 1], up = (b.mark?.up ?? 0) * s.size; if (p && !wide && !b.lead && !after && (p.s as unknown as { m?: Mark }).m === b.mark && p.s!.size === b.s.size) { p.text += b.text; p.w! += b.w; } else words.push({ text: b.text, x, w: b.w, s: { ...b.s, fill: b.mark?.fill, back: b.mark?.back, link: b.mark?.link, up, ...{ m: b.mark } } }); if (b.tab) { const q = words[words.length - 1]; q.w! -= b.w - (b.text ? wid(b.text, b.s) : 0); } if (b.lead) words.push({ text: b.lead.text, x: x + b.lead.x, w: b.lead.w, s: words[words.length - 1].s }); after = !!b.tab; x += b.w + (/\s$/.test(b.text) ? wide : 0); }
-      if (mark && i === 0) lines.push({ text: mark.trim(), x: Math.max(0, x0 - pad), y: base, w: 0 });
-      lines.push({ text: tabbed ? said : r.map((b) => b.text).join(''), x: x0, y: base, w: wide ? W : w, words: words.filter((q) => q.text) }); max = Math.max(max, w + left); y += lh;
+      if (mark && i === 0) { const f = r[0], sx = Math.max(0, x0 - (par?.in !== undefined ? par.hang ?? 0 : sign)), look = par && { ...s, ...(mark.trim() === '•' && { font: 'Arimo' }), size: (f?.s.size ?? s.size) * (par.k ?? 1), italic: false, underline: false, strike: false, letter: 0, weight: f && kind === 'number' ? f.s.weight : s.weight, fill: par.ink ?? f?.mark?.fill, up: 0 }; lines.push({ text: mark.trim(), x: sx, y: base, w: 0, par: nth, ...(look && { words: [{ text: mark.trim(), x: sx, w: wid(mark.trim(), look), s: look }] }) }); }
+      lines.push({ par: nth, text: tabbed ? said : r.map((b) => b.text).join(''), x: x0, y: base, w: wide ? W : w, words: words.filter((q) => q.text) }); max = Math.max(max, w + left); y += lh;
     });
+    if (par?.after && at <= text.length) y += par.after;
   }
   return { lines, w: max, h: y };
 }
-const KEYS = ['font', 'weight', 'italic', 'underline', 'strike', 'fill', 'back', 'link', 'k', 'up'] as const;
+const KEYS = ['font', 'weight', 'italic', 'underline', 'strike', 'fill', 'back', 'link', 'k', 'up', 'par'] as const;
 const bareMark = (m: Partial<Mark>) => { const o: Partial<Mark> = {}; KEYS.forEach((k) => { if (m[k] !== undefined) (o as Record<string, unknown>)[k] = m[k]; }); return o; };
 /** Marks that lie apart and in order, neighbours that look the same joined. */
 export function tidyMarks(marks: Mark[], len = Infinity): Mark[] | undefined {
@@ -88,6 +91,9 @@ export function tidyMarks(marks: Mark[], len = Infinity): Mark[] | undefined {
 export const markOn = (marks: Mark[] | undefined, a: number, b: number, p: Partial<Mark>): Mark[] | undefined => tidyMarks([...(marks ?? []), { ...p, a, b } as Mark]);
 /** What a whole stretch has in common. */
 export const markAt = (marks: Mark[] | undefined, a: number, b: number): Partial<Mark> => bareMark(marks?.find((m) => m.a <= a && m.b >= Math.max(b, a + 1)) ?? marks?.find((m) => a === b && m.a < a && m.b === a) ?? {});
+/** The paragraphs a stretch touches, as they are set, and the change of how they are set. */
+export const parsAt = (n: Pick<TextNode, 'text' | 'marks'>, a: number, b: number) => { const out: { a: number; b: number; par?: Par }[] = []; let at = 0; for (const p of n.text.split('\n')) { const end = at + p.length; if (at <= b && end >= a) out.push({ a: at, b: Math.min(n.text.length, end + 1), par: n.marks?.find((m) => m.par && m.a <= end && m.b > at)?.par }); at = end + 1; } return out; };
+export const parOn = (n: TextNode, a: number, b: number, f: (p: Par, i: number) => Par): Mark[] | undefined => parsAt(n, a, b).reduce<Mark[] | undefined>((m, p, i) => { const q = f(p.par ?? {}, i); return markOn(m, p.a, p.b, { par: Object.keys(q).length ? q : undefined }); }, n.marks);
 /** Keeps marks on their words after the text around them changed. */
 export function shiftMarks(marks: Mark[] | undefined, was: string, now: string): Mark[] | undefined {
   if (!marks?.length || was === now) return marks; const m = Math.min(was.length, now.length); let p = 0, q = 0; while (p < m && was[p] === now[p]) p++; while (q < m - p && was[was.length - 1 - q] === now[now.length - 1 - q]) q++; const end = was.length - q, by = now.length - was.length;

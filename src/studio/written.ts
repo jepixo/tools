@@ -1,14 +1,14 @@
 import { onPage, within } from '../tools/media/links';
 import { docBook } from './book';
-import { cellStyle, joinAt, shownOf, startsOf } from './cells';
-import { make, moveBy, reId, roomOf, uid, type Block, type Cell, type Doc, type Field, type Mark, type Node, type Page, type TableNode, type TextNode } from './model';
+import { cellStyle, joinAt, shownOf, startsOf, tallEnough } from './cells';
+import { make, mapNodes, moveBy, reId, roomOf, uid, type Block, type Cell, type Doc, type Field, type Mark, type Node, type Page, type TableNode, type TextNode } from './model';
 import { formed, show } from './sheet/formula';
 import { counted, fit, flow, padOf } from './text';
 import { moment } from './time';
 
 /** Written documents. The words, tables and pictures of a canvas made for text are ordinary layers that follow one another down the pages. After every change they are laid again: what grew pushes the rest on, a long paragraph is cut where the page ends, and pages come and go as needed. */
-type Placed = Node & { block: Block };
-const isBlock = (n: Node): n is Placed => !!n.block && !n.every;
+export type Placed = Node & { block: Block };
+export const isBlock = (n: Node): n is Placed => !!n.block && !n.every;
 export const isHead = (b?: Block) => !!b && (b.is === 'title' || /^h\d$/.test(b.is));
 
 /** How each kind of paragraph looks until it is changed. */
@@ -45,6 +45,8 @@ export function tableFit(n: TableNode, room: number, fields: Field[], was?: Node
   return { ...t, rows, w: cols.reduce((a, b) => a + b, 0), h: rows.reduce((a, b) => a + b, 0) };
 }
 
+/** Blocks in their order, with those that pages cut in two made whole. */
+export function whole(l: Placed[]): Placed[] { const by = new Map<string, Placed[]>(); for (const n of l) { const k = n.block.run ?? n.id; by.set(k, [...(by.get(k) ?? []), n]); } return [...by.values()].map((p) => joinedUp(p, new Map())); }
 /** Puts the parts of something that was cut by a page end together again. */
 function joinedUp(parts: Placed[], before: Map<string, { n: Node; page: string }>): Placed {
   let head = parts[0]; if (parts.length === 1) return head.block.run || (head as TextNode).more ? ({ ...head, more: undefined, block: { ...head.block, run: undefined } } as Placed) : head;
@@ -100,7 +102,7 @@ function lay(d: Doc, was: Doc | null, board: string): Doc {
   pages.forEach((p, from) => {
     let order = p.nodes.filter(isBlock); if (was) {
       const moved = new Set(order.filter((n) => { const o = before.get(n.id); return !o || o.page !== p.id || Math.abs(o.n.y - n.y) > 0.01; }));
-      for (const m of [...moved].sort((a, b) => mid(a) - mid(b))) { const i = order.indexOf(m), prev = order.slice(0, i).reverse().find((n) => !moved.has(n)), next = order.slice(i + 1).find((n) => !moved.has(n)), c = mid(m); if ((!prev || mid(prev) <= c + 0.01) && (!next || mid(next) >= c - 0.01)) continue; order = order.filter((n) => n !== m); const k = order.findIndex((n) => (!moved.has(n) || order.indexOf(n) < 0) && mid(n) > c); if (k < 0) order.push(m); else order.splice(k, 0, m); }
+      for (const m of [...moved].sort((a, b) => mid(a) - mid(b))) { const i = order.indexOf(m), prev = order.slice(0, i).reverse().find((n) => !moved.has(n)), next = order.slice(i + 1).find((n) => !moved.has(n)), c = mid(m); if (Math.abs(m.y - (prev ? prev.y + prev.h : 0)) < 0.001) continue; if ((!prev || mid(prev) <= c + 0.01) && (!next || mid(next) >= c - 0.01)) continue; order = order.filter((n) => n !== m); const k = order.findIndex((n) => (!moved.has(n) || order.indexOf(n) < 0) && mid(n) > c); if (k < 0) order.push(m); else order.splice(k, 0, m); }
     }
     order.forEach((n) => seq.push({ n, from }));
   });
@@ -120,7 +122,7 @@ function lay(d: Doc, was: Doc | null, board: string): Doc {
   const blank = (like: Page): { p: Page; put: Placed[] } => ({ p: { ...like, id: uid('p'), name: 'Page 0', at: undefined, notes: undefined, src: undefined, nodes: like.nodes.filter((n) => n.every).map(reId) }, put: [] });
   const starts = new Set(units.filter((u) => u.n.block.fresh).map((u) => pages[u.from].id));
   const turn = (origin?: Page) => {
-    const next = sheets[at + 1]; if (origin) { const i = sheets.findIndex((s) => s.p === origin); if (i > at) at = i; else { sheets.splice(at + 1, 0, blank(next && alike(next.p, origin) ? next.p : origin)); at++; } }
+    const next = sheets[at + 1]; if (origin) { const i = sheets.findIndex((s) => s.p === origin); if (i > at) at = i; else { sheets.splice(at + 1, 0, blank(next && alike(next.p, origin) ? next.p : alike(here(), origin) ? here() : origin)); at++; } }
     else if (next && alike(next.p, here()) && !starts.has(next.p.id)) at++; else { sheets.splice(at + 1, 0, blank(here())); at++; } enter();
   };
   enter();
@@ -160,9 +162,14 @@ function lay(d: Doc, was: Doc | null, board: string): Doc {
   }
 }
 
+/** Tables outside a written document whose rows follow their words. */
+function grown(now: Doc, was: Doc | null): Doc {
+  const old = was && now.fields === was.fields ? new Set(was.pages) : null, has = (l: Node[]): boolean => l.some((n) => (n.type === 'table' ? n.up !== undefined : n.type === 'group' && has(n.kids))); let hit = false;
+  const pages = now.pages.map((p) => { if (old?.has(p) || !has(p.nodes)) return p; let more = false; const nodes = onPage(p.id, () => mapNodes(p.nodes, (n) => { if (n.type !== 'table') return n; const m = tallEnough(n, now.fields); if (m !== n) more = true; return m; })); if (!more) return p; hit = true; return { ...p, nodes }; }); return hit ? { ...now, pages } : now;
+}
 /** Lays every written document of a file again. `was` tells what was moved by hand; without it everything keeps its order. */
 export function relay(now: Doc, was: Doc | null): Doc {
-  if (!now.boards || (was && now.pages === was.pages && now.fields === was.fields && now.boards === was.boards)) return now; let d = now; for (const b of now.boards) if (b.kind === 'text') { const x = d; d = within(docBook(x, moment.t), () => lay(x, was, b.id)); } return d;
+  if (!now.boards || (was && now.pages === was.pages && now.fields === was.fields && now.boards === was.boards)) return now; let d = was && now.pages === was.pages && now.fields === was.fields ? now : within(docBook(now, moment.t), () => grown(now, was)); for (const b of now.boards) if (b.kind === 'text') { const x = d; d = within(docBook(x, moment.t), () => lay(x, was, b.id)); } return d;
 }
 /** Where a layer is after its document was laid again: on another page, or in the part it was joined to. */
 export function whereNow(d: Doc, was: Doc, id: string): { page: string; id: string } | undefined { for (const p of d.pages) if (p.nodes.some((n) => n.id === id)) return { page: p.id, id }; for (const p of was.pages) { const r = p.nodes.find((n) => n.id === id)?.block?.run; if (r && r !== id) return whereNow(d, was, r); } return undefined; }

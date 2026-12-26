@@ -35,6 +35,8 @@ export const SETS: Record<string, { name: string; tools: Slot[] }> = {
   layout: { name: 'Layout', tools: ['select', 'nodes', 'page', 'text', 'frame', SHAPES, 'pen', 'table', 'gradient', 'pick', 'hand', 'zoom'] },
   simple: { name: 'Simple', tools: ['select', 'text', SHAPES, 'frame', 'pencil', 'page', 'hand'] },
   pdf: { name: 'Documents', tools: ['select', 'text', 'highlight', 'pencil', SHAPES, 'whiteout', 'redact', ['field', 'check'], 'frame', 'table', 'pick', 'page', 'hand', 'zoom'] },
+  write: { name: 'Writing', tools: ['select', 'text', 'highlight', 'pencil', SHAPES, 'frame', 'table', 'pick', 'hand', 'zoom'] },
+  sheet: { name: 'Spreadsheet', tools: ['select', 'text', SHAPES, 'pencil', 'frame', 'pick', 'hand', 'zoom'] },
   mark: { name: 'Marking up', tools: ['select', 'highlight', 'pencil', 'text', ['arrow', 'line', 'rect', 'ellipse'], ['brush', 'eraser'], 'pick', 'hand', 'zoom'] },
   cover: { name: 'Covering', tools: ['select', 'redact', 'whiteout', 'text', 'hand', 'zoom'] }, forms: { name: 'Forms', tools: ['select', 'field', 'check', 'text', 'table', 'line', 'hand', 'zoom'] },
   signing: { name: 'Signing', tools: ['select', 'pencil', 'text', 'check', 'hand', 'zoom'] }, reading: { name: 'Reading', tools: ['hand', 'select', 'highlight', 'zoom'] },

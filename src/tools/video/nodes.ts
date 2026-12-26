@@ -1,5 +1,5 @@
 import { NUM_DIALS, numOf, type NumKind } from './numbers';
-import { uid } from '../media/kit';
+import { uid } from '../media/small';
 import { FX_DIALS, effectOf } from './effects';
 import type { Dial } from './model';
 
@@ -12,7 +12,7 @@ export type WindowKind = 'circle' | 'box' | 'fade' | 'pen' | 'roto' | 'magic';
 export interface RotoShape { id: string; name: string; op: 'add' | 'take' | 'cross'; off?: boolean; /** Shapes: a point, the handle before it and the one after it, over and over. Strokes: just points. */ p: Pt[]; brush?: boolean; /** Width of a stroke. */ size?: number }
 /** A mask that was worked out picture by picture. */
 export interface Magic { w: number; h: number; frames: { t: number; d: Uint8Array }[]; /** Where it was told what to pick, in shares of the picture. */ marks: { x: number; y: number; out?: boolean }[]; at: number }
-/** The two graphs of a layer: `comp` puts pictures together and runs first, `nodes` does the colours after it. `nums` holds the nodes that make numbers for both. */
+/** The graph of a layer is `nodes`, and `nums` holds the nodes that make numbers for it. `comp` is from before there was one graph: it put pictures together and ran first. `merged` makes one of both. */
 export type Board = 'nodes' | 'comp' | 'nums';
 export interface Lut { name: string; size: number; /** Red moves fastest. */ data: Float32Array; min: number[]; max: number[] }
 export interface ColourNode {
@@ -22,7 +22,7 @@ export interface ColourNode {
   /** A merge joins several pictures into one, and `masks` joins several masks. A `source` brings in another file. Other nodes change colours. */ kind?: 'merge' | 'masks' | 'source'; how?: Join; /** The file of a source. */ asset?: string;
   /** What the picture comes from: ids of nodes, or `in`. A merge can have several. Without it, the node before it in the list. */ from?: string[]; /** A node whose mask this one works in too. */ mask?: string; maskOut?: boolean;
   /** The seconds of its layer it works in, from and to. Without it, always. */ when?: [number, number];
-  /** What a number node does, and the graph it is drawn in. */ num?: NumKind; home?: Board; /** Shows its settings on itself. */ open?: boolean; /** Which of its tiles are unfolded. Without it, those that matter for it. */ tiles?: string[]; /** Only a bend in a wire. */ dot?: boolean; /** The name of the frame it is in. */ frame?: string;
+  /** What a number node does, and the graph it is drawn in. */ num?: NumKind; /** Only in old projects. */ home?: Board; /** Shows its settings on itself. */ open?: boolean; /** Which of its tiles are unfolded. Without it, those that matter for it. */ tiles?: string[]; /** The one colour tool it was added for. Its other tools stay out of sight until they are used. */ tool?: string; /** Only a bend in a wire. */ dot?: boolean; /** The name of the frame it is in. */ frame?: string;
   /** The finished picture leaves from here. */ out?: boolean; /** What its mask leaves out of the finished picture is see-through, or the other way round. */ alpha?: boolean; alphaOut?: boolean; /** A colour to tell it by. */ hue?: string; pos?: [number, number]; /** Curves and outlines that change over time. */ shapes?: Partial<Record<FormId, Shape[]>>;
 }
 export interface Shape { t: number; p: Pt[] }
@@ -95,7 +95,7 @@ export const OP_DIALS: Partial<Record<Join, Dial[]>> = {
   diffkey: [d('m.near', 'Difference', 0, 1, 0.08, { scale: 100, digits: 0 }), d('m.soft', 'Softness', 0, 1, 0.1, { scale: 100, digits: 0 })], dissolve: [d('m.at', 'From one to the next', 1, 8, 1.5)], switch: [d('m.pick', 'Which picture', 1, 8, 1, { step: 1, digits: 0 })], displace: [d('m.x', 'Sideways', -1, 1, 0.1, { scale: 100, digits: 0 }), d('m.y', 'Up and down', -1, 1, 0.1, { scale: 100, digits: 0 })],
 };
 /** The sliders of another file in the graph. */
-export const SOURCE_DIALS: Dial[] = [d('s.late', 'Starts later', -30, 30, 0, { unit: ' s', step: 0.05 }), d('s.speed', 'Speed', 0, 4, 1, { ...pct, unit: '%' }), d('s.hold', 'Stands still at', 0, 1, 0, { step: 1, digits: 0, names: ['Runs along', 'Stands still'] }), d('s.fit', 'Fits', 0, 2, 0, { step: 1, digits: 0, names: ['Fills the picture', 'Whole', 'Stretched'] })];
+export const SOURCE_DIALS: Dial[] = [d('s.late', 'Starts later', -30, 30, 0, { unit: ' s', step: 0.05 }), d('s.at', 'Picture at', 0, 36000, 0, { unit: ' s', step: 0.04 }), d('s.speed', 'Speed', 0, 4, 1, { ...pct, unit: '%' }), d('s.hold', 'Stands still at', 0, 1, 0, { step: 1, digits: 0, names: ['Runs along', 'Stands still'] }), d('s.fit', 'Fits', 0, 2, 0, { step: 1, digits: 0, names: ['Fills the picture', 'Whole', 'Stretched'] })];
 /** A clip starts with one untouched node. It is only kept once something in it is changed. */
 export const FIRST: ColourNode[] = [{ id: 'first', v: {} }];
 export const START: Record<Board, ColourNode[]> = { nodes: FIRST, comp: [{ id: 'fx1', v: {} }], nums: [] };

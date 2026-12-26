@@ -2,9 +2,10 @@ import { T } from './strings';
 import { useSyncExternalStore } from 'react';
 import { assets } from './assets';
 import { follow, type Names } from '../tools/media/names';
-import { assetsOf, find, make, mapNodes, uid, walk, type Doc, type Mode, type Node, type Page, type Rect } from './model';
+import { assetsOf, find, make, mapNodes, uid, walk, type Doc, type Mark, type Mode, type Node, type Page, type Rect, type Span } from './model';
 import { keyed, moment, poseDoc } from './time';
 import { relay, whereNow } from './written';
+import { merged } from '../tools/video/model';
 
 export type Tool = 'select' | 'hand' | 'text' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'line' | 'arrow' | 'pen' | 'pencil' | 'highlight' | 'whiteout' | 'redact' | 'table' | 'field' | 'check' | 'brush' | 'eraser' | 'blur' | 'bucket' | 'wand' | 'gradient' | 'pick' | 'crop' | 'nodes' | More;
 /** Tools of the full image studio. */
@@ -23,10 +24,13 @@ export interface Brush {
 }
 /** Selected pixels, drawn over the whole page: opaque is selected. */
 export interface Area { page: string; canvas: HTMLCanvasElement; edge: Path2D; /** What the canvas covers, in units of the page. */ box: Rect }
+/** `type` writes over what was there and arrows go on to the next cell, `edit` changes it and arrows move among the letters. */
+export interface Draft { r: number; c: number; t: string; was: string; how: 'type' | 'edit'; /** Where the caret goes next. */ at?: number; /** The place in the text that a click among the cells fills. */ home?: string; slot?: { a: number; b: number } }
 export interface State {
   doc: Doc; page: string; sel: string[]; tool: Tool; mode: Mode; view: { x: number; y: number; z: number }; color: string; color2: string; brush: Brush;
-  cell: { r: number; c: number } | null; editing: string | null; left: 'pages' | 'layers' | 'fields'; card: string; past: number; future: number; saved: boolean; rev: number;
+  cell: { r: number; c: number } | null; editing: string | null; /** The letters chosen while a text is edited, and the look the next ones get. */ range?: { a: number; b: number; next?: Partial<Mark> } | null; left: 'pages' | 'layers' | 'fields'; card: string; past: number; future: number; saved: boolean; rev: number;
   /** Layer whose mask is painted on instead of its pixels. */ mask: string | null; area: Area | null; how: 'new' | 'add' | 'cut' | 'cross'; /** The brush paints the selected area instead of a layer. */ quick?: boolean; /** How a mask is shown while it is painted. */ seen?: 'off' | 'red' | 'grey'; /** The brush leaves lines that can be bent later, instead of pixels. */ asLines?: boolean;
+  /** The cells chosen in a spreadsheet, the last stretch being the one worked on. `cell` is where it began. */ picks?: { id: string; at: Span[] } | null; /** What is being typed into a cell, before it counts. */ draft?: Draft | null;
 }
 export const newDoc = (name: string = T.untitled, pages: Page[] = [make.page()]): Doc => ({ id: uid('d'), name, pages, fields: [] });
 const first = newDoc();
@@ -36,7 +40,10 @@ let past: Snap[] = [], future: Snap[] = [], lastKey = '', lastAt = 0;
 const subs = new Set<() => void>();
 export const get = () => s;
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
-export function set(p: Partial<State>) { s = { ...s, ...p, rev: s.rev + 1 }; subs.forEach((f) => f()); }
+let steady: ((v: State['view'], s: State) => State['view']) | undefined;
+/** Lets a kind of canvas say how far it may be moved. */
+export const setSteady = (f: typeof steady) => { steady = f; };
+export function set(p: Partial<State>) { if ('editing' in p && !('range' in p)) p = { ...p, range: null }; if (s.draft && p.page && p.page !== s.page && !('draft' in p)) p = { ...p, draft: null }; s = { ...s, ...p, rev: s.rev + 1 }; if (steady && (p.view || p.page || p.doc)) { const view = steady(s.view, s); if (view !== s.view) s.view = view; } subs.forEach((f) => f()); }
 export const redraw = () => set({});
 export const useStudio = <T,>(pick: (s: State) => T): T => useSyncExternalStore(subscribe, () => pick(s));
 
@@ -77,7 +84,7 @@ export const mark = () => { const was = past[past.length - 1]; return () => { co
 /** Several changes that one undo takes back. */
 export function asOne<R>(run: () => R): R { const join = mark(), out = run(); join(); return out; }
 export const endGesture = () => { lastKey = ''; };
-function step(from: Snap[], to: Snap[]) { const n = from.pop(); if (!n) return; to.push({ doc: s.doc, sel: s.sel, page: s.page }); lastKey = ''; set({ ...n, doc: poseDoc(n.doc), editing: null, cell: null, saved: false, past: past.length, future: future.length }); }
+function step(from: Snap[], to: Snap[]) { const n = from.pop(); if (!n) return; to.push({ doc: s.doc, sel: s.sel, page: s.page }); lastKey = ''; set({ ...n, doc: poseDoc(n.doc), editing: null, draft: null, cell: s.picks && n.page === s.page ? s.cell : null, saved: false, past: past.length, future: future.length }); }
 export const undo = () => step(past, future);
 export const redo = () => step(future, past);
 /** Takes the last step back for good, as when a drag is called off. */
@@ -85,7 +92,9 @@ export const forget = () => { undo(); future.pop(); set({ future: future.length 
 /** Every state that can be gone back to, the present one included, oldest first. */
 export const timeline = () => ({ docs: [...past.map((p) => p.doc), s.doc, ...future.map((p) => p.doc).reverse()], now: past.length });
 export function goTo(i: number) { while (past.length > i) undo(); while (past.length < i && future.length) redo(); }
-export function open(doc: Doc, mode: Mode = s.mode, extra: Partial<State> = {}) { past = []; future = []; lastKey = ''; moment.t = moment.live = 0; moment.playing = false; set({ doc: poseDoc(doc), mode, page: doc.pages[0].id, sel: [], editing: null, cell: null, mask: null, area: null, quick: false, tool: 'select', past: 0, future: 0, saved: true, ...extra }); trim(); }
+/** Older files kept two graphs on a layer. */
+const oneGraph = (d: Doc): Doc => { let any = false; d.pages.forEach((p) => walk(p.nodes, (n) => { any ||= !!n.comp; })); return any ? { ...d, pages: d.pages.map((p) => ({ ...p, nodes: mapNodes(p.nodes, merged) })) } : d; };
+export function open(doc: Doc, mode: Mode = s.mode, extra: Partial<State> = {}) { past = []; future = []; lastKey = ''; moment.t = moment.live = 0; moment.playing = false; set({ doc: poseDoc(oneGraph(doc)), mode, page: doc.pages[0].id, sel: [], editing: null, cell: null, mask: null, area: null, quick: false, tool: 'select', past: 0, future: 0, saved: true, ...extra }); trim(); }
 
 /* ---------- document edits ---------- */
 export const curPage = (st: State = s): Page => st.doc.pages.find((p) => p.id === st.page) ?? st.doc.pages[0];
@@ -96,4 +105,4 @@ export function patch(ids: string[], fn: Partial<Node> | ((n: Node) => Node), ke
 /** Patch the selection, reaching into groups so colour and type changes hit every layer inside. */
 export function patchDeep(p: (n: Node) => Partial<Node>, key = '') { const deep = (n: Node): Node => (n.type === 'group' ? { ...n, kids: n.kids.map(deep) } : ({ ...n, ...p(n) } as Node)); patch(s.sel, deep, key); }
 export function add(nodes: Node[], select = true, key = '') { edit((d) => setNodes(d, s.page, (ns) => [...ns, ...nodes]), key, select ? { sel: nodes.map((n) => n.id), cell: null } : {}); }
-export function remove(ids = s.sel) { const x = new Set(ids); if (x.size) edit((d) => setNodes(d, s.page, (ns) => mapNodes(ns, (n) => (x.has(n.id) && !n.locked ? null : n))), '', { sel: [], cell: null, editing: null }); }
+export function remove(ids = s.sel) { const x = new Set(ids), p = s.doc.pages.find((q) => q.id === s.page), own = s.doc.boards?.find((b) => b.id === p?.board)?.kind === 'sheet'; /* A sheet is its cells, so those stay. */ if (own) p!.nodes.forEach((n) => { if (n.type === 'table' && n.sheet) x.delete(n.id); }); if (x.size) edit((d) => setNodes(d, s.page, (ns) => mapNodes(ns, (n) => (x.has(n.id) && !n.locked ? null : n))), '', { sel: [], cell: null, editing: null }); }
