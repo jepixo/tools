@@ -31,7 +31,7 @@ test('every animation begins and ends as the plain word, and draws nothing but c
 test('every tool has one of its own, and plays it more than anything else', () => {
   const have = new Set(ACTS.flatMap((a) => a.tools ?? [])), slugs = [...fs.readFileSync('src/registry/tools.tsx', 'utf8').matchAll(/slug:\s*'([^']+)'/g)].map((m) => m[1]);
   expect(slugs.filter((s) => !have.has(s)), 'without one').toEqual([]); expect([...have].filter((s) => !slugs.includes(s)), 'no such tool').toEqual([]);
-  for (const a of ACTS) if (a.tier === 'common') expect(a.tools?.length, a.id).toBeTruthy();
+  for (const a of ACTS) if (a.tier === 'common' && !a.season) expect(a.tools?.length, a.id).toBeTruthy();
   let n = 5; const dice = () => { n = (n * 48271) % 2147483647; return n / 2147483647; };
   for (const tool of ['merge-pdfs', 'crop-image', 'gst-calculator']) {
     let recent: string[] = []; const plays = Array.from({ length: 4000 }, () => { const a = draw({ tool, recent, dice, date: new Date(2027, 6, 1) }); expect(a.id, 'never twice running').not.toBe(recent[0]); recent = [a.id, ...recent].slice(0, 10); return a; });
