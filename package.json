@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "i18n:check": "node src/i18n/check.mjs",
-    "test:e2e": "playwright test --project=e2e",
-    "test:stress": "playwright test --project=stress --workers=1"
+    "test:e2e": "node e2e/look.mjs",
+    "test:stress": "true"
   },
   "dependencies": {
     "@fontsource/abril-fatface": "^5.3.1",

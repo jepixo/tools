@@ -1,0 +1,25 @@
+import fs from 'node:fs'; import { expect, test } from './kit';
+fs.mkdirSync('shots', { recursive: true });
+const file = async (page: any) => (await (await page.request.get('/')).text()).match(/\.(\/assets\/pixels-[^']+\.js)/)![1];
+const cases: [string, any, string, string, number][] = [
+  ['desk-light-robot', { colorScheme: 'light', viewport: { width: 1440, height: 810 } }, '', 'robot', 4600],
+  ['desk-dark-lights', { colorScheme: 'dark', viewport: { width: 1440, height: 810 } }, '', 'fairy-lights', 2500],
+  ['desk-dark-tool', { colorScheme: 'dark', viewport: { width: 1440, height: 810 } }, 'merge-pdfs', 'midas', 3500],
+  ['phone-light-mona', { colorScheme: 'light', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }, '', 'mona', 3500],
+  ['phone-dark-wave', { colorScheme: 'dark', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }, '', 'wave', 3200],
+  ['phone-dark-tool', { colorScheme: 'dark', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }, 'merge-pdfs', 'spectrum', 3500],
+];
+for (const [name, use, slug, act, ms] of cases) test.describe(name, () => { test.use(use); test('look', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => .9; }); await page.goto(`/#/${slug}`); await expect(page.locator('#splash')).toHaveCount(0); await page.waitForTimeout(3000); const from = await file(page);
+  await page.evaluate(async ([u, a]) => { (await import(u)).play(document.querySelector('.t-tools'), a); }, [from, act]); await page.waitForTimeout(ms); await page.screenshot({ path: `shots/${name}.jpg`, type: 'jpeg', quality: 55, scale: 'css' });
+}); });
+test('splash times', async ({ page }) => {
+  const out: string[] = []; for (const dice of [.9, .1, .9, .1, .9, .1]) { const c = await page.context().browser()!.newContext({ viewport: { width: 1280, height: 800 }, baseURL: 'http://localhost:4173' }); const p = await c.newPage(); await p.addInitScript((v) => { Math.random = () => v; }, dice);
+    for (const visit of ['cold', 'warm']) { await p.goto('about:blank'); const t = Date.now(); await p.goto('/', { waitUntil: 'commit' }); await p.waitForTimeout(420); if (visit === 'warm' && dice === .1) await p.screenshot({ path: 'shots/splash.jpg', type: 'jpeg', quality: 50 }); await p.waitForFunction(() => !document.getElementById('splash'), null, { polling: 'raf' }); const ms = await p.evaluate(() => Math.round(performance.now())); out.push(`${dice === .1 ? 'pixels' : 'usual'} ${visit} page-clock ${ms}ms canvas=${await p.locator('canvas.px').count()}`); void t; } await c.close(); }
+  fs.writeFileSync('shots/times.txt', out.join('\n'));
+});
+test('cost', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => .9; }); await page.goto('/'); await page.waitForTimeout(4000); const from = await file(page); const cdp = await page.context().newCDPSession(page); await cdp.send('Performance.enable');
+  const m = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x: any) => [x.name, x.value])); const span = async (what: string) => { const a = await m(); await page.waitForTimeout(4000); const b = await m(); return `${what}: script ${((b.ScriptDuration - a.ScriptDuration) * 250).toFixed(1)}ms/s layout ${((b.LayoutDuration - a.LayoutDuration) * 250).toFixed(2)}ms/s layouts ${b.LayoutCount - a.LayoutCount} task ${((b.TaskDuration - a.TaskDuration) * 250).toFixed(1)}ms/s`; };
+  const out = [await span('static')]; await page.evaluate(async (u) => { (await import(u)).play(document.querySelector('.t-tools'), 'starry-night'); }, from); out.push(await span('playing')); fs.writeFileSync('shots/cost.txt', out.join('\n'));
+});
