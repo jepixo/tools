@@ -119,15 +119,20 @@
         var play = plays[Math.floor(Math.random() * plays.length)], parts = play.split(' ');
         try { sessionStorage.setItem('jpxo_splash', play); } catch (e) { /* storage is off */ }
         el.dataset.about = about;
-        // On about every other visit the word gets one of the pixel animations instead of its own, if their file is there by the time the font is. Nothing waits for it, and slow connections are left alone.
+        // On about every other visit the word gets one of the pixel animations (src/app/pixels) instead of its own. Slow connections are left alone.
         var pixels, file = '__PIXELS__', word = el.querySelector('.sp-word'), net = navigator.connection || {};
-        if (!still && !net.saveData && !/[23]g/.test(net.effectiveType) && Math.random() < .5) import(file).then(function (m) { window.jpxoPixels = pixels = m; }).catch(function () { /* it has its own */ });
+        if (!still && !net.saveData && !/[23]g/.test(net.effectiveType) && Math.random() < .5) pixels = import(file).then(function (m) { return window.jpxoPixels = m; }).catch(function () { /* the word has its own */ });
         if (!still) { el.dataset.logo = parts[0]; el.dataset.play = parts[1]; }
         var time = { eyes: 1300, frames: 1050, shuffle: 950, focus: 960, develop: 1050, levels: 950, wave: 1050, bend: 1000, pages: 900 }[parts[1]] || 850;
         // The word stays hidden until its own font is there, so it never shows in another one.
         window.jpxoSplash = Promise.race([document.fonts.load("1em 'Micro 5'"), wait(3000)]).catch(function () {}).then(function () {
-          try { if (pixels && pixels.splash(word)) { el.dataset.play = 'pixels'; time = 850; } } catch (e) { /* it has its own */ }
-          el.classList.add('is-set'); return wait(still ? 0 : time);
+          var from = performance.now();
+          if (!pixels) { el.classList.add('is-set'); return wait(still ? 0 : time); }
+          // The logo is still putting itself together, so the word can wait this long for the file. Either way the splash screen is over no later.
+          return Promise.race([pixels, wait(300)]).then(function (m) {
+            var on; try { on = m && m.splash(word); } catch (e) { /* the word has its own */ }
+            el.dataset.play = on ? 'pixels' : 'type'; el.classList.add('is-set'); return wait(850 - (performance.now() - from));
+          });
         });
       })();
     </script>

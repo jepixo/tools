@@ -100,7 +100,7 @@ test('one that begins on the splash screen goes on in the page', async ({ page }
   });
   await page.reload(); await expect(page.locator('#splash')).toHaveCount(0);
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-  expect(seen).toHaveLength(2); expect(seen[0]).toMatch(/^splash /); expect(seen[1]).toBe(seen[0].replace('splash', 'page'));
+  expect(seen, 'on the splash screen, then in the page').toHaveLength(2); expect(seen[0]).toMatch(/^splash /); expect(seen[1]).toBe(seen[0].replace('splash', 'page'));
 });
 
 test('the splash screen does not wait for them', async ({ page }) => {

@@ -147,7 +147,7 @@ export const WILD: Act[] = [
       });
       const p = t < 1.2 ? out(span(t, .3, 1.2)) : 1 - into(span(t, 1.7, 2.3)); if (p > 0) g.sprite(['yyyy........', 'yryy........', 'yyyyssssss..', 'yrrysssssss.', 'yyyyssssssss', 'yyyyssssd...', 'yryyssssd...', 'yyyysssd....'], -15 + p * 15, 3, { y: C.violet, r: C.gold, s: C.skin, d: 0xc98255 }, { edge: true });
       if (touch > 0 && crumble < .6) for (let k = 0; k < 12; k++) { const f = t * 1.3 + rnd(k, seed), n = Math.floor(f), q = Math.sin((f - n) * Math.PI) * 3.4, x = rnd(k, n) * 112 + 2, y = rnd(k, n + 9) * 36 + 2; if (Math.hypot(x, y) > spread) continue; g.rect(x - q, y, q * 2 + 1, 1, C.white); g.rect(x, y - q, 1, q * 2 + 1, C.white); }
-      if (crumble > 0) for (let k = 0; k < 40; k++) { const q = crumble * 1.4 - rnd(k) * .5; if (q > 0 && q < 1) g.dot(rnd(k, 2) * W, q * q * 44, k % 2 ? C.gold : C.yellow); }
+      if (crumble > 0) for (let k = 0; k < 40; k++) { const q = crumble * 1.5 - rnd(k) * .5; if (q > 0 && q < 1) g.dot(rnd(k, 2) * W, q * q * 44, k % 2 ? C.gold : C.yellow); }
     },
   },
 ];

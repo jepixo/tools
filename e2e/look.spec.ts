@@ -23,3 +23,10 @@ test('cost', async ({ page }) => {
   const m = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x: any) => [x.name, x.value])); const span = async (what: string) => { const a = await m(); await page.waitForTimeout(4000); const b = await m(); return `${what}: script ${((b.ScriptDuration - a.ScriptDuration) * 250).toFixed(1)}ms/s layout ${((b.LayoutDuration - a.LayoutDuration) * 250).toFixed(2)}ms/s layouts ${b.LayoutCount - a.LayoutCount} task ${((b.TaskDuration - a.TaskDuration) * 250).toFixed(1)}ms/s`; };
   const out = [await span('static')]; await page.evaluate(async (u) => { (await import(u)).play(document.querySelector('.t-tools'), 'starry-night'); }, from); out.push(await span('playing')); fs.writeFileSync('shots/cost.txt', out.join('\n'));
 });
+
+for (const [n, use] of [['p', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 }], ['d', { viewport: { width: 1280, height: 800 } }]] as const) test.describe('snap' + n, () => { test.use(use as any); test('snap', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => .9; }); await page.goto('/'); await expect(page.locator('#splash')).toHaveCount(0); await page.waitForTimeout(3000); const from = await file(page); await page.addStyleTag({ content: '.belt-stage, .landing-mark { visibility: hidden !important; }' });
+  const b = (await page.locator('.t-tools').boundingBox())!, clip = { x: b.x - 4, y: b.y - 4, width: 90, height: b.height + 8 }; await page.screenshot({ path: `shots/snap-${n}-a.png`, clip });
+  const info = await page.evaluate(async (u) => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; (await import(u)).play(document.querySelector('.t-tools'), 'moon'); window.requestAnimationFrame = raf; const w = document.querySelector('.t-tools')!, r = w.getBoundingClientRect(), c = w.querySelector('canvas')!.getBoundingClientRect(); return JSON.stringify([r.x, r.y, r.width, r.height, c.x, c.y, c.width, c.height, getComputedStyle(w).fontSize]) + 'ms'; }, from);
+  fs.writeFileSync(`shots/snap-${n}.txt`, info); await page.screenshot({ path: `shots/snap-${n}-b.png`, clip });
+}); });
