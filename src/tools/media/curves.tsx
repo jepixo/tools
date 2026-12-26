@@ -1,8 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { IconArrowAutofitHeight, IconChevronLeft, IconChevronRight, IconEaseInOut, IconLine, IconLink, IconLinkOff, IconMathFunction, IconStairs, IconTrash, IconVectorBezier2, IconZoomScan } from '@tabler/icons-react';
 import { cx } from '../../ui';
-import { IconButton, Pick, Playhead, Ruler, Zoom, clamp, type Clock } from './kit';
-import { openMenu, type Acts } from './Ctx';
+import { IconButton, Pick, Playhead, Ruler, Zoom, clamp, widest, type Clock } from './kit';
+import { carried, openMenu, type Acts } from './Ctx';
 import { FnButton, KINDS, fresh } from './functions';
 import { SAME, downOf, intoOf, keyNear, outOf, putKey, run, upOf, upTo, valueAt, type Fn, type Handle, type How, type Key, type Lane } from './keys';
 import { Pop, type PaneProps } from './panes';
@@ -25,7 +25,7 @@ export const dotOf = (keys: Key[] | undefined, t: number, value: number, how: Ho
 export interface CurvesProps extends PaneProps { lanes: Lane[]; how: How; total: number; clock: Clock; playing: boolean; theme: string; compact: boolean; empty: string; put: (lane: Lane, keys: Key[] | undefined, tag?: string) => void; putFns: (lane: Lane, fns: Fn[] | undefined, tag?: string) => void; seek: (t: number) => void }
 const SIDE = 168, PAD = 14, WIDE = 470;
 const laneOf = (p: CurvesProps) => p.lanes.find((l) => l.id === p.opt.lane) ?? p.lanes.find((l) => l.keys.length || l.fns.length) ?? p.lanes[0];
-const fitOf = (p: CurvesProps) => clamp((p.w - (p.w >= WIDE ? SIDE : 0) - PAD * 2 - 12) / Math.max(1, p.total), 2, 600);
+const fitOf = (p: CurvesProps) => clamp((p.w - (p.w >= WIDE ? SIDE : 0) - PAD * 2 - 12) / Math.max(1, p.total), widest(p.total, 2), 600);
 const zoomOf = (p: CurvesProps) => (p.opt.pps as number) ?? fitOf(p);
 const pickedOf = (p: CurvesProps, lane: Lane) => { const l = (p.opt.points as number[] | undefined) ?? []; return lane.keys.filter((k) => l.includes(k.t)); };
 
@@ -64,7 +64,7 @@ export const CurvesHead: React.FC<CurvesProps> = (p) => {
     {handled.length > 0 && <IconButton tip={loose ? 'Turn both handles together' : 'Turn each handle on its own'} on={loose} onClick={() => p.put(lane, lane.keys.map((k) => (handled.includes(k) ? { ...k, loose: !loose } : k)))}>{loose ? <IconLinkOff size={17} /> : <IconLink size={17} />}</IconButton>}
     <IconButton tip={sel.length > 1 ? `Remove ${sel.length} points` : 'Remove this point'} disabled={!sel.length} onClick={() => drop(p, lane, sel)}><IconTrash size={17} /></IconButton>
     <button type="button" className="ms-chip kf-clear" disabled={!lane.keys.length} onClick={() => p.put(lane, undefined)}>Clear</button>
-    <span className="is-end" /><IconButton tip="Fill the height" on={p.opt.tight !== false} onClick={() => p.set({ tight: p.opt.tight === false })}><IconArrowAutofitHeight size={17} /></IconButton><Zoom pps={zoomOf(p)} min={2} max={600} label="Zoom" onChange={(pps) => p.set({ pps })} /><IconButton tip="Show it all" onClick={() => p.set({ pps: undefined })}><IconZoomScan size={17} /></IconButton>
+    <span className="is-end" /><IconButton tip="Fill the height" on={p.opt.tight !== false} onClick={() => p.set({ tight: p.opt.tight === false })}><IconArrowAutofitHeight size={17} /></IconButton><Zoom pps={zoomOf(p)} min={widest(p.total, 2)} max={600} label="Zoom" onChange={(pps) => p.set({ pps })} /><IconButton tip="Show it all" onClick={() => p.set({ pps: undefined })}><IconZoomScan size={17} /></IconButton>
   </>;
 };
 const drop = (p: CurvesProps, lane: Lane, l: Key[]) => { const rest = lane.keys.filter((x) => !l.includes(x)); p.set({ points: [] }); p.put(lane, rest.length ? rest : undefined); };
@@ -101,7 +101,7 @@ export const CurvesBody: React.FC<CurvesProps> = (p) => {
     if (e.shiftKey && lane.keys.includes(k)) { p.set({ lane: lane.id, points: (was.includes(k) ? was.filter((x) => x !== k) : [...was, k]).map((x) => x.t) }); return; }
     const many = was.includes(k) ? was : [k], rest = keys.filter((x) => !many.includes(x)), from = spot(e), tag = `key${Date.now()}`, s0 = lane.at(k.t), times = many.map((x) => lane.at(x.t)), a = lane.from - Math.min(...times), b = lane.to - Math.max(...times); let far = false; p.set({ lane: lane.id, points: many.map((x) => x.t) }); hold();
     follow(e, (ev) => {
-      const at = spot(ev); let dx = at.x - from.x, dy = at.y - from.y; if (!far && Math.hypot(dx, dy) < 3) return; far = true; if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+      const at = spot(ev); let dx = at.x - from.x, dy = at.y - from.y; if (!far && Math.hypot(dx, dy) < 3) return; far = true; carried(); if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
       let ds = dx / pps; if (dx && Math.abs(s0 + ds - p.clock.t) * pps < 6) ds = p.clock.t - s0; ds = clamp(ds, Math.min(0, a), Math.max(0, b)); const du = (-dy / tall) * (hi - lo);
       const next = many.map((x) => ({ ...x, t: ds ? lane.of(limit(lane.at(x.t) + ds)) : x.t, v: dy ? downOf(lane, upOf(lane, x.v) + du) : x.v }));
       // A point dropped on another one takes its place.

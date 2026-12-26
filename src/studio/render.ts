@@ -1,13 +1,16 @@
 import { assets, newCanvas, pageShot } from './assets';
 import { NO_ADJUST, boxOf, unionBox, outline, rad, scaleSubs, toD, turned, type Adjust, type Field, type Gradient, type Node, type Page, type Rect, type TableNode, type TextNode } from './model';
 import { cutMask, cutOn, cutShape, drop, fancy, finish, grab, graphOf, maskOn, plain, preview, runGraph } from './fx';
-import { colName, show } from './sheet/formula';
+import { acting, drawShow } from './show';
+import { colName, formed, show } from './sheet/formula';
 import { moment } from './time';
 import { mix, odd, reach as soFar, touches } from './mix';
 import { lineOf, reach, walkOn } from './line';
-import { flow, setType, type Line } from './text';
+import { cellsOf, edgesOf, gridOf } from './cells';
+import { behind, flow, setType, type Line, type Piece } from './text';
 import { drawInk } from './strokes';
 import { touched } from '../tools/video/grader';
+import { onPage } from '../tools/media/links';
 
 export interface Env { fields: Field[]; scale: number; ready: () => void; hide?: string | null; live?: Map<string, HTMLCanvasElement>; noSource?: boolean; edit?: boolean }
 const paths = new WeakMap<object, Path2D>();
@@ -22,22 +25,23 @@ export function filterCss(a: Partial<Adjust> | undefined, scale = 1): string {
   if (v.brightness !== 100) o.push(`brightness(${v.brightness}%)`); if (v.contrast !== 100) o.push(`contrast(${v.contrast}%)`); if (v.saturate !== 100) o.push(`saturate(${v.saturate}%)`); if (v.hue) o.push(`hue-rotate(${v.hue}deg)`);
   if (v.grayscale) o.push(`grayscale(${v.grayscale}%)`); if (v.sepia) o.push(`sepia(${v.sepia}%)`); if (v.invert) o.push(`invert(${v.invert}%)`); if (v.blur) o.push(`blur(${v.blur * scale}px)`); return o.join(' ') || 'none';
 }
+/** A stretch with a look of its own. */
+export function drawPiece(c: CanvasRenderingContext2D, w: Piece, x: number, y: number) { const s = w.s!, by = y - s.up, W = w.w ?? 0, t = Math.max(0.6, s.size / 16); c.save(); if (s.back) { const f = c.fillStyle; c.fillStyle = s.back; c.fillRect(x + w.x, by - s.size * 0.92, W, s.size * 1.2); c.fillStyle = f; } setType(c, s); if (s.fill) c.fillStyle = s.fill; c.fillText(w.text, x + w.x, by); if (s.underline) c.fillRect(x + w.x, by + s.size * 0.12, W, t); if (s.strike) c.fillRect(x + w.x, by - s.size * 0.27, W, t); c.restore(); }
 export function drawLines(c: CanvasRenderingContext2D, lines: Line[], s: { size: number; underline: boolean; strike: boolean }, x: number, y: number) {
   for (const l of lines) {
+    if (l.words?.[0]?.s) { l.words.forEach((w) => drawPiece(c, w, x, y + l.y)); continue; }
     if (l.words) l.words.forEach((w) => c.fillText(w.text, x + w.x, y + l.y)); else c.fillText(l.text, x + l.x, y + l.y);
     const t = Math.max(0.6, s.size / 16); if (l.w && s.underline) c.fillRect(x + l.x, y + l.y + s.size * 0.12, l.w, t); if (l.w && s.strike) c.fillRect(x + l.x, y + l.y - s.size * 0.27, l.w, t);
   }
 }
-export function cellBox(n: TableNode, r: number, c: number) { return { x: n.cols.slice(0, c).reduce((a, b) => a + b, 0), y: n.rows.slice(0, r).reduce((a, b) => a + b, 0), w: n.cols[c], h: n.rows[r] }; }
-export function cellStyle(n: TableNode, r: number, c: number) { const k = n.cells[r][c]; const head = n.head && r === 0; return { ...n, weight: (k.bold ?? head ? 700 : n.weight) as 700, italic: k.italic ?? n.italic, align: k.align ?? n.align, color: k.color ?? (head ? n.headColor : '#293132'), bg: k.fill ?? (head ? n.headFill : null) }; }
+export { cellBox, cellStyle } from './cells';
 function table(c: CanvasRenderingContext2D, n: TableNode, env: Env) {
   if (n.fill) { c.fillStyle = n.fill; c.fillRect(0, 0, n.w, n.h); }
-  n.cells.forEach((row, r) => row.forEach((k, i) => {
-    const b = cellBox(n, r, i), s = cellStyle(n, r, i); if (s.bg) { c.fillStyle = s.bg; c.fillRect(b.x, b.y, b.w, b.h); }
-    const t = show(k.t, env.fields, n.cells, colName(i) + (r + 1)); if (!t) return;
-    c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); setType(c, s); const f = flow(t, s, b.w - n.pad * 2); c.fillStyle = s.color; drawLines(c, f.lines, s, b.x + n.pad, b.y + Math.max(1, (b.h - f.h) / 2)); c.restore();
-  }));
-  if (n.stroke && n.strokeW) { c.strokeStyle = n.stroke; c.lineWidth = n.strokeW; c.beginPath(); let x = 0, y = 0; [0, ...n.cols].forEach((w) => { x += w; c.moveTo(x, 0); c.lineTo(x, n.h); }); [0, ...n.rows].forEach((h) => { y += h; c.moveTo(0, y); c.lineTo(n.w, y); }); c.stroke(); }
+  const m = c.getTransform(), view = env.edit && !m.b && !m.c && m.a > 0 ? { x: -m.e / m.a, y: -m.f / m.d, w: c.canvas.width / m.a, h: c.canvas.height / m.d } : undefined; if (view && (view.x > n.w || view.y > n.h || view.x + view.w < 0 || view.y + view.h < 0)) return;
+  const grid = () => { if (!n.stroke || !n.strokeW) return; c.strokeStyle = n.stroke; c.lineWidth = n.strokeW; c.beginPath(); for (const [a, b, x, y] of gridOf(n, view)) { c.moveTo(a, b); c.lineTo(x, y); } c.stroke(); }; if (n.sheet) grid();
+  const all = [...cellsOf(n, env.fields, view)]; for (const p of all) if (p.s.bg) { c.fillStyle = p.s.bg; c.fillRect(p.box.x, p.box.y, p.box.w, p.box.h); }
+  for (const p of all) { if (!p.t) continue; c.save(); c.beginPath(); c.rect(p.clip.x, p.clip.y, p.clip.w, p.clip.h); c.clip(); setType(c, p.s); c.fillStyle = p.s.color; drawLines(c, p.lines, p.s, p.x, p.y); c.restore(); }
+  if (!n.sheet) grid(); for (const p of all) for (const e of edgesOf(p)) { c.save(); c.strokeStyle = e.color; c.lineWidth = e.w; if (e.dash) c.setLineDash(e.dash); c.beginPath(); c.moveTo(e.l[0], e.l[1]); c.lineTo(e.l[2], e.l[3]); c.stroke(); c.restore(); }
 }
 /** Draws in the node's own box, origin at its top left. */
 /** Letters that stand on a line. */
@@ -49,9 +53,9 @@ function onLine(c: CanvasRenderingContext2D, n: TextNode, t: string) {
 function body(c: CanvasRenderingContext2D, n: Node, env: Env) {
   switch (n.type) {
     case 'text': {
-      const t = show(n.text, env.fields); setType(c, n); if (n.along) return onLine(c, n, t); const f = flow(t, n, n.w, n.list); c.fillStyle = n.grad ? gradient(c, n.grad, n.w, n.h) : n.fill ?? 'transparent';
+      const t = show(n.text, env.fields); setType(c, n); if (n.along) return onLine(c, n, t); for (const b of behind(n)) { c.fillStyle = b.fill; c.fillRect(b.x, b.y, b.w, b.h); } const f = flow(t, n, n.w, n.list); c.fillStyle = n.grad ? gradient(c, n.grad, n.w, n.h) : n.fill ?? 'transparent';
       const y = n.valign === 'middle' ? (n.h - f.h) / 2 : n.valign === 'bottom' ? n.h - f.h : 0; drawLines(c, f.lines, n, 0, y);
-      if (n.stroke && n.strokeW) { c.strokeStyle = n.stroke; c.lineWidth = n.strokeW; c.lineJoin = 'round'; f.lines.forEach((l) => c.strokeText(l.text, l.x, y + l.y)); } return;
+      if (n.stroke && n.strokeW) { c.strokeStyle = n.stroke; c.lineWidth = n.strokeW; c.lineJoin = 'round'; f.lines.forEach((l) => (l.words ?? [l as Piece]).forEach((w) => { if (w.s) setType(c, w.s); c.strokeText(w.text, w.x, y + l.y - (w.s?.up ?? 0)); })); } return;
     }
     case 'image': {
       const src = env.live?.get(n.id) ?? assets.get(n.asset)?.canvas; if (!src) { c.fillStyle = '#eaeaea'; c.fillRect(0, 0, n.w, n.h); return; }
@@ -98,20 +102,22 @@ export function drawNode(c: CanvasRenderingContext2D, n: Node, env: Env) {
   if (n.hidden || env.hide === n.id) return;
   if (n.type === 'adjust') return tune(c, n, env);
   if (odd(n)) { const o = grab(c.canvas.width, c.canvas.height); o.setTransform(c.getTransform()); drawNode(o, { ...n, opacity: 1, blend: 'normal', fade: undefined } as Node, env); mix(c, o, n, touches(c, n)); drop(o); return; }
-  const rich = fancy(n, env.edit, env.live);
-  if (n.type === 'group' && !rich) {
+  const rich = fancy(n, env.edit, env.live), moves = env.edit && !moment.playing && !moment.live ? null : acting(n);
+  if (n.type === 'group' && !rich && !moves) {
     if (n.reel && env.edit && moment.onion && !moment.playing) through(c, n, env);
     if (n.opacity >= 1 && n.blend === 'normal' && !n.shadow && !n.kids.some((k) => k.type === 'adjust')) { drawNodes(c, n.kids, env); return; }
     const oc = grab(c.canvas.width, c.canvas.height); oc.setTransform(c.getTransform()); drawNodes(oc, n.kids, env); lay(c, oc, n, env); return;
   }
   c.save(); c.globalAlpha *= n.opacity; c.globalCompositeOperation = op(n.blend); if (n.rot) { c.translate(n.x + n.w / 2, n.y + n.h / 2); c.rotate(rad(n.rot)); c.translate(-n.w / 2, -n.h / 2); } else c.translate(n.x, n.y);
   if (n.adjust) c.filter = filterCss(n.adjust, env.scale); if (n.shadow) shade(c, n, env.scale);
-  if (rich) { const s = finish(n, way(n, env)); c.imageSmoothingEnabled = (s.w * env.scale) / s.canvas.width < 4; c.imageSmoothingQuality = 'high'; c.drawImage(s.canvas, s.x, s.y, s.w, s.h); } else body(c, n, env); c.restore();
+  if (moves) drawShow(c, n, way(n, env), moves, n.adjust ? filterCss(n.adjust, env.scale) : ''); else if (rich) { const s = finish(n, way(n, env)); c.imageSmoothingEnabled = (s.w * env.scale) / s.canvas.width < 4; c.imageSmoothingQuality = 'high'; c.drawImage(s.canvas, s.x, s.y, s.w, s.h); } else body(c, n, env); c.restore();
 }
 /** Puts what was drawn on another canvas of the same size down as one layer. */
 function lay(c: CanvasRenderingContext2D, o: CanvasRenderingContext2D, n: Node, env: Env) { if (odd(n)) { let q = o; if (n.shadow) { q = grab(o.canvas.width, o.canvas.height); shade(q, n, env.scale); q.drawImage(o.canvas, 0, 0); drop(o); } mix(c, q, n, touches(c, n)); drop(q); return; } c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = n.opacity; c.globalCompositeOperation = op(n.blend); if (n.shadow) shade(c, n, env.scale); c.drawImage(o.canvas, 0, 0); c.restore(); drop(o); }
 const inside = (n: Node, env: Env) => (g: CanvasRenderingContext2D, k: number) => { if (n.type !== 'group') return body(g, n, { ...env, scale: k }); g.translate(-n.x, -n.y); drawNodes(g, n.kids, { ...env, scale: k }); };
-const way = (n: Node, env: Env) => ({ scale: env.scale, edit: env.edit, live: env.live, extra: n.type === 'group' ? [env.fields, env.hide, env.edit && JSON.stringify(preview)] : n.type === 'text' || n.type === 'table' ? [env.fields] : [], draw: inside(n, env), grad: (g: CanvasRenderingContext2D, s: { grad: Gradient }) => gradient(g, s.grad, n.w, n.h) });
+/** What the formulas in a layer say right now, so that its picture is drawn anew when they say something else. */
+const told = (n: Node, fields: Field[]): string => (n.type === 'text' ? (formed(n.text) ? show(n.text, fields) : '') : n.type === 'group' ? n.kids.map((k) => told(k, fields)).join('') : n.type === 'table' && n.cells.some((r) => r.some((c) => formed(c.t))) ? n.cells.map((r, y) => r.map((c, x) => (formed(c.t) ? show(c.t, fields, n.cells, colName(x) + (y + 1)) : '')).join('\t')).join('\n') : '');
+const way = (n: Node, env: Env) => ({ scale: env.scale, edit: env.edit, live: env.live, extra: n.type === 'group' ? [env.fields, told(n, env.fields), env.hide, env.edit && JSON.stringify(preview)] : n.type === 'text' || n.type === 'table' ? [env.fields, told(n, env.fields)] : [], draw: inside(n, env), ...(n.type === 'text' && !n.along && { words: { lines: () => { const f = flow(show(n.text, env.fields), n, n.w, n.list); return { lines: f.lines, y: n.valign === 'middle' ? (n.h - f.h) / 2 : n.valign === 'bottom' ? n.h - f.h : 0 }; }, write: (g: CanvasRenderingContext2D, text: string, s?: Piece['s']) => { setType(g, s ?? n); g.fillStyle = n.grad ? gradient(g, n.grad, n.w, n.h) : n.fill ?? 'transparent'; const w = g.measureText(text).width; drawLines(g, [{ text, x: 0, y: 0, w, ...(s && { words: [{ text, x: 0, w, s }] }) }], n, 0, 0); if (n.stroke && n.strokeW) { g.strokeStyle = n.stroke; g.lineWidth = n.strokeW; g.lineJoin = 'round'; g.strokeText(text, 0, 0); } } } }), grad: (g: CanvasRenderingContext2D, s: { grad: Gradient }) => gradient(g, s.grad, n.w, n.h) });
 /** A layer without its effects, at most `max` pixels large. */
 export function bare(n: Node, fields: Field[], max: number) { const k = Math.min(max / Math.max(1, n.w, n.h), n.type === 'image' ? (assets.get(n.asset)?.w ?? n.w) / n.w : 4), env: Env = { fields, scale: k, ready: () => {} }; return plain(n, k, way(n, env)); }
 /** Layers from bottom to top. One marked `clip` shows only on the layer beneath, and those stay together. */
@@ -148,8 +154,9 @@ function shade(c: CanvasRenderingContext2D, n: Node, k: number) { const s = n.sh
 function through(c: CanvasRenderingContext2D, g: Extract<Node, { type: 'group' }>, env: Env) {
   const at = g.kids.findIndex((k) => !k.hidden); if (at < 0) return; for (let i = moment.onion; i > 0; i--) for (const d of [-i, i]) { const k = g.kids[at + d]; if (!k) continue; const o = grab(c.canvas.width, c.canvas.height); o.setTransform(c.getTransform()); drawNode(o, { ...k, hidden: undefined } as Node, env); o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-atop'; o.globalAlpha = 0.7; o.fillStyle = d < 0 ? '#e03131' : '#3fa0ff'; o.fillRect(0, 0, o.canvas.width, o.canvas.height); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.34 / i; c.drawImage(o.canvas, 0, 0); c.restore(); drop(o); }
 }
-export function drawPage(c: CanvasRenderingContext2D, p: Page, env: Env, clip = true) {
-  moment.onion = env.edit ? p.time?.onion ?? 0 : 0;
+export function drawPage(c: CanvasRenderingContext2D, p: Page, env: Env, clip = true) { onPage(p.id, () => paintPage(c, p, env, clip)); }
+function paintPage(c: CanvasRenderingContext2D, p: Page, env: Env, clip: boolean) {
+  moment.onion = env.edit ? p.time?.onion ?? 0 : 0; moment.len = p.time?.len ?? 0;
   c.save(); if (clip) { c.beginPath(); c.rect(0, 0, p.w, p.h); c.clip(); }
   if (p.bg) { c.fillStyle = p.bg; c.fillRect(0, 0, p.w, p.h); }
   if (p.src && !env.noSource) { const s = pageShot(p.src.asset, p.src.index, p.src.rot, env.scale, env.ready); if (s) c.drawImage(s, 0, 0, p.w, p.h); }
@@ -163,11 +170,11 @@ export function drawPage(c: CanvasRenderingContext2D, p: Page, env: Env, clip = 
   drawNodes(c, p.nodes, env); c.restore();
 }
 /** Final-quality raster of a page, waiting for its PDF page to be drawn. */
-export async function rasterPage(p: Page, fields: Field[], scale: number, transparent = false): Promise<HTMLCanvasElement> {
+export async function rasterPage(p: Page, fields: Field[], scale: number, transparent = false, /** Part of a film: what moves by itself is shown on its way, not at rest. */ film = false): Promise<HTMLCanvasElement> {
   const o = newCanvas(p.w * scale, p.h * scale), c = o.getContext('2d', { willReadFrequently: true })!; c.scale(o.width / p.w, o.height / p.h);
   if (p.bg && !transparent) { c.fillStyle = p.bg; c.fillRect(0, 0, p.w, p.h); }
   if (p.src) { const { shootPage } = await import('./assets'); const s = await shootPage(p.src.asset, p.src.index, p.src.rot, scale); if (s) c.drawImage(s.canvas, 0, 0, p.w, p.h); }
-  drawNodes(c, p.nodes, { fields, scale, ready: () => {} }); return o;
+  const len = moment.len; moment.len = film ? p.time?.len ?? 0 : 0; drawNodes(c, p.nodes, { fields, scale, ready: () => {} }); moment.len = len; return o;
 }
 /** The box all of these layers paint in: their own boxes, and as much more as brushes, shadows and outlines really cover. */
 export function paintedBox(nodes: Node[], fields: Field[]): Rect {
@@ -179,5 +186,5 @@ export function paintedBox(nodes: Node[], fields: Field[]): Rect {
 }
 export function rasterNodes(nodes: Node[], fields: Field[], scale: number, pad = 0): { canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number } {
   const bs = nodes.map(boxOf); const x = Math.min(...bs.map((b) => b.x)) - pad, y = Math.min(...bs.map((b) => b.y)) - pad, w = Math.max(...bs.map((b) => b.x + b.w)) + pad - x, h = Math.max(...bs.map((b) => b.y + b.h)) + pad - y;
-  const canvas = newCanvas(w * scale, h * scale), c = canvas.getContext('2d', { willReadFrequently: true })!; c.scale(canvas.width / w, canvas.height / h); c.translate(-x, -y); drawNodes(c, nodes, { fields, scale, ready: () => {} }); return { canvas, x, y, w, h };
+  const canvas = newCanvas(w * scale, h * scale), c = canvas.getContext('2d', { willReadFrequently: true })!; c.scale(canvas.width / w, canvas.height / h); c.translate(-x, -y); const len = moment.len; moment.len = 0; drawNodes(c, nodes, { fields, scale, ready: () => {} }); moment.len = len; return { canvas, x, y, w, h };
 }

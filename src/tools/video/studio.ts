@@ -25,7 +25,7 @@ export interface Studio {
   setProject: (next: Project) => void; onProject: (patch: Partial<Project>, tag?: string) => void;
   onClip: (id: string, patch: Partial<Clip>, tag?: string) => void; onText: (id: string, patch: Partial<TextItem>, tag?: string) => void; onAudio: (id: string, patch: Partial<AudioItem>, tag?: string) => void;
   /** Sets values of an item. One that has points gets a point at the playhead instead. */ turn: (sel: NonNullable<Selection>, patch: Record<string, number>, tag?: string) => void;
-  setKeys: (sel: NonNullable<Selection>, id: string, keys: Key[] | undefined, last?: number, tag?: string) => void; setFns: (sel: NonNullable<Selection>, id: string, fns: Fn[] | undefined, tag?: string) => void; clearGrade: (id: string) => void;
+  setKeys: (sel: NonNullable<Selection>, id: string, keys: Key[] | undefined, last?: number, tag?: string) => void; setFns: (sel: NonNullable<Selection>, id: string, fns: Fn[] | undefined, tag?: string) => void; clearGrade: (id: string, tag?: string) => void;
   /** Changes a clip or a text, whichever has this id. */ onLayer: (id: string, patch: Partial<Clip> & Partial<TextItem>, tag?: string) => void;
   /** Lets a number node drive a slider of a layer, or stops it. */ feed: (id: string, dial: string, from?: string, tag?: string) => void;
   /** Changes a layer's nodes. */ onNodes: (id: string, fn: (l: ColourNode[]) => ColourNode[], tag?: string, board?: Board, /** More to do with the layer in the same step. */ then?: <T extends Layer>(x: T) => T) => void; /** Sets the points of several values in one step. */ setMany: (sel: NonNullable<Selection>, all: Record<string, { keys?: Key[]; last?: number }>, tag?: string) => void;
@@ -35,6 +35,7 @@ export interface Studio {
   gradeAll: (g: Grade) => void; cutAll: (id: string) => void; transition: (id: string, kind: TransitionKind | null) => void;
   browse: (kind: 'media' | 'audio') => void; take: (files: File[], put: boolean) => Promise<Asset[]>; place: (list: Asset[], at?: number, over?: boolean) => void; hide: (a: Asset) => void;
   addText: (style: Omit<TextItem, 'id' | 'start' | 'duration'>) => void; record: () => void; save: () => void;
+  /** Begins a drawing over the video at the playhead. */ draw: () => void;
   split: () => void; copy: () => void; remove: () => void; cutOff: (side: 'left' | 'right') => void;
   /** Shows a slider in the graph editor. */ /** Shows an editor, in a panel of its own if none has it yet. */ show: (kind: string, opt?: Record<string, unknown>, /** Leaves the layout as it is if no panel has it. */ calm?: boolean) => void; graph: (lane: string) => void;
   /** Brings a shelf of the library into view, in the library panel used last. */ openTab: (t: LibraryTab) => void;

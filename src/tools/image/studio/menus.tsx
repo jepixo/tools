@@ -9,7 +9,7 @@ import { fitAll, fitPage } from '../../../studio/Stage';
 import { edit, get, goTo, redo, set, setPage, timeline, undo } from '../../../studio/store';
 import { toast } from '../../../ui';
 import type { Acts } from '../../media/Ctx';
-import { ADJUST, adjustWith } from './acts';
+import { adjustList } from './adjust';
 import { setGuide, setMirror } from './drawing';
 
 export const SIZES: [string, [string, number, number][]][] = [
@@ -42,7 +42,7 @@ export const pageActs = (p: Page, rename?: () => void, at?: { x: number; y: numb
     { name: 'Size', keys: `${Math.round(p.w)} × ${Math.round(p.h)}`, more: () => [{ name: 'Fit to what is on it', off: !p.nodes.length, run: on(trimPage) }, { name: 'Swap width and height', run: on(() => sizePage(p.h, p.w, 0, 0)) }, null, ...sizes((w, h) => on(() => sizePage(w, h, 0, 0))())] },
     { name: 'Turn', more: () => [{ name: 'To the right', run: on(() => turnPage(90)) }, { name: 'To the left', run: on(() => turnPage(-90)) }] },
     { name: 'Colour', more: () => [{ name: 'See-through', on: !p.bg, run: () => edit((o) => setPage(o, p.id, (q) => ({ ...q, bg: null }))) }, ...[...new Set(['#ffffff', '#000000', ...(d.swatches ?? ['#f4efe6', '#293132', '#e03131', '#f2aa00', '#3fc557', '#2450d6'])])].slice(0, 14).map((c) => ({ name: c, hue: c, on: p.bg === c, run: () => edit((o) => setPage(o, p.id, (q) => ({ ...q, bg: c }))) }))] },
-    ...(at ? guides(p) : []), { name: 'Add an adjustment', more: () => ADJUST.map(([name, v]) => ({ name, run: on(() => adjustWith(v, name)) })) },
+    ...(at ? guides(p) : []), { name: 'Add an adjustment', more: () => (at && set({ sel: [] }), adjustList()) },
     { name: 'Flatten', off: !p.nodes.length && !p.src, more: () => ['To pixels', { name: 'The page into one picture', run: on(() => void flattenPage(p.id)) }, { name: 'Every layer into pixels', off: !p.nodes.length, run: () => onPage('pixels', p.id) }, 'To shapes', { name: 'All text into shapes', off: !p.nodes.length, run: () => onPage('text', p.id) }, { name: 'Everything but pictures into shapes', off: !p.nodes.length, run: () => onPage('shapes', p.id) }] }, null,
     { name: 'Delete page', keys: 'Del', bad: true, off: d.pages.filter((q) => !q.loose).length < 2 && !d.boards, run: () => deletePage(p.id) },
   ];

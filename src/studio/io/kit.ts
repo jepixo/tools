@@ -62,9 +62,9 @@ export function rounded(x: number, y: number, w: number, h: number, r: number[])
   return [{ closed: true, pts: P }];
 }
 /** A document of canvases, each with its pages and what lies loose around them. */
-export function docOf(name: string, canvases: { name: string; flow?: Board['flow']; pages: Page[]; loose?: Node[] }[], extra: Partial<Doc> = {}): Doc {
+export function docOf(name: string, canvases: { name: string; flow?: Board['flow']; kind?: Board['kind']; pages: Page[]; loose?: Node[] }[], extra: Partial<Doc> = {}): Doc {
   const boards: Board[] = [], pages: Page[] = [];
-  for (const c of canvases) { const id = uid('b'); boards.push({ id, name: c.name, flow: c.flow ?? 'free' }); pages.push(...c.pages.map((p) => ({ ...p, board: id })), make.page(1600, 1000, 'Canvas', { board: id, loose: true, bg: null, margin: 0, nodes: c.loose ?? [] })); }
+  for (const c of canvases) { const id = uid('b'); boards.push({ id, name: c.name, flow: c.flow ?? 'free', ...(c.kind && { kind: c.kind }) }); pages.push(...c.pages.map((p) => ({ ...p, board: id })), make.page(1600, 1000, 'Canvas', { board: id, loose: true, bg: null, margin: 0, nodes: c.loose ?? [] })); }
   return { id: uid('d'), name: name.replace(/\.[^.]+$/, ''), pages, fields: [], boards, ...extra };
 }
 /** What to tell once a file is open. */

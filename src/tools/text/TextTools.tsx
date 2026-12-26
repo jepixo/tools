@@ -34,9 +34,9 @@ export const WordCounterTool: React.FC<ToolContextProps> = ({ attachedText, pres
 export const CaseConverterTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
   const { t, intlLocale } = useI18n();
   const [text, setText] = useState((preset?.text as string) || attachedText || '');
-  const toTitle = (s: string) => s.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
-  const toSentence = (s: string) => s.toLowerCase().replace(/(^\s*\w|[.!?]\s+\w)/g, (c) => c.toUpperCase());
-  const words = (s: string) => s.trim().replace(/([a-z])([A-Z])/g, '$1 $2').split(/[\s_-]+/).filter(Boolean);
+  const toTitle = (s: string) => s.replace(/[\p{L}\p{N}_]\S*/gu, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+  const toSentence = (s: string) => s.toLowerCase().replace(/(^\s*[\p{L}\p{N}]|[.!?]\s+[\p{L}\p{N}])/gu, (c) => c.toUpperCase());
+  const words = (s: string) => s.trim().replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').split(/[\s_-]+/).filter(Boolean);
   const toCamel = (s: string) => words(s).map((w, i) => i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()).join('');
   const toSnake = (s: string) => words(s).map((w) => w.toLowerCase()).join('_');
   const toKebab = (s: string) => words(s).map((w) => w.toLowerCase()).join('-');
@@ -165,14 +165,17 @@ export const UrlEncodeTool: React.FC<ToolContextProps> = ({ attachedText, preset
   const { t, intlLocale } = useI18n();
   const [input, setInput] = useState((preset?.text as string) || attachedText || '');
   const [output, setOutput] = useState('');
+  const [err, setErr] = useState('');
+  const go = (work: (s: string) => string) => { try { setOutput(work(input)); setErr(''); } catch { setOutput(''); setErr(t('text.invalidUrl')); } };
   return (
     <div className="field" style={{ gap: 10 }}>
       <textarea className="textarea mono" rows={4} placeholder={t('text.urlPlaceholder')} value={input} onChange={(e) => setInput(e.target.value)} />
       <div className="row">
-        <button type="button" className="btn" onClick={() => setOutput(encodeURIComponent(input))}>{t('text.encode')}</button>
-        <button type="button" className="btn-ye" onClick={() => { try { setOutput(decodeURIComponent(input)); } catch { setOutput(t('text.invalidUrl')); } }}>{t('text.decode')}</button>
+        <button type="button" className="btn" onClick={() => go(encodeURIComponent)}>{t('text.encode')}</button>
+        <button type="button" className="btn-ye" onClick={() => go(decodeURIComponent)}>{t('text.decode')}</button>
         {output && <button type="button" className="btn-ghost" onClick={() => copyToClipboard(output)}>{t('common.copy')}</button>}
       </div>
+      {err && <div className="notice warn">{err}</div>}
       {output && <textarea className="textarea mono" rows={4} readOnly value={output} />}
     </div>
   );

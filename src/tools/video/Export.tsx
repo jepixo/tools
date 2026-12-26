@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { IconDownload, IconFlagFilled, IconX } from '@tabler/icons-react';
-import { formatBytes, triggerDownload } from '../../utils/format';
+import { triggerDownload } from '../../utils/format';
 import { toast } from '../../ui';
 import { LOUD } from '../audio/mixer';
 import { Swap } from './colour';
 import { Choose, Count, IconButton, Pick, useClock } from '../media/kit';
+import { size as sizeText } from '../media/Projects';
 import { formats, type Engine, type Job } from './engine';
 import { canFilm, canSing } from './film';
 import { FPS, SHORTS, exact, marked, setOf, shortOf, sizeOf, timecode, type Project } from './model';
@@ -50,7 +51,7 @@ export const ExportRun: React.FC<{ engine: Engine; project: Project; out: Out; t
     <div className="ms-veil"><div ref={box} className="ms-dialog is-run" role="dialog" aria-modal aria-label="Export" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') close(); }}>
       <header><h2>{done ? 'Saved' : 'Exporting'}</h2><IconButton tip={done ? 'Close' : 'Cancel'} onClick={close}><IconX size={20} /></IconButton></header>
       {job.what !== 'sound' && <div className="ms-run-pic" data-clear={job.clear || undefined}><canvas ref={small} /></div>}
-      <footer>{done ? <><p>{file} ({formatBytes(done.size)})</p><button type="button" className="ms-btn" onClick={() => triggerDownload(done, file)}><IconDownload size={18} />Save again</button><button type="button" className="ms-btn is-main ms-go" onClick={onClose}>Done</button></>
+      <footer>{done ? <><p>{file} ({sizeText(done.size)})</p><button type="button" className="ms-btn" onClick={() => triggerDownload(done, file)}><IconDownload size={18} />Save again</button><button type="button" className="ms-btn is-main ms-go" onClick={onClose}>Done</button></>
         : <div className="ms-run">{job.what === 'sound' ? <p>Mixing the sound</p> : <Progress engine={engine} from={from} to={to} />}<button type="button" className="ms-btn ms-go" onClick={close}>Cancel</button></div>}</footer>
     </div></div>
   );
@@ -86,7 +87,7 @@ export const ExportBody: React.FC = () => {
         {quick && can && <div className="ms-line"><span>Way</span><Pick label="Way" value={o.way} items={[{ value: 'every', label: 'Every frame' }, { value: 'quick', label: 'Quick' }]} onChange={(way) => set({ way })} /></div>}
         {quick && (o.way === 'quick' || !can) && <p className="ms-note">It plays through once while it records, so keep this tab open. Loudness and the sound switch have no effect this way.</p>}
       </section>
-      <section className="is-go"><p className="ms-note">{cannot ? 'This browser cannot write that. Try the other format or a smaller size.' : <>{o.what === 'sound' ? '' : `${w} × ${h}, `}{timecode(p.seconds, fps)}{film && `, up to ${formatBytes(((job.bits + (job.silent ? 0 : 192_000)) / 8) * p.seconds)}`}</>}</p><button type="button" className="ms-btn is-main" disabled={!p.seconds || cannot} onClick={startExport}><IconDownload size={18} />Export</button></section>
+      <section className="is-go"><p className="ms-note">{cannot ? 'This browser cannot write that. Try the other format or a smaller size.' : <>{o.what === 'sound' ? '' : `${w} × ${h}, `}{timecode(p.seconds, fps)}{film && `, up to ${sizeText(((job.bits + (job.silent ? 0 : 192_000)) / 8) * p.seconds)}`}</>}</p><button type="button" className="ms-btn is-main" disabled={!p.seconds || cannot} onClick={startExport}><IconDownload size={18} />Export</button></section>
     </div>
   );
 };

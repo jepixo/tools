@@ -4,7 +4,8 @@ import { family } from './fonts';
 import { make, spin, unionBox, walk, type GroupNode, type Node, type PathNode, type Pt, type Rect, type Sub, type TableNode, type TextNode } from './model';
 import { bakeIn, mergeAll } from './ops';
 import { edges, expand, trace } from './paths';
-import { cellBox, cellStyle, rasterNodes, rasterPage } from './render';
+import { cellsOf } from './cells';
+import { rasterNodes, rasterPage } from './render';
 import { colName, show } from './sheet/formula';
 import { curPage, edit, endGesture, fresh, get, mark, set, setNodes, setPage } from './store';
 import { flow, setType } from './text';
@@ -36,7 +37,7 @@ function glyph(g: Glyph, k: number, dx: number, dy: number, lean: number): Sub[]
 interface Letter { name: string; subs: Sub[] }
 /** Straight from the font: exactly as drawn. Null if the font has no file or lacks a letter, or would come out differently. */
 async function exact(n: TextNode, t: string): Promise<Letter[] | null> {
-  const f = family(n.font), ws = Object.keys(f.ttf ?? {}).map(Number); if (!ws.length || n.along || (n.weight >= 600 && Math.max(...ws) < 600)) return null; const w = ws.reduce((a, b) => (Math.abs(b - n.weight) < Math.abs(a - n.weight) ? b : a)); let font: Font; const own = n.italic && f.lean?.[w]; try { font = await fontFile(own || f.ttf![w]!); } catch (e) { console.warn(e); return null; }
+  const f = family(n.font), ws = Object.keys(f.ttf ?? {}).map(Number); if (!ws.length || n.along || (n.weight >= 600 && Math.max(...ws) < 600)) return null; if (n.marks?.length) return null; const w = ws.reduce((a, b) => (Math.abs(b - n.weight) < Math.abs(a - n.weight) ? b : a)); let font: Font; const own = n.italic && f.lean?.[w]; try { font = await fontFile(own || f.ttf![w]!); } catch (e) { console.warn(e); return null; }
   const l = flow(t, n, n.w, n.list), y0 = n.valign === 'middle' ? (n.h - l.h) / 2 : n.valign === 'bottom' ? n.h - l.h : 0, k = n.size / font.unitsPerEm, out: Letter[] = [], bars: { x: number; y: number; w: number }[] = [], thick = Math.max(0.6, n.size / 16); setType(probe, n);
   for (const line of l.lines) {
     for (const p of line.words ?? [{ text: line.text, x: line.x }]) {
@@ -50,7 +51,7 @@ async function exact(n: TextNode, t: string): Promise<Letter[] | null> {
   const all = out.flatMap((o) => o.subs), big = all.reduce((m, s) => { const a = areaOfLoop(s.pts); return Math.abs(a) > Math.abs(m) ? a : m; }, 0);
   for (const b of bars) { const pts: Pt[] = [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + thick }, { x: b.x, y: b.y + thick }]; out.push({ name: 'Line', subs: [{ closed: true, pts: big < 0 ? pts.reverse() : pts }] }); } return out;
 }
-const plain = (n: Node): Node => ({ ...n, rot: 0, opacity: 1, blend: 'normal', shadow: undefined, adjust: undefined, nodes: undefined, comp: undefined, nums: undefined, drives: undefined, mask: undefined, cut: undefined, fade: undefined, clip: undefined, styles: undefined, hidden: undefined, keys: undefined, span: undefined }) as Node;
+const plain = (n: Node): Node => ({ ...n, rot: 0, opacity: 1, blend: 'normal', shadow: undefined, adjust: undefined, nodes: undefined, comp: undefined, nums: undefined, drives: undefined, mask: undefined, cut: undefined, fade: undefined, clip: undefined, styles: undefined, hidden: undefined, keys: undefined, fns: undefined, rest: undefined, span: undefined }) as Node;
 /** Where an edge runs in a canvas, as curves in units of the page. */
 const around = (a: (x: number, y: number) => number, w: number, h: number, k: number, ox: number, oy: number, tol: number, least = 5) => edges(a, w, h).filter((l) => l.length > 5 && Math.abs(areaOfLoop(l.map(([x, y]) => ({ x, y })))) > least).map((l) => trace(l.map(([x, y]): P => [(x - 0.5) / k + ox, (y - 0.5) / k + oy]), true, tol / k, 60));
 /** Drawn large, and its edge followed: for every font and script there is. */
@@ -62,14 +63,14 @@ function followed(n: TextNode): Letter[] {
   return sets.sort((x, y) => (Math.abs(x[0].c - y[0].c) > n.size * 0.7 ? x[0].c - y[0].c : x[0].a - y[0].a)).map((l, i) => ({ name: `Letter ${i + 1}`, subs: l.map((q) => q.s) }));
 }
 /** What a layer keeps when it becomes something else. */
-const looks = (n: Node): Partial<PathNode> => { const { name, x, y, w, h, rot, opacity, blend, hidden, locked, clip, shadow, adjust, styles, mask, cut, fade, nodes, comp, nums, drives, keys, span, fill, grad, stroke, strokeW, dash, edge, ink } = n; return { name, x, y, w, h, rot, opacity, blend, hidden, locked, clip, shadow, adjust, styles, mask, cut, fade, nodes, comp, nums, drives, keys, span, fill, grad, stroke, strokeW, dash, edge, ink }; };
-const tied = (n: Node) => !!(n.mask || n.cut || n.nodes?.length || n.comp?.length || n.fade || n.keys || n.shadow || n.styles);
+const looks = (n: Node): Partial<PathNode> => { const { name, x, y, w, h, rot, opacity, blend, hidden, locked, clip, shadow, adjust, styles, mask, cut, fade, nodes, comp, nums, drives, keys, fns, rest, span, fill, grad, stroke, strokeW, dash, edge, ink } = n; return { name, x, y, w, h, rot, opacity, blend, hidden, locked, clip, shadow, adjust, styles, mask, cut, fade, nodes, comp, nums, drives, keys, fns, rest, span, fill, grad, stroke, strokeW, dash, edge, ink }; };
+const tied = (n: Node) => !!(n.mask || n.cut || n.nodes?.length || n.comp?.length || n.fade || n.keys || n.fns || n.shadow || n.styles);
 async function letters(n: TextNode, o: ToShapes): Promise<Node[]> {
   const t = show(n.text, get().doc.fields); if (!t.trim()) return [n]; if (/\p{Extended_Pictographic}/u.test(t) && !/^[\d\s#*©®™]*$/u.test(t)) return coloured(n, 'many');
   const l = (await exact(n, t)), list = l ?? followed(n); if (!list.length) return [n];
   // What hangs on the box of the text, like a mask or a flow of colours, needs that box to stay as it is.
   const stay = tied(n) || !!n.grad, style = { ...looks(n), ...(n.stroke && { edge: { ...n.edge, join: 'round' as const } }), ...(!l && { evenodd: true }) }, one = (subs: Sub[], more: Partial<PathNode>) => { const p = make.path({ x: n.x, y: n.y, w: n.w, h: n.h }, subs, { ...style, ...more }); return stay ? p : rebox(p, subs); };
-  if (!o.letters || list.length < 2 || n.mask || n.cut || n.nodes?.length || n.comp?.length || n.keys) return [{ ...one(list.flatMap((q) => q.subs), {}), id: n.id }];
+  if (!o.letters || list.length < 2 || n.mask || n.cut || n.nodes?.length || n.comp?.length || n.keys || n.fns) return [{ ...one(list.flatMap((q) => q.subs), {}), id: n.id }];
   const kids = list.map((q) => one(q.subs, { name: q.name, opacity: 1, blend: 'normal', hidden: undefined, locked: undefined, clip: undefined, shadow: undefined, styles: undefined, adjust: undefined, fade: undefined, span: undefined })), { opacity, blend, hidden, locked, clip, shadow, styles, adjust, fade, span } = n; return [{ ...make.group(kids, n.name), id: n.id, opacity, blend, hidden, locked, clip, shadow, styles, adjust, fade, span }];
 }
 
@@ -106,7 +107,7 @@ async function coloured(n: Node, how: Colours): Promise<Node[]> {
 const placed = (n: Node, r: Rect): Rect & { rot: number } => { const [x, y] = spin(n.x + r.x + r.w / 2, n.y + r.y + r.h / 2, n.x + n.w / 2, n.y + n.h / 2, n.rot); return { x: x - r.w / 2, y: y - r.h / 2, w: r.w, h: r.h, rot: n.rot }; };
 async function grid(n: TableNode, o: ToShapes): Promise<Node[]> {
   const kids: Node[] = [], fields = get().doc.fields, box = (r: Rect, fill: string, name: string) => { const p = placed(n, r); kids.push(toPath({ ...make.rect(p, { fill, stroke: null, name }), rot: p.rot })); }; if (n.fill) box({ x: 0, y: 0, w: n.w, h: n.h }, n.fill, 'Ground');
-  for (let r = 0; r < n.rows.length; r++) for (let c = 0; c < n.cols.length; c++) { const b = cellBox(n, r, c), s = cellStyle(n, r, c); if (s.bg) box(b, s.bg, 'Cell'); const t = show(n.cells[r][c].t, fields, n.cells, colName(c) + (r + 1)); if (!t) continue; const w = Math.max(1, b.w - n.pad * 2), f = flow(t, s, w), p = placed(n, { x: b.x + n.pad, y: b.y + Math.max(1, (b.h - f.h) / 2), w, h: Math.max(1, f.h) }), { font, size, weight, italic, underline, strike, align, line, letter, word } = s; kids.push(...(await letters({ ...make.text(p, t, { font, size, weight, italic, underline, strike, align, line, letter, word, fill: s.color, auto: false, name: t.slice(0, 30) }), rot: p.rot }, o))); }
+  for (const q of cellsOf(n, fields)) { const { s, t } = q; if (s.bg) box(q.box, s.bg, 'Cell'); if (!t) continue; const p = placed(n, { x: q.x, y: q.y, w: Math.max(1, q.box.w - n.pad * 2), h: Math.max(1, q.lines.length * s.size * s.line) }), { font, size, weight, italic, underline, strike, align, line, letter, word } = s; kids.push(...(await letters({ ...make.text(p, t, { font, size, weight, italic, underline, strike, align, line, letter, word, fill: s.color, auto: false, name: t.slice(0, 30) }), rot: p.rot }, o))); }
   if (n.stroke && n.strokeW) { const subs: Sub[] = []; let x = 0, y = 0; for (const w of [0, ...n.cols]) { x += w; subs.push({ closed: false, pts: [{ x, y: 0 }, { x, y: n.h }] }); } for (const h of [0, ...n.rows]) { y += h; subs.push({ closed: false, pts: [{ x: 0, y }, { x: n.w, y }] }); } kids.push(make.path({ x: n.x, y: n.y, w: n.w, h: n.h }, subs, { rot: n.rot, stroke: n.stroke, strokeW: n.strokeW, fill: null, name: 'Lines' })); }
   if (!kids.length) return [n]; const { opacity, blend, hidden, locked, clip, shadow, styles, fade } = n; return [{ ...make.group(kids, n.name), id: n.id, open: false, opacity, blend, hidden, locked, clip, shadow, styles, fade }];
 }

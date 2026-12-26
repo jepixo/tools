@@ -58,10 +58,12 @@ export function areaBox(a: Area): Rect | null { const p = a.box;
 
 /* ---------- by colour and content ---------- */
 const flats = new WeakMap<Page, Map<number, HTMLCanvasElement>>();
+/** Told when a page's source has loaded, so small views draw again. */
+export const onFlat = new Set<(p: Page) => void>();
 /** The finished page as one picture. Out on the canvas, what lies in a box. */
 export function flat(p: Page, max: number, b?: Rect): HTMLCanvasElement {
   if (b && p.loose) { const k = Math.min(fine(b), max / Math.max(b.w, b.h)), c = newCanvas(b.w * k, b.h * k), g = g2(c); g.scale(c.width / b.w, c.height / b.h); g.translate(-b.x, -b.y); drawPage(g, p, { fields: get().doc.fields, scale: k, ready: () => {} }, false); return c; }
-  let m = flats.get(p); if (!m) flats.set(p, (m = new Map())); let c = m.get(max); if (!c) { const k = Math.min(fine(p), max / Math.max(p.w, p.h)); c = newCanvas(p.w * k, p.h * k); const g = g2(c); g.scale(c.width / p.w, c.height / p.h); drawPage(g, p, { fields: get().doc.fields, scale: k, ready: () => flats.delete(p) }, false); m.set(max, c); } return c;
+  let m = flats.get(p); if (!m) flats.set(p, (m = new Map())); let c = m.get(max); if (!c) { const k = Math.min(fine(p), max / Math.max(p.w, p.h)); c = newCanvas(p.w * k, p.h * k); const g = g2(c); g.scale(c.width / p.w, c.height / p.h); drawPage(g, p, { fields: get().doc.fields, scale: k, ready: () => { flats.delete(p); onFlat.forEach((f) => f(p)); } }, false); m.set(max, c); } return c;
 }
 const fromBits = (bits: Uint8Array | Uint8ClampedArray, w: number, h: number, p: Rect) => { const s = newCanvas(w, h), g = g2(s), im = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255; im.data[i * 4 + 3] = bits[i]; } g.putImageData(im, 0, 0); const c = empty(p), o = g2(c); o.imageSmoothingQuality = 'high'; o.drawImage(s, 0, 0, c.width, c.height); return c; };
 /** Selects pixels like the one at a point: those joined to it, or everywhere. */

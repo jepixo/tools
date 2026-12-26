@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconArrowUpRight, IconBandage, IconBlur, IconBrush, IconBucketDroplet, IconCircle, IconCircleDashed, IconColorPicker, IconCrop, IconDropletHalf2, IconEraser, IconFlame, IconFrame, IconGradienter, IconHandFinger, IconHandStop, IconLasso, IconLetterT, IconLine, IconMarquee2, IconPencil, IconLayersIntersect, IconPaint, IconPhotoSquareRounded, IconPointer, IconPolygon, IconRectangle, IconRubberStamp, IconRuler2, IconSparkles, IconStar, IconSun, IconTable, IconTriangle, IconVectorBezier, IconVectorSpline, IconWand, IconZoomIn } from '@tabler/icons-react';
+import { IconCheckbox, IconEyeOff, IconForms, IconHighlight, IconSquareFilled, IconArrowUpRight, IconBandage, IconBlur, IconBrush, IconBucketDroplet, IconCircle, IconCircleDashed, IconColorPicker, IconCrop, IconDropletHalf2, IconEraser, IconFlame, IconFrame, IconGradienter, IconHandFinger, IconHandStop, IconLasso, IconLetterT, IconLine, IconMarquee2, IconPencil, IconLayersIntersect, IconPaint, IconPhotoSquareRounded, IconPointer, IconPolygon, IconRectangle, IconRubberStamp, IconRuler2, IconSparkles, IconStar, IconSun, IconTable, IconTriangle, IconVectorBezier, IconVectorSpline, IconWand, IconZoomIn } from '@tabler/icons-react';
 import { areaBox, areaOf, choose, chooseShape, none, things, wand } from '../../../studio/area';
 import { newCanvas } from '../../../studio/assets';
 import { boardOf, newPage, spotOf } from '../../../studio/boards';
@@ -23,22 +23,27 @@ export const TOOLS: Partial<Record<Tool, [string, Icon, string?, string?]>> = {
   bucket: ['Fill', IconBucketDroplet, 'G'], gradient: ['Gradient', IconGradienter], pick: ['Colour picker', IconColorPicker, 'I'],
   pen: ['Pen', IconVectorBezier, 'P'], nodes: ['Points', IconVectorSpline, 'N'], pencil: ['Pencil', IconPencil, 'K'], rect: ['Rectangle', IconRectangle, 'R'], ellipse: ['Ellipse', IconCircle, 'O'], polygon: ['Polygon', IconPolygon], star: ['Star', IconStar], line: ['Line', IconLine], arrow: ['Arrow', IconArrowUpRight],
   measure: ['Measure', IconRuler2, 'U', 'Drag to see a length and an angle'], text: ['Text', IconLetterT, 'T'], frame: ['Picture frame', IconPhotoSquareRounded, 'F', 'A box that waits for a picture'], table: ['Table', IconTable],
+  highlight: ['Highlight', IconHighlight, undefined, 'Drag over the words'], whiteout: ['Cover up', IconSquareFilled, undefined, 'A white patch. What is under it stays in the file'], redact: ['Redact', IconEyeOff, undefined, 'What is under it is gone for good once saved as a PDF'], field: ['Form field', IconForms, undefined, 'Drag to make a field that can be filled in'], check: ['Tick box', IconCheckbox],
 };
 export type Slot = Tool | Tool[];
 const AREA: Slot = ['marquee', 'oval', 'lasso'], SMART: Slot = ['quick', 'magic'], SHAPES: Slot = ['rect', 'ellipse', 'polygon', 'star', 'line', 'arrow'], MEND: Slot = ['heal', 'clone'], SOFT: Slot = ['melt', 'smudge', 'blur', 'sharpen'], PAINT: Slot = ['brush', 'mixer'], TONE: Slot = ['dodge', 'burn', 'sponge'], INK: Slot = ['bucket', 'gradient'];
-export const GROUPS: [string, Tool[]][] = [['Arrange', ['select', 'hand', 'zoom', 'page', 'crop', 'measure']], ['Select an area', [...AREA as Tool[], ...SMART as Tool[]]], ['Paint', ['brush', 'mixer', 'eraser', 'bucket', 'gradient', 'pick']], ['Retouch', [...MEND as Tool[], ...SOFT as Tool[], ...TONE as Tool[]]], ['Draw', ['pen', 'nodes', 'pencil', ...SHAPES as Tool[]]], ['Layout', ['text', 'frame', 'table']]];
+export const GROUPS: [string, Tool[]][] = [['Arrange', ['select', 'hand', 'zoom', 'page', 'crop', 'measure']], ['Select an area', [...AREA as Tool[], ...SMART as Tool[]]], ['Paint', ['brush', 'mixer', 'eraser', 'bucket', 'gradient', 'pick']], ['Retouch', [...MEND as Tool[], ...SOFT as Tool[], ...TONE as Tool[]]], ['Draw', ['pen', 'nodes', 'pencil', ...SHAPES as Tool[]]], ['Layout', ['text', 'frame', 'table']], ['Documents', ['highlight', 'whiteout', 'redact', 'field', 'check']]];
 export const SETS: Record<string, { name: string; tools: Slot[] }> = {
   auto: { name: 'What fits the selection', tools: [] },
   photo: { name: 'Photo', tools: ['select', AREA, SMART, 'crop', 'pick', MEND, PAINT, 'eraser', INK, SOFT, TONE, ['pen', 'nodes', 'pencil'], 'text', SHAPES, 'frame', 'page', 'hand', 'zoom'] },
   vector: { name: 'Drawing', tools: ['select', 'nodes', 'pen', 'pencil', SHAPES, 'text', 'gradient', 'bucket', 'pick', 'brush', 'eraser', 'frame', 'page', 'hand', 'zoom'] },
   layout: { name: 'Layout', tools: ['select', 'nodes', 'page', 'text', 'frame', SHAPES, 'pen', 'table', 'gradient', 'pick', 'hand', 'zoom'] },
   simple: { name: 'Simple', tools: ['select', 'text', SHAPES, 'frame', 'pencil', 'page', 'hand'] },
+  pdf: { name: 'Documents', tools: ['select', 'text', 'highlight', 'pencil', SHAPES, 'whiteout', 'redact', ['field', 'check'], 'frame', 'table', 'pick', 'page', 'hand', 'zoom'] },
+  mark: { name: 'Marking up', tools: ['select', 'highlight', 'pencil', 'text', ['arrow', 'line', 'rect', 'ellipse'], ['brush', 'eraser'], 'pick', 'hand', 'zoom'] },
+  cover: { name: 'Covering', tools: ['select', 'redact', 'whiteout', 'text', 'hand', 'zoom'] }, forms: { name: 'Forms', tools: ['select', 'field', 'check', 'text', 'table', 'line', 'hand', 'zoom'] },
+  signing: { name: 'Signing', tools: ['select', 'pencil', 'text', 'check', 'hand', 'zoom'] }, reading: { name: 'Reading', tools: ['hand', 'select', 'highlight', 'zoom'] },
   light: { name: 'Developing', tools: ['select', 'crop', MEND, ['quick', 'magic', 'lasso'], 'brush', 'pick', 'zoom'] },
 };
 /** The tools for what is selected, as on a phone. */
-export function fitting(s: Node[], mask: boolean): Slot[] {
+export function fitting(s: Node[], mask: boolean, base?: string): Slot[] {
   if (mask) return ['select', 'brush', 'eraser', AREA, SMART, 'hand']; const t = new Set(s.map((n) => n.type));
-  if (!s.length) return ['select', 'page', AREA, SMART, PAINT, ['pen', 'pencil'], SHAPES, 'text', 'frame', 'table', INK, 'pick', 'hand', 'zoom'];
+  if (base && (!s.length || t.has('field') || t.has('redact'))) return SETS[base].tools; if (!s.length) return ['select', 'page', AREA, SMART, PAINT, ['pen', 'pencil'], SHAPES, 'text', 'frame', 'table', INK, 'pick', 'hand', 'zoom'];
   if (s.length > 1) return ['select', SHAPES, 'text', 'bucket', 'pick', 'hand']; if (t.has('image')) return ['select', 'crop', AREA, SMART, MEND, PAINT, 'eraser', SOFT, TONE, INK, 'pick', 'hand'];
   if (t.has('text')) return ['select', 'text', 'gradient', 'bucket', 'pick', SHAPES, 'hand']; if (t.has('table')) return ['select', 'table', 'text', 'pick', 'hand']; if (t.has('adjust')) return ['select', 'brush', 'eraser', AREA, SMART, 'hand'];
   return ['select', 'nodes', 'pen', 'pencil', SHAPES, 'gradient', 'bucket', 'pick', 'text', 'hand'];

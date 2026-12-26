@@ -13,7 +13,7 @@ export const cloneCanvas = (src: HTMLCanvasElement) => { const c = newCanvas(src
 
 /* Rendered source pages, re-rasterised as you zoom in. */
 interface Shot { canvas: HTMLCanvasElement; scale: number }
-const shots = new Map<string, Shot>(); const pending = new Map<string, { scale: number; job: Promise<Shot | null> }>();
+const shots = new Map<string, Shot>(); const pending = new Map<string, { scale: number; job: Promise<Shot | null>; tell: Set<() => void> }>();
 export async function shootPage(id: string, index: number, rot: number, scale: number): Promise<Shot | null> {
   const a = assets.get(id); if (!a?.pdf) return null;
   const page = await a.pdf.getPage(index + 1); let vp = page.getViewport({ scale, rotation: (page.rotate + rot) % 360 });
@@ -26,9 +26,10 @@ export async function shootPage(id: string, index: number, rot: number, scale: n
 export function pageShot(id: string, index: number, rot: number, scale: number, ready: () => void): HTMLCanvasElement | null {
   const key = `${id}/${index}/${rot}`; const have = shots.get(key); const want = Math.min(8, Math.max(0.5, 2 ** Math.ceil(Math.log2(Math.max(0.01, scale)))));
   if (have) { shots.delete(key); shots.set(key, have); }
-  if ((!have || have.scale < want) && !((pending.get(key)?.scale ?? 0) >= want)) {
-    const job = shootPage(id, index, rot, want).catch((e) => { console.error(e); return null; }); pending.set(key, { scale: want, job });
-    job.then((s) => { if (pending.get(key)?.job === job) pending.delete(key); if (!s) return; if ((shots.get(key)?.scale ?? 0) < s.scale) shots.set(key, s); while (shots.size > 24) shots.delete(shots.keys().next().value!); ready(); });
+  const due = pending.get(key); if ((!have || have.scale < want) && due && due.scale >= want) due.tell.add(ready); // Everyone waiting for the page hears when it is there.
+  else if (!have || have.scale < want) {
+    const job = shootPage(id, index, rot, want).catch((e) => { console.error(e); return null; }); const tell = new Set([ready]); pending.set(key, { scale: want, job, tell });
+    job.then((s) => { if (pending.get(key)?.job === job) pending.delete(key); if (!s) return; if ((shots.get(key)?.scale ?? 0) < s.scale) shots.set(key, s); while (shots.size > 24) shots.delete(shots.keys().next().value!); tell.forEach((f) => f()); });
   }
   return have?.canvas ?? null;
 }

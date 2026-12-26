@@ -13,10 +13,10 @@ import type { Deck, Range, Studio } from './studio';
 export const HUES = [HUE.green, HUE.blue, HUE.red];
 interface Home {
   project: Project; change: (fn: (p: Project) => Project, tag?: string) => void; deck: Deck; playing: boolean; theme: string; compact: boolean; snap: boolean; setSnap: (v: boolean) => void;
-  trackId: string; clipId: string; choose: (track: string, clip: string) => void; /** Hears of sounds that were laid on the tracks. */ onLay?: (p: Piece[]) => void; graph: () => void;
+  trackId: string; clipId: string; choose: (track: string, clip: string) => void; /** Hears of sounds that were laid on the tracks. */ onLay?: (p: Piece[]) => void; graph: () => void; rack: Studio['rack'];
 }
 /** All that can be done in the audio studio, wherever its panels are and whatever holds the project. */
-export function useDaw({ project, change, deck, playing, theme, compact, snap, setSnap, trackId, clipId, choose, onLay, graph }: Home) {
+export function useDaw({ project, change, deck, playing, theme, compact, snap, setSnap, trackId, clipId, choose, onLay, graph, rack }: Home) {
   const { t } = useI18n(), tracks = project.tracks, [range, setRange] = useState<Range | null>(null), [busy, setBusy] = useState(false), board = useRef<AudioBuffer | null>(null);
   const clip = tracks.flatMap((k) => k.clips).find((c) => c.id === clipId), track = tracks.find((k) => k.id === trackId);
   const now = useRef({ tracks, clipId, trackId, range, choose, onLay }); now.current = { tracks, clipId, trackId, range, choose, onLay };
@@ -72,7 +72,7 @@ export function useDaw({ project, change, deck, playing, theme, compact, snap, s
   const putKeys: Studio['putKeys'] = (list, tag) => change((p) => list.reduce((q, { at, id, keys, last }) => { const f = find(q, at); return f ? swap(q, at, (x) => { const g = paramsIn(q, x).find((k) => k.id === id), n = put(x, 'keys', id, keys); return keys?.length || !g ? n : withBase(n, id, last ?? (x.keys?.[id] ? nowOf({ ...x, fns: undefined }, g, clamp(deck.clock.t, f.from, f.to) - f.by) : baseOf(x, id))); }) : q; }, p), tag && `keys${tag}`);
   const setFns: Studio['setFns'] = (at, id, fns, tag) => change((p) => swap(p, at, (x) => put(x, 'fns', id, fns)), tag && `${at.home}${at.dev}${id}${tag}`);
   const studio: Omit<Studio, 'sounds' | 'browse' | 'open'> = {
-    project, player: deck, playing, theme, compact, busy, snap, setSnap, track, clip, range, setRange, pick, edit, patchTrack, patchClip: patch, setMaster: (gain) => change((p) => ({ ...p, master: { ...p.master, gain } }), 'master'), setFx, turn, putKeys, setFns, graph,
+    project, player: deck, playing, theme, compact, busy, snap, setSnap, track, clip, range, setRange, pick, edit, patchTrack, patchClip: patch, setMaster: (gain) => change((p) => ({ ...p, master: { ...p.master, gain } }), 'master'), setFx, turn, putKeys, setFns, graph, rack,
     addDevice: (d, home, at) => { const to = home ?? clip?.id ?? track?.id ?? MASTER; setFx(to, (l) => [...l.slice(0, at ?? l.length), d, ...l.slice(at ?? l.length)]); },
     lay, addBus: () => { const n = now.current.tracks.filter((x) => x.bus).length + 1, b = trackOf(`Bus ${n}`, HUE.yellow, [], true); edit((l) => [...l, b]); choose(b.id, ''); },
     bake, split, remove, copy, keep, merge, board,

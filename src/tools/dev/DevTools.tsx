@@ -69,7 +69,7 @@ export const JwtDecoderTool: React.FC<ToolContextProps> = ({ attachedText, prese
     try {
       const parts = token.trim().split('.');
       if (parts.length < 2) throw new Error(t('dev.jwtParts'));
-      const dec = (s: string) => JSON.stringify(JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/'))), null, 2);
+      const dec = (s: string) => JSON.stringify(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))), null, 2);
       header = dec(parts[0]);
       payload = dec(parts[1]);
     } catch (e: any) {
@@ -94,7 +94,7 @@ export const JwtDecoderTool: React.FC<ToolContextProps> = ({ attachedText, prese
 export const TimestampConverterTool: React.FC<ToolContextProps> = ({ preset }) => {
   const { t, intlLocale } = useI18n();
   const [ts, setTs] = useState((preset?.text as string) || String(Math.floor(Date.now() / 1000)));
-  const num = Number(ts);
+  const num = ts.trim() ? Number(ts) : NaN;
   const ms = Math.abs(num) > 1e11 ? num : num * 1000;
   const d = Number.isFinite(ms) ? new Date(ms) : null;
   const valid = d && !isNaN(d.getTime());
@@ -166,6 +166,15 @@ export const TextDiffTool: React.FC<ToolContextProps> = () => {
 };
 
 /* 7. JSON <-> CSV Converter */
+/** A list or object inside a row stays in its cell, as JSON. */
+const flat = (row: unknown) => (row && typeof row === 'object' ? Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v])) : { value: row });
+/** A CSV cell as a number or true/false, when it reads back exactly the same. */
+const typed = (v: unknown) => {
+  const s = String(v);
+  if (/^(true|false)$/i.test(s)) return s.toLowerCase() === 'true';
+  return /^-?\d+(\.\d+)?$/.test(s) && String(Number(s)) === s ? Number(s) : v;
+};
+
 export const JsonCsvTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
   const { t, intlLocale } = useI18n();
   const [input, setInput] = useState((preset?.text as string) || attachedText || '[{"name":"Alice","age":30},{"name":"Bob","age":25}]');
@@ -174,15 +183,16 @@ export const JsonCsvTool: React.FC<ToolContextProps> = ({ attachedText, preset }
   const jsonToCsv = () => {
     try {
       const data = JSON.parse(input);
-      const ws = XLSX.utils.json_to_sheet(Array.isArray(data) ? data : [data]);
+      const ws = XLSX.utils.json_to_sheet((Array.isArray(data) ? data : [data]).map(flat));
       setOutput(XLSX.utils.sheet_to_csv(ws));
       setErr('');
     } catch (e: any) { setErr(e.message); }
   };
   const csvToJson = () => {
     try {
-      const wb = XLSX.read(input, { type: 'string' });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+      // Read as plain text: otherwise 0123 loses its zero and a date becomes a day count.
+      const wb = XLSX.read(input, { type: 'string', raw: true });
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]]).map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typed(v)])));
       setOutput(JSON.stringify(rows, null, 2));
       setErr('');
     } catch (e: any) { setErr(e.message); }
@@ -207,7 +217,9 @@ export const ColorContrastTool: React.FC<ToolContextProps> = () => {
   const [fg, setFg] = useState('#0a0a0a');
   const [bg, setBg] = useState('#ffe500');
   const lum = (hex: string) => {
-    const h = hex.replace('#', '');
+    const given = hex.trim().replace('#', '');
+    if (!/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(given)) return NaN;
+    const h = given.length === 3 ? given.replace(/./g, '$&$&') : given;
     const rgb = [0, 2, 4].map((i) => {
       const c = parseInt(h.slice(i, i + 2), 16) / 255;
       return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -223,12 +235,12 @@ export const ColorContrastTool: React.FC<ToolContextProps> = () => {
         <div className="row"><span>{t('dev.background')}</span><Color label={t('dev.background')} value={bg} onChange={setBg} /><input className="input mono" aria-label={t('dev.background')} style={{ width: 95 }} value={bg} onChange={(e) => setBg(e.target.value)} /></div>
       </div>
       <div style={{ background: bg, color: fg, borderRadius: 14, padding: 18, fontWeight: 700, fontSize: 18 }}>
-        {t('dev.sample', { ratio: ratio.toFixed(2) })}
+        {t('dev.sample', { ratio: ratio ? ratio.toFixed(2) : '—' })}
       </div>
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">{t('dev.ratio')}</div><Drum>{ratio.toFixed(2)}:1</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('dev.aaNormal')}</div><Drum>{ratio >= 4.5 ? t('dev.pass') : t('dev.fail')}</Drum></div>
-        <div className="stat-card"><div className="stat-label">WCAG AAA</div><Drum>{ratio >= 7 ? t('dev.pass') : t('dev.fail')}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('dev.ratio')}</div><Drum>{ratio ? `${ratio.toFixed(2)}:1` : '—'}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('dev.aaNormal')}</div><Drum>{!ratio ? '—' : ratio >= 4.5 ? t('dev.pass') : t('dev.fail')}</Drum></div>
+        <div className="stat-card"><div className="stat-label">WCAG AAA</div><Drum>{!ratio ? '—' : ratio >= 7 ? t('dev.pass') : t('dev.fail')}</Drum></div>
       </div>
     </div>
   );

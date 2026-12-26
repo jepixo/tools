@@ -29,12 +29,14 @@ const frames = async (v: HTMLVideoElement, w: number, h: number, duration: numbe
 };
 /** The row of small frames for a file from a stored project. */
 export async function stripOf(a: Asset): Promise<Asset['strip']> {
+  if (a.design) return (await import('./design')).facts(a.design).strip;
   if (a.kind === 'image') { const img = new Image(), ready = once(img, 'load'); img.src = a.url; await ready; const c = small(img, a.w, a.h, 240); return { image: c, count: 1, w: c.width, h: c.height }; }
   return frames(await openVideo(a.url), a.w, a.h, a.duration);
 }
 
 /** Reads a file into the library. The strip of small frames follows later through `more`, as it takes a moment. */
 export async function loadAsset(file: File, more: (patch: Partial<Asset>) => void): Promise<Asset> {
+  const design = extras.get(file)?.design; if (design) return { id: uid(), kind: 'image', name: file.name.replace(/\.[^.]+$/, ''), url: '', duration: 600, w: 0, h: 0, design, ...(await import('./design')).facts(design) };
   const kind = kindOf(file), url = URL.createObjectURL(file), base = { id: uid(), name: file.name.replace(/\.[^.]+$/, ''), url, file };
   try {
     if (kind === 'image') {

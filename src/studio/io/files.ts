@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { encodeCanvas, FORMAT_META, decodeImageToCanvas, type OutputFormat } from '../../utils/imageCodecs';
 import { baseName, triggerDownload } from '../../utils/format';
 import { addCanvas, addPdf, assets } from '../assets';
-import { assetsOf, make, setBox, uid, walk, type Doc, type Mode, type Node, type Page } from '../model';
+import { assetsOf, make, setBox, styleReach, uid, walk, type Doc, type Mode, type Node, type Page } from '../model';
 import { fancy } from '../fx';
 import { paintedBox, rasterNodes, rasterPage } from '../render';
 import { add, curPage, edit, fresh, get, newDoc, open, set, setPage } from '../store';
@@ -17,13 +17,21 @@ import { bake, needsBake } from './bake';
 import { pageSvg, readSvg } from './svg';
 
 /** Every kind of file that opens, for the file picker. */
-export const OPENS = '.pdf,.ai,.ait,.eps,.psd,.psb,.idml,.indd,.svg,.fig,.pen,.sketch,.xd,.ora,.kra,.xcf,.afdesign,.afphoto,.afpub,.af,.cdr,.bbc,.jpxo,image/*,.tif,.tiff,.heic,.heif,.tga,.qoi,.avif';
+export const OPENS = '.pdf,.ai,.ait,.eps,.psd,.psb,.idml,.indd,.svg,.fig,.pen,.sketch,.xd,.ora,.kra,.xcf,.afdesign,.afphoto,.afpub,.af,.cdr,.bbc,.jpxo,.docx,.docm,.dotx,.rtf,.md,.markdown,.txt,.html,.htm,image/*,.tif,.tiff,.heic,.heif,.tga,.qoi,.avif';
 /** Design files that other apps make. */
 export const DESIGNS = /\.(fig|pen|sketch|xd|ait?|eps|idml|ind[dt]|psb|ora|kra|xcf|afdesign|afphoto|afpub|af|cdr|bbc)$/i;
+/** Written documents. Each becomes a canvas of its own. */
+export const WRITTEN = /\.(do[ct][xm]?|rtf|md|markdown|mdown|txt|text|html?|odt)$/i;
+const ofWritten = async (f: File, ext: string): Promise<Doc> => {
+  const name = baseName(f.name); if (/^do[ct][xm]?$/.test(ext) && (await zipped(f))) return (await import('./docx')).readDocx(name, f); const head = new Uint8Array(await f.slice(0, 8).arrayBuffer()); if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error('This is a file of the old Word, from before 2007. Save it as .docx there or in another writing app and open that.'); if (ext === 'odt') throw new Error('OpenDocument text cannot be read yet. Save it as .docx and open that.');
+  const b = new Uint8Array(await f.arrayBuffer()), t = b[0] === 0xff && b[1] === 0xfe ? new TextDecoder('utf-16le').decode(b) : b[0] === 0xfe && b[1] === 0xff ? new TextDecoder('utf-16be').decode(b) : (() => { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); } })();
+  if (ext === 'rtf' || t.startsWith('{\\rtf')) return (await import('./rtf')).readRtf(name, t.startsWith('{\\rtf') ? new TextDecoder('windows-1252').decode(b) : t); if (/^(md|markdown|mdown)$/.test(ext)) return (await import('./md')).readMd(name, t); const h = await import('./html'); return /^html?$/.test(ext) || (/^do[ct]$/.test(ext) && /<html/i.test(t)) ? h.readHtml(name, t) : h.readTxt(name, t);
+};
 const ofDesign = async (f: File, ext: string): Promise<Doc | null> => {
   if (/^(fig|pen|sketch)$/.test(ext)) return (await import('./design')).readDesign(f); if (ext === 'bbc') return (await import('./design')).readBbc(await f.text()); if (/^ps[db]$/.test(ext)) return (await import('./psd')).readPsdFile(f); if (/^(ait?|eps)$/.test(ext)) return (await import('./ai')).readAi(f); if (ext === 'idml') return (await import('./idml')).readIdml(f);
   const o = await import('./others'); if (ext === 'xd') return o.readXd(f); if (/^(ora|kra)$/.test(ext)) return o.readOra(f); if (/^(ind[dt]|xcf|afdesign|afphoto|afpub|af|cdr)$/.test(ext)) return o.readClosed(f, ext); return null;
 };
+const zipped = async (f: Blob) => { const b = new Uint8Array(await f.slice(0, 2).arrayBuffer()); return b[0] === 0x50 && b[1] === 0x4b; };
 export const pristine = () => { const { doc, past } = get(); return !past && doc.pages.filter((p) => !p.loose).length === 1 && doc.pages.every((p) => !p.nodes.length && !p.src); };
 /** Opens or places files. A blank document is replaced; otherwise PDFs append pages and images land on the current page. */
 export async function openFiles(files: File[], askPassword: (retry: boolean) => Promise<string | null>, at?: { x: number; y: number }) {
@@ -31,16 +39,19 @@ export async function openFiles(files: File[], askPassword: (retry: boolean) => 
   for (const f of files) {
     const now = get(), blank = pristine(), n = f.name.toLowerCase(), ext = n.split('.').pop() ?? '', wide = !!now.doc.boards;
     const put = (given: Doc, mode: Mode) => {
-      if (blank) return open(wide ? withBoards(given) : plain(given), wide ? 'image' : mode); const d = wide ? (given.boards ? given : { ...given, pages: given.pages.map((p) => ({ ...p, board: boardOf(now.doc, now.page)?.id })) }) : plain(given), first = d.pages.find((p) => !p.loose) ?? d.pages[0];
+      if (given.boards?.some((b) => b.kind)) { if (pristine()) return open(given, wide ? now.mode : mode); edit((o) => { const w = withBoards(o, now.mode); return { ...w, boards: [...w.boards!, ...given.boards!], pages: [...w.pages, ...given.pages], fields: [...w.fields, ...given.fields.filter((x) => !w.fields.some((y) => y.name === x.name))] }; }, '', { page: given.pages[0].id, sel: [] }); return; }
+      if (pristine()) return open(wide ? withBoards(given) : plain(given), wide ? now.mode : mode); const d = wide ? (given.boards ? given : { ...given, pages: given.pages.map((p) => ({ ...p, board: boardOf(get().doc, get().page)?.id })) }) : plain(given), first = d.pages.find((p) => !p.loose) ?? d.pages[0];
       edit((o) => ({ ...o, boards: o.boards && [...o.boards, ...(d.boards ?? [])], pages: [...o.pages, ...d.pages], fields: [...o.fields, ...d.fields.filter((x) => !o.fields.some((y) => y.name === x.name))] }), '', { page: first.id, sel: [] });
     };
     try {
       if (n.endsWith('.pdf') || f.type === 'application/pdf') put({ ...newDoc(baseName(f.name), await openPdf(f, askPassword)) }, 'pdf');
-      else if (n.endsWith('.jpxo')) { const p = await readProject(f); open(wide ? p.doc : plain(p.doc), p.mode); }
+      else if (n.endsWith('.jpxo') && !(await zipped(f))) { const { designsIn } = await import('../../tools/media/jpxo'), { docs, pictures } = await designsIn(f); if (!docs.length && !pictures.length) throw new Error('This is a video or sound project without designs or pictures. Open it in its own studio.'); docs.forEach((d) => put(d, 'image')); if (pictures.length) await openFiles(pictures, askPassword, at); }
+      else if (n.endsWith('.jpxo')) { const p = await readProject(f); open(wide ? p.doc : plain(p.doc), wide ? now.mode : p.mode); }
+      else if (WRITTEN.test(n)) { notes.clear(); const got = await ofWritten(f, ext); await fontsOf(got, 6000); put(refit(got), 'pdf'); const t = told(); if (t) toast(t, 'info', 9000); }
       else if (DESIGNS.test(n) || ext === 'psd') { notes.clear(); const got = await ofDesign(f, ext); if (got) await fontsOf(got, 6000); const d = got && refit(got); if (d) put(d, /^(ps[db]|ora|kra|xcf)$/.test(ext) ? 'image' : /^(idml|ind[dt]|bbc)$/.test(ext) ? 'pdf' : 'vector'); const t = told(); if (t) toast(t, 'info', 9000); }
       else if ((n.endsWith('.svg') || f.type === 'image/svg+xml') && (wide || now.mode !== 'image')) { const s = readSvg(await f.text()); if (s.nodes.length && !s.lossy) { if (blank) open(wide ? withBoards(newDoc(baseName(f.name), [make.page(s.w, s.h, 'Artboard', { margin: 0, nodes: s.nodes })])) : newDoc(baseName(f.name), [make.page(s.w, s.h, 'Artboard', { nodes: s.nodes })]), now.mode); else { const g = make.group(s.nodes, baseName(f.name)); add([wide ? placed(g, at) : g]); } } else await placeImage(f, blank, at); }
       else await placeImage(f, blank, at);
-    } catch (e) { console.error(e); bad.push(`${f.name}: ${e instanceof Error ? e.message : T.unreadable}`); }
+    } catch (e) { console.error(e); const why = e instanceof Error ? e.message : T.unreadable; bad.push(`${f.name}: ${/central directory|signature|invalid zip|invalid JSON|not valid JSON|out of bounds|Offset is outside/i.test(why) ? 'This file is damaged, or it is not the kind its name says.' : why}`); }
   }
   if (bad.length) throw new Error(bad.join(' '));
 }
@@ -59,7 +70,7 @@ async function psd(p0: Page, d: Doc, scale: number): Promise<Blob> {
   const { page: p, done } = await bake(p0, d.fields, scale, true); try { return await layered(p, d, scale); } finally { done(); }
 }
 async function layered(p: Page, d: Doc, scale: number): Promise<Blob> {
-  const comp = await rasterPage(p, d.fields, scale); const layer = (n: Node): Layer => { const o = { name: n.name, opacity: n.opacity, hidden: !!n.hidden, clipping: !!n.clip, blendMode: n.blend.replace('-', ' ') as Layer['blendMode'] }; if (n.type === 'group' && !fancy(n)) return { ...o, opened: n.open, children: n.kids.map(layer) }; const r = rasterNodes([{ ...n, opacity: 1, blend: 'normal', hidden: false, clip: false } as Node], d.fields, scale, (n.shadow?.blur ?? 0) * 1.5 + n.strokeW + 1 + (fancy(n) && n.type !== 'image' ? 0.15 * Math.max(n.w, n.h) : 0) + (n.styles?.glow?.size ?? 0) * 2.5 + (n.styles?.outline?.size ?? 0)); return { ...o, left: Math.round(r.x * scale), top: Math.round(r.y * scale), canvas: r.canvas }; };
+  const comp = await rasterPage(p, d.fields, scale); const layer = (n: Node): Layer => { const o = { name: n.name, opacity: n.opacity, hidden: !!n.hidden, clipping: !!n.clip, blendMode: n.blend.replace('-', ' ') as Layer['blendMode'] }; if (n.type === 'group' && !fancy(n)) return { ...o, opened: n.open, children: n.kids.map(layer) }; const r = rasterNodes([{ ...n, opacity: 1, blend: 'normal', hidden: false, clip: false } as Node], d.fields, scale, (n.shadow?.blur ?? 0) * 1.5 + n.strokeW + 1 + (fancy(n) && n.type !== 'image' ? 0.15 * Math.max(n.w, n.h) : 0) + styleReach(n.styles)); return { ...o, left: Math.round(r.x * scale), top: Math.round(r.y * scale), canvas: r.canvas }; };
   const under = await rasterPage({ ...p, nodes: [] }, d.fields, scale); return new Blob([writePsd({ width: comp.width, height: comp.height, canvas: comp, children: [...(p.bg || p.src ? [{ name: T.background, canvas: under } as Layer] : []), ...p.nodes.map(layer)] })], { type: 'image/vnd.adobe.photoshop' });
 }
 export async function exportDoc(o: ExportOpts): Promise<void> {
@@ -93,6 +104,8 @@ const unpack = (_: string, v: unknown) => { const x = v as { $?: string; d?: str
 /** A document and all it uses as one file. */
 export async function packDoc(doc: Doc, mode: Mode = 'image'): Promise<Blob> { const z = new JSZip(), list = usedAssets(doc); z.file('project.json', JSON.stringify({ v: 1, mode, doc, assets: list.map((a) => ({ id: a.id, name: a.name, kind: a.kind })) }, pack)); for (const a of list) z.file(`assets/${a.id}`, await assetBlob(a.id)); return z.generateAsync({ type: 'blob' }); }
 const writeProject = () => packDoc(get().doc, get().mode);
+/** Which studio a design project was made in. Null for a zip that is no project. */
+export async function modeOf(f: Blob): Promise<Mode | null> { const j = JSON.parse((await (await JSZip.loadAsync(f)).file('project.json')?.async('string')) ?? 'null'); return j?.doc?.pages?.length ? (['pdf', 'vector'].includes(j.mode) ? j.mode : 'image') : null; }
 export async function readProject(f: File): Promise<{ doc: Doc; mode: Mode }> { const z = await JSZip.loadAsync(f); const j = JSON.parse((await z.file('project.json')?.async('string')) ?? 'null', unpack); if (!j?.doc?.pages?.length) throw new Error(T.notProject); for (const a of j.assets) await revive(a.id, a.name, a.kind, await z.file(`assets/${a.id}`)!.async('blob')); return j; }
 
 const db = () => new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('jpxo-studio', 1); r.onupgradeneeded = () => { r.result.createObjectStore('docs'); r.result.createObjectStore('assets'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });

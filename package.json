@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "i18n:check": "node src/i18n/check.mjs"
+    "i18n:check": "node src/i18n/check.mjs",
+    "test:e2e": "playwright test --project=e2e",
+    "test:stress": "playwright test --project=stress --workers=1"
   },
   "dependencies": {
     "@fontsource/abril-fatface": "^5.3.1",
@@ -51,6 +53,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/diff": "^7.0.2",
     "@types/pixelmatch": "^5.2.6",
     "@types/qrcode": "^1.5.6",

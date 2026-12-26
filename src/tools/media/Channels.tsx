@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { IconArrowRight, IconChartDots3, IconChevronRight, IconClock, IconCopy, IconEaseInOut, IconMathFunction, IconTrash } from '@tabler/icons-react';
 import { cx } from '../../ui';
 import './channels.css';
-import { openMenu, type Acts } from './Ctx';
+import { carried, openMenu, type Acts } from './Ctx';
 import { EASES, KeyDot, dotOf, eased } from './curves';
 import { SAME, downOf, keyNear, putKey, run, upOf, type How, type Key, type Lane } from './keys';
 import { clamp, useClock, type Clock } from './kit';
@@ -19,7 +19,7 @@ type Dot = { lane: Lane; key: Key };
 let kept: { lane: string; t: number; up: number; key: Key }[] = [];
 
 /** The value now, to read or to drag. */
-const Now: React.FC<{ p: ChannelsProps; lane: Lane }> = ({ p, lane }) => {
+export const Now: React.FC<{ p: Pick<ChannelsProps, 'clock' | 'head' | 'how' | 'put' | 'turn' | 'seek'>; lane: Lane }> = ({ p, lane }) => {
   const s = useClock(p.clock), t = lane.of(clamp(s, lane.from, lane.to)), v = run(lane.keys, lane.fns, lane.base, t, lane), from = useRef<{ x: number; up: number; tag: string } | null>(null);
   return <>{lane.fed ? <span className="ch-now is-fed" title={`Driven by ${lane.fed.name}`}>{lane.fed.name}</span> : lane.form ? <span className="ch-now is-form">{lane.show(0)}</span> : <span className="ch-now" data-tip={p.head ? 'Drag to change' : undefined} onPointerDown={(e) => { if (e.button) return; e.preventDefault(); e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); from.current = { x: e.clientX, up: upOf(lane, v), tag: `scrub${Date.now()}` }; }}
     onPointerMove={(e) => { const f = from.current; if (f) p.turn(lane, downOf(lane, clamp(f.up + (e.clientX - f.x) / (e.shiftKey ? 1600 : 260), 0, 1)), f.tag); }} onPointerUp={() => { from.current = null; }} onPointerCancel={() => { from.current = null; }}>{lane.show(v)}</span>}
@@ -38,7 +38,7 @@ export const Channels: React.FC<ChannelsProps> = (p) => {
     const many = had ? chosen : here, x0 = e.clientX, id = e.pointerId, tag = `slide${Date.now()}`, s0 = here[0].lane.at(here[0].key.t), a = Math.max(...many.map((d) => d.lane.from - d.lane.at(d.key.t))), b = Math.min(...many.map((d) => d.lane.to - d.lane.at(d.key.t))); if (!had) setPicked(new Set(names)); let far = false;
     const others = all.filter((d) => !many.includes(d)).map((d) => d.lane.at(d.key.t));
     const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== id || (!far && Math.abs(ev.clientX - x0) < 3)) return; far = true; let ds = (ev.clientX - x0) / p.pps; if (live.current.snap && !ev.altKey) { let best = 6 / p.pps; for (const m of [p.clock.t, ...others]) { const o = m - s0 - (ev.clientX - x0) / p.pps; if (Math.abs(o) < best) { best = Math.abs(o); ds = m - s0; } } } ds = clamp(ds, Math.min(0, a), Math.max(0, b));
+      if (ev.pointerId !== id || (!far && Math.abs(ev.clientX - x0) < 3)) return; far = true; carried(); let ds = (ev.clientX - x0) / p.pps; if (live.current.snap && !ev.altKey) { let best = 6 / p.pps; for (const m of [p.clock.t, ...others]) { const o = m - s0 - (ev.clientX - x0) / p.pps; if (Math.abs(o) < best) { best = Math.abs(o); ds = m - s0; } } } ds = clamp(ds, Math.min(0, a), Math.max(0, b));
       const next = new Set<string>(); change(many, (k, lane) => { const t = lane.of(lane.at(k.t) + ds), n = { ...k, t }; next.add(name({ lane, key: n })); return n; }, tag); setPicked(next);
     };
     const end = (ev: PointerEvent) => { if (ev.pointerId !== id) return; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); if (!far && ev.type === 'pointerup') { p.seek(s0); setPicked(new Set(names)); } };
@@ -47,7 +47,7 @@ export const Channels: React.FC<ChannelsProps> = (p) => {
   /** A box drawn over the rows picks every point in it. */
   const lasso = (e: React.PointerEvent) => {
     if ((e.target as Element).closest('.ms-head') || e.button || e.pointerType !== 'mouse') return; e.stopPropagation(); e.preventDefault(); const el = box.current!, x0 = e.clientX, y0 = e.clientY, id = e.pointerId, left = el.querySelector('.ms-lane')!.getBoundingClientRect().left, plus = e.shiftKey ? picked : new Set<string>(); let far = false; el.focus({ preventScroll: true });
-    const move = (ev: PointerEvent) => { if (ev.pointerId !== id || (!far && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4)) return; far = true; const r = el.getBoundingClientRect(), x = Math.min(x0, ev.clientX), y = Math.min(y0, ev.clientY), w = Math.abs(ev.clientX - x0), h = Math.abs(ev.clientY - y0), hit = new Set(plus); setFrame({ x: x - r.left, y: y - r.top, w, h }); el.querySelectorAll<HTMLElement>('.ch-key').forEach((k) => { const q = k.getBoundingClientRect(), cx0 = (q.left + q.right) / 2, cy = (q.top + q.bottom) / 2; if (cx0 >= x && cx0 <= x + w && cy >= y && cy <= y + h) k.dataset.of!.split('|').forEach((n) => hit.add(n)); }); setPicked(hit); };
+    const move = (ev: PointerEvent) => { if (ev.pointerId !== id || (!far && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4)) return; far = true; carried(); const r = el.getBoundingClientRect(), x = Math.min(x0, ev.clientX), y = Math.min(y0, ev.clientY), w = Math.abs(ev.clientX - x0), h = Math.abs(ev.clientY - y0), hit = new Set(plus); setFrame({ x: x - r.left, y: y - r.top, w, h }); el.querySelectorAll<HTMLElement>('.ch-key').forEach((k) => { const q = k.getBoundingClientRect(), cx0 = (q.left + q.right) / 2, cy = (q.top + q.bottom) / 2; if (cx0 >= x && cx0 <= x + w && cy >= y && cy <= y + h) k.dataset.of!.split('|').forEach((n) => hit.add(n)); }); setPicked(hit); };
     const end = (ev: PointerEvent) => { if (ev.pointerId !== id) return; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); setFrame(null); if (!far) { setPicked(new Set(plus)); if (ev.type === 'pointerup') p.seek(Math.max(0, (x0 - left - p.pad) / p.pps)); } };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   };

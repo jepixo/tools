@@ -2,14 +2,15 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconArrowAutofitWidth, IconArrowsJoin, IconChevronRight, IconCopy, IconCut, IconMagnet, IconMusicPlus, IconPlugConnected, IconScissors, IconSlice, IconTrash, IconZoomScan } from '@tabler/icons-react';
 import { useI18n } from '../../i18n';
 import { cx } from '../../ui';
-import { Fader, IconButton, UndoKeys, Playhead, Ruler, Wave, Zoom, clamp, peaksOf, useSize } from '../media/kit';
+import { NameBox, Fader, IconButton, UndoKeys, Playhead, Ruler, Wave, Zoom, clamp, peaksOf, useSize, widest } from '../media/kit';
 import { menu, openMenu } from '../media/Ctx';
 import { Pop, type PaneProps } from '../media/panes';
 import { clipActs, laneActs, trackActs } from './menus';
 import { VOLUME } from './auto';
 import { HOW, Moves, lanesOf, putLanes, spotOf, touch } from './Automation';
 import { Channels, type Folds } from '../media/Channels';
-import { ampOf, endOf, lengthOf, pieceOf, totalOf, type Piece, type Track } from './mixer';
+import { Strips } from './Strips';
+import { MASTER, ampOf, endOf, lengthOf, pieceOf, totalOf, type Piece, type Track } from './mixer';
 import { cargo, receive, useStudio } from './studio';
 
 const RATE = 120, PAD = 14, BAR = 22;
@@ -25,7 +26,7 @@ type Drag = { mode: 'move' | 'l' | 'r'; clip: Piece; track: string; x: number; y
 /** The tracks: names on the left, sound on the right. A clip's bar moves it, its edges trim it, and dragging over its wave marks a range. */
 export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
   const s0 = useStudio(), { player, snap, compact, playing, theme, range, setRange: onRange, pick: onPick, patchTrack: onTrack, edit } = s0, tracks = s0.project.tracks.filter((k) => !k.bus), clip = s0.clip?.id ?? '', track = s0.track?.id ?? '';
-  const live = useRef(s0); live.current = s0; const folds = (opt.folds as Folds) ?? {}, setFolds = (f: Folds) => set({ folds: f });
+  const live = useRef(s0); live.current = s0; const folds = (opt.folds as Folds) ?? {}, setFolds = (f: Folds) => set({ folds: f }), strips = compact && !!opt.strips, open = (id: string) => folds[id] ?? strips;
   const pps = (opt.pps as number) ?? 80, setPps = (v: number) => set({ pps: v });
   const onClip = (from: string, to: string, next: Piece) => edit((l) => l.map((k) => (from === to && k.id === to ? { ...k, clips: k.clips.map((c) => (c.id === next.id ? next : c)) } : k.id === from ? { ...k, clips: k.clips.filter((c) => c.id !== next.id) } : k.id === to ? { ...k, clips: [...k.clips, next] } : k)));
   const { t } = useI18n();
@@ -39,13 +40,13 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
   // Ctrl and the wheel zoom, and so do two fingers. The moment under them stays where it is.
   const marking = !!opt.marking, touch = useRef(false), hold = useRef<{ t: number; x: number } | null>(null), last = useRef({ x: 0, y: 0 });
   useLayoutEffect(() => { const h = hold.current; if (h && scroller.current) scroller.current.scrollLeft = PAD + h.t * pps - h.x; hold.current = null; }, [pps]);
-  const zoom = useRef(setPps); zoom.current = setPps; const scale = useRef(pps); scale.current = pps;
+  const zoom = useRef(setPps); zoom.current = setPps; const scale = useRef(pps); scale.current = pps; const long = useRef(total); long.current = total;
   useEffect(() => { const box = scroller.current; if (!box) return; const side = compact ? 92 : 190, grab = (x: number, t?: number) => { const at = x - box.getBoundingClientRect().left - side; hold.current = { x: at, t: t ?? Math.max(0, (at + box.scrollLeft - PAD) / scale.current) }; };
     let two: { gap: number; pps: number; t: number } | null = null; const read = (e: TouchEvent) => ({ gap: Math.max(20, Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY)), x: (e.touches[0].clientX + e.touches[1].clientX) / 2 });
     const down = (e: TouchEvent) => { if (e.touches.length !== 2) return; e.preventDefault(); drag.current = null; mark.current = null; setGhost(null); const r = read(e); grab(r.x); two = { gap: r.gap, pps: scale.current, t: hold.current!.t }; hold.current = null; };
-    const pull = (e: TouchEvent) => { if (!two || e.touches.length !== 2) return; e.preventDefault(); const r = read(e), next = clamp((two.pps * r.gap) / two.gap, 4, 600); grab(r.x, two.t); if (Math.abs(next - scale.current) < 0.01) { box.scrollLeft = PAD + two.t * next - hold.current!.x; hold.current = null; } else zoom.current(next); };
+    const pull = (e: TouchEvent) => { if (!two || e.touches.length !== 2) return; e.preventDefault(); const r = read(e), next = clamp((two.pps * r.gap) / two.gap, widest(long.current, 4), 600); grab(r.x, two.t); if (Math.abs(next - scale.current) < 0.01) { box.scrollLeft = PAD + two.t * next - hold.current!.x; hold.current = null; } else zoom.current(next); };
     const up = (e: TouchEvent) => { if (e.touches.length < 2) two = null; };
-    const f = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); grab(e.clientX); zoom.current(clamp(scale.current * Math.exp(-e.deltaY / 400), 4, 600)); }; box.addEventListener('wheel', f, { passive: false }); box.addEventListener('touchstart', down, { passive: false }); box.addEventListener('touchmove', pull, { passive: false }); box.addEventListener('touchend', up); box.addEventListener('touchcancel', up);
+    const f = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); grab(e.clientX); zoom.current(clamp(scale.current * Math.exp(-e.deltaY / 400), widest(long.current, 4), 600)); }; box.addEventListener('wheel', f, { passive: false }); box.addEventListener('touchstart', down, { passive: false }); box.addEventListener('touchmove', pull, { passive: false }); box.addEventListener('touchend', up); box.addEventListener('touchcancel', up);
     return () => { box.removeEventListener('wheel', f); box.removeEventListener('touchstart', down); box.removeEventListener('touchmove', pull); box.removeEventListener('touchend', up); box.removeEventListener('touchcancel', up); }; }, [compact]);
 
   /** Pulls a time to a nearby edge, the playhead or the start. */
@@ -94,10 +95,10 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
         <div className="ms-row is-ruler"><div className="ms-head" /><Ruler scroller={scroller} pps={pps} pad={PAD} head={head} width={width} theme={theme} onSeek={(s) => player.seek(s)} /></div>
         {tracks.map((k) => (
           <React.Fragment key={k.id}><div className={cx('ms-row is-track', k.id === track && 'is-on')} data-track={k.id} onPointerDown={(e) => { touch.current = e.pointerType !== 'mouse'; if (!e.button && !touch.current) blank(e, k.id); }} onClick={(e) => { if (touch.current) blank(e, k.id); }}>
-            <div className="ms-head" onContextMenu={(e) => { const box = e.currentTarget; if (k.id !== track) onPick(k.id, k.clips[0]?.id ?? ''); menu(() => trackActs(() => live.current, k, () => box.querySelector<HTMLInputElement>('input:not([type=range])')?.focus(), () => setFolds({ ...folds, [k.id]: !folds[k.id] })), k.name).onContextMenu(e); }}>
-              <button type="button" className="ms-unfold" aria-expanded={!!folds[k.id]} aria-label={`Keyframes of ${k.name}`} data-tip="Show every knob" onClick={() => { onPick(k.id, clip && k.clips.some((c) => c.id === clip) ? clip : k.clips[0]?.id ?? ''); setFolds({ ...folds, [k.id]: !folds[k.id] }); }}><IconChevronRight size={16} stroke={2.6} /></button>
+            <div className="ms-head" onContextMenu={(e) => { const box = e.currentTarget; if (k.id !== track) onPick(k.id, k.clips[0]?.id ?? ''); menu(() => trackActs(() => live.current, k, () => box.querySelector<HTMLInputElement>('input:not([type=range])')?.focus(), () => setFolds({ ...folds, [k.id]: !open(k.id) })), k.name).onContextMenu(e); }}>
+              <button type="button" className="ms-unfold" aria-expanded={open(k.id)} aria-label={`Keyframes of ${k.name}`} data-tip="Show every knob" onClick={() => { onPick(k.id, clip && k.clips.some((c) => c.id === clip) ? clip : k.clips[0]?.id ?? ''); setFolds({ ...folds, [k.id]: !open(k.id) }); }}><IconChevronRight size={16} stroke={2.6} /></button>
               <i style={{ background: k.hue }} />
-              <input aria-label={k.name} value={k.name} spellCheck={false} onChange={(e) => onTrack(k.id, { name: e.target.value }, `${k.id}name`)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+              <NameBox label={k.name} value={k.name} onName={(name) => onTrack(k.id, { name })} />
               <button type="button" className={cx('ms-tog', k.muted && 'is-mute')} aria-label={t('daw.mute')} data-tip={t('daw.mute')} aria-pressed={k.muted} onClick={() => onTrack(k.id, { muted: !k.muted })}>M</button>
               <button type="button" className={cx('ms-tog', k.solo && 'is-solo')} aria-label={t('daw.solo')} data-tip={t('daw.solo')} aria-pressed={k.solo} onClick={() => onTrack(k.id, { solo: !k.solo })}>S</button>
               {!compact && <Moves at={{ home: k.id }} q={VOLUME}>{(v, on) => <input type="range" aria-label={t('daw.volume')} data-tip={t('daw.volume')} min={0} max={1.5} step={0.01} value={Math.min(1.5, v)} style={{ '--p': Math.min(1, v / 1.5) } as React.CSSProperties} onChange={(e) => on(Number(e.target.value))} />}</Moves>}
@@ -107,9 +108,10 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
               {ghost && ghost.track === k.id && !k.clips.some((c) => c.id === ghost.clip.id) && paint(ghost.clip, k)}
             </div>
           </div>
-          {folds[k.id] && <Rows id={k.id} own={k.name} clip={k.clips.find((c) => c.id === clip)} pps={pps} head={!compact} folds={folds} setFolds={setFolds} />}</React.Fragment>
+          {open(k.id) && (compact ? <Strips home={k.id} own={k.name} clips={k.clips} pps={pps} pad={PAD} /> : <Rows id={k.id} own={k.name} clip={k.clips.find((c) => c.id === clip)} pps={pps} head={!compact} folds={folds} setFolds={setFolds} />)}</React.Fragment>
         ))}
-        <div className="ms-row is-new"><button type="button" className="ms-btn" onClick={s0.browse}><IconMusicPlus size={18} />{t('daw.addTrack')}</button></div>
+        {strips && [...s0.project.tracks.filter((k) => k.bus), { id: MASTER, name: 'Master', hue: 'var(--text)' }].map((k) => <React.Fragment key={k.id}><div className="ms-row is-out" style={{ '--c': k.hue } as React.CSSProperties}><b><i />{k.name}</b></div><Strips home={k.id} own={k.name} pps={pps} pad={PAD} /></React.Fragment>)}
+        <div className="ms-row is-new"><button type="button" className="ms-btn" aria-label={t('daw.addTrack')} onClick={s0.browse}><IconMusicPlus size={18} />{compact ? 'Track' : t('daw.addTrack')}</button></div>
         <Playhead clock={player.clock} scroller={scroller} pps={pps} pad={PAD} head={head} playing={playing} />
       </div>
     </div>
@@ -124,6 +126,6 @@ export const TracksHead: React.FC<PaneProps> = ({ opt, set, w }) => {
     {s.clip && s.range && <><IconButton tip={t('daw.trimSelection')} onClick={s.keep}><IconScissors size={17} /></IconButton><IconButton tip={t('daw.cut')} onClick={s.remove}><IconCut size={17} /></IconButton></>}
     <Pop tip={t('daw.multiMerge')} button={<IconArrowsJoin size={17} />}>{(shut) => <div className="au-merge"><Fader label={t('daw.crossfade')} value={cross} min={0} max={5} step={0.1} digits={1} unit="s" reset={1} onChange={setCross} /><button type="button" className="ms-btn" disabled={s.busy || many < 2} onClick={() => { shut(); void s.merge(cross); }}>{t('au.mergeN', { count: many })}</button></div>}</Pop>
     <span className="is-end"><IconButton tip={t('daw.snap')} keys="N" on={s.snap} onClick={() => s.setSnap(!s.snap)}><IconMagnet size={17} /></IconButton></span>
-    {!(s.compact && w < 560) && <Zoom pps={pps} min={4} max={600} label={t('daw.zoomIn')} onChange={(v) => set({ pps: v })} />}<IconButton tip={t('daw.fit')} disabled={!total} onClick={() => set({ pps: clamp((w - (s.compact ? 92 : 190) - 40) / total, 4, 600) })}><IconZoomScan size={17} /></IconButton>
+    {!(s.compact && w < 560) && <Zoom pps={pps} min={widest(total, 4)} max={600} label={t('daw.zoomIn')} onChange={(v) => set({ pps: v })} />}<IconButton tip={t('daw.fit')} disabled={!total} onClick={() => set({ pps: clamp((w - (s.compact ? 92 : 190) - 40) / total, widest(total, 4), 600) })}><IconZoomScan size={17} /></IconButton>
   </>;
 };

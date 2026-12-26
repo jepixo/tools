@@ -1,7 +1,9 @@
 import { decodeAudioFile } from '../../utils/audioCore';
 import { SOUND, openSound, packSound, sizeOfSound } from '../media/keepSound';
 import { uid } from '../media/kit';
+import type { Keys, Fns } from '../media/keys';
 import type { Pack } from '../media/vault';
+import { freshOf } from './devices';
 import { totalOf, type Project } from './mixer';
 import type { Out } from './Output';
 import type { Sound } from './studio';
@@ -9,11 +11,19 @@ import type { Sound } from './studio';
 /** What a sound is called in storage, and the file it was read from if there is one. */
 const names = new WeakMap<AudioBuffer, string>(), from = new WeakMap<AudioBuffer, File>();
 export const cameFrom = (b: AudioBuffer, f: File) => { from.set(b, f); };
+/** The file a sound came from, if that is smaller than the sound itself. */
+export const fileOf = (b: AudioBuffer) => { const f = from.get(b); return f && f.size < sizeOfSound(b) ? f : undefined; };
 const nameOf = (b: AudioBuffer) => { let n = names.get(b); if (!n) names.set(b, (n = uid())); return n; };
 export interface Body { v: 1; project: unknown; sounds: { id: string; name: string; buffer: string }[]; at: number; out?: Partial<Out> }
 
 /** Copies a project with something else in place of each sound. */
 const swapped = (p: Project, how: (b: AudioBuffer) => unknown): Project => ({ ...p, tracks: p.tracks.map((k) => ({ ...k, clips: k.clips.map((c) => ({ ...c, buffer: how(c.buffer) as AudioBuffer, ...(c.voice && { voice: { ...c.voice, buffer: how(c.voice.buffer) as AudioBuffer } }) })) })) });
+
+/** The same project under new names, so that it can lie next to another one. */
+export function renewed(p: Project): Project {
+  const ids = new Map(p.tracks.map((k) => [k.id, uid()])), named = <T,>(o: Record<string, T> | undefined) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [ids.get(k) ?? k, v]));
+  return { ...p, master: { ...p.master, fx: freshOf(p.master.fx) }, tracks: p.tracks.map((k) => ({ ...k, id: ids.get(k.id)!, fx: freshOf(k.fx), sends: named(k.sends)!, ...(k.keys && { keys: named(k.keys) as Keys }), ...(k.fns && { fns: named(k.fns) as Fns }), clips: k.clips.map((c) => ({ ...c, id: uid(), fx: freshOf(c.fx) })) })) };
+}
 
 /** The tracks with their clips and waves, as a small picture. */
 function shot(p: Project): string | undefined {

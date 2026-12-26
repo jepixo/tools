@@ -4,6 +4,9 @@ import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
 import { Select } from '../parts/Select';
 
+/** A number as text, or a dash when the sum has no answer. */
+const shown = (n: number, write: (n: number) => string) => (Number.isFinite(n) ? write(n) : '—');
+
 /* 1. Percentage Calculator */
 export const PercentageCalcTool: React.FC<ToolContextProps> = () => {
   const { t, intlLocale } = useI18n();
@@ -42,8 +45,9 @@ export const EmiCalcTool: React.FC<ToolContextProps> = () => {
   const [rate, setRate] = useState(8.5);
   const [months, setMonths] = useState(60);
   const r = rate / 12 / 100;
-  const emi = r > 0 ? (principal * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1) : principal / Math.max(1, months);
-  const total = emi * months;
+  const term = Math.max(1, months);
+  const emi = r > 0 ? (principal * r) / (1 - Math.pow(1 + r, -term)) : principal / term;
+  const total = emi * term;
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-3">
@@ -52,9 +56,9 @@ export const EmiCalcTool: React.FC<ToolContextProps> = () => {
         <label className="field"><span className="field-label">{t('calc.tenure')}</span><input className="input" type="number" value={months} onChange={(e) => setMonths(Number(e.target.value))} /></label>
       </div>
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">{t('calc.monthlyEmi')}</div><Drum>{emi.toFixed(2)}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('calc.totalInterest')}</div><Drum>{(total - principal).toFixed(2)}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('calc.totalPayment')}</div><Drum>{total.toFixed(2)}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.monthlyEmi')}</div><Drum>{shown(emi, (n) => n.toFixed(2))}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.totalInterest')}</div><Drum>{shown(total - principal, (n) => n.toFixed(2))}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.totalPayment')}</div><Drum>{shown(total, (n) => n.toFixed(2))}</Drum></div>
       </div>
     </div>
   );
@@ -102,7 +106,9 @@ export const AgeDiffTool: React.FC<ToolContextProps> = () => {
   const d1 = new Date(from);
   const d2 = new Date(to);
   const days = Math.round((d2.getTime() - d1.getTime()) / 86400000);
-  const years = Math.floor(Math.abs(days) / 365.25);
+  const [a, b] = d1 <= d2 ? [d1, d2] : [d2, d1];
+  // A year is full once the same day and month have come round again.
+  const years = b.getUTCFullYear() - a.getUTCFullYear() - (b.getUTCMonth() < a.getUTCMonth() || (b.getUTCMonth() === a.getUTCMonth() && b.getUTCDate() < a.getUTCDate()) ? 1 : 0);
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-2">
@@ -157,7 +163,7 @@ export const UnitConverterTool: React.FC<ToolContextProps> = () => {
           <Select style={{ flex: 1 }} value={toU} onChange={(v) => setToU(v)}>{units.map((u) => <option key={u}>{u}</option>)}</Select>
         </div>
       </div>
-      <div className="stat-card"><div className="stat-label">{t('calc.result')}</div><Drum>{Number.isFinite(out) ? out.toPrecision(6).replace(/\.?0+$/, '') : 0} {toU}</Drum></div>
+      <div className="stat-card"><div className="stat-label">{t('calc.result')}</div><Drum>{Number.isFinite(out) ? Number(out.toPrecision(10)) : 0} {toU}</Drum></div>
     </div>
   );
 };
@@ -167,9 +173,10 @@ export const NumberToWordsTool: React.FC<ToolContextProps> = () => {
   const { t, intlLocale } = useI18n();
   const [num, setNum] = useState('12345');
   const toWords = (nStr: string) => {
-    const n = parseInt(nStr, 10);
-    if (!Number.isFinite(n)) return t('calc.enterInteger');
-    if (n === 0) return 'zero';
+    const whole = /^\s*([+-]?\d+)(\.\d*)?\s*$/.exec(nStr)?.[1];
+    if (!whole && !(nStr.trim() && Number.isFinite(Number(nStr)))) return t('calc.enterInteger');
+    const n = BigInt(whole?.replace('+', '') ?? Math.trunc(Number(nStr)));
+    if (n === 0n) return 'zero';
     const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
     const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
     const chunk = (x: number): string => {
@@ -177,15 +184,16 @@ export const NumberToWordsTool: React.FC<ToolContextProps> = () => {
       if (x < 100) return tens[Math.floor(x / 10)] + (x % 10 ? '-' + ones[x % 10] : '');
       return ones[Math.floor(x / 100)] + ' hundred' + (x % 100 ? ' ' + chunk(x % 100) : '');
     };
-    const scales = ['', 'thousand', 'million', 'billion', 'trillion'];
-    let abs = Math.abs(n), i = 0, words: string[] = [];
-    while (abs > 0) {
-      const rem = abs % 1000;
+    const scales = ['', 'thousand', 'million', 'billion', 'trillion', 'quadrillion', 'quintillion', 'sextillion', 'septillion', 'octillion', 'nonillion', 'decillion'];
+    let abs = n < 0n ? -n : n, i = 0, words: string[] = [];
+    if (abs >= 1000n ** BigInt(scales.length)) return t('calc.enterInteger');
+    while (abs > 0n) {
+      const rem = Number(abs % 1000n);
       if (rem) words.unshift(chunk(rem) + (scales[i] ? ' ' + scales[i] : ''));
-      abs = Math.floor(abs / 1000);
+      abs /= 1000n;
       i++;
     }
-    return (n < 0 ? 'minus ' : '') + words.join(' ');
+    return (n < 0n ? 'minus ' : '') + words.join(' ');
   };
   return (
     <div className="field" style={{ gap: 10 }}>
@@ -221,9 +229,9 @@ export const SipCompoundTool: React.FC<ToolContextProps> = ({ preset }) => {
         <label className="field"><span className="field-label">{t('calc.years')}</span><input className="input" type="number" value={years} onChange={(e) => setYears(Number(e.target.value))} /></label>
       </div>
       <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">{t('calc.invested')}</div><Drum>{invested.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('calc.estReturns')}</div><Drum>{(total - invested).toLocaleString(intlLocale, { maximumFractionDigits: 0 })}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('calc.futureValue')}</div><Drum>{total.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.invested')}</div><Drum>{shown(invested, (n) => n.toLocaleString(intlLocale, { maximumFractionDigits: 0 }))}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.estReturns')}</div><Drum>{shown(total - invested, (n) => n.toLocaleString(intlLocale, { maximumFractionDigits: 0 }))}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t('calc.futureValue')}</div><Drum>{shown(total, (n) => n.toLocaleString(intlLocale, { maximumFractionDigits: 0 }))}</Drum></div>
       </div>
     </div>
   );
@@ -285,12 +293,20 @@ export const DateAdderTool: React.FC<ToolContextProps> = () => {
   );
 };
 
+/** A whole number of any size in the given base, or null when it has a digit that the base does not. */
+const readWhole = (text: string, base: number): bigint | null => {
+  const [, minus, digits] = /^([+-]?)(?:0[xbo](?=.))?([0-9a-z]+)$/.exec(text.replace(/[\s_,]/g, '').toLowerCase()) ?? [];
+  if (!digits || [...digits].some((d) => !(parseInt(d, 36) < base))) return null;
+  const n = [...digits].reduce((sum, d) => sum * BigInt(base) + BigInt(parseInt(d, 36)), 0n);
+  return minus === '-' ? -n : n;
+};
+
 export const NumberBaseTool: React.FC<ToolContextProps> = () => {
   const { t, intlLocale } = useI18n();
   const [val, setVal] = useState('255');
   const [base, setBase] = useState(10);
-  const parsed = parseInt(val, base);
-  const valid = !isNaN(parsed);
+  const parsed = readWhole(val, base);
+  const valid = parsed !== null;
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-2">
@@ -302,6 +318,7 @@ export const NumberBaseTool: React.FC<ToolContextProps> = () => {
           <option value={16}>{t('calc.hexadecimal')}</option>
         </Select>
       </div>
+      {!valid && val.trim() && <div className="notice warn">{t('calc.enterInteger')}</div>}
       {valid && (
         <div className="grid-2">
           <div className="stat-card"><div className="stat-label">{t('calc.binary')}</div><Drum style={{ fontSize: 16 }}>{parsed.toString(2)}</Drum></div>

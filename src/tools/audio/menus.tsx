@@ -3,7 +3,7 @@ import { HUE } from '../../app/ToolIcon';
 import type { Acts } from '../media/Ctx';
 import { uid } from '../media/kit';
 import { touch, laneId } from './Automation';
-import { KINDS, newDevice, paramsOf, type Device } from './devices';
+import { KINDS, kept, newDevice, paramsOf, type Device } from './devices';
 import { MASTER, ampOf, lengthOf, pieceOf, type Piece, type Track } from './mixer';
 import { cargo, receive, type Studio } from './studio';
 
@@ -13,7 +13,7 @@ const rackOf = (s: Studio, home: string): Device[] => (home === MASTER ? s.proje
 export function deviceActs(s: Studio, home: string, d: Device): Acts {
   const k = KINDS[d.kind], rack = rackOf(s, home), at = rack.findIndex((x) => x.id === d.id), put = (p: Partial<Device>) => s.setFx(home, (l) => l.map((x) => (x.id === d.id ? { ...x, ...p } : x)));
   const send = (to: string, n?: number, copy = false) => { cargo.now = { type: 'move', home, id: d.id }; receive(s, to, n, copy); }, homes = [...(s.clip ? [{ id: s.clip.id, name: `Clip: ${s.clip.name}`, hue: s.track?.hue }] : []), ...s.project.tracks, { id: MASTER, name: 'Master', hue: undefined }].filter((x) => x.id !== home);
-  return [{ name: 'On', on: d.on, icon: <IconPower size={17} />, run: () => put({ on: !d.on }) }, { name: 'Presets', more: () => [{ name: 'Default', run: () => put({ p: paramsOf(d.kind) }) }, ...Object.entries(k.presets).map(([name, v]) => ({ name, run: () => put({ p: paramsOf(d.kind, v) }) }))] }, null,
+  return [{ name: 'On', on: d.on, icon: <IconPower size={17} />, run: () => put({ on: !d.on }) }, { name: 'Presets', more: () => [{ name: 'Default', run: () => put({ p: paramsOf(d.kind, kept(d)) }) }, ...Object.entries(k.presets).map(([name, v]) => ({ name, run: () => put({ p: paramsOf(d.kind, { ...kept(d), ...v }) }) }))] }, null,
     { name: 'Duplicate', icon: <IconCopy size={17} />, run: () => s.addDevice({ ...d, id: uid() }, home, at + 1) }, { name: 'Earlier', off: at < 1, run: () => send(home, at - 1) }, { name: 'Later', off: at >= rack.length - 1, run: () => send(home, at + 2) }, { name: 'Move to', more: () => homes.map((x) => ({ name: x.name, hue: x.hue, run: () => send(x.id) })) }, { name: 'Copy to', more: () => homes.map((x) => ({ name: x.name, hue: x.hue, run: () => send(x.id, undefined, true) })) }, null,
     { name: 'Remove its points and functions', off: !d.keys && !d.fns, run: () => put({ keys: undefined, fns: undefined }) }, { name: 'Add a plugin after it', icon: <IconPlugConnected size={17} />, more: () => pluginActs((kind) => s.addDevice(newDevice(kind), home, at + 1)) }, { name: 'Remove', bad: true, icon: <IconTrash size={17} />, run: () => s.setFx(home, (l) => l.filter((x) => x.id !== d.id)) }];
 }

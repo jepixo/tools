@@ -91,3 +91,8 @@
 .nr-pick { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 2px; } .nr-pick span { flex: 1; } .nr-pick select { flex: 0 1 62%; min-width: 0; height: 20px; padding: 0 4px; border: 0; border-radius: 6px; background: var(--box); color: var(--text); font: inherit; }
 .nr-act { display: flex; align-items: center; justify-content: center; gap: 5px; height: 20px; border-radius: 6px; background: var(--box); color: var(--text); font: inherit; white-space: nowrap; } .nr-act:hover { background: color-mix(in srgb, var(--text) 14%, var(--box)); }
 .nr-extra.is-line > .nr-switch { padding: 0 2px; }
+.fx-room { display: grid; gap: 14px; align-content: start; } .fx-room > .ms-lib { overflow: visible; padding: 0; flex: none; height: auto; } .fx-room h4 { margin: 0 2px; font-weight: 500; font-size: 13px; color: var(--quiet); } .fx-room .fx-stack { display: grid; gap: 8px; } .fx-room .fx-one { scroll-margin-top: 8px; padding: 4px 12px; border-radius: 14px; background: color-mix(in srgb, var(--text) 7%, transparent); } .fx-room .fx-one:has([aria-expanded=true]) { padding-bottom: 12px; } .ms .fx-room .fx-one > header > button:first-child { min-height: 40px; }
+/* Drawing on a video: what the Image Studio shows for a window of its own is not needed in a panel. */
+.is-video .is-image .im-full, .is-video.is-compact:not(.is-drawing) .is-image .im-undo, .is-drawing .mt-row { display: none; }
+@media (max-height: 520px) and (orientation: landscape) { .is-video.is-compact .is-image .im-undo { display: none; } }
+.dr-none { display: grid; place-content: center; justify-items: center; gap: 14px; height: 100%; padding: 20px; text-align: center; } .dr-none p { margin: 0; max-width: 32ch; }

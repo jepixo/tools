@@ -9,12 +9,16 @@ import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
 import { FileOrder } from '../parts/FileOrder';
 import { asPdf } from '../parts/asPdf';
+import { embedShown, pdfTrouble } from '../parts/pdfPages';
 import { useFiles, useResult } from '../parts/files';
 import { Select } from '../parts/Select';
 import { useIdentity } from '../parts/identity';
 
 const SPLITS = { every: 'pdf-split-n', ranges: 'pdf-split-ranges', size: 'pdf-split-size' };
 const PAGES = Object.fromEntries(['extract', 'remove', 'reorder', 'rotate', 'reverse', 'duplicate', 'insert-blank', 'remove-blank', 'crop', 'resize', 'nup'].map((a) => [a, `pdf-${a}`]));
+
+/** The actions that work on a range of pages. */
+const RANGED = ['extract', 'remove', 'rotate', 'duplicate', 'insert-blank'];
 
 /* 1. Merge PDFs (supports normal + odd/even interleave) */
 export const PdfMergeTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
@@ -46,7 +50,7 @@ export const PdfMergeTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
       const blob = await pdfToBlob(merged);
       setOut({ blob, name: `${baseName(files[0].name)}-merged.pdf` });
     } catch (e: any) {
-      setErr(/encrypted/i.test(e?.message) ? t('pdf.encryptedInput') : e?.message || t('pdf.mergeFailed'));
+      setErr(pdfTrouble(e, t, t('pdf.mergeFailed')));
     } finally {
       setBusy(false);
     }
@@ -111,7 +115,7 @@ export const PdfSplitTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
       let partIdx = 1;
 
       if (mode === 'every') {
-        const n = Math.max(1, everyN);
+        const n = Math.max(1, Math.floor(everyN) || 1);
         for (let i = 0; i < total; i += n) {
           const outDoc = await PDFDocument.create();
           const slice = Array.from({ length: Math.min(n, total - i) }, (_, k) => i + k);
@@ -120,7 +124,8 @@ export const PdfSplitTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
           zip.file(`${stem}-part-${partIdx++}.pdf`, await outDoc.save());
         }
       } else if (mode === 'ranges') {
-        for (const group of ranges.split(';').map((s) => s.trim()).filter(Boolean)) {
+        // Each part becomes a file. With no semicolon, the commas are what separates them.
+        for (const group of ranges.split(ranges.includes(';') ? ';' : ',').map((s) => s.trim()).filter(Boolean)) {
           const idxs = parsePageRanges(group, total);
           if (!idxs.length) continue;
           const outDoc = await PDFDocument.create();
@@ -128,16 +133,7 @@ export const PdfSplitTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
           pages.forEach((p) => outDoc.addPage(p));
           zip.file(`${stem}-part-${partIdx++}.pdf`, await outDoc.save());
         }
-        if (partIdx === 1) {
-          const idxs = parsePageRanges(ranges, total);
-          for (const idx of idxs) {
-            const outDoc = await PDFDocument.create();
-            const [p] = await outDoc.copyPages(src, [idx]);
-            outDoc.addPage(p);
-            zip.file(`${stem}-p${idx + 1}.pdf`, await outDoc.save());
-            partIdx++;
-          }
-        }
+        if (partIdx === 1) throw new Error(t('pdf.noSuchPages', { total }));
       } else {
         const limitBytes = Math.max(50, maxKb) * 1024;
         let current = await PDFDocument.create();
@@ -163,7 +159,7 @@ export const PdfSplitTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
       const blob = await zip.generateAsync({ type: 'blob' });
       setZipOut({ blob, name: `${stem}-split.zip`, count: partIdx - 1 });
     } catch (e: any) {
-      setErr(e?.message || t('pdf.splitFailed'));
+      setErr(pdfTrouble(e, t, t('pdf.splitFailed')));
     } finally {
       setBusy(false);
     }
@@ -230,6 +226,7 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
   const [nup, setNup] = useState<2 | 4>(2);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useResult(file, '');
+  const [err, setErr] = useResult(file, '');
   const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
   useEffect(() => {
@@ -254,7 +251,7 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
           setStatus('');
         }
       } catch (e: any) {
-        if (!cancelled) setStatus(e?.message || t('pdf.previewFailed'));
+        if (!cancelled) { setStatus(''); setErr(pdfTrouble(e, t, t('pdf.previewFailed'))); }
       }
     })();
     return () => { cancelled = true; };
@@ -264,12 +261,14 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
     if (!file) return;
     setBusy(true);
     setOut(null);
+    setErr('');
     setStatus(t('pdf.processing'));
     try {
       const src = await PDFDocument.load(await file.arrayBuffer());
       const total = src.getPageCount();
       const outDoc = await PDFDocument.create();
       const selected = parsePageRanges(rangeText, total);
+      if (RANGED.includes(action) && !selected.length) throw new Error(t('pdf.noSuchPages', { total }));
 
       if (action === 'extract') {
         const pages = await outDoc.copyPages(src, selected);
@@ -281,9 +280,11 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
         const pages = await outDoc.copyPages(src, keep);
         pages.forEach((p) => outDoc.addPage(p));
       } else if (action === 'reorder') {
-        const pages = await outDoc.copyPages(src, order);
+        // Pressed before the pages were read: nothing has been moved yet.
+        const kept = order.length ? order : src.getPageIndices();
+        const pages = await outDoc.copyPages(src, kept);
         pages.forEach((p, idx) => {
-          const r = rotations[order[idx]] || 0;
+          const r = rotations[kept[idx]] || 0;
           if (r) p.setRotation(degrees((p.getRotation().angle + r) % 360));
           outDoc.addPage(p);
         });
@@ -313,7 +314,7 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
         const afterSet = new Set(rangeText.trim() ? selected : [0]);
         pages.forEach((p, i) => {
           outDoc.addPage(p);
-          if (afterSet.has(i)) outDoc.addPage([p.getWidth(), p.getHeight()]);
+          if (afterSet.has(i)) outDoc.addPage([p.getWidth(), p.getHeight()]).setRotation(p.getRotation());
         });
       } else if (action === 'remove-blank') {
         const pdfJs = await openPdfJsDocument(file);
@@ -328,21 +329,14 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
       } else if (action === 'crop') {
         const pages = await outDoc.copyPages(src, src.getPageIndices());
         pages.forEach((p) => {
-          const { width, height } = p.getSize();
-          const m = Math.min(cropMargin, Math.floor(Math.min(width, height) / 3));
-          p.setCropBox(m, m, width - m * 2, height - m * 2);
+          const { x, y, width, height } = p.getCropBox();
+          const m = Math.max(0, Math.min(cropMargin, Math.floor(Math.min(width, height) / 3)));
+          p.setCropBox(x + m, y + m, width - m * 2, height - m * 2);
           outDoc.addPage(p);
         });
       } else if (action === 'resize') {
         const dims = PageSizes[targetSize];
-        for (const p of src.getPages()) {
-          const embedded = await outDoc.embedPage(p);
-          const page = outDoc.addPage(dims);
-          const scale = Math.min(dims[0] / embedded.width, dims[1] / embedded.height);
-          const w = embedded.width * scale;
-          const h = embedded.height * scale;
-          page.drawPage(embedded, { x: (dims[0] - w) / 2, y: (dims[1] - h) / 2, width: w, height: h });
-        }
+        for (const draw of await embedShown(outDoc, src.getPages())) draw(outDoc.addPage(dims), { x: 0, y: 0, width: dims[0], height: dims[1] });
       } else if (action === 'nup') {
         const cols = 2;
         const rows = nup === 4 ? 2 : 1;
@@ -350,19 +344,13 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
         const sheetH = nup === 2 ? PageSizes.A4[0] : PageSizes.A4[1];
         const cellW = sheetW / cols;
         const cellH = sheetH / rows;
-        const srcPages = src.getPages();
+        const srcPages = await embedShown(outDoc, src.getPages());
         for (let i = 0; i < srcPages.length; i += nup) {
           const sheet = outDoc.addPage([sheetW, sheetH]);
           for (let j = 0; j < nup && i + j < srcPages.length; j++) {
-            const emb = await outDoc.embedPage(srcPages[i + j]);
-            const scale = Math.min((cellW - 16) / emb.width, (cellH - 16) / emb.height);
             const col = j % cols;
             const row = Math.floor(j / cols);
-            const w = emb.width * scale;
-            const h = emb.height * scale;
-            const x = col * cellW + (cellW - w) / 2;
-            const y = sheetH - (row + 1) * cellH + (cellH - h) / 2;
-            sheet.drawPage(emb, { x, y, width: w, height: h });
+            srcPages[i + j](sheet, { x: col * cellW + 8, y: sheetH - (row + 1) * cellH + 8, width: cellW - 16, height: cellH - 16 });
           }
         }
       }
@@ -371,7 +359,8 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
       setOut({ blob, name: `${baseName(file.name)}-${action}.pdf` });
       setStatus(t('pdf.done', { count: outDoc.getPageCount() }));
     } catch (e: any) {
-      setStatus(e?.message || t('pdf.opFailed'));
+      setStatus('');
+      setErr(pdfTrouble(e, t, t('pdf.opFailed')));
     } finally {
       setBusy(false);
     }
@@ -427,7 +416,7 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
           </Select>
         </div>
 
-        {['extract', 'remove', 'rotate', 'duplicate', 'insert-blank'].includes(action) && (
+        {RANGED.includes(action) && (
           <div className="field">
             <span className="field-label">{t('pdf.rangeHint')}</span>
             <input className="input" placeholder="1-3, 5" value={rangeText} onChange={(e) => setRangeText(e.target.value)} />
@@ -481,6 +470,7 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
         )}
       </div>
       {status && <div className="notice">{status}</div>}
+      {err && <div className="notice warn">{err}</div>}
     </div>
   );
 };

@@ -3,10 +3,11 @@ import { Clock, uid } from '../media/kit';
 import { allAt, anyMoving, boostAt, deviceAt, masterAt, shiftOf, trackAt, varied, type Moving } from './auto';
 import { KINDS, Unit, freshOf, newDevice, origin, ready, setEase, setPen, turn, type Device } from './devices';
 import { loudness, toAmp } from './dsp';
+import { book, within } from '../media/links';
 
 /** A stretch of sound on a track. Trimming only moves `from` and `to`, so what was trimmed can be pulled out again. */
 export interface Piece extends Moving {
-  id: string; name: string; buffer: AudioBuffer; start: number; from: number; to: number; fadeIn: number; fadeOut: number;
+  id: string; name: string; buffer: AudioBuffer; /** Where in the file the buffer begins, when it holds only a part of it. */ zero?: number; start: number; from: number; to: number; fadeIn: number; fadeOut: number;
   /** In decibels, or as a share of the full sound when it is `plain`, which is how the video studio counts. */ gain: number; plain?: boolean; /** Makes no sound. */ off?: boolean; fx: Device[];
   /** The voice it wears, and how it sounded before. */
   voice?: { id: string; buffer: AudioBuffer; from: number; to: number };
@@ -96,7 +97,8 @@ export class Rig {
     for (const t of tracks) for (const c of t.clips) { for (const d of c.fx) this.units.get(d.id)?.set(d); for (const b of this.bits) if (b.of === c.id) turn(ctx, b.vol.gain, ampOf(c), false); }
   }
   /** Turns every knob that moves by itself to where it is at `s` on the timeline. What sits behind plugins that hold the sound back gets the sound later, so it is turned later as well. */
-  move(p: Project, s: number, loop?: { a: number; b: number } | null) {
+  move(p: Project, s: number, loop?: { a: number; b: number } | null) { within(book()?.at(s), () => this.moveAll(p, s, loop)); }
+  private moveAll(p: Project, s: number, loop?: { a: number; b: number } | null) {
     const ctx = this.ctx, sr = ctx.sampleRate, at = (behind: number) => { const x = s - behind / sr; return loop && x >= loop.b ? x - loop.b + loop.a : x; };
     const chain = (fx: Device[], behind: number, by: number) => { for (const d of fx) { if (varied(d)) this.units.get(d.id)?.set(deviceAt(d, at(behind) - by)); behind += KINDS[d.kind]?.late?.(sr) ?? 0; } return behind; };
     let most = 0;
@@ -126,7 +128,7 @@ export class Rig {
         shape.gain.setValueAtTime(level(skip), when(skip)); for (const p of [c.fadeIn, len - c.fadeOut, len]) if (p > skip && (c.fadeIn || c.fadeOut)) shape.gain.linearRampToValueAtTime(level(p), when(p));
         const gate = ctx.createGain(), cut = ctx.createGain(); shape.connect(vol).connect(gate); if (this.live && skip > 0) { gate.gain.setValueAtTime(0, when(skip)); gate.gain.linearRampToValueAtTime(1, when(skip) + 0.004); }
         let end: AudioNode = gate, chain: Chain | undefined, hold: DelayNode | undefined; if (c.fx.length) { chain = new Chain(ctx, this.units); chain.sync(c.fx); gate.connect(chain.input); end = chain.output; }
-        const wait = most - (chain?.late ?? 0); if (wait > 0) { hold = ctx.createDelay(1); hold.delayTime.value = wait / ctx.sampleRate; end.connect(hold); end = hold; } end.connect(cut).connect(strip.clips); src.start(when(skip), c.from + skip, len - skip); this.bits.push({ of: c.id, vol, src, shape, gate, cut, chain, hold });
+        const wait = most - (chain?.late ?? 0); if (wait > 0) { hold = ctx.createDelay(1); hold.delayTime.value = wait / ctx.sampleRate; end.connect(hold); end = hold; } end.connect(cut).connect(strip.clips); const into = c.from + skip - (c.zero ?? 0); if (into >= 0) src.start(when(skip), into, len - skip); else src.start(when(skip) - into, 0, Math.max(0, len - skip + into)); this.bits.push({ of: c.id, vol, src, shape, gate, cut, chain, hold });
       }
     }
   }
@@ -141,7 +143,7 @@ export class Rig {
 }
 
 /** How long things ring on after the last clip. */
-const ring = (p: Project) => { const top = (d: Device) => (d.keys ? { ...d.p, ...Object.fromEntries(Object.entries(d.keys).map(([id, l]) => [id, Math.max(...l.map((k) => k.v))])) } : d.p), of = (l: Device[]) => l.reduce((n, d) => n + (d.on ? KINDS[d.kind]?.tail?.(top(d)) ?? 0 : 0), 0); return Math.min(15, of(p.master.fx) + Math.max(0, ...p.tracks.map((t) => of(t.fx) + Math.max(0, ...t.clips.map((c) => of(c.fx)))))); };
+export const ring = (p: Project) => { const top = (d: Device) => (d.keys ? { ...d.p, ...Object.fromEntries(Object.entries(d.keys).map(([id, l]) => [id, Math.max(...l.map((k) => k.v))])) } : d.p), of = (l: Device[]) => l.reduce((n, d) => n + (d.on ? KINDS[d.kind]?.tail?.(top(d)) ?? 0 : 0), 0); return Math.min(15, of(p.master.fx) + Math.max(0, ...p.tracks.map((t) => of(t.fx) + Math.max(0, ...t.clips.map((c) => of(c.fx)))))); };
 
 /** Everything that can be heard, as one stereo recording. */
 export async function mixdown(project: Project, from = 0, to?: number, rate = getAudioContext().sampleRate): Promise<AudioBuffer> {
@@ -151,7 +153,7 @@ export async function mixdown(project: Project, from = 0, to?: number, rate = ge
   const out = getAudioContext().createBuffer(2, n, rate); out.copyToChannel(a.subarray(rig.late, rig.late + n), 0); out.copyToChannel(b.subarray(rig.late, rig.late + n), 1); return out;
 }
 /** Brings a mix to a loudness. That can push peaks over the top, so a limiter catches them. */
-export async function leveled(mix: AudioBuffer, aim: number): Promise<AudioBuffer> { const by = aim ? aim - loudness(mix) : NaN; if (!Number.isFinite(by)) return mix; const k = trackOf('mix', '', [{ ...pieceOf('mix', mix), gain: by }]); return mixdown({ tracks: [k], master: { gain: 1, fx: [newDevice('limit')] } }, 0, mix.duration, mix.sampleRate); }
+export async function leveled(mix: AudioBuffer, aim: number, now?: number): Promise<AudioBuffer> { const by = aim ? aim - (now ?? loudness(mix)) : NaN; if (!Number.isFinite(by)) return mix; const k = trackOf('mix', '', [{ ...pieceOf('mix', mix), gain: by }]); return mixdown({ tracks: [k], master: { gain: 1, fx: [newDevice('limit')] } }, 0, mix.duration, mix.sampleRate); }
 
 const names = new WeakMap<AudioBuffer, number>(); let nextName = 0;
 const nameOf = (b: AudioBuffer) => { if (!names.has(b)) names.set(b, nextName++); return names.get(b)!; };

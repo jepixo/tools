@@ -1,21 +1,24 @@
 import { T } from '../strings';
 import { assets } from '../assets';
 import { cssFont } from '../fonts';
-import { cellBox, cellStyle, filterCss } from '../render';
+import { filterCss } from '../render';
+import { onPage } from '../../tools/media/links';
+import { cellsOf, edgesOf, gridOf } from '../cells';
 import { make, outline, pathFrom, rad, shift, toD, type Blend, type Field, type Node, type Page, type Pt, type Sub } from '../model';
 import { colName, show } from '../sheet/formula';
-import { flow, type Line } from '../text';
+import { behind, flow, type Line, type Piece } from '../text';
 import { lineOf } from '../line';
 import { painted } from '../strokes';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const f = (v: number) => +v.toFixed(3);
 /* ---------- write ---------- */
-export function pageSvg(p: Page, fields: Field[], source?: string): string {
+export const pageSvg = (p: Page, fields: Field[], source?: string): string => onPage(p.id, () => written(p, fields, source));
+function written(p: Page, fields: Field[], source?: string): string {
   const defs: string[] = [];
   const lines = (ls: Line[], s: Parameters<typeof cssFont>[0] & { letter: number; underline: boolean; strike: boolean }, x: number, y: number, fill: string) => {
     const deco = [s.underline && 'underline', s.strike && 'line-through'].filter(Boolean).join(' ');
-    return `<g style="font:${esc(cssFont(s))};letter-spacing:${s.letter}px${deco ? `;text-decoration:${deco}` : ''}" fill="${fill}" xml:space="preserve">${ls.flatMap((l) => (l.words ?? [{ text: l.text, x: l.x }]).map((w) => `<text x="${f(x + w.x)}" y="${f(y + l.y)}">${esc(w.text)}</text>`)).join('')}</g>`;
+    return `<g style="font:${esc(cssFont(s))};letter-spacing:${s.letter}px${deco ? `;text-decoration:${deco}` : ''}" fill="${fill}" xml:space="preserve">${ls.flatMap((l) => (l.words ?? [{ text: l.text, x: l.x }]).map((w: Piece) => { const q = w.s, by = y + l.y - (q?.up ?? 0), dec = q && [q.underline && 'underline', q.strike && 'line-through'].filter(Boolean).join(' '); return `${q?.back ? `<rect x="${f(x + w.x)}" y="${f(by - q.size * 0.92)}" width="${f(w.w ?? 0)}" height="${f(q.size * 1.2)}" fill="${q.back}"/>` : ''}<text x="${f(x + w.x)}" y="${f(by)}"${q ? ` style="font:${esc(cssFont(q))}${dec ? `;text-decoration:${dec}` : ''}"${q.fill ? ` fill="${q.fill}"` : ''}` : ''}>${esc(w.text)}</text>`; })).join('')}</g>`;
   };
   /** The outline: as attributes of the shape itself, as shapes to fill, and all of it as something that stands alone. */
   /** A line with a brush goes in as the picture the brush leaves. */
@@ -36,15 +39,16 @@ export function pageSvg(p: Page, fields: Field[], source?: string): string {
       defs.push(n.grad.kind === 'radial' ? `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${f(cx)}" cy="${f(cy)}" r="${f(Math.hypot(n.w, n.h) / 2)}">${stops}</radialGradient>` : `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f(cx - Math.cos(a) * L)}" y1="${f(cy - Math.sin(a) * L)}" x2="${f(cx + Math.cos(a) * L)}" y2="${f(cy + Math.sin(a) * L)}">${stops}</linearGradient>`); fill = `url(#${id})`;
     }
     const line = n.stroke && n.strokeW ? ` stroke="${n.stroke}" stroke-width="${n.strokeW}"${n.dash?.length ? ` stroke-dasharray="${n.dash.join(' ')}"` : ''}` : ''; let inner = '';
-    if (n.type === 'text') { const fl = flow(show(n.text, fields), n, n.w, n.list); inner = lines(fl.lines, n, 0, n.valign === 'middle' ? (n.h - fl.h) / 2 : n.valign === 'bottom' ? n.h - fl.h : 0, fill); }
+    if (n.type === 'text') { const fl = flow(show(n.text, fields), n, n.w, n.list); inner = lines(fl.lines, n, 0, n.valign === 'middle' ? (n.h - fl.h) / 2 : n.valign === 'bottom' ? n.h - fl.h : 0, fill); inner = behind(n).map((b) => `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" fill="${b.fill}"/>`).join('') + inner; }
     else if (n.type === 'image') {
       const c = assets.get(n.asset)?.canvas; if (!c) return ''; const k = n.crop ?? { x: 0, y: 0, w: 1, h: 1 }; const id = `c${defs.length}`; defs.push(`<clipPath id="${id}"><path d="${toD(outline(n))}"/></clipPath>`);
       const fl = n.flipX || n.flipY ? ` transform="translate(${n.flipX ? f(n.w) : 0} ${n.flipY ? f(n.h) : 0}) scale(${n.flipX ? -1 : 1} ${n.flipY ? -1 : 1})"` : '';
       inner = `<g clip-path="url(#${id})"><g${fl}><image href="${c.toDataURL('image/png')}" preserveAspectRatio="none" x="${f((-k.x * n.w) / k.w)}" y="${f((-k.y * n.h) / k.h)}" width="${f(n.w / k.w)}" height="${f(n.h / k.h)}"/></g></g>${penOf(n).all}`;
     } else if (n.type === 'table') {
       inner = `<rect width="${f(n.w)}" height="${f(n.h)}" fill="${fill}"/>`;
-      n.cells.forEach((row, r) => row.forEach((k, c) => { const b = cellBox(n, r, c), s = cellStyle(n, r, c); if (s.bg) inner += `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" fill="${s.bg}"/>`; const t = show(k.t, fields, n.cells, colName(c) + (r + 1)); if (t) { const fl = flow(t, s, b.w - n.pad * 2); inner += lines(fl.lines, s, b.x + n.pad, b.y + Math.max(1, (b.h - fl.h) / 2), s.color); } }));
-      if (line) { let x = 0, y = 0, d = ''; [0, ...n.cols].forEach((w) => { x += w; d += `M${f(x)} 0V${f(n.h)}`; }); [0, ...n.rows].forEach((h) => { y += h; d += `M0 ${f(y)}H${f(n.w)}`; }); inner += `<path d="${d}" fill="none"${line}/>`; }
+      const grid = () => (line ? `<path d="${[...gridOf(n)].map(([a, b, x, y]) => `M${f(a)} ${f(b)}L${f(x)} ${f(y)}`).join('')}" fill="none"${line}/>` : ''), all = [...cellsOf(n, fields)]; if (n.sheet) inner += grid();
+      for (const p of all) if (p.s.bg) inner += `<rect x="${f(p.box.x)}" y="${f(p.box.y)}" width="${f(p.box.w)}" height="${f(p.box.h)}" fill="${p.s.bg}"/>`; for (const p of all) if (p.t) inner += lines(p.lines, p.s, p.x, p.y, p.s.color);
+      if (!n.sheet) inner += grid(); for (const p of all) for (const e of edgesOf(p)) inner += `<path d="M${f(e.l[0])} ${f(e.l[1])}L${f(e.l[2])} ${f(e.l[3])}" fill="none" stroke="${e.color}" stroke-width="${e.w}"${e.dash ? ` stroke-dasharray="${e.dash.join(' ')}"` : ''}/>`;
     } else if (n.type === 'field') { inner = `<rect width="${f(n.w)}" height="${f(n.h)}" fill="${n.origin ? 'none' : fill}"${n.origin ? '' : line}/>`; if (n.value && n.kind !== 'check' && n.kind !== 'radio') inner += `<text x="2" y="${f(n.h / 2 + n.size * 0.35)}" font-family="Helvetica, Arial" font-size="${n.size}">${esc(n.value)}</text>`; else if (n.value) inner += `<path d="M${f(n.w * 0.22)} ${f(n.h * 0.52)}L${f(n.w * 0.43)} ${f(n.h * 0.74)}L${f(n.w * 0.8)} ${f(n.h * 0.26)}" fill="none" stroke="#293132" stroke-width="${f(n.w / 9)}"/>`; }
     else { const eo = n.type === 'path' && n.evenodd ? ' fill-rule="evenodd"' : '', l = lineOf(n), pen = penOf(n); inner = l && !l.keep && l.width ? `<path d="${toD(outline(n))}" fill="${fill}"${eo}${pen.attr}/>${pen.fill}` : `<path d="${toD(outline(n))}" fill="${fill}"${eo}/>${pen.all}${brush(n)}`; }
     return `<g transform="${tr}"${at}>${inner}</g>`;

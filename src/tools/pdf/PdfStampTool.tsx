@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { Download } from 'lucide-react';
 import { DropZone } from '../../components/DropZone';
 import { baseName, formatBytes, pdfToBlob, triggerDownload } from '../../utils/format';
 import { useI18n } from '../../i18n';
 import { useResult } from '../parts/files';
 import type { ToolContextProps } from '../../types/tool';
+import { pdfTrouble, shown, stampText } from '../parts/pdfPages';
 import { Select } from '../parts/Select';
 import { useIdentity } from '../parts/identity';
 
@@ -21,44 +22,47 @@ export const PdfStampTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
   const [pos, setPos] = useState<'bottom-center' | 'bottom-right' | 'top-right'>('bottom-center');
   const [opacity, setOpacity] = useState(0.25);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useResult(file, '');
   const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
   const runStamp = async () => {
     if (!file) return;
     setBusy(true);
     setOut(null);
+    setErr('');
     try {
       const doc = await PDFDocument.load(await file.arrayBuffer());
       const font = await doc.embedFont(StandardFonts.HelveticaBold);
       const pages = doc.getPages();
       const total = pages.length;
 
-      pages.forEach((p, idx) => {
-        const { width, height } = p.getSize();
-        if (kind === 'watermark') {
-          const size = Math.max(24, Math.min(width, height) * 0.09);
-          p.drawText(text || 'CONFIDENTIAL', {
-            x: width * 0.18,
-            y: height * 0.42,
-            size,
-            font,
-            color: rgb(0.2, 0.2, 0.2),
-            opacity,
-            rotate: degrees(35),
-          });
+      const mark = kind === 'watermark' ? await stampText(doc, font, text || 'CONFIDENTIAL', 0.2) : null;
+      const slope = 35, rad = (slope * Math.PI) / 180;
+      for (const [idx, p] of pages.entries()) {
+        const { width, height, turn, at } = shown(p);
+        if (mark) {
+          // Centred on the page, and made smaller if it would run off it.
+          const room = Math.min(width / Math.cos(rad), height / Math.sin(rad)) * 0.9;
+          const size = Math.min(Math.max(24, Math.min(width, height) * 0.09), room / mark.width(1));
+          const half = mark.width(size) / 2, low = size * 0.35;
+          mark.draw(p, at(width / 2 - Math.cos(rad) * half + Math.sin(rad) * low, height / 2 - Math.sin(rad) * half - Math.cos(rad) * low), size, slope + turn, opacity);
         } else {
           const label =
             kind === 'bates'
               ? `${text}${String(idx + 1).padStart(5, '0')}`
-              : (text || 'Page {n} of {total}').replace('{n}', String(idx + 1)).replace('{total}', String(total));
-          const x = pos === 'bottom-center' ? width / 2 - label.length * 3 : width - 120;
-          const y = pos === 'top-right' ? height - 28 : 22;
-          p.drawText(label, { x, y, size: 10, font, color: rgb(0.15, 0.15, 0.15) });
+              : (text || 'Page {n} of {total}').replaceAll('{n}', String(idx + 1)).replaceAll('{total}', String(total));
+          if (!label) continue;
+          const line = await stampText(doc, font, label, 0.15);
+          const size = Math.min(10, (width - 48) / line.width(1)), w = line.width(size);
+          const x = pos === 'bottom-center' ? (width - w) / 2 : width - w - 24;
+          line.draw(p, at(x, pos === 'top-right' ? height - 28 : 22), size, turn, 1);
         }
-      });
+      }
 
       const blob = await pdfToBlob(doc);
       setOut({ blob, name: `${baseName(file.name)}-${kind}.pdf` });
+    } catch (e: any) {
+      setErr(pdfTrouble(e, t, t('pdf.opFailed')));
     } finally {
       setBusy(false);
     }
@@ -104,6 +108,7 @@ export const PdfStampTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
           </button>
         )}
       </div>
+      {err && <div className="notice warn">{err}</div>}
     </div>
   );
 };

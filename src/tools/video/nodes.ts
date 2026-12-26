@@ -1,4 +1,4 @@
-import { NUM_DIALS, type NumKind } from './numbers';
+import { NUM_DIALS, numOf, type NumKind } from './numbers';
 import { uid } from '../media/kit';
 import { FX_DIALS, effectOf } from './effects';
 import type { Dial } from './model';
@@ -18,7 +18,7 @@ export interface Lut { name: string; size: number; /** Red moves fastest. */ dat
 export interface ColourNode {
   id: string; name?: string; off?: boolean; /** Values that differ from where their dial rests. */ v: Record<string, number>; curves?: Partial<Record<CurveId, Pt[]>>;
   key?: boolean; keyOut?: boolean; /** Came from the gallery, so another look takes its place. */ look?: boolean; window?: WindowKind; windowOut?: boolean; pen?: Pt[]; roto?: RotoShape[]; magic?: Magic; /** The mask of `magic` at this moment. */ matte?: { w: number; h: number; d: Uint8Array }; blend?: Blend; lut?: Lut;
-  /** An effect the node puts on the picture before its colours. */ fx?: string;
+  /** An effect the node puts on the picture before its colours. */ fx?: string; /** The simple adjustment it was added as, so only the dials it is about are shown first. */ as?: string;
   /** A merge joins several pictures into one, and `masks` joins several masks. A `source` brings in another file. Other nodes change colours. */ kind?: 'merge' | 'masks' | 'source'; how?: Join; /** The file of a source. */ asset?: string;
   /** What the picture comes from: ids of nodes, or `in`. A merge can have several. Without it, the node before it in the list. */ from?: string[]; /** A node whose mask this one works in too. */ mask?: string; maskOut?: boolean;
   /** The seconds of its layer it works in, from and to. Without it, always. */ when?: [number, number];
@@ -82,7 +82,10 @@ export const isNamed = (id: string) => id.startsWith('n:');
 export const partsOf = (id: string): [string, string] => { const i = id.indexOf(':', 2); return [id.slice(2, i), id.slice(i + 1)]; };
 const cache = new Map<string, Dial>();
 export const nodeDial = (id: string): Dial => { let x = cache.get(id); if (!x) { x = { ...dialBy(partsOf(id)[1]), id }; cache.set(id, x); } return x; };
-export const nodeValue = (n: ColourNode | undefined, id: string) => n?.v[id] ?? dialBy(id).reset;
+const FEW: Dial[] = [];
+/** The dials a node has, those of a plain colour node marked as `few`: only what is in use is worth a word. */
+export const dialsIn = (n: ColourNode): (Dial & { few?: boolean })[] => { if (n.num) return numOf(n).dials; if (n.kind === 'source') return SOURCE_DIALS; if (n.kind === 'masks') return FEW; const own = [...(effectOf(n.fx)?.dials ?? []), ...(OP_DIALS[n.how!] ?? []), ...(n.lut ? [LUTMIX] : []), MIX]; return n.kind ? own : [...own, ...[...NODE_DIALS, ...HDR, ...WARP].filter((x) => x !== MIX && x !== LUTMIX).map((x) => ({ ...x, few: true }))]; };
+export const nodeValue = (n: ColourNode | undefined, id: string) => n?.v[id] ?? dialBy(id)?.reset ?? 0;
 /** What a node is called where it has no name of its own. `files` knows the names of the media. */
 export const labelOf = (n: ColourNode, l: ColourNode[], files?: Map<string, { name: string }>) => n.name ?? n.lut?.name ?? effectOf(n.fx)?.name ?? (n.kind === 'merge' ? opOf(n.how)?.[1] ?? 'Merge' : n.kind === 'masks' ? 'Mask mixer' : n.kind === 'source' ? files?.get(n.asset ?? '')?.name ?? 'Another file' : isDot(n) ? 'Bend in a wire' : `Node ${l.filter((x) => !joins(x) && !isDot(x)).findIndex((x) => x.id === n.id) + 1}`);
 export const opOf = (how?: Join) => OPS.flatMap(([, l]) => l as readonly (readonly [Op, string, string])[]).find(([id]) => id === how);

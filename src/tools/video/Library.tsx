@@ -1,10 +1,10 @@
 import React from 'react';
-import { IconArrowsLeftRight, IconColorFilter, IconLetterT, IconMicrophone, IconMoodSmile, IconMovie, IconMusic, IconPhotoVideo, IconPlus, IconSparkles, IconX } from '@tabler/icons-react';
+import { IconArrowsLeftRight, IconBrush, IconColorFilter, IconLetterT, IconMicrophone, IconMoodSmile, IconMovie, IconMusic, IconPhotoVideo, IconPlus, IconSparkles, IconX } from '@tabler/icons-react';
 import { cx } from '../../ui';
-import { formatAudioTime } from '../../utils/audioCore';
 import { openMenu, type Acts } from '../media/Ctx';
-import { Fader, Wave } from '../media/kit';
-import { FILTERS, PEAKS, STICKERS, TEXT_STYLES, TRANSITIONS, cssFilter, sameGrade, type Asset, type Clip, type Grade, type TextItem, type TransitionKind } from './model';
+import { Fader, Wave, brief } from '../media/kit';
+import { FILTERS, PEAKS, STICKERS, TRANSITIONS, cssFilter, sameGrade, type Asset, type Clip, type Grade, type TextItem, type TransitionKind } from './model';
+import { TextWords } from './TextWords';
 import { DRAG_TYPE } from './Timeline';
 
 export type LibraryTab = 'media' | 'audio' | 'text' | 'stickers' | 'effects' | 'transitions' | 'filters';
@@ -20,7 +20,7 @@ export const Tray: React.FC<{ label: string; icon: React.ReactNode; onClick: () 
 
 export const Library: React.FC<{
   tab: LibraryTab; assets: Asset[]; used: Set<string>; busy: boolean; recording: boolean; theme: string; /** The clip that a filter goes on. */ clip?: Clip; still?: string; /** The clip whose way in a transition changes. */ cut?: Clip; canCut: boolean;
-  onImport: (kind: 'media' | 'audio') => void; onAdd: (a: Asset) => void; onHide: (a: Asset) => void; onRecord: () => void; onText: (style: Omit<TextItem, 'id' | 'start' | 'duration'>) => void;
+  onImport: (kind: 'media' | 'audio') => void; /** Starts a drawing over the film. */ onDraw?: () => void; onAdd: (a: Asset) => void; onHide: (a: Asset) => void; onRecord: () => void; onText: (style: Omit<TextItem, 'id' | 'start' | 'duration'>) => void;
   onGrade: (g: Grade) => void; onTransition: (kind: TransitionKind | null) => void; onLength: (s: number) => void; onAllCuts: () => void; /** What a right click on a file offers. */ actsOf: (a: Asset) => Acts; /** Other words, where there is no timeline. */ words?: { media: string; look: string; add: string };
 }> = (p) => {
   if (p.tab === 'media' || p.tab === 'audio') {
@@ -34,11 +34,12 @@ export const Library: React.FC<{
         {!list.length && <p className="ms-note">{sound ? 'Add music or sound effects, or record your voice while the video plays.' : p.words?.media ?? 'Bring in videos and pictures. They stay on this device.'}</p>}
         <div className={sound ? 'ms-sounds' : 'ms-grid'}>
           {!sound && list.length > 0 && <button type="button" className="ms-tray is-tile" onClick={() => p.onImport('media')}><svg aria-hidden><rect x="1.5" y="1.5" rx="10" /></svg><IconPlus size={26} stroke={2.2} /><span>{p.busy ? 'Reading…' : 'Import'}</span></button>}
+          {!sound && list.length > 0 && p.onDraw && <button type="button" className="ms-tray is-tile" onClick={p.onDraw}><svg aria-hidden><rect x="1.5" y="1.5" rx="10" /></svg><IconBrush size={26} stroke={2.2} /><span>New drawing</span></button>}
           {list.map((a) => (
             <div key={a.id} className={cx('ms-asset', p.used.has(a.id) && 'is-used')} onContextMenu={(e) => openMenu(e, p.actsOf(a), a.name)} draggable onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, a.id); e.dataTransfer.effectAllowed = 'copy'; }}>
               <button type="button" className="ms-asset-b" aria-label={`Add ${a.name} to the ${p.words?.add ?? 'timeline'}`} onClick={() => p.onAdd(a)}>
                 {a.thumb ? <img src={a.thumb} alt="" draggable={false} /> : a.peaks && <Wave peaks={a.peaks} rate={PEAKS} from={0} to={a.duration} width={180} height={34} theme={p.theme} />}
-                {a.kind !== 'image' && <em>{formatAudioTime(a.duration).slice(0, 5)}</em>}<i><IconPlus size={17} stroke={2.6} /></i>
+                {a.kind !== 'image' && <em>{brief(a.duration)}</em>}<i><IconPlus size={17} stroke={2.6} /></i>
               </button>
               <span>{a.name}</span><button type="button" className="ms-asset-x" aria-label={`Remove ${a.name} from the library`} onClick={() => p.onHide(a)}><IconX size={14} /></button>
             </div>
@@ -47,9 +48,7 @@ export const Library: React.FC<{
       </div>
     );
   }
-  if (p.tab === 'text') return <div className="ms-lib"><div className="ms-grid is-words">{TEXT_STYLES.map(({ name, style: s }) => (
-    <button key={name} type="button" className="ms-word" onClick={() => p.onText(s)}><b style={{ fontFamily: `"${s.font}"`, fontWeight: s.font === 'Lexend' ? 700 : 400, fontSize: s.font === 'PressStart2P' ? 12 : 17, color: s.color, background: s.box || undefined, WebkitTextStroke: s.outline ? `4px ${s.outline}` : undefined, paintOrder: 'stroke fill' }}>{s.text}</b><span>{name}</span></button>
-  ))}</div></div>;
+  if (p.tab === 'text') return <TextWords />;
   if (p.tab === 'stickers') return <div className="ms-lib"><div className="ms-stickers">{STICKERS.map((s) => <button key={s} type="button" aria-label={`Add ${s}`} onClick={() => p.onText({ text: s, sticker: true, font: 'Lexend', color: '#ffffff', box: '', outline: '', align: 'center', motion: 'pop', x: 0, y: 0, rotation: 0, size: 150 })}>{s}</button>)}</div></div>;
   if (p.tab === 'transitions') return (
     <div className="ms-lib">

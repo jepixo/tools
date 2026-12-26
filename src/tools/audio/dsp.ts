@@ -68,20 +68,38 @@ export const shape = (b: AudioBuffer, a: number, z: number, gain: (p: number) =>
 export function peakOf(b: AudioBuffer, a = 0, z = b.duration) { let m = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = Math.round(a * b.sampleRate), e = Math.min(d.length, Math.round(z * b.sampleRate)); i < e; i++) { const v = Math.abs(d[i]); if (v > m) m = v; } } return m; }
 
 /** Whole-programme loudness in LUFS (ITU-R BS.1770). */
-export function loudness(b: AudioBuffer): number {
-  const sr = b.sampleRate, kf = (f: number) => Math.tan((Math.PI * f) / sr), k1 = kf(1681.974450955533), q1 = 0.7071752369554196, vh = 10 ** (3.999843853973347 / 20), vb = vh ** 0.4996667741545416, a0 = 1 + k1 / q1 + k1 * k1, k2 = kf(38.13547087602444), q2 = 0.5003270373238773, c0 = 1 + k2 / q2 + k2 * k2;
+export function loudness(b: AudioBuffer): number { const m = meter(b.sampleRate); m.add(b); return m.value(); }
+/** The same for sound that comes in stretches. Every one but the last has to be a whole number of tenths of a second long. */
+export function meter(sr: number) {
+  const kf = (f: number) => Math.tan((Math.PI * f) / sr), k1 = kf(1681.974450955533), q1 = 0.7071752369554196, vh = 10 ** (3.999843853973347 / 20), vb = vh ** 0.4996667741545416, a0 = 1 + k1 / q1 + k1 * k1, k2 = kf(38.13547087602444), q2 = 0.5003270373238773, c0 = 1 + k2 / q2 + k2 * k2;
   const F = [[(vh + (vb * k1) / q1 + k1 * k1) / a0, (2 * (k1 * k1 - vh)) / a0, (vh - (vb * k1) / q1 + k1 * k1) / a0, (2 * (k1 * k1 - 1)) / a0, (1 - k1 / q1 + k1 * k1) / a0], [1, -2, 1, (2 * (k2 * k2 - 1)) / c0, (1 - k2 / q2 + k2 * k2) / c0]];
-  const hop = Math.round(sr / 10), steps = new Float64Array(Math.floor(b.length / hop));
-  for (let c = 0; c < 2; c++) { const d = b.getChannelData(Math.min(c, b.numberOfChannels - 1)), z = new Float64Array(8); for (let i = 0; i < steps.length * hop; i++) { let x = d[i]; for (let k = 0; k < 2; k++) { const f = F[k], o = k * 4, y = f[0] * x + f[1] * z[o] + f[2] * z[o + 1] - f[3] * z[o + 2] - f[4] * z[o + 3]; z[o + 1] = z[o]; z[o] = x; z[o + 3] = z[o + 2]; z[o + 2] = y; x = y; } steps[(i / hop) | 0] += (x * x) / hop; } }
-  const lufs = (v: number) => -0.691 + 10 * Math.log10(v + 1e-12), mean = (l: number[]) => l.reduce((x, y) => x + y, 0) / l.length, blocks: number[] = []; for (let i = 0; i + 4 <= steps.length; i++) blocks.push((steps[i] + steps[i + 1] + steps[i + 2] + steps[i + 3]) / 4);
-  const loud = blocks.filter((v) => lufs(v) > -70); if (!loud.length) return -Infinity; const gate = lufs(mean(loud)) - 10; return lufs(mean(loud.filter((v) => lufs(v) > gate)));
+  const hop = Math.round(sr / 10), all: Float64Array[] = [], zs = [new Float64Array(8), new Float64Array(8)];
+  return {
+    add: (b: AudioBuffer) => {
+      const steps = new Float64Array(Math.floor(b.length / hop)); all.push(steps);
+      for (let c = 0; c < 2; c++) { const d = b.getChannelData(Math.min(c, b.numberOfChannels - 1)), z = zs[c]; for (let i = 0; i < steps.length * hop; i++) { let x = d[i]; for (let k = 0; k < 2; k++) { const f = F[k], o = k * 4, y = f[0] * x + f[1] * z[o] + f[2] * z[o + 1] - f[3] * z[o + 2] - f[4] * z[o + 3]; z[o + 1] = z[o]; z[o] = x; z[o + 3] = z[o + 2]; z[o + 2] = y; x = y; } steps[(i / hop) | 0] += (x * x) / hop; } }
+    },
+    value: (): number => {
+      const steps = all.flatMap((x) => [...x]), lufs = (v: number) => -0.691 + 10 * Math.log10(v + 1e-12), mean = (l: number[]) => l.reduce((x, y) => x + y, 0) / l.length, blocks: number[] = []; for (let i = 0; i + 4 <= steps.length; i++) blocks.push((steps[i] + steps[i + 1] + steps[i + 2] + steps[i + 3]) / 4);
+      const loud = blocks.filter((v) => lufs(v) > -70); if (!loud.length) return -Infinity; const gate = lufs(mean(loud)) - 10; return lufs(mean(loud.filter((v) => lufs(v) > gate)));
+    },
+  };
 }
 
-/** WAV at 16 or 24 bits, or 32-bit float. */
-export function wav(b: AudioBuffer, bits: 16 | 24 | 32): Blob {
-  const ch = Math.min(2, b.numberOfChannels), by = bits / 8, size = b.length * ch * by, v = new DataView(new ArrayBuffer(44 + size)), text = (o: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-  text(0, 'RIFF'); v.setUint32(4, 36 + size, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, bits === 32 ? 3 : 1, true); v.setUint16(22, ch, true); v.setUint32(24, b.sampleRate, true); v.setUint32(28, b.sampleRate * ch * by, true); v.setUint16(32, ch * by, true); v.setUint16(34, bits, true); text(36, 'data'); v.setUint32(40, size, true);
-  const d = Array.from({ length: ch }, (_, c) => b.getChannelData(c)); let o = 44;
-  for (let i = 0; i < b.length; i++) for (let c = 0; c < ch; c++, o += by) { const s = Math.max(-1, Math.min(1, d[c][i])); if (bits === 32) v.setFloat32(o, d[c][i], true); else if (bits === 16) v.setInt16(o, Math.max(-32768, Math.min(32767, Math.round(s * 32767 + Math.random() - Math.random()))), true); else { const n = Math.round(s * 8388607); v.setUint8(o, n & 255); v.setUint8(o + 1, (n >> 8) & 255); v.setInt8(o + 2, n >> 16); } }
-  return new Blob([v.buffer as ArrayBuffer], { type: 'audio/wav' });
+type Bits = 16 | 24 | 32;
+/** The start of a WAV file. One that is too large for the usual kind says so, in the way broadcasters agreed on. */
+function wavHead(ch: number, rate: number, bits: Bits, frames: number): Uint8Array<ArrayBuffer> {
+  const by = bits / 8, size = frames * ch * by, wide = size > 0xfffffff0 - 100, at = wide ? 36 : 0, v = new DataView(new ArrayBuffer(44 + at)), text = (o: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  text(0, wide ? 'RF64' : 'RIFF'); v.setUint32(4, wide ? 0xffffffff : 36 + size, true); text(8, 'WAVE'); if (wide) { text(12, 'ds64'); v.setUint32(16, 28, true); v.setBigUint64(20, BigInt(36 + at + size), true); v.setBigUint64(28, BigInt(size), true); v.setBigUint64(36, BigInt(frames), true); }
+  text(at + 12, 'fmt '); v.setUint32(at + 16, 16, true); v.setUint16(at + 20, bits === 32 ? 3 : 1, true); v.setUint16(at + 22, ch, true); v.setUint32(at + 24, rate, true); v.setUint32(at + 28, rate * ch * by, true); v.setUint16(at + 32, ch * by, true); v.setUint16(at + 34, bits, true); text(at + 36, 'data'); v.setUint32(at + 40, wide ? 0xffffffff : size, true);
+  return new Uint8Array(v.buffer);
 }
+function wavBody(b: AudioBuffer, bits: Bits): ArrayBuffer {
+  const ch = Math.min(2, b.numberOfChannels), by = bits / 8, v = new DataView(new ArrayBuffer(b.length * ch * by)), d = Array.from({ length: ch }, (_, c) => b.getChannelData(c)); let o = 0;
+  for (let i = 0; i < b.length; i++) for (let c = 0; c < ch; c++, o += by) { const s = Math.max(-1, Math.min(1, d[c][i])); if (bits === 32) v.setFloat32(o, d[c][i], true); else if (bits === 16) v.setInt16(o, Math.max(-32768, Math.min(32767, Math.round(s * 32767 + Math.random() - Math.random()))), true); else { const n = Math.round(s * 8388607); v.setUint8(o, n & 255); v.setUint8(o + 1, (n >> 8) & 255); v.setInt8(o + 2, n >> 16); } }
+  return v.buffer as ArrayBuffer;
+}
+/** WAV at 16 or 24 bits, or 32-bit float. */
+export const wav = (b: AudioBuffer, bits: Bits): Blob => new Blob([wavHead(Math.min(2, b.numberOfChannels), b.sampleRate, bits, b.length), wavBody(b, bits)], { type: 'audio/wav' });
+/** The same for stereo that comes in stretches. */
+export async function wavOf(sound: AsyncIterable<AudioBuffer>, bits: Bits): Promise<Blob> { const out: Blob[] = []; let n = 0, rate = 48000; for await (const b of sound) { out.push(new Blob([wavBody(b, bits)])); n += b.length; rate = b.sampleRate; } return new Blob([wavHead(2, rate, bits, n), ...out], { type: 'audio/wav' }); }

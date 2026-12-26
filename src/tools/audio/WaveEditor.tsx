@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IconArrowBackUp, IconBandage, IconBlur, IconClipboard, IconCopy, IconCut, IconEraser, IconTrendingDown, IconTrendingUp, IconVolume, IconVolumeOff, IconZoomScan } from '@tabler/icons-react';
-import { formatAudioTime, normalizeAudioBuffer, reverseAudioBuffer } from '../../utils/audioCore';
+import { normalizeAudioBuffer, reverseAudioBuffer } from '../../utils/audioCore';
 import { toast } from '../../ui';
-import { IconButton, Pick, clamp, useClock, useSize } from '../media/kit';
+import { IconButton, Pick, brief, clamp, useClock, useSize } from '../media/kit';
 import { menu } from '../media/Ctx';
 import { Pop, type PaneProps } from '../media/panes';
 import { FRAME, column, repaint, shape, slice, splice, toAmp } from './dsp';
@@ -110,7 +110,7 @@ const Close: React.FC<PaneProps & { c: Piece }> = ({ opt, set, c }) => {
   const x = (t: number) => ((t - a) / (z - a)) * W, r = s.range ? { a: s.range.a - c.start, b: s.range.b - c.start, lo: s.range.lo, hi: s.range.hi } : null;
   useEffect(() => {
     const el = over.current, o = sheet(el); if (!o || !el) return; const { g } = o, ink = tint(el, '--quiet'), span = z - a, step = [0.0005, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 30, 60, 300].find((v) => (v / span) * W > 74) ?? 600;
-    g.font = '400 10.5px Lexend, sans-serif'; g.textBaseline = 'middle'; g.strokeStyle = g.fillStyle = ink; for (let t = Math.ceil(a / step) * step; t < z; t += step) { const X = Math.round(x(t)) + 0.5; g.globalAlpha = 0.5; g.beginPath(); g.moveTo(X, 14); g.lineTo(X, RULE); g.stroke(); g.globalAlpha = 1; g.fillText(step < 0.01 ? `${(t * 1000).toFixed(step < 0.001 ? 1 : 0)} ms` : step < 1 ? `${t.toFixed(2)} s` : formatAudioTime(t).slice(0, 5), X + 4, 9); }
+    g.font = '400 10.5px Lexend, sans-serif'; g.textBaseline = 'middle'; g.strokeStyle = g.fillStyle = ink; for (let t = Math.ceil(a / step) * step; t < z; t += step) { const X = Math.round(x(t)) + 0.5; g.globalAlpha = 0.5; g.beginPath(); g.moveTo(X, 14); g.lineTo(X, RULE); g.stroke(); g.globalAlpha = 1; g.fillText(step < 0.01 ? `${(t * 1000).toFixed(step < 0.001 ? 1 : 0)} ms` : step < 1 ? `${t.toFixed(2)} s` : brief(t), X + 4, 9); }
     if (waveH > 0) { g.strokeStyle = tint(el, '--grid'); const n = Math.min(2, c.buffer.numberOfChannels); for (let i = 0; i < n; i++) { const Y = Math.round(RULE + (waveH / n) * (i + 0.5)) + 0.5; g.beginPath(); g.moveTo(0, Y); g.lineTo(W, Y); g.stroke(); } g.fillStyle = g.strokeStyle = s.track?.hue ?? tint(el, '--hue'); drawWave(g, c.buffer, c.from + a, c.from + z, 0, RULE, W, waveH, toAmp(c.gain)); g.fillStyle = ink; g.textAlign = 'left'; for (const d of waveH / n > 90 ? [0, -6, -18] : [0]) for (let i = 0; i < n; i++) g.fillText(String(d), W + 6, RULE + (waveH / n) * (i + 0.5) - toAmp(d) * (waveH / n / 2 - 9)); }
     if (heatH > 40) { g.fillStyle = ink; g.textAlign = 'left'; for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const Y = heatTop + (1 - freqTo(f)) * heatH; if (Y > heatTop + 8 && Y < h - 6) g.fillText(hz(f), W + 5, Y); } }
   }, [c, a, z, w, h, look, s.theme, s.track?.hue]);

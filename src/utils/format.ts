@@ -37,8 +37,11 @@ export function parsePageRanges(input: string, totalPages: number): number[] {
     if (!seg) continue;
     const rangeMatch = seg.match(/^(\d+)\s*-\s*(\d+)$/);
     if (rangeMatch) {
-      const a = Math.max(1, parseInt(rangeMatch[1], 10));
-      const b = Math.min(totalPages, parseInt(rangeMatch[2], 10));
+      // Both ends are brought onto the PDF; a range wholly past its end names no page.
+      const from = parseInt(rangeMatch[1], 10), to = parseInt(rangeMatch[2], 10);
+      if (Math.min(from, to) > totalPages || Math.max(from, to) < 1) continue;
+      const a = Math.min(totalPages, Math.max(1, from));
+      const b = Math.min(totalPages, Math.max(1, to));
       const step = a <= b ? 1 : -1;
       for (let p = a; step > 0 ? p <= b : p >= b; p += step) {
         if (!seen.has(p - 1)) {

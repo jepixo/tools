@@ -23,7 +23,7 @@ export function extent(pages: Page[]): Rect { const l: Rect[] = layout(pages).fl
 
 const loosePage = (board: string) => make.page(1600, 1000, 'Canvas', { board, loose: true, bg: null, margin: 0 });
 /** Gives a document made elsewhere its first canvas. */
-export function withBoards(d: Doc): Doc { if (d.boards?.length) return d; const id = uid('b'), many = d.pages.length > 1; return { ...d, boards: [{ id, name: 'Canvas 1', flow: many ? 'column' : 'free' }], pages: [...d.pages.map((p) => ({ ...p, board: id })), loosePage(id)] }; }
+export function withBoards(d: Doc, mode = get().mode): Doc { if (d.boards?.length) return d; const id = uid('b'), many = d.pages.length > 1; return { ...d, boards: [{ id, name: 'Canvas 1', flow: many || mode === 'pdf' ? 'column' : 'free' }], pages: [...d.pages.map((p) => ({ ...p, board: id })), loosePage(id)] }; }
 const views = new Map<string, { x: number; y: number; z: number }>();
 /** Shows another canvas, just as it was left. */
 export function goBoard(id: string, keep = false) { const s = get(), was = boardOf(s.doc, s.page); if (was?.id === id) return; if (was) views.set(was.id, s.view); const l = pagesOf(s.doc, id), to = l.find((p) => !p.loose) ?? l[0]; if (!to) return; const v = views.get(id); set({ page: to.id, ...(keep ? {} : { sel: [], mask: null }), cell: null, editing: null, ...(v && { view: v }) }); return !v; }

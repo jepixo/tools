@@ -8,6 +8,7 @@ import { Home } from './app/Home';
 import { loadHistory, record, saveHistory } from './app/history';
 import { keep, loadKept, renamed, type Kept } from './app/keep';
 import { sameCard } from './app/Shelf';
+import { leaveSplash, splashReady } from './app/splash';
 import { S } from './app/strings';
 import { join, least, makes, ticked, toggle, usable, type Ticks } from './app/ticks';
 import { joinNames } from './app/names';
@@ -21,6 +22,8 @@ const LiveTool: React.FC<ToolContextProps & { tool: ToolDefinition }> = ({ tool,
   return <Suspense fallback={<div className="loading"><Loader label={S.loading} /></div>}><tool.component {...first} {...rest} /></Suspense>;
 };
 const STUDIO = new Set(['unified-studio', 'pdf-studio', 'image-studio', 'vector-studio', 'audio-studio', 'video-studio']);
+/** A project of one of the studios. What it holds says which one. */
+const PROJECT = /\.jpx(o|video|audio)$/i;
 const DESIGN = /\.(fig|pen|sketch|xd|ait?|eps|idml|ind[dt]|psb|ora|kra|xcf|afdesign|afphoto|afpub|af|cdr|bbc)$/i;
 /** Billblaze's home mark: a soft house with a short door line. */
 const HomeIcon = () => <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10.1 2.9 3.7 7.9A3.6 3.6 0 0 0 2.4 11l1.1 7.1a4 4 0 0 0 3.9 3.3h9.2a4 4 0 0 0 3.9-3.3l1.1-7.1a3.6 3.6 0 0 0-1.3-3.1l-6.4-5a3.2 3.2 0 0 0-3.8 0Z" /><path d="M12 14.6v2.8" /></svg>;
@@ -83,10 +86,11 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
 
   /** Takes in files from anywhere on the page, or `given` to a tool in its own drop area. */
   const add = async (list: FileList | File[], given?: ToolDefinition) => {
-    const every = [...list]; const fresh: File[] = [], bad: string[] = [];
+    const every = [...list]; const fresh: File[] = [], bad: string[] = []; let studio = '';
     for (const f of every) {
       const kind = classifyFile(f);
-      if (DESIGN.test(f.name)) fresh.push(f);
+      if (PROJECT.test(f.name)) { const made = await import('./tools/media/jpxo').then((m) => m.kindOfJpxo(f)).then(async (k) => (k === 'image' ? (await import('./studio/io/files')).modeOf(f) : k)).catch((e) => { console.warn(e); return null; }); if (made) { studio ||= `${made}-studio`; fresh.push(f); } else toast(`${f.name} is damaged or not a project`, 'bad', 5000); }
+      else if (DESIGN.test(f.name)) fresh.push(f);
       else if (kind === 'text') { setText((await f.text()).slice(0, 500_000)); setTextName(f.name); setFed((n) => n + 1); }
       else if (kind === 'other') bad.push(f.name);
       else fresh.push(f);
@@ -97,8 +101,9 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
       setFiles((p) => [...p, ...fresh]);
     }
     if (bad.length) toast(`${S.unsupported} ${bad.slice(0, 4).join(', ')}${bad.length > 4 ? ` … (${bad.length})` : ''}`, 'bad', 5000);
-    if (fresh.some((f) => DESIGN.test(f.name))) openId('image-studio');
-    else if (every.length > bad.length && !live.current.slug) navigate('/files');
+    if (studio) openId(studio);
+    else if (fresh.some((f) => DESIGN.test(f.name))) openId('image-studio');
+    else if ((fresh.length || every.some((f) => classifyFile(f) === 'text')) && !live.current.slug) navigate('/files');
   };
   const live = useRef({ add, isStudio, slug, tool, files, ticks }); live.current = { add, isStudio, slug, tool, files, ticks };
 
@@ -204,7 +209,9 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
 const lastTime = loadKept();
 export const App: React.FC = () => {
   const [kept, setKept] = useState<Kept>();
-  useEffect(() => { void lastTime.then(setKept); }, []);
+  // The page is put up only when it can be shown as it should look; its entrance starts by itself then.
+  useEffect(() => { void lastTime.then(async (k) => { await splashReady(); setKept(k); }); }, []);
+  useEffect(() => { if (kept) leaveSplash(); }, [kept]);
   return <HashRouter>{kept && <Workspace kept={kept} />}<TooltipHost /><ToastHost /></HashRouter>;
 };
 export default App;

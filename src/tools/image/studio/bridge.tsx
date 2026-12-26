@@ -21,9 +21,10 @@ import type { Key } from '../../media/keys';
 /** The panels of the video studio work on clips. Here every layer looks like one, standing still at its first moment. */
 const clips = new WeakMap<Node, Clip>(); const NOTHING = { kind: 'image', url: '', duration: 5, w: 1, h: 1 } as const;
 export function clipOf(n: Node): Clip {
-  let c = clips.get(n); if (!c) { c = { ...newClip({ ...NOTHING, id: `layer:${n.id}`, name: n.name }), to: 3600, id: n.id, over: 0, keys: named(n), nodes: n.nodes, comp: n.comp, nums: n.nums, drives: n.drives } as Clip; clips.set(n, c); } return c;
+  let c = clips.get(n); if (!c) { c = { ...newClip({ ...NOTHING, id: `layer:${n.id}`, name: n.name }), to: 3600, id: n.id, over: 0, keys: named(n.keys), fns: named(n.fns), nodes: n.nodes, comp: n.comp, nums: n.nums, drives: n.drives } as Clip; clips.set(n, c); } return c;
 }
-const named = (n: Node) => { const l = Object.entries(n.keys ?? {}).filter(([k]) => isNamed(k)); return l.length ? Object.fromEntries(l) : undefined; };
+const some = <T,>(o: Record<string, T> | undefined, ok: (k: string) => boolean) => { const l = Object.entries(o ?? {}).filter(([k]) => ok(k)); return l.length ? Object.fromEntries(l) : undefined; };
+const named = <T,>(o: Record<string, T> | undefined) => some(o, isNamed), others = <T,>(o: Record<string, T> | undefined) => some(o, (k) => !isNamed(k));
 export const takesEffects = (n: Node) => n.type !== 'field' && n.type !== 'redact';
 const flatten = (l: Node[]) => { const o: Node[] = []; walk(l, (n) => { if (takesEffects(n)) o.push(n); }); return o; };
 const nodeOf = (id: string) => find(curPage().nodes, id);
@@ -82,10 +83,10 @@ export function useBridge(o: { theme: string; compact: boolean; show: Studio['sh
   const nope = () => undefined;
   return {
     engine: engine as unknown as Engine, project, assets: list, byId, sel: id ? { kind: 'clip', id } : null, name, total: page.time?.len ?? 5, theme: o.theme, compact: o.compact, playing: false, busy: false, recording: false, snap: false, loop: false, chess: false, quality: 1, setChess: nope, setQuality: nope, setSnap: nope, setLoop: nope,
-    select: (s: Selection) => { if (s && get().sel.at(-1) !== s.id) set({ sel: [s.id] }); }, setProject: nope, onProject: nope, onText: nope, onAudio: nope, clearGrade: (at: string) => lay(at, (n) => ({ ...n, nodes: undefined, comp: undefined, nums: undefined, drives: undefined })),
+    select: (s: Selection) => { if (s && get().sel.at(-1) !== s.id) set({ sel: [s.id] }); }, setProject: nope, onProject: nope, onText: nope, onAudio: nope, clearGrade: (at: string) => lay(at, (n) => ({ ...n, nodes: undefined, comp: undefined, nums: undefined, drives: undefined, fns: others(n.fns), rest: others(n.rest), keys: others(n.keys) })),
     onClip: (at, p, tag) => lay(at, (n) => back(n, { ...clipOf(n), ...p }), tag), onLayer: (at, p, tag) => lay(at, (n) => back(n, { ...clipOf(n), ...p } as Clip), tag),
     turn: (s, p, tag) => lay(s.id, (n) => back(n, Object.entries(p).reduce<Item>((x, [k, v]) => base(x, k, v), clipOf(n))), tag),
-    setKeys: (s, k, keys, last, tag) => keep(s.id, { [k]: { keys, last } }, tag), setFns: nope, dropKeys: nope,
+    setKeys: (s, k, keys, last, tag) => keep(s.id, { [k]: { keys, last } }, tag), setFns: (s, k, l, tag) => rekey([s.id], (n) => { const fns = { ...n.fns }; if (l?.length) fns[k] = l; else delete fns[k]; return { ...n, fns: Object.keys(fns).length ? fns : undefined }; }, tag ? `${s.id}${tag}` : ''), dropKeys: nope,
     setMany: (s, all, tag) => keep(s.id, all, tag),
     feed: (at, dial, from, tag) => lay(at, (n) => { const d = { ...n.drives }; if (from) d[dial] = from; else delete d[dial]; return { ...n, drives: Object.keys(d).length ? d : undefined }; }, tag),
     onNodes, colour, setColour, stills, keepStill: (x) => setStills((l) => [x, ...l]), dropStill: (x) => setStills((l) => l.filter((y) => y.id !== x)),

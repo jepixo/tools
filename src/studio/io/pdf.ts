@@ -5,10 +5,12 @@ import { runQpdf } from '../../utils/pdfCore';
 import { parseColor } from '../../ui/ColorPicker';
 import { addPdf, assets, newCanvas } from '../assets';
 import { family } from '../fonts';
-import { cellBox, cellStyle, rasterNodes, rasterPage } from '../render';
+import { standOn } from '../../tools/media/links';
+import { cellsOf, edgesOf, gridOf } from '../cells';
+import { rasterNodes, rasterPage } from '../render';
 import { make, outline, rad, uid, walk, type Doc, type FieldNode, type Node, type Page, type Sub } from '../model';
 import { colName, show } from '../sheet/formula';
-import { flow, type Line } from '../text';
+import { behind, flow, type Line } from '../text';
 import { lineOf, reach, type Drawn } from '../line';
 
 /* ---------- open ---------- */
@@ -63,7 +65,12 @@ class Painter {
   trace(subs: Sub[]) {
     for (const s of subs) { if (!s.pts.length) continue; this.ops.push(moveTo(s.pts[0].x, s.pts[0].y)); const m = s.closed ? s.pts.length : s.pts.length - 1; for (let i = 0; i < m; i++) { const p = s.pts[i], q = s.pts[(i + 1) % s.pts.length]; this.ops.push(p.ox !== undefined || q.ix !== undefined ? appendBezierCurve(p.ox ?? p.x, p.oy ?? p.y, q.ix ?? q.x, q.iy ?? q.y, q.x, q.y) : lineTo(q.x, q.y)); } if (s.closed) this.ops.push(closePath()); }
   }
-  async lines(ls: Line[], s: { font: string; size: number; weight: number; italic: boolean; letter: number; underline: boolean; strike: boolean }, x: number, y: number, color: string, alpha: number, blend: string) {
+  /** Text whose stretches differ: each in its own font, size and colour. */
+  async lines(ls: Line[], s: Parameters<Painter['plainLines']>[1], x: number, y: number, color: string, alpha: number, blend: string) {
+    if (!ls.some((l) => l.words?.some((w) => w.s))) return this.plainLines(ls, s, x, y, color, alpha, blend);
+    for (const l of ls) for (const w of l.words ?? []) { if (!w.text) continue; const q = w.s ?? { ...s, back: undefined, fill: undefined, up: 0 }, by = l.y - (q.up ?? 0); if (q.back) { this.ops.push(pushGraphicsState()); const a = this.fillC(q.back); if (a * alpha < 1) this.gs(a * alpha, blend); this.ops.push(rectangle(x + w.x, y + by - q.size * 0.92, w.w ?? 0, q.size * 1.2), fill(), popGraphicsState()); } await this.plainLines([{ ...l, y: by, x: w.x, w: w.w ?? 0, text: w.text, words: [{ text: w.text, x: w.x }] }], q, x, y, q.fill || color, alpha, blend); }
+  }
+  async plainLines(ls: Line[], s: { font: string; size: number; weight: number; italic: boolean; letter: number; underline: boolean; strike: boolean }, x: number, y: number, color: string, alpha: number, blend: string) {
     const fn = await this.font(s.font, s.weight, s.italic), fam = family(s.font), name = this.page.node.newFontDictionary('F', fn.ref); const fakeBold = !fam.std && s.weight >= 600 && Math.max(...Object.keys(fam.ttf!).map(Number)) < 600, slant = s.italic && !fam.std && !fam.lean ? 0.25 : 0;
     this.ops.push(pushGraphicsState()); const a = this.fillC(color); if (a * alpha < 1) this.gs(a * alpha, blend); if (fakeBold) { this.lineC(color); this.ops.push(setLineWidth(s.size / 28)); }
     this.ops.push(beginText(), setFontAndSize(name, s.size), setCharacterSpacing(s.letter), setTextRenderingMode(fakeBold ? 2 : 0));
@@ -76,7 +83,7 @@ class Painter {
   async node(n: Node): Promise<void> {
     if (n.hidden || n.type === 'field') return; const O = this.ops;
     if (n.type === 'group' && n.opacity >= 1 && n.blend === 'normal' && !n.shadow) { for (const k of n.kids) await this.node(k); return; }
-    const texts = n.type === 'text' ? [{ t: show(n.text, this.d.fields), s: n }] : n.type === 'table' ? n.cells.flatMap((r, i) => r.map((c, j) => ({ t: show(c.t, this.d.fields, n.cells, colName(j) + (i + 1)), s: cellStyle(n, i, j) }))) : []; let ok = true; for (const x of texts) if (x.t && !(await this.covers(x.t, x.s))) { ok = false; break; }
+    const texts = n.type === 'text' ? [{ t: show(n.text, this.d.fields), s: n }] : n.type === 'table' ? [...cellsOf(n, this.d.fields)].map((p) => ({ t: p.t, s: p.s })) : []; let ok = true; for (const x of texts) if (x.t && !(await this.covers(x.t, x.s) && ('marks' in x.s ? (await Promise.all((x.s.marks ?? []).filter((m) => m.font || m.weight || m.italic !== undefined).map((m) => this.covers(x.t.slice(m.a, m.b), { ...x.s, ...(m.font && { font: m.font }), ...(m.weight && { weight: m.weight }), italic: m.italic ?? x.s.italic })))).every(Boolean) : true))) { ok = false; break; }
     const filtered = n.adjust && Object.keys(n.adjust).length > 0;
     if (n.type === 'group' || filtered || n.shadow || n.grad || n.ink || !ok || (n.type === 'text' && n.stroke && n.strokeW)) {
       const pad = (n.shadow ? n.shadow.blur * 1.5 + Math.max(Math.abs(n.shadow.x), Math.abs(n.shadow.y)) : 0) + (n.adjust?.blur ?? 0) * 3 + Math.max(n.strokeW, reach(n)) + 2; const r = rasterNodes([{ ...n, opacity: 1, blend: 'normal' } as Node], this.d.fields, 3, pad); const img = await this.image(uid(), r.canvas);
@@ -84,14 +91,16 @@ class Painter {
     }
     O.push(pushGraphicsState()); if (n.opacity < 1 || n.blend !== 'normal') this.gs(n.opacity, n.blend);
     if (n.rot) { const c = Math.cos(rad(n.rot)), s = Math.sin(rad(n.rot)), cx = n.x + n.w / 2, cy = n.y + n.h / 2; O.push(concatTransformationMatrix(c, s, -s, c, cx - (c * n.w) / 2 + (s * n.h) / 2, cy - (s * n.w) / 2 - (c * n.h) / 2)); } else O.push(concatTransformationMatrix(1, 0, 0, 1, n.x, n.y));
-    if (n.type === 'text') { const t = texts[0].t; if (t && n.fill) { const f = flow(t, n, n.w, n.list); await this.lines(f.lines, n, 0, n.valign === 'middle' ? (n.h - f.h) / 2 : n.valign === 'bottom' ? n.h - f.h : 0, n.fill, n.opacity, n.blend); } }
+    if (n.type === 'text') { for (const b of behind(n)) { O.push(pushGraphicsState()); this.fillC(b.fill); O.push(rectangle(b.x, b.y, b.w, b.h), fill(), popGraphicsState()); } const t = texts[0].t; if (t && n.fill) { const f = flow(t, n, n.w, n.list); await this.lines(f.lines, n, 0, n.valign === 'middle' ? (n.h - f.h) / 2 : n.valign === 'bottom' ? n.h - f.h : 0, n.fill, n.opacity, n.blend); } }
     else if (n.type === 'image') {
       const src = assets.get(n.asset)?.canvas;
       if (src) { let c = src, key = n.asset; if (n.crop || n.flipX || n.flipY) { const k = n.crop ?? { x: 0, y: 0, w: 1, h: 1 }; c = newCanvas(k.w * src.width, k.h * src.height); const x = c.getContext('2d', { willReadFrequently: true })!; x.translate(n.flipX ? c.width : 0, n.flipY ? c.height : 0); x.scale(n.flipX ? -1 : 1, n.flipY ? -1 : 1); x.drawImage(src, k.x * src.width, k.y * src.height, c.width, c.height, 0, 0, c.width, c.height); key = uid(); } const img = await this.image(key, c); if (n.radius) { O.push(pushGraphicsState()); this.trace(outline(n)); O.push(clip(), endPath()); } this.xobj(img, 0, 0, n.w, n.h); if (n.radius) O.push(popGraphicsState()); const l = lineOf(n); if (l) { const b = this.lineC(n.stroke!); if (b < 1) this.gs(b * n.opacity, n.blend); if (l.width && !l.keep) { this.pen(l); this.trace(outline(n)); O.push(stroke()); } else this.around(n, l); } }
     } else if (n.type === 'table') {
       if (n.fill) { this.fillC(n.fill); O.push(rectangle(0, 0, n.w, n.h), fill()); }
-      for (let r = 0; r < n.rows.length; r++) for (let c = 0; c < n.cols.length; c++) { const b = cellBox(n, r, c), s = cellStyle(n, r, c); if (s.bg) { this.fillC(s.bg); O.push(rectangle(b.x, b.y, b.w, b.h), fill()); } const t = texts[r * n.cols.length + c].t; if (t) { const f = flow(t, s, b.w - n.pad * 2); O.push(pushGraphicsState(), rectangle(b.x, b.y, b.w, b.h), clip(), endPath()); await this.lines(f.lines, s, b.x + n.pad, b.y + Math.max(1, (b.h - f.h) / 2), s.color, n.opacity, n.blend); O.push(popGraphicsState()); } }
-      if (n.stroke && n.strokeW) { this.lineC(n.stroke); O.push(setLineWidth(n.strokeW)); let x = 0, y = 0; for (const w of [0, ...n.cols]) { x += w; O.push(moveTo(x, 0), lineTo(x, n.h)); } for (const h of [0, ...n.rows]) { y += h; O.push(moveTo(0, y), lineTo(n.w, y)); } O.push(stroke()); }
+      const grid = () => { if (!n.stroke || !n.strokeW) return; this.lineC(n.stroke); O.push(setLineWidth(n.strokeW)); for (const [a, b, x, y] of gridOf(n)) O.push(moveTo(a, b), lineTo(x, y)); O.push(stroke()); }, all = [...cellsOf(n, this.d.fields)]; if (n.sheet) grid();
+      for (const p of all) if (p.s.bg) { this.fillC(p.s.bg); O.push(rectangle(p.box.x, p.box.y, p.box.w, p.box.h), fill()); }
+      for (const p of all) if (p.t) { O.push(pushGraphicsState(), rectangle(p.clip.x, p.clip.y, p.clip.w, p.clip.h), clip(), endPath()); await this.lines(p.lines, p.s, p.x, p.y, p.s.color, n.opacity, n.blend); O.push(popGraphicsState()); }
+      if (!n.sheet) grid(); for (const p of all) for (const e of edgesOf(p)) { O.push(pushGraphicsState()); this.lineC(e.color); O.push(setLineWidth(e.w)); if (e.dash) O.push(setDashPattern(e.dash, 0)); O.push(moveTo(e.l[0], e.l[1]), lineTo(e.l[2], e.l[3]), stroke(), popGraphicsState()); }
     } else if (n.type === 'redact') { this.fillC('#000000'); O.push(rectangle(0, 0, n.w, n.h), fill()); }
     else {
       const l = lineOf(n), lined = !!l?.width && !l.keep; const a = n.fill ? this.fillC(n.fill) : 1, b = l ? this.lineC(n.stroke!) : 1; if (lined) this.pen(l!);
@@ -134,7 +143,7 @@ export async function writePdf(d: Doc, opt: { flatten?: boolean; pages?: string[
   }
   out.registerFontkit(fontkit); const paint = new Painter(out, d);
   for (let i = 0; i < pages.length; i++) {
-    const p = pages[i], t = targets[i]; if (hasRedaction(p)) continue; const { m, back } = toUser(t); paint.page = t; paint.ops = [];
+    const p = pages[i], t = targets[i]; if (hasRedaction(p)) continue; standOn(p.id); const { m, back } = toUser(t); paint.page = t; paint.ops = [];
     if (!p.src && p.bg) { paint.fillC(p.bg); paint.ops.push(rectangle(0, 0, p.w, p.h), fill()); } for (const n of p.nodes) await paint.node(n);
     if (paint.ops.length) t.pushOperators(pushGraphicsState(), concatTransformationMatrix(...m), ...paint.ops, popGraphicsState());
     const fs = fieldsOf(p); if (!fs.length) continue; const form = out.getForm();
@@ -150,6 +159,6 @@ export async function writePdf(d: Doc, opt: { flatten?: boolean; pages?: string[
     }
   }
   if (inPlace) { const live = new Set(pages.flatMap((p) => fieldsOf(p).map((n) => n.key))); const known = new Set<string>(); for (let i = 1; i <= only!.pdf!.numPages; i++) for (const w of (await (await only!.pdf!.getPage(i)).getAnnotations()) as Record<string, any>[]) if (w.subtype === 'Widget' && w.fieldName && !w.pushButton && w.fieldType !== 'Sig' && !w.hidden) known.add(w.fieldName); for (const k of known) if (!live.has(k)) { const x = out.getForm().getFieldMaybe(k); if (x) out.getForm().removeField(x); } }
-  if (opt.flatten && (inPlace || pages.some((p) => fieldsOf(p).length))) out.getForm().flatten();
+  standOn(); if (opt.flatten && (inPlace || pages.some((p) => fieldsOf(p).length))) out.getForm().flatten();
   return out.save();
 }

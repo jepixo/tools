@@ -1,7 +1,7 @@
 import React, { useEffect, useSyncExternalStore } from 'react';
 import { CurvesBody, CurvesHead, KeyDot, dotOf, type CurvesProps } from '../media/curves';
-import { DialActs } from '../media/dial';
-import { FnButton, pointActs } from '../media/functions';
+import { DialActs, DialFn } from '../media/dial';
+import { FnButton, formulaOf, pointActs } from '../media/functions';
 import type { Lane } from '../media/keys';
 import { Pick, clamp } from '../media/kit';
 import type { PaneProps } from '../media/panes';
@@ -19,6 +19,8 @@ const useNow = (s: Studio, on: boolean) => useSyncExternalStore(on ? s.player.cl
 /** What was touched last, so the automation panel shows it. */
 let last: { aim?: Aim; lane: string; when: number } | null = null; const hear = new Set<() => void>();
 export const touch = (lane: string, aim?: Aim) => { last = { aim, lane, when: performance.now() }; hear.forEach((f) => f()); };
+/** Hears when a knob asks for its curve. One that was asked just before still counts. */
+export const onTouch = (fn: (lane: string) => void) => { const f = () => { if (last) fn(last.lane); }; hear.add(f); if (last && performance.now() - last.when < 600) f(); return () => { hear.delete(f); }; };
 export const laneId = (at: Spot, id: string) => `${at.dev ?? at.home}:${id}`;
 
 /** Volume reads as decibels, everything else as its own knob says it. */
@@ -30,7 +32,7 @@ export const Moves: React.FC<{ at: Spot; q: Param; children: (v: number, on: (v:
   const time = s.player.clock.t, t = clamp(time, f.from, f.to) - f.by, v = nowOf(f.x, q, t), id = laneId(at, q.id);
   const dot = { ...dotOf(keys, t, v, HOW, (k, was) => s.putKeys([{ at, id: q.id, keys: k, last: was }]), (x) => s.player.seek(x + f.by)), ...(!moving && { toggle: () => s.putKeys([{ at, id: q.id, keys: [{ t: clamp(s.player.clock.t, f.from, f.to) - f.by, v, how: HOW }] }]) }) };
   const extra = <span className="kf-extra" onPointerDownCapture={() => touch(id)}><FnButton name={q.name} span={spanOf(q)} points={keys?.length ?? 0} fns={fns ?? []} at={f.from - f.by} onChange={(l, tag) => s.setFns(at, q.id, l, tag)} /><KeyDot name={q.name} dot={dot} /></span>;
-  return <DialActs.Provider value={() => pointActs({ dot, fns: fns ?? [], at: f.from - f.by, setFns: (l) => s.setFns(at, q.id, l), clear: () => s.putKeys([{ at, id: q.id, last: v }]), graph: () => { s.graph(); touch(id); } })}>{children(v, (x) => s.turn(at, { [q.id]: x }, q.id), extra, moving)}</DialActs.Provider>;
+  return <DialActs.Provider value={() => pointActs({ dot, fns: fns ?? [], at: f.from - f.by, setFns: (l) => s.setFns(at, q.id, l), clear: () => s.putKeys([{ at, id: q.id, last: v }]), graph: () => { s.graph(); touch(id); } })}><DialFn.Provider value={formulaOf(fns, f.from - f.by, (l) => s.setFns(at, q.id, l))}>{children(v, (x) => s.turn(at, { [q.id]: x }, q.id), extra, moving)}</DialFn.Provider></DialActs.Provider>;
 };
 
 /** Every knob of a clip, a track or the master and their plugins, as curves. */

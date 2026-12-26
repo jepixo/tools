@@ -20,7 +20,7 @@
 .foot { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; color: var(--mute); font-size: 12.5px; }
 
 /* All tools and single tools share the drafting-table surface */
-.table-top { min-height: 100%; padding: 28px 28px 40px var(--knob); background-color: #f0f0f0; } .app-main > .studio-shell { padding-inline-start: var(--knob); }
+.table-top { min-height: 100%; padding: 28px 28px 40px var(--knob); background-color: #f0f0f0; }
 .chip.lang { display: inline-flex; align-items: center; gap: 6px; flex: none; background: var(--paper); }
 .tools-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; min-height: 60px; } .tools-head .pixel { font-size: clamp(26px,4vw,46px); }
 .tools-card { padding: 16px; box-shadow: none; } .tools-bar { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 14px; } .tools-bar .ask-well { flex: 1 1 260px; }
@@ -40,11 +40,9 @@
 .stat-card { padding: 14px 14px 12px; border-radius: 18px; background: var(--well); display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; } .stat-val { display: block; font-weight: 700; font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; } .stat-label { color: var(--mute); font-weight: 500; }
 .dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 130px; padding: 20px; background: #fafafa; border: 2px dashed var(--ink); border-radius: 20px; cursor: pointer; text-align: center; font-weight: 600; transition: background-color 200ms, transform 200ms var(--ease); } .dropzone svg { transition: transform 400ms var(--back); } .dropzone:hover svg, .dropzone.dragover svg { transform: translateY(-5px) scale(1.15); } .dropzone.dragover { background: #e8f7ee; transform: scale(1.01); }
 .notice { padding: 11px 15px; background: var(--well); border: 1.2px solid var(--ink); border-radius: 14px; } .notice.warn { background: var(--ye-soft); } .notice.ok { background: var(--green-soft); } .list-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 13px; background: var(--paper); border: 1.2px solid var(--ink); border-radius: 13px; } .dl-link { --face: var(--green); }
-/* Audio studio */
-.studio-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; background: #ebebeb; } .studio-topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; padding: 12px 14px; background: var(--paper); border-bottom: 1.4px solid var(--ink); } .studio-group { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; } .studio-body { display: grid; min-height: 0; flex: 1; overflow: hidden; } .studio-inspector { margin: 10px; padding: 6px; background: var(--paper); border: 2.2px solid var(--ink); border-radius: 24px; box-shadow: 4px 4px 0 var(--ink); overflow: hidden auto; } .inspector-tabs { display: flex; gap: 2px; padding: 3px; background: var(--well); border-radius: 99px; } .inspector-tab { flex: 1; min-height: 30px; border: 0; border-radius: 99px; background: none; font-weight: 600; font-size: 12.5px; transition: 300ms var(--ease); } .inspector-tab.active { background: var(--ink); color: #fff; } .inspector-section { display: flex; flex-direction: column; gap: 11px; padding: 13px 8px; } .inspector-section + .inspector-section { border-top: 1px solid var(--hair); } .studio-statusbar { display: flex; justify-content: space-between; gap: 12px; padding: 6px 14px; background: var(--ink); color: #fff; font-size: 12px; }
 
 @media (max-width: 760px) {
-  .app { --nav: 0px; --knob: 12px; flex-direction: column-reverse; } .app-main { flex: 1; min-height: 0; height: auto; margin: 0 0 -56px; } .app-main > .studio-shell { padding: 0 0 72px; }
+  .app { --nav: 0px; --knob: 12px; flex-direction: column-reverse; } .app-main { flex: 1; min-height: 0; height: auto; margin: 0 0 -56px; }
   .table-top { padding: 18px 12px 108px; } .tools-card, .tool-sheet { padding: 12px; border-radius: 22px; } .tools-well { padding: 9px; } .list .tool p { display: none; } .list .tool b { flex: 1; } .tool-page-head { gap: 12px; }
-  .studio-body { grid-template-columns: 1fr !important; overflow: auto; } .input, .select, .textarea, .ask-well input { font-size: 16px; }
+  .input, .select, .textarea, .ask-well input { font-size: 16px; }
 }

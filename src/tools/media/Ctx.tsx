@@ -10,12 +10,15 @@ export interface Act { name: string; icon?: React.ReactNode; keys?: string; on?:
 export type Acts = (Act | string | null | false | undefined)[];
 type Open = { x: number; y: number; title?: string; acts: Acts; from: Element | null };
 
-let now: Open | null = null, touching = false, held = false; const hear = new Set<() => void>();
+let now: Open | null = null, touching = false, held = false, moving = false; const hear = new Set<() => void>();
 const show = (o: Open | null) => { now = o; hear.forEach((f) => f()); };
 export const closeMenu = () => { if (now) show(null); };
+/** Something is being dragged. A slow finger must not get a menu in the middle of that. */
+export const carried = () => { moving = true; };
+if (typeof window !== 'undefined') window.addEventListener('pointerdown', () => { moving = false; }, true);
 /** Opens a menu where the pointer is. */
 export function openMenu(e: { clientX: number; clientY: number; preventDefault: () => void; stopPropagation: () => void }, acts: Acts, title?: string) {
-  e.preventDefault(); e.stopPropagation(); if (touching) held = true; if (acts.some((a) => a && typeof a === 'object')) show({ x: e.clientX, y: e.clientY, acts, title, from: document.activeElement });
+  e.preventDefault(); e.stopPropagation(); if (moving && touching) return; if (touching) held = true; if (acts.some((a) => a && typeof a === 'object')) show({ x: e.clientX, y: e.clientY, acts, title, from: document.activeElement });
 }
 const typing = (el: EventTarget | null) => el instanceof Element && !!el.closest('input:not([type=range]):not([type=checkbox]), textarea, select, [contenteditable]');
 /** Gives a thing its own menu. Text being typed keeps the browser's. */

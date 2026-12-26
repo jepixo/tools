@@ -30,21 +30,25 @@ export async function renderPdfPageToCanvas(
   return canvas;
 }
 
+/** Whether nothing is printed on the page. A single short word already counts as something; a speck of dust does not. */
 export function isCanvasBlank(canvas: HTMLCanvasElement, threshold = 250): boolean {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return false;
   const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
   let nonWhite = 0;
   const totalPixels = data.length / 4;
-  // Sample every 4th pixel for speed
-  for (let i = 0; i < data.length; i += 16) {
+  const specks = Math.max(4, totalPixels * 0.00005);
+  for (let i = 0; i < data.length; i += 4) {
     if (data[i] < threshold || data[i + 1] < threshold || data[i + 2] < threshold) {
       nonWhite++;
-      if (nonWhite > totalPixels * 0.002) return false;
+      if (nonWhite > specks) return false;
     }
   }
   return true;
 }
+
+/** The PDF needs a password, or a different one. */
+export class WrongPassword extends Error {}
 
 type QpdfModule = {
   FS: {
@@ -55,31 +59,34 @@ type QpdfModule = {
   callMain: (args: string[]) => number;
 };
 
-let qpdfFactoryPromise: Promise<(opts: { locateFile: (f: string) => string }) => Promise<QpdfModule>> | null = null;
+type QpdfFactory = (opts: { locateFile: (f: string) => string }) => Promise<QpdfModule>;
+let qpdfFactoryPromise: Promise<QpdfFactory> | null = null;
 
 export async function runQpdf(inputBytes: Uint8Array, argsForIo: (inPath: string, outPath: string) => string[]): Promise<Uint8Array> {
   if (!qpdfFactoryPromise) {
     qpdfFactoryPromise = new Promise((resolve, reject) => {
-      const w = window as unknown as { createQpdf?: (opts: { locateFile: (f: string) => string }) => Promise<QpdfModule> };
-      if (w.createQpdf) {
-        resolve(w.createQpdf);
-        return;
-      }
       const script = document.createElement('script');
       script.src = './lib/qpdf.js';
       script.onload = () => {
-        if (w.createQpdf) resolve(w.createQpdf);
+        // The file declares its factory as a global called Module.
+        const made = (window as unknown as { Module?: QpdfFactory }).Module;
+        if (typeof made === 'function') resolve(made);
         else reject(new Error('QPDF module failed to initialize.'));
       };
       script.onerror = () => reject(new Error('Could not load ./lib/qpdf.js'));
       document.head.appendChild(script);
     });
+    qpdfFactoryPromise.catch(() => { qpdfFactoryPromise = null; }); // the next run tries again
   }
 
   const createQpdf = await qpdfFactoryPromise;
-  const qpdf = await createQpdf({
-    locateFile: (file: string) => `./lib/${file}`,
-  });
+  const said: string[] = [];
+  // This build ignores printErr and takes hold of console.error as it starts, so that is what listens in.
+  const consoleError = console.error;
+  console.error = (line: unknown) => { said.push(String(line)); };
+  let starting: Promise<QpdfModule>;
+  try { starting = createQpdf({ locateFile: (file: string) => `./lib/${file}` }); } finally { console.error = consoleError; }
+  const qpdf = await starting;
 
   const inPath = '/in.pdf';
   const outPath = '/out.pdf';
@@ -87,7 +94,8 @@ export async function runQpdf(inputBytes: Uint8Array, argsForIo: (inPath: string
     qpdf.FS.writeFile(inPath, inputBytes);
     const code = qpdf.callMain(argsForIo(inPath, outPath));
     if (code !== 0 && code !== 3) {
-      throw new Error(`QPDF exited with code ${code}`);
+      if (said.some((l) => /invalid password/i.test(l))) throw new WrongPassword();
+      throw new Error(said.find((l) => l.trim())?.replace(/^[^:]*:\s*(\/in\.pdf[^:]*:\s*)?/, '') || `QPDF exited with code ${code}`);
     }
     return qpdf.FS.readFile(outPath);
   } finally {

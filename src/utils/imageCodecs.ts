@@ -30,7 +30,7 @@ export const FORMAT_META: Record<
   png: { label: 'PNG', ext: 'png', mime: 'image/png', lossy: false, note: 'Lossless; preserves transparency' },
   webp: { label: 'WebP', ext: 'webp', mime: 'image/webp', lossy: true, note: 'Modern web format with alpha' },
   avif: { label: 'AVIF', ext: 'avif', mime: 'image/avif', lossy: true, note: 'High compression via WASM (slower)' },
-  gif: { label: 'GIF', ext: 'gif', mime: 'image/gif', lossy: true, note: '256-color palette' },
+  gif: { label: 'GIF', ext: 'gif', mime: 'image/gif', lossy: false, note: '256-color palette' },
   bmp: { label: 'BMP', ext: 'bmp', mime: 'image/bmp', lossy: false, note: 'Uncompressed bitmap' },
   ico: { label: 'ICO', ext: 'ico', mime: 'image/x-icon', lossy: false, note: 'Windows multi-size icon (16–256px)' },
   icns: { label: 'ICNS', ext: 'icns', mime: 'image/icns', lossy: false, note: 'macOS icon container' },
@@ -243,17 +243,20 @@ export function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: 
   });
 }
 
+/** The picture centred in a box of this size, as large as it fits without changing its shape. */
+export function fitted(src: HTMLCanvasElement, w: number, h: number, bgHex?: string): HTMLCanvasElement {
+  const c = document.createElement('canvas'), k = Math.min(w / src.width, h / src.height), sw = src.width * k, sh = src.height * k;
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d')!; ctx.imageSmoothingQuality = 'high';
+  if (bgHex) { ctx.fillStyle = bgHex; ctx.fillRect(0, 0, w, h); }
+  ctx.drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh);
+  return c;
+}
+
 export async function encodeApngFromCanvases(frames: HTMLCanvasElement[], delayMs: number): Promise<Blob> {
   const w = frames[0].width;
   const h = frames[0].height;
-  const bufs = frames.map((f) => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext('2d')!;
-    ctx.drawImage(f, 0, 0, w, h);
-    return ctx.getImageData(0, 0, w, h).data.buffer;
-  });
+  const bufs = frames.map((f) => fitted(f, w, h).getContext('2d')!.getImageData(0, 0, w, h).data.buffer);
   const delays = frames.map(() => delayMs);
   const apngBuf = UPNG.encode(bufs, w, h, 0, delays);
   return new Blob([apngBuf], { type: 'image/png' });
@@ -286,7 +289,7 @@ function encodeBmp(img: ImageData): Uint8Array {
 }
 
 /** Icons are square; the picture keeps its shape and is centred in them. */
-function square(canvas: HTMLCanvasElement, size: number): HTMLCanvasElement {
+export function square(canvas: HTMLCanvasElement, size: number): HTMLCanvasElement {
   const c = document.createElement('canvas'), k = size / Math.max(canvas.width, canvas.height), w = canvas.width * k, h = canvas.height * k;
   c.width = size; c.height = size;
   const ctx = c.getContext('2d')!; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(canvas, (size - w) / 2, (size - h) / 2, w, h);
@@ -368,22 +371,34 @@ function encodeTga(img: ImageData): Uint8Array {
 
 function decodeTga(bytes: Uint8Array): HTMLCanvasElement {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const imgType = bytes[2];
-  if (imgType !== 2) throw new Error('Only uncompressed true-color TGA is supported');
+  // 2 is colour and 3 is grey; 10 and 11 are the same, packed.
+  const packed = bytes[2] === 10 || bytes[2] === 11, grey = bytes[2] === 3 || bytes[2] === 11;
+  if (!packed && !grey && bytes[2] !== 2) throw new Error('This kind of TGA is not supported');
   const w = dv.getUint16(12, true);
   const h = dv.getUint16(14, true);
   const bpp = bytes[16];
   const topDown = (bytes[17] & 0x20) !== 0;
   const idLen = bytes[0];
+  if (!w || !h || (grey ? bpp !== 8 : bpp !== 24 && bpp !== 32)) throw new Error('This kind of TGA is not supported');
   let offset = 18 + idLen;
   const rgba = new Uint8ClampedArray(w * h * 4);
-  const step = bpp === 32 ? 4 : 3;
+  const step = bpp / 8;
+  if (packed) {
+    const flat = new Uint8Array(w * h * step);
+    for (let at = 0; at < flat.length && offset < bytes.length;) {
+      const head = bytes[offset++], n = ((head & 127) + 1) * step;
+      if (head & 128) { for (let i = 0; i < n && at + i < flat.length; i++) flat[at + i] = bytes[offset + (i % step)]; offset += step; }
+      else { flat.set(bytes.subarray(offset, offset + Math.min(n, flat.length - at)), at); offset += n; }
+      at += n;
+    }
+    bytes = flat; offset = 0;
+  }
   for (let y = 0; y < h; y++) {
     const dstY = topDown ? y : h - 1 - y;
     for (let x = 0; x < w; x++) {
       const dst = (dstY * w + x) * 4;
-      rgba[dst] = bytes[offset + 2];
-      rgba[dst + 1] = bytes[offset + 1];
+      rgba[dst] = bytes[offset + (grey ? 0 : 2)];
+      rgba[dst + 1] = bytes[offset + (grey ? 0 : 1)];
       rgba[dst + 2] = bytes[offset];
       rgba[dst + 3] = step === 4 ? bytes[offset + 3] : 255;
       offset += step;
@@ -510,45 +525,25 @@ function encodePpm(img: ImageData): Uint8Array {
   return out;
 }
 
+/** Reads all six kinds: P1 to P3 are written as text, P4 to P6 as bytes; black and white, grey, colour. */
 function decodePnm(bytes: Uint8Array): HTMLCanvasElement {
   let p = 0;
-  const nextToken = () => {
-    while (p < bytes.length) {
-      if (bytes[p] === 35) { while (p < bytes.length && bytes[p] !== 10) p++; }
-      else if (bytes[p] <= 32) p++;
-      else break;
-    }
-    const start = p;
-    while (p < bytes.length && bytes[p] > 32) p++;
-    return new TextDecoder().decode(bytes.subarray(start, p));
+  const skip = () => { for (; p < bytes.length; p++) { if (bytes[p] === 35) while (p < bytes.length && bytes[p] !== 10) p++; else if (bytes[p] > 32) return; } };
+  const token = () => { skip(); const from = p; while (p < bytes.length && bytes[p] > 32 && bytes[p] !== 35) p++; return new TextDecoder().decode(bytes.subarray(from, p)); };
+  const kind = Number(/^P([1-6])$/.exec(token())?.[1]); if (!kind) throw new Error('This is not a PNM picture');
+  const w = parseInt(token(), 10), h = parseInt(token(), 10), bits = kind === 1 || kind === 4, max = bits ? 1 : parseInt(token(), 10), colours = kind === 3 || kind === 6 ? 3 : 1;
+  if (!(w > 0 && h > 0 && max > 0) || w * h > bytes.length * 8) throw new Error('This PNM picture is damaged');
+  p++; // the one space after the numbers
+  const rgba = new Uint8ClampedArray(w * h * 4), row = Math.ceil(w / 8), start = p;
+  const next = (i: number): number => {
+    if (kind === 1) { skip(); return bytes[p++] === 49 ? 0 : 1; }
+    if (kind === 4) return (bytes[start + Math.floor(i / w) * row + ((i % w) >> 3)] >> (7 - ((i % w) & 7))) & 1 ? 0 : 1;
+    if (kind < 4) return parseInt(token(), 10) || 0;
+    return max > 255 ? (bytes[p++] << 8) | bytes[p++] : bytes[p++];
   };
-  const magic = nextToken();
-  const w = parseInt(nextToken(), 10);
-  const h = parseInt(nextToken(), 10);
-  const maxv = magic === 'P1' || magic === 'P4' ? 1 : parseInt(nextToken(), 10);
-  p++; // skip single whitespace after header
-  const rgba = new Uint8ClampedArray(w * h * 4);
-  if (magic === 'P6') {
-    for (let i = 0; i < w * h; i++) {
-      rgba[i * 4] = bytes[p++];
-      rgba[i * 4 + 1] = bytes[p++];
-      rgba[i * 4 + 2] = bytes[p++];
-      rgba[i * 4 + 3] = 255;
-    }
-  } else if (magic === 'P5') {
-    for (let i = 0; i < w * h; i++) {
-      const v = Math.round((bytes[p++] / maxv) * 255);
-      rgba[i * 4] = v; rgba[i * 4 + 1] = v; rgba[i * 4 + 2] = v; rgba[i * 4 + 3] = 255;
-    }
-  } else if (magic === 'P3') {
-    for (let i = 0; i < w * h; i++) {
-      rgba[i * 4] = Math.round((parseInt(nextToken(), 10) / maxv) * 255);
-      rgba[i * 4 + 1] = Math.round((parseInt(nextToken(), 10) / maxv) * 255);
-      rgba[i * 4 + 2] = Math.round((parseInt(nextToken(), 10) / maxv) * 255);
-      rgba[i * 4 + 3] = 255;
-    }
-  } else {
-    throw new Error(`Unsupported PNM format: ${magic}`);
+  for (let i = 0; i < w * h; i++) {
+    const r = next(i), g = colours === 3 ? next(i) : r, b = colours === 3 ? next(i) : r;
+    rgba[i * 4] = (r / max) * 255; rgba[i * 4 + 1] = (g / max) * 255; rgba[i * 4 + 2] = (b / max) * 255; rgba[i * 4 + 3] = 255;
   }
   return rgbaToCanvas(rgba, w, h);
 }

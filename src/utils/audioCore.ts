@@ -93,7 +93,8 @@ export function formatAudioTime(sec: number): string {
   const mins = Math.floor(sec / 60);
   const secs = Math.floor(sec % 60);
   const ms = Math.floor((sec % 1) * 100);
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
+  const past = mins >= 60 ? `${Math.floor(mins / 60)}:` : '';
+  return `${past}${String(mins % 60).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
 }
 
 export function cloneAudioBuffer(src: AudioBuffer): AudioBuffer {
@@ -166,12 +167,10 @@ export function mergeAudioBuffers(buffers: AudioBuffer[], crossfadeSec = 0): Aud
   const chCount = Math.max(...buffers.map((b) => b.numberOfChannels));
   const cfSamples = Math.max(0, Math.floor(crossfadeSec * sr));
 
-  let totalLen = 0;
-  for (let i = 0; i < buffers.length; i++) {
-    const bLen = Math.round((buffers[i].length / buffers[i].sampleRate) * sr);
-    if (i === 0) totalLen += bLen;
-    else totalLen += Math.max(1, bLen - Math.min(cfSamples, Math.floor(bLen / 2)));
-  }
+  // A crossfade takes at most half of either sound, so that the two at the ends of a short one never meet.
+  const lens = buffers.map((b) => Math.max(1, Math.round((b.length / b.sampleRate) * sr)));
+  const overlaps = lens.map((n, i) => (i === 0 ? 0 : Math.min(cfSamples, Math.floor(lens[i - 1] / 2), Math.floor(n / 2))));
+  const totalLen = lens.reduce((sum, n, i) => sum + n - overlaps[i], 0);
 
   const ctx = getAudioContext();
   const out = ctx.createBuffer(chCount, totalLen, sr);
@@ -180,8 +179,7 @@ export function mergeAudioBuffers(buffers: AudioBuffer[], crossfadeSec = 0): Aud
   for (let bi = 0; bi < buffers.length; bi++) {
     const b = buffers[bi];
     const ratio = b.sampleRate / sr;
-    const bLen = Math.round(b.length / ratio);
-    const overlap = bi === 0 ? 0 : Math.min(cfSamples, writeOffset, Math.floor(bLen / 2));
+    const bLen = lens[bi], overlap = overlaps[bi];
     const startAt = writeOffset - overlap;
 
     for (let ch = 0; ch < chCount; ch++) {
@@ -239,9 +237,11 @@ export function reverseAudioBuffer(src: AudioBuffer): AudioBuffer {
   return out;
 }
 
+const REVERB_SECONDS = { room: 0.6, plate: 1.3, hall: 2.2, cathedral: 3.8 };
+
 function createImpulseResponse(ctx: BaseAudioContext, preset: 'room' | 'hall' | 'cathedral' | 'plate'): AudioBuffer {
   const sr = ctx.sampleRate;
-  const dur = preset === 'room' ? 0.6 : preset === 'plate' ? 1.3 : preset === 'hall' ? 2.2 : 3.8;
+  const dur = REVERB_SECONDS[preset];
   const decay = preset === 'room' ? 3.5 : preset === 'plate' ? 2.8 : preset === 'hall' ? 2.2 : 1.7;
   const len = Math.floor(sr * dur);
   const ir = ctx.createBuffer(2, len, sr);
@@ -269,7 +269,11 @@ function makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
 
 export async function applyAudioEffects(src: AudioBuffer, opts: AudioEffectOptions): Promise<AudioBuffer> {
   const speed = Math.max(0.25, Math.min(3, opts.speed ?? 1));
-  const tailSec = opts.reverbPreset && opts.reverbPreset !== 'none' ? 1.5 : opts.echoDelay ? 1.0 : 0.05;
+  // Room at the end for the reverb to fade and for the echoes to drop below 0.3 %.
+  const feedback = Math.min(0.8, opts.echoFeedback ?? 0.35);
+  const ring = opts.reverbPreset && opts.reverbPreset !== 'none' && opts.reverbMix !== 0 ? REVERB_SECONDS[opts.reverbPreset] : 0;
+  const echoes = opts.echoDelay ? opts.echoDelay * (1 + Math.ceil(Math.log(0.003) / Math.log(Math.max(0.01, feedback)))) : 0;
+  const tailSec = Math.max(0.05, ring + echoes);
   const outLen = Math.max(1, Math.ceil((src.length / speed) + tailSec * src.sampleRate));
   const offline = new OfflineAudioContext(src.numberOfChannels, outLen, src.sampleRate);
 
@@ -356,7 +360,7 @@ export async function applyAudioEffects(src: AudioBuffer, opts: AudioEffectOptio
     const delay = offline.createDelay(2.0);
     delay.delayTime.value = opts.echoDelay;
     const fb = offline.createGain();
-    fb.gain.value = Math.min(0.8, opts.echoFeedback ?? 0.35);
+    fb.gain.value = feedback;
     head.connect(delay);
     delay.connect(fb);
     fb.connect(delay);
@@ -386,6 +390,20 @@ export async function applyAudioEffects(src: AudioBuffer, opts: AudioEffectOptio
   return offline.startRendering();
 }
 
+/** Left and right of a sound. Surround sound is folded into them, so the voices in its centre channel are kept. */
+function leftRight(b: AudioBuffer): [Float32Array, Float32Array] {
+  const n = b.numberOfChannels, first = b.getChannelData(0); if (n < 3) return [first, n > 1 ? b.getChannelData(1) : first];
+  // Left, right, centre, bass, then the ones beside and behind in pairs. Three, four and five channels leave some of these out.
+  const centre = n === 4 ? -1 : 2, sides = n === 4 || n === 3 ? n - 1 : n === 5 ? 3 : 4, sum = [0, 1].map((side) => {
+    const out = b.getChannelData(side).slice(), add = [centre]; for (let c = n === 4 ? 2 + side : sides + side; n > 3 && c < n; c += 2) add.push(c);
+    for (const c of add) if (c >= 0) { const d = b.getChannelData(c); for (let i = 0; i < out.length; i++) out[i] += d[i] * Math.SQRT1_2; }
+    return out;
+  }) as [Float32Array, Float32Array];
+  let top = 1; for (const d of sum) for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > top) top = Math.abs(d[i]);
+  if (top > 1) for (const d of sum) for (let i = 0; i < d.length; i++) d[i] /= top;
+  return sum;
+}
+
 export function encodeWavBlob(buffer: AudioBuffer, mono = false): Blob {
   const numCh = mono ? 1 : Math.min(2, buffer.numberOfChannels);
   const sr = buffer.sampleRate;
@@ -413,8 +431,7 @@ export function encodeWavBlob(buffer: AudioBuffer, mono = false): Blob {
   view.setUint32(40, dataSize, true);
 
   let offset = 44;
-  const ch0 = buffer.getChannelData(0);
-  const ch1 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : ch0;
+  const [ch0, ch1] = leftRight(buffer);
 
   for (let i = 0; i < len; i++) {
     if (mono && buffer.numberOfChannels > 1) {

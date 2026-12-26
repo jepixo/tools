@@ -1,9 +1,10 @@
 import { T } from './strings';
 import { useSyncExternalStore } from 'react';
 import { assets } from './assets';
+import { follow, type Names } from '../tools/media/names';
 import { assetsOf, find, make, mapNodes, uid, walk, type Doc, type Mode, type Node, type Page, type Rect } from './model';
-import { setSheets } from './sheet/formula';
 import { keyed, moment, poseDoc } from './time';
+import { relay, whereNow } from './written';
 
 export type Tool = 'select' | 'hand' | 'text' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'line' | 'arrow' | 'pen' | 'pencil' | 'highlight' | 'whiteout' | 'redact' | 'table' | 'field' | 'check' | 'brush' | 'eraser' | 'blur' | 'bucket' | 'wand' | 'gradient' | 'pick' | 'crop' | 'nodes' | More;
 /** Tools of the full image studio. */
@@ -41,7 +42,6 @@ export const useStudio = <T,>(pick: (s: State) => T): T => useSyncExternalStore(
 
 const weigh = (docs: Doc[]) => { const ids = new Set<string>(); for (const d of docs) for (const p of d.pages) { if (p.src) ids.add(p.src.asset); walk(p.nodes, (n) => assetsOf(n).forEach((id) => ids.add(id))); } return ids; };
 /** Undo depth is bounded by steps and by pixel memory, since every paint stroke keeps a bitmap. */
-setSheets((name) => { let hit: Extract<Node, { type: 'table' }> | undefined; s.doc.pages.forEach((p) => walk(p.nodes, (n) => { if (!hit && n.type === 'table' && n.name === name) hit = n; })); return hit?.cells; });
 function trim() {
   while (past.length > 200) past.shift();
   for (;;) {
@@ -54,12 +54,23 @@ function trim() {
 }
 /** Assets created but not yet placed in the document. */
 export const fresh = new Set<string>();
+const namesOf = (pages: Page[]) => { const m: Names = new Map(); for (const p of pages) { m.set(p.id, p.name); walk(p.nodes, (n) => { m.set(n.id, n.name); }); } return m; };
+/** Formulas follow a layer or a page that got another name. */
+function calledAnew(made: Doc, was: Doc): Doc {
+  if (made.pages === was.pages) return made; const old = new Set(was.pages), now = made.pages.filter((p) => !old.has(p)), then = new Set(made.pages), a = namesOf(was.pages.filter((p) => !then.has(p))), b = namesOf(now); let any = false; for (const [id, n] of b) if (a.has(id) && a.get(id) !== n) { any = true; break; }
+  if (!any) return made; const fields = new Set(made.fields.map((f) => f.name)); return follow(made, a, namesOf(made.pages), (k) => fields.has(k));
+}
+/** What is selected may have gone to another page, or into the part of a paragraph that it now belongs to. */
+function followed(doc: Doc, was: Doc, extra: Partial<State>): Partial<State> {
+  if (!doc.boards?.some((b) => b.kind === 'text')) return {}; const page = extra.page ?? s.page, sel = extra.sel ?? s.sel, p = doc.pages.find((q) => q.id === page); if (p && sel.every((i) => find(p.nodes, i))) return {};
+  const to = sel.flatMap((i) => whereNow(doc, was, i) ?? []), on = to[0]?.page ?? p?.id ?? doc.pages[Math.min(doc.pages.length - 1, Math.max(0, was.pages.findIndex((q) => q.id === page)))].id; return { page: on, sel: [...new Set(to.filter((t) => t.page === on).map((t) => t.id))] };
+}
 /** Apply an edit. Calls sharing a `key` within a second (or one gesture) fold into one undo step. */
 export function edit(fn: (d: Doc) => Doc, key = '', extra: Partial<State> = {}) {
-  const made = fn(s.doc), doc = made === s.doc ? made : poseDoc(keyed(made, s.doc)); if (doc === s.doc) { if (Object.keys(extra).length) set(extra); return; }
+  const made = fn(s.doc), doc = made === s.doc ? made : poseDoc(relay(keyed(calledAnew(made, s.doc), s.doc), s.doc)); if (doc === s.doc) { if (Object.keys(extra).length) set(extra); return; }
   const now = performance.now(); const fold = key && key === lastKey && (now - lastAt < 1000 || key.startsWith('g:'));
   if (!fold) { past.push({ doc: s.doc, sel: s.sel, page: s.page }); future = []; if (past.length % 10 === 0 || !key) queueMicrotask(trim); }
-  lastKey = key; lastAt = now; set({ doc, saved: false, past: past.length, future: 0, ...extra });
+  lastKey = key; lastAt = now; set({ doc, saved: false, past: past.length, future: 0, ...extra, ...followed(doc, s.doc, extra) });
 }
 /** Remembers this moment. What it gives back makes one undo of everything changed since. */
 export const mark = () => { const was = past[past.length - 1]; return () => { const i = was ? past.indexOf(was) : -1; if ((!was || i >= 0) && past.length > i + 2) { past.splice(i + 2); set({ past: past.length }); } lastKey = ''; }; };

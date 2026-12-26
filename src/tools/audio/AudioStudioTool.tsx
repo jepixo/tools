@@ -11,18 +11,22 @@ import { decodeAudioFile, formatAudioTime, getAudioContext } from '../../utils/a
 import { formatBytes } from '../../utils/format';
 import { MenuHost } from '../media/Ctx';
 import { Reading } from '../media/Reading';
+import { PROJECTS, heardIn, kindOfJpxo, laid } from '../media/jpxo';
 import { HEARS, heard as soundIn, mute } from '../media/open';
 import { ProjectButton, ProjectPicker } from '../media/Projects';
-import { useProject } from '../media/vault';
+import { fromFile, useProject } from '../media/vault';
 import { IconButton, TopBar, UndoContext, clamp, uid, useClock, useHistory, useMedia } from '../media/kit';
 import { Panes, SpaceTabs, leaf, leavesOf, reveal, split, useSpaces, type Space } from '../media/panes';
 import { EDITORS as SHARED, SHELF } from './editors';
 import { cameFrom, openAudio, packAudio, type Body } from './keep';
 import { toDb } from './dsp';
+import { setHome } from '../media/links';
+import { WorksContext } from '../media/formulas';
+import { audioBook, renamedSound, soundWorks } from './book';
 import { DeskContext, OUT, OWN, write, type Out } from './Output';
-import { EMPTY, Player, pieceOf, totalOf, type Piece, type Project } from './mixer';
+import { EMPTY, MASTER, Player, pieceOf, totalOf, type Piece, type Project } from './mixer';
 import { PhoneStage } from '../media/Phone';
-import { StudioContext, type Sound, type Studio } from './studio';
+import { StudioContext, showIn, type Sound, type Studio } from './studio';
 import { useDaw } from './useDaw';
 import { useSelectionText } from './WaveEditor';
 
@@ -42,7 +46,7 @@ const ship = (): Space[] => [
 export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t } = useI18n();
   const [theme, setTheme] = useTheme();
-  const { value: project, edit: change, reset, undo, redo, canUndo, canRedo } = useHistory<Project>(EMPTY), tracks = project.tracks;
+  const { value: project, edit: change, reset, undo, redo, canUndo, canRedo } = useHistory<Project>(EMPTY, renamedSound), tracks = project.tracks;
   const spaces = useSpaces('jpxo_audio_panels2', ship, (k) => k in EDITORS);
   const [name, setName] = useState(''), [sounds, setSounds] = useState<Sound[]>([]);
   const [trackId, setTrackId] = useState(''), [clipId, setClipId] = useState('');
@@ -52,29 +56,35 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   const compact = useMedia('(max-width: 900px), (max-height: 520px)'), lying = useMedia('(max-height: 520px) and (orientation: landscape)');
   const root = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), recorder = useRef<MediaRecorder | null>(null);
   const { studio: shared, setBusy } = useDaw({
-    project, change, deck: player, playing, theme, compact, snap, setSnap, trackId, clipId, choose: useCallback((k: string, c: string) => { setTrackId(k); setClipId(c); }, []), graph: () => { if (compact) setSheet('auto'); else spaces.setRoot(reveal(spaces.now.root, 'auto')); },
+    project, change, deck: player, playing, theme, compact, snap, setSnap, trackId, clipId, choose: useCallback((k: string, c: string) => { setTrackId(k); setClipId(c); }, []), graph: () => { if (compact) { setSheet(''); setPhone((v) => ({ ...v, tracks: { ...v.tracks, strips: true, folds: {} } })); } else spaces.setRoot(reveal(spaces.now.root, 'auto')); },
+    rack: (home, dev) => { if (compact) setSheet('rack'); else spaces.setRoot(reveal(spaces.now.root, 'rack')); showIn(home === MASTER ? 'master' : tracks.some((k) => k.id === home) ? 'track' : 'clip', dev); },
     onLay: (pieces) => setSounds((l) => [...l, ...pieces.filter((c, i) => !l.some((x) => x.buffer === c.buffer) && pieces.findIndex((x) => x.buffer === c.buffer) === i).map((c) => ({ id: uid(), name: c.name, buffer: c.buffer }))]),
   }), { track, clip, range, setRange, busy, pick, lay, split: doSplit, remove: doRemove, copy: doCopy } = shared, total = totalOf(tracks), any = tracks.length > 0;
   const now = useRef({ tracks }); now.current = { tracks };
 
+  const held = useRef(project); held.current = project; useLayoutEffect(() => setHome(() => audioBook(held.current, player.clock.t)), [player]);
   useLayoutEffect(() => { player.load(project); }, [player, project]);
   useEffect(() => { player.loop = loop; player.range = range; }, [player, loop, range]);
   useEffect(() => { player.onState = () => setPlaying(player.playing); void player.boot().catch((e) => { console.warn(e); toast('The sound engine could not start', 'bad'); }); return () => { player.onState = () => undefined; recorder.current?.stop(); player.close(); }; }, [player]);
   // An undo can take away what was selected.
   useEffect(() => { if (clipId && !tracks.some((k) => k.clips.some((c) => c.id === clipId))) { setClipId(''); setRange(null); } }, [tracks, clipId, setRange]);
 
+  const openIt = useRef<(id: string) => Promise<void>>(async () => undefined);
   const open = useCallback(async (files: File[], into?: string, at = 0) => {
     setBusy(true); const pieces: Piece[] = []; let when = at;
-    for (const g of files) { try { const f = await soundIn(g), heard = await decodeAudioFile(f), c = pieceOf(g.name.replace(/\.[^.]+$/, ''), heard, into ? when : 0); cameFrom(heard, f); when += c.to; pieces.push(c); } catch (e) { console.warn(e); toast(await mute(g) ? `${g.name} has no sound in it` : t('daw.unreadable', { name: g.name }), 'bad', 5000); } }
+    for (const g of files) { if (PROJECTS.test(g.name)) { try {
+      const kind = await kindOfJpxo(g); if (!kind) throw new Error('it is not a project file'); if (kind === 'image') { toast(`${g.name} is a design and has no sound in it`, 'bad', 5000); continue; } if (kind === 'audio') { await openIt.current(await fromFile(g)); continue; }
+      const got = await heardIn(g); if (!got.desk.tracks.some((k) => k.clips.length)) { toast(`${g.name} has no sound in it`, 'bad', 5000); continue; } change((d) => laid(d, got.desk)); setSounds((l) => [...l, ...got.sounds.filter((s) => !l.some((x) => x.buffer === s.buffer)).map((s) => ({ id: uid(), ...s }))]); setName((n) => n || got.name); if (got.lost) toast(`${got.lost} clips have lost their sound`, 'bad', 6000);
+    } catch (e) { console.warn(e); toast(`${g.name} could not be opened${e instanceof Error && e.message ? `: ${e.message}` : ''}`, 'bad', 6000); } continue; } try { const f = await soundIn(g), heard = await decodeAudioFile(f), c = pieceOf(g.name.replace(/\.[^.]+$/, ''), heard, into ? when : 0); cameFrom(heard, f); when += c.to; pieces.push(c); } catch (e) { console.warn(e); toast(await mute(g) ? `${g.name} has no sound in it` : t('daw.unreadable', { name: g.name }), 'bad', 5000); } }
     setBusy(false); if (!pieces.length) return; if (!now.current.tracks.length) setName((n) => n || pieces[0].name); lay(pieces, into);
-  }, [lay, t, setBusy]);
+  }, [lay, t, setBusy, change]);
   const desk = useProject({
-    kind: 'audio', name, files: attachedFiles, empty: !any && !sounds.length, live: [project, sounds, out], begin: (f) => { const l = f.filter((x) => /^(audio|video)\//.test(x.type) || SOUND.test(x.name)); if (l.length) void open(l); }, pack: () => packAudio(project, sounds, player.clock.t, out),
+    kind: 'audio', name, files: attachedFiles, empty: !any && !sounds.length, live: [project, sounds, out], begin: (f) => { const l = f.filter((x) => /^(audio|video)\//.test(x.type) || SOUND.test(x.name) || PROJECTS.test(x.name)); if (l.length) void open(l); }, pack: () => packAudio(project, sounds, player.clock.t, out),
     load: async (p) => {
       const b = p?.body as Body | undefined, got = b && (await openAudio(b, p!.files)); if (got?.lost) toast(`${got.lost} clips have lost their sound`, 'bad', 6000);
       return () => { recorder.current?.stop(); player.stop(); setSheet(''); setGot(''); setOut_({ ...OUT, ...b?.out }); setRange(null); setSounds(got?.sounds ?? []); setName(p?.meta.name ?? ''); const k = got?.project.tracks[0]; setTrackId(k?.id ?? ''); setClipId(k?.clips[0]?.id ?? ''); reset(got?.project ?? EMPTY); requestAnimationFrame(() => player.seek(b?.at ?? 0)); };
     },
-  }), { pick: pickProject, saveNow, picking } = desk;
+  }), { pick: pickProject, saveNow, picking } = desk; openIt.current = desk.open;
   // A recording that is still going belongs to the project it was begun in.
   useEffect(() => { if (picking) recorder.current?.stop(); }, [picking]);
 
@@ -119,10 +129,10 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   </div>;
   /** On a phone one editor opens at a time, next to the tracks. */
   const view = (id: string, w: number, h: number) => ({ id, opt: phone[id] ?? {}, set: (p: Record<string, unknown>) => setPhone((v) => ({ ...v, [id]: { ...v[id], ...p } })), w, h });
-  const show = (id: string) => { setSheet(sheet === id ? '' : id); if (!clip && id !== 'mixer' && id !== 'loud' && !(id in OWN)) { const k = track?.clips.length ? track : tracks.find((x) => x.clips.length); if (k) pick(k.id, k.clips[0].id); } };
+  const strips = !!phone.tracks?.strips, show = (id: string) => { if (id === 'auto') { if (!strips) setSheet(''); setPhone((v) => ({ ...v, tracks: { ...v.tracks, strips: !strips, folds: {} } })); return; } setSheet(sheet === id ? '' : id); if (!clip && id !== 'mixer' && id !== 'loud' && !(id in OWN)) { const k = track?.clips.length ? track : tracks.find((x) => x.clips.length); if (k) pick(k.id, k.clips[0].id); } };
 
   return (
-    <UndoContext.Provider value={compact && any ? { undo, redo, canUndo, canRedo } : null}><StudioContext.Provider value={studio}><DeskContext.Provider value={{ project, set: (p) => change((v) => ({ ...v, set: { ...v.set, ...p } })), name, setName, range, out, setOut, busy: writing, got, run: () => void run() }}>
+    <UndoContext.Provider value={compact && any ? { undo, redo, canUndo, canRedo } : null}><StudioContext.Provider value={studio}><WorksContext.Provider value={soundWorks(studio)}><DeskContext.Provider value={{ project, set: (p) => change((v) => ({ ...v, set: { ...v.set, ...p } })), name, setName, range, out, setOut, busy: writing, got, run: () => void run() }}>
       <div ref={root} className={cx('ms', 'is-audio', compact && 'is-compact')} data-theme={theme} style={{ '--hue': HUE.green } as React.CSSProperties} onWheel={(e) => { const row = (e.target as Element).closest('.pn-tools, .ms-keys, .pn-spaces'); if (row && !e.deltaX) row.scrollLeft += e.deltaY; }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void open([...e.dataTransfer.files]); }}>
         <input ref={input} type="file" accept={HEARS} multiple hidden onChange={(e) => { if (e.target.files?.length) void open([...e.target.files]); e.target.value = ''; }} />
         <TopBar id="audio-studio" name="Audio Studio" project={name} onProject={setName} theme={theme} onTheme={setTheme} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo} desk={<ProjectButton desk={desk} words={!compact} />} middle={compact ? undefined : <SpaceTabs spaces={spaces} />}>
@@ -131,14 +141,14 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
         {compact ? <>
           {any ? <PhoneStage editors={EDITORS} open={sheet} onClose={() => setSheet('')} view={view} wide={lying} /> : <section className="ms-panel pn-phone">{hello}</section>}
           <section className="ms-panel ms-deck"><div>{back}{play}{rec}{round}<Time player={player} total={total} /><Out player={player} /></div></section>
-          <nav className="ms-keys">{[...SHELF, ...Object.keys(OWN)].map((id) => { const e = EDITORS[id]; return key(e.name, <e.icon size={22} />, () => show(id), !any, any && sheet === id); })}</nav>
+          <nav className="ms-keys">{[...SHELF, ...Object.keys(OWN)].map((id) => { const e = EDITORS[id]; return key(e.name, <e.icon size={22} />, () => show(id), !any, any && (id === 'auto' ? strips : sheet === id)); })}</nav>
         </> : <>
           <div className="pn-stage">{any ? <Panes key={spaces.now.id} root={spaces.now.root} onRoot={spaces.setRoot} editors={EDITORS} hue={HUE.green} /> : <section className="ms-panel">{hello}</section>}</div>
           <section className="ms-panel ms-deck"><div><p className="au-now">{said || clip?.name || track?.name}</p></div><div>{back}{play}{rec}{round}<Time player={player} total={total} /></div><div><Out player={player} /></div></section>
         </>}
         {picking && <ProjectPicker desk={desk} title="Audio projects" />}<Reading /><MenuHost />
       </div>
-    </DeskContext.Provider></StudioContext.Provider></UndoContext.Provider>
+    </DeskContext.Provider></WorksContext.Provider></StudioContext.Provider></UndoContext.Provider>
   );
 };
 

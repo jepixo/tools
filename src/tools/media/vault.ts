@@ -73,20 +73,24 @@ export const read = (id: string) => go(['list', 'body', 'files'], 'readonly', as
 });
 
 /* A project as one file: a line that says what it is, the project as text, and then the files and long lists of numbers one after the other. */
-const MARK = 'JPXO project 1\n', LISTS = { Float32Array, Uint8Array, Uint16Array, Float64Array, Int16Array, Uint8ClampedArray }; type Listed = keyof typeof LISTS;
-export const EXT: Record<Kind, string> = { video: 'jpxvideo', audio: 'jpxaudio' };
+export const MARK = 'JPXO project 1\n', LISTS = { Float32Array, Uint8Array, Uint16Array, Float64Array, Int16Array, Uint8ClampedArray }; type Listed = keyof typeof LISTS;
 export async function toFile(id: string): Promise<{ blob: Blob; name: string }> {
   const p = await read(id); if (!p) throw new Error('This project is gone'); const parts: Blob[] = [], put = (b: Blob) => parts.push(b) - 1, { backs: _, ...meta } = p.meta;
   const body = JSON.stringify(p.body, (_k, v: unknown) => { const kind = ArrayBuffer.isView(v) && (Object.keys(LISTS) as Listed[]).find((n) => v instanceof LISTS[n]); return kind ? { $list: kind, at: put(new Blob([v as unknown as BlobPart])) } : v; }), files = [...p.files].map(([k, f]) => ({ id: k, name: f.name, type: f.type, at: put(f) }));
-  const text = new TextEncoder().encode(JSON.stringify({ meta, body, files, sizes: parts.map((b) => b.size) })), size = new Uint8Array(4); new DataView(size.buffer).setUint32(0, text.length); return { blob: new Blob([MARK, size, text, ...parts], { type: 'application/octet-stream' }), name: `${p.meta.name || 'project'}.${EXT[p.meta.kind]}` };
+  const text = new TextEncoder().encode(JSON.stringify({ meta, body, files, sizes: parts.map((b) => b.size) })), size = new Uint8Array(4); new DataView(size.buffer).setUint32(0, text.length); return { blob: new Blob([MARK, size, text, ...parts], { type: 'application/octet-stream' }), name: `${p.meta.name || 'project'}.jpxo` };
 }
-export async function fromFile(file: File, kind: Kind): Promise<string> {
+/** Reads a project file. Its files stay on the disk until they are asked for. */
+export async function unpack(file: Blob): Promise<{ meta: Meta; body: unknown; files: Map<string, File> }> {
   if ((await file.slice(0, MARK.length).text()) !== MARK) throw new Error('This is not a project file'); const at = MARK.length, n = new DataView(await file.slice(at, at + 4).arrayBuffer()).getUint32(0), head = JSON.parse(await file.slice(at + 4, at + 4 + n).text()) as { meta: Meta; body: string; files: { id: string; name: string; type: string; at: number }[]; sizes: number[] };
-  if (head.meta.kind !== kind) throw new Error(`This project belongs to the ${head.meta.kind === 'video' ? 'Video' : 'Audio'} Studio`); let from = at + 4 + n; const spots = head.sizes.map((s) => { const a = from; from += s; return [a, from] as const; }); if (from > file.size) throw new Error('This file is not complete');
+  let from = at + 4 + n; const spots = head.sizes.map((s) => { const a = from; from += s; return [a, from] as const; }); if (from > file.size) throw new Error('This file is not complete');
   const part = (i: number) => file.slice(...spots[i]), lists: Promise<unknown>[] = [], body = JSON.parse(head.body) as unknown;
   const wake = (o: unknown): unknown => { if (!o || typeof o !== 'object') return o; const l = o as { $list?: Listed; at?: number }; if (l.$list && LISTS[l.$list]) return part(l.at!).arrayBuffer().then((b) => new LISTS[l.$list!](b)); for (const [k, v] of Object.entries(o)) { const w = wake(v); if (w instanceof Promise) lists.push(w.then((x) => { (o as Record<string, unknown>)[k] = x; })); } return o; }; wake(body); await Promise.all(lists);
-  // Read into memory first: what is stored must not hang on a file that may be moved.
-  const id = uid(), now = Date.now(), files: [string, () => Promise<Blob>][] = head.files.map((f) => [f.id, async () => new File([await part(f.at).arrayBuffer()], f.name, { type: f.type })]); await store({ ...head.meta, id, made: now, changed: now, files: {}, backs: [] }, { body, files, length: head.meta.length, thumb: head.meta.thumb, note: head.meta.note }); return id;
+  return { meta: head.meta, body, files: new Map(head.files.map((f) => [f.id, new File([part(f.at)], f.name, { type: f.type })])) };
+}
+export async function fromFile(file: File): Promise<string> {
+  const { meta, body, files: all } = await unpack(file);
+  // The storage makes its own copy, piece by piece, so a film of many gigabytes never has to fit into memory.
+  const id = uid(), now = Date.now(), files: Pack['files'] = [...all].map(([k, f]) => [k, () => f]); await store({ ...meta, id, made: now, changed: now, files: {}, backs: [] }, { body, files, length: meta.length, thumb: meta.thumb, note: meta.note }); return id;
 }
 
 /* ---------- The open project ---------- */

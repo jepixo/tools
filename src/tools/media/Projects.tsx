@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { IconAlertTriangle, IconCheck, IconDeviceFloppy, IconDotsVertical, IconDownload, IconFileImport, IconFolder, IconHistory, IconCopy, IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react';
 import { cx, toast } from '../../ui';
-import { formatAudioTime } from '../../utils/audioCore';
 import { formatBytes, triggerDownload } from '../../utils/format';
 import { openMenu, type Acts } from './Ctx';
-import { IconButton } from './kit';
-import { EXT, all, copyOf, fromFile, remove, rename, sizeOf, toFile, watch, type Desk, type Meta } from './vault';
+import { IconButton, brief } from './kit';
+import { all, copyOf, fromFile, remove, rename, sizeOf, toFile, watch, type Desk, type Meta } from './vault';
+import { PROJECTS, kindOfJpxo } from './jpxo';
 import './projects.css';
 
 const ago = (at: number) => { const s = (Date.now() - at) / 1000, d = new Date(at); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : d.toDateString() === new Date().toDateString() ? `today, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : s < 6 * 86400 ? d.toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(); };
-const size = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1e7 ? `${Math.round(n / 1048576)} MB` : formatBytes(n)), STATE = { new: 'Not started', saved: 'Saved', saving: 'Saving…', full: 'No room, not saved', failed: 'Not saved yet' };
+export const size = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1e7 ? `${Math.round(n / 1048576)} MB` : formatBytes(n)), STATE = { new: 'Not started', saved: 'Saved', saving: 'Saving…', full: 'No room, not saved', failed: 'Not saved yet' };
 
 /** Opens the projects, and says whether the open one is stored. */
 export const ProjectButton: React.FC<{ desk: Desk; words?: boolean }> = ({ desk, words }) => {
@@ -23,25 +23,25 @@ export const ProjectPicker: React.FC<{ desk: Desk; title: string }> = ({ desk, t
   const read = useCallback(() => { void all(kind).then(setList).catch((e) => { console.warn(e); setList([]); toast('The projects could not be read', 'bad'); }); void navigator.storage?.estimate?.().then((e) => setRoom({ used: e.usage ?? 0, all: e.quota ?? 0 })).catch(() => undefined); }, [kind]);
   useEffect(() => { read(); return watch(read); }, [read]); useEffect(() => { box.current?.focus({ preventScroll: true }); }, []);
   const work = async (what: string, fn: () => Promise<unknown>) => { setBusy(what); try { await fn(); } catch (e) { console.warn(e); toast(e instanceof DOMException && e.name === 'QuotaExceededError' ? 'There is no room left. Delete old projects first.' : e instanceof Error ? e.message : 'That did not work', 'bad', 6000); } finally { setBusy(''); } };
-  const take = (f: File) => work('Reading…', async () => { const id = await fromFile(f, kind); await desk.open(id); });
+  const take = (f: File) => work('Reading…', async () => { const of = await kindOfJpxo(f); if (!of) throw new Error(`${f.name} is not a project file`); if (of === kind) await desk.open(await fromFile(f)); else if (kind === 'audio' && of === 'image') throw new Error(`${f.name} is a design and has no sound in it`); else await desk.create([f]); });
   const drop = (m: Meta) => work('Deleting…', async () => { if (m.id === open) await desk.create(); await remove(m.id); if (m.id === open) desk.pick(true); });
   const acts = (m: Meta): Acts => [
     { name: 'Open', run: () => void desk.open(m.id) }, null, { name: 'Rename', icon: <IconPencil size={17} />, off: m.id === open, run: () => setNaming(m.id) }, { name: 'Duplicate', icon: <IconCopy size={17} />, run: () => void work('Copying…', async () => { if (m.id === open) await desk.saveNow(); await copyOf(m.id, `${m.name || 'Untitled'} copy`); }) },
-    { name: 'Earlier versions', icon: <IconHistory size={17} />, off: !m.backs?.length, more: () => ['Opens as a project of its own', ...[...(m.backs ?? [])].reverse().map((b) => ({ name: `${ago(b.at)}, ${formatAudioTime(b.length).slice(0, 5)}`, run: () => void work('Opening…', async () => { await desk.open(await copyOf(m.id, `${m.name || 'Untitled'}, ${new Date(b.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, b.at)); }) }))] },
+    { name: 'Earlier versions', icon: <IconHistory size={17} />, off: !m.backs?.length, more: () => ['Opens as a project of its own', ...[...(m.backs ?? [])].reverse().map((b) => ({ name: `${ago(b.at)}, ${brief(b.length)}`, run: () => void work('Opening…', async () => { await desk.open(await copyOf(m.id, `${m.name || 'Untitled'}, ${new Date(b.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`, b.at)); }) }))] },
     { name: 'Save as a file', icon: <IconDownload size={17} />, run: () => void work('Writing…', async () => { if (m.id === open) await desk.saveNow(); const f = await toFile(m.id); triggerDownload(f.blob, f.name); toast(`Saved ${f.name}`, 'ok'); }) }, null,
     { name: 'Delete', icon: <IconTrash size={17} />, bad: true, more: () => [`${m.name || 'Untitled'} cannot be brought back`, { name: 'Delete it for good', bad: true, run: () => void drop(m) }] },
   ];
   const named = (m: Meta, v: string) => { setNaming(''); const name = v.trim(); if (name && name !== m.name) void rename(m.id, name); };
   return (
     <div ref={box} className="pj" role="dialog" aria-modal aria-label="Projects" tabIndex={-1} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape' && !naming) desk.pick(false); }} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
-      onDrop={(e) => { e.preventDefault(); e.stopPropagation(); const l = [...e.dataTransfer.files], p = l.find((f) => f.name.endsWith(`.${EXT[kind]}`)); if (p) void take(p); else if (l.length) void desk.create(l); }}>
+      onDrop={(e) => { e.preventDefault(); e.stopPropagation(); const l = [...e.dataTransfer.files], p = l.length === 1 && PROJECTS.test(l[0].name); if (p) void take(l[0]); else if (l.length) void desk.create(l); }}>
       <header><h2>{title}</h2>{(busy || desk.busy) && <p role="status">{busy || 'Opening…'}</p>}<button type="button" className="ms-btn" onClick={() => input.current?.click()}><IconFileImport size={18} />Open a file</button><IconButton tip="Close" onClick={() => desk.pick(false)}><IconX size={20} /></IconButton></header>
-      <input ref={input} type="file" accept={`.${EXT[kind]}`} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void take(f); e.target.value = ''; }} />
+      <input ref={input} type="file" accept=".jpxo,.jpxvideo,.jpxaudio" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void take(f); e.target.value = ''; }} />
       <div className={cx('pj-list', (busy || desk.busy) && 'is-busy')}>
         <button type="button" className="ms-tray pj-new" onClick={() => void desk.create()}><svg aria-hidden><rect x="1.5" y="1.5" rx="11" /></svg><IconPlus size={26} stroke={2.2} /><span>New project</span></button>
         {list?.map((m) => (
           <article key={m.id} className={cx('pj-card', m.id === open && 'is-open')} onContextMenu={(e) => openMenu(e, acts(m), m.name || 'Untitled')}>
-            <button type="button" className="pj-pic" aria-label={`Open ${m.name || 'Untitled'}`} onClick={() => void desk.open(m.id)}>{m.thumb ? <img src={m.thumb} alt="" draggable={false} /> : <IconFolder size={34} stroke={1.4} />}<em>{formatAudioTime(m.length).slice(0, 5)}</em>{m.id === open && <b>Open now</b>}</button>
+            <button type="button" className="pj-pic" aria-label={`Open ${m.name || 'Untitled'}`} onClick={() => void desk.open(m.id)}>{m.thumb ? <img src={m.thumb} alt="" draggable={false} /> : <IconFolder size={34} stroke={1.4} />}<em>{brief(m.length)}</em>{m.id === open && <b>Open now</b>}</button>
             <div>{naming === m.id ? <input className="ms-field" aria-label="Project name" defaultValue={m.name} autoFocus onFocus={(e) => e.currentTarget.select()} onBlur={(e) => named(m, e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.value = m.name; e.currentTarget.blur(); } }} /> : <h3 title={m.name} onDoubleClick={() => m.id !== open && setNaming(m.id)}>{m.name || 'Untitled'}</h3>}
               <p>{ago(m.changed)}</p><p>{m.note ? `${m.note} · ` : ''}{size(sizeOf(m))}</p></div>
             <button type="button" className="ms-ico" aria-label={`More for ${m.name || 'Untitled'}`} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.right, clientY: r.bottom + 4, preventDefault: () => undefined, stopPropagation: () => e.stopPropagation() }, acts(m), m.name || 'Untitled'); }}><IconDotsVertical size={18} /></button>

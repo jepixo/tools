@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { IconDownload, IconSettings } from '@tabler/icons-react';
+import { IconMathFunction, IconDownload, IconSettings } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
 import { formatAudioTime } from '../../utils/audioCore';
 import { formatBytes, triggerDownload } from '../../utils/format';
@@ -9,6 +9,7 @@ import { RATE, canSing, song } from '../video/film';
 import { loudness, peakOf, toDb, wav } from './dsp';
 import { LOUD, RATES, SET, leveled, mixdown, totalOf, type Project, type Settings } from './mixer';
 import type { Range } from './studio';
+import { FormulasBody } from '../media/formulas';
 
 /** How the mix is written. Zero, or nothing, means: as the project says. */
 export interface Out { ext: 'wav' | 'm4a' | 'opus'; rate: number; bits: number; kbps: number; loud?: number; part: 'all' | 'range' | 'tracks' }
@@ -70,6 +71,7 @@ const ExportBody: React.FC = () => {
   );
 };
 export const OWN: Record<string, Editor> = {
+  formulas: { name: 'Formulas', group: 'Project', icon: IconMathFunction, hue: HUE.blue, Body: FormulasBody },
   project: { name: 'Project', group: 'Project', icon: IconSettings, hue: HUE.yellow, Body: ProjectBody },
   export: { name: 'Export', group: 'Project', icon: IconDownload, hue: HUE.green, Body: ExportBody },
 };

@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   IconAdjustments, IconArrowBarToLeft, IconArrowBarToRight, IconArrowsMaximize, IconCamera, IconGridPattern, IconChartHistogram, IconCopy, IconDownload, IconKeyframes, IconSettings, IconLayoutGrid, IconListDetails, IconMagnet, IconMicrophone, IconMovie, IconPlayerPauseFilled, IconPlayerPlayFilled,
-  IconPlayerSkipBackFilled, IconPlayerSkipForwardFilled, IconRepeat, IconSlice, IconTimeline, IconTrash, IconZoomScan,
+  IconBrush, IconCategory, IconStack2, IconPalette, IconPencil, IconRoute, IconWaveSine, IconPlayerSkipBackFilled, IconPlayerSkipForwardFilled, IconRepeat, IconSlice, IconTimeline, IconTrash, IconZoomScan,
 } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
 import { EDITORS as AUDIO_EDITORS, SHELF } from '../audio/editors';
@@ -9,7 +9,7 @@ import { useI18n } from '../../i18n';
 import { cx } from '../../ui';
 import { CurvesBody, CurvesHead, type CurvesProps } from '../media/curves';
 import type { Folds } from '../media/Channels';
-import { IconButton, Pick, UndoKeys, Zoom, clamp, useClock } from '../media/kit';
+import { IconButton, Pick, UndoKeys, Zoom, clamp, useClock, widest } from '../media/kit';
 import { Pop, leaf, leavesOf, split, type Editor, type Leaf, type PaneProps, type Space } from '../media/panes';
 import { Shape } from './AspectPicker';
 import { ExportBody } from './Export';
@@ -27,6 +27,9 @@ import { assetActs, itemActs, playerActs } from './menus';
 import { lanesOf } from './rows';
 import { Timeline } from './Timeline';
 import { FX_CARD, layEffect } from './NodeGraph';
+import { DRAW } from './drawing';
+import { IconMathFunction } from '@tabler/icons-react';
+import { FormulasBody } from '../media/formulas';
 
 /* Player */
 const Time: React.FC = () => { const { engine, total, project } = useStudio(), t = useClock(engine.clock), { fps } = setOf(project); return <span className="ms-time"><b>{timecode(t, fps)}</b> / {timecode(total, fps)}</span>; };
@@ -64,7 +67,7 @@ const TimelineHead: React.FC<PaneProps> = ({ opt, set, w }) => {
     <UndoKeys /><IconButton tip="Split" keys="S" disabled={none} onClick={s.split}><IconSlice size={17} /></IconButton><IconButton tip="Trim everything before" keys="Q" disabled={none} onClick={() => s.cutOff('left')}><IconArrowBarToRight size={17} /></IconButton><IconButton tip="Trim everything after" keys="W" disabled={none} onClick={() => s.cutOff('right')}><IconArrowBarToLeft size={17} /></IconButton>
     <IconButton tip="Duplicate" keys="Ctrl D" disabled={!item} onClick={s.copy}><IconCopy size={17} /></IconButton><IconButton tip="Delete" keys="Del" disabled={!s.sel} onClick={s.remove}><IconTrash size={17} /></IconButton>
     <span className="is-end" /><IconButton tip={s.recording ? 'Stop recording' : 'Record voiceover'} on={s.recording} onClick={s.record}><IconMicrophone size={17} /></IconButton><IconButton tip="Snap to edges" keys="N" on={s.snap} onClick={() => s.setSnap(!s.snap)}><IconMagnet size={17} /></IconButton>
-    {!(s.compact && w < 560) && <Zoom pps={zoomOf(opt)} min={PPS[0]} max={PPS[1]} label="Zoom" onChange={(pps) => set({ pps })} />}<IconButton tip="Fit the whole video" disabled={none} onClick={() => set({ pps: clamp((w - (s.compact ? 40 : 100)) / s.total, ...PPS) })}><IconZoomScan size={17} /></IconButton>
+    {!(s.compact && w < 560) && <Zoom pps={zoomOf(opt)} min={widest(s.total, PPS[0])} max={PPS[1]} label="Zoom" onChange={(pps) => set({ pps })} />}<IconButton tip="Fit the whole video" disabled={none} onClick={() => set({ pps: clamp((w - (s.compact ? 40 : 100)) / s.total, widest(s.total, PPS[0]), PPS[1]) })}><IconZoomScan size={17} /></IconButton>
   </>;
 };
 const TimelineBody: React.FC<PaneProps> = ({ opt, set }) => {
@@ -82,7 +85,7 @@ const LibraryBody: React.FC<PaneProps> = ({ id, opt, set, w, h }) => {
   return (
     <div className={cx('ms-library', (w < 350 || h < 230) && 'is-tight')} onPointerDownCapture={() => { const me = s.shelves.get(id); if (me) { s.shelves.delete(id); s.shelves.set(id, me); } }}>
       {!s.compact && <div className="ms-libtabs" role="tablist">{TABS.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === tab} aria-label={x.name} data-tip={w < 350 || h < 230 ? x.name : undefined} onClick={() => set({ tab: x.id })}>{x.icon}<span>{x.name}</span></button>)}</div>}
-      {tab === 'effects' ? <EffectsShelf id={id} opt={opt} set={set} w={w} h={h} /> : <Library tab={tab} assets={s.assets} used={new Set([...s.project.clips, ...s.project.audios].map((x) => x.asset))} busy={s.busy} recording={s.recording} theme={s.theme} clip={near} still={near && s.byId.get(near.asset)?.thumb} cut={cut} canCut={s.project.clips.length > 1}
+      {tab === 'effects' ? <EffectsShelf id={id} opt={opt} set={set} w={w} h={h} /> : <Library tab={tab} assets={s.assets} used={new Set([...s.project.clips, ...s.project.audios].map((x) => x.asset))} busy={s.busy} recording={s.recording} onDraw={s.draw} theme={s.theme} clip={near} still={near && s.byId.get(near.asset)?.thumb} cut={cut} canCut={s.project.clips.length > 1}
         actsOf={(a) => assetActs(s, a)} onImport={s.browse} onAdd={(a) => s.place([a])} onHide={s.hide} onRecord={s.record} onText={s.addText} onGrade={(g) => near && s.turn({ kind: 'clip', id: near.id }, { ...g })} onTransition={(kind) => cut && s.transition(cut.id, kind)} onLength={(duration) => cut?.enter && s.onClip(cut.id, { enter: { ...cut.enter, duration } }, 'enter')} onAllCuts={() => cut?.enter && s.cutAll(cut.id)} />}
     </div>
   );
@@ -93,8 +96,11 @@ const clipTab = (opt: PaneProps['opt']) => (opt.tab ?? 'video') as ClipTab;
 const PropsHead: React.FC<PaneProps> = ({ opt, set }) => {
   const s = useStudio(), clip = s.sel?.kind === 'clip' ? s.project.clips.find((c) => c.id === s.sel!.id) : undefined;
   if (s.sel?.kind === 'whole') return <b>Whole video</b>;
+  // On a phone the row of tools says what is shown.
+  if (s.compact && clip) return <b>{{ video: 'Position', audio: 'Volume', speed: 'Speed', adjust: 'Adjust', fx: 'Effects' }[clipTab(opt)]}</b>;
   if (clip) { const items = tabsOf(s.byId.get(clip.asset)?.kind === 'video'); return <Pick<ClipTab> label="Settings" value={items.some((x) => x.value === clipTab(opt)) ? clipTab(opt) : 'video'} items={items} onChange={(tab) => set({ tab })} />; }
   const text = s.sel?.kind === 'text' && s.project.texts.find((x) => x.id === s.sel!.id), audio = s.sel?.kind === 'audio' && s.project.audios.find((x) => x.id === s.sel!.id);
+  if (text && s.compact) return <b>{text.sticker ? 'Sticker' : 'Text'}</b>;
   if (text) return <Pick<ClipTab> label="Settings" value={clipTab(opt) === 'fx' ? 'fx' : 'video'} items={[{ value: 'video', label: text.sticker ? 'Sticker' : 'Text' }, { value: 'fx', label: 'Effects' }]} onChange={(tab) => set({ tab })} />;
   return <b>{audio ? audio.name ?? s.byId.get(audio.asset)?.name ?? 'Audio' : s.sel?.kind === 'cut' ? 'Transition' : 'Project'}</b>;
 };
@@ -113,6 +119,12 @@ const KeysHead: React.FC<PaneProps> = (p) => <CurvesHead {...useCurves(p)} />;
 const KeysBody: React.FC<PaneProps> = (p) => <CurvesBody {...useCurves(p)} />;
 
 /** Everything a panel can be. */
+/* Drawing on the video: panels of the Image Studio, which is only loaded when one of them is open. */
+const Part = lazy(() => import('./Sketch'));
+const part = (kind: string, name: string, icon: Editor['icon']): Editor => ({ name, group: 'Draw', icon, hue: HUE.green, own: 'is-image', Head: (p) => <Suspense fallback={null}><Part {...p} kind={kind} head /></Suspense>, Body: (p) => <Suspense fallback={null}><Part {...p} kind={kind} /></Suspense> });
+const LOOKS: [string, Editor['icon']][] = [['Drawing', IconPencil], ['Brush', IconBrush], ['Paint colour', IconPalette], ['Brush steps', IconRoute], ['Shape settings', IconAdjustments], ['Layers', IconStack2], ['Movement', IconWaveSine], ['Drawing timeline', IconTimeline], ['Shapes and pictures', IconCategory]];
+const DRAWN = Object.fromEntries(DRAW.map((id, i) => [id, part(id.slice(2), ...LOOKS[i])]));
+
 export const EDITORS: Record<string, Editor> = {
   player: { name: 'Player', group: 'Edit', icon: IconMovie, hue: HUE.red, Head: PlayerHead, Body: PlayerBody },
   timeline: { name: 'Timeline', group: 'Edit', icon: IconTimeline, hue: HUE.red, Head: TimelineHead, Body: TimelineBody },
@@ -121,7 +133,9 @@ export const EDITORS: Record<string, Editor> = {
   curves: { name: 'Keyframes', group: 'Change', icon: IconKeyframes, hue: HUE.yellow, Head: KeysHead, Body: KeysBody },
   colour: { name: 'Adjust', group: 'Colour', icon: IconAdjustments, hue: HUE.blue, Head: ColourHead, Body: ColourBody },
   ...COLOUR_EDITORS,
+  ...DRAWN,
   project: { name: 'Project', group: 'Project', icon: IconSettings, hue: HUE.yellow, Body: () => <ProjectSettings /> },
+  formulas: { name: 'Formulas', group: 'Project', icon: IconMathFunction, hue: HUE.blue, Body: FormulasBody },
   export: { name: 'Export', group: 'Project', icon: IconDownload, hue: HUE.green, Body: ExportBody },
   scopes: { name: 'Scopes', group: 'Measure', icon: IconChartHistogram, hue: HUE.red, Head: ScopesHead, Body: ScopesBody },
   // The audio studio, with the sound of the video on its tracks.
@@ -136,12 +150,13 @@ export const mended = (l: Leaf): Leaf => (l.kind === 'comp' || l.kind === 'node'
 /** The simple sound workspace from before is the audio studio now. */
 export const renewed = (s: Space): Space => (s.id === 'sound' && leavesOf(s.root).some((l) => l.kind === 'sound') ? ship().find((x) => x.id === 'sound')! : s);
 /** The colour panels, in the order a phone lists them. */
-export const COLOUR = ['colour', 'looks', 'wheels', 'hdr', 'huecurves', 'warper', 'raw', 'nodes', 'track', 'effects', 'mask', 'window', 'mixer', 'detail'];
+export const COLOUR = ['colour', 'looks', 'wheels', 'hdr', 'huecurves', 'warper', 'raw', 'nodes', 'track', 'mask', 'window', 'mixer', 'detail'];
 export const ship = (): Space[] => [
   { id: 'wide', name: 'Landscape', root: split('y', 0.58, split('x', 0.27, leaf('library'), split('x', 0.7, leaf('player'), leaf('props'))), leaf('timeline')) },
   { id: 'tall', name: 'Portrait', root: split('x', 0.67, split('y', 0.56, split('x', 0.52, leaf('library'), leaf('props')), leaf('timeline')), leaf('player')) },
   { id: 'move', name: 'Animate', root: split('y', 0.7, split('x', 0.42, leaf('player'), leaf('nodes', { mode: 'comp' })), split('x', 0.55, leaf('timeline', { folds: { main: true } }), leaf('curves'))) },
   { id: 'colour', name: 'Colour', root: split('y', 0.82, split('y', 0.5, split('x', 0.17, leaf('looks'), split('x', 0.5, leaf('player'), leaf('nodes'))), split('x', 0.4, leaf('wheels'), split('x', 0.38, leaf('huecurves'), split('x', 0.52, leaf('mask'), leaf('scopes'))))), leaf('timeline')) },
+  { id: 'draw', name: 'Draw', root: split('y', 0.7, split('x', 0.2, split('y', 0.6, leaf('d.brush'), leaf('d.colour')), split('x', 0.72, leaf('d.canvas'), split('y', 0.55, leaf('d.props'), leaf('d.outliner')))), leaf('timeline')) },
   { id: 'sound', name: 'Audio', root: split('x', 0.6, split('y', 0.58, leaf('au.tracks'), split('x', 0.58, leaf('au.wave'), leaf('au.rack', { aim: 'track' }))), split('y', 0.42, leaf('player'), leaf('au.mixer'))) },
   { id: 'export', name: 'Export', root: split('x', 0.36, split('y', 0.62, leaf('export'), leaf('project')), split('y', 0.66, leaf('player'), leaf('timeline'))) },
 ];

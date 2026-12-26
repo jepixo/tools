@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { IconLayout, IconShape } from '@tabler/icons-react';
+import { IconLayout, IconPlayerPlay, IconShape } from '@tabler/icons-react';
 import { cx, toast } from '../../../ui';
 import { assets } from '../../../studio/assets';
 import { newPage } from '../../../studio/boards';
@@ -8,6 +8,11 @@ import { make, moveBy, unionBox, walk, type Node } from '../../../studio/model';
 import { fitPage, viewCentre } from '../../../studio/Stage';
 import { add, curPage, edit, get, patch, redraw, selected, set, useStudio } from '../../../studio/store';
 import { fit } from '../../../studio/text';
+import { Moves, TextLooks } from '../../../studio/Shelves';
+import { wearLook, isText, type TextLook } from '../../../studio/looks';
+import { begin, glimpse, rekey, timeOf } from '../../../studio/play';
+import { show as filled } from '../../../studio/sheet/formula';
+import type { Play, Show } from '../../../studio/model';
 import { menu, type Acts } from '../../media/Ctx';
 import { EffectsShelf } from '../../video/colour';
 import { after, outOf, remove } from '../../video/graph';
@@ -43,9 +48,9 @@ const starOf = (n: Node) => { if (n.type !== 'star' && n.type !== 'polygon') ret
 export function drop(nodes: Node[], at = viewCentre()) { const p = curPage(), b = unionBox(nodes), k = p.loose ? 1 : Math.min(3, Math.max(0.2, Math.min(p.w, p.h) / 1000)); void k; add(nodes.map((n) => moveBy(n, at.x - b.x - b.w / 2, at.y - b.y - b.h / 2))); set({ tool: 'select' }); }
 export function placePicture(id: string, at = viewCentre()) { const a = assets.get(id); if (!a) return; const s = selected()[0]; if (s?.type === 'image' && !s.asset) { intoFrame(s.id, id); return; } const p = curPage(), k = p.loose ? Math.min(1, 900 / Math.max(a.w, a.h)) : Math.min(1, (p.w * 0.8) / a.w, (p.h * 0.8) / a.h); add([make.image({ x: at.x - (a.w * k) / 2, y: at.y - (a.h * k) / 2, w: a.w * k, h: a.h * k }, id, { name: a.name })]); }
 /** The library is the one of the video studio, with templates and elements next to its shelves. */
-type Shelf = LibraryTab | 'pages' | 'parts';
+type Shelf = LibraryTab | 'pages' | 'parts' | 'moves';
 const own = (id: LibraryTab) => VIDEO.find((x) => x.id === id)!;
-const TABS: { id: Shelf; name: string; icon: React.ReactNode }[] = [own('media'), { id: 'pages', name: 'Templates', icon: <IconLayout size={22} /> }, { id: 'parts', name: 'Elements', icon: <IconShape size={22} /> }, own('text'), own('stickers'), own('effects'), own('filters')];
+const TABS: { id: Shelf; name: string; icon: React.ReactNode }[] = [own('media'), { id: 'pages', name: 'Templates', icon: <IconLayout size={22} /> }, { id: 'parts', name: 'Elements', icon: <IconShape size={22} /> }, own('text'), { id: 'moves', name: 'Animate', icon: <IconPlayerPlay size={22} /> }, own('stickers'), own('effects'), own('filters')];
 const actsOf = (id: string): Acts => { const a = assets.get(id)!, used: string[] = []; walk(curPage().nodes, (n) => { if (n.type === 'image' && n.asset === id) used.push(n.id); }); const all = get().doc.pages.some((p) => { let hit = false; walk(p.nodes, (n) => { if (n.type === 'image' && n.asset === id) hit = true; }); return hit; }); return [{ name: 'Place it', run: () => placePicture(id) }, { name: 'As a page of its own', run: () => { newPage(a.w, a.h, undefined, { name: a.name, margin: 0, nodes: [make.image({ x: 0, y: 0, w: a.w, h: a.h }, id, { name: a.name })] }); requestAnimationFrame(() => fitPage()); } }, { name: 'Into the selected picture', off: selected()[0]?.type !== 'image', run: () => intoFrame(selected()[0].id, id) }, { name: 'Select where it is used', off: !used.length, run: () => set({ sel: used, mask: null }) }, null, { name: all ? 'In use, so it stays in the list' : 'Take it out of the list', bad: !all, off: all, run: () => { shelf.ids = shelf.ids.filter((x) => x !== id); redraw(); } }]; };
 const FONT: Record<string, string> = { Bungee: 'League Spartan', PressStart2P: 'Press Start 2P', 'JetBrains Mono': 'Courier' };
 /** Words in one of the styles, or a sticker, at a size that suits the page. */
@@ -53,6 +58,18 @@ function words(s: Omit<TextItem, 'id' | 'start' | 'duration'>) {
   const p = curPage(), k = p.loose ? 1 : Math.min(p.w, p.h) / 1080, size = Math.max(6, Math.round(s.size * k)), font = FONT[s.font] ?? s.font;
   const t = T(0, 0, 100, size, s.text, { auto: true, align: s.align, font, weight: s.font === 'Lexend' || s.font === 'Bungee' ? 700 : 400, fill: s.box || s.outline || s.sticker || p.loose ? s.color : '#141414', name: s.sticker ? 'Sticker' : undefined, ...(s.outline ? { styles: { outline: { color: s.outline, size: Math.max(1, size * 0.06) } } } : {}) });
   const m = size * 0.35; drop(s.box ? [make.group([B(t.x - m * 1.4, t.y - m, t.w + m * 2.8, t.h + m * 2, s.box, { radius: size * 0.25 }), t], 'Text')] : [t]);
+}
+/** A new text in one of the looks, or that look on the texts that are selected. */
+function dressed(l: TextLook) {
+  const on = selected().filter(isText), fields = get().doc.fields; if (on.length) { patch(on.map((n) => n.id), (n) => (isText(n) ? wearLook(n, l, filled(n.text, fields)) : n)); return; }
+  const p = curPage(), size = Math.max(6, Math.round((p.loose ? 1 : Math.min(p.w, p.h) / 1080) * 110)); drop([wearLook(T(0, 0, 100, size, 'Your text', { auto: true }) as never, l)]);
+}
+const newText = () => { const p = curPage(); drop([T(0, 0, 100, Math.max(6, Math.round((p.loose ? 1 : Math.min(p.w, p.h) / 1080) * 80)), 'Your text', { auto: true, fill: '#141414' })]); };
+/** Gives the selected layers a movement, or changes the one they have, and shows it once. */
+function move(ids: string[], kind: keyof Show, p: Play | undefined, picked: boolean) {
+  if (p && !begin()) { toast('Movements need a page. Put the layer on one first.', 'info'); return; }
+  rekey(ids, (n) => { const s = { ...n.show, [kind]: p }; if (!p) delete s[kind]; return { ...n, show: Object.keys(s).length ? s : undefined }; }, picked ? '' : `show${kind}`);
+  const n = selected()[0], len = timeOf()?.len ?? 0; if (p && picked && n) { const a = n.span?.[0] ?? 0, b = n.span?.[1] ?? len; if (kind === 'out') glimpse(Math.max(a, b - p.long - 0.3), b, Math.max(a, b - p.long - 0.02)); else glimpse(a, Math.min(b, a + (kind === 'in' ? p.long + 0.3 : (n.show?.in?.long ?? 0) + Math.max(2, p.long * 2)))); }
 }
 const WARM = 'filter-warm', EDGE = 'filter-edge';
 /** What filter a layer wears, read back from its dials. */
@@ -63,12 +80,16 @@ function wear(n: Node, g: Grade): Node {
   const r = (x: number) => Math.round(x * 100); return { ...n, nodes: l.length ? l : undefined, adjust: { ...n.adjust, brightness: r(g.brightness), contrast: r(g.contrast), saturate: r(g.saturation), grayscale: r(g.grayscale), sepia: r(g.sepia), blur: g.blur } } as Node;
 }
 const nope = () => undefined;
+/** Finished text styles, on their own as well as in the Library. */
+export const WordsPane: React.FC<PaneProps> = () => { useStudio((x) => x.rev); return <TextLooks chosen={selected().find(isText)?.id} onPick={dressed} onNew={newText} />; };
+/** How the selected layers come in, leave and keep moving. */
+export const MovesPane: React.FC<PaneProps> = () => { useStudio((x) => x.rev); return selected().length ? <Moves show={selected()[0].show} text={isText(selected()[0])} onShow={(k, p, picked) => move(selected().map((x) => x.id), k, p, picked)} /> : <p className="ms-note im-none">Select a layer, then choose how it comes in, how it leaves or how it keeps moving.</p>; };
 export const Library: React.FC<PaneProps> = (props) => {
   const { opt, set: put, w, h } = props, { doc } = useDoc(), { pictures } = useImage(), s = useClips(), was = opt.tab === 'pictures' ? 'media' : opt.tab, tab = (TABS.some((x) => x.id === was) ? was : 'media') as Shelf, tight = w < 340 || h < 230;
   useStudio((x) => x.rev); const chosen = selected().filter((n) => takesEffects(n)), n = chosen.at(-1), used = new Set<string>(); doc.pages.forEach((p) => walk(p.nodes, (x) => { if (x.type === 'image' && x.asset) used.add(x.asset); }));
   const hide = (a: Asset) => { if (used.has(a.id)) { toast(`${a.name} is on a page, so it stays in the library.`); return; } shelf.ids = shelf.ids.filter((x) => x !== a.id); redraw(); };
   return <div className={cx('ms-library', tight && 'is-tight')}><div className="ms-libtabs im-libtabs" role="tablist">{TABS.map((x) => <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} aria-label={x.name} data-tip={tight ? x.name : undefined} onClick={(e) => { put({ tab: x.id }); e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }}>{x.icon}<span>{x.name}</span></button>)}</div>
-    {tab === 'effects' ? (n ? <EffectsShelf {...props} /> : <p className="ms-note im-none">Select a layer, then choose an effect for it.</p>) : tab === 'pages' || tab === 'parts' ? <div className="im-cards">
+    {tab === 'text' ? <WordsPane {...props} /> : tab === 'moves' ? <MovesPane {...props} /> : tab === 'effects' ? (n ? <EffectsShelf {...props} /> : <p className="ms-note im-none">Select a layer, then choose an effect for it.</p>) : tab === 'pages' || tab === 'parts' ? <div className="im-cards">
     {tab === 'pages' && PAGES.map(([name, w, h, bg, m]) => <button key={name} type="button" onClick={() => { const p = curPage(), empty = !p.loose && !p.nodes.length && get().past === 0; void empty; newPage(w, h, undefined, { name, bg, nodes: m(), margin: 0 }); requestAnimationFrame(() => fitPage()); }} {...menu(() => [{ name: 'Add as a page', run: () => { newPage(w, h, undefined, { name, bg, nodes: m(), margin: 0 }); requestAnimationFrame(() => fitPage()); } }, { name: 'Put its layers where I am', run: () => drop(m()) }, { name: 'Only a page of this size', run: () => { newPage(w, h, undefined, { bg, margin: 0 }); requestAnimationFrame(() => fitPage()); } }], name)}><Sketch make={m} w={w} h={h} bg={bg} /><span>{name}</span></button>)}
     {tab === 'parts' && PARTS.map(([name, m]) => <button key={name} type="button" className="is-part" draggable onDragStart={(e) => e.dataTransfer.setData(PART, name)} onClick={() => drop(m())} {...menu(() => [{ name: 'Add it', run: () => drop(m()) }, { name: 'Add it to every page here', run: () => { const here = curPage().board; edit((d) => ({ ...d, pages: d.pages.map((p) => { if (p.loose || p.board !== here) return p; const l = m(), b = unionBox(l); return { ...p, nodes: [...p.nodes, ...l.map((n) => moveBy(n, p.w / 2 - b.x - b.w / 2, p.h / 2 - b.y - b.h / 2))] }; }) })); } }], name)}><Sketch make={m} /><span>{name}</span></button>)}
     </div> : <Files tab={tab} assets={s.assets} used={used} busy={false} recording={false} theme={s.theme} canCut={false} clip={n && ({ grade: gradeOf(n) } as Clip)} still={n?.type === 'image' && n.asset ? thumbOf(n.asset) : undefined} words={{ media: 'Bring in pictures. They stay on this device.', look: 'Select a layer, then choose its look.', add: 'page' }}

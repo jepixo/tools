@@ -33,8 +33,8 @@ export const AttendanceTool: React.FC<ToolContextProps> = () => {
   const [total, setTotal] = useState(55);
   const [target, setTarget] = useState(75);
   const current = total ? (attended / total) * 100 : 0;
-  const need = current < target ? Math.ceil((target * total - 100 * attended) / (100 - target)) : 0;
-  const canSkip = current >= target ? Math.floor((100 * attended - target * total) / target) : 0;
+  const need = current < target ? Math.ceil((target * total - 100 * attended) / Math.max(0, 100 - target)) : 0;
+  const canSkip = current >= target ? Math.floor((100 * attended - target * total) / Math.max(0, target)) : 0;
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-3">
@@ -44,7 +44,7 @@ export const AttendanceTool: React.FC<ToolContextProps> = () => {
       </div>
       <div className="grid-2">
         <div className="stat-card"><div className="stat-label">{t('student.current')}</div><Drum>{current.toFixed(1)}%</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t(current < target ? 'student.mustAttend' : 'student.canSkip')}</div><Drum>{t('student.classes', { count: current < target ? need : canSkip })}</Drum></div>
+        <div className="stat-card"><div className="stat-label">{t(current < target ? 'student.mustAttend' : 'student.canSkip')}</div><Drum>{Number.isFinite(need) && Number.isFinite(canSkip) ? t('student.classes', { count: current < target ? need : canSkip }) : '—'}</Drum></div>
       </div>
     </div>
   );
@@ -135,18 +135,18 @@ export const PasswordGenTool: React.FC<ToolContextProps> = () => {
   const { t, intlLocale } = useI18n();
   const [len, setLen] = useState(16);
   const [symbols, setSymbols] = useState(true);
-  const gen = () => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789' + (symbols ? '!@#$%^&*_-+=' : '');
-    const arr = new Uint32Array(len);
+  const gen = (length = len, symbolsToo = symbols) => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789' + (symbolsToo ? '!@#$%^&*_-+=' : '');
+    const arr = new Uint32Array(length);
     crypto.getRandomValues(arr);
     return Array.from(arr, (n) => chars[n % chars.length]).join('');
   };
-  const [pw, setPw] = useState(gen);
+  const [pw, setPw] = useState(() => gen());
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="row">
-        <label className="row" style={{ gap: 6 }}><span>{t('student.length', { count: len })}</span><input type="range" min={8} max={48} value={len} onChange={(e) => setLen(Number(e.target.value))} /></label>
-        <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={symbols} onChange={(e) => setSymbols(e.target.checked)} /><span>{t('student.symbols')}</span></label>
+        <label className="row" style={{ gap: 6 }}><span>{t('student.length', { count: len })}</span><input type="range" min={8} max={48} value={len} onChange={(e) => { const n = Number(e.target.value); setLen(n); setPw(gen(n)); }} /></label>
+        <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={symbols} onChange={(e) => { setSymbols(e.target.checked); setPw(gen(len, e.target.checked)); }} /><span>{t('student.symbols')}</span></label>
         <button type="button" className="btn" onClick={() => setPw(gen())}>{t('student.regenerate')}</button>
         <button type="button" className="btn-ye" onClick={() => copyToClipboard(pw)}>{t('common.copy')}</button>
       </div>
@@ -160,18 +160,19 @@ export const ColorConverterTool: React.FC<ToolContextProps> = ({ preset }) => {
   const [hex, setHex] = useState((preset?.text as string)?.startsWith('#') ? (preset?.text as string) : '#1f3dff');
   const clean = hex.replace('#', '');
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
+  const valid = /^[0-9a-f]*$/i.test(clean);
   const r = parseInt(full.slice(0, 2), 16) || 0;
   const g = parseInt(full.slice(2, 4), 16) || 0;
   const b = parseInt(full.slice(4, 6), 16) || 0;
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="row">
-        <Color label="HEX" value={`#${full}`} onChange={setHex} />
+        <Color label="HEX" value={valid ? `#${full}` : '#000000'} onChange={setHex} />
         <input className="input mono" style={{ maxWidth: 160 }} value={hex} onChange={(e) => setHex(e.target.value)} />
       </div>
       <div className="grid-2">
-        <div className="stat-card"><div className="stat-label">HEX</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>#{full.toUpperCase()}</Drum></div>
-        <div className="stat-card"><div className="stat-label">RGB</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>rgb({r}, {g}, {b})</Drum></div>
+        <div className="stat-card"><div className="stat-label">HEX</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{valid ? `#${full.toUpperCase()}` : '—'}</Drum></div>
+        <div className="stat-card"><div className="stat-label">RGB</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{valid ? `rgb(${r}, ${g}, ${b})` : '—'}</Drum></div>
       </div>
     </div>
   );
@@ -211,8 +212,10 @@ export const RandomPickerTool: React.FC<ToolContextProps> = () => {
     setTeams([]);
   };
   const makeTeams = () => {
-    const shuffled = [...items].sort(() => Math.random() - 0.5);
-    const k = Math.max(2, Math.min(teamsCount, shuffled.length));
+    if (!items.length) { setTeams([]); return; }
+    const shuffled = [...items];
+    for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+    const k = Math.min(Math.max(2, Math.trunc(teamsCount) || 2), shuffled.length);
     const groups: string[][] = Array.from({ length: k }, () => []);
     shuffled.forEach((it, idx) => groups[idx % k].push(it));
     setTeams(groups);

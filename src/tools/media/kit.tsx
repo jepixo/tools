@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { DialActs, dialMenu } from './dial';
+import { DialActs, DialFn, dialMenu, typedIn, typedStart } from './dial';
 import { useNavigate } from 'react-router-dom';
 import { IconArrowBackUp, IconArrowForwardUp, IconMoon, IconSun } from '@tabler/icons-react';
 import { ToolIcon } from '../../app/ToolIcon';
@@ -22,13 +22,13 @@ export class Clock {
 export const useClock = (c: Clock) => useSyncExternalStore(c.sub, c.get);
 
 /** Undo and redo. Edits with the same tag in quick succession, such as one drag of a slider, are one step. */
-export function useHistory<T>(first: T) {
+export function useHistory<T>(first: T, /** Tidies up after every change, knowing what was there before. */ after: (made: T, was: T) => T = (x) => x) {
   const [h, setH] = useState({ past: [] as T[], now: first, next: [] as T[] });
-  const last = useRef({ tag: '', at: 0 });
+  const last = useRef({ tag: '', at: 0 }), then = useRef(after); then.current = after;
   const edit = useCallback((fn: (v: T) => T, tag = '') => {
     const at = performance.now(), join = !!tag && last.current.tag === tag && at - last.current.at < 900;
     last.current = { tag, at };
-    setH((s) => { const now = fn(s.now); return now === s.now ? s : { past: join ? s.past : [...s.past, s.now].slice(-80), now, next: [] }; });
+    setH((s) => { const made = fn(s.now), now = made === s.now ? made : then.current(made, s.now); return now === s.now ? s : { past: join ? s.past : [...s.past, s.now].slice(-80), now, next: [] }; });
   }, []);
   const undo = useCallback(() => { last.current.tag = ''; setH((s) => (s.past.length ? { past: s.past.slice(0, -1), now: s.past[s.past.length - 1], next: [s.now, ...s.next] } : s)); }, []);
   const redo = useCallback(() => { last.current.tag = ''; setH((s) => (s.next.length ? { past: [...s.past, s.now], now: s.next[0], next: s.next.slice(1) } : s)); }, []);
@@ -36,6 +36,12 @@ export function useHistory<T>(first: T) {
   const reset = useCallback((now: T) => { last.current.tag = ''; setH({ past: [], now, next: [] }); }, []);
   return { value: h.now, edit, reset, undo, redo, canUndo: h.past.length > 0, canRedo: h.next.length > 0 };
 }
+
+/** A name that is taken over once it is written, so that what goes by it follows only whole names. */
+export const NameBox: React.FC<{ label: string; value: string; className?: string; onName: (v: string) => void }> = ({ label, value, className, onName }) => {
+  const [t, setT] = useState<string | null>(null), done = () => { if (t !== null && t.trim() && t.trim() !== value) onName(t.trim()); setT(null); };
+  return <input className={className} aria-label={label} spellCheck={false} value={t ?? value} onChange={(e) => setT(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') { done(); e.currentTarget.blur(); } else if (e.key === 'Escape') setT(null); }} />;
+};
 
 export function useMedia(query: string) {
   const [on, setOn] = useState(() => matchMedia(query).matches);
@@ -68,12 +74,12 @@ export const Fader: React.FC<{
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
   const p = max > min ? clamp((value - min) / (max - min), 0, 1) : 0;
-  const say = (v: number) => `${(v * scale).toFixed(digits)}${unit}`, text = say(value), more = useContext(DialActs);
-  const done = () => { if (typed !== undefined) { const v = parseFloat(typed.replace(',', '.')); if (Number.isFinite(v)) onChange(clamp(v / scale, min, max)); setTyped(undefined); } };
+  const say = (v: number) => `${(v * scale).toFixed(digits)}${unit}`, text = say(value), more = useContext(DialActs), fn = useContext(DialFn);
+  const done = () => { if (typed !== undefined) { if (typed !== typedStart(fn, text) || !fn) typedIn(fn, typed, () => { const v = parseFloat(typed.replace(',', '.')); if (Number.isFinite(v)) onChange(clamp(v / scale, min, max)); }); setTyped(undefined); } };
   return (
     <div className={cx('ms-fader', !!extra && 'has-extra')} {...dialMenu({ name: label, value, min, max, say, def: reset, set: onChange, type: (el) => el.querySelector<HTMLInputElement>('.ms-num')?.focus() }, more)}>
       <span onDoubleClick={() => reset !== undefined && onChange(reset)}>{label}</span>{extra}
-      <input className="ms-num" aria-label={label} value={typed ?? text} onFocus={(e) => { setTyped(text); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onChange={(e) => setTyped(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+      <input className={cx('ms-num', fn?.text !== undefined && 'is-driven', !!typed && typed.startsWith('=') && 'is-formula')} aria-label={label} title={fn?.text} value={typed ?? text} onFocus={(e) => { setTyped(typedStart(fn, text)); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onChange={(e) => setTyped(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
       <input
         type="range" aria-label={label} min={min} max={max} step={step} value={clamp(value, min, max)} style={{ '--p': p, '--lean': `${lean}deg` } as React.CSSProperties}
         onChange={(e) => {
@@ -125,7 +131,7 @@ export const TopBar: React.FC<{
   );
 };
 
-const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200, 18000];
 /** Seconds along the top of a timeline. Only the part in view is drawn, so a long project costs the same as a short one. */
 export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; width: number; theme: string; onSeek: (t: number) => void }> = ({ scroller, pps, pad, head, width, theme, onSeek }) => {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -136,12 +142,12 @@ export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>;
       c.width = w * dpr; c.height = h * dpr; c.style.width = `${w}px`;
       const g = c.getContext('2d')!; g.scale(dpr, dpr);
       g.fillStyle = g.strokeStyle = getComputedStyle(c).color; g.font = '400 10.5px Lexend, sans-serif'; g.textBaseline = 'middle';
-      const step = STEPS.find((s) => s * pps >= 64) ?? 600, part = step / 5, from = box.scrollLeft - pad;
+      const step = STEPS.find((s) => s * pps >= 64) ?? 18000, part = step / 5, from = box.scrollLeft - pad;
       for (let i = Math.max(0, Math.floor(from / pps / part)); ; i++) {
         const s = i * part, x = Math.round(s * pps - from) + 0.5; if (x > w) break;
         const big = i % 5 === 0; g.globalAlpha = big ? 1 : 0.4;
         g.beginPath(); g.moveTo(x, big ? 15 : 20); g.lineTo(x, h); g.stroke();
-        if (big) g.fillText(step < 1 ? `${s.toFixed(1)}s` : `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.round(s % 60)).padStart(2, '0')}`, x + 4, 10);
+        if (big) g.fillText(step < 1 ? `${s.toFixed(1)}s` : `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(Math.round(s % 60)).padStart(2, '0')}`, x + 4, 10);
       }
     };
     draw(); box.addEventListener('scroll', draw, { passive: true }); const ro = new ResizeObserver(draw); ro.observe(box);
@@ -155,7 +161,7 @@ export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>;
   );
 };
 
-/** The line that shows the time. On a phone it stays in the middle and the timeline runs under it. */
+/** The line that shows the time. It never shows behind the names on the left. On a phone it stays in the middle and the timeline runs under it. */
 export const Playhead: React.FC<{ clock: Clock; scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; centred?: boolean; playing: boolean }> = ({ clock, scroller, pps, pad, head, centred, playing }) => {
   const ref = useRef<HTMLDivElement>(null);
   const before = useRef(pps);
@@ -173,7 +179,7 @@ export const Playhead: React.FC<{ clock: Clock; scroller: React.RefObject<HTMLDi
     };
     place(); return clock.sub(place);
   }, [clock, scroller, pps, pad, head, centred, playing]);
-  return <div ref={ref} className={cx('ms-playhead', centred && 'is-centred')} aria-hidden><i /></div>;
+  return <><div ref={ref} className={cx('ms-playhead', centred && 'is-centred')} aria-hidden><i /></div>{head > 0 && !centred && <div className="ms-behind" aria-hidden><i style={{ width: head }} /></div>}</>;
 };
 
 const css = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
@@ -202,9 +208,14 @@ export function peaksOf(buffer: AudioBuffer, rate: number): Float32Array {
   return out;
 }
 
+/** How far out a timeline can go: far enough to see all of it, however long it is. */
+export const widest = (total: number, usual: number) => Math.min(usual, 240 / Math.max(1, total));
+/** 04:05, and 5:04:05 past an hour. */
+export const brief = (t: number) => { const s = Math.max(0, Math.floor(t)), two = (n: number) => String(n).padStart(2, '0'); return `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
+
 /** Zoom runs on a curve, so each step looks the same size. */
 export const Zoom: React.FC<{ pps: number; min: number; max: number; label: string; onChange: (v: number) => void }> = ({ pps, min, max, label, onChange }) => {
-  const p = Math.log(pps / min) / Math.log(max / min);
+  const p = clamp(Math.log(pps / min) / Math.log(max / min), 0, 1);
   return <input className="ms-zoom" type="range" aria-label={label} data-tip={label} min={0} max={1} step={0.005} value={p} style={{ '--p': p } as React.CSSProperties} onChange={(e) => onChange(min * (max / min) ** Number(e.target.value))} />;
 };
 

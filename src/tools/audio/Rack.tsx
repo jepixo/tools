@@ -5,15 +5,15 @@ import { getAudioContext } from '../../utils/audioCore';
 import { cx, toast } from '../../ui';
 import { Pick, clamp } from '../media/kit';
 import { menu } from '../media/Ctx';
-import { DialActs, dialMenu } from '../media/dial';
+import { DialActs, DialFn, dialMenu, typedIn, typedStart } from '../media/dial';
 import { Pop, type PaneProps } from '../media/panes';
 import { deviceActs } from './menus';
 import { deviceAt, find, glides, varied, type Spot } from './auto';
 import { Moves } from './Automation';
-import { BANDS, KINDS, newDevice, paramsOf, type Device, type Param } from './devices';
+import { BANDS, KINDS, kept, newDevice, paramsOf, type Device, type Param } from './devices';
 import { noisePrint } from './dsp';
 import { MASTER, type Tap } from './mixer';
-import { aimed, cargo, carry, freqAt, freqTo, hz, receive, say, setLastAim, sheet, tint, useFrame, useStudio, type Aim } from './studio';
+import { aimed, cargo, carry, freqAt, freqTo, hearRack, hz, receive, say, setLastAim, sheet, tint, useFrame, useStudio, type Aim } from './studio';
 
 const toP = (q: Param, v: number) => clamp(q.log ? Math.log(v / q.min) / Math.log(q.max / q.min) : (v - q.min) / (q.max - q.min), 0, 1);
 const fromP = (q: Param, p: number) => { const v = q.log ? q.min * (q.max / q.min) ** p : q.min + (q.max - q.min) * p; return q.digits === 0 && !q.log ? Math.round(v) : v; };
@@ -22,9 +22,9 @@ const ARC = 2 * Math.PI * 17, SWEEP = 0.75;
 /** Turn it by dragging up and down. Shift is finer, a double click puts it back, and the number can be typed. */
 export const Knob: React.FC<{ param: Param; value: number; onChange: (v: number) => void; small?: boolean; extra?: React.ReactNode }> = ({ param: q, value, onChange, small, extra }) => {
   const drag = useRef<{ x: number; y: number; p: number } | null>(null), ref = useRef<HTMLDivElement>(null), [typed, setTyped] = useState<string>(), p = toP(q, value), now = useRef({ p, onChange }); now.current = { p, onChange };
-  const more = useContext(DialActs), two = q.min < 0 && !q.log, zero = two ? toP(q, 0) : 0, a = Math.min(p, zero), len = Math.abs(p - zero);
+  const more = useContext(DialActs), fn = useContext(DialFn), two = q.min < 0 && !q.log, zero = two ? toP(q, 0) : 0, a = Math.min(p, zero), len = Math.abs(p - zero);
   useEffect(() => { const el = ref.current!, f = (e: WheelEvent) => { if (e.ctrlKey) return; e.preventDefault(); e.stopPropagation(); now.current.onChange(fromP(q, clamp(now.current.p - Math.sign(e.deltaY) * (q.digits === 0 && !q.log ? 1 / (q.max - q.min) : e.shiftKey ? 0.005 : 0.025), 0, 1))); }; el.addEventListener('wheel', f, { passive: false }); return () => el.removeEventListener('wheel', f); }, [q]);
-  const done = () => { if (typed !== undefined) { const k = /k/i.test(typed) ? 1000 : 1, v = parseFloat(typed.replace(',', '.')); if (Number.isFinite(v)) onChange(clamp((v * k) / (q.scale ?? 1), q.min, q.max)); setTyped(undefined); } };
+  const done = () => { if (typed !== undefined) { if (typed !== typedStart(fn, say(q, value))) typedIn(fn, typed, () => { const k = /k/i.test(typed) ? 1000 : 1, v = parseFloat(typed.replace(',', '.')); if (Number.isFinite(v)) onChange(clamp((v * k) / (q.scale ?? 1), q.min, q.max)); }); setTyped(undefined); } };
   return (
     <div className={cx('au-knob', small && 'is-small')} {...dialMenu({ name: q.name, value, min: q.min, max: q.max, say: (v) => say(q, v), def: q.def, set: onChange, type: (el) => el.querySelector('input')?.focus() }, more)}>
       <span>{q.name}</span>{extra}
@@ -35,7 +35,7 @@ export const Knob: React.FC<{ param: Param; value: number; onChange: (v: number)
         onKeyDown={(e) => { const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); onChange(fromP(q, clamp(p + by * (q.digits === 0 && !q.log ? 1 / (q.max - q.min) : 0.02), 0, 1))); } }}>
         <svg viewBox="0 0 40 40" aria-hidden><g transform="rotate(135 20 20)"><circle cx="20" cy="20" r="17" strokeDasharray={`${ARC * SWEEP} ${ARC}`} /><circle className="is-on" cx="20" cy="20" r="17" strokeDasharray={`${Math.max(0.01, ARC * SWEEP * len)} ${ARC}`} strokeDashoffset={-ARC * SWEEP * a} /></g><g style={{ transform: `rotate(${-135 + p * 270}deg)`, transformOrigin: '20px 20px' }}><circle className="is-cap" cx="20" cy="20" r="12.5" /><rect x="18.6" y="9" width="2.8" height="8" rx="1.4" /></g></svg>
       </div>
-      <input aria-label={q.name} value={typed ?? say(q, value)} onFocus={(e) => { setTyped(say(q, value)); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onChange={(e) => setTyped(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+      <input className={cx(fn?.text !== undefined && 'is-driven', !!typed && typed.startsWith('=') && 'is-formula')} title={fn?.text} aria-label={q.name} value={typed ?? say(q, value)} onFocus={(e) => { setTyped(typedStart(fn, say(q, value))); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onChange={(e) => setTyped(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
     </div>
   );
 };
@@ -117,20 +117,20 @@ const idle = () => () => undefined;
 const Card: React.FC<{ d: Device; home: string; at: number; tap?: Tap; shut: boolean; onShut: () => void; row: boolean }> = ({ d: raw, home, at, tap, shut, onShut, row }) => {
   const s = useStudio(), k = KINDS[raw.kind], at0: Spot = { home, dev: raw.id }, d = useMoved(raw, at0), [edge, setEdge] = useState(0);
   const put = (p: Partial<Device>, tag?: string) => s.setFx(home, (l) => l.map((x) => (x.id === d.id ? { ...x, ...p } : x)), tag), set = (p: Record<string, number>, tag?: string) => { const steady = (id: string) => { const q = k.params.find((x) => x.id === id); return !q || !glides(q); }, l = Object.entries(p); if (l.every(([id]) => !steady(id))) s.turn(at0, p, tag); else put({ p: { ...raw.p, ...p } }, tag && `${d.id}${tag}`); };
-  const preset = useMemo(() => Object.entries(k.presets).find(([, v]) => { const f = paramsOf(d.kind, v); return k.params.every((q) => Math.abs(f[q.id] - raw.p[q.id]) < 1e-6); })?.[0], [k, raw.kind, raw.p]);
+  const preset = useMemo(() => Object.entries(k.presets).find(([, v]) => { const f = paramsOf(d.kind, v); return k.params.every((q) => q.slot || Math.abs(f[q.id] - raw.p[q.id]) < 1e-6); })?.[0], [k, raw.kind, raw.p]);
   return (
-    <article className={cx('au-dev', !d.on && 'is-off', shut && 'is-shut', d.kind === 'eq' && 'is-eq', edge < 0 && 'is-before', edge > 0 && 'is-after')} style={{ '--hue': k.hue, width: row && d.kind !== 'eq' ? Math.max(270, Math.ceil(k.params.length / 2) * 70 + 34) : undefined } as React.CSSProperties}
+    <article data-dev={d.id} className={cx('au-dev', !d.on && 'is-off', shut && 'is-shut', d.kind === 'eq' && 'is-eq', edge < 0 && 'is-before', edge > 0 && 'is-after')} style={{ '--hue': k.hue, width: row && d.kind !== 'eq' ? Math.max(270, Math.ceil(k.params.filter((q) => !q.slot).length / 2) * 70 + 34) : undefined } as React.CSSProperties}
       {...menu(() => deviceActs(s, home, raw), k.name)}
       onDragOver={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); setEdge((row ? e.clientX - r.left < r.width / 2 : e.clientY - r.top < r.height / 2) ? -1 : 1); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setEdge(0); }} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); receive(s, home, at + (edge > 0 ? 1 : 0), e.ctrlKey); setEdge(0); }}>
       <header {...carry({ type: 'move', home, id: d.id }, k.name)}>
         <button type="button" className="au-power" aria-pressed={d.on} aria-label={d.on ? 'Bypass' : 'Turn on'} data-tip={d.on ? 'Bypass' : 'Turn on'} onClick={() => put({ on: !d.on })}><IconPower size={15} stroke={2.8} /></button>
         <b>{k.name}</b><IconGripVertical size={15} className="au-grip" />
-        <Pop tip="Presets" className="au-preset" button={<><span>{preset ?? 'Preset'}</span><IconChevronDown size={12} stroke={2.6} /></>}>{(close) => <><button type="button" onClick={() => { close(); put({ p: paramsOf(d.kind) }); }}>Default</button>{Object.entries(k.presets).map(([n, v]) => <button key={n} type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, v) }); }}>{n}</button>)}</>}</Pop>
+        <Pop tip="Presets" className="au-preset" button={<><span>{preset ?? 'Preset'}</span><IconChevronDown size={12} stroke={2.6} /></>}>{(close) => <><button type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, kept(raw)) }); }}>Default</button>{Object.entries(k.presets).map(([n, v]) => <button key={n} type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, { ...kept(raw), ...v }) }); }}>{n}</button>)}</>}</Pop>
         <Pop tip="Move or copy" className="au-more" button={<IconDots size={16} />}>{(close) => <CardMenu d={d} home={home} at={at} close={close} />}</Pop>
         {!row && <button type="button" className="au-fold" aria-label={shut ? 'Open' : 'Fold'} aria-expanded={!shut} onClick={onShut}><IconChevronDown size={16} stroke={2.4} /></button>}
         <button type="button" className="au-fold" aria-label={`Remove ${k.name}`} onClick={() => s.setFx(home, (l) => l.filter((x) => x.id !== d.id))}><IconX size={15} stroke={2.6} /></button>
       </header>
-      {!shut && (d.kind === 'eq' ? <EqFace d={d} at={at0} tap={tap} set={set} /> : <div className="au-face"><Plot d={d} />{d.kind === 'denoise' && <Learn d={d} home={home} />}<div className="au-knobs">{k.params.map((q) => <Control key={q.id} at={at0} q={q} v={d.p[q.id]} on={(v) => set({ [q.id]: v }, q.id)} />)}</div></div>)}
+      {!shut && (d.kind === 'eq' ? <EqFace d={d} at={at0} tap={tap} set={set} /> : <div className="au-face"><Plot d={d} />{d.kind === 'denoise' && <Learn d={d} home={home} />}<div className="au-knobs">{k.params.filter((q) => !q.slot).map((q) => <Control key={q.id} at={at0} q={q} v={d.p[q.id]} on={(v) => set({ [q.id]: v }, q.id)} />)}</div></div>)}
     </article>
   );
 };
@@ -146,9 +146,11 @@ export const RackHead: React.FC<PaneProps> = ({ opt, set }) => {
 export const RackBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
   const s = useStudio(), aim = (opt.aim as Aim) ?? 'track', a = aimed(s, aim), row = w > 620 && h < 430 && !s.compact, shut = (opt.shut as string[]) ?? [];
   useEffect(() => setLastAim(aim), [aim]);
+  const box = useRef<HTMLDivElement>(null), to = useRef({ set, shut }); to.current = { set, shut };
+  useEffect(() => hearRack(({ aim: x, dev }) => { to.current.set({ aim: x, shut: to.current.shut.filter((i) => i !== dev) }); setTimeout(() => box.current?.querySelector(`[data-dev="${dev}"]`)?.scrollIntoView({ block: 'start', inline: 'start', behavior: 'smooth' }), 60); }), []);
   if (!a) return <p className="au-none">{aim === 'clip' ? 'Select a clip to see its plugins.' : 'Select a track to see its plugins.'}</p>;
   return (
-    <div className={cx('au-rack', row && 'is-row')} onPointerDownCapture={() => setLastAim(aim)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); receive(s, a.home, undefined, e.ctrlKey); }}>
+    <div ref={box} className={cx('au-rack', row && 'is-row')} onPointerDownCapture={() => setLastAim(aim)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); receive(s, a.home, undefined, e.ctrlKey); }}>
       {a.fx.map((d, i) => KINDS[d.kind] && <Card key={d.id} d={d} home={a.home} at={i} tap={a.tap} row={row} shut={!row && shut.includes(d.id)} onShut={() => set({ shut: shut.includes(d.id) ? shut.filter((x) => x !== d.id) : [...shut, d.id] })} />)}
       <Pop tip="Add plugin" wide className="au-add" button={<><IconPlus size={18} />{a.fx.length ? 'Add plugin' : 'Add the first plugin'}</>}>{(close) => <DeviceMenu onPick={(kind) => { close(); s.addDevice(newDevice(kind), a.home); }} />}</Pop>
     </div>

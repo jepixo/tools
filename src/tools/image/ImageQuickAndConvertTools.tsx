@@ -11,7 +11,9 @@ import {
   decodeImageToCanvas,
   encodeApngFromCanvases,
   encodeCanvas,
+  fitted,
   FORMAT_META,
+  square,
   type OutputFormat,
 } from '../../utils/imageCodecs';
 import type { ToolContextProps } from '../../types/tool';
@@ -84,7 +86,9 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
 
     if (watermarkText.trim()) {
       ctx.save();
-      ctx.font = `bold ${Math.max(16, Math.round(outC.width * 0.045))}px Archivo, sans-serif`;
+      const font = (px: number) => { ctx.font = `bold ${px}px Archivo, sans-serif`; return ctx.measureText(watermarkText).width; };
+      const px = Math.max(16, Math.round(outC.width * 0.045)), room = Math.max(1, outC.width - 40), wide = font(px);
+      if (wide > room) font(Math.max(4, Math.floor((px * room) / wide)));
       ctx.fillStyle = 'rgba(255,255,255,0.65)';
       ctx.strokeStyle = 'rgba(0,0,0,0.45)';
       ctx.lineWidth = 2;
@@ -101,14 +105,15 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
 
   const encode = async (canvas: HTMLCanvasElement, fmt: OutputFormat): Promise<Blob> => {
     if (!useTargetKb || !FORMAT_META[fmt].lossy) return encodeCanvas(canvas, fmt, quality, bgHex);
-    let lo = 10, hi = 95, best: Blob | null = null;
-    for (let step = 0; step < 6; step++) {
-      const mid = Math.round((lo + hi) / 2);
-      best = await encodeCanvas(canvas, fmt, mid, bgHex);
-      if (best.size / 1024 > targetKb) hi = mid - 1;
-      else lo = mid + 1;
+    // The best quality that fits. If none does, the smallest file.
+    let lo = 5, hi = 95, best: Blob | null = null, least: Blob | null = null;
+    while (lo <= hi) {
+      const mid = Math.round((lo + hi) / 2), made = await encodeCanvas(canvas, fmt, mid, bgHex);
+      if (!least || made.size < least.size) least = made;
+      if (made.size / 1024 > targetKb) hi = mid - 1;
+      else { best = made; lo = mid + 1; }
     }
-    return best!;
+    return best ?? least!;
   };
 
   useEffect(() => {
@@ -121,12 +126,13 @@ export const ImageConvertTool: React.FC<ToolContextProps> = ({ attachedFiles, pr
       const fail = (what: string, e: any) => failed.push(`${what}: ${e?.message || t('img.conversionFailed')}`);
       for (const file of files) {
         let canvas: HTMLCanvasElement;
-        try { canvas = await draw(file); } catch (e) { fail(file.name, e); continue; }
+        try { canvas = await draw(file); } catch (e) { console.warn(e); failed.push(t('daw.unreadable', { name: file.name })); continue; }
         for (const fmt of fmts) {
           if (cancelled) return;
           const { ext, label } = FORMAT_META[fmt], folder = fmt === 'base64' ? 'base64' : ext;
           try {
             const blob = await encode(canvas, fmt);
+            if (useTargetKb && FORMAT_META[fmt].lossy && blob.size > targetKb * 1024) failed.push(t('img.tooBig', { name: file.name, kb: targetKb }));
             // photo.jpg and photo.png would both become photo.webp.
             let name = `${baseName(file.name)}.${ext}`; for (let n = 2; names.has(`${folder}/${name}`); n++) name = `${baseName(file.name)}-${n}.${ext}`;
             names.add(`${folder}/${name}`);
@@ -237,35 +243,45 @@ export const AnimationStudioTool: React.FC<ToolContextProps> = ({ attachedFiles,
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(files, null);
   const [previewUrl, setPreviewUrl] = useResult(files, '');
+  const [err, setErr] = useResult(files, '');
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
   const gifs = files.filter((f) => f.type === 'image/gif' || /\.gif$/i.test(f.name)), ready = (mode === 'extract' ? gifs : files).length > 0;
 
   const run = async () => {
     if (!ready) return;
     setBusy(true);
-    setOut(null);
+    setOut(null); setPreviewUrl(''); setErr('');
+    let at: File | null = files[0];
     try {
       if (mode === 'extract') {
         const zip = new JSZip();
         for (const file of gifs) {
+          at = file;
           const gif = parseGIF(await file.arrayBuffer());
           const c = document.createElement('canvas');
           c.width = gif.lsd.width;
           c.height = gif.lsd.height;
-          const ctx = c.getContext('2d')!;
-          for (const [i, f] of decompressFrames(gif, true).entries()) {
+          const ctx = c.getContext('2d', { willReadFrequently: true })!, all = decompressFrames(gif, true);
+          if (!all.length) throw new Error('no frames');
+          for (const [i, f] of all.entries()) {
             const tmp = document.createElement('canvas');
             tmp.width = f.dims.width;
             tmp.height = f.dims.height;
             tmp.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(f.patch), f.dims.width, f.dims.height), 0, 0);
+            const before = f.disposalType === 3 ? ctx.getImageData(0, 0, c.width, c.height) : null;
             ctx.drawImage(tmp, f.dims.left, f.dims.top);
             zip.file(`${gifs.length > 1 ? `${baseName(file.name)}-` : ''}frame-${String(i + 1).padStart(3, '0')}.png`, await canvasToBlob(c, 'image/png'));
+            // A frame can ask to be wiped, or undone, before the next one is drawn.
+            if (f.disposalType === 2) ctx.clearRect(f.dims.left, f.dims.top, f.dims.width, f.dims.height); else if (before) ctx.putImageData(before, 0, 0);
           }
         }
         const blob = await zip.generateAsync({ type: 'blob' });
         setOut({ blob, name: `${baseName(gifs[0].name)}-frames.zip` });
       } else {
-        const canvases = await Promise.all(files.map(decodeImageToCanvas));
+        const canvases: HTMLCanvasElement[] = [];
+        for (const file of files) { at = file; canvases.push(await decodeImageToCanvas(file)); }
+        at = null;
         const w = canvases[0].width;
         const h = canvases[0].height;
         const delay = Math.round(1000 / Math.max(1, fps));
@@ -273,12 +289,7 @@ export const AnimationStudioTool: React.FC<ToolContextProps> = ({ attachedFiles,
         if (mode === 'gif') {
           const gif = GIFEncoder();
           for (const src of canvases) {
-            const c = document.createElement('canvas');
-            c.width = w;
-            c.height = h;
-            const ctx = c.getContext('2d')!;
-            ctx.drawImage(src, 0, 0, w, h);
-            const { data } = ctx.getImageData(0, 0, w, h);
+            const { data } = fitted(src, w, h, '#ffffff').getContext('2d')!.getImageData(0, 0, w, h);
             const pal = quantize(data, 256);
             const idx = applyPalette(data, pal);
             gif.writeFrame(idx, w, h, { palette: pal, delay });
@@ -296,12 +307,14 @@ export const AnimationStudioTool: React.FC<ToolContextProps> = ({ attachedFiles,
           sheet.width = w * canvases.length;
           sheet.height = h;
           const ctx = sheet.getContext('2d')!;
-          canvases.forEach((c, i) => ctx.drawImage(c, i * w, 0, w, h));
+          canvases.forEach((c, i) => ctx.drawImage(fitted(c, w, h), i * w, 0));
           const blob = await canvasToBlob(sheet, 'image/png');
           setOut({ blob, name: 'spritesheet.png' });
           setPreviewUrl(URL.createObjectURL(blob));
         }
       }
+    } catch (e) {
+      console.warn(e); setErr(at ? t('daw.unreadable', { name: at.name }) : t('img.conversionFailed'));
     } finally {
       setBusy(false);
     }
@@ -310,6 +323,7 @@ export const AnimationStudioTool: React.FC<ToolContextProps> = ({ attachedFiles,
   return (
     <div className="field" style={{ gap: 12 }}>
       <DropZone accept="image/*" multiple label={t('img.dropFrames')} />
+      {err && <div className="notice warn" role="alert">{err}</div>}
       {previewUrl && <h3 className="out-title">{t('img.result')}</h3>}
       {previewUrl && <img src={previewUrl} alt={t('img.animationAlt')} style={{ maxWidth: '100%', maxHeight: 280, objectFit: 'contain', borderRadius: 14 }} />}
       {mode !== 'extract' && <FileOrder files={files} onOrder={setFiles} />}
@@ -347,30 +361,32 @@ export const CropImageTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
   const [crop, setCrop] = useState({ x: 10, y: 10, w: 80, h: 80 }); // percentages
   const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
+  const [err, setErr] = useResult(file, '');
   const shown = useRef<{ el: HTMLCanvasElement; src: HTMLCanvasElement } | null>(null);
 
   useEffect(() => {
     if (!file) return;
-    decodeImageToCanvas(file).then(setSrcCanvas);
+    setErr('');
+    decodeImageToCanvas(file).then(setSrcCanvas).catch((e) => { console.warn(e); setErr(t('daw.unreadable', { name: file.name })); });
   }, [file]);
 
   const runCrop = async () => {
     if (!srcCanvas || !file) return;
-    const sx = Math.round((crop.x / 100) * srcCanvas.width);
-    const sy = Math.round((crop.y / 100) * srcCanvas.height);
-    const sw = Math.max(1, Math.round((crop.w / 100) * srcCanvas.width));
-    const sh = Math.max(1, Math.round((crop.h / 100) * srcCanvas.height));
+    const sx = Math.min(srcCanvas.width - 1, Math.round((crop.x / 100) * srcCanvas.width));
+    const sy = Math.min(srcCanvas.height - 1, Math.round((crop.y / 100) * srcCanvas.height));
+    const sw = Math.min(srcCanvas.width - sx, Math.max(1, Math.round((crop.w / 100) * srcCanvas.width)));
+    const sh = Math.min(srcCanvas.height - sy, Math.max(1, Math.round((crop.h / 100) * srcCanvas.height)));
     const c = document.createElement('canvas');
     c.width = sw;
     c.height = sh;
     c.getContext('2d')!.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
-    const blob = await canvasToBlob(c, 'image/png');
-    setOut({ blob, name: `${baseName(file.name)}-cropped.png` });
+    try { setOut({ blob: await canvasToBlob(c, 'image/png'), name: `${baseName(file.name)}-cropped.png` }); } catch (e) { console.warn(e); setErr(t('img.conversionFailed')); }
   };
 
   return (
     <div className="field" style={{ gap: 12 }}>
       <DropZone accept="image/*" label={t('img.dropCrop')} />
+      {err && <div className="notice warn" role="alert">{err}</div>}
       {srcCanvas && (
         <div className="crop-view">
           <canvas ref={(el) => { if (!el || shown.current?.el === el && shown.current.src === srcCanvas) return; shown.current = { el, src: srcCanvas }; const s = Math.min(1, 1200 / Math.max(srcCanvas.width, srcCanvas.height)); el.width = Math.max(1, Math.round(srcCanvas.width * s)); el.height = Math.max(1, Math.round(srcCanvas.height * s)); el.getContext('2d')!.drawImage(srcCanvas, 0, 0, el.width, el.height); }} />
@@ -380,8 +396,8 @@ export const CropImageTool: React.FC<ToolContextProps> = ({ attachedFiles }) => 
       {srcCanvas && (
         <>
           <div className="grid-2">
-            <label className="field"><span className="field-label">{t('img.left', { value: crop.x })}</span><input type="range" min={0} max={90} value={crop.x} onChange={(e) => setCrop((p) => ({ ...p, x: Number(e.target.value) }))} /></label>
-            <label className="field"><span className="field-label">{t('img.top', { value: crop.y })}</span><input type="range" min={0} max={90} value={crop.y} onChange={(e) => setCrop((p) => ({ ...p, y: Number(e.target.value) }))} /></label>
+            <label className="field"><span className="field-label">{t('img.left', { value: crop.x })}</span><input type="range" min={0} max={90} value={crop.x} onChange={(e) => { const x = Number(e.target.value); setCrop((p) => ({ ...p, x, w: Math.min(p.w, 100 - x) })); }} /></label>
+            <label className="field"><span className="field-label">{t('img.top', { value: crop.y })}</span><input type="range" min={0} max={90} value={crop.y} onChange={(e) => { const y = Number(e.target.value); setCrop((p) => ({ ...p, y, h: Math.min(p.h, 100 - y) })); }} /></label>
             <label className="field"><span className="field-label">{t('img.width', { value: crop.w })}</span><input type="range" min={5} max={100 - crop.x} value={crop.w} onChange={(e) => setCrop((p) => ({ ...p, w: Number(e.target.value) }))} /></label>
             <label className="field"><span className="field-label">{t('img.height', { value: crop.h })}</span><input type="range" min={5} max={100 - crop.y} value={crop.h} onChange={(e) => setCrop((p) => ({ ...p, h: Number(e.target.value) }))} /></label>
           </div>
@@ -400,9 +416,11 @@ export const ColorPaletteTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
   const { t, intlLocale } = useI18n();
   const file = attachedFiles[0] ?? null;
   const [colors, setColors] = useResult<string[]>(file, []);
+  const [err, setErr] = useResult(file, '');
 
   useEffect(() => {
     if (!file) return;
+    setErr('');
     decodeImageToCanvas(file).then((c) => {
       const small = document.createElement('canvas');
       small.width = 64;
@@ -410,14 +428,18 @@ export const ColorPaletteTool: React.FC<ToolContextProps> = ({ attachedFiles }) 
       const ctx = small.getContext('2d')!;
       ctx.drawImage(c, 0, 0, 64, 64);
       const { data } = ctx.getImageData(0, 0, 64, 64);
-      const pal = quantize(data, 8);
-      setColors(pal.map(([r, g, b]: number[]) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`));
-    });
+      // What is see-through has no colour to show.
+      const solid: number[] = []; for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 128) solid.push(data[i], data[i + 1], data[i + 2], 255);
+      if (!solid.length) return;
+      const pal = quantize(new Uint8ClampedArray(solid), 8);
+      setColors([...new Set<string>(pal.map(([r, g, b]: number[]) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`))]);
+    }).catch((e) => { console.warn(e); setErr(t('daw.unreadable', { name: file.name })); });
   }, [file]);
 
   return (
     <div className="field" style={{ gap: 12 }}>
       <DropZone accept="image/*" label={t('img.dropPalette')} />
+      {err && <div className="notice warn" role="alert">{err}</div>}
       {colors.length > 0 && (
         <div className="grid-3">
           {colors.map((hex) => (
@@ -444,26 +466,26 @@ export const FaviconPackTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   const file = attachedFiles[0] ?? null;
   const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
+  const [err, setErr] = useResult(file, '');
+
   const build = async () => {
     if (!file) return;
+    setErr('');
+    try {
     const src = await decodeImageToCanvas(file);
     const zip = new JSZip();
-    for (const s of [16, 32, 48, 180, 192, 512]) {
-      const c = document.createElement('canvas');
-      c.width = s;
-      c.height = s;
-      c.getContext('2d')!.drawImage(src, 0, 0, s, s);
-      zip.file(`icon-${s}x${s}.png`, await canvasToBlob(c, 'image/png'));
-    }
+    for (const s of [16, 32, 48, 180, 192, 512]) zip.file(`icon-${s}x${s}.png`, await canvasToBlob(square(src, s), 'image/png'));
     zip.file('favicon.ico', await encodeCanvas(src, 'ico'));
     zip.file('site.webmanifest', JSON.stringify({ name: 'App', icons: [{ src: '/icon-192x192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512x512.png', sizes: '512x512', type: 'image/png' }] }, null, 2));
     const blob = await zip.generateAsync({ type: 'blob' });
     setOut({ blob, name: 'favicon-pack.zip' });
+    } catch (e) { console.warn(e); setErr(t('daw.unreadable', { name: file.name })); }
   };
 
   return (
     <div className="field" style={{ gap: 12 }}>
       <DropZone accept="image/*" label={t('img.dropLogo')} />
+      {err && <div className="notice warn" role="alert">{err}</div>}
       <div className="row">
         <button type="button" className="btn" disabled={!file} onClick={build}>{t('img.faviconBuild')}</button>
         {out && <button type="button" className="dl-link" onClick={() => triggerDownload(out.blob, out.name)}><Download size={16} /> {t('common.download', { name: out.name })}</button>}
@@ -480,9 +502,15 @@ export const PassportSheetTool: React.FC<ToolContextProps> = ({ attachedFiles })
   const [rows, setRows] = useState(2);
   const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
   const [preview, setPreview] = useResult(file, '');
+  const [err, setErr] = useResult(file, '');
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const build = async () => {
     if (!file) return;
+    setErr('');
+    const count = (n: number, most: number) => Math.min(most, Math.max(1, Math.round(n) || 1)), across = count(cols, 8), down = count(rows, 6);
+    setCols(across); setRows(down);
+    try {
     const src = await decodeImageToCanvas(file);
     const sheet = document.createElement('canvas');
     sheet.width = 1800; // 6x4 in at 300 DPI
@@ -491,21 +519,22 @@ export const PassportSheetTool: React.FC<ToolContextProps> = ({ attachedFiles })
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, sheet.width, sheet.height);
     const pad = 24;
-    const cellW = (sheet.width - pad * (cols + 1)) / cols;
-    const cellH = (sheet.height - pad * (rows + 1)) / rows;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        ctx.drawImage(src, pad + c * (cellW + pad), pad + r * (cellH + pad), cellW, cellH);
-      }
+    const cellW = Math.floor((sheet.width - pad * (across + 1)) / across);
+    const cellH = Math.floor((sheet.height - pad * (down + 1)) / down);
+    const photo = fitted(src, cellW, cellH, '#ffffff');
+    for (let r = 0; r < down; r++) {
+      for (let c = 0; c < across; c++) ctx.drawImage(photo, pad + c * (cellW + pad), pad + r * (cellH + pad));
     }
     const blob = await canvasToBlob(sheet, 'image/jpeg', 0.95);
     setOut({ blob, name: 'passport-sheet-4x6.jpg' });
     setPreview(URL.createObjectURL(blob));
+    } catch (e) { console.warn(e); setErr(t('daw.unreadable', { name: file.name })); }
   };
 
   return (
     <div className="field" style={{ gap: 12 }}>
       <DropZone accept="image/*" label={t('img.dropPassport')} />
+      {err && <div className="notice warn" role="alert">{err}</div>}
       {preview && <img src={preview} alt={t('img.passportAlt')} style={{ maxWidth: '100%', borderRadius: 14 }} />}
       <div className="grid-2">
         <div className="field"><span className="field-label">{t('img.columns')}</span><input className="input" type="number" min={1} max={8} value={cols} onChange={(e) => setCols(Number(e.target.value))} /></div>

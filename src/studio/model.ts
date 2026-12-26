@@ -2,7 +2,7 @@ import { soften } from './line';
 import { T } from './strings';
 import type { ColourNode } from '../tools/video/nodes';
 import type { Drives } from '../tools/video/numbers';
-import type { Keys } from '../tools/media/keys';
+import type { Fns, Keys } from '../tools/media/keys';
 import type { Reel, Time } from './time';
 import type { Brush } from './store';
 /** One layered, multi-page document shared by PDF, image and vector work. Units are PDF points (or px for images). */
@@ -23,7 +23,25 @@ export const NO_ADJUST: Adjust = { brightness: 100, contrast: 100, saturate: 100
 export interface Styles {
   glow?: { color: string; size: number; strength: number }; outline?: { color: string; size: number }; inner?: { color: string; x: number; y: number; blur: number };
   tint?: { color: string; amount: number }; blendGrad?: { grad: Gradient; amount: number }; bevel?: { size: number; amount: number; angle: number };
+  /** Another edge around the first one. */ outer?: { color: string; size: number }; /** Depth: the shape pulled out towards `x`, `y`. */ deep?: { color: string; x: number; y: number };
+  /** Coloured ghosts to both sides. */ split?: { a: string; b: string; x: number; y: number }; /** Only what lies around the shape stays, not the shape. */ hollow?: boolean;
+  /** Stripes, dots or squares across the shape. */ pattern?: { kind: 'stripes' | 'dots' | 'squares' | 'half'; color: string; size: number; angle: number; amount: number };
+  /** A plate behind the layer, larger than its box by `x` and `y`. */ plate?: { color: string; to?: string; x: number; y: number; round: number; skew?: number; line?: string; lineW?: number };
 }
+/** How far looks reach past a layer. */
+export const styleReach = (s?: Styles) => (!s ? 0 : Math.max((s.glow?.size ?? 0) * 2.5, (s.outline?.size ?? 0) + (s.outer?.size ?? 0) + Math.max(Math.abs(s.deep?.x ?? 0), Math.abs(s.deep?.y ?? 0)), Math.abs(s.split?.x ?? 0), Math.abs(s.split?.y ?? 0), s.plate ? Math.max(s.plate.x + Math.abs(s.plate.skew ?? 0), s.plate.y) + (s.plate.lineW ?? 0) : 0));
+/** One movement of a layer that is worked out while it is drawn, for each letter, word or line on its own. Layers without words fall into tiles, columns or bands. */
+export interface Play { id: string; long: number; by: 'letter' | 'word' | 'line' | 'whole'; /** How much the pieces follow one another, 0 to 0.95. */ gap: number; order?: 'first' | 'last' | 'middle' | 'edges' | 'mixed'; /** How strong it is, 1 as made. */ much?: number; /** What sets it off while the pages are shown. Without one it follows the timeline. */ on?: Cue; /** The layer that is clicked or pointed at. */ of?: string; /** Seconds it waits. */ wait?: number; /** Its place in the order of the page. */ turn?: number }
+export type Cue = 'click' | 'with' | 'after' | 'layer' | 'over';
+/** Where a click on a layer leads while the pages are shown. */
+export interface Tap { do: 'next' | 'back' | 'first' | 'last' | 'page' | 'link' | 'again' | 'end'; to?: string }
+/** How a stretch of a text differs from the rest of it. Size is a share of the text's own, so that it scales along. */
+export interface Mark { a: number; b: number; font?: string; weight?: TextStyle['weight']; italic?: boolean; underline?: boolean; strike?: boolean; fill?: string; back?: string; link?: string; k?: number; /** Raised or lowered, as a share of the size. */ up?: number }
+/** A block of a written document: what it is, and the space it keeps. Those on a page stand under each other. */
+export interface Block { is: 'p' | 'title' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'quote' | 'code' | 'list' | 'table' | 'image' | 'rule'; before: number; after: number; /** How far it is set in. */ in?: number; right?: number; /** Begins on a new page. */ fresh?: boolean; /** Ticked, for lists of things to do. */ done?: boolean; /** The block this one carries on, where a long one runs over several pages. */ run?: string; /** A numbered list that begins again, and with what. */ start?: number; /** Where a picture or a table stands between the edges. */ align?: 'center' | 'right'; /** Its level in a list, 0 at the top. */ deep?: number; /** How its number is written with those of the levels above it: “%1.%2a)”. */ num?: string; /** Behind its words. */ bg?: string; /** A line along its left side. */ bar?: string }
+/** A place the words jump to at a tab. */
+export interface TabStop { x: number; to?: 'right' | 'center'; /** Fills the gap, as the dots do in a table of contents. */ lead?: string }
+export interface Show { in?: Play; out?: Play; loop?: Play }
 /** What hides parts of a layer: opaque pixels show it. */
 export interface Mask { asset: string; off?: boolean; invert?: boolean; /** How much it hides, 0 to 1. */ density?: number; /** Softens its edges, in units of the layer. */ feather?: number }
 /** A shape that cuts a layer. Its points lie in a box of `w` by `h`, which follows the box of the layer. */
@@ -32,8 +50,8 @@ export interface Cut { subs: Sub[]; w: number; h: number; evenodd?: boolean; off
 export interface Fade { of: 'light' | 'red' | 'green' | 'blue'; own: [number, number]; under: [number, number]; soft: number }
 interface Base {
   /** Effects as graphs, in the same form as on a clip of the video studio. */ nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; drives?: Drives;
-  /** Points over time, by what they change. */ keys?: Keys; /** The stretch of time it is there for. */ span?: [number, number];
-  mask?: Mask; cut?: Cut; fade?: Fade; /** Only shows where the layer beneath it has something. */ clip?: boolean; styles?: Styles;
+  /** Points over time, by what they change. */ keys?: Keys; /** Functions and formulas that drive its dials. */ fns?: Fns; /** What a driven dial holds without them. The layer itself always has the value that is seen. */ rest?: Record<string, number>; /** The stretch of time it is there for. */ span?: [number, number];
+  mask?: Mask; cut?: Cut; fade?: Fade; /** Only shows where the layer beneath it has something. */ clip?: boolean; styles?: Styles; show?: Show; /** What a click does while the pages are shown. */ tap?: Tap; /** Its place in the flow of a written document. */ block?: Block; /** Stands on every page of a written document, as a header does. Copies share this name. */ every?: string;
   id: string; name: string; x: number; y: number; w: number; h: number; rot: number;
   opacity: number; hidden?: boolean; locked?: boolean; blend: Blend; shadow?: Shadow; adjust?: Partial<Adjust>;
   fill: string | null; grad?: Gradient; stroke: string | null; strokeW: number; dash?: number[]; /** How the outline is drawn. */ edge?: LineLook; /** The outline is painted by a brush, and stays a line. */ ink?: Ink;
@@ -53,10 +71,10 @@ export interface PolyNode extends Base { type: 'polygon' | 'star'; sides: number
 /** Path points sit in the node's own box: 0..w, 0..h. */
 export interface PathNode extends Base { type: 'path'; subs: Sub[]; arrow?: boolean; evenodd?: boolean; round?: number }
 export interface TextStyle { font: string; size: number; weight: 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900; italic: boolean; underline: boolean; strike: boolean; align: 'left' | 'center' | 'right' | 'justify'; line: number; letter: number; word: number }
-export interface TextNode extends Base, TextStyle { type: 'text'; text: string; auto: boolean; valign: 'top' | 'middle' | 'bottom'; list: 'none' | 'bullet' | 'number'; /** A line the letters stand on, in a box of its own size. */ along?: { subs: Sub[]; w: number; h: number; from?: number; lift?: number; flip?: boolean } }
+export interface TextNode extends Base, TextStyle { type: 'text'; text: string; auto: boolean; valign: 'top' | 'middle' | 'bottom'; list: 'none' | 'bullet' | 'number'; /** The number a list begins with. */ first?: number; /** What stands before an item: a sign, or a number written like the first one, as in “a)” or “IV.”. */ mark?: string; /** How far the first line is set in. Below zero, all the others are. */ indent?: number; tabs?: TabStop[]; /** Its last line goes on elsewhere, so it is as wide as the others when both edges are straight. */ more?: boolean; marks?: Mark[]; /** A line the letters stand on, in a box of its own size. */ along?: { subs: Sub[]; w: number; h: number; from?: number; lift?: number; flip?: boolean } }
 export interface ImageNode extends Base { type: 'image'; asset: string; crop?: { x: number; y: number; w: number; h: number }; flipX?: boolean; flipY?: boolean; radius: number }
-export interface Cell { t: string; align?: TextStyle['align']; bold?: boolean; italic?: boolean; fill?: string | null; color?: string }
-export interface TableNode extends Base, TextStyle { type: 'table'; cols: number[]; rows: number[]; cells: Cell[][]; head: boolean; headFill: string; headColor: string; pad: number }
+export interface Cell { t: string; align?: TextStyle['align']; bold?: boolean; italic?: boolean; fill?: string | null; color?: string; /** How a number is written, as spreadsheets say it. */ num?: string; font?: string; size?: number; underline?: boolean; strike?: boolean; valign?: 'top' | 'middle' | 'bottom'; wrap?: boolean; /** Lines at the top, right, bottom and left. */ edge?: (string | null)[]; /** Stretches of its words that look different. */ marks?: Mark[] }
+export interface TableNode extends Base, TextStyle { type: 'table'; cols: number[]; rows: number[]; cells: Cell[][]; head: boolean; headFill: string; headColor: string; pad: number; /** Cells joined into one: row, column, rows, columns. */ joins?: [number, number, number, number][]; /** Works as a spreadsheet: numbers stand right, long words run over empty neighbours. */ sheet?: boolean; /** Rows and columns that stay in view. */ hold?: { r: number; c: number }; /** Columns that show only what matches. */ sift?: { c: number; has: string }[]; tall?: number[] }
 /** Black box in the editor. On export the page beneath is flattened to pixels so nothing survives under it. */
 export interface RedactNode extends Base { type: 'redact' }
 /** An AcroForm field. `origin` marks one that came with the opened PDF. */
@@ -72,15 +90,18 @@ export type GuideKind = 'square' | 'iso' | 'tri' | 'diagonal' | 'one' | 'two' | 
 export interface DrawGuide { kind: GuideKind; off?: boolean; /** Strokes follow the lines. */ snap?: boolean; size: number; parts: number; angle: number; color: string; alpha: number; pts: { x: number; y: number }[] }
 export interface Mirror { kind: 'x' | 'y' | 'both' | 'turn' | 'kaleido'; n: number; x: number; y: number; angle: number; off?: boolean }
 export type Unit = 'px' | 'mm' | 'cm' | 'in' | 'pt';
-export interface Page { id: string; name: string; w: number; h: number; bg: string | null; margin: number; src?: { asset: string; index: number; rot: number }; nodes: Node[]; guides?: { x: number[]; y: number[] }; cols?: { n: number; gap: number }; bleed?: number; /** Lines to draw along, and what repeats every stroke. */ draw?: DrawGuide; mirror?: Mirror;
+export interface Page { id: string; name: string; w: number; h: number; bg: string | null; margin: number; /** Its margins, where they differ: top, right, bottom and left. */ room?: [number, number, number, number]; /** What the speaker reads. */ notes?: string; /** How it comes in when the pages are shown. */ enter?: Play; /** Seconds after which the next page comes by itself. */ stay?: number; /** Left out when the pages are shown. */ skip?: boolean; src?: { asset: string; index: number; rot: number }; nodes: Node[]; guides?: { x: number[]; y: number[] }; cols?: { n: number; gap: number }; bleed?: number; /** Lines to draw along, and what repeats every stroke. */ draw?: DrawGuide; mirror?: Mirror;
   /** Set once something on it moves. */ time?: Time; /** The canvas it lies on, and where. */ board?: string; at?: { x: number; y: number }; /** The endless room around the pages of a canvas. */ loose?: boolean }
-export interface Board { id: string; name: string; /** How its pages lie: freely, or lined up. */ flow?: 'free' | 'column' | 'row' | 'spread' }
+export interface Board { id: string; name: string; /** How its pages lie: freely, or lined up. */ flow?: 'free' | 'column' | 'row' | 'spread'; /** What it was made for: running text, spreadsheets or slides. It only decides which tools come first. */ kind?: BoardKind }
+export type BoardKind = 'text' | 'sheet' | 'slides'
 /** Variables. Text and cells use them as {{name}}; unset required ones show red. */
 export interface Field { name: string; type: 'text' | 'number' | 'date' | 'time' | 'tel'; value: string; optional?: boolean }
 export interface Doc { id: string; name: string; pages: Page[]; fields: Field[]; boards?: Board[]; /** Saved colours. */ swatches?: string[]; /** What rulers count in, dots per inch, and how much larger the real thing is. */ unit?: Unit; dpi?: number; ratio?: number }
 
 let n = 0;
 export const uid = (p = 'n') => `${p}${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+/** The margins of a page: top, right, bottom and left. */
+export const roomOf = (p: Page): [number, number, number, number] => p.room ?? [p.margin, p.margin, p.margin, p.margin];
 export const nodeName = (t: Node['type']): string => ({ rect: T.t_rect, ellipse: T.t_ellipse, polygon: T.t_polygon, star: T.t_star, path: T.path, text: T.text, image: T.picture, table: T.table, redact: T.t_redact, field: T.t_field, group: T.group, adjust: 'Adjustment' })[t];
 
 const base = (type: Node['type'], x: number, y: number, w: number, h: number) => ({ id: uid(), name: nodeName(type), x, y, w, h, rot: 0, opacity: 1, blend: 'normal' as Blend, fill: null as string | null, stroke: null as string | null, strokeW: 1 });

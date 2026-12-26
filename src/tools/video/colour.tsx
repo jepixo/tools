@@ -304,7 +304,7 @@ const LooksBody: React.FC<PaneProps> = () => {
 const useSamples = (box: React.RefObject<HTMLDivElement | null>, clip: Layer | undefined, s: Studio, key: string) => {
   const run = useRef(0); useEffect(() => () => cancelAnimationFrame(run.current), []);
   usePicture(() => {
-    if (!clip || s.engine.playing || !box.current) return; cancelAnimationFrame(run.current); const top = box.current.closest('.ms-lib') ?? box.current;
+    if (!clip || s.engine.playing || !box.current) return; cancelAnimationFrame(run.current); const top = box.current.closest('.fx-room') ?? box.current.closest('.ms-lib') ?? box.current;
     const todo = [...box.current.querySelectorAll<HTMLCanvasElement>('canvas')], next = () => { const r = top.getBoundingClientRect(), i = todo.findIndex((c) => { const q = c.getBoundingClientRect(); return q.bottom > r.top - 60 && q.top < r.bottom + 60; }); if (i < 0 || s.engine.playing) return; const [c] = todo.splice(i, 1); s.engine.small(clip, [{ id: 'fx', v: {}, fx: c.dataset.fx }], 150, c); run.current = requestAnimationFrame(next); }; next();
     (top as HTMLElement).onscroll = () => { cancelAnimationFrame(run.current); run.current = requestAnimationFrame(next); };
   }, [clip?.id, assetOf(clip), key]);
@@ -325,21 +325,41 @@ export const KeyColour: React.FC<{ g: Grade; n: ColourNode }> = ({ g, n }) => {
 };
 /** Says so when an effect rests because its strip on the timeline is shorter than the layer. */
 export const Resting: React.FC<{ g: Grade; n: ColourNode }> = ({ g, n }) => { useClock(g.s.engine.clock); const t = momentOf(g); if (!n.when || (t >= n.when[0] && t <= n.when[1])) return null; const its = inside(g.s.project, g.sel); return <div className="cm-rest"><span>Not working here. Its strip covers {n.when.map((x) => `${Math.max(0, its ? its.at(x) - its.from : x).toFixed(1)}`).join(' to ')} s of this layer.</span><button type="button" className="ms-btn" onClick={() => g.edit((l) => l.map((x) => (x.id === n.id ? { ...x, when: undefined } : x)))}>Use it all the time</button></div>; };
-/** Every effect on a clip in the order they work, each with its sliders. Another one can be dropped on it. */
-export const EffectStack: React.FC = () => {
-  const g = useGrade(), { s, clip, nodes, sel } = g, l = nodes.filter((n) => effectOf(n.fx)), [shut, setShut] = useState<string[]>([]); if (!clip) return <Empty />;
-  const change = (id: string, fn: (n: ColourNode) => ColourNode) => g.edit((q) => q.map((n) => (n.id === id ? fn(n) : n))), move = (id: string, by: 1 | -1) => g.edit((q) => shift(q, id, by) ?? q), gone = (id: string) => g.edit((q) => remove(q, id));
-  return <div className="ms-insp-body fx-stack" onDragOver={(e) => { if (e.dataTransfer.types.includes(FX_CARD)) e.preventDefault(); }} onDrop={(e) => { const fx = e.dataTransfer.getData(FX_CARD); if (!fx) return; e.preventDefault(); e.stopPropagation(); layEffect(s, clip.id, fx); }}>
-    {l.map((n) => { const e = effectOf(n.fx)!, open = !shut.includes(n.id); return <section key={n.id} className={cx('fx-one', n.off && 'is-off')}>
-      <header {...menu(() => [{ name: 'On', on: !n.off, run: () => change(n.id, (x) => ({ ...x, off: !x.off })) }, { name: 'Move up', off: !shift(nodes, n.id, -1), run: () => move(n.id, -1) }, { name: 'Move down', off: !shift(nodes, n.id, 1), run: () => move(n.id, 1) }, { name: 'Show in the node graph', run: () => { s.setColour({ board: g.board, node: n.id }); s.show('nodes', { mode: g.sel.kind === 'whole' ? 'whole' : g.board }); } }, null, { name: 'Remove', bad: true, run: () => gone(n.id) }], e.name)}>
-        <button type="button" aria-expanded={open} onClick={() => setShut(open ? [...shut, n.id] : shut.filter((x) => x !== n.id))}><IconChevronRight size={15} stroke={2.6} />{e.name}</button>
-        <IconButton tip={n.off ? 'Turn on' : 'Turn off'} onClick={() => change(n.id, (x) => ({ ...x, off: !x.off }))}><IconPower size={16} /></IconButton><IconButton tip="Remove" onClick={() => gone(n.id)}><IconTrash size={16} /></IconButton></header>
-      {open && <><Resting g={g} n={n} /><KeyColour g={g} n={n} /></>}{open && [...e.dials, MIX].map((d) => <Turn key={d.id} sel={sel} dial={nodeDial(named(n.id, d.id))} />)}
-    </section>; })}
-    {!l.length && <p className="ms-note">Drag an effect onto a clip, a text, the picture or here.</p>}
-    <button type="button" className="ms-btn" onClick={() => (s.compact || s.shelves.size ? s.openTab('effects') : s.show('effects'))}><IconPlus size={17} />Add an effect</button></div>;
+/** One effect that is on a layer, with its sliders. */
+const Applied: React.FC<{ open: boolean; onOpen: (open: boolean) => void }> = ({ open, onOpen }) => {
+  const g = useGrade(), { s, node: n, nodes, sel } = g, e = effectOf(n?.fx); if (!n || !e) return null;
+  const flip = () => g.patch((x) => ({ ...x, off: !x.off })), move = (by: 1 | -1) => g.edit((q) => shift(q, n.id, by) ?? q), gone = () => g.edit((q) => remove(q, n.id));
+  return <section className={cx('fx-one', n.off && 'is-off')} data-node={n.id}>
+    <header {...menu(() => [{ name: 'On', on: !n.off, run: flip }, { name: 'Move up', off: !shift(nodes, n.id, -1), run: () => move(-1) }, { name: 'Move down', off: !shift(nodes, n.id, 1), run: () => move(1) }, { name: 'Show in the node graph', run: () => { s.setColour({ board: g.board, node: n.id }); s.show('nodes', { mode: sel.kind === 'whole' ? 'whole' : g.board }); } }, null, { name: 'Remove', bad: true, run: gone }], e.name)}>
+      <button type="button" aria-expanded={open} onClick={() => onOpen(!open)}><IconChevronRight size={15} stroke={2.6} />{e.name}</button>
+      {open && <Reset g={g} tip="Reset this effect" on={(x) => x} ids={e.dials.map((d) => d.id)} />}<IconButton tip={n.off ? 'Turn on' : 'Turn off'} onClick={flip}><IconPower size={16} /></IconButton><IconButton tip="Remove" onClick={gone}><IconTrash size={16} /></IconButton></header>
+    {open && <><Resting g={g} n={n} /><KeyColour g={g} n={n} />{[...e.dials, MIX].map((d) => <Turn key={d.id} sel={sel} dial={nodeDial(named(n.id, d.id))} />)}
+      <label className="ms-line"><span>Mix as</span><select className="ms-field" aria-label="Mix as" value={n.blend ?? 'normal'} onChange={(x) => g.patch((y) => ({ ...y, blend: x.target.value as Blend }))}>{BLENDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label></>}
+  </section>;
 };
-const EffectsHead: React.FC<PaneProps> = ({ opt, set, w }) => { const g = useGrade(), e = effectOf(g.node?.fx), list = opt.tab !== 'set' || !e; return <><Pick label="Effects" value={list ? 'list' : 'set'} items={[{ value: 'list', label: 'All' }, { value: 'set', label: e && w > 300 ? e.name : 'Settings' }]} onChange={(tab) => set({ tab: tab === 'set' && !e ? 'list' : tab })} />{list ? w > 240 && <><span className="is-end" /><input type="search" className="ms-field fx-find" placeholder="Search" aria-label="Search effects" value={(opt.find as string) ?? ''} onChange={(x) => set({ find: x.target.value })} /></> : <><Which g={g} /><span className="is-end" /><Reset g={g} tip="Reset this effect" on={(n) => n} ids={e.dials.map((d) => d.id)} /></>}</>; };
+/** What is on a layer in the order it works, from the compositing graph and then from the colours. */
+const appliedTo = (clip: Layer) => (['comp', 'nodes'] as const).flatMap((board) => listOf(clip, board).filter((n) => effectOf(n.fx)).map((n) => ({ board, n })));
+const AppliedList: React.FC<{ clip: Layer; isOpen: (id: string) => boolean; onOpen: (id: string, open: boolean) => void }> = ({ clip, isOpen, onOpen }) => <>{appliedTo(clip).map(({ board, n }) => <BoardContext.Provider key={n.id} value={board}><NodeContext.Provider value={n.id}><Applied open={isOpen(n.id)} onOpen={(v) => onOpen(n.id, v)} /></NodeContext.Provider></BoardContext.Provider>)}</>;
+/** Every effect on a clip, each with its sliders. Another one can be dropped on it. */
+export const EffectStack: React.FC = () => {
+  const { s, clip } = useGrade(), [shut, setShut] = useState<string[]>([]); if (!clip) return <Empty />;
+  return <div className="ms-insp-body fx-stack" onDragOver={(e) => { if (e.dataTransfer.types.includes(FX_CARD)) e.preventDefault(); }} onDrop={(e) => { const fx = e.dataTransfer.getData(FX_CARD); if (!fx) return; e.preventDefault(); e.stopPropagation(); layEffect(s, clip.id, fx); }}>
+    <AppliedList clip={clip} isOpen={(id) => !shut.includes(id)} onOpen={(id, v) => setShut(v ? shut.filter((x) => x !== id) : [...shut, id])} />
+    {!appliedTo(clip).length && <p className="ms-note">Drag an effect onto a clip, a text, the picture or here.</p>}
+    <button type="button" className="ms-btn" onClick={() => (s.shelves.size ? s.openTab('effects') : s.show('effects'))}><IconPlus size={17} />Add an effect</button></div>;
+};
+/** Effects on a phone, all in one place: what is on the layer, with one of them open, and every effect there is below. */
+const EffectsRoom: React.FC<PaneProps> = (p) => {
+  const { s, clip } = useGrade(), box = useRef<HTMLDivElement>(null), node = s.colour.node, [open, setOpen] = useState(node), find = String(p.opt.find ?? '').trim(), list = clip ? appliedTo(clip) : [], ids = list.map((x) => x.n.id).join();
+  // One that was just added, or pressed on the timeline, opens and comes into view.
+  useEffect(() => { setOpen(node); }, [node]);
+  useEffect(() => { if (open && ids.includes(open)) box.current?.querySelector(`[data-node="${open}"]`)?.scrollIntoView({ block: 'start' }); }, [open, ids]);
+  if (!clip) return <Empty />;
+  return <div className="ms-lib fx-room" ref={box}>
+    {!find && list.length > 0 && <div className="fx-stack"><h4>{clip.id === 'whole' ? 'On the whole video' : 'text' in clip ? 'On this text' : 'On this clip'}</h4><AppliedList clip={clip} isOpen={(id) => id === open} onOpen={(id, v) => setOpen(v ? id : '')} /></div>}
+    <EffectsBody {...p} opt={{ find }} set={() => undefined} /></div>;
+};
+const EffectsHead: React.FC<PaneProps> = ({ opt, set, w }) => { const g = useGrade(), e = effectOf(g.node?.fx), list = opt.tab !== 'set' || !e; if (g.s.compact) return <><b>Effects</b><span className="is-end" /><input type="search" className="ms-field fx-find" placeholder="Search" aria-label="Search effects" value={(opt.find as string) ?? ''} onChange={(x) => set({ find: x.target.value })} /></>; return <><Pick label="Effects" value={list ? 'list' : 'set'} items={[{ value: 'list', label: 'All' }, { value: 'set', label: e && w > 300 ? e.name : 'Settings' }]} onChange={(tab) => set({ tab: tab === 'set' && !e ? 'list' : tab })} />{list ? w > 240 && <><span className="is-end" /><input type="search" className="ms-field fx-find" placeholder="Search" aria-label="Search effects" value={(opt.find as string) ?? ''} onChange={(x) => set({ find: x.target.value })} /></> : <><Which g={g} /><span className="is-end" /><Reset g={g} tip="Reset this effect" on={(n) => n} ids={e.dials.map((d) => d.id)} /></>}</>; };
 /** Files to put into the graph: pull one onto a node, a wire or an empty spot, or press it to lay it over the chosen node. */
 const GraphFiles: React.FC<{ find: string }> = ({ find }) => {
   const g = useGrade(), { s, clip, node } = g, files = s.assets.filter((a) => a.kind !== 'audio' && !a.hidden && (!find || a.name.toLowerCase().includes(find))); if (!clip) return <Empty />;
@@ -364,7 +384,7 @@ const EffectsBody: React.FC<PaneProps> = ({ opt, set }) => {
   if (!clip) return <Empty />;
   if (show) return <div className="ms-insp-body is-many"><Resting g={g} n={node!} /><KeyColour g={g} n={node!} /><Dials g={g} ids={[...now.dials.map((d) => d.id), MIX.id]} /><label className="ms-line"><span>Mix as</span><select className="ms-field" aria-label="Mix as" value={node!.blend ?? 'normal'} onChange={(e) => g.patch((n) => ({ ...n, blend: e.target.value as Blend }))}>{BLENDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label><button type="button" className="ms-btn" onClick={() => { g.edit((l) => remove(l, node!.id)); set({ tab: 'list' }); }}><IconTrash size={17} />Remove</button></div>;
   const groups = GROUPS.map((name) => [name, EFFECTS.filter((e) => e.group === name && hit(e))] as const).filter(([, l]) => l.length);
-  return <div className="ms-lib"><div className="ms-grid fx-list" ref={box}>{groups.map(([name, l]) => <React.Fragment key={name}><h4>{name}</h4>{l.map((e) => <div key={e.id} className="cg-look"><button type="button" className="ms-card" aria-pressed={now === e} draggable onDragStart={(x) => { x.dataTransfer.setData(FX_CARD, e.id); x.dataTransfer.effectAllowed = 'copy'; }} onClick={() => { plantEffect(g, e.id); /* A graph in sight shows the settings on the node itself. */ if (!document.querySelector('.ms .ng')) set({ tab: 'set' }); }} onContextMenu={(x) => openMenu(x, [{ name: 'Add after this node', run: () => plantEffect(g, e.id) }, { name: 'Add at the end', run: () => plantEffect(g, e.id, outOf(g.nodes)) }], e.name)}><canvas data-fx={e.id} width={96} height={72} /><span>{e.name}</span></button></div>)}</React.Fragment>)}{!groups.length && <p className="ms-note">No effect with that name.</p>}</div></div>;
+  return <div className="ms-lib"><div className="ms-grid fx-list" ref={box}>{groups.map(([name, l]) => <React.Fragment key={name}><h4>{name}</h4>{l.map((e) => <div key={e.id} className="cg-look"><button type="button" className="ms-card" aria-pressed={!s.compact && now === e} draggable onDragStart={(x) => { x.dataTransfer.setData(FX_CARD, e.id); x.dataTransfer.effectAllowed = 'copy'; }} onClick={() => { if (s.compact && !document.querySelector('.ms .ng')) { layEffect(s, clip.id, e.id); return; } plantEffect(g, e.id); /* A graph in sight shows the settings on the node itself. */ if (!document.querySelector('.ms .ng')) set({ tab: 'set' }); }} onContextMenu={(x) => openMenu(x, [{ name: 'Add after this node', run: () => plantEffect(g, e.id) }, { name: 'Add at the end', run: () => plantEffect(g, e.id, outOf(g.nodes)) }], e.name)}><canvas data-fx={e.id} width={96} height={72} /><span>{e.name}</span></button></div>)}</React.Fragment>)}{!groups.length && <p className="ms-note">No effect with that name.</p>}</div></div>;
 };
 const own = (Body: React.FC<PaneProps>): React.FC<PaneProps> => (p) => { const { node } = useGrade(); return node?.kind ? <p className="ms-note kf-empty">This node has no colours of its own. Choose another one to change its colours.</p> : <Body {...p} />; };
 /** What a compositor reaches for most, above the graph. */
@@ -397,7 +417,7 @@ const ModeHead: React.FC<PaneProps> = (p) => {
 const ModeBody: React.FC<PaneProps> = (p) => { const { mode, id } = useShown(p); return <Moded p={p} body>{mode === 'comp' ? <CompBody key={id} {...p} /> : <GraphBody key={`${mode}${id}`} {...p} />}</Moded>; };
 export const COLOUR_EDITORS: Record<string, Editor> = {
   nodes: { name: 'Nodes', group: 'Compositing', icon: IconSitemap, hue: HUE.blue, Head: ModeHead, Body: ModeBody },
-  effects: { name: 'Effects', group: 'Colour', icon: IconSparkles, hue: HUE.yellow, Head: EffectsHead, Body: EffectsBody },
+  effects: { name: 'Effects', group: 'Colour', icon: IconSparkles, hue: HUE.yellow, Head: EffectsHead, Body: (p) => (useStudio().compact ? <EffectsRoom {...p} /> : <EffectsBody {...p} />) },
   wheels: { name: 'Wheels', group: 'Colour', icon: IconColorFilter, hue: HUE.blue, Head: WheelsHead, Body: own(WheelsBody) },
   track: { name: 'Tracker', group: 'Compositing', icon: IconCube, hue: HUE.green, Head: TrackHead, Body: TrackBody },
   hdr: { name: 'HDR wheels', group: 'Colour', icon: IconSunHigh, hue: HUE.blue, Head: HdrHead, Body: own(HdrBody) },

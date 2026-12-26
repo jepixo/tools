@@ -4,16 +4,16 @@ import { HUE } from '../../app/ToolIcon';
 import { useI18n, type MessageKey } from '../../i18n';
 import { cx, toast } from '../../ui';
 import { VOICE_PRESETS, applyAudioEffects, formatAudioTime, getAudioContext } from '../../utils/audioCore';
-import { Fader, IconButton, Pick, clamp } from '../media/kit';
+import { NameBox, Fader, IconButton, Pick, clamp } from '../media/kit';
 import { menu, openMenu } from '../media/Ctx';
 import { DialActs, dialMenu } from '../media/dial';
 import { Pop, type PaneProps } from '../media/panes';
 import { deviceActs, pluginActs, trackActs } from './menus';
 import { PAN, SEND, VOLUME, gainOf, reTime } from './auto';
 import { Moves } from './Automation';
-import { KINDS, newDevice } from './devices';
+import { KINDS, MIXED, newDevice, type Device } from './devices';
 import { toDb, dbText } from './dsp';
-import { MASTER, lengthOf, pieceOf, type Tap, type Track } from './mixer';
+import { MASTER, lengthOf, pieceOf, type Tap } from './mixer';
 import { DeviceMenu, Knob, heights, hill, rule } from './Rack';
 import { aimed, carry, freqAt, hz, receive, sheet, tint, useFrame, useLastAim, useStudio } from './studio';
 
@@ -42,32 +42,41 @@ const Slide: React.FC<{ value: number; onChange: (g: number) => void; label: str
     <input className="au-db" aria-label={`${label} in decibels`} value={typed ?? text} onFocus={(e) => { setTyped(text); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onChange={(e) => setTyped(e.target.value)} onBlur={() => { const v = parseFloat((typed ?? '').replace(',', '.')); if (Number.isFinite(v)) onChange(clamp(10 ** (v / 20), 0, TOP)); setTyped(undefined); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></>;
 };
 
-const Inserts: React.FC<{ home: string; fx: Track['fx'] }> = ({ home, fx }) => {
-  const s = useStudio();
-  return <div className="au-ins">{fx.map((d) => KINDS[d.kind] && <button key={d.id} type="button" className={cx(!d.on && 'is-off')} style={{ '--hue': KINDS[d.kind].hue } as React.CSSProperties} data-tip="Click to bypass, drag to move" {...carry({ type: 'move', home, id: d.id }, KINDS[d.kind].name)} {...menu(() => deviceActs(s, home, d), KINDS[d.kind].name)} onClick={() => s.setFx(home, (l) => l.map((x) => (x.id === d.id ? { ...x, on: !x.on } : x)))}><i className="au-dot" />{KINDS[d.kind].name}</button>)}
-    <Pop tip="Add plugin" wide button={<IconPlus size={15} />}>{(shut) => <DeviceMenu onPick={(k) => { shut(); s.addDevice(newDevice(k), home); }} />}</Pop></div>;
+/** The plugins of one strip, one slot each, top to bottom. What comes out of a slot goes into the next. */
+const Slots: React.FC<{ home: string; name: string; hue?: string; fx: Device[] }> = ({ home, name, hue, fx }) => {
+  const s = useStudio(), [over, setOver] = useState(-1), n = Math.max(8, fx.length + 1), ends = { onDragLeave: () => setOver(-1) };
+  const into = (i: number) => ({ ...ends, onDragOver: (e: React.DragEvent) => { e.preventDefault(); if (over !== i) setOver(i); }, onDrop: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setOver(-1); receive(s, home, Math.min(i, fx.length), e.ctrlKey); } });
+  return <aside className="au-slots" style={{ '--hue': hue ?? 'var(--text)' } as React.CSSProperties} aria-label={`Plugins on ${name}`}><h4>{name}</h4><ol>{Array.from({ length: n }, (_, i) => {
+    const d = fx[i], k = d && KINDS[d.kind];
+    if (!k) return <li key={`no${i}`} className={cx('is-free', over === i && 'is-over')} {...into(i)}><Pop tip="Add plugin" wide button={<><b>{i + 1}</b><span>Empty</span><IconPlus size={14} /></>}>{(shut) => <DeviceMenu onPick={(x) => { shut(); s.addDevice(newDevice(x), home); }} />}</Pop></li>;
+    return <li key={d.id} className={cx(!d.on && 'is-off', over === i && 'is-over')} style={{ '--hue': k.hue } as React.CSSProperties} {...into(i)} {...carry({ type: 'move', home, id: d.id }, k.name)} {...menu(() => deviceActs(s, home, d), k.name)}>
+      <button type="button" className="au-lamp" aria-pressed={d.on} aria-label={d.on ? `Bypass ${k.name}` : `Turn ${k.name} on`} data-tip={d.on ? 'Bypass' : 'Turn on'} onClick={() => s.setFx(home, (l) => l.map((x) => (x.id === d.id ? { ...x, on: !x.on } : x)))}><i /></button>
+      <button type="button" className="au-slot" data-tip="Click for its knobs, drag to move" onClick={() => s.rack(home, d.id)}>{k.name}</button>
+      <Moves at={{ home, dev: d.id }} q={MIXED(d)}>{(v, on) => <Knob small param={MIXED(d)} value={v} onChange={on} />}</Moves></li>;
+  })}</ol></aside>;
 };
+const Dots: React.FC<{ fx: Device[] }> = ({ fx }) => <div className="au-dots" aria-hidden>{fx.map((d) => KINDS[d.kind] && <i key={d.id} className={cx(!d.on && 'is-off')} style={{ background: KINDS[d.kind].hue }} />)}</div>;
 
-/** A phone has little height, so there the plugins start hidden; the strips scroll when they are shown. */
-const insOn = (opt: PaneProps['opt'], compact: boolean, h: number) => (compact ? (opt.ins as boolean | undefined) ?? h > 330 : opt.ins !== false && h > 330);
-export const MixerHead: React.FC<PaneProps> = ({ opt, set, h }) => { const s = useStudio(), on = s.compact ? insOn(opt, true, h) : opt.ins !== false; return <><IconButton tip="Plugins" on={on} onClick={() => set({ ins: !on })}><IconRouteAltRight size={17} /></IconButton><button type="button" className="pn-pop-b" onClick={s.addBus}><IconPlus size={16} />Bus</button></>; };
-export const MixerBody: React.FC<PaneProps> = ({ opt, h }) => {
-  const s = useStudio(), live = useRef(s), { tracks, master } = s.project, buses = tracks.filter((t) => t.bus), ins = insOn(opt, s.compact, h);
+/** Low panels start without the slots. */
+const insOn = (opt: PaneProps['opt'], w: number) => (opt.ins as boolean | undefined) ?? w > 300;
+export const MixerHead: React.FC<PaneProps> = ({ opt, set, w }) => { const s = useStudio(), on = insOn(opt, w); return <><IconButton tip="Plugin slots" on={on} onClick={() => set({ ins: !on })}><IconRouteAltRight size={17} /></IconButton><button type="button" className="pn-pop-b" onClick={s.addBus}><IconPlus size={16} />Bus</button></>; };
+export const MixerBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
+  const s = useStudio(), live = useRef(s), { tracks, master } = s.project, buses = tracks.filter((t) => t.bus), main = !!opt.main || !s.track, on = main ? { home: MASTER, name: 'Master', hue: undefined, fx: master.fx } : { home: s.track!.id, name: s.track!.name, hue: s.track!.hue, fx: s.track!.fx };
   live.current = s; const drop = (home: string) => ({ onDragOver: (e: React.DragEvent) => e.preventDefault(), onDrop: (e: React.DragEvent) => { e.preventDefault(); receive(s, home, undefined, e.ctrlKey); } });
   return (
-    <div className="au-mix">
+    <div className="au-desk"><div className="au-mix">
       {[...tracks.filter((t) => !t.bus), ...buses].map((t) => (
-        <section key={t.id} className={cx('au-strip', t.id === s.track?.id && 'is-on', t.bus && 'is-bus')} style={{ '--hue': t.hue } as React.CSSProperties} {...drop(t.id)} onContextMenu={(e) => { const box = e.currentTarget; menu(() => trackActs(() => live.current, t, () => box.querySelector<HTMLInputElement>('header input')?.focus()), t.name).onContextMenu(e); }} onPointerDown={() => { if (s.track?.id !== t.id) s.pick(t.id, t.clips[0]?.id ?? ''); }}>
-          <header><input aria-label="Track name" value={t.name} spellCheck={false} onChange={(e) => s.patchTrack(t.id, { name: e.target.value }, `${t.id}name`)} />{t.bus && <IconButton tip="Remove bus" onClick={() => s.edit((l) => l.filter((x) => x.id !== t.id).map((x) => { const { [t.id]: _, ...sends } = x.sends; return { ...x, sends }; }))}><IconTrash size={14} /></IconButton>}</header>
-          {ins && <Inserts home={t.id} fx={t.fx} />}
+        <section key={t.id} className={cx('au-strip', !main && t.id === s.track?.id && 'is-on', t.bus && 'is-bus')} style={{ '--hue': t.hue } as React.CSSProperties} {...drop(t.id)} onContextMenu={(e) => { const box = e.currentTarget; menu(() => trackActs(() => live.current, t, () => box.querySelector<HTMLInputElement>('header input')?.focus()), t.name).onContextMenu(e); }} onPointerDown={() => { if (opt.main) set({ main: false }); if (s.track?.id !== t.id) s.pick(t.id, t.clips[0]?.id ?? ''); }}>
+          <header><NameBox label="Track name" value={t.name} onName={(name) => s.patchTrack(t.id, { name })} />{t.bus && <IconButton tip="Remove bus" onClick={() => s.edit((l) => l.filter((x) => x.id !== t.id).map((x) => { const { [t.id]: _, ...sends } = x.sends; return { ...x, sends }; }))}><IconTrash size={14} /></IconButton>}</header>
+          <Dots fx={t.fx} />
           {(h > 260 || s.compact) && <div className="au-turns"><Moves at={{ home: t.id }} q={PAN}>{(v, on, extra) => <Knob small param={PAN} value={v} onChange={(pan) => on(Math.abs(pan) < 0.03 ? 0 : pan)} extra={extra} />}</Moves>{!t.bus && buses.map((b) => <span key={b.id} style={{ '--hue': b.hue } as React.CSSProperties}><Moves at={{ home: t.id }} q={{ ...SEND, id: b.id, name: b.name }}>{(v, on, extra) => <Knob small param={{ ...SEND, name: b.name }} value={v} onChange={on} extra={extra} />}</Moves></span>)}</div>}
           <div className="au-run"><Moves at={{ home: t.id }} q={VOLUME}>{(v, on, extra) => <Slide label={`${t.name} volume`} value={v} onChange={on} extra={extra} />}</Moves><Meter tap={() => s.player.rig?.strips.get(t.id)?.tap} /></div>
           <footer><button type="button" className={cx('ms-tog', t.muted && 'is-mute')} aria-label="Mute" aria-pressed={t.muted} onClick={() => s.patchTrack(t.id, { muted: !t.muted })}>M</button><button type="button" className={cx('ms-tog', t.solo && 'is-solo')} aria-label="Solo" aria-pressed={t.solo} onClick={() => s.patchTrack(t.id, { solo: !t.solo })}>S</button></footer>
         </section>
       ))}
       {!tracks.length && <p className="au-none">Tracks show up here as you add them.</p>}
-      <section className="au-strip is-master" {...drop(MASTER)} {...menu(() => [{ name: 'Add a plugin', more: () => pluginActs((kind) => s.addDevice(newDevice(kind), MASTER)) }, { name: 'Add a bus', run: s.addBus }, { name: 'Reset the volume', run: () => s.turn({ home: MASTER }, { [VOLUME.id]: 1 }) }], 'Master')}><header><b>Master</b></header>{ins && <Inserts home={MASTER} fx={master.fx} />}<div className="au-run"><Moves at={{ home: MASTER }} q={VOLUME}>{(v, on, extra) => <Slide label="Master volume" value={v} onChange={on} extra={extra} />}</Moves><Meter wide tap={() => s.player.rig?.tap} /></div></section>
-    </div>
+      <section className={cx('au-strip is-master', main && 'is-on')} onPointerDown={() => { if (!opt.main) set({ main: true }); }} {...drop(MASTER)} {...menu(() => [{ name: 'Add a plugin', more: () => pluginActs((kind) => s.addDevice(newDevice(kind), MASTER)) }, { name: 'Add a bus', run: s.addBus }, { name: 'Reset the volume', run: () => s.turn({ home: MASTER }, { [VOLUME.id]: 1 }) }], 'Master')}><header><b>Master</b></header><Dots fx={master.fx} /><div className="au-run"><Moves at={{ home: MASTER }} q={VOLUME}>{(v, on, extra) => <Slide label="Master volume" value={v} onChange={on} extra={extra} />}</Moves><Meter wide tap={() => s.player.rig?.tap} /></div></section>
+    </div>{insOn(opt, w) && <Slots key={on.home} {...on} />}</div>
   );
 };
 
@@ -129,12 +138,12 @@ export const PropsBody: React.FC<PaneProps> = () => {
   if (!k) return <p className="au-none">Select a clip or a track.</p>;
   const half = c ? lengthOf(c) / 2 : 1;
   return <div className="au-props">
-    {c && <section><h4>Clip</h4><input className="ms-field" aria-label="Clip name" value={c.name} onChange={(e) => s.patchClip(c.id, { name: e.target.value }, `${c.id}name`)} />
+    {c && <section><h4>Clip</h4><NameBox className="ms-field" label="Clip name" value={c.name} onName={(name) => s.patchClip(c.id, { name })} />
       <Fader label="Starts at" value={c.start} min={0} max={Math.max(30, c.start + 10)} digits={2} unit=" s" onChange={(start) => s.patchClip(c.id, { start }, `${c.id}start`)} /><Moves at={{ home: c.id }} q={gainOf(c)}>{(v, on, extra) => (c.plain ? <Fader label="Volume" value={v} min={0} max={2} scale={100} unit="%" reset={1} onChange={on} extra={extra} /> : <Fader label="Gain" value={v} min={-36} max={24} step={0.1} digits={1} unit=" dB" reset={0} onChange={on} extra={extra} />)}</Moves>
       <Fader label={t('daw.fadeIn')} value={c.fadeIn} min={0} max={half} digits={2} unit=" s" reset={0} onChange={(fadeIn) => s.patchClip(c.id, { fadeIn }, `${c.id}in`)} /><Fader label={t('daw.fadeOut')} value={c.fadeOut} min={0} max={half} digits={2} unit=" s" reset={0} onChange={(fadeOut) => s.patchClip(c.id, { fadeOut }, `${c.id}out`)} />
       <Fader label={t('au.speed')} value={speed} min={0.5} max={2} digits={2} unit="×" reset={1} onChange={setSpeed} /><button type="button" className="ms-btn" disabled={s.busy || Math.abs(speed - 1) < 0.005} onClick={() => void s.bake(c, (b) => applyAudioEffects(b, { speed })).then(() => setSpeed(1))}>{t(s.busy ? 'au.rendering' : 'daw.applyToClip')}</button>
       <p className="ms-note">{formatAudioTime(lengthOf(c))}, {c.buffer.numberOfChannels > 1 ? 'stereo' : 'mono'}, {hz(c.buffer.sampleRate)}Hz</p></section>}
-    <section><h4>{k.bus ? 'Bus' : 'Track'}</h4><input className="ms-field" aria-label="Track name" value={k.name} onChange={(e) => s.patchTrack(k.id, { name: e.target.value }, `${k.id}name`)} />
+    <section><h4>{k.bus ? 'Bus' : 'Track'}</h4><NameBox className="ms-field" label="Track name" value={k.name} onName={(name) => s.patchTrack(k.id, { name })} />
       <Moves at={{ home: k.id }} q={VOLUME}>{(v, on, extra) => <Fader label={t('daw.volume')} value={v} min={0} max={2} scale={100} unit="%" reset={1} onChange={on} extra={extra} />}</Moves><Moves at={{ home: k.id }} q={PAN}>{(v, on, extra) => <Fader label={t('daw.pan')} value={v} min={-1} max={1} scale={100} reset={0} onChange={on} extra={extra} />}</Moves>
       <div className="au-hues" role="radiogroup" aria-label="Colour">{HUES.map((x) => <button key={x} type="button" role="radio" aria-checked={x === k.hue} aria-label={x} style={{ background: x }} onClick={() => s.patchTrack(k.id, { hue: x })} />)}</div></section>
   </div>;

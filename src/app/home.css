@@ -131,7 +131,7 @@
 .landing { --blue: #3FC8FF; --rail: max(50px, 6.2vw); --panel: clamp(150px, 18.9vw, 330px); --line: #bfbfbf; } .landing[data-theme=dark] { --line: #777; }
 /* The title lines and whatever sits above the search box come in once the logo is nearly in place, and leave before it moves.
    Belt.tsx measures .t-rest, so the movement is on the text inside it. */
-.landing { --enter: 150ms; } .landing[data-returning] { --enter: 380ms; } .t-in { display: inline-block; }
+.landing { --enter: 150ms; } .landing[data-opening] { --enter: 420ms; } .landing[data-returning] { --enter: 380ms; } .t-in { display: inline-block; }
 .landing[data-phase=home]:not([data-leaving]) {
   .t-lead { animation: from-above 550ms cubic-bezier(.22,1,.36,1) var(--enter) backwards; }
   .t-in { animation: from-below 550ms cubic-bezier(.22,1,.36,1) calc(var(--enter) + 110ms) backwards; }
@@ -139,6 +139,15 @@
   .ask-files { animation: pop 450ms cubic-bezier(.34,1.56,.64,1) calc(var(--enter) + 260ms) backwards; }
   .ask-more button { animation: name 350ms var(--back) calc(var(--i) * 50ms) backwards; }
 }
+/* Coming from the splash screen (splash.ts), the rest of the page follows the logo in. Belt.tsx measures the box, so it is uncovered rather than moved. */
+.landing[data-opening][data-phase=home]:not([data-leaving], [data-returning]) {
+  .toolbox { animation: from-left 500ms cubic-bezier(.22,1,.36,1) 300ms backwards; }
+  .ask-box { animation: uncover 700ms cubic-bezier(.22,1,.36,1) 380ms backwards; }
+  .ask-line { animation: from-below 500ms cubic-bezier(.22,1,.36,1) 560ms backwards; }
+}
+/* An open tool comes in after the logo has set off for its corner. */
+.landing[data-opening][data-phase=files] { --wait: 320ms; }
+@keyframes from-left { from { transform: translateX(-100%); } } @keyframes uncover { from { clip-path: inset(0 100% 0 0 round 14px); } to { clip-path: inset(0 0 0 0 round 14px); } }
 .landing[data-leaving] {
   .t-lead { animation: to-above 280ms ease-in forwards; } .t-in { animation: to-below 280ms ease-in 60ms forwards; }
   .landing-links button + button { animation: to-below 250ms ease-in forwards; }

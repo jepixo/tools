@@ -1,5 +1,5 @@
 /** Things that are changed by dragging them. The style sheet gives the same list `touch-action: pan-x pan-y`. */
-const GRAB = '.au-knob > div, .au-slide, .au-mini, .au-close, .au-eq canvas, .ch-now, .ch-key, .cg-disc, .cg-jog, .cg-num, .cg-curve, .nr-bar, .hz-map, .wp-map, .tint-field', HOLD = 170, FAR = 7;
+const GRAB = '.au-knob > div, .au-slide, .au-mini, .au-close, .au-eq canvas, .ch-now, .ch-key, .st-key, .cg-disc, .cg-jog, .cg-num, .cg-curve, .nr-bar, .hz-map, .wp-map, .tint-field', HOLD = 170, FAR = 7;
 const mine = new WeakSet<Event>();
 const room = (el: Element) => { const s = getComputedStyle(el), on = /auto|scroll/; return { x: on.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1, y: on.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1, stop: s.touchAction === 'none' }; };
 

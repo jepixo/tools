@@ -1,14 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import ocrWorker from 'tesseract.js/dist/worker.min.js?url';
+import ocrCore from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url';
+import ocrCoreSimd from 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url';
+import { PDFDocument } from 'pdf-lib';
 import { Download, Lock, Unlock, Wrench } from 'lucide-react';
 import { DropZone } from '../../components/DropZone';
 import { baseName, formatBytes, pdfToBlob, triggerDownload } from '../../utils/format';
-import { openPdfJsDocument, renderPdfPageToCanvas, runQpdf } from '../../utils/pdfCore';
+import { openPdfJsDocument, renderPdfPageToCanvas, runQpdf, WrongPassword } from '../../utils/pdfCore';
 import { decodeImageToCanvas, canvasToBlob } from '../../utils/imageCodecs';
 import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
 import { FileOrder } from '../parts/FileOrder';
 import { asPdf } from '../parts/asPdf';
+import { pageText, pdfTrouble } from '../parts/pdfPages';
 import { useFiles, useResult } from '../parts/files';
 import { MultiSelect, Select } from '../parts/Select';
 import { useIdentity } from '../parts/identity';
@@ -19,6 +23,12 @@ const EXPORT_IDS = Object.fromEntries(EXPORTS.map((f) => [f, `pdf2${f}`]));
 const SECURITY = { protect: 'pdf-protect', unlock: 'pdf-unlock', repair: 'pdf-repair' };
 const OCR = { text: 'ocr-text', 'searchable-pdf': 'ocr-pdf' };
 type Shots = 'png' | 'jpeg' | 'webp';
+/** A module with one SIMD instruction: the faster OCR engine runs where this is accepted. */
+const SIMD = () => WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
+/** The most text one Excel cell may hold, and what fits on one slide. */
+const CELL = 32_000, SLIDE = 1800;
+const pieces = (text: string, size: number) => Array.from({ length: Math.max(1, Math.ceil(text.length / size)) }, (_, i) => text.slice(i * size, (i + 1) * size));
+const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /* 1. Protect / Unlock / Repair PDF via QPDF WASM */
 export const PdfSecurityTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
@@ -47,12 +57,20 @@ export const PdfSecurityTool: React.FC<ToolContextProps> = ({ attachedFiles, pre
           password ? [`--password=${password}`, '--decrypt', inP, outP] : ['--decrypt', inP, outP],
         );
       } else {
-        outBytes = await runQpdf(bytes, (inP, outP) => [inP, outP]);
+        outBytes = await runQpdf(bytes, (inP, outP) => [inP, outP]).catch(async (e) => {
+          // QPDF gives up when the list of where things are is broken. pdf-lib finds them by reading through the file.
+          if (e instanceof WrongPassword) throw e;
+          try {
+            const found = await PDFDocument.load(bytes, { throwOnInvalidObject: false });
+            if (!found.getPageCount()) throw e;
+            return await found.save();
+          } catch { throw e; }
+        });
       }
       const blob = new Blob([outBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
       setOut({ blob, name: `${baseName(file.name)}-${mode}.pdf` });
     } catch (e: any) {
-      setErr(e?.message || t('pdf.qpdfFailed'));
+      setErr(e instanceof WrongPassword ? t(mode === 'unlock' ? 'pdf.wrongPassword' : 'pdf.encryptedInput') : e?.message || t('pdf.qpdfFailed'));
     } finally {
       setBusy(false);
     }
@@ -98,30 +116,37 @@ export const PdfCompressTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   const { t, intlLocale } = useI18n();
   const file = attachedFiles[0] ?? null;
   const [quality, setQuality] = useState(65);
-  const [scale, setScale] = useState(1.2);
+  const [scale, setScale] = useState(110);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useResult(file, '');
+  const [err, setErr] = useResult(file, '');
   const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
   const run = async () => {
     if (!file) return;
     setBusy(true);
     setOut(null);
+    setErr('');
     try {
       const pdfJs = await openPdfJsDocument(file);
       const outDoc = await PDFDocument.create();
       for (let i = 1; i <= pdfJs.numPages; i++) {
         setProgress(t('pdf.compressingPage', { page: i, total: pdfJs.numPages }));
-        const canvas = await renderPdfPageToCanvas(pdfJs, i, scale);
+        const canvas = await renderPdfPageToCanvas(pdfJs, i, scale / 72);
         const jpgBlob = await canvasToBlob(canvas, 'image/jpeg', quality / 100);
         const img = await outDoc.embedJpg(await jpgBlob.arrayBuffer());
-        const page = outDoc.addPage([canvas.width, canvas.height]);
-        page.drawImage(img, { x: 0, y: 0, width: canvas.width, height: canvas.height });
+        const { width, height } = (await pdfJs.getPage(i)).getViewport({ scale: 1 });
+        outDoc.addPage([width, height]).drawImage(img, { x: 0, y: 0, width, height });
       }
-      const blob = await pdfToBlob(outDoc);
+      // Pages of plain text are often smaller as they were: the smallest is what comes out.
+      const asIs = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false }).then(pdfToBlob).catch(() => file);
+      const blob = [await pdfToBlob(outDoc), asIs, file].reduce((a, b) => (b.size < a.size ? b : a));
       setOut({ blob, name: `${baseName(file.name)}-compressed.pdf` });
       const pct = Math.round((1 - blob.size / file.size) * 100);
       setProgress(t(pct > 0 ? 'pdf.compressDone' : 'pdf.compressSame', { before: formatBytes(file.size), after: formatBytes(blob.size), pct }));
+    } catch (e: any) {
+      setProgress('');
+      setErr(pdfTrouble(e, t, t('pdf.opFailed')));
     } finally {
       setBusy(false);
     }
@@ -138,9 +163,9 @@ export const PdfCompressTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
         <div className="field">
           <span className="field-label">{t('pdf.resolution')}</span>
           <Select label={t('pdf.resolution')} value={scale} onChange={(v) => setScale(v)}>
-            <option value={0.9}>{t('pdf.res.compact')}</option>
-            <option value={1.2}>{t('pdf.res.balanced')}</option>
-            <option value={1.6}>{t('pdf.res.crisp')}</option>
+            <option value={80}>{t('pdf.res.compact')}</option>
+            <option value={110}>{t('pdf.res.balanced')}</option>
+            <option value={150}>{t('pdf.res.crisp')}</option>
           </Select>
         </div>
       </div>
@@ -153,6 +178,7 @@ export const PdfCompressTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
         )}
       </div>
       {progress && <div className="notice">{progress}</div>}
+      {err && <div className="notice warn">{err}</div>}
     </div>
   );
 };
@@ -165,12 +191,14 @@ export const PdfToImagesTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   const [scale, setScale] = useState(2);
   const job = useMemo(() => ({}), [file, fmts, scale]);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useResult(job, '');
   const [zipOut, setZipOut] = useResult<{ blob: Blob; name: string; count: number } | null>(job, null);
 
   const run = async () => {
     if (!file) return;
     setBusy(true);
     setZipOut(null);
+    setErr('');
     try {
       const doc = await openPdfJsDocument(file);
       const { default: JSZip } = await import('jszip');
@@ -185,6 +213,8 @@ export const PdfToImagesTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
       }
       const blob = await zip.generateAsync({ type: 'blob' });
       setZipOut({ blob, name: `${stem}-images.zip`, count: doc.numPages * fmts.length });
+    } catch (e: any) {
+      setErr(pdfTrouble(e, t, t('pdf.opFailed')));
     } finally {
       setBusy(false);
     }
@@ -215,6 +245,7 @@ export const PdfToImagesTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
           </button>
         )}
       </div>
+      {err && <div className="notice warn">{err}</div>}
     </div>
   );
 };
@@ -242,7 +273,7 @@ export const ImagesToPdfTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
       const blob = await pdfToBlob(pdf);
       setOut({ blob, name: `${baseName(files[0].name)}-images.pdf` });
     } catch (e: any) {
-      setErr(/encrypted/i.test(e?.message) ? t('pdf.encryptedInput') : e?.message || t('pdf.mergeFailed'));
+      setErr(pdfTrouble(e, t, t('pdf.mergeFailed')));
     } finally {
       setBusy(false);
     }
@@ -279,6 +310,7 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
   useIdentity(EXPORT_IDS, formats, { formats });
   const job = useMemo(() => ({}), [file, formats]);
   const [previewText, setPreviewText] = useResult(file, '');
+  const [err, setErr] = useResult(job, '');
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useResult<{ blob: Blob; name: string } | null>(job, null);
 
@@ -286,14 +318,11 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
     if (!file) return;
     setBusy(true);
     setOut(null);
+    setErr('');
     try {
       const doc = await openPdfJsDocument(file);
       const pagesText: string[] = [];
-      for (let i = 1; i <= doc.numPages; i++) {
-        const page = await doc.getPage(i);
-        const tc = await page.getTextContent();
-        pagesText.push(tc.items.map((it: any) => it.str).join(' '));
-      }
+      for (let i = 1; i <= doc.numPages; i++) pagesText.push(await pageText(doc, i));
       const joined = pagesText.map((t, i) => `--- Page ${i + 1} ---\n${t}`).join('\n\n');
       setPreviewText(joined);
       const stem = baseName(file.name);
@@ -307,13 +336,13 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
           return new Blob([json], { type: 'application/json' });
         }
         if (format === 'html') {
-          const html = `<!doctype html><html><meta charset="utf-8"><title>${stem}</title><body>${pagesText.map((t, i) => `<section><h2>Page ${i + 1}</h2><p>${t.replace(/</g, '&lt;')}</p></section>`).join('')}</body></html>`;
+          const html = `<!doctype html><html><meta charset="utf-8"><title>${escaped(stem)}</title><body>${pagesText.map((t, i) => `<section><h2>Page ${i + 1}</h2><p>${escaped(t).replaceAll('\n', '<br>\n')}</p></section>`).join('')}</body></html>`;
           return new Blob([html], { type: 'text/html' });
         }
         if (format === 'docx') {
           const { Document, Packer, Paragraph } = await import('docx');
           const docx = new Document({
-            sections: [{ children: pagesText.flatMap((t, i) => [new Paragraph({ text: `Page ${i + 1}` }), new Paragraph({ text: t })]) }],
+            sections: [{ children: pagesText.flatMap((t, i) => [new Paragraph({ text: `Page ${i + 1}` }), ...t.split('\n').map((line) => new Paragraph({ text: line }))]) }],
           });
           const blob = await Packer.toBlob(docx);
           return blob;
@@ -321,7 +350,7 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
         if (format === 'xlsx') {
           const XLSX = await import('xlsx');
           const wb = XLSX.utils.book_new();
-          const rows = pagesText.map((t, i) => ({ Page: i + 1, Text: t }));
+          const rows = pagesText.flatMap((t, i) => pieces(t, CELL).map((Text) => ({ Page: i + 1, Text })));
           XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'PDF Text');
           const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
           return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -329,11 +358,11 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
         if (format === 'pptx') {
           const { default: PptxGenJS } = await import('pptxgenjs');
           const pptx = new PptxGenJS();
-          pagesText.forEach((t, i) => {
+          pagesText.forEach((t, i) => pieces(t, SLIDE).forEach((part) => {
             const slide = pptx.addSlide();
             slide.addText(`Page ${i + 1}`, { x: 0.5, y: 0.3, fontSize: 18, bold: true });
-            slide.addText(t.slice(0, 1800), { x: 0.5, y: 0.9, w: 9, h: 4.5, fontSize: 12 });
-          });
+            slide.addText(part, { x: 0.5, y: 0.9, w: 9, h: 4.5, fontSize: 12 });
+          }));
           const blob = (await pptx.write({ outputType: 'blob' })) as Blob;
           return blob;
         }
@@ -345,6 +374,8 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
       const zip = new JSZip();
       made.forEach((m) => zip.file(`${m.folder}/${stem}.${m.folder}`, m.blob));
       setOut({ blob: await zip.generateAsync({ type: 'blob' }), name: `${stem}-export.zip` });
+    } catch (e: any) {
+      setErr(pdfTrouble(e, t, t('pdf.opFailed')));
     } finally {
       setBusy(false);
     }
@@ -364,6 +395,7 @@ export const PdfExportTool: React.FC<ToolContextProps> = ({ attachedFiles, prese
           </button>
         )}
       </div>
+      {err && <div className="notice warn">{err}</div>}
       {previewText && <textarea className="textarea mono" rows={8} readOnly value={previewText} />}
     </div>
   );
@@ -378,6 +410,7 @@ export const PdfOcrTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }
   useIdentity(OCR, [outputMode], { mode: outputMode });
   const [text, setText] = useResult(file, '');
   const [status, setStatus] = useResult(file, '');
+  const [err, setErr] = useResult(file, '');
   const [busy, setBusy] = useState(false);
   const [outPdf, setOutPdf] = useResult<{ blob: Blob; name: string } | null>(file, null);
 
@@ -386,10 +419,14 @@ export const PdfOcrTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }
     setBusy(true);
     setText('');
     setOutPdf(null);
+    setErr('');
     setStatus(t('pdf.ocrInit'));
+    let worker: import('tesseract.js').Worker | null = null;
     try {
       const { createWorker } = await import('tesseract.js');
-      const worker = await createWorker(lang, 1, {
+      worker = await createWorker(lang, 1, {
+        workerPath: ocrWorker,
+        corePath: SIMD() ? ocrCoreSimd : ocrCore,
         langPath: './lib/ocr/lang',
         logger: (m: any) => {
           if (m.status) setStatus(`${m.status} ${m.progress ? `${Math.round(m.progress * 100)}%` : ''}`);
@@ -398,40 +435,30 @@ export const PdfOcrTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }
 
       const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
       const canvases: HTMLCanvasElement[] = [];
+      const scale = isPdf ? 2 : 1;
       if (isPdf) {
         const doc = await openPdfJsDocument(file);
         for (let i = 1; i <= doc.numPages; i++) {
-          canvases.push(await renderPdfPageToCanvas(doc, i, 2));
+          canvases.push(await renderPdfPageToCanvas(doc, i, scale));
         }
       } else {
         canvases.push(await decodeImageToCanvas(file));
       }
 
       const outDoc = outputMode === 'searchable-pdf' ? await PDFDocument.create() : null;
-      const font = outDoc ? await outDoc.embedFont(StandardFonts.Helvetica) : null;
       const allText: string[] = [];
 
       for (let i = 0; i < canvases.length; i++) {
         setStatus(t('pdf.ocrPage', { page: i + 1, total: canvases.length }));
-        const res = await worker.recognize(canvases[i]);
+        const res = await worker.recognize(canvases[i], {}, { text: true, pdf: !!outDoc });
         allText.push(res.data.text);
-        if (outDoc && font) {
-          const pngBlob = await canvasToBlob(canvases[i], 'image/png');
-          const img = await outDoc.embedPng(await pngBlob.arrayBuffer());
-          const page = outDoc.addPage([canvases[i].width, canvases[i].height]);
-          page.drawImage(img, { x: 0, y: 0, width: canvases[i].width, height: canvases[i].height });
-          // Invisible selectable text overlay
-          const words = (res.data as any).words || [];
-          for (const w of words) {
-            if (!w.text?.trim()) continue;
-            const x = w.bbox.x0;
-            const y = canvases[i].height - w.bbox.y1;
-            const h = Math.max(8, w.bbox.y1 - w.bbox.y0);
-            page.drawText(w.text, { x, y, size: h * 0.85, font, color: rgb(0, 0, 0), opacity: 0.01 });
-          }
+        // Tesseract lays invisible text of any script over the picture; the page then goes back to its own size.
+        if (outDoc && res.data.pdf) {
+          const [page] = await outDoc.copyPages(await PDFDocument.load(new Uint8Array(res.data.pdf)), [0]);
+          page.scale(canvases[i].width / scale / page.getWidth(), canvases[i].height / scale / page.getHeight());
+          outDoc.addPage(page);
         }
       }
-      await worker.terminate();
       setText(allText.join('\n\n'));
       if (outDoc) {
         const blob = await pdfToBlob(outDoc);
@@ -439,8 +466,10 @@ export const PdfOcrTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }
       }
       setStatus(t('pdf.ocrDone'));
     } catch (e: any) {
-      setStatus(e?.message || t('pdf.ocrFailed'));
+      setStatus('');
+      setErr(pdfTrouble(e, t, t('pdf.ocrFailed')));
     } finally {
+      await worker?.terminate();
       setBusy(false);
     }
   };
@@ -474,6 +503,7 @@ export const PdfOcrTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }
         )}
       </div>
       {status && <div className="notice">{status}</div>}
+      {err && <div className="notice warn">{err}</div>}
       {text && <textarea className="textarea mono" rows={8} readOnly value={text} />}
     </div>
   );
@@ -487,21 +517,19 @@ export const PdfCompareTool: React.FC<ToolContextProps> = ({ attachedFiles }) =>
   const [diffHtml, setDiffHtml] = useResult<{ added?: boolean; removed?: boolean; value: string }[]>(files, []);
   const [visualUrl, setVisualUrl] = useResult(files, '');
   const [diffPixels, setDiffPixels] = useResult<number | null>(files, null);
+  const [err, setErr] = useResult(files, '');
   const [busy, setBusy] = useState(false);
 
   const run = async () => {
     if (!fileA || !fileB) return;
     setBusy(true);
+    setErr('');
     try {
       const [docA, docB] = await Promise.all([openPdfJsDocument(fileA), openPdfJsDocument(fileB)]);
       const extract = async (d: any) => {
         const out: string[] = [];
-        for (let i = 1; i <= d.numPages; i++) {
-          const p = await d.getPage(i);
-          const tc = await p.getTextContent();
-          out.push(tc.items.map((it: any) => it.str).join(' '));
-        }
-        return out.join('\n');
+        for (let i = 1; i <= d.numPages; i++) out.push(await pageText(d, i));
+        return `${out.join('\n')}\n`;
       };
       const [{ diffLines }, { default: pixelmatch }] = await Promise.all([
         import('diff'),
@@ -512,19 +540,27 @@ export const PdfCompareTool: React.FC<ToolContextProps> = ({ attachedFiles }) =>
 
       // Visual diff on page 1
       const [cA, cB] = await Promise.all([renderPdfPageToCanvas(docA, 1, 1.2), renderPdfPageToCanvas(docB, 1, 1.2)]);
-      const w = Math.min(cA.width, cB.width);
-      const h = Math.min(cA.height, cB.height);
+      // Both on one sheet big enough for either, so a page of another size counts as different.
+      const w = Math.max(cA.width, cB.width);
+      const h = Math.max(cA.height, cB.height);
+      const pixels = (c: HTMLCanvasElement) => {
+        const sheet = document.createElement('canvas'), g = sheet.getContext('2d')!;
+        sheet.width = w; sheet.height = h; g.drawImage(c, 0, 0);
+        return g.getImageData(0, 0, w, h).data;
+      };
       const outCanvas = document.createElement('canvas');
       outCanvas.width = w;
       outCanvas.height = h;
       const outCtx = outCanvas.getContext('2d')!;
-      const imgA = cA.getContext('2d')!.getImageData(0, 0, w, h).data;
-      const imgB = cB.getContext('2d')!.getImageData(0, 0, w, h).data;
+      const imgA = pixels(cA);
+      const imgB = pixels(cB);
       const diffImg = outCtx.createImageData(w, h);
       const changed = pixelmatch(imgA, imgB, diffImg.data, w, h, { threshold: 0.15 });
       outCtx.putImageData(diffImg, 0, 0);
       setDiffPixels(changed);
       setVisualUrl(outCanvas.toDataURL('image/png'));
+    } catch (e: any) {
+      setErr(pdfTrouble(e, t, t('pdf.opFailed')));
     } finally {
       setBusy(false);
     }
@@ -539,11 +575,12 @@ export const PdfCompareTool: React.FC<ToolContextProps> = ({ attachedFiles }) =>
       {visualUrl && <img src={visualUrl} alt={t('pdf.visualDiffAlt')} style={{ maxWidth: '100%', borderRadius: 14 }} />}
       <FileOrder files={files} onOrder={setFiles} />
       <button type="button" className="btn" disabled={!fileA || !fileB || busy} onClick={run}>{t(busy ? 'pdf.comparing' : 'pdf.compare')}</button>
+      {err && <div className="notice warn">{err}</div>}
       {diffHtml.length > 0 && (
         <div style={{ maxHeight: 260, overflow: 'auto', borderRadius: 14, padding: 10, fontFamily: 'var(--mono)', fontSize: 12, background: 'var(--well)' }}>
           {diffHtml.map((part, i) => (
             <div key={i} style={{ background: part.added ? 'var(--added)' : part.removed ? 'var(--removed)' : 'transparent', whiteSpace: 'pre-wrap' }}>
-              {part.added ? '+ ' : part.removed ? '- ' : '  '}{part.value}
+              {part.value.replace(/\n$/, '').split('\n').map((line) => `${part.added ? '+' : part.removed ? '-' : ' '} ${line}`).join('\n')}
             </div>
           ))}
         </div>

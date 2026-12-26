@@ -1,4 +1,4 @@
-import { formula, noise } from './formula';
+import { drive, formula, noise } from './formula';
 
 /** Values that change over time, for sliders in the video studio and knobs in the audio studio. */
 export type How = 'line' | 'smooth' | 'hold' | 'free' | 'bounce' | 'spring';
@@ -58,18 +58,19 @@ export function run(keys: Key[] | undefined, fns: Fn[] | undefined, base: number
     if (!keys || keys.length < 2) return upTo(r, plain(x)); const a = keys[0], b = keys[keys.length - 1], len = b.t - a.t; if (x <= b.t) return upTo(r, plain(x));
     const n = Math.floor((x - a.t) / len), into = x - a.t - n * len; return upTo(r, plain(a.t + (way === 'back' && n % 2 ? len - into : into))) + (way === 'on' ? n * (upTo(r, b.v) - upTo(r, a.v)) : 0);
   };
-  const loop = on.find((f) => f.kind === 'loop'); let p = loop ? looped(t, loop.way) : upTo(r, plain(t)); const scale = r.scale ?? 1;
+  const loop = on.find((f) => f.kind === 'loop'); let p = loop ? looped(t, loop.way) : upTo(r, plain(t)); const scale = r.scale ?? 1; let typed = false;
   for (const f of on) {
     const x = t - f.at;
     if (f.kind === 'wiggle') p += f.amount * noise(f.seed, x * f.rate, f.rough);
     else if (f.kind === 'wave') { const c = x * f.rate, q = c - Math.floor(c); p += f.amount * (f.shape === 'sine' ? Math.sin(c * 2 * Math.PI) : f.shape === 'square' ? (q < 0.5 ? 1 : -1) : f.shape === 'saw' ? q * 2 - 1 : 1 - 4 * Math.abs(((q + 0.25) % 1) - 0.5)); }
     else if (f.kind === 'drift') p += f.amount * x;
     else if (f.kind === 'formula') {
-      const v = formula(f.text).run({ value: downTo({ ...r, whole: false }, p) * scale, time: x, seed: f.seed, at: (s) => plain(s + f.at) * scale, loop: (way) => downTo(r, looped(t, way)) * scale });
+      typed = true;
+      const v = drive(formula(f.text), { value: downTo({ ...r, whole: false }, p) * scale, time: x, seed: f.seed, at: (s) => plain(s + f.at) * scale, loop: (way) => downTo(r, looped(t, way)) * scale });
       if (Number.isFinite(v)) p = r.log && v / scale <= 0 ? 0 : upTo(r, v / scale);
     }
   }
-  return downOf(r, p);
+  const v = downOf(r, p); return typed ? +v.toPrecision(12) : v;
 }
 
 export const keyNear = (keys: Key[] | undefined, t: number) => keys?.find((k) => Math.abs(k.t - t) < SAME);

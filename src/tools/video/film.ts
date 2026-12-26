@@ -1,5 +1,5 @@
 import { clamp } from '../media/kit';
-import { mp4, ogg, webm, type Film, type Packet } from './mux';
+import { mp4, ogg, webm, type Heard, type Packet } from './mux';
 
 export const RATE = 48000;
 export const fade = (at: number, len: number, a: number, b: number) => clamp(Math.min(a > 0 ? at / a : 1, b > 0 ? (len - at) / b : 1), 0, 1);
@@ -32,13 +32,18 @@ export const canFilm = async (want: Want) => !!(await videoSetup(want)) && !!(aw
 
 const copy = (c: { byteLength: number; copyTo: (b: Uint8Array) => void }) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); return b; }, raw = (d?: AllowSharedBufferSource) => (!d ? new Uint8Array() : d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array((d as ArrayBufferView).buffer as ArrayBuffer, (d as ArrayBufferView).byteOffset, (d as ArrayBufferView).byteLength).slice());
 
+/** Stereo at 48 kHz, whole or in stretches. */
+export type Sound = AudioBuffer | AsyncIterable<AudioBuffer>;
 /** Draws every single frame, however long each takes, and writes the file. `frame` draws the picture at a time. */
-export async function film(want: Want, seconds: number, picture: HTMLCanvasElement, sound: AudioBuffer | undefined, frame: (t: number) => Promise<void>, off: () => boolean): Promise<Blob | null> {
+export async function film(want: Want, seconds: number, picture: HTMLCanvasElement, sound: Sound | undefined, frame: (t: number) => Promise<void>, off: () => boolean): Promise<Blob | null> {
   const vc = await videoSetup(want); if (!vc || (sound && !(await soundSetup(want.ext)))) throw new Error('This browser cannot do that');
-  const v = { packets: [] as Packet[], setup: new Uint8Array() }; let bad: unknown; const fail = (e: unknown) => { bad ??= e; };
-  const ve = new VideoEncoder({ error: fail, output: (c, m) => { v.packets.push({ data: copy(c), at: c.timestamp / 1e6, key: c.type === 'key' }); if (m?.decoderConfig?.description) v.setup = raw(m.decoderConfig.description); } }); ve.configure(vc);
+  // The sound comes first, so that the pictures can go into the file as they are made and do not pile up.
+  const audio = sound && (await voice(want.ext, sound, off)); if (audio === null) return null;
+  const file = (want.ext === 'mp4' ? mp4 : webm)({ w: want.w, h: want.h, fps: want.fps, video: true, clear: want.clear && want.ext === 'webm', audio }); let setup = new Uint8Array(), bad: unknown; const fail = (e: unknown) => { bad ??= e; };
   // See-through video is two films in one: the colours, and the holes as shades of grey.
-  const holes = new Map<number, Uint8Array>(), split = want.clear && want.ext === 'webm' ? splitter(want.w, want.h) : undefined, he = split && new VideoEncoder({ error: fail, output: (c) => { holes.set(c.timestamp, copy(c)); } }); he?.configure({ ...vc, bitrate: Math.max(200_000, Math.round(want.bits / 3)) });
+  const line: Packet[] = [], holes = new Map<number, Uint8Array>(), split = want.clear && want.ext === 'webm' ? splitter(want.w, want.h) : undefined, put = () => { while (line.length) { const [p] = line, at = Math.round(p.at * 1e6); if (split) { p.clear = holes.get(at); if (!p.clear) return; holes.delete(at); } file.add(p); line.shift(); } };
+  const ve = new VideoEncoder({ error: fail, output: (c, m) => { if (m?.decoderConfig?.description) setup = raw(m.decoderConfig.description); line.push({ data: copy(c), at: c.timestamp / 1e6, key: c.type === 'key' }); put(); } }); ve.configure(vc);
+  const he = split && new VideoEncoder({ error: fail, output: (c) => { holes.set(c.timestamp, copy(c)); put(); } }); he?.configure({ ...vc, bitrate: Math.max(200_000, Math.round(want.bits / 3)) });
   const total = Math.max(1, Math.round(seconds * want.fps));
   try {
     for (let i = 0; i < total; i++) {
@@ -49,9 +54,7 @@ export async function film(want: Want, seconds: number, picture: HTMLCanvasEleme
       do await breathe(); while ((ve.encodeQueueSize > 6 || (he?.encodeQueueSize ?? 0) > 6) && !bad);
     }
     await ve.flush(); await he?.flush(); if (bad) throw bad;
-    if (he) v.packets.forEach((p) => { p.clear = holes.get(Math.round(p.at * 1e6)); });
-    const audio = sound && (await voice(want.ext, sound, off)); if (audio === null) return null;
-    return (want.ext === 'mp4' ? mp4 : webm)({ w: want.w, h: want.h, fps: want.fps, seconds: total / want.fps, video: v, audio });
+    return file.end(total / want.fps, setup);
   } finally { if (ve.state !== 'closed') ve.close(); if (he && he.state !== 'closed') he.close(); }
 }
 
@@ -69,21 +72,26 @@ function splitter(w: number, h: number) {
 }
 
 /** Encodes sound for a file of this kind. Nothing comes back when it was called off. */
-async function voice(ext: string, sound: AudioBuffer, off: () => boolean, bitrate = 192_000): Promise<NonNullable<Film['audio']> | null> {
+async function voice(ext: string, sound: Sound, off: () => boolean, bitrate = 192_000): Promise<(Heard & { /** Samples there are to hear. */ length: number }) | null> {
   const ac = await soundSetup(ext, bitrate); if (!ac) throw new Error('This browser cannot do that'); const a = { packets: [] as Packet[], setup: new Uint8Array() }; let bad: unknown; const fail = (e: unknown) => { bad ??= e; };
-      const ae = new AudioEncoder({ error: fail, output: (c, m) => { a.packets.push({ data: copy(c), at: c.timestamp / 1e6, key: true }); if (m?.decoderConfig?.description) a.setup = raw(m.decoderConfig.description); } }); ae.configure(ac);
-      const L = sound.getChannelData(0), R = sound.getChannelData(sound.numberOfChannels > 1 ? 1 : 0), aac = ac.codec !== 'opus', run = aac ? 2048 : 0;
-      // AAC loses its first moment, so it gets a run-up that players then skip. A little silence follows too, so that nothing is left waiting inside the encoder.
-      for (let at = 0; at < L.length + run + 4096; at += 4800) { const n = 4800, data = new Float32Array(n * 2), from = Math.max(0, at - run), to = Math.max(0, at + n - run), lead = Math.max(0, run - at); data.set(L.subarray(from, to), lead); data.set(R.subarray(from, to), n + lead); const d = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((at / RATE) * 1e6), data }); ae.encode(d); d.close(); if (ae.encodeQueueSize > 50) { await breathe(); if (off()) { ae.close(); return null; } } }
-      await ae.flush(); ae.close(); if (bad) throw bad;
-      const head = a.setup, audio: NonNullable<Film['audio']> = { ...a, codec: aac ? 'aac' : 'opus', rate: RATE, size: aac ? 1024 : 960, skip: aac ? run + (await warmup(ac)) : head.length > 11 ? head[10] | (head[11] << 8) : 312 };
-      if (!aac && !head.length) audio.setup = Uint8Array.from([...'OpusHead'].map((c) => c.charCodeAt(0)).concat([1, 2, 56, 1, 0x80, 0xbb, 0, 0, 0, 0, 0]));
-      return audio;
+  const ae = new AudioEncoder({ error: fail, output: (c, m) => { a.packets.push({ data: copy(c), at: c.timestamp / 1e6, key: true }); if (m?.decoderConfig?.description) a.setup = raw(m.decoderConfig.description); } }); ae.configure(ac);
+  const aac = ac.codec !== 'opus', run = aac ? 2048 : 0, n = 4800; let length = 0, at = 0, room = new Float32Array(n * 2), held = 0;
+  const send = async () => { const d = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((at / RATE) * 1e6), data: room }); ae.encode(d); d.close(); at += n; held = 0; room = new Float32Array(n * 2); while (ae.encodeQueueSize > 50 && !off() && !bad) await breathe(); };
+  const put = async (L: Float32Array, R: Float32Array) => { for (let i = 0; i < L.length;) { const k = Math.min(n - held, L.length - i); room.set(L.subarray(i, i + k), held); room.set(R.subarray(i, i + k), n + held); held += k; i += k; if (held === n) { await send(); if (off() || bad) return; } } };
+  try {
+    // AAC loses its first moment, so it gets a run-up that players then skip. A little silence follows too, so that nothing is left waiting inside the encoder.
+    const quiet = (k: number) => put(new Float32Array(k), new Float32Array(k)); await quiet(run);
+    for await (const b of sound instanceof AudioBuffer ? [sound] : sound) { length += b.length; await put(b.getChannelData(0), b.getChannelData(b.numberOfChannels > 1 ? 1 : 0)); if (bad) throw bad; if (off()) return null; }
+    if (off()) return null; await quiet(4096); if (held) await send(); await ae.flush(); if (bad) throw bad;
+  } finally { if (ae.state !== 'closed') ae.close(); }
+  const head = a.setup, audio = { ...a, codec: aac ? ('aac' as const) : ('opus' as const), rate: RATE, size: aac ? 1024 : 960, skip: aac ? run + (await warmup(ac)) : head.length > 11 ? head[10] | (head[11] << 8) : 312, length };
+  if (!aac && !head.length) audio.setup = Uint8Array.from([...'OpusHead'].map((c) => c.charCodeAt(0)).concat([1, 2, 56, 1, 0x80, 0xbb, 0, 0, 0, 0, 0]));
+  return audio;
 }
 /** The kinds of small sound file this browser can write. */
 export const canSing = async () => { const l: ('m4a' | 'opus')[] = []; if ((await soundSetup('mp4'))?.codec.startsWith('mp4a')) l.push('m4a'); if (await soundSetup('webm')) l.push('opus'); return l; };
 /** Writes a file with nothing but sound. It has to come at 48 kHz. */
-export async function song(kind: 'm4a' | 'opus', sound: AudioBuffer, bitrate = 192_000, off = () => false): Promise<Blob | null> { const audio = await voice(kind === 'm4a' ? 'mp4' : 'webm', sound, off, bitrate); return audio && (kind === 'm4a' ? mp4({ w: 0, h: 0, fps: 30, seconds: sound.length / RATE, audio }) : ogg(audio, sound.length)); }
+export async function song(kind: 'm4a' | 'opus', sound: Sound, bitrate = 192_000, off = () => false): Promise<Blob | null> { const audio = await voice(kind === 'm4a' ? 'mp4' : 'webm', sound, off, bitrate); return audio && (kind === 'm4a' ? mp4({ w: 0, h: 0, fps: 30, audio }).end(audio.length / RATE) : ogg(audio, audio.length)); }
 
 const shotOf = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('A picture is too large'))), 'image/png'));
 /** Every frame as a picture of its own, in one folder. */

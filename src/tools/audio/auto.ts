@@ -1,4 +1,5 @@
 import { moveKeys, run, type Fns, type Keys, type Span } from '../media/keys';
+import { book, within } from '../media/links';
 import { KINDS, type Device, type Param } from './devices';
 import { MASTER, endOf, totalOf, type Piece, type Project, type Track } from './mixer';
 
@@ -21,7 +22,7 @@ export const glides = (q: Param) => !q.options && !q.still;
 
 const at = (x: Moving, id: string, base: number, t: number, q: Param) => (x.keys?.[id] || x.fns?.[id] ? run(x.keys?.[id], x.fns?.[id], base, t, spanOf(q)) : base);
 /** A thing as it is at one moment of its own time. */
-export function deviceAt(d: Device, t: number): Device { if (!varied(d)) return d; const p = { ...d.p }; for (const q of KINDS[d.kind]?.params ?? []) if (glides(q)) p[q.id] = at(d, q.id, d.p[q.id], t, q); return { ...d, p }; }
+export function deviceAt(d: Device, t: number): Device { if (!varied(d)) return d; const p = { ...d.p }; for (const q of KINDS[d.kind]?.params ?? []) if (glides(q)) p[q.id] = at(d, q.id, d.p[q.id] ?? q.def, t, q); return { ...d, p }; }
 export const trackAt = (k: Track, t: number): Track => (varied(k) ? { ...k, gain: at(k, 'gain', k.gain, t, VOLUME), pan: at(k, 'pan', k.pan, t, PAN), sends: Object.fromEntries(Object.entries(k.sends).map(([id, v]) => [id, at(k, id, v, t, SEND)])) } : k);
 export const boostAt = (c: Piece, t: number) => at(c, 'gain', c.gain, t, gainOf(c));
 export const masterAt = (m: Project['master'], t: number) => at(m, 'gain', m.gain, t, VOLUME);
@@ -29,7 +30,7 @@ export const masterAt = (m: Project['master'], t: number) => at(m, 'gain', m.gai
 export const shiftOf = (c: Piece) => c.start - c.from;
 /** Anything in the project that changes by itself. */
 export const anyMoving = (p: Project) => varied(p.master) || p.master.fx.some(varied) || p.tracks.some((k) => varied(k) || k.fx.some(varied) || k.clips.some((c) => varied(c) || c.fx.some(varied)));
-export const allAt = (p: Project, t: number): Project => (anyMoving(p) ? { master: { ...p.master, gain: masterAt(p.master, t), fx: p.master.fx.map((d) => deviceAt(d, t)) }, tracks: p.tracks.map((k) => ({ ...trackAt(k, t), fx: k.fx.map((d) => deviceAt(d, t)), clips: k.clips.map((c) => { const s = t - shiftOf(c); return { ...c, gain: boostAt(c, s), fx: c.fx.map((d) => deviceAt(d, s)) }; }) })) } : p);
+export const allAt = (p: Project, t: number): Project => within(book()?.at(t), () => (anyMoving(p) ? { master: { ...p.master, gain: masterAt(p.master, t), fx: p.master.fx.map((d) => deviceAt(d, t)) }, tracks: p.tracks.map((k) => ({ ...trackAt(k, t), fx: k.fx.map((d) => deviceAt(d, t)), clips: k.clips.map((c) => { const s = t - shiftOf(c); return { ...c, gain: boostAt(c, s), fx: c.fx.map((d) => deviceAt(d, s)) }; }) })) } : p));
 
 export interface Found { x: Owner; /** Its own time plus this is the timeline's. */ by: number; from: number; to: number; /** Whose plugin it is. */ holder: string }
 export function find(p: Project, { home, dev }: Spot): Found | undefined {
@@ -49,7 +50,7 @@ export function paramsIn(p: Project, x: Owner): Param[] {
   if (isDevice(x)) return KINDS[x.kind].params.filter(glides); if (isPiece(x)) return [gainOf(x)]; if (!('sends' in x)) return [VOLUME];
   return [VOLUME, PAN, ...(x.bus ? [] : p.tracks.filter((b) => b.bus).map((b) => ({ ...SEND, id: b.id, name: `To ${b.name}` })))];
 }
-export const baseOf = (x: Owner, id: string): number => (isDevice(x) ? x.p[id] : id === 'gain' ? x.gain : id === 'pan' ? (x as Track).pan : (x as Track).sends[id] ?? 0);
+export const baseOf = (x: Owner, id: string): number => (isDevice(x) ? x.p[id] ?? 1 : id === 'gain' ? x.gain : id === 'pan' ? (x as Track).pan : (x as Track).sends[id] ?? 0);
 export const withBase = (x: Owner, id: string, v: number): Owner => (isDevice(x) ? { ...x, p: { ...x.p, [id]: v } } : id === 'gain' || id === 'pan' ? { ...x, [id]: v } : { ...x, sends: { ...(x as Track).sends, [id]: v } });
 export const nowOf = (x: Owner, q: Param, t: number) => at(x, q.id, baseOf(x, q.id), t, q);
 /** Puts away a list, or takes it out when it is empty. */

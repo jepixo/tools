@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { IconAdjustmentsHorizontal, IconBinaryTree2, IconBrush, IconChevronLeft, IconCopy, IconDownload, IconFilePlus, IconFiles, IconKeyframes, IconFolderOpen, IconLayersSubtract, IconLibraryPhoto, IconListTree, IconMenu2, IconPalette, IconPhotoPlus, IconSettings, IconShadow, IconSparkles, IconTrash } from '@tabler/icons-react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { IconAdjustmentsHorizontal, IconBook2, IconForms, IconSignature, IconPlayerPlay, IconTypography, IconBinaryTree2, IconBrush, IconChevronLeft, IconCopy, IconDownload, IconFilePlus, IconFiles, IconKeyframes, IconFolderOpen, IconLayersSubtract, IconLibraryPhoto, IconMathFunction, IconSitemap, IconMenu2, IconPalette, IconPhotoPlus, IconSettings, IconShadow, IconSparkles, IconTrash } from '@tabler/icons-react';
 import type { ToolContextProps } from '../../../types/tool';
-import { CATEGORY_HUE } from '../../../app/ToolIcon';
 import { useTheme } from '../../../app/theme';
 import { Loader, cx, toast, withToast } from '../../../ui';
 import { decodeImageToCanvas } from '../../../utils/imageCodecs';
@@ -13,20 +12,22 @@ import { CLIP, copy, duplicate, group, hasClip, order, paste, selectAll, toggle,
 import { loadFonts } from '../../../studio/fonts';
 import { autosave, exportDoc, openFiles, pristine, restore, OPENS } from '../../../studio/io/files';
 import { told } from '../../../studio/io/kit';
-import { find, make, moveBy, reId, type Node } from '../../../studio/model';
+import { find, make, moveBy, reId, type Mode, type Node } from '../../../studio/model';
 import { clearArea, fillArea, intoFrame, liftArea, merge, mergeDown } from '../../../studio/ops';
-import { ConfirmDialog, PasswordDialog } from '../../../studio/panels/Dialogs';
+import { ConfirmDialog, PasswordDialog, SignDialog } from '../../../studio/panels/Dialogs';
 import { fitAll, fitPage, goPage, keepClear, layout, zoom } from '../../../studio/Stage';
 import { shown } from '../../../studio/boards';
-import { add, curPage, edit, get, newDoc, open, patch, redo, redraw, remove, selected, set, undo, useStudio as useFile } from '../../../studio/store';
+import { homeBook } from '../../../studio/book';
+import { add, curPage, edit, get, open, patch, redo, redraw, remove, selected, set, undo, useStudio as useFile } from '../../../studio/store';
 import { fit } from '../../../studio/text';
 import { StudioContext, type Studio } from '../../video/studio';
 import { PeekSync } from '../../video/colour';
 import { FX_CARD, LayerTray, layEffect } from '../../video/NodeGraph';
 import { MenuHost } from '../../media/Ctx';
-import { IconButton, TopBar, useMedia } from '../../media/kit';
+import { IconButton, useMedia } from '../../media/kit';
 import { PhoneStage } from '../../media/Phone';
-import { Panes, Pop, SpaceTabs, leaf, leavesOf, reveal, split, useSpaces, type Node as Area } from '../../media/panes';
+import { Panes, SpaceTabs, leaf, leavesOf, reveal, split, useSpaces, type Node as Area } from '../../media/panes';
+import { Bar } from './Bar';
 import { shelf, useBridge } from './bridge';
 import { deletePage } from './menus';
 import { ImageContext, type ImageApi } from './context';
@@ -34,44 +35,53 @@ import { PART, PIC, drop, partOf, placePicture } from './library';
 import { AREAS, KEYED } from './tools';
 import { quick } from './masking';
 import { ExportPane } from './settings';
-import { EDITORS, ship } from './spaces';
+import { KINDS_OF, type Scope } from './kinds';
+import { EDITORS, mend, renew } from './spaces';
+import { WorksContext } from '../../media/formulas';
+import { WORKS } from '../../../studio/works';
 import '../../../studio/studio.css';
 import './image.css';
 
 /** Opens a panel on the right of another one. */
 const beside = (n: Area, id: string, add: Area): Area => ('a' in n ? { ...n, a: beside(n.a, id, add), b: beside(n.b, id, add) } : n.id === id ? split('x', 0.7, n, add) : n);
-const blank = () => withBoards(newDoc('Untitled', [make.page(1600, 1000, 'Page 1', { margin: 0 })]));
 /** The layers that lie beside one, in the same group or on the same page. */
 const siblings = (ns: Node[], id: string): Node[] | null => { if (ns.some((n) => n.id === id)) return ns; for (const n of ns) if (n.type === 'group') { const r = siblings(n.kids, id); if (r) return r; } return null; };
 const typing = (e: Event) => !!(e.target as Element | null)?.closest?.('input:not([type=range]),textarea,select,dialog,[contenteditable]');
 const ALL = OPENS, PICTURES = 'image/*,.svg,.psd,.tif,.tiff,.heic,.heif,.tga,.qoi';
-const TALL = new Set(['comp', 'nodes']);
+const TALL = new Set(['comp', 'nodes', 'chain']);
 
-export const ImageStudio: React.FC<ToolContextProps> = ({ attachedFiles, onClearFiles }) => {
+export const ImageStudio: React.FC<ToolContextProps> = ({ attachedFiles, onClearFiles, preset }) => {
+  /** Each tool that opens a studio has its own set of panels, kept apart from the studio's. */
+  const [{ kind, scope, mine }] = useState(() => { const kind = KINDS_OF[(preset?.studio as Mode) ?? 'image'] ?? KINDS_OF.image, mode = String(preset?.mode ?? ''); return { kind, scope: kind.scopes[mode] as Scope | undefined, mine: mode }; });
   const [theme, setTheme] = useTheme(), compact = useMedia('(max-width: 900px), (max-height: 520px)'), lying = useMedia('(max-height: 520px) and (orientation: landscape)');
   const name = useFile((s) => s.doc.name), doc = useFile((s) => s.doc), past = useFile((s) => s.past), future = useFile((s) => s.future), saved = useFile((s) => s.saved), sel = useFile((s) => s.sel), tool = useFile((s) => s.tool), mask = useFile((s) => s.mask), page = useFile((s) => s.page);
-  const [full, setFull] = useState(false), [ready, setReady] = useState(false), [ask, setAsk] = useState<{ retry: boolean; done: (v: string | null) => void } | null>(null), [confirm, setConfirm] = useState(false), [saving, setSaving] = useState(false), [sheet, setSheet] = useState(''), [phone, setPhone] = useState<Record<string, Record<string, unknown>>>({});
-  const file = useRef<HTMLInputElement>(null), pic = useRef<HTMLInputElement>(null), one = useRef<HTMLInputElement>(null), into = useRef(''), booted = useRef(false), spaces = useSpaces('jpxo_image_spaces', ship, (k) => k in EDITORS);
+  const [full, setFull] = useState(false), [ready, setReady] = useState(false), [ask, setAsk] = useState<{ retry: boolean; done: (v: string | null) => void } | null>(null), [confirm, setConfirm] = useState(false), [sign, setSign] = useState(false), [saving, setSaving] = useState(false), [sheet, setSheet] = useState(''), [phone, setPhone] = useState<Record<string, Record<string, unknown>>>({});
+  const file = useRef<HTMLInputElement>(null), pic = useRef<HTMLInputElement>(null), one = useRef<HTMLInputElement>(null), into = useRef(''), booted = useRef(false), spaces = useSpaces(scope ? `${kind.spaces}:${mine}` : kind.spaces, kind.ship, (k) => k in EDITORS, mend, renew);
   const setOn = (id: string, p: Record<string, unknown>) => setPhone((o) => ({ ...o, [id]: { ...o[id], ...p } }));
-  const show: Studio['show'] = (kind, opt = {}, calm) => { if (!EDITORS[kind]) return; if (compact) { if (calm) return; setOn(kind, opt); setSheet(kind); return; } const root = spaces.now.root, all = leavesOf(root); const here = all.some((l) => l.kind === kind); if (calm && !here) return; const c = here || kind === 'time' ? undefined : all.find((l) => l.kind === 'canvas'); spaces.setRoot(c ? beside(root, c.id, leaf(kind, opt)) : reveal(root, kind, opt)); };
+  const show: Studio['show'] = (kind, opt = {}, calm) => { if (kind === 'layers') kind = 'outliner'; if (!EDITORS[kind]) return; if (compact) { if (calm) return; setOn(kind, opt); setSheet(kind); return; } const root = spaces.now.root, all = leavesOf(root); const here = all.some((l) => l.kind === kind); if (calm && !here) return; const c = here || kind === 'time' ? undefined : all.find((l) => l.kind === 'canvas'); spaces.setRoot(c ? beside(root, c.id, leaf(kind, opt)) : reveal(root, kind, opt)); };
   const password = (retry: boolean) => new Promise<string | null>((ok) => setAsk({ retry, done: (v) => { setAsk(null); ok(v); } }));
   const load = (fs: File[], at?: { x: number; y: number }) => withToast('Opening…', 'Opened', 'That file could not be opened', async () => { const n = get().doc.pages.length; try { await openFiles(fs, password, at); } finally { set({ saved: false }); if (get().doc.pages.length !== n) requestAnimationFrame(() => fitAll()); } });
-  const start = () => { open(blank(), 'image'); requestAnimationFrame(() => fitPage()); }, fresh = () => (pristine() ? start() : setConfirm(true));
+  const [before, setBefore] = useState(false);
+  /** Changes places with the file that was open when this one came in. */
+  const swap = async () => { const here = get().doc; if (!(await restore(kind.id, kind.aside))) { toast('That file could not be brought back', 'bad'); return; } const there = get().doc; open(here, kind.id); await autosave(kind.aside); open(there, kind.id); set({ saved: false }); requestAnimationFrame(() => fitAll()); };
+  const start = () => { open(kind.blank(), kind.id); requestAnimationFrame(() => fitPage()); }, fresh = () => (pristine() ? start() : setConfirm(true));
 
   useEffect(() => { keepClear(0); return () => keepClear(76); }, []);
+  // Formulas look around in the open document while this studio is in front.
+  useLayoutEffect(() => homeBook(() => get().doc), []);
   // Boot once: fonts, then the files that came along, else what was open last.
   useEffect(() => {
     if (booted.current) return; booted.current = true;
-    void (async () => { await loadFonts(); const files = attachedFiles; if (files.length) { open(blank(), 'image'); setReady(true); await load(files); onClearFiles(); } else { let ok = false; try { ok = (await restore('image', 'canvas')) || (await restore('image')); } catch (e) { console.error(e); toast('Your last file could not be brought back', 'bad', 6000); } if (!ok) open(blank(), 'image'); setReady(true); } redraw(); })();
+    void (async () => { await loadFonts(); const files = attachedFiles; if (files.length) { /* What was being worked on is put aside, not lost. */ if ((await restore(kind.id, kind.slot)) && !pristine()) { await autosave(kind.aside); setBefore(true); } open(kind.blank(), kind.id); setReady(true); await load(files); onClearFiles(); } else { let ok = false; try { ok = (await restore(kind.id, kind.slot)) || (await restore(kind.id, kind.old)); } catch (e) { console.error(e); toast('Your last file could not be brought back', 'bad', 6000); } if (!ok) open(kind.blank(), kind.id); setReady(true); } redraw(); if (scope) { spaces.go(scope.space); if (scope.tool) set({ tool: scope.tool }); if (scope.sheet && !pristine()) setSheet(scope.sheet); if (scope.sign && files.length) setSign(true); } })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Files from elsewhere know nothing of canvases yet.
   useEffect(() => { if (doc.boards) return; set({ doc: withBoards(doc) }); requestAnimationFrame(() => fitPage()); }, [doc]);
   // A mask that was undone or deleted is no longer painted on.
   useEffect(() => { if (mask && !find(curPage().nodes, mask)?.mask) set({ mask: null }); }, [doc, mask, page]);
-  useEffect(() => { if (!ready || saved) return; const id = window.setTimeout(() => autosave('canvas').catch((e) => { console.error(e); toast('This could not be kept on your device', 'bad', 6000); }), 1200); return () => clearTimeout(id); }, [doc, ready, saved]);
-  useEffect(() => { const b = (e: BeforeUnloadEvent) => { if (!get().saved) e.preventDefault(); }; window.addEventListener('beforeunload', b); return () => { window.removeEventListener('beforeunload', b); if (!get().saved) void autosave('canvas').catch(() => {}); }; }, []);
+  useEffect(() => { if (!ready || saved) return; const id = window.setTimeout(() => autosave(kind.slot).catch((e) => { console.error(e); toast('This could not be kept on your device', 'bad', 6000); }), 1200); return () => clearTimeout(id); }, [doc, ready, saved]);
+  useEffect(() => { const b = (e: BeforeUnloadEvent) => { if (!get().saved) e.preventDefault(); }; window.addEventListener('beforeunload', b); return () => { window.removeEventListener('beforeunload', b); if (!get().saved) void autosave(kind.slot).catch(() => {}); }; }, []);
 
-  const api = useMemo<ImageApi>(() => ({ compact, full, setFull, show, pictures: () => pic.current?.click(), replace: (id) => { into.current = id; one.current?.click(); }, files: (f, at) => void load(f, at), open: () => file.current?.click(), fresh, extra: { carry: (b) => { if (goBoard(b, true)) { const s = get().sel; fitAll(); set({ sel: s }); } } } }), [compact, full, spaces.now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const api = useMemo<ImageApi>(() => ({ kind, base: scope?.tools ?? kind.tools, sign: () => setSign(true), compact, lying, full, setFull, show, pictures: () => pic.current?.click(), replace: (id) => { into.current = id; one.current?.click(); }, files: (f, at) => void load(f, at), open: () => file.current?.click(), fresh, extra: { carry: (b) => { if (goBoard(b, true)) { const s = get().sel; fitAll(); set({ sel: s }); } } } }), [compact, lying, full, spaces.now]); // eslint-disable-line react-hooks/exhaustive-deps
   const studio = useBridge({ theme, compact, show, browse: () => pic.current?.click() });
 
   useEffect(() => {
@@ -96,32 +106,29 @@ export const ImageStudio: React.FC<ToolContextProps> = ({ attachedFiles, onClear
     window.addEventListener('keydown', key); document.addEventListener('copy', oncopy); document.addEventListener('cut', oncopy); document.addEventListener('paste', onpaste); return () => { window.removeEventListener('keydown', key); document.removeEventListener('copy', oncopy); document.removeEventListener('cut', oncopy); document.removeEventListener('paste', onpaste); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!ready) return <div className="ms is-video is-image" data-theme={theme} style={{ '--hue': CATEGORY_HUE.Images } as React.CSSProperties}><div className="im-load"><Loader full label="Opening the studio" /></div></div>;
+  if (!ready) return <div className="ms is-video is-image" data-theme={theme} style={{ '--hue': kind.hue } as React.CSSProperties}><div className="im-load"><Loader full label="Opening the studio" /></div></div>;
   const chosen = sel.length ? find(curPage().nodes, sel[sel.length - 1]) : undefined, view = (id: string, w: number, h: number) => ({ id, opt: phone[id] ?? {}, set: (p: Record<string, unknown>) => setOn(id, p), w, h });
   /** What is dragged from the library or the effects onto the page lands under the pointer. */
   const spot = (e: React.DragEvent) => { const st = (e.target as Element).closest('.im-room')?.querySelector('.stage')?.getBoundingClientRect(); if (!st) return undefined; const v = get().view, x = (e.clientX - st.left - v.x) / v.z, y = (e.clientY - st.top - v.y) / v.z, L = layout(shown()), l = shown(), p = l.filter((q, j) => !q.loose && x >= L[j].x && y >= L[j].y && x <= L[j].x + L[j].w && y <= L[j].y + L[j].h).at(-1) ?? l.find((q) => q.loose) ?? curPage(), r = L[l.indexOf(p)] ?? { x: 0, y: 0 }; set({ page: p.id }); return { x: x - r.x, y: y - r.y }; };
   const own = (e: React.DragEvent) => [PART, PIC, FX_CARD].find((t) => e.dataTransfer.types.includes(t));
   const alone = full && !compact ? leavesOf(spaces.now.root).find((l) => l.kind === 'canvas') : undefined;
   const key = (label: string, icon: React.ReactNode, on: () => void, now = false) => <button key={label} type="button" aria-pressed={now} onClick={on}>{icon}<span>{label}</span></button>, pane = (id: string, icon: React.ReactNode, label = EDITORS[id].name) => key(label, icon, () => setSheet(sheet === id ? '' : id), sheet === id);
-  const keys = isPaint(tool) ? <>{pane('brush', <IconBrush size={22} />)}{pane('colour', <IconPalette size={22} />)}{pane('layers', <IconLayersSubtract size={22} />)}</> : chosen ? <>{pane('props', <IconSettings size={22} />, chosen.type === 'text' ? 'Text' : 'Properties')}{pane('light', <IconAdjustmentsHorizontal size={22} />, 'Light')}{pane('effects', <IconSparkles size={22} />)}{pane('looks', <IconPalette size={22} />)}{pane('styles', <IconShadow size={22} />)}{pane('layers', <IconLayersSubtract size={22} />)}{pane('nodes', <IconBinaryTree2 size={22} />)}{pane('time', <IconKeyframes size={22} />)}{key('Copy', <IconCopy size={22} />, duplicate)}{key('Delete', <IconTrash size={22} />, () => remove())}</> : <>{pane('library', <IconLibraryPhoto size={22} />)}{pane('layers', <IconLayersSubtract size={22} />)}{pane('pages', <IconFiles size={22} />)}{pane('time', <IconKeyframes size={22} />)}{pane('outliner', <IconListTree size={22} />)}{pane('props', <IconSettings size={22} />, 'Page')}{pane('colour', <IconPalette size={22} />)}</>;
+  const keys = isPaint(tool) ? <>{pane('brush', <IconBrush size={22} />)}{pane('colour', <IconPalette size={22} />)}{pane('outliner', <IconLayersSubtract size={22} />)}</> : chosen ? <>{pane('props', <IconSettings size={22} />, chosen.type === 'text' ? 'Text' : 'Properties')}{chosen.type === 'text' && pane('words', <IconTypography size={22} />, 'Text styles')}{pane('moves', <IconPlayerPlay size={22} />)}{pane('light', <IconAdjustmentsHorizontal size={22} />, 'Light')}{pane('effects', <IconSparkles size={22} />)}{pane('looks', <IconPalette size={22} />)}{pane('styles', <IconShadow size={22} />)}{pane('outliner', <IconLayersSubtract size={22} />)}{pane('nodes', <IconBinaryTree2 size={22} />)}{pane('time', <IconKeyframes size={22} />)}{key('Copy', <IconCopy size={22} />, duplicate)}{key('Delete', <IconTrash size={22} />, () => remove())}</> : kind.id === 'pdf' ? <>{pane('pages', <IconFiles size={22} />)}{pane('fields', <IconForms size={22} />, 'Form')}{key('Sign', <IconSignature size={22} />, () => setSign(true))}{pane('read', <IconBook2 size={22} />, 'Read')}{pane('library', <IconLibraryPhoto size={22} />)}{pane('outliner', <IconLayersSubtract size={22} />)}{pane('props', <IconSettings size={22} />, 'Page')}{pane('formulas', <IconMathFunction size={22} />)}</> : <>{pane('library', <IconLibraryPhoto size={22} />)}{pane('outliner', <IconLayersSubtract size={22} />)}{pane('chain', <IconSitemap size={22} />)}{pane('pages', <IconFiles size={22} />)}{pane('time', <IconKeyframes size={22} />)}{pane('props', <IconSettings size={22} />, 'Page')}{pane('colour', <IconPalette size={22} />)}{pane('formulas', <IconMathFunction size={22} />)}</>;
   return (
-    <StudioContext.Provider value={studio}><ImageContext.Provider value={api}>
-      <div className={cx('ms', 'is-video', 'is-image', compact && 'is-compact', lying && 'is-lying', full && 'is-full')} data-theme={theme} style={{ '--hue': CATEGORY_HUE.Images } as React.CSSProperties} onWheel={(e) => { const row = (e.target as Element).closest('.pn-tools, .ms-keys, .pn-spaces, .im-opts'); if (row && !e.deltaX) row.scrollLeft += e.deltaY; }}
+    <StudioContext.Provider value={studio}><ImageContext.Provider value={api}><WorksContext.Provider value={WORKS}>
+      <div className={cx('ms', 'is-video', 'is-image', compact && 'is-compact', lying && 'is-lying', full && 'is-full')} data-theme={theme} style={{ '--hue': kind.hue } as React.CSSProperties} onWheel={(e) => { const row = (e.target as Element).closest('.pn-tools, .ms-keys, .pn-spaces, .im-opts'); if (row && !e.deltaX) row.scrollLeft += e.deltaY; }}
         onDragOverCapture={(e) => { if (own(e) && (e.target as Element).closest('.im-room')) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; } }} onDragOver={(e) => e.preventDefault()}
         onDropCapture={(e) => { const t = own(e); if (!t || !(e.target as Element).closest('.im-room')) return; e.preventDefault(); e.stopPropagation(); const v = e.dataTransfer.getData(t); if (t === FX_CARD) { const id = studio.sel && 'id' in studio.sel ? studio.sel.id : ''; if (id) layEffect(studio, id, v); else toast('Select the layer that gets the effect.'); return; } const at = spot(e); if (t === PIC) placePicture(v, at); else { const l = partOf(v); if (l) drop(l, at); } }} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void load([...e.dataTransfer.files]); }}>
         <input ref={file} type="file" multiple hidden accept={ALL} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void load(f); }} /><input ref={pic} type="file" multiple hidden accept={PICTURES} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void load(f); }} />
         <input ref={one} type="file" hidden accept={PICTURES} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void decodeImageToCanvas(f).then((c) => { const a = addCanvas(c, f.name.replace(/\.[^.]+$/, '')); shelf.ids.unshift(a.id); intoFrame(into.current, a.id); }).catch(() => toast(`${f.name} could not be opened`, 'bad')); }} />
-        <TopBar id="image-studio" name="Image Studio" project={name} onProject={(v) => edit((d) => ({ ...d, name: v }), 'docname')} theme={theme} onTheme={setTheme} undo={undo} redo={redo} canUndo={!!past} canRedo={!!future} middle={compact ? undefined : <SpaceTabs spaces={spaces} />}>
-          <Pop tip="File" className="ms-ico" button={<IconMenu2 size={19} />}>{(shut) => <><button type="button" onClick={() => { shut(); fresh(); }}><IconFilePlus size={18} />New</button><button type="button" onClick={() => { shut(); file.current?.click(); }}><IconFolderOpen size={18} />Open<kbd>Ctrl O</kbd></button><button type="button" onClick={() => { shut(); void exportDoc({ format: 'jpxo', scale: 1, quality: 1, scope: 'all', flatten: false, transparent: false }); }}><IconDownload size={18} />Save the project<kbd>Ctrl S</kbd></button></>}</Pop>
-          <button type="button" className="ms-btn is-main" aria-expanded={saving} onClick={() => setSaving(!saving)}><IconDownload size={18} />Export</button>
-        </TopBar>
+        <Bar name={name} onName={(v) => edit((d) => ({ ...d, name: v }), 'docname')} theme={theme} onTheme={setTheme} fresh={fresh} open={() => file.current?.click()} keep={() => void exportDoc({ format: 'jpxo', scale: 1, quality: 1, scope: 'all', flatten: false, transparent: false })} before={before ? () => void swap() : undefined} exporting={saving} onExport={() => setSaving(!saving)}>{!compact && <SpaceTabs spaces={spaces} />}</Bar>
         {compact ? <><PhoneStage editors={EDITORS} open={sheet} onClose={() => setSheet('')} view={view} wide={lying} main="canvas" bare first={{ x: 0.45, y: TALL.has(sheet) ? 0.62 : 0.46 }} /><nav className="ms-keys" aria-label="Panels">{(chosen || isPaint(tool)) && <button type="button" className="ms-back" aria-label="Back" onClick={() => { setSheet(''); if (isPaint(tool)) set({ tool: 'select', mask: null }); else set({ sel: [] }); }}><IconChevronLeft size={24} /></button>}{keys}</nav></>
-          : <div className="pn-stage"><Panes key={spaces.now.id + (alone ? ':alone' : '')} root={alone ?? spaces.now.root} onRoot={alone ? () => undefined : spaces.setRoot} editors={EDITORS} hue={CATEGORY_HUE.Images} /></div>}
+          : <div className="pn-stage"><Panes key={spaces.now.id + (alone ? ':alone' : '')} root={alone ?? spaces.now.root} onRoot={alone ? () => undefined : spaces.setRoot} editors={EDITORS} hue={kind.hue} /></div>}
         <MenuHost /><PeekSync />{compact && <LayerTray />}
         {saving && <><div className="im-shade" onPointerDown={() => setSaving(false)} /><section className="im-export" role="dialog" aria-label="Export" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setSaving(false); } }}><h2>Export</h2><ExportPane id="export" opt={{}} set={() => undefined} w={320} h={400} /></section></>}
-        {ask && <PasswordDialog key={String(ask.retry)} retry={ask.retry} onDone={ask.done} />}{confirm && <ConfirmDialog onDone={(y) => { setConfirm(false); if (y) start(); }} />}
+        {ask && <PasswordDialog key={String(ask.retry)} retry={ask.retry} onDone={ask.done} />}{confirm && <ConfirmDialog onDone={(y) => { setConfirm(false); if (y) start(); }} />}{sign && <SignDialog onClose={() => setSign(false)} />}
       </div>
-    </ImageContext.Provider></StudioContext.Provider>
+    </WorksContext.Provider></ImageContext.Provider></StudioContext.Provider>
   );
 };
 void IconButton; void add;

@@ -1,0 +1,24 @@
+# Studio tests
+
+- `npm run test:e2e` runs everything except the slow tests.
+- `npm run test:stress` runs the slow ones: films of 3, 5 and 8 hours, files of 800 MB. The 8 hours need 60 GB free on the drive, though the file takes far less.
+- `npm run test:e2e -- studio/nodes -g sideways` runs a few of them.
+
+On GitHub both run from `.github/workflows/e2e.yml`.
+
+| File | What it checks |
+| --- | --- |
+| `films` | Opening, playing and jumping in long and large films |
+| `hours` | Films of 5 and 8 hours with films, texts, keyframes, keying and graphs on top |
+| `exports` | Finished films, sound files and GIFs, measured after they are made |
+| `projects` | Saving by itself, project files, moving between the studios |
+| `nodes` | Both node graphs: wiring, undo, effects, keyframes |
+| `texts` | Texts: looks, movement, effects |
+| `drawings` | Design files, pictures and effects inside a drawing |
+| `solver` | 3D tracking, on a made-up camera path with a known answer |
+| `audio` | Mixer, sends, automation, plug-ins, clips |
+| `touch` | Scrubbing, swiping and menus with a finger |
+
+Most run at three sizes: desktop, phone upright, phone sideways.
+
+Helpers: `kit.ts` opens a studio and reads it from inside (`window.S()` the video, `window.A()` the sound). `films.ts` makes the test films, so nothing is downloaded. `sound.ts` measures level, pitch and loudness. `files.ts` saves a project as a file.

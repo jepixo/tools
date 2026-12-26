@@ -9,9 +9,118 @@
       content="PDF, image, vector, audio, text, developer and calculator tools that run in your browser. Files stay on your device."
     />
     <link rel="icon" type="image/png" href="./brand/jpxo-mark-black.png" />
+    <link rel="preload" href="/fonts/Micro5-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Lexend-Regular.ttf" as="font" type="font/ttf" crossorigin />
+    <style>
+      /* The only declaration of this font: a second one would load it again and make the word flicker. */
+      @font-face { font-family: 'Micro 5'; font-weight: 400; font-display: block; src: url('/fonts/Micro5-Regular.woff2') format('woff2'); }
+      #splash { overflow: hidden; --word: #1f1f1f; --logo: #bfbfbf; position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #fff; }
+      #splash[data-dark] { --word: #bfbfbf; --logo: #777; background: #252525; }
+      .sp-lockup { display: flex; align-items: center; gap: .05em; font-size: min(19vw, 30vh); }
+      .sp-mark { position: relative; height: .45em; aspect-ratio: 947 / 297; color: var(--logo); }
+      .sp-mark svg { position: absolute; right: 0; top: 0; height: 100%; overflow: visible; fill: currentColor; }
+      .sp-mark path { transform-box: fill-box; transform-origin: center; }
+      .sp-word { font: 400 1em/.47 'Micro 5'; letter-spacing: -.08em; color: var(--word); visibility: hidden; }
+      .sp-word b { display: inline-block; font-weight: inherit; transform-origin: 50% 100%; }
+      .is-set .sp-word { visibility: visible; }
+      @media (max-width: 760px) { .sp-lockup { font-size: 30vw; } .sp-mark { aspect-ratio: 846 / 466; } .sp-j, .sp-p { display: none; } }
+      .sp-word b:nth-child(2) { --i: 1; } .sp-word b:nth-child(3) { --i: 2; } .sp-word b:nth-child(4) { --i: 3; } .sp-word b:nth-child(5) { --i: 4; }
+      /* How the logo puts itself together (data-logo) and how the word then arrives (data-play). The script below picks both. Every one ends at rest,
+         because splash.ts moves the logo and the word on from there. */
+      [data-logo=spin] { .sp-x { animation: sp-left 650ms cubic-bezier(.34,1.4,.64,1) backwards, sp-tint 900ms ease-in; } .sp-o { animation: sp-right 650ms cubic-bezier(.34,1.4,.64,1) 90ms backwards; } .sp-p { animation: sp-rise 450ms cubic-bezier(.22,1,.36,1) 260ms backwards; } .sp-j { animation: sp-rise 450ms cubic-bezier(.22,1,.36,1) 340ms backwards; } }
+      [data-logo=roll] { .sp-o { animation: sp-roll 800ms cubic-bezier(.2,.9,.3,1.15) backwards, sp-tint 900ms ease-in; } .sp-x { animation: sp-hop 420ms ease-out 230ms; } .sp-p { animation: sp-hop 380ms ease-out 130ms; } .sp-j { animation: sp-hop 340ms ease-out 40ms; } }
+      [data-logo=drop] { path { animation: sp-plop 560ms backwards; } .sp-p { animation-delay: 90ms; } .sp-x { animation-delay: 180ms; } .sp-o { animation-delay: 270ms; } }
+      [data-logo=draw] path { stroke: currentColor; stroke-width: 7; stroke-dasharray: 1; animation: sp-draw 950ms ease-in-out backwards; }
+      [data-logo=record] { .sp-o { animation: sp-record 1.5s cubic-bezier(.3,0,.2,1) backwards; } .sp-x { animation: sp-needle 600ms cubic-bezier(.34,1.56,.64,1) backwards; } .sp-j, .sp-p { animation: sp-rise 450ms cubic-bezier(.22,1,.36,1) 200ms backwards; } }
+      .is-set {
+        &[data-play=drop] b { animation: sp-drop 420ms calc(var(--i, 0) * 70ms) backwards; }
+        &[data-play=tumble] b { animation: sp-tumble 600ms cubic-bezier(.3,1.3,.5,1) calc(var(--i, 0) * 60ms) backwards; }
+        &[data-play=stretch] .sp-word { transform-origin: 0 50%; animation: sp-stretch 800ms backwards; }
+        &[data-play=eyes] { b { animation: sp-rise 300ms cubic-bezier(.22,1,.36,1) backwards; } b:is(:nth-child(2), :nth-child(3)) { position: relative; animation: sp-blink 1.3s; } b:is(:nth-child(2), :nth-child(3))::after { content: ''; position: absolute; left: calc(50% - .08em); top: calc(50% - .05em); width: .08em; height: .1em; background: #3FC8FF; opacity: 0; animation: sp-look 1.25s steps(1); } }
+        &[data-play=stamp] .sp-word { animation: sp-stamp 560ms backwards; } &[data-play=stamp] .sp-mark { animation: sp-jolt 260ms 300ms; }
+        &[data-play=pages] b { transform-origin: 0 50%; animation: sp-page 560ms cubic-bezier(.3,1.2,.5,1) calc(var(--i, 0) * 80ms) backwards; }
+        &[data-play=shuffle] b { animation: sp-shuffle 900ms cubic-bezier(.6,0,.2,1) backwards; } &[data-play=shuffle] b:nth-child(1) { --from: 1.05em; } &[data-play=shuffle] b:nth-child(2) { --from: .27em; --up: .12em; } &[data-play=shuffle] b:nth-child(3) { --from: -.27em; } &[data-play=shuffle] b:nth-child(4) { --from: 0em; --up: .1em; } &[data-play=shuffle] b:nth-child(5) { --from: -1.05em; --up: .2em; }
+        &[data-play=focus] .sp-word { animation: sp-focus 950ms ease-in-out backwards; }
+        &[data-play=develop] b { animation: sp-develop 850ms steps(5) calc(var(--i, 0) * 50ms) backwards; }
+        &[data-play=levels] b { animation: sp-level 900ms ease-in-out calc(var(--i, 0) * -130ms) backwards; }
+        &[data-play=wave] b { animation: sp-wave 700ms ease-in-out calc(var(--i, 0) * 80ms) backwards; }
+        &[data-play=clap] .sp-word { transform-origin: 0 100%; animation: sp-clap 700ms backwards; } &[data-play=clap] .sp-mark { animation: sp-jolt 260ms 420ms; }
+        &[data-play=frames] b { animation: sp-drop 800ms steps(3) calc(var(--i, 0) * 60ms) backwards; }
+        &[data-play=type] b { animation: sp-type 110ms calc(var(--i, 0) * 120ms) backwards; }
+        &[data-play=reel] { .sp-word { clip-path: inset(-.03em -.1em); } b { animation: sp-reel 520ms cubic-bezier(.2,1.25,.4,1) calc(var(--i, 0) * 90ms) backwards; } }
+        &[data-play=bend] b { animation: sp-bend 800ms cubic-bezier(.34,1.56,.64,1) calc(var(--i, 0) * 45ms) backwards; }
+      }
+      /* Only a slow load gets this far. */
+      [data-play] .sp-lockup { animation: sp-wait 1.1s ease-in-out 2.6s infinite alternate; }
+      @keyframes sp-left { from { transform: translateX(-60%) rotate(-200deg) scale(0); } }
+      @keyframes sp-right { from { transform: translateX(60%) rotate(200deg) scale(0); } }
+      @keyframes sp-tint { 0%, 55% { fill: #3FC8FF; } }
+      @keyframes sp-rise { from { opacity: 0; transform: translateY(40%); } }
+      @keyframes sp-roll { from { transform: translateX(-420%) rotate(-720deg); } }
+      @keyframes sp-hop { 45% { transform: translateY(-45%) rotate(-5deg); animation-timing-function: ease-in; } 85% { transform: scale(1.06, .9); } }
+      @keyframes sp-plop { 0% { opacity: 0; transform: translateY(-120%); animation-timing-function: ease-in; } 45% { opacity: 1; transform: translateY(12%) scale(1.2, .7); } 70% { transform: translateY(-10%) scale(.96, 1.06); } }
+      @keyframes sp-draw { 0% { stroke-dashoffset: 1; fill-opacity: 0; } 65% { stroke-dashoffset: 0; fill-opacity: 0; stroke-width: 7; } 100% { stroke-dashoffset: 0; fill-opacity: 1; stroke-width: 0; } }
+      @keyframes sp-record { 0% { transform: scale(0) rotate(0); } 20% { transform: scale(1.04, .97) rotate(180deg); } 50% { transform: scale(1.04, .97) rotate(720deg); } 100% { transform: rotate(1080deg); } }
+      @keyframes sp-needle { from { transform: rotate(-70deg) translateY(-80%); opacity: 0; } }
+      @keyframes sp-drop { 0% { transform: translateY(-.3em); opacity: 0; animation-timing-function: cubic-bezier(.5,0,.9,.6); } 45% { transform: scale(1.12, .74); opacity: 1; animation-timing-function: ease-out; } 72% { transform: translateY(-.035em); } }
+      @keyframes sp-tumble { from { transform: translateX(1.6em) rotate(400deg); opacity: 0; } }
+      @keyframes sp-stretch { 0% { transform: scaleX(0); } 45% { transform: scale(1.28, .7); } 65% { transform: scale(.88, 1.14); } 82% { transform: scale(1.04, .96); } }
+      @keyframes sp-blink { 0% { transform: scaleY(0); } 14%, 66% { transform: none; } 70% { transform: scaleY(.08); } 75% { transform: none; } }
+      @keyframes sp-look { 0%, 14% { opacity: 1; } 22% { opacity: 1; transform: translateX(-.035em); } 44% { opacity: 1; transform: translateX(.035em); } 66%, 80% { opacity: 1; transform: translateY(-.05em); } 92% { opacity: 0; } }
+      @keyframes sp-stamp { 0% { opacity: 0; transform: scale(1.9) rotate(-12deg); animation-timing-function: ease-in; } 52% { opacity: 1; transform: scale(.94) rotate(-3deg); } 72% { transform: scale(1.02) rotate(-3deg); } }
+      @keyframes sp-jolt { 30% { transform: translateY(.035em) rotate(1deg); } 65% { transform: translateY(-.02em) rotate(-.6deg); } }
+      @keyframes sp-page { 0% { transform: perspective(3em) rotateY(-100deg); opacity: 0; } 30% { opacity: 1; } }
+      @keyframes sp-shuffle { 0%, 25% { transform: translateX(var(--from, 0)); } 62% { transform: translate(calc(var(--from, 0em) / 2), calc(var(--up, 0em) * -1)) rotate(-6deg); } }
+      @keyframes sp-focus { 0% { filter: blur(.16em); opacity: .3; transform: scale(1.08); } 40% { filter: blur(.012em); opacity: 1; transform: scale(.99); } 65% { filter: blur(.07em); transform: scale(1.03); } }
+      @keyframes sp-develop { 0% { opacity: 0; color: #3FC8FF; transform: translateY(.03em); } 60% { opacity: .8; color: #3FC8FF; } }
+      @keyframes sp-level { 0% { transform: scaleY(.1); } 20% { transform: scaleY(1.25); } 40% { transform: scaleY(.45); } 60% { transform: scaleY(1.12); } 80% { transform: scaleY(.8); } }
+      @keyframes sp-wave { 0% { opacity: 0; transform: translateY(.1em); } 35% { opacity: 1; transform: translateY(-.13em) rotate(-4deg); } 70% { transform: translateY(.05em) rotate(3deg); } }
+      @keyframes sp-clap { 0% { opacity: 0; transform: rotate(0); } 12% { opacity: 1; } 40% { transform: rotate(-16deg); animation-timing-function: cubic-bezier(.7,0,1,.6); } 62% { transform: rotate(1.5deg); } 80% { transform: rotate(-1deg); } }
+      @keyframes sp-type { from { opacity: 0; color: #3FC8FF; transform: translateY(.03em) scale(1.08); } }
+      @keyframes sp-reel { from { transform: translateY(-.6em); } }
+      @keyframes sp-bend { 0% { opacity: 0; transform: skewX(40deg) translateX(-.15em); } 40% { opacity: 1; transform: skewX(-18deg); } }
+      @keyframes sp-wait { to { opacity: .45; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <!-- Shown until the fonts and the last files are there. src/app/splash.ts then hands the logo and the word over to the page. -->
+    <div id="splash" role="status" aria-label="JPXO Tools">
+      <div class="sp-lockup" aria-hidden="true">
+        <div class="sp-mark"><svg viewBox="0 0 947 297"><path pathLength="1" class="sp-j" d="M62.4432 44.2064V68.7656H108.213V134.912C108.213 204.823 108.05 207.279 100.367 217.43C93.6648 226.272 85.1647 229.71 71.4337 228.891C60.6451 228.4 59.0105 227.909 50.8373 221.687C45.9334 217.921 39.8852 211.863 37.1063 208.261C34.4909 204.496 31.8755 201.712 31.3851 201.876C30.8947 202.04 23.7023 209.408 15.2021 218.085L0 233.967L4.25006 241.498C14.2214 258.362 38.5775 274.571 59.9913 278.501C74.703 281.12 98.8957 279.647 110.175 275.226C132.242 266.712 149.243 250.339 157.579 229.546C161.339 220.377 161.339 219.231 161.829 144.408L162.32 68.7656H201.388V19.6473H62.4432V44.2064Z" /><path pathLength="1" class="sp-p" d="M238.984 276.7H294.562V196.44C294.562 191.021 298.943 186.649 304.337 186.649H326.928C362.4 186.649 372.044 185.176 386.756 177.153C403.919 167.984 420.102 147.027 426.314 125.907C429.42 115.428 429.747 93.6522 426.968 81.8638C419.775 51.083 392.15 25.7052 360.765 21.2846L256.099 21.8413C246.634 21.8904 238.984 29.5856 238.984 39.0818V276.7Z" /><path pathLength="1" class="sp-x" d="M672.654 15.3904C659.087 23.7405 642.904 34.3828 636.692 38.8034C598.932 65.9822 576.864 75.3147 550.22 75.3147C528.479 75.3147 508.209 68.7656 477.642 52.5566C461.949 44.0427 456.882 42.7329 453.449 46.1712C449.853 49.7732 451.324 54.685 459.824 67.1283C477.642 93.8159 484.18 111.99 484.18 135.73C484.18 165.529 476.334 183.539 436.285 245.1C421.573 267.858 410.621 286.36 410.621 288.488C410.621 293.072 413.4 296.347 417.16 296.347C418.631 296.347 430.401 289.143 443.314 280.302C484.671 252.468 499.055 243.463 517.854 233.967C546.787 219.231 568.691 216.12 594.518 222.67C611.519 227.09 621.98 232.002 639.471 244.118C652.711 253.287 654.51 254.105 658.269 252.468C664.481 249.685 663.5 243.954 653.856 228.727C618.711 172.569 619.692 136.058 657.942 78.5892C662.519 71.8764 675.269 54.0301 686.385 38.9672C697.501 23.9042 706.491 10.1511 706.491 8.35011C706.491 5.56674 701.097 0 698.318 0C697.828 0 686.385 6.87656 672.654 15.3904Z" /><path pathLength="1" class="sp-o" d="M792.31 17.1914C741.963 26.6876 705.02 60.9067 691.452 110.68C686.385 129.672 686.385 165.692 691.452 184.194C698.645 209.571 707.145 225.125 722.511 241.171C748.665 268.35 782.665 281.284 823.204 279.483C846.743 278.501 857.695 275.881 877.311 266.057C909.513 250.176 930.437 225.125 941.879 189.105C944.658 180.428 945.802 172.241 946.293 154.723C947.6 120.995 942.86 100.038 928.639 75.6421C921.119 63.0351 897.744 39.9495 884.667 32.2543C859.003 17.3551 822.877 11.4609 792.31 17.1914Z" /></svg></div>
+        <div class="sp-word"><b>T</b><b>O</b><b>O</b><b>L</b><b>s</b></div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var el = document.getElementById('splash'), theme;
+        try { theme = localStorage.getItem('jpxo_theme'); } catch (e) { /* storage is off */ }
+        if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) el.dataset.dark = '';
+        var still = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+        // What the open page is about, by the first pattern its address fits. Each has its own animations: [logo, word].
+        var slug = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+        var about = !slug ? 'home' : (/video|gif|apng|sprite/.test(slug) && 'video') || (/audio|voice/.test(slug) && 'audio') || (/vector|svg-editor/.test(slug) && 'vector') || (/pdf|bates|page-numbers/.test(slug) && 'pdf') || (/image|photo|favicon|colou?r|^studio$/.test(slug) && 'image') || (/text|case|line|word-counter|json|base64|url|regex|jwt|hash|uuid|citation|password|qr/.test(slug) && 'text') || 'number';
+        var plays = {
+          home: ['spin drop', 'roll tumble', 'drop stretch', 'spin eyes', 'roll wave'],
+          pdf: ['spin pages', 'drop stamp', 'roll shuffle'],
+          image: ['spin focus', 'drop develop', 'roll eyes'],
+          audio: ['record levels', 'record wave', 'drop levels'],
+          video: ['drop clap', 'roll frames', 'spin clap'],
+          vector: ['draw bend', 'draw stretch', 'draw drop'],
+          text: ['spin type', 'drop shuffle', 'roll type'],
+          number: ['drop reel', 'roll reel', 'spin tumble'],
+        }[about], last;
+        try { last = sessionStorage.getItem('jpxo_splash'); } catch (e) { /* storage is off */ }
+        plays = plays.filter(function (p) { return p !== last; }); // never the same one twice running
+        var play = plays[Math.floor(Math.random() * plays.length)], parts = play.split(' ');
+        try { sessionStorage.setItem('jpxo_splash', play); } catch (e) { /* storage is off */ }
+        el.dataset.about = about;
+        if (!still) { el.dataset.logo = parts[0]; el.dataset.play = parts[1]; }
+        var time = { eyes: 1300, frames: 1050, shuffle: 950, focus: 960, develop: 1050, levels: 950, wave: 1050, bend: 1000, pages: 900 }[parts[1]] || 850;
+        // The word stays hidden until its own font is there, so it never shows in another one.
+        window.jpxoSplash = Promise.race([document.fonts.load("1em 'Micro 5'"), wait(3000)]).catch(function () {}).then(function () { el.classList.add('is-set'); return wait(still ? 0 : time); });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -2,7 +2,7 @@ import { addCanvas, assets, newCanvas } from './assets';
 import { make, mapNodes, rotateBy, scaleIn, uid, unionBox, boxOf, moveBy, walk, find, type GroupNode, type ImageNode, type Node, type Page, type Rect } from './model';
 import { curPage, edit, endGesture, get, redraw, selected, set, setNodes, setPage, subscribe } from './store';
 import { SETS, TIME, channel, channels, moment, poseDoc, posePage, turnOf, type Reel, type Time } from './time';
-import { putKey, SAME, type How, type Key, type Keys } from '../tools/media/keys';
+import { putKey, SAME, type Fns, type How, type Key, type Keys } from '../tools/media/keys';
 import { toast } from '../ui';
 
 /* ---------- the playhead ---------- */
@@ -12,13 +12,18 @@ export const timeOf = (p: Page = curPage()): Time | undefined => p.time;
 const snap = (t: number, time: Time) => Math.min(time.len, Math.max(0, Math.round(t * time.fps) / time.fps));
 /** While a reel is worked on, the layer on show is the one that is painted. */
 function follow() { const s = get(), p = curPage(); if (s.sel.length !== 1) return; const g = reelOf(p, s.sel[0]); if (!g || g.id === s.sel[0]) return; const on = g.kids.find((k) => !k.hidden); if (on && on.id !== s.sel[0]) set({ sel: [on.id], mask: null }); }
-export function seek(t: number) { const time = timeOf(); moment.t = moment.live = time ? snap(t, time) : 0; const doc = poseDoc(get().doc); if (doc !== get().doc) set({ doc }); else redraw(); if (time) follow(); tell(); }
+export function seek(t: number) { const time = timeOf(); moment.t = moment.live = time ? snap(t, time) : Math.max(0, t); const doc = poseDoc(get().doc); if (doc !== get().doc) set({ doc }); else redraw(); if (time) follow(); tell(); }
 let raf = 0, last = 0;
 export function pause() { if (!moment.playing) return; moment.playing = false; cancelAnimationFrame(raf); seek(moment.live); }
 export function play() {
   const time = timeOf(); if (!time || moment.playing) return; endGesture(); if (moment.t >= time.len - 1.01 / time.fps) moment.live = 0; moment.playing = true; last = performance.now(); let shown = -1;
   const step = (now: number) => { if (!moment.playing) return; const x = timeOf(); if (!x) return pause(); let t = moment.live + Math.min(0.25, (now - last) / 1000); last = now; if (t >= x.len) { if (!x.loop) { moment.live = x.len; return pause(); } t %= x.len; } moment.live = t; const f = Math.floor(t * x.fps); if (f !== shown) { shown = f; redraw(); } tell(); raf = requestAnimationFrame(step); };
   raf = requestAnimationFrame(step);
+}
+/** Plays one stretch and stops at `end`, to show a movement that was just chosen. */
+export function glimpse(from: number, to: number, end = to) {
+  const time = timeOf(); if (!time) return; pause(); endGesture(); moment.live = from; moment.playing = true; last = performance.now();
+  const step = (now: number) => { if (!moment.playing) return; moment.live = Math.min(to, moment.live + Math.min(0.25, (now - last) / 1000)); last = now; if (moment.live >= to) { moment.live = Math.max(end, 1 / time.fps); return pause(); } redraw(); tell(); raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step);
 }
 export const toggle = () => (moment.playing ? pause() : play());
 // Whoever takes hold of the page or opens another one while it plays stops it there first.
@@ -28,8 +33,10 @@ let page = ''; subscribe(() => { const id = get().page; if (page === id) return;
 /* ---------- changing it ---------- */
 export const setTime = (x: Partial<Time> | null, tag = '') => { edit((d) => setPage(d, get().page, (p) => ({ ...p, time: x ? { ...TIME, ...p.time, ...x } : undefined })), tag); if (!x) { pause(); moment.t = moment.live = 0; } if (moment.t > (timeOf()?.len ?? 0)) seek(timeOf()?.len ?? 0); tell(); };
 export const begin = () => { if (!timeOf() && !curPage().loose) setTime({}); return !!timeOf(); };
+/** The functions that do not depend on time: they go on working on a page that stands still. */
+const constant = (f: Fns): Fns | undefined => { const l = Object.entries(f).map(([k, v]) => [k, v.filter((x) => x.kind === 'formula' && !/\b(?:time|wiggle|noise|random|loopOut|valueAtTime|now)\b/i.test(x.text ?? ''))] as const).filter(([, v]) => v.length); return l.length ? Object.fromEntries(l) : undefined; };
 /** Takes every movement off the page; the layers stay as they are now. */
-export const still = () => { edit((d) => setPage(d, get().page, (p) => ({ ...p, time: undefined, nodes: mapNodes(p.nodes, (n) => (n.keys || n.span || (n.type === 'group' && n.reel) ? { ...n, keys: undefined, span: undefined, ...(n.type === 'group' && { reel: undefined, kids: n.reel ? n.kids.filter((k) => !k.hidden) : n.kids }) } as Node : n)) }))); pause(); moment.t = moment.live = 0; tell(); };
+export const still = () => { edit((d) => setPage(d, get().page, (p) => ({ ...p, time: undefined, nodes: mapNodes(p.nodes, (n) => (n.keys || n.fns || n.span || n.show || (n.type === 'group' && n.reel) ? { ...n, show: undefined, keys: undefined, fns: n.fns && constant(n.fns), span: undefined, ...(n.type === 'group' && { reel: undefined, kids: n.reel ? n.kids.filter((k) => !k.hidden) : n.kids }) } as Node : n)) }))); pause(); moment.t = moment.live = 0; tell(); };
 /** Changes points themselves. What is seen follows them, instead of the other way round. */
 export const rekey = (ids: string[], fn: (n: Node) => Node, tag = '') => { const s = new Set(ids); edit((d) => poseDoc(setNodes(d, get().page, (l) => mapNodes(l, (n) => (s.has(n.id) ? fn(n) : n)))), tag); };
 const tidy = (k: Keys): Keys | undefined => { const l = Object.entries(k).filter(([, v]) => v.length); return l.length ? Object.fromEntries(l) : undefined; };

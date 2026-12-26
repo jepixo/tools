@@ -1,11 +1,14 @@
 import { HUE } from '../../app/ToolIcon';
 import { getAudioContext } from '../../utils/audioCore';
 import { varied } from '../audio/auto';
-import { freshOf, type Device } from '../audio/devices';
-import { ampOf, type Piece, type Project as Desk, type Track } from '../audio/mixer';
+import { freshOf, newDevice, type Device } from '../audio/devices';
+import { ampOf, leveled, mixdown, ring, type Piece, type Project as Desk, type Track } from '../audio/mixer';
+import { fileOf } from '../audio/keep';
+import { meter, slice, wav } from '../audio/dsp';
+import { tapOf, type Tap } from '../media/listen';
 import { peaksOf, uid } from '../media/kit';
 import { moveKeys, type Fn, type Key } from '../media/keys';
-import { paced, speaks } from './film';
+import { RATE, paced, speaks } from './film';
 import { PEAKS, placeOf, placesOf, stackOf, type Asset, type AudioItem, type Clip, type Place, type Project } from './model';
 
 /* The audio studio works on tracks of sounds. Here the clips and songs of a video are shown to it that way, and what it changes is carried back.
@@ -37,25 +40,45 @@ export class Reels {
   }
   /** Starts over with the sounds of another project. */
   reset(made: [string, AudioBuffer][]) { this.all.clear(); this.big.clear(); this.made = new Map(made); made.forEach(([id, b]) => this.names.set(b, id)); this.n++; this.subs.forEach((f) => f()); }
+  /** Long files, from which only the stretches that are needed are read. */ private far = new Map<string, Tap>();
+  /** Whether any of the long files can be heard. */
+  farHeard(p: Project) { return p.clips.some((c) => !c.muted && this.far.has(c.asset)) || p.audios.some((a) => !a.muted && this.far.has(a.asset)); }
+  /** What the clips on long files sound like between two times, at their own speed. `most` leaves out clips that are longer. */
+  async parts(p: Project, from: number, to: number, most = Infinity): Promise<Parts> {
+    const out: Parts = new Map(), one = async (id: string, asset: string, start: number, a: number, b: number, speed: number) => {
+      const tap = this.far.get(asset), lo = Math.max(from - start, 0), hi = Math.min(to - start, (b - a) / speed); if (!tap || hi <= lo || hi - lo > most) return; const got = await tap.read(Math.max(0, a + lo * speed - 0.05), a + hi * speed + 0.05); if (!got) return;
+      const own = await atRate(got.buffer); if (speed === 1) { out.set(id, { buffer: own, at: got.at }); return; } const l = await paced(Array.from({ length: Math.min(2, own.numberOfChannels) }, (_, i) => own.getChannelData(i)), speed), n = new AudioBuffer({ length: Math.max(1, l[0].length), numberOfChannels: l.length, sampleRate: own.sampleRate }); l.forEach((d, i) => n.copyToChannel(d as Float32Array<ArrayBuffer>, i)); out.set(id, { buffer: n, at: got.at / speed });
+    };
+    for (const [, places] of filmsOf(p)) for (const { clip: c, start } of places) if (!c.muted) await one(c.id, c.asset, start, c.from, c.to, c.speed); for (const a of p.audios) if (!a.muted) await one(a.id, a.asset, a.start, a.from, a.to, 1); return out;
+  }
   /** Lets go of what was only read for an export. */
-  trim() { this.big.forEach((k) => { if (this.all.has(k)) this.put(k, null); }); this.big.clear(); }
+  trim() { this.far.clear(); this.big.forEach((k) => { if (this.all.has(k)) this.put(k, null); }); this.big.clear(); }
   private read(key: string, a: Asset, speed: number, every: boolean): Promise<void> | undefined {
     const keep = (b: AudioBuffer | null) => { if (this.all.has(key)) this.put(key, b); };
     if (this.made.has(a.id) && speed === 1) return undefined;
     if (speed !== 1) return (async () => { const had = this.all.get(`${a.id}@1`); await (had instanceof Promise ? had : undefined); const b = this.get(a.id); if (!b) { keep(null); return; } const l = await paced(Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, i) => b.getChannelData(i)), speed), n = getAudioContext().createBuffer(l.length, Math.max(1, l[0].length), b.sampleRate); l.forEach((d, i) => n.copyToChannel(d as Float32Array<ArrayBuffer>, i)); keep(n); })();
     if (!every && a.duration > LONG) return Promise.resolve().then(() => keep(null));
     return (async () => {
-      let b: AudioBuffer | null = null;
-      try { const file = await (await fetch(a.url)).blob(); if (every || file.size < HEAVY) { b = await getAudioContext().decodeAudioData(await file.arrayBuffer()); this.names.set(b, a.id); } }
+      await null; let b: AudioBuffer | null = null; // The one who asked has to note it down first.
+      try { const file = a.file ?? (await (await fetch(a.url)).blob()); if (every && (a.duration > LONG || file.size >= HEAVY)) { const tap = await tapOf(file); if (tap) { if (!tap.silent) this.far.set(a.id, tap); keep(null); return; } } if (every || file.size < HEAVY) { b = await getAudioContext().decodeAudioData(await file.arrayBuffer()); this.names.set(b, a.id); } }
       catch { if (every && (a.kind === 'audio' || (await speaks(a.url)))) { keep(null); throw new Error('The sound could not be read'); } }
       if (b && !a.peaks) this.onPeaks(a.id, peaksOf(b, PEAKS)); keep(b);
     })();
   }
   /** The file a sound belongs to. A sound that is new becomes one. */
   home(b: AudioBuffer, name: string, hidden: boolean): string {
-    const had = this.names.get(b); if (had) return had; const id = uid(); this.names.set(b, id); this.made.set(id, b);
-    queueMicrotask(() => this.onMade({ id, kind: 'audio', name, url: '', duration: b.duration, w: 0, h: 0, peaks: peaksOf(b, PEAKS), hidden })); return id;
+    const had = this.names.get(b); if (had) return had; const id = uid(), file = fileOf(b); this.names.set(b, id); this.made.set(id, b);
+    queueMicrotask(() => this.onMade({ id, kind: 'audio', name, url: file ? URL.createObjectURL(file) : '', ...(file && { file }), duration: b.duration, w: 0, h: 0, peaks: peaksOf(b, PEAKS), hidden })); return id;
   }
+}
+
+/** Sounds of single clips, each with the second of its file it begins at. */
+type Parts = Map<string, { buffer: AudioBuffer; at: number }>;
+/** Brings a sound to the rate everything is mixed at. A browser does that well when it reads a file, and poorly while it plays one. */
+async function atRate(b: AudioBuffer): Promise<AudioBuffer> {
+  if (b.sampleRate === RATE) return b; const ctx = new OfflineAudioContext(1, 1, RATE), got: AudioBuffer[] = [];
+  for (let c = 0; c < b.numberOfChannels; c++) { const one = new AudioBuffer({ length: b.length, sampleRate: b.sampleRate }); one.copyToChannel(b.getChannelData(c), 0); got.push(await ctx.decodeAudioData(await wav(one, 32).arrayBuffer())); }
+  const out = new AudioBuffer({ length: got[0].length, numberOfChannels: got.length, sampleRate: RATE }); got.forEach((x, c) => out.copyToChannel(x.getChannelData(0), c)); return out;
 }
 
 /* ---------- Tracks ---------- */
@@ -80,15 +103,34 @@ export function itemOf(p: Project, piece: string): { kind: 'clip' | 'audio'; id:
 const slowed = (l: Device[] | undefined, by: number) => (!l ? [] : by === 1 ? l : l.map((d) => (varied(d) ? { ...d, ...moveKeys(d, 0, by) } : d)));
 /** The volume of an item over time, under the name the audio studio has for it. */
 function gainFrom(x: Clip | AudioItem, long: number): Pick<Piece, 'keys' | 'fns'> { const k = x.keys?.volume, f = x.fns?.volume; if (!k && !f) return {}; const all = { ...(k && { keys: { gain: k } }), ...(f && { fns: { gain: f } }) }; return long === 1 ? all : moveKeys(all, 0, long); }
+/** Tracks from the audio studio, made ready for a video. Decibels that move, or go past what a volume here reaches, are handed to a plugin that counts in them. */
+export const filmed = (d: Desk): Desk => ({ ...d, tracks: d.tracks.map((t) => ({ ...t, clips: t.clips.map((c): Piece => {
+  if (c.plain || (!varied(c) && ampOf(c) <= 2)) return c; const dev = newDevice('gain', { gain: c.gain }); return { ...c, gain: 1, plain: true, keys: undefined, fns: undefined, fx: [{ ...dev, ...(c.keys && { keys: c.keys }), ...(c.fns && { fns: c.fns }) }, ...c.fx] };
+}) })) });
 /** Everything that can be heard in a video, as the audio studio sees it. */
-export function deskOf(p: Project, reels: Reels, assets: Map<string, Asset>): Desk {
+export function deskOf(p: Project, reels: Reels, assets: Map<string, Asset>, parts?: Parts): Desk {
   const on = new Map<string, Piece[]>(), empty = new Set<string>(), add = (track: string, c: Piece) => { const l = on.get(track); if (l) l.push(c); else on.set(track, [c]); }, rows = filmsOf(p), its = tracksOf(p), torn = new Set(p.audios.filter((a) => OWN.test(a.id)).map((a) => a.id.replace(OWN, '')));
   for (const [track, places] of rows) for (const { clip: c, start } of places) {
-    if (c.muted && (c.gone || torn.has(c.id))) continue; const a = assets.get(c.asset), buffer = a?.kind === 'video' && reels.get(a.id, c.speed); if (!buffer) { if (a?.kind === 'video' && !c.muted) empty.add(track); continue; } const from = c.from / c.speed;
-    add(track, { id: c.id, name: c.name ?? a.name, buffer, start, from, to: Math.max(from + 0.01, Math.min(c.to / c.speed, buffer.duration)), fadeIn: c.fadeIn, fadeOut: c.fadeOut, gain: c.volume, plain: true, off: c.muted, fx: slowed(c.sfx, 1 / c.speed), ...gainFrom(c, 1 / c.speed) });
+    if (c.muted && (c.gone || torn.has(c.id))) continue; const a = assets.get(c.asset), part = parts?.get(c.id), buffer = a?.kind === 'video' && (part?.buffer ?? reels.get(a.id, c.speed)); if (!buffer) { if (a?.kind === 'video' && !c.muted) empty.add(track); continue; } const from = c.from / c.speed;
+    add(track, { id: c.id, name: c.name ?? a.name, buffer, ...(part && { zero: part.at }), start, from, to: Math.max(from + 0.01, part ? c.to / c.speed : Math.min(c.to / c.speed, buffer.duration)), fadeIn: c.fadeIn, fadeOut: c.fadeOut, gain: c.volume, plain: true, off: c.muted, fx: slowed(c.sfx, 1 / c.speed), ...gainFrom(c, 1 / c.speed) });
   }
-  for (const a of p.audios) { const f = assets.get(a.asset), buffer = reels.get(a.asset); if (!buffer) continue; const dry = a.voice && reels.get(a.voice.asset); add(its.some((t) => t.id === a.track) ? a.track! : its.find((t) => !isFilm(t.id) && !t.bus)?.id ?? 'video', { id: nameIn(p, a), name: a.name ?? f?.name ?? 'Sound', buffer, start: a.start, from: a.from, to: Math.max(a.from + 0.01, Math.min(a.to, buffer.duration)), fadeIn: a.fadeIn, fadeOut: a.fadeOut, gain: a.volume, plain: true, off: a.muted, fx: a.sfx ?? [], ...gainFrom(a, 1), ...(a.voice && dry && { voice: { id: a.voice.id, buffer: dry, from: a.voice.from, to: a.voice.to } }) }); }
+  for (const a of p.audios) { const f = assets.get(a.asset), part = parts?.get(a.id), buffer = part?.buffer ?? reels.get(a.asset); if (!buffer) continue; const dry = a.voice && reels.get(a.voice.asset); add(its.some((t) => t.id === a.track) ? a.track! : its.find((t) => !isFilm(t.id) && !t.bus)?.id ?? 'video', { id: nameIn(p, a), name: a.name ?? f?.name ?? 'Sound', buffer, ...(part && { zero: part.at }), start: a.start, from: a.from, to: Math.max(a.from + 0.01, part ? a.to : Math.min(a.to, buffer.duration)), fadeIn: a.fadeIn, fadeOut: a.fadeOut, gain: a.volume, plain: true, off: a.muted, fx: a.sfx ?? [], ...gainFrom(a, 1), ...(a.voice && dry && { voice: { id: a.voice.id, buffer: dry, from: a.voice.from, to: a.voice.to } }) }); }
   return { master: p.sound?.master ?? FLAT, tracks: its.filter((t) => !isFilm(t.id) || on.has(t.id) || empty.has(t.id)).map((t) => ({ ...t, muted: t.muted || (p.quiet && isFilm(t.id)), clips: on.get(t.id) ?? [] })) };
+}
+/** Seconds of sound that are made in one go. */
+const PART = 300;
+/** All that can be heard between two times, brought to a loudness. A long stretch comes in parts, or hours of sound would have to fit into memory at once. */
+export async function* mixed(p: Project, reels: Reels, assets: Map<string, Asset>, from: number, to: number, loud: number, off: () => boolean): AsyncGenerator<AudioBuffer> {
+  const total = Math.max(1, Math.ceil((to - from) * RATE)), long = to - from > PART * 2, step = long ? PART * RATE : total, join = long ? 960 : 0, lead = long ? Math.max(2, ring(deskOf(p, reels, assets))) : 0;
+  // Every part starts a little early, so that echoes and compressors are where they would be, and fades over into the next.
+  const make = async (at: number, n: number, now?: number) => { const x = from + at / RATE, pre = Math.min(lead, x), y = x + n / RATE, mix = await mixdown(deskOf(p, reels, assets, await reels.parts(p, x - pre, y + 1)), x - pre, y, RATE), even = long && now === undefined ? mix : await leveled(mix, loud, now), skip = Math.round(pre * RATE) / RATE; return slice(even, skip, Math.min(even.duration, skip + n / RATE)); };
+  let now: number | undefined; if (long && loud) { const m = meter(RATE); for (let at = 0; at < total; at += step) { if (off()) return; m.add(await make(at, Math.min(step, total - at))); } now = m.value(); }
+  let tail: Float32Array[] | undefined;
+  for (let at = 0; at < total; at += step) {
+    if (off()) return; const n = Math.min(step, total - at), more = at + n < total ? join : 0, b = await make(at, n + more, now), out = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: RATE }), next: Float32Array[] = [];
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c), o = out.getChannelData(c); o.set(d.subarray(0, n)); if (tail) for (let i = 0; i < Math.min(join, n); i++) { const w = (i + 0.5) / join; o[i] = o[i] * w + tail[c][i] * (1 - w); } next.push(d.slice(n, n + more)); }
+    tail = more ? next : undefined; yield out;
+  }
 }
 /** What of the video plays through the mixer. The rest plays from its file. */
 export const voicedOf = (p: Project, d: Desk) => new Set(d.tracks.flatMap((t) => t.clips.map((c) => itemOf(p, c.id)?.id ?? c.id)));

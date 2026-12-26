@@ -1,3 +1,4 @@
+import type { Doc, Gradient, Show, Styles } from '../../studio/model';
 import type { Device } from '../audio/devices';
 import type { Moving } from '../media/open';
 import type { Sounds } from './sound';
@@ -48,7 +49,11 @@ export interface Asset {
   id: string; kind: 'video' | 'image' | 'audio'; name: string; url: string; duration: number; w: number; h: number;
   thumb?: string; /** Small frames side by side, spread evenly over the length. */ strip?: { image: HTMLCanvasElement; count: number; w: number; h: number }; /** What it was read from, to keep with the project. */ file?: File;
   peaks?: Float32Array; hidden?: boolean; /** More bits than the picture shows, from a RAW photo. */ deep?: Deep; /** The frames of a moving picture. */ moving?: Moving;
+  /** A page of the Image Studio, drawn anew for every frame. It has no file. */ design?: Design; /** Seconds a moving design runs before it is over or begins anew. */ run?: number;
 }
+export interface Design { doc: Doc; page: string }
+/** What draws designs. It is empty until `design.ts` is loaded, which only happens once there is one. */
+export const easel: { draw?: (d: Design, t: number, px: number, paper: boolean) => HTMLCanvasElement | undefined; warm?: (d: Design, px: number) => Promise<void>; watch?: (on: () => void) => () => void; clear?: () => void; pictures?: (doc: Doc) => { id: string; name: string; kind: string; get: () => Promise<Blob> }[] } = {};
 export const PEAKS = 60; // loudness values kept for each second of sound
 
 export interface Clip {
@@ -56,7 +61,7 @@ export interface Clip {
   fill: boolean; scale: number; x: number; y: number; rotation: number; opacity: number; flipX: boolean; flipY: boolean; grade: Grade; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; /** Which number node feeds a slider. */ drives?: Drives;
   /** Values that change over time, by the file's own seconds, so a cut or a trim leaves them where they were. */ keys?: Keys; fns?: Fns;
   /** Plugins on its sound, and what the audio studio calls it. */ sfx?: Device[]; name?: string; /** Its sound was deleted in the audio studio. */ gone?: boolean;
-  /** Lies over the main track from this second on, instead of standing in it. */ over?: number; /** How it mixes with what is under it. */ mix?: Mix;
+  /** Lies over the main track from this second on, instead of standing in it. */ over?: number; /** How it mixes with what is under it. */ mix?: Mix; /** Whether a design shows the colour of its page. Left out, it does on the main track only. */ paper?: boolean;
   /** How this clip comes in after the one before it. */ enter?: { kind: TransitionKind; duration: number };
 }
 export const MIXES = [['source-over', 'Normal'], ['screen', 'Screen'], ['multiply', 'Multiply'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['lighten', 'Lighten'], ['darken', 'Darken'], ['lighter', 'Add'], ['difference', 'Difference']] as const;
@@ -64,6 +69,7 @@ export type Mix = (typeof MIXES)[number][0];
 export interface TextItem {
   id: string; text: string; sticker?: boolean; start: number; duration: number; x: number; y: number; size: number; rotation: number;
   font: string; color: string; box: string; outline: string; align: 'left' | 'center' | 'right'; motion: 'none' | 'fade' | 'pop' | 'rise' | 'type';
+  /** The rest of a look from the image studio. Sizes count in letter heights. */ weight?: number; italic?: boolean; grad?: Gradient; letter?: number; line?: number; styles?: Styles; shadow?: { x: number; y: number; blur: number; color: string }; /** How it comes in, leaves and keeps moving. */ show?: Show;
   opacity?: number; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; drives?: Drives; /** By seconds since its start. */ keys?: Keys; fns?: Fns;
 }
 /** The finished picture with every layer in it. Its nodes work on all of them at once, by the time of the project. */
@@ -78,8 +84,6 @@ export interface Project { clips: Clip[]; texts: TextItem[]; audios: AudioItem[]
 export const BLANK: Project = { clips: [], texts: [], audios: [], aspect: '16:9', back: '#000000', quiet: false };
 export type Selection = { kind: 'clip' | 'text' | 'audio' | 'cut' | 'whole'; id: string } | null;
 
-export const FONTS = ['Lexend', 'Bungee', 'Abril Fatface', 'PressStart2P', 'JetBrains Mono'];
-export const FONT_NAMES: Record<string, string> = { Lexend: 'Lexend', Bungee: 'Bungee', 'Abril Fatface': 'Abril', PressStart2P: 'Pixel', 'JetBrains Mono': 'Mono' };
 const text = { font: 'Lexend', color: '#ffffff', box: '', outline: '', align: 'center', motion: 'none', x: 0, y: 0, rotation: 0 } as const;
 export const TEXT_STYLES: { name: string; style: Omit<TextItem, 'id' | 'start' | 'duration'> }[] = [
   { name: 'Default', style: { ...text, text: 'Your text', size: 56 } },
@@ -94,7 +98,7 @@ export const TEXT_STYLES: { name: string; style: Omit<TextItem, 'id' | 'start' |
 export const STICKERS = [...'😂😍🥳😎🤯😭😡👀🔥✨💯❤️👍👏🙌🎉🚀⭐⚡💥🎬🎵📍✅❌❓💡🏆🌈🍕'.matchAll(/\p{Extended_Pictographic}\uFE0F?/gu)].map((m) => m[0]);
 
 export const newClip = (a: Asset, still = SET.still): Clip => ({
-  id: uid(), asset: a.id, from: 0, to: a.kind === 'image' ? still : a.duration, speed: 1, volume: 1, muted: false, fadeIn: 0, fadeOut: 0,
+  id: uid(), asset: a.id, from: 0, to: a.kind === 'image' ? a.run || still : a.duration, speed: 1, volume: 1, muted: false, fadeIn: 0, fadeOut: 0,
   fill: false, scale: 1, x: 0, y: 0, rotation: 0, opacity: 1, flipX: false, flipY: false, grade: PLAIN,
 });
 export const newAudio = (a: Asset, start: number): AudioItem => ({ id: uid(), asset: a.id, start, from: 0, to: a.duration, volume: 0.8, muted: false, fadeIn: 0, fadeOut: 0 });
@@ -112,6 +116,7 @@ export const GRADE_DIALS: Dial[] = [
 ];
 export const TEXT_DIALS: Dial[] = [
   { id: 'size', name: 'Size', min: 12, max: 400, step: 1, reset: 56 }, { id: 'x', name: 'Position X', min: -0.6, max: 0.6, step: 0.005, ...whole, reset: 0 }, { id: 'y', name: 'Position Y', min: -0.6, max: 0.6, step: 0.005, ...whole, reset: 0 }, { id: 'rotation', name: 'Rotate', min: -180, max: 180, step: 1, unit: '°', reset: 0 }, { id: 'opacity', name: 'Opacity', min: 0, max: 1, ...pct, reset: 1 },
+  { id: 'letter', name: 'Letter spacing', min: -0.2, max: 1, step: 0.005, ...pct, reset: 0 }, { id: 'line', name: 'Line spacing', min: 0.6, max: 3, step: 0.01, digits: 2, reset: 1.25 },
 ];
 export const AUDIO_DIALS: Dial[] = [{ id: 'volume', name: 'Volume', min: 0, max: 2, ...pct, reset: 0.8 }];
 export const said = (d: Dial, v: number) => `${(v * (d.scale ?? 1)).toFixed(d.digits ?? 0)}${d.unit ?? ''}`;
@@ -146,7 +151,7 @@ export const selOf = (x: Layer) => ({ kind: kindOf(x), id: x.id });
 export const layerOf = (p: Project, id: string): Layer | undefined => id === 'whole' ? wholeOf(p) : p.clips.find((c) => c.id === id) ?? p.texts.find((x) => x.id === id);
 /** The file a layer shows, if it shows one. */
 export const assetOf = (x?: Layer) => (x && 'asset' in x ? x.asset : undefined);
-export const valueOf = (x: Item, id: string): number => (isNamed(id) ? nodeValue(nodeIn(x as Clip, partsOf(id)[0]), partsOf(id)[1]) : 'grade' in x && id in x.grade ? x.grade[id as keyof Grade] : (x as unknown as Record<string, number>)[id] ?? 1);
+export const valueOf = (x: Item, id: string): number => (isNamed(id) ? nodeValue(nodeIn(x as Clip, partsOf(id)[0]), partsOf(id)[1]) : 'grade' in x && id in x.grade ? x.grade[id as keyof Grade] : (x as unknown as Record<string, number>)[id] ?? ('text' in x ? WORDS.get(id)?.reset : undefined) ?? 1);
 const DIALS = new Map([...CLIP_DIALS, ...GRADE_DIALS].map((d) => [d.id, d])), WORDS = new Map(TEXT_DIALS.map((d) => [d.id, d]));
 export const dialOf = (x: Item, id: string) => isNamed(id) ? nodeDial(id) : ('text' in x ? WORDS : DIALS).get(id)!;
 /** An item as it is at one moment, with every changing value filled in. `bare` leaves its functions out: that is what the sliders show and change. */
@@ -219,11 +224,12 @@ export function dragged(p: Project, sel: NonNullable<Selection>, grip: Grip, d: 
 }
 
 /** Cuts the item in two at `t`. Returns the new second half's id, or nothing when `t` is not inside it. */
+const part = (s: Show, less: keyof Show): Show | undefined => { const n = { ...s }; delete n[less]; return Object.keys(n).length ? n : undefined; };
 export function split(p: Project, sel: Selection, t: number): { project: Project; sel: Selection } | null {
   const id = uid(), two = <T extends { id: string }>(l: T[], at: T, a: T, b: T) => l.flatMap((x) => (x === at ? [a, b] : [x]));
   const inside = (a: number, b: number) => t > a + LEAST && t < b - LEAST;
   const tx = sel?.kind === 'text' && p.texts.find((x) => x.id === sel.id);
-  if (tx && inside(tx.start, tx.start + tx.duration)) return { project: { ...p, texts: two(p.texts, tx, { ...tx, duration: t - tx.start }, { ...tx, id, start: t, duration: tx.start + tx.duration - t, motion: 'none', ...moveAll(tx, tx.start - t) }) }, sel: { kind: 'text', id } };
+  if (tx && inside(tx.start, tx.start + tx.duration)) return { project: { ...p, texts: two(p.texts, tx, { ...tx, duration: t - tx.start, ...(tx.show && { show: part(tx.show, 'out') }) }, { ...tx, id, ...(tx.show && { show: part(tx.show, 'in') }), start: t, duration: tx.start + tx.duration - t, motion: 'none', ...moveAll(tx, tx.start - t) }) }, sel: { kind: 'text', id } };
   const au = sel?.kind === 'audio' && p.audios.find((x) => x.id === sel.id);
   if (au && inside(au.start, au.start + au.to - au.from)) { const cut = au.from + t - au.start; return { project: { ...p, audios: two(p.audios, au, { ...au, to: cut, fadeOut: 0 }, { ...au, id, start: t, from: cut, fadeIn: 0 }) }, sel: { kind: 'audio', id } }; }
   const own = sel?.kind === 'clip' ? placeOf(p.clips, sel.id) : undefined, at = own?.clip.over !== undefined ? (inside(own.start, own.end) ? own : undefined) : placesOf(p.clips).find((x) => inside(x.start, x.end)); if (!at) return null;
@@ -251,6 +257,6 @@ export function removed(p: Project, sel: Selection): Project {
 
 /** The marked stretch after its start or end moves to `t`. */
 export const marked = (r: { a: number; b: number } | null, side: 'i' | 'o', t: number, total: number) => { const n = side === 'i' ? { a: t, b: r && r.b > t ? r.b : total } : { a: r && r.a < t ? r.a : 0, b: Math.min(t, total) }; return n.b - n.a > 0.01 ? n : r; };
-export const timecode = (t: number, fps: number) => { const n = Math.round(fps), f = Math.floor(t * exact(fps) + 0.001), two = (x: number) => String(Math.floor(x)).padStart(2, '0'); return `${two(f / n / 60)}:${two((f / n) % 60)}:${two(f % n)}`; };
+export const timecode = (t: number, fps: number) => { const n = Math.round(fps), f = Math.floor(t * exact(fps) + 0.001), two = (x: number) => String(Math.floor(x)).padStart(2, '0'); const h = Math.floor(f / n / 3600); return `${h ? `${h}:` : ''}${two((f / n / 60) % 60)}:${two((f / n) % 60)}:${two(f % n)}`; };
 /** 29.97 and its like stand for a thousand and one parts. */
 export const exact = (fps: number) => (Math.abs(fps - Math.round(fps)) < 1e-6 ? fps : (Math.round(fps) * 1000) / 1001);

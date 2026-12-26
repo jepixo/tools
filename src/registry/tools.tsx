@@ -9,7 +9,6 @@ const lazyTool = <T extends Record<string, unknown>>(
 
 const loadPdfOrg = () => import('../tools/pdf/PdfOrganizeTools');
 const loadPdfStamp = () => import('../tools/pdf/PdfStampTool');
-const loadStudio = () => import('../studio/Studio');
 const loadPdfSec = () => import('../tools/pdf/PdfSecurityAndConvertTools');
 const loadImgQuick = () => import('../tools/image/ImageQuickAndConvertTools');
 const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
@@ -25,7 +24,6 @@ const PdfMergeTool = lazyTool(loadPdfOrg, 'PdfMergeTool');
 const PdfSplitTool = lazyTool(loadPdfOrg, 'PdfSplitTool');
 const PdfPageWorkshopTool = lazyTool(loadPdfOrg, 'PdfPageWorkshopTool');
 const PdfStampTool = lazyTool(loadPdfStamp, 'PdfStampTool');
-const Studio = lazyTool(loadStudio, 'Studio');
 const PdfSecurityTool = lazyTool(loadPdfSec, 'PdfSecurityTool');
 const PdfCompressTool = lazyTool(loadPdfSec, 'PdfCompressTool');
 const PdfToImagesTool = lazyTool(loadPdfSec, 'PdfToImagesTool');
@@ -92,7 +90,7 @@ const withPreset = (
 
 /** One studio, opened on a workspace with a tool already in hand. `studio` tells the shell to give it the whole window. */
 const studio = (workspace: 'pdf' | 'image' | 'vector', mode?: string) =>
-  Object.assign(withPreset(Studio, { studio: workspace, ...(mode && { mode }) }), { studio: true });
+  Object.assign(withPreset(ImageStudio, { studio: workspace, ...(mode && { mode }) }), { studio: true });
 
 export const TOOLS: ToolDefinition[] = [
   // ================= COMBINED GUI STUDIOS =================

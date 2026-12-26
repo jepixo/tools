@@ -4,3 +4,6 @@ dist/
 *.log
 site/
 .wrangler/
+test-results/
+playwright-report/
+e2e/.files/

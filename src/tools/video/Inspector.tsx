@@ -1,14 +1,17 @@
 import React from 'react';
 import { IconAlignCenter, IconAlignLeft, IconAlignRight, IconFlipHorizontal, IconFlipVertical, IconPlugConnected, IconRotateClockwise2, IconStack2, IconTrash, IconVolume, IconVolumeOff, IconX } from '@tabler/icons-react';
 import { KeyDot, dotOf } from '../media/curves';
-import { DialActs } from '../media/dial';
-import { FnButton, pointActs } from '../media/functions';
+import { DialActs, DialFn } from '../media/dial';
+import { FnButton, formulaOf, pointActs } from '../media/functions';
 import { Fader, IconButton, Pick, useClock } from '../media/kit';
-import { AUDIO_DIALS, CLIP_DIALS, FONTS, FONT_NAMES, GRADE_DIALS, MIXES, TEXT_DIALS, inside, lengthOf, lifted, still, valueOf, type AudioItem, type Clip, type Dial, type Mix, type Selection, type TextItem } from './model';
+import { AUDIO_DIALS, CLIP_DIALS, GRADE_DIALS, MIXES, TEXT_DIALS, inside, lengthOf, lifted, still, valueOf, type AudioItem, type Clip, type Dial, type Mix, type Selection, type TextItem } from './model';
 import { isQuiet } from './sound';
-import { driveActs, feedOf, momentIn, nameOf } from './sockets';
+import { driveActs, drivenIn, feedOf, momentIn, nameOf } from './sockets';
 import { useStudio } from './studio';
 import { ProjectSettings } from './Settings';
+import { FontPicker } from '../../studio/FontPicker';
+import { Moves } from '../../studio/Shelves';
+import { showOf } from './words';
 
 export type ClipTab = 'video' | 'audio' | 'speed' | 'adjust' | 'fx';
 const Colour: React.FC<{ label: string; value: string; none?: boolean; onChange: (v: string) => void }> = ({ label, value, none, onChange }) => (
@@ -19,11 +22,11 @@ const Flat: React.FC<{ children: React.ReactNode }> = ({ children }) => <div cla
 /** One slider of an item. Its diamond puts a point at the playhead, and from then on moving the slider sets the value for that moment. */
 export const Turn: React.FC<{ sel: NonNullable<Selection>; dial: Dial; label?: string }> = ({ sel, dial, label }) => {
   const s = useStudio(), t = useClock(s.engine.clock), its = inside(s.project, sel); if (!its) return null;
-  const k = its.of(t), from = feedOf(its.item, dial.id), v = valueOf(momentIn(its.item, k, !from), dial.id), now = Math.min(dial.max, Math.max(dial.min, v)), turn = (x: number) => s.turn(sel, { [dial.id]: x }, dial.id);
+  const k = its.of(t), from = feedOf(its.item, dial.id), ruled = !from && its.item.fns?.[dial.id]?.some((f) => f.kind === 'formula' && !f.off && !/\bvalue\b|wiggle|loopOut/.test(f.text)), v = valueOf(ruled ? drivenIn(its.item, k) : momentIn(its.item, k, !from), dial.id), now = Math.min(dial.max, Math.max(dial.min, v)), turn = (x: number) => s.turn(sel, { [dial.id]: x }, dial.id);
   const dot = dotOf(its.item.keys?.[dial.id], k, v, 'smooth', (keys, last) => s.setKeys(sel, dial.id, keys, last), (x) => { s.engine.pause(); s.engine.seek(its.at(x)); }), fns = its.item.fns?.[dial.id] ?? [];
   if (dial.names) return <div className="ms-line"><span>{label ?? dial.name}</span><div className="ms-choice"><select className="ms-field" aria-label={label ?? dial.name} value={Math.round(now)} onChange={(e) => turn(Number(e.target.value))}>{dial.names.map((x, i) => <option key={x} value={dial.min + i}>{x}</option>)}</select><KeyDot name={dial.name} dot={dot} /></div></div>;
-  return <DialActs.Provider value={() => [...driveActs(s, sel, dial, s.colour.board), null, ...pointActs({ dot, fns, at: its.of(its.from), setFns: (l) => s.setFns(sel, dial.id, l), clear: () => s.setKeys(sel, dial.id, undefined, v), graph: () => { s.select(sel); s.graph(dial.id); } })]}><Fader label={label ?? dial.name} value={now} min={dial.min} max={dial.max} step={dial.step} scale={dial.scale} unit={dial.unit} digits={dial.digits} reset={dial.reset} onChange={turn}
-    extra={from ? <button type="button" className="ms-chip nr-from" title="Take the wire off" onClick={() => s.feed(sel.id, dial.id)}><IconPlugConnected size={13} /><span>{nameOf(from, (its.item as Clip).nums!)}</span><IconX size={12} /></button> : <span className="kf-extra"><FnButton name={dial.name} span={dial} points={its.item.keys?.[dial.id]?.length ?? 0} fns={fns} at={its.of(its.from)} onChange={(l, tag) => s.setFns(sel, dial.id, l, tag)} /><KeyDot name={dial.name} dot={dot} /></span>} /></DialActs.Provider>;
+  return <DialActs.Provider value={() => [...driveActs(s, sel, dial, s.colour.board), null, ...pointActs({ dot, fns, at: its.of(its.from), setFns: (l) => s.setFns(sel, dial.id, l), clear: () => s.setKeys(sel, dial.id, undefined, v), graph: () => { s.select(sel); s.graph(dial.id); } })]}><DialFn.Provider value={from ? null : formulaOf(fns, its.of(its.from), (l) => s.setFns(sel, dial.id, l))}><Fader label={label ?? dial.name} value={now} min={dial.min} max={dial.max} step={dial.step} scale={dial.scale} unit={dial.unit} digits={dial.digits} reset={dial.reset} onChange={turn}
+    extra={from ? <button type="button" className="ms-chip nr-from" title="Take the wire off" onClick={() => s.feed(sel.id, dial.id)}><IconPlugConnected size={13} /><span>{nameOf(from, (its.item as Clip).nums!)}</span><IconX size={12} /></button> : <span className="kf-extra"><FnButton name={dial.name} span={dial} points={its.item.keys?.[dial.id]?.length ?? 0} fns={fns} at={its.of(its.from)} onChange={(l, tag) => s.setFns(sel, dial.id, l, tag)} /><KeyDot name={dial.name} dot={dot} /></span>} /></DialFn.Provider></DialActs.Provider>;
 };
 const dial = (l: Dial[], id: string) => l.find((d) => d.id === id)!;
 export const Grading: React.FC<{ clip: Clip }> = ({ clip }) => <>{GRADE_DIALS.map((d) => <Turn key={d.id} sel={{ kind: 'clip', id: clip.id }} dial={d} />)}</>;
@@ -73,17 +76,25 @@ export const Inspector: React.FC<{ tab: ClipTab }> = ({ tab }) => {
         <Flat key={text.id}>
           {!text.sticker && <>
             <textarea className="ms-field" aria-label="Text" rows={3} value={text.text} onChange={(e) => set({ text: e.target.value })} />
-            <div className="ms-fonts" role="radiogroup" aria-label="Font">{FONTS.map((f) => <button key={f} type="button" role="radio" aria-checked={f === text.font} style={{ fontFamily: `"${f}"`, fontSize: f === 'PressStart2P' ? 10 : undefined }} onClick={() => onText(text.id, { font: f })}>{FONT_NAMES[f]}</button>)}</div>
+            <div className="ms-line"><span>Font</span><FontPicker value={text.font} onChange={(font) => onText(text.id, { font })} /></div>
+            <Fader label="Weight" value={text.weight ?? (text.font === 'Lexend' ? 700 : 400)} min={100} max={900} step={100} digits={0} onChange={(weight) => set({ weight })} />
+            <div className="ms-line"><span>Italic</span><button type="button" className="ms-chip" aria-pressed={!!text.italic} onClick={() => onText(text.id, { italic: !text.italic || undefined })}>{text.italic ? 'On' : 'Off'}</button></div>
           </>}
           <Turn sel={sel!} dial={dial(TEXT_DIALS, 'size')} />
           {!text.sticker && <>
-            <Colour label="Colour" value={text.color} onChange={(color) => set({ color })} /><Colour label="Background" none value={text.box} onChange={(box) => set({ box })} /><Colour label="Outline" none value={text.outline} onChange={(outline) => set({ outline })} />
+            <Colour label="Colour" value={text.color} onChange={(color) => set({ color, grad: undefined })} />
+            <Colour label="Background" none value={text.styles?.plate?.color ?? text.box} onChange={(box) => set(text.styles?.plate ? { box: '', styles: { ...text.styles, plate: box ? { ...text.styles.plate, color: box } : undefined } } : { box })} />
+            <Colour label="Outline" none value={text.styles?.outline?.color ?? text.outline} onChange={(outline) => set(text.styles?.outline ? { outline: '', styles: { ...text.styles, outline: outline ? { ...text.styles.outline, color: outline } : undefined } } : { outline })} />
+            <Turn sel={sel!} dial={dial(TEXT_DIALS, 'letter')} /><Turn sel={sel!} dial={dial(TEXT_DIALS, 'line')} />
             <Pick label="Align" value={text.align} items={[{ value: 'left', tip: 'Left', label: <IconAlignLeft size={18} /> }, { value: 'center', tip: 'Centre', label: <IconAlignCenter size={18} /> }, { value: 'right', tip: 'Right', label: <IconAlignRight size={18} /> }]} onChange={(align) => onText(text.id, { align })} />
           </>}
-          <div className="ms-sub">Animation</div>
-          <Pick label="Animation" value={text.motion} items={([['none', 'None'], ['fade', 'Fade'], ['pop', 'Pop'], ['rise', 'Rise'], ...(text.sticker ? [] : [['type', 'Type']])] as [TextItem['motion'], string][]).map(([value, label]) => ({ value, label }))} onChange={(motion) => onText(text.id, { motion })} />
           {['x', 'y', 'rotation', 'opacity'].map((id) => <Turn key={id} sel={sel!} dial={dial(TEXT_DIALS, id)} />)}
           <Fader label="Length" value={text.duration} min={0.2} max={Math.max(20, text.duration)} step={0.1} digits={1} unit="s" onChange={(duration) => set({ duration })} />
+          <div className="ms-sub">Animation</div>
+          <Moves show={showOf(text)} text={!text.sticker} onShow={(kind, p, picked) => {
+            const show = { ...showOf(text), [kind]: p }; if (!p) delete show[kind]; onText(text.id, { motion: 'none', show: Object.keys(show).length ? show : undefined }, picked ? undefined : `show${kind}`);
+            if (p && picked) { const at = kind === 'out' ? Math.max(0, text.duration - p.long - 0.3) : 0; engine.pause(); engine.seek(text.start + at); requestAnimationFrame(() => engine.play()); }
+          }} />
         </Flat>
       </>
     );

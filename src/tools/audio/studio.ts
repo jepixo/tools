@@ -22,7 +22,7 @@ export interface Studio {
   /** Turns a knob: at the playhead when it has points, or else for good. */
   turn: (at: Spot, all: Record<string, number>, tag?: string) => void;
   putKeys: (list: { at: Spot; id: string; keys?: Key[]; /** What the knob stays at when no points are left. */ last?: number }[], tag?: string) => void; setFns: (at: Spot, id: string, fns: Fn[] | undefined, tag?: string) => void;
-  /** Brings the automation panel up. */ graph: () => void;
+  /** Brings the automation panel up. */ graph: () => void; /** Brings the plugins up, at one of them. */ rack: (home: string, dev: string) => void;
   setFx: (home: string, fn: (l: Device[]) => Device[], tag?: string) => void; addDevice: (d: Device, home?: string, at?: number) => void;
   sounds: Sound[]; browse: () => void; open: (f: File[], into?: string, at?: number) => void; lay: (p: Piece[], into?: string) => void; addBus: () => void;
   /** Changes the sound of a clip itself. */
@@ -43,6 +43,11 @@ export function aimed(s: Studio, aim: Aim): { home: string; name: string; hue?: 
   if (aim === 'clip') return s.clip ? { home: s.clip.id, name: s.clip.name, hue: s.track?.hue, fx: s.clip.fx, tap: s.player.rig?.strips.get(s.track?.id ?? '')?.tap } : null;
   return s.track ? { home: s.track.id, name: s.track.name, hue: s.track.hue, fx: s.track.fx, tap: s.player.rig?.strips.get(s.track.id)?.tap } : null;
 }
+
+/** One plugin that a rack should show. A rack that opens because of it still hears it. */
+type Shown = { aim: Aim; dev: string; when: number }; let shown: Shown | null = null; const racks = new Set<(x: Shown) => void>();
+export const showIn = (aim: Aim, dev: string) => { shown = { aim, dev, when: performance.now() }; racks.forEach((f) => f(shown!)); };
+export const hearRack = (f: (x: Shown) => void) => { racks.add(f); if (shown && performance.now() - shown.when < 600) f(shown); return () => { racks.delete(f); }; };
 
 /** What is being dragged from one panel to another. */
 export type Cargo = { type: 'new'; device: () => Device } | { type: 'move'; home: string; id: string } | { type: 'sound'; sound: Sound };

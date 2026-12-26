@@ -6,7 +6,7 @@ import workletUrl from './dsp.worklet.js?url&no-inline';
 import moreUrl from './fx.worklet.js?url&no-inline';
 
 /** The studio's own plugins. Each one lists its controls and builds its own little graph, so live playback and export run the same thing. */
-export interface Param { id: string; name: string; min: number; max: number; def: number; unit?: string; log?: boolean; digits?: number; scale?: number; options?: string[]; /** Cannot be turned while it sounds, only set. */ still?: boolean }
+export interface Param { id: string; name: string; min: number; max: number; def: number; unit?: string; log?: boolean; digits?: number; scale?: number; options?: string[]; /** Cannot be turned while it sounds, only set. */ still?: boolean; /** Every slot has it, so it sits in the mixer and not on the plugin. */ slot?: boolean }
 export interface Device extends Moving { id: string; kind: string; on: boolean; p: Record<string, number>; /** A noise print. */ data?: Float32Array }
 export interface Guts { input: AudioNode; output: AudioNode; set: (p: Record<string, number>, first: boolean) => void; data?: (d?: Float32Array) => void; meter?: AudioWorkletNode; extra?: AudioNode[]; /** Told where the timeline starts, for plugins that keep the beat. */ clock?: (zero: number, at: number) => void; stop?: () => void }
 export interface Kind {
@@ -194,7 +194,11 @@ export const KINDS: Record<string, Kind> = {
   grains: { name: 'Grain cloud', group: 'Rhythm', hue: green, about: 'Scatters the last seconds into tiny pieces', make: worklet('grains'), tail: () => 2, params: [P('size', 'Size', 10, 600, 120, ms), P('rate', 'Density', 1, 80, 18, { unit: '/s', log: true, digits: 0 }), P('spray', 'Scatter', 0, 1, 0.35, pct), P('pitch', 'Pitch', -24, 24, 0, plus), P('loose', 'Pitch spread', 0, 1, 0, pct), P('back', 'Backwards', 0, 1, 0, pct), P('wide', 'Width', 0, 1, 0.8, pct), MIX(0.6)], presets: { 'Cloud': { size: 300, rate: 24, spray: 0.7, mix: 0.7 }, 'Glitter': { size: 60, rate: 30, pitch: 12, loose: 0.3 }, 'Broken memory': { size: 90, rate: 9, back: 0.5, spray: 1, mix: 1 }, 'Freeze-like': { size: 600, rate: 40, spray: 1, mix: 1 } } },
 };
 
+for (const k of Object.values(KINDS)) if (!k.params.some((q) => q.id === 'mix')) k.params.push({ ...MIX(1), slot: true });
+export const MIXED = (d: Device) => KINDS[d.kind].params.find((q) => q.id === 'mix')!;
 export const paramsOf = (kind: string, p: Record<string, number> = {}) => Object.fromEntries(KINDS[kind].params.map((x) => [x.id, p[x.id] ?? x.def]));
+/** What stays when a preset is picked. */
+export const kept = (d: Device): Record<string, number> => (MIXED(d).slot ? { mix: d.p.mix ?? 1 } : {});
 export const newDevice = (kind: string, p: Record<string, number> = {}): Device => ({ id: uid(), kind, on: true, p: paramsOf(kind, p) });
 export const freshOf = (l: Device[]) => l.map((d) => ({ ...d, id: uid() }));
 

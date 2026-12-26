@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { IconArrowsLeftRight, IconChevronRight, IconKeyframes, IconLetterT, IconMusic, IconPlus, IconSitemap, IconSparkles, IconStack2, IconVolume, IconVolumeOff, IconVideoPlus } from '@tabler/icons-react';
 import { cx } from '../../ui';
-import { IconButton, Playhead, Ruler, Wave, useSize } from '../media/kit';
+import { IconButton, Playhead, Ruler, Wave, useSize, widest } from '../media/kit';
 import type { Folds } from '../media/Channels';
 import { openMenu } from '../media/Ctx';
 import { itemActs, lineActs } from './menus';
@@ -23,8 +23,8 @@ const Strip: React.FC<{ asset: Asset; clip: Clip; width: number }> = ({ asset, c
   const ref = useRef<HTMLCanvasElement>(null), { strip } = asset;
   useEffect(() => {
     const c = ref.current; if (!c || !strip) return; const w = Math.min(16000, Math.max(1, Math.round(width))); c.width = w; c.height = TALL; const g = c.getContext('2d')!, tile = (TALL * strip.w) / strip.h;
-    for (let x = 0; x < w; x += tile) { const t = clip.from + ((x + tile / 2) / width) * (clip.to - clip.from), i = strip.count === 1 ? 0 : Math.min(strip.count - 1, Math.max(0, Math.floor((t / asset.duration) * strip.count))); g.drawImage(strip.image, i * strip.w, 0, strip.w, strip.h, x, 0, tile, TALL); }
-  }, [strip, asset.duration, clip.from, clip.to, width]);
+    for (let x = 0; x < w; x += tile) { const t = clip.from + ((x + tile / 2) / width) * (clip.to - clip.from), i = strip.count === 1 ? 0 : asset.run ? Math.floor((t / asset.run) * strip.count) % strip.count : Math.min(strip.count - 1, Math.max(0, Math.floor((t / asset.duration) * strip.count))); g.drawImage(strip.image, i * strip.w, 0, strip.w, strip.h, x, 0, tile, TALL); }
+  }, [strip, asset.duration, asset.run, clip.from, clip.to, width]);
   return <canvas ref={ref} aria-hidden />;
 };
 
@@ -62,15 +62,16 @@ export const Timeline: React.FC<{
     const hand = () => { box.dataset.hand = '1'; }, by = ['pointerdown', 'touchstart', 'wheel'] as const; by.forEach((k) => box.addEventListener(k, hand, { passive: true, capture: true }));
     box.addEventListener('scroll', on, { passive: true }); return () => { box.removeEventListener('scroll', on); by.forEach((k) => box.removeEventListener(k, hand, { capture: true })); };
   }, [compact, pps, engine]);
+  const least = widest(endOf(project), 2);
   useEffect(() => {
     const box = scroller.current; if (!box) return;
-    const wheel = (e: WheelEvent) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setPps(Math.min(400, Math.max(2, pps * Math.exp(-e.deltaY * 0.002)))); } else if (!e.shiftKey && !e.deltaX && box.scrollHeight <= box.clientHeight + 1) { e.preventDefault(); box.scrollLeft += e.deltaY; } };
+    const wheel = (e: WheelEvent) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setPps(Math.min(400, Math.max(least, pps * Math.exp(-e.deltaY * 0.002)))); } else if (!e.shiftKey && !e.deltaX && box.scrollHeight <= box.clientHeight + 1) { e.preventDefault(); box.scrollLeft += e.deltaY; } };
     const apart = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     const press = (e: TouchEvent) => { pinch.current = e.touches.length === 2 ? { far: apart(e), pps } : null; };
-    const hold = (e: TouchEvent) => { const p = pinch.current; if (p && e.touches.length === 2) { e.preventDefault(); setPps(Math.min(400, Math.max(2, (p.pps * apart(e)) / Math.max(20, p.far)))); } else if (dragging.current) e.preventDefault(); };
+    const hold = (e: TouchEvent) => { const p = pinch.current; if (p && e.touches.length === 2) { e.preventDefault(); setPps(Math.min(400, Math.max(least, (p.pps * apart(e)) / Math.max(20, p.far)))); } else if (dragging.current) e.preventDefault(); };
     box.addEventListener('wheel', wheel, { passive: false }); box.addEventListener('touchstart', press, { passive: true }); box.addEventListener('touchend', press); box.addEventListener('touchmove', hold, { passive: false });
     return () => { box.removeEventListener('wheel', wheel); box.removeEventListener('touchstart', press); box.removeEventListener('touchend', press); box.removeEventListener('touchmove', hold); };
-  }, [pps, setPps]);
+  }, [pps, setPps, least]);
 
   const begin = (e: React.PointerEvent, item: NonNullable<Selection>, grip: Grip) => {
     if (e.button || engine.exporting) return; e.stopPropagation();
@@ -106,7 +107,7 @@ export const Timeline: React.FC<{
   const block = (kind: 'clip' | 'text' | 'audio', id: string, start: number, len: number, name: string, inner: React.ReactNode, extra?: string) => {
     const up = drag?.sel.id === id && kind === 'clip' && drag.grip === 'move';
     return (
-      <div key={id} role="button" tabIndex={0} aria-label={name} aria-pressed={is(kind, id)} data-id={id} className={cx('ms-item', `is-${kind}`, goal === id && 'is-goal', extra, is(kind, id) && 'is-sel', up && 'is-lifted')} style={{ left: left(start), width: Math.max(3, len * pps - 2), transform: up ? `translate(${drag!.d * pps}px, ${drag!.dy ?? 0}px)` : undefined }}
+      <div key={id} role="button" tabIndex={0} aria-label={name} aria-pressed={is(kind, id)} data-id={id} className={cx('ms-item', `is-${kind}`, goal === id && 'is-goal', extra, is(kind, id) && 'is-sel', up && 'is-lifted', len * pps < 26 && 'is-slim')} style={{ left: left(start), width: Math.max(3, len * pps - 2), transform: up ? `translate(${drag!.d * pps}px, ${drag!.dy ?? 0}px)` : undefined }}
         onContextMenu={(e) => menuOf(e, { kind, id }, name)}
         onPointerDown={(e) => begin(e, { kind, id }, 'move')} onKeyDown={(e) => { if (e.key === 'Enter') onSelect({ kind, id }); }}>
         {inner}{marks(kind, id, start, len)}<i className="ms-grip" onPointerDown={(e) => begin(e, { kind, id }, 'left')} /><i className="ms-grip is-r" onPointerDown={(e) => begin(e, { kind, id }, 'right')} />
