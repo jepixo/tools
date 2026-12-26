@@ -58,9 +58,17 @@ jobs:
         run: |
           case "$TAG" in
             *-*) echo "Pre-release: no docs snapshot." ;;
-            *) node scripts/snapshot.mjs "$TAG" ;;
+            *)
+              prev="$(git tag --list 'v*' --sort=-v:refname | grep -v "^$TAG$" | head -n 1 || true)"
+              if [ -n "$prev" ] && git diff --quiet "$prev" HEAD -- src/content/docs ':(exclude)src/content/docs/**/v[0-9]*/**'; then
+                echo "No docs changes since $prev: skipping snapshot."
+              else
+                node scripts/snapshot.mjs "$TAG"
+              fi
+              ;;
           esac
           npm run build
+          rm -rf src/content/docs/*/v[0-9]*/v[0-9]*
 
       - run: node scripts/assemble-site.mjs
 
@@ -77,6 +85,7 @@ jobs:
         run: |
           { git ls-files --modified --others --exclude-standard docs; git diff --cached --name-only -- docs; } |
             grep -E '^docs/(versions\.json$|src/content/versions/|src/content/docs/([a-z]{2}/)?v[0-9])' |
+            grep -vE '/v[0-9]+-[0-9]+-[0-9]+/v[0-9]+' |
             sort -u > ../snapshot-files || true
 
       # Fails if the default branch is protected against the Actions bot; the release and `releases` still go ahead.
