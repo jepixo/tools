@@ -39,6 +39,15 @@ test('every tool has one of its own, and plays it more than anything else', () =
   }
 });
 
+test('an open studio goes round what is inside it', () => {
+  let n = 9; const dice = () => { n = (n * 48271) % 2147483647; return n / 2147483647; };
+  for (const [tool, least] of [['video-studio', 14], ['audio-studio', 9], ['image-studio', 15], ['studio', 15], ['vector-studio', 8]] as const) {
+    const own = ACTS.filter((a) => a.tools?.includes(tool)).map((a) => a.id); expect(own.length, tool).toBeGreaterThanOrEqual(least);
+    let recent: string[] = []; const seen = new Set<string>(); for (let k = 0; k < 40; k++) { const a = draw({ tool, recent, dice, date: new Date(2027, 6, 1) }); seen.add(a.id); recent = [a.id, ...recent].slice(0, 10); }
+    expect(own.filter((id) => seen.has(id)).length, `${tool}, different ones in 40 plays`).toBeGreaterThan(6);
+  }
+});
+
 test('a joke ends on its day', () => {
   let n = 3; const dice = () => { n = (n * 48271) % 2147483647; return n / 2147483647; }, dated = ACTS.filter((a) => a.until);
   expect(dated.length).toBeGreaterThan(5); for (const a of dated) expect(a.until, a.id).toMatch(/^20\d\d-[01]\d-[0-3]\d$/);

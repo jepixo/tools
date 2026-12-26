@@ -1,4 +1,4 @@
-import { back, bounce, C, clamp, dither, H, hue, into, LAMPS, letterAt, mix, NONE, out, rnd, span, W, WORD, type Act, type Grid, type Ink, type Sprite } from './grid';
+import { back, bounce, C, clamp, dither, H, hue, into, LAMPS, letterAt, mix, NONE, out, rnd, span, W, WORD, Grid, type Act, type Ink, type Sprite } from './grid';
 import { frameOf, has, mid, over, ring, small, stay, tag, TAU, text, textWidth, turned } from './kit';
 
 /**
@@ -13,6 +13,8 @@ const typed = (s: string, t: number, a: number, v = 14) => s.slice(0, clamp(Math
 const caption = (g: Grid, s: string, y = 33, c: Ink = C.white) => { const w = textWidth(s); g.rect(58 - w / 2 - 3, y - 2, w + 6, 9, C.black); text(g, s, 58 - w / 2, y, c); };
 /** A hero of nobody's: a mask, a stripe on the chest and boots. */
 const HERO = (f: number): Sprite => ['..mmm..', '.mmmmm.', '.mkskm.', '..sss..', '.ccccc.', 'cclllcc', 'c.ccc.c', 's.ccc.s', '..p.p..', ...(f % 2 ? ['.pp.pp.'] : ['..ppp..'])];
+/** A silver axe with two blades, turned by `a` around the end of its handle. */
+const axe = (g: Grid, x: number, y: number, a: number, size = 1, around: Ink = NONE) => { for (const pass of [1, 0]) for (let v = -2; v < 25 * size; v += .5) for (let u = -9 * size; u <= 9 * size; u += .5) { const q = v / size, e = Math.abs(u) / size, blade = q > 13 && q < 24 && e > .9 && e < 7.6 && Math.abs(q - 18.5) < 1.6 + e * .52, shaft = e < .9 && q > -1 && q < 23; if (!blade && !shaft) continue; const c = shaft ? (q < 4 ? C.red : 0x4a4a4a) : e > 6.3 ? C.white : u < 0 ? 0xd3dbe2 : 0xa9b4bd, X = x + Math.sin(a) * v + Math.cos(a) * u, Y = y - Math.cos(a) * v + Math.sin(a) * u; if (pass) g.rect(X - 1, Y - 1, 3, 3, around); else g.dot(X, Y, c); } };
 /** A name in the middle of its card, large enough to be read on a phone. */
 const name = (g: Grid, s: string, y: number, scale: number, c: Ink) => { const x = 58 - textWidth(s, scale) / 2; text(g, s, x + 1, y + 1, C.black, scale); text(g, s, x, y, c, scale); };
 
@@ -42,14 +44,19 @@ export const MEMES: Act[] = [
     },
   },
   {
-    id: 'almost-man', title: 'Almost Man', tier: 'meme', until: '2027-12-31', about: ['number'], seconds: 7, best: .72,
+    id: 'almost-man', title: 'Almost Man', tier: 'meme', until: '2027-12-31', about: ['number'], seconds: 7.4, best: .7,
     start: () => {
-      const bolt = (g: Grid, x: number, seed: number, to: number, c: Ink) => { let u = x, y = 0; while (y < to) { const n = x + (rnd(y, seed) - .5) * 18, m = Math.min(to, y + 6); g.line(u, y, n, m, NONE, 5); g.line(u, y, n, m, c, 3); g.line(u, y, n, m, C.white); u = n; y = m; } };
-      // Thunder, a run-up, a jump for the red button, and one single pixel too short.
-      return (g, t) => { const on = over(t, .2, .7) * (1 - over(t, 6.3, 6.9)), strikes = [.8, 1.5, 3.4, 4.3, 5.2], hit = strikes.findIndex((s) => t >= s && t < s + .16), run_ = span(t, .7, 2.1), jump = span(t, 2.1, 3.1), up = Math.sin(jump * Math.PI) * 10, x = -16 + run_ * 72 + jump * 22, card = over(t, 3.4, 3.7) * (1 - over(t, 5.9, 6.3)), grey = 0x9a9a9a; WORD.forEach((_, i) => g.letter(i, hit >= 0 && card === 0 ? C.white : mix(g.ink, i % 2 ? 0x6d6d6d : grey, on)));
-        if (on > .9 && t < 3.5) { g.rect(96, 1, 15, 8, NONE); g.rect(97, 2, 13, 6, C.red); g.rect(98, 3, 11, 1, 0xff8a8a); if (hit === 0 || hit === 1) bolt(g, hit ? 88 : 24, hit + 3, 40, C.red); }
-        if (t > .7 && t < 3.5) { g.sprite(HERO(jump > 0 && jump < 1 ? 1 : frameOf(t, 11)), x, 19 - up, { m: C.black, s: C.skin, k: C.white, c: 0x5a5a5a, l: C.red, p: C.black }, { edge: true, scale: 2 }); if (jump > .3 && jump < .75) g.rect(x + 13, 22 - up - 6, 3, 9, C.skin); }
-        if (card > 0) { const h = Math.round(H * card), y0 = 20 - h / 2; g.rect(0, y0, W, h, C.black); g.rect(0, y0, W, 1, C.red); g.rect(0, y0 + h - 1, W, 1, C.red); if (card > .95) { const flash = hit >= 2; if (flash) { bolt(g, 8, hit, 40, C.red); bolt(g, 106, hit + 5, 40, C.red); } else for (const [u, k] of [[8, 3], [106, 8]]) { let a = u, y = 0; while (y < 38) { const n = u + (rnd(y, k) - .5) * 12; g.line(a, y + 1, n, y + 7, C.wine, 2); a = n; y += 6; } } name(g, 'ALMOST', 3, 3, flash ? C.white : 0xc4c4c4); name(g, 'MAN', 22, 3, C.red); } } };
+      const bolt = (g: Grid, x: number, seed: number, to: number, c: Ink, around: Ink = NONE) => { let u = x, y = 0; while (y < to) { const n = x + (rnd(y, seed) - .5) * 18, m = Math.min(to, y + 6); g.line(u, y, n, m, around, 5); g.line(u, y, n, m, c, 3); g.line(u, y, n, m, C.white); u = n; y = m; } };
+      // Axe up, lightning all around, 99 per cent: he has as good as won. Then a green beam comes from off screen, and he is gone.
+      const puff = new Grid(), GREEN = 0x9cf0ae;
+      return (g, t) => { const on = over(t, .2, .7) * (1 - over(t, 6.7, 7.3)), x = -16 + out(span(t, .6, 1.7)) * 62, lift = over(t, 1.7, 2.1), power = span(t, 1.9, 3.2), shot = t - 3.25, beam = shot > 0 ? Math.min(clamp(shot / .08), 1 - over(shot, .45, .65)) : 0, gone = clamp(shot / .75), card = over(t, 4.2, 4.5) * (1 - over(t, 6.3, 6.7)), strikes = [2, 2.35, 2.65, 2.9, 3.08, 4.6, 5.3, 5.9], hit = strikes.findIndex((s) => t >= s && t < s + .13), a = .5 - .5 * lift + (shot < 0 ? Math.sin(t * 11) * .08 * (1 - lift) : 0), hero = { m: C.black, s: C.skin, k: C.white, c: 0x5a5a5a, l: C.red, p: C.black };
+        WORD.forEach((_, i) => g.letter(i, mix(g.ink, mix(i % 2 ? 0x6d6d6d : 0x9a9a9a, C.gold, shot < 0 ? power * .35 * (.6 + .4 * Math.sin(t * 30)) : 0), on)));
+        if (t > .6 && shot < .04) { const hx = x + 13, hy = 33 - lift * 5; if (hit >= 0 && hit < 5) bolt(g, hx + (hit % 2 ? 7 : -7), hit + 3, 15, C.gold); g.sprite(HERO(t < 1.7 ? frameOf(t, 11) : 0), x, 19, hero, { edge: true, scale: 2 }); axe(g, hx + lift, hy, a, .8); for (let k = 0; k < 16 * power; k++) { const d = rnd(k, frameOf(t, 14)) * TAU, r = 9 + rnd(k, frameOf(t, 14) + 5) * 12; g.rect(hx + Math.cos(d) * r, 13 + Math.sin(d) * r * .8, 2, 1, k % 2 ? C.gold : C.white); } }
+        if (shot >= .04 && gone < 1) { puff.wipe(); puff.sprite(HERO(0), x, 19, hero, { scale: 2 }); for (let i = 0; i < W * H; i++) if (puff.px[i] >= 0 && rnd(i) > gone) { const f = gone * (.3 + rnd(i, 2)); g.dot(i % W - f * 46, (i / W | 0) + (rnd(i, 3) - .5) * f * 34, gone < .7 ? mix(puff.px[i], GREEN, .35 + gone) : GREEN); } }
+        if (shot >= .04 && t < 4.5) { const q = clamp(shot / .6); axe(g, x + 14 + q * 8, 28 - q * 11 - Math.sin(q * Math.PI) * 12, q < 1 ? q * 9.1 : 9.1 + Math.sin(shot * 40) * .14 * Math.exp(-(shot - .6) * 5), .8); }
+        if (beam > 0) { const h = 8 * beam + Math.sin(t * 60) * 1.2, x0 = shot < .08 ? W - (W - x) * clamp(shot / .08) : -2; for (let u = Math.max(0, Math.floor(x0)); u < W; u++) for (let v = -h; v <= h; v++) { const e = Math.abs(v) / h; g.dot(u, 27 + v, e < .35 ? C.white : e < .7 ? GREEN : (u + frameOf(t, 30) * 3) % 7 < 5 ? C.green : NONE); } }
+        if (t > 1.7 && shot < .5) { const v = Math.min(99, Math.round(power * 99)), up = stay(t, 1.7, 3.75, .15); if (up > .9) { g.rect(68, 1, 47, 11, NONE); g.rect(69, 2, 45, 9, C.black); text(g, `${v}% WON`, 73, 4, shot > 0 ? C.red : C.gold); } }
+        if (card > 0) { const h = Math.round(H * card), y0 = 20 - h / 2; g.rect(0, y0, W, h, C.black); g.rect(0, y0, W, 1, C.red); g.rect(0, y0 + h - 1, W, 1, C.red); if (card > .95) { const flash = hit >= 5; if (flash) { bolt(g, 9, hit, 40, C.gold, C.black); bolt(g, 108, hit + 5, 40, C.gold, C.black); } else for (const [u, k] of [[9, 3], [108, 8]]) { let a = u, y = 0; while (y < 38) { const n = u + (rnd(y, k) - .5) * 12; g.line(a, y + 1, n, y + 7, C.yellow, 2); a = n; y += 6; } } name(g, 'ALMOST', 3, 3, flash ? C.white : 0xc4c4c4); name(g, 'MAN', 22, 3, C.red); axe(g, 86, 38, .5, .78, C.black); } } };
     },
   },
   {

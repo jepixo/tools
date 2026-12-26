@@ -4,7 +4,7 @@ for (const [k, dark] of [['p', true], ['d', false]] as const) test('preview ' + 
   const say = async (w: string) => out.push(w + ' -> ' + await p.evaluate(() => [document.getElementById('now')!.textContent, document.querySelectorAll('.grid button').length, document.querySelector<HTMLElement>('canvas.px')?.dataset.act, document.documentElement.scrollWidth].join(' / ')) + ' ms');
   await p.goto('/preview/index.html'); await p.waitForTimeout(2500); await say('open'); await p.screenshot({ path: `shots/${k}-new.jpg`, type: 'jpeg', quality: 60 });
   await p.getByRole('button', { name: 'Mixtape' }).tap(); await p.waitForTimeout(1500); await say('mixtape');
-  for (const n of ['Memes', 'Pop culture', 'Tools', 'Seasonal', 'All']) { await p.locator('#chips').getByRole('button', { name: n, exact: true }).tap(); await p.waitForTimeout(900); await say(n); if (n === 'Memes' || n === 'Pop culture') await p.screenshot({ path: `shots/${k}-${n.slice(0, 3)}.jpg`, type: 'jpeg', quality: 60 }); }
+  for (const n of ['Editors', 'Memes', 'Pop culture', 'Tools', 'Seasonal', 'All']) { await p.locator('#chips').getByRole('button', { name: n, exact: true }).tap(); await p.waitForTimeout(900); await say(n); if (n === 'Memes' || n === 'Editors' || n === 'Pop culture') await p.screenshot({ path: `shots/${k}-${n.slice(0, 3)}.jpg`, type: 'jpeg', quality: 60 }); }
   fs.writeFileSync(`shots/${k}.txt`, out.join('\n'));
 });
 test('landing plays the tool in the light', async ({ page }) => {
