@@ -2164,7 +2164,6 @@ var ORE = ["ssssSsss", "sSbbssss", "ssbbssSs", "ssSSssbs", "ssssssbb", "Ssbbssss
 var BLOCK = { g: 6073148, G: 4689708, d: 8806461, D: 7162927, s: 9079434, S: 7303023, b: 11561983 };
 var CROW = ["....kk......", "...kwkk.....", ".yykkkk.....", "...kkkkkk...", "...kkkkkkkk.", "....kkkkkkkk", ".....kkkk.kk", "......k.k...", "......k.k..."];
 var DINO = ["..............ddd...", ".............ddwdd..", ".............ddddddd", ".............dddddd.", "............ddd.....", "...........ddd......", "....ddddddddd.......", "..ddddddddddd.......", ".dddddddddddd.......", "dddddddddddd........", "d.dd.dd.dd.dd.......", "..dd.dd.dd.dd......."];
-var KING = ["g.g.g", "ggggg", ".sss.", ".sss.", "rrrrr", "rrgrr", "rrrrr", ".r.r."];
 var man = (f, hat = ".hhhhh.") => [hat, "..sss..", "..sss..", ".ccccc.", "c.ccc.c", "c.ccc.c", "..ppp..", "..p.p..", f % 2 ? ".p...p." : "..p.p..", f % 2 ? ".p...p." : "..p.p.."];
 var POP = [
   // Games.
@@ -2499,7 +2498,7 @@ var POP = [
   // Films, books and comics from Hollywood and around it.
   {
     id: "the-general",
-    title: "The General",
+    title: "Runaway train",
     tier: "uncommon",
     about: ["video"],
     seconds: 6.6,
@@ -2751,7 +2750,7 @@ var POP = [
   },
   {
     id: "gertie",
-    title: "Gertie",
+    title: "Hungry dinosaur",
     tier: "uncommon",
     about: ["video"],
     seconds: 7,
@@ -2853,45 +2852,6 @@ var POP = [
   },
   // Films and tales from India.
   {
-    id: "first-reel",
-    title: "Raja Harishchandra",
-    tier: "uncommon",
-    about: ["video"],
-    seconds: 7,
-    best: 0.55,
-    start: (seed) => (g, t) => {
-      const open = 74 * out(span(t, 0.3, 1.6)) * (1 - over(t, 5.6, 6.6)), flick = rnd(frameOf(t, 14), seed) * 0.14, sep = (v) => mix(2826521, 15984329, clamp(v - flick)), inside = (x, y) => Math.hypot(x - 58, (y - 20) * 1.25) < open;
-      g.word();
-      if (open < 1) return;
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y)) {
-        const arch = Math.abs((x + 4) % 36 - 18), col = arch > 13 && y > 8, l = letterAt(x, y) >= 0;
-        g.dot(x, y, y > 33 ? sep(0.45) : col ? sep(0.62) : y < 8 + Math.max(0, arch - 8) * 0.8 ? sep(0.55) : mix(sep(0.92), sep(0.6), l ? 0.35 : 0));
-      }
-      const put = (s, x, y, h, flip = false) => {
-        s.forEach((r, j) => [...r].forEach((c, i) => {
-          const v = h[c];
-          if (v !== void 0) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
-            const X = Math.round(x) + (flip ? r.length - 1 - i : i) * 2 + a, Y = Math.round(y) + j * 2 + b;
-            if (inside(X, Y)) g.dot(X, Y, v);
-          }
-        }));
-      };
-      const give = over(t, 2.6, 3.8), robe = { s: sep(0.75), r: sep(0.2), g: C.gold };
-      put(give > 0 ? [".....", ".....", ...KING.slice(2)] : KING, 36, 18 + (t < 2.4 ? 0 : Math.sin(over(t, 2.2, 2.6) * Math.PI) * 2), robe);
-      if (give > 0) put(["g.g.g", "ggggg"], 36 + 34 * give, 18 - Math.sin(give * Math.PI) * 10 - 2 * give, { g: C.gold });
-      put([".www.", ".sss.", ".www.", "ooooo", "ooooo", "ooooo", "ooooo", ".o.o."], 70, 18, { w: sep(1), s: sep(0.7), o: sep(0.4) });
-      for (let k = 0; k < 2; k++) {
-        const x = Math.floor(rnd(frameOf(t, 9), k) * W);
-        for (let y = 0; y < H; y++) if (inside(x, y) && rnd(y >> 2, k) > 0.3) g.dot(x, y, sep(1.1));
-      }
-      for (let k = 0; k < 5; k++) {
-        const x = rnd(frameOf(t, 12), k + 5) * W, y = rnd(frameOf(t, 12), k + 9) * H;
-        if (inside(x, y)) g.dot(x, y, sep(0));
-      }
-      if (t > 1.8 && t < 5.2 && inside(12, 6)) text(g, "1913", 50, 2, sep(0.1));
-    }
-  },
-  {
     id: "dance-number",
     title: "And now they all dance",
     tier: "uncommon",
@@ -2974,6 +2934,235 @@ var POP = [
         const f = (blast * 0.5 + rnd(k)) % 1;
         if (gone < 0.6) g.rect(rnd(k, 4) * W, 36 - f * 40, 1, 2, C.gold);
       }
+    }
+  },
+  {
+    id: "rain-song",
+    title: "The song in the rain",
+    tier: "uncommon",
+    about: ["audio", "video"],
+    seconds: 7.2,
+    best: 0.5,
+    start: (seed) => (g, t) => {
+      const on2 = stay(t, 0.2, 6.9, 0.5), sway = Math.sin(t * 2.6) * 0.13 * on2, fly = into(span(t, 4.4, 5.6)), wet = mix(g.ink, C.blue, 0.35 * on2), night = g.dark ? 10474751 : 4165584;
+      for (let k = 0; k < 70 * on2; k++) {
+        const f = (t * (1.5 + rnd(k, 2)) + rnd(k, seed)) % 1, x = rnd(k, 5) * 134 - f * 14;
+        g.line(x, f * 46 - 6, x - 1.6, f * 46 - 1, night);
+      }
+      WORD.forEach((_, i) => turned(g, i, sway * (i % 2 ? 1 : -1), i === 1 ? mix(g.ink, C.red, 0.75 * on2) : i === 2 ? mix(g.ink, C.gold, 0.75 * on2) : wet, { s: 1 - 0.18 * on2, dy: 3.6 * on2 - Math.abs(Math.sin(t * 2.6)) * 1.5 * on2 }));
+      for (let k = 0; k < 10 * on2; k++) {
+        const f = (t * 2.4 + rnd(k, 7)) % 1, x = rnd(k + Math.floor(t * 2.4 + rnd(k, 7)) * 11, 8) * W;
+        g.dot(x - f * 3, 39 - Math.sin(f * 3) * 3, night);
+        g.dot(x + f * 3, 39 - Math.sin(f * 3) * 3, night);
+      }
+      const drop = back(span(t, 0.8, 1.4));
+      if (t > 0.8 && fly < 1) {
+        const cx = 50 + fly * 60 + Math.sin(t * 2.6) * 2, cy = 12 - (1 - drop) * 26 - fly * 34, a = fly * 2.6, R = 21;
+        for (let y = -R; y <= 16; y++) for (let x = -R - 1; x <= R + 1; x++) {
+          const u = x * Math.cos(a) + y * Math.sin(a), v = y * Math.cos(a) - x * Math.sin(a), d = Math.hypot(u, v * 1.9), lip = Math.abs(Math.sin(u * 0.45)) * 2;
+          if (d < R + 1.4 && v < 1.4 - lip * 0.5) g.dot(cx + x, cy + y, d > R || v > 0.6 - lip ? NONE : Math.floor((u + R) / 7) % 2 ? C.pink : C.violet);
+          else if (Math.abs(u) < 1 && v >= 0 && v < 15) g.dot(cx + x, cy + y, C.brown);
+        }
+      }
+      if (t > 1.4 && t < 6.3) for (let k = 0; k < 4; k++) {
+        const f = (t * 0.5 + k / 4) % 1;
+        g.sprite([".oo", ".o.", ".o.", "oo.", "oo."], 8 + k * 30 + Math.sin(f * 9) * 3, 30 - f * 36, { o: LAMPS[k] }, { edge: true });
+      }
+    }
+  },
+  {
+    id: "interval",
+    title: "Interval",
+    tier: "uncommon",
+    about: ["video"],
+    seconds: 7.2,
+    best: 0.5,
+    start: () => (g, t) => {
+      const shut = over(t, 0.4, 1.5) * (1 - over(t, 5.6, 6.8)), edge = 59 * shut, card = t > 1.6 && t < 5.5;
+      g.word();
+      for (let y2 = 0; y2 < H; y2++) for (let x = 0; x < W; x++) {
+        const d = Math.min(x, W - 1 - x), hem = edge + (shut < 1 ? Math.sin(y2 * 0.16) * 3 * shut : 0);
+        if (d < hem) {
+          const f = Math.sin(d / Math.max(0.25, shut) * 0.85);
+          g.dot(x, y2, y2 > 37 ? C.gold : f > 0.55 ? 14827567 : f > -0.3 ? 12001058 : 8327702);
+        }
+      }
+      if (shut > 0.1) for (let x = 0; x < W; x++) {
+        const h2 = 4 + Math.abs(Math.sin(x * 0.16)) * 3 - (1 - shut) * 8;
+        for (let y2 = 0; y2 < h2; y2++) g.dot(x, y2, y2 > h2 - 1.6 ? C.gold : 9246234);
+      }
+      if (!card) return;
+      const pop = back(span(t, 1.6, 1.9)) * (1 - into(span(t, 5.2, 5.5)));
+      const w = 92 * Math.min(1, pop), h = 17 * Math.min(1, pop);
+      g.rect(58 - w / 2 - 1, 16 - h / 2 - 1 + 0, w + 2, h + 2, C.gold);
+      g.rect(58 - w / 2, 16 - h / 2, w, h, 2755856);
+      if (pop < 0.95) return;
+      text(g, "INTERVAL", 58 - textWidth("INTERVAL", 2) / 2, 11, C.gold, 2);
+      for (let k = 0; k < 24; k++) {
+        const top = k % 2 === 0;
+        g.rect(14 + Math.floor(k / 2) * 8, top ? 7 : 24, 2, 1, (k + frameOf(t, 5)) % 3 ? C.gold : C.white);
+      }
+      const y = 41 - 12 * over(t, 2, 2.4) * (1 - over(t, 4.9, 5.2));
+      g.sprite(["..o..", ".ooo.", ".oro.", "ooooo"], 30, y, { o: 14719550, r: 12087338 }, { scale: 2 });
+      g.sprite(["wwwww..", "wtttwww", "wtttw.w", "wtttwww", ".www..."], 53, y, { w: C.white, t: 11891002 }, { scale: 2 });
+      g.sprite(["w.w.w", "wwwww", "rwrwr", "rwrwr", "rwrwr"], 78, y, { w: C.white, r: C.red }, { scale: 2 });
+      for (let k = 0; k < 3; k++) {
+        const f = (t + k / 3) % 1;
+        g.dot(57 + k * 2 + Math.sin(f * 8), y - 1 - f * 4, C.white);
+      }
+    }
+  },
+  {
+    id: "first-show",
+    title: "First day, first show",
+    tier: "uncommon",
+    about: ["video"],
+    seconds: 7.2,
+    best: 0.6,
+    start: (seed) => (g, t) => {
+      const on2 = stay(t, 0.2, 6.9, 0.6), hit = t > 1.7 && t < 6.2, zoom = hit ? 1 - 0.3 * on2 + 0.06 * Math.max(0, Math.sin((t - 1.7) * 6)) : 1 - 0.3 * on2, w = W * zoom, h = H * zoom, x0 = 58 - w / 2, y0 = (H - h) * 0.12;
+      const c = (x) => hit ? Math.abs((x + t * 70) % 90 - 45) < 5 ? C.white : mix(g.ink, C.gold, on2) : mix(g.ink, g.faint, on2 * (t < 1.7 ? 1 : 0));
+      small(g, x0, y0, w, h, c);
+      if (on2 < 0.1) return;
+      const jump = (k) => hit ? Math.abs(Math.sin(t * (7 + rnd(k) * 3) + k)) * 5 : 0, dark_ = g.dark ? 8028050 : 2830141;
+      for (let k = 0; k < 13; k++) {
+        const x = k * 9.4 + 1, y = 47 - 13 * on2 - jump(k) + k % 2 * 2;
+        g.disc(x, y, 3.6, NONE);
+        g.rect(x - 5, y + 2, 11, 14, NONE);
+        g.disc(x, y, 2.8, dark_);
+        g.rect(x - 4, y + 3, 9, 14, dark_);
+        if (hit && k % 3 !== 1) for (const d of [-1, 1]) {
+          const up = Math.sin(t * 12 + k + d) * 2;
+          g.line(x + d * 4, y + 4, x + d * 5, y - 5 + up, NONE, 4);
+          g.line(x + d * 4, y + 4, x + d * 5, y - 5 + up, dark_, 2);
+        }
+      }
+      if (hit) for (let k = 0; k < 64; k++) {
+        const f = t - 1.7 - rnd(k) * 1.6;
+        if (f < 0) continue;
+        const x = rnd(k, seed) * W + Math.sin(f * 4 + k) * 4, y = 34 - Math.sin(Math.min(1.57, f * 3)) * (22 + rnd(k, 2) * 18) + Math.max(0, f - 0.5) * 13;
+        g.rect(x, y, (frameOf(t, 9) + k) % 2 ? 2 : 1, 2, [C.red, C.gold, C.green, C.blue, C.pink][k % 5]);
+      }
+      if (t > 2.2 && t < 5.6) for (const [x, a] of [[12, 0], [104, 0.5]]) {
+        const f = (t * 1.2 + a) % 1;
+        if (f < 0.6) text(g, "WHEE", x - 7, 20 - f * 12, C.red, 1, true);
+      }
+    }
+  },
+  {
+    id: "painted-poster",
+    title: "Hand-painted poster",
+    tier: "uncommon",
+    about: ["image"],
+    seconds: 7,
+    best: 0.6,
+    start: () => (g, t) => {
+      const p = span(t, 0.4, 3.4) * 136 - 8, off = over(t, 5.8, 6.8), wob = (y) => Math.sin(y * 0.7) * 3 + Math.sin(y * 0.23) * 3, done = (x, y) => x < p + wob(y) && !dither(x, y, off);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const l = letterAt(x, y) >= 0;
+        if (!done(x, y)) {
+          if (l) g.dot(x, y, g.ink);
+          continue;
+        }
+        const a = Math.atan2(y - 46, x - 58), ray = Math.floor(a / TAU * 34 + t * 0.5 + 100) % 2, grain = rnd(x >> 1, y) * 0.16;
+        let c = ray ? mix(15889451, 13054751, grain * 3) : mix(16234291, 15240991, grain * 3);
+        if (l) {
+          const v = y / H;
+          c = v < 0.34 ? mix(16774064, 16765503, v * 3) : v < 0.66 ? mix(3130569, 1802160, (v - 0.34) * 3) : mix(1789852, 3874158, (v - 0.66) * 3);
+          c = mix(c, C.white, grain);
+          if (letterAt(x - 1, y) < 0 || letterAt(x, y - 1) < 0) c = C.white;
+        } else if (letterAt(x - 1, y - 1) >= 0 || letterAt(x - 2, y - 2) >= 0 || letterAt(x - 3, y - 3) >= 0) c = 5902108;
+        g.dot(x, y, c);
+      }
+      if (p > 0 && t < 3.45) {
+        const y = 20 + Math.sin(t * 13) * 15, x = Math.min(W - 6, p);
+        g.sprite([".......b", "......bb", ".....bb.", "....bb..", "..ii....", ".rri....", "rrr.....", "rr......"], x, y - 8, { b: C.brown, i: 12174540, r: C.red }, { edge: true, scale: 1 });
+      }
+      if (t > 3.6 && t < 5.8) {
+        for (const [x, y, d] of [[4, 34, 0], [40, 4, 1], [84, 4, 2], [112, 6, 3]]) {
+          const s = 1 + Math.abs(Math.sin(t * 4 + d)) * 3;
+          g.rect(x - s, y, s * 2 + 1, 1, C.white);
+          g.rect(x, y - s, 1, s * 2 + 1, C.white);
+        }
+      }
+    }
+  },
+  {
+    id: "one-punch",
+    title: "One punch, four go flying",
+    tier: "uncommon",
+    about: ["video"],
+    seconds: 7.2,
+    best: 0.48,
+    start: () => (g, t) => {
+      const wind = over(t, 0.4, 1), hit = 1.4, f = t - hit, land = over(t, 5.6, 6.7);
+      const punch = f > 0 ? out(clamp(f / 0.15)) * (1 - over(t, 2, 2.6)) : 0;
+      for (let i = 4; i > 0; i--) {
+        if (f < 0) {
+          g.letter(i, g.ink);
+          continue;
+        }
+        const slow = f < 0.25 ? f * 2.2 : 0.55 + (f - 0.25) * 0.17, q = clamp(slow / 1.3), up = Math.sin(q * Math.PI * 0.8), k = 1 - land, spin = (i % 2 ? 1 : -1) * q * 9 * k;
+        if (k < 1e-3) {
+          g.letter(i, g.ink);
+          continue;
+        }
+        turned(g, i, spin, g.ink, { dx: (6 + i * 5) * q * k * 0.9, dy: (-(8 + i * 5 % 9) * up + (i % 2 ? 7 : 1)) * k, s: 1 - 0.42 * Math.min(1, f * 5) * k });
+      }
+      g.letter(0, mix(g.ink, C.red, f > 0 ? 0.75 * (1 - over(t, 5.4, 6.4)) : wind * 0.75), { dx: f < 0 ? 0 : 0, sy: 1 - (f < 0 ? wind * 0.1 : 0) });
+      if (t > 0.4 && t < 2.6) {
+        const x = f < 0 ? 16 - wind * 11 : 5 + punch * 27;
+        g.rect(8, 17, Math.max(0, x - 8), 6, NONE);
+        g.rect(8, 18, Math.max(0, x - 8), 4, C.red);
+        g.rect(x - 1, 14, 11, 12, NONE);
+        g.rect(x, 15, 9, 10, C.skin);
+        for (let n = 0; n < 3; n++) g.rect(x + 6, 17 + n * 3, 3, 1, C.tan);
+      }
+      if (f > 0 && f < 0.45) {
+        const r = f * 90;
+        for (let k = 0; k < 14; k++) {
+          const a = k / 14 * TAU;
+          g.line(38 + Math.cos(a) * r * 0.5, 20 + Math.sin(a) * r * 0.5, 38 + Math.cos(a) * r, 20 + Math.sin(a) * r, k % 2 ? C.gold : C.orange, 2);
+        }
+      }
+      if (f > 0.1 && t < 5.6) for (let k = 0; k < 26; k++) {
+        const q = Math.min(1, f * 1.4), x = 30 + rnd(k) * 90 * q, y = 39 - rnd(k, 2) * 12 * q * (1 - over(t, 3.6, 5.6));
+        g.rect(x, y, 2 + k % 2, 2, k % 2 ? C.tan : 13214323);
+      }
+    }
+  },
+  {
+    id: "city-hero",
+    title: "A hero for the city",
+    tier: "uncommon",
+    about: ["video", "image"],
+    seconds: 7.2,
+    best: 0.52,
+    start: () => {
+      const RIDE = [".yyyyyyyyy..", "yyyyyyyyyyy.", "k..k....k.y.", "k..k....k.yy", "gggggggggggg", "ggggggggggww", "gggggggggggg", ".kk.....kk..", ".kk.....kk.."], FLY = ["..........oo..", "...tttt..osso.", "bbttttttttss..", "...tttt.......", "...........s..", "...........s.."];
+      return (g, t) => {
+        const on2 = stay(t, 0.2, 6.9, 0.6), x = -34 + span(t, 0.7, 6.2) * 172, y = 4 + Math.sin(t * 2.6) * 2.5;
+        for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
+          const l = letterAt(u, v) >= 0, town = l || v > 31 + Math.floor(u / 7) % 3 * 2;
+          if (!dither(u, v, on2)) {
+            if (l) g.dot(u, v, g.ink);
+            continue;
+          }
+          if (town) g.dot(u, v, u % 4 === 1 && v % 5 === 2 && rnd(u >> 2, v / 5 | 0) > 0.42 ? C.gold : 2502735);
+          else g.dot(u, v, mix(3877475, 15764058, clamp(v / 26)));
+        }
+        if (on2 < 0.5) return;
+        g.disc(94, 11, 6, 16767392);
+        if (x > -34 && x < W + 6) {
+          for (let k = 0; k < 15; k++) {
+            const w = 4 + Math.sin(t * 16 - k * 0.7) * 1.6;
+            g.rect(x + 2 - k, y + 3 + Math.sin(t * 14 - k * 0.6) * 1.4, 1, w, k % 5 === 4 ? C.gold : C.orange);
+          }
+          g.sprite(FLY, x, y, { t: 1281421, b: 876390, o: C.orange, s: C.skin }, { scale: 2 });
+          g.sprite(RIDE, x + 12, y + 10, { y: C.gold, g: 2068287, k: C.black, w: C.white }, { scale: 1 });
+          if (frameOf(t, 6) % 4 < 2 && t > 1.6 && t < 5.6) text(g, "BEEP", x + 26, y + 12, C.white);
+        }
+      };
     }
   },
   {

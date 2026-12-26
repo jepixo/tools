@@ -35,8 +35,7 @@ Everything here is drawn by the code in this folder, pixel by pixel. No picture,
 | `jungle-eyes` | The Jungle Book, Rudyard Kipling, 1894 | The book, whose author died in 1936. No figure from any film |
 | `split-arrow` | Robin Hood | English legend |
 | `pow` | The language of comics: dots, bursts and loud words | A manner of drawing, with no figure |
-| `first-reel` | Raja Harishchandra, Dadasaheb Phalke, 1913, the first Indian feature film | [Public domain](https://publicdomainreview.org/collection/raja-harishchandra-1913/) in the US and in India |
-| `dance-number`, `hero-entry` | The song and the entrance of the hero in Indian films | Conventions of the genre. No film, song or actor |
+| `dance-number`, `hero-entry`, `rain-song`, `interval`, `first-show`, `painted-poster`, `one-punch`, `city-hero` | What everybody knows of Indian cinema: the song, the rain, the interval, the full house, painted posters, fights, and a superhero of our own | Conventions of the genre. No film, song, title, costume or actor |
 | `thirsty-crow` | The crow and the pitcher | An old fable |
 | `betaal` | King Vikram and the ghost Betaal | Vetala tales, Sanskrit, at least from the 11th century |
 | `flying-carpet` | The flying carpet | Arabian Nights |
@@ -66,7 +65,7 @@ Most have `until`, a day from which they are not played any more. To keep one fo
 
 ## Left out, because somebody holds the rights
 
-Minecraft, Tetris, Pac-Man, Mario, Mickey Mouse, Popeye, Tintin, King Kong, Tarzan, Zorro, Godzilla, the robot from Metropolis, and every Indian film after 1930, among them Alam Ara (1931), Mughal-e-Azam (1960) and Sholay (1975). Some of them are free in one country and not in another, or only in their very first version, and then with a trademark on the name. Of the memes: every one that shows a real person or lives off a character, such as the ones with SpongeBob, Gojo, Nick Wilde, Stuart Little or Robert Pattinson.
+Minecraft, Tetris, Pac-Man, Mario, Mickey Mouse, Popeye, Tintin, King Kong, Tarzan, Zorro, Godzilla, the robot from Metropolis, and modern Indian films such as Ra.One, Krrish and 3 Idiots. Some of them are free in one country and not in another, or only in their very first version, and then with a trademark on the name. Of the memes: every one that shows a real person or lives off a character, such as the ones with SpongeBob, Gojo, Nick Wilde, Stuart Little or Robert Pattinson.
 
 ## Adding one
 
