@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { loadingPixels } from '../app/pixels';
 import { themeNow } from '../app/theme';
 import './loader.css';
 
@@ -45,10 +46,12 @@ let last: Roll | undefined, ended = -1e9;
 export const Loader: React.FC<{ label: string; full?: boolean; kind?: LoaderKind }> = ({ label, full, kind }) => {
   const [now] = useState((): Roll => (kind ? { kind, accent: HUES[LOADERS.indexOf(kind) % 4] } : last && performance.now() - ended < 1200 ? last : roll(last)));
   useEffect(() => { if (kind) return; last = now; return () => { ended = performance.now(); }; }, [now, kind]);
+  const word = useRef<HTMLElement>(null);
+  useEffect(() => loadingPixels(word.current), []);
   return (
     <div className={`loader is-${now.kind}${full ? ' is-full' : ''}`} role="status" aria-label={label} data-dark={themeNow() === 'dark' ? '' : undefined} style={{ '--h0': full ? now.accent : `var(--hue, ${now.accent})` } as React.CSSProperties}>
       <div className="ld-stage" aria-hidden>{DRAW[now.kind]()}</div>
-      {full && now.kind !== 'build' && <div className="ld-logo" aria-hidden><i /><b>TOOLs</b></div>}
+      {full && now.kind !== 'build' && <div className="ld-logo" aria-hidden><i /><b ref={word}>TOOLs</b></div>}
     </div>
   );
 };
