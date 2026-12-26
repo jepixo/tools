@@ -52,23 +52,24 @@ jobs:
           for path in docs/versions.json docs/src/content/versions ':(glob)docs/src/content/docs/**/v[0-9]*/**'; do
             git checkout "origin/$DEFAULT_BRANCH" -- "$path" 2>/dev/null || echo "Nothing to restore for $path"
           done
+          rm -rf docs/src/content/docs/*/v[0-9]*/v[0-9]*
 
       - name: Build docs with a snapshot of this version
-        working-directory: docs
         run: |
           case "$TAG" in
             *-*) echo "Pre-release: no docs snapshot." ;;
             *)
               prev="$(git tag --list 'v*' --sort=-v:refname | grep -v "^$TAG$" | head -n 1 || true)"
-              if [ -n "$prev" ] && git diff --quiet "$prev" HEAD -- src/content/docs ':(exclude)src/content/docs/**/v[0-9]*/**'; then
+              if [ -n "$prev" ] && git diff --quiet "$prev" HEAD -- docs/src/content/docs ':!docs/src/content/docs/*/v[0-9]*' ':!docs/src/content/docs/v[0-9]*'; then
                 echo "No docs changes since $prev: skipping snapshot."
               else
-                node scripts/snapshot.mjs "$TAG"
+                (cd docs && node scripts/snapshot.mjs "$TAG")
               fi
               ;;
           esac
-          npm run build
-          rm -rf src/content/docs/*/v[0-9]*/v[0-9]*
+          rm -rf docs/src/content/docs/*/v[0-9]*/v[0-9]*
+          (cd docs && npm run build)
+          rm -rf docs/src/content/docs/*/v[0-9]*/v[0-9]*
 
       - run: node scripts/assemble-site.mjs
 
