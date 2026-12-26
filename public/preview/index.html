@@ -58,7 +58,7 @@ const GROUPS = [
 ];
 const isDark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' || (document.documentElement.dataset.theme !== 'light' && document.documentElement.dataset.theme !== 'dark' && matchMedia('(prefers-color-scheme: dark)').matches);
 // The moment of each that shows best what it is, as a part of its length.
-const BEST = { highlighter: .62, typing: .3, odometer: .35, moon: .55, detective: .42, apple: .45, excalibur: .6, life: .3, landing: .6, 'black-hole': .33, liftoff: .34, robot: .5, kraken: .55, fireworks: .3, scanner: .3, password: .42, split: .52, horse: .42, adam: .45, rabbit: .3, sleigh: .4, pages: .42, press: .3, snake: .5, tennis: .4 };
+const BEST = { highlighter: .62, typing: .3, odometer: .35, moon: .55, detective: .42, apple: .45, excalibur: .6, life: .3, landing: .6, 'black-hole': .33, liftoff: .34, robot: .5, kraken: .55, fireworks: .3, scanner: .3, password: .42, split: .52, horse: .42, adam: .45, rabbit: .3, sleigh: .4, pages: .42, press: .3, snake: .5, tennis: .4, glitch: .16, hearts: .4, equalizer: .4 };
 const list = $('list'), cards = [];
 for (const [name, fits, note] of GROUPS) {
   const h = document.createElement('h2'), p = document.createElement('p'), grid = document.createElement('div'); h.textContent = name; p.textContent = note; grid.className = 'grid';
