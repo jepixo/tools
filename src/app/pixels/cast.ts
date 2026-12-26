@@ -1,3 +1,4 @@
+import { VIDEO } from './edit-video';
 import { EVERYDAY } from './everyday';
 import { FAMOUS } from './famous';
 import type { About, Act, Tier } from './grid';
@@ -10,7 +11,7 @@ import { PDF } from './tools-pdf';
 import { REST } from './tools-rest';
 import { WILD } from './wild';
 
-export const ACTS: Act[] = [...EVERYDAY, ...PDF, ...IMAGE, ...CONVERT, ...REST, ...FAMOUS, ...POP, ...MEMES, ...SEASONS, ...WILD];
+export const ACTS: Act[] = [...EVERYDAY, ...PDF, ...IMAGE, ...CONVERT, ...REST, ...VIDEO, ...FAMOUS, ...POP, ...MEMES, ...SEASONS, ...WILD];
 
 /** Out of 100 plays, how many are of each kind. */
 export const ODDS: Record<Tier, number> = { common: 60, meme: 14, uncommon: 17, rare: 6, legendary: 3 };
@@ -26,7 +27,7 @@ export function draw({ tool, about = [], recent = [], date = new Date(), dice = 
   const acts = ACTS.filter((a) => !a.until || day(date) < a.until), seasons = seasonsAt(date), fresh = (all: Act[]) => { const left = all.filter((a) => !recent.includes(a.id)); return left.length ? left : all; };
   let at = dice() * 100, tier = (Object.keys(ODDS) as Tier[]).find((k) => (at -= ODDS[k]) < 0) ?? 'common'; if (!acts.some((a) => a.tier === tier)) tier = 'common';
   // The same one may come back while its tool stays open, only not twice running.
-  const own = tool && tier === 'common' ? acts.filter((a) => a.tools?.includes(tool) && a.id !== recent[0]) : []; if (own.length && dice() < OWN) return one(own, dice);
+  const own = tool && tier === 'common' ? acts.filter((a) => a.tools?.includes(tool) && a.id !== recent[0]) : []; if (own.length && dice() < OWN) return one(fresh(own), dice);
   const festive = tier === 'rare' || tier === 'legendary' ? [] : acts.filter((a) => a.season && seasons.includes(a.season)); if (festive.length && dice() < IN_SEASON) return one(fresh(festive), dice);
   const all = acts.filter((a) => !a.season && a.tier === tier), fitting = all.filter((a) => a.about?.some((k) => about.includes(k)));
   return one(fresh(fitting.length && dice() < FITTING ? fitting : all), dice);
