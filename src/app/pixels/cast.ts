@@ -1,3 +1,5 @@
+import { AUDIO } from './edit-audio';
+import { STUDIO } from './edit-image';
 import { VIDEO } from './edit-video';
 import { EVERYDAY } from './everyday';
 import { FAMOUS } from './famous';
@@ -11,7 +13,7 @@ import { PDF } from './tools-pdf';
 import { REST } from './tools-rest';
 import { WILD } from './wild';
 
-export const ACTS: Act[] = [...EVERYDAY, ...PDF, ...IMAGE, ...CONVERT, ...REST, ...VIDEO, ...FAMOUS, ...POP, ...MEMES, ...SEASONS, ...WILD];
+export const ACTS: Act[] = [...EVERYDAY, ...PDF, ...IMAGE, ...CONVERT, ...REST, ...VIDEO, ...AUDIO, ...STUDIO, ...FAMOUS, ...POP, ...MEMES, ...SEASONS, ...WILD];
 
 /** Out of 100 plays, how many are of each kind. */
 export const ODDS: Record<Tier, number> = { common: 60, meme: 14, uncommon: 17, rare: 6, legendary: 3 };
