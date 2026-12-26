@@ -1,5 +1,5 @@
-import { back, bounce, C, clamp, dither, ease, H, hue, into, LAMPS, letterAt, mix, NONE, out, rnd, span, W, WORD, type Act, type Grid, type Ink, type Sprite } from './grid';
-import { cross, frameOf, has, mid, over, ring, small, stay, tag, TAU, text, textWidth, turned } from './kit';
+import { back, bounce, C, clamp, dither, H, hue, into, LAMPS, letterAt, mix, NONE, out, rnd, span, W, WORD, type Act, type Grid, type Ink, type Sprite } from './grid';
+import { frameOf, has, mid, over, ring, small, stay, tag, TAU, text, textWidth, turned } from './kit';
 
 /**
  * The jokes that go around, told by the letters. Only the joke is taken: no person, no character of anyone's and no picture is copied.
@@ -11,6 +11,10 @@ const CAT: Sprite = ['k.....k.....', 'kk...kk.....', 'kkkkkkk.....', 'kykkkyk...
 const typed = (s: string, t: number, a: number, v = 14) => s.slice(0, clamp(Math.floor((t - a) * v), 0, s.length));
 /** A line at the bottom, as under a clip. */
 const caption = (g: Grid, s: string, y = 33, c: Ink = C.white) => { const w = textWidth(s); g.rect(58 - w / 2 - 3, y - 2, w + 6, 9, C.black); text(g, s, 58 - w / 2, y, c); };
+/** A hero of nobody's: a mask, a stripe on the chest and boots. */
+const HERO = (f: number): Sprite => ['..mmm..', '.mmmmm.', '.mkskm.', '..sss..', '.ccccc.', 'cclllcc', 'c.ccc.c', 's.ccc.s', '..p.p..', ...(f % 2 ? ['.pp.pp.'] : ['..ppp..'])];
+/** A name in the middle of its card, large enough to be read on a phone. */
+const name = (g: Grid, s: string, y: number, scale: number, c: Ink) => { const x = 58 - textWidth(s, scale) / 2; text(g, s, x + 1, y + 1, C.black, scale); text(g, s, x, y, c, scale); };
 
 export const MEMES: Act[] = [
   {
@@ -28,24 +32,24 @@ export const MEMES: Act[] = [
     },
   },
   {
-    id: 'potential-man', title: 'Potential Man', tier: 'meme', until: '2027-12-31', about: ['number'], seconds: 6.8, best: .5,
+    id: 'off-screen-man', title: 'Off Screen Man', tier: 'meme', until: '2027-12-31', about: ['video'], seconds: 7, best: .72,
     start: () => (g, t) => {
-      // The L has the cape and the stance. It has so much potential. It gets off the ground by a hand, and that was that.
-      const suit = stay(t, .4, 6.2, .4), pose = t > .8 && t < 2.9, jump = t > 3 && t < 3.9 ? Math.sin((t - 3) / .9 * Math.PI) * 5 : 0, flop = over(t, 3.9, 4.2) * (1 - over(t, 5.4, 5.9)), wind = Math.sin(t * 6); for (const i of [0, 1, 2, 4]) g.letter(i, suit > .5 ? g.faint : g.ink); if (suit > 0) for (let k = 0; k < 30 * suit; k++) { const s = k / 30, w = 5 + s * 13 * suit, y = 6 + k - jump + flop * (28 - k * .7); if (flop < 1) g.rect(76 - w * .9 - Math.sin(k * .3 + t * 6) * 1.5 * s, y, w, 1, C.red); } turned(g, 3, flop * 1.35, (x, y) => mix(g.ink, Math.hypot(x - 80 - flop * 6, y - 14 - flop * 8 + jump) < 3.4 ? C.gold : C.deep, suit), { dy: -jump + flop * 9, dx: flop * 4, s: 1 - .12 * suit }); void wind; if (pose) { const s = typed('SO MUCH POTENTIAL', t, .9, 13); if (s) { tag(g, s, 50, 1, C.gold, 1); } for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + t; g.line(82 + Math.cos(a) * 17, 20 + Math.sin(a) * 17, 82 + Math.cos(a) * 21, 20 + Math.sin(a) * 21, C.gold); } } if (t > 4.1 && t < 5.5) { const p = Math.floor((t - 4.1) * 8) ; g.rect(24, 0, 60, 11, NONE); g.rect(25, 1, 50, 6, g.faint); g.rect(26, 2, Math.min(3, p), 4, C.red); text(g, '1%', 78, 2, C.red); }
+      // He walks out of the picture for the greatest fight of all time. The camera stays where it is, and all there is to see is his name.
+      const on = over(t, .2, .7) * (1 - over(t, 6.3, 6.9)), x = -18 + span(t, .5, 2.2) * 140, fight = t > 2.2 && t < 3.6, shake = fight ? Math.round((rnd(frameOf(t, 14)) - .5) * 3) : 0, card = over(t, 3.6, 3.9) * (1 - over(t, 5.9, 6.3)), deep = 0x0f5a2a; WORD.forEach((_, i) => g.letter(i, mix(g.ink, C.green, on), { dx: shake }));
+      if (t > .5 && x < W) g.sprite(HERO(frameOf(t, 8)), x, 19, { m: deep, s: C.skin, k: C.black, c: C.leaf, l: 0x9cf0ae, p: deep }, { edge: true, scale: 2 });
+      if (fight) { const k = frameOf(t, 10); for (let y = 0; y < H; y++) { const w = 5 + rnd(y >> 1, k) * 17; for (let u = W - Math.ceil(w); u < W; u++) if (dither(u, y, (u - W + w) / w * 1.3)) g.dot(u, y, k % 2 ? 0x9cf0ae : deep); } for (let n = 0; n < 9; n++) { const f = (t * 2.4 + rnd(n)) % 1; g.rect(W - f * 44, rnd(n, 3) * 30 + f * f * 10, 3, 2, n % 2 ? C.leaf : 0x9cf0ae); } }
+      if (card > 0) { const h = Math.round(H * card), y0 = 20 - h / 2; g.rect(0, y0, W, h, (u, y) => ((u + y + Math.floor(t * 20)) % 12 < 6 ? deep : 0x0c4b23)); g.rect(0, y0, W, 1, 0x9cf0ae); g.rect(0, y0 + h - 1, W, 1, 0x9cf0ae); if (card > .95) { name(g, 'OFF SCREEN', 5, 2, 0x9cf0ae); name(g, 'MAN', 19, 3, C.white); } }
     },
   },
   {
-    id: 'off-screen-man', title: 'Off-screen Man', tier: 'meme', until: '2027-12-31', about: ['video'], seconds: 7, best: .8,
-    start: () => (g, t) => {
-      // The s walks out for the greatest fight of all time. The camera stays where it is.
-      const gone = into(span(t, .6, 1.5)), back_ = over(t, 4.3, 4.6), fight = t > 1.7 && t < 4.1, shake = fight && rnd(frameOf(t, 9)) > .55 ? Math.round((rnd(frameOf(t, 18)) - .5) * 4) : 0, heal = over(t, 5.9, 6.6); for (let i = 0; i < 4; i++) g.letter(i, g.ink, { dy: shake }); if (fight) { const k = frameOf(t, 7), c = LAMPS[k % 4]; for (let y = 0; y < H; y++) { const w = 3 + rnd(y >> 1, k) * 12; for (let x = W - w; x < W; x++) if (dither(x, y, (x - W + w) / w)) g.dot(x, y, k % 2 ? c : C.gold); } for (let n = 0; n < 5; n++) { const f = ((t * 2 + rnd(n)) % 1); g.rect(W - f * 26, rnd(n, k) * 34 + f * f * 8, 2, 2, C.orange); } const w = ['BAM', 'ZAP', 'KRAK'][k % 3]; if (k % 2) text(g, w, 94, 3 + (k % 4) * 7, c, 1, true); } const x = gone * 34; if (back_ < 1 && t < 4.3) { if (gone < 1) g.letter(4, g.ink, { dx: x, dy: -Math.abs(Math.sin(t * 14)) * 3 * (t > .6 ? 1 : 0) }); return; } const fall = bounce(span(t, 4.3, 4.9)); turned(g, 4, (1 - heal) * 1.57 * (1 - .0), (u, v) => ((rnd(u >> 1, v >> 1) > .86 && heal < .5) ? g.faint : g.ink), { dx: (1 - fall) * 34, dy: (1 - heal) * 6, s: 1 - .1 * (1 - heal) }); if (heal < .4 && t > 4.9) { for (const [a, b] of [[97, 21], [108, 22]]) { cross(g, a - 3, b - 2, C.red, 1); } if (t > 5) caption(g, 'WHAT HAPPENED?', 2); }
-    },
-  },
-  {
-    id: 'almost-man', title: 'Almost Man', tier: 'meme', until: '2027-12-31', about: ['number'], seconds: 6.8, best: .6,
-    start: () => (g, t) => {
-      // So close. The T runs for the line, the bar gets to 99, and there it ends.
-      const p = t < 3.4 ? ease(span(t, .6, 2.9)) * .99 : .99, drop = over(t, 4.2, 5.2), on = stay(t, .2, 6.1, .4), v = Math.round(p * 100 * (1 - drop)), reach = t > 2.9 && t < 4.2, d = 6 * on; WORD.forEach((_, i) => g.letter(i, (x) => mix(g.ink, x < W * (v / 100) ? (reach ? mix(C.green, C.gold, .5 + .5 * Math.sin(t * 16)) : C.green) : g.faint, on), { sy: 1 - .3 * on, foot: 1, dx: reach ? Math.sin(t * 60) * .6 : 0 })); if (on < 1) return; void d; const s = `${v}%`; text(g, s, 58 - textWidth(s, 2) / 2, 0, drop > 0 ? C.red : reach ? C.gold : g.ink, 2); if (reach) { g.rect(W - 2, 12, 2, 28, C.red); const w = typed('ALMOST', t, 3, 12); text(g, w, 78, 2, C.gold); } if (drop > .3) text(g, 'NEXT TIME', 78, 2, g.soft);
+    id: 'almost-man', title: 'Almost Man', tier: 'meme', until: '2027-12-31', about: ['number'], seconds: 7, best: .72,
+    start: () => {
+      const bolt = (g: Grid, x: number, seed: number, to: number, c: Ink) => { let u = x, y = 0; while (y < to) { const n = x + (rnd(y, seed) - .5) * 18, m = Math.min(to, y + 6); g.line(u, y, n, m, NONE, 5); g.line(u, y, n, m, c, 3); g.line(u, y, n, m, C.white); u = n; y = m; } };
+      // Thunder, a run-up, a jump for the red button, and one single pixel too short.
+      return (g, t) => { const on = over(t, .2, .7) * (1 - over(t, 6.3, 6.9)), strikes = [.8, 1.5, 3.4, 4.3, 5.2], hit = strikes.findIndex((s) => t >= s && t < s + .16), run_ = span(t, .7, 2.1), jump = span(t, 2.1, 3.1), up = Math.sin(jump * Math.PI) * 10, x = -16 + run_ * 72 + jump * 22, card = over(t, 3.4, 3.7) * (1 - over(t, 5.9, 6.3)), grey = 0x9a9a9a; WORD.forEach((_, i) => g.letter(i, hit >= 0 && card === 0 ? C.white : mix(g.ink, i % 2 ? 0x6d6d6d : grey, on)));
+        if (on > .9 && t < 3.5) { g.rect(96, 1, 15, 8, NONE); g.rect(97, 2, 13, 6, C.red); g.rect(98, 3, 11, 1, 0xff8a8a); if (hit === 0 || hit === 1) bolt(g, hit ? 88 : 24, hit + 3, 40, C.red); }
+        if (t > .7 && t < 3.5) { g.sprite(HERO(jump > 0 && jump < 1 ? 1 : frameOf(t, 11)), x, 19 - up, { m: C.black, s: C.skin, k: C.white, c: 0x5a5a5a, l: C.red, p: C.black }, { edge: true, scale: 2 }); if (jump > .3 && jump < .75) g.rect(x + 13, 22 - up - 6, 3, 9, C.skin); }
+        if (card > 0) { const h = Math.round(H * card), y0 = 20 - h / 2; g.rect(0, y0, W, h, C.black); g.rect(0, y0, W, 1, C.red); g.rect(0, y0 + h - 1, W, 1, C.red); if (card > .95) { const flash = hit >= 2; if (flash) { bolt(g, 8, hit, 40, C.red); bolt(g, 106, hit + 5, 40, C.red); } else for (const [u, k] of [[8, 3], [106, 8]]) { let a = u, y = 0; while (y < 38) { const n = u + (rnd(y, k) - .5) * 12; g.line(a, y + 1, n, y + 7, C.wine, 2); a = n; y += 6; } } name(g, 'ALMOST', 3, 3, flash ? C.white : 0xc4c4c4); name(g, 'MAN', 22, 3, C.red); } } };
     },
   },
   {

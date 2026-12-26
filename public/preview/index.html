@@ -60,7 +60,7 @@ const isNew = (a) => !SEEN.has(a.id);
 const per = (k) => `${ODDS[k]} in 100 plays.`;
 const GROUPS = [
   ['Tools', (a) => !a.season && a.tier === 'common', `${per('common')} The tool that is open or in the light plays its own most of the time.`],
-  ['Memes', (a) => !a.season && a.tier === 'meme', `${per('meme')} Each retires by itself after a date.`],
+  ['Memes', (a) => !a.season && a.tier === 'meme', `${per('meme')} The current ones retire by themselves when they get old.`],
   ['Pop culture', (a) => !a.season && a.tier === 'uncommon', `${per('uncommon')} Famous things that are free to use.`],
   ['Rare', (a) => a.tier === 'rare', per('rare')],
   ['Legendary', (a) => a.tier === 'legendary', per('legendary')],
