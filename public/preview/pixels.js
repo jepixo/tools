@@ -1,7 +1,7 @@
 // ../../../../../home/claude/tools/src/app/pixels/grid.ts
 var W = 116;
 var H = 40;
-var FPS = 15;
+var FPS = 24;
 var BOX = { width: 14.48 / 11, height: 5 / 11 };
 var NONE = -1;
 var C = {
@@ -171,10 +171,114 @@ var Grid = class {
   }
 };
 
-// ../../../../../home/claude/tools/src/app/pixels/everyday.ts
+// ../../../../../home/claude/tools/src/app/pixels/kit.ts
 var TAU = Math.PI * 2;
 var mid = (i) => WORD[i].x + WORD[i].w / 2;
+var frameOf = (t, n = 12) => Math.floor(t * n);
+var GLYPHS = Object.fromEntries(`
+A ###/#.#/###/#.#/#.#|B ##./#.#/##./#.#/##.|C ###/#../#../#../###|D ##./#.#/#.#/#.#/##.|E ###/#../##./#../###|F ###/#../##./#../#..|G ###/#../#.#/#.#/###|H #.#/#.#/###/#.#/#.#|I #/#/#/#/#|J ..#/..#/..#/#.#/###
+K #.#/#.#/##./#.#/#.#|L #../#../#../#../###|M #...#/##.##/#.#.#/#...#/#...#|N #..#/##.#/#.##/#..#/#..#|O ###/#.#/#.#/#.#/###|P ###/#.#/###/#../#..|Q ###/#.#/#.#/###/..#|R ###/#.#/##./#.#/#.#|S ###/#../###/..#/###|T ###/.#./.#./.#./.#.
+U #.#/#.#/#.#/#.#/###|V #.#/#.#/#.#/#.#/.#.|W #...#/#...#/#.#.#/##.##/#...#|X #.#/#.#/.#./#.#/#.#|Y #.#/#.#/.#./.#./.#.|Z ###/..#/.#./#../###
+0 ###/#.#/#.#/#.#/###|1 ##./.#./.#./.#./###|2 ###/..#/###/#../###|3 ###/..#/.##/..#/###|4 #.#/#.#/###/..#/..#|5 ###/#../###/..#/###|6 ###/#../###/#.#/###|7 ###/..#/..#/.#./.#.|8 ###/#.#/###/#.#/###|9 ###/#.#/###/..#/###
+. ././././#|, ././././#|: ./#/./#/.|- .../.../###/.../...|+ .../.#./###/.#./...|= .../###/.../###/...|% #.#/..#/.#./#../#.#|/ ..#/..#/.#./#../#..|# .#.#./#####/.#.#./#####/.#.#.|! #/#/#/./#|? ###/..#/.##/.../.#.|< ..#/.#./#../.#./..#|> #../.#./..#/.#./#..|" #.#/#.#/.../.../...|* #.#/.#./#.#/.../...|_ .../.../.../.../###|@ ####/#..#/#.##/#.../####|( .#/#./#./#./.#|) #./.#/.#/.#/#.|{ .##/.#./##./.#./.##|} ##./.#./.##/.#./##.|₹ ###/.##/###/.#./..#|$ .##/##./.#./.##/##.`.trim().split(/[|\n]/).map((s) => [s[0], s.slice(2).split("/")]));
+var textWidth = (s, scale = 1) => ([...s].reduce((n, c) => n + (c === " " ? 3 : GLYPHS[c][0].length + 1), 0) - 1) * scale;
+function text(g, s, x, y, c, scale = 1, edge = false) {
+  x = Math.round(x);
+  y = Math.round(y);
+  for (const pass of edge ? [1, 0] : [0]) {
+    let at = x;
+    for (const ch of s) {
+      if (ch === " ") {
+        at += 3 * scale;
+        continue;
+      }
+      const rows = GLYPHS[ch];
+      rows.forEach((r, j) => [...r].forEach((p, i) => {
+        if (p === "#") g.rect(at + i * scale - pass, y + j * scale - pass, scale + pass * 2, scale + pass * 2, pass ? NONE : c);
+      }));
+      at += (rows[0].length + 1) * scale;
+    }
+  }
+}
+function tag(g, s, cx, y, c, scale = 2, pop = 1) {
+  if (pop <= 0.05) return;
+  const w = textWidth(s, scale) + 4 * scale, h = 9 * scale, k = Math.min(1, pop), x = Math.round(cx - w / 2), top = Math.round(y + h * (1 - k) / 2);
+  g.rect(x - 1, top - 1, w + 2, h * k + 2, NONE);
+  g.rect(x, top, w, h * k, c);
+  if (k === 1) text(g, s, x + 2 * scale, y + 2 * scale, bright(c) ? C.black : C.white, scale);
+}
+var bright = (c) => (c >> 16) * 0.3 + (c >> 8 & 255) * 0.59 + (c & 255) * 0.11 > 150;
+var paper = (g) => g.dark ? 15921906 : 16777215;
+function sheet(g, x, y, w, h, c = C.blue, lines = true, fold = true) {
+  x = Math.round(x);
+  y = Math.round(y);
+  w = Math.round(w);
+  h = Math.round(h);
+  if (w < 3 || h < 3) return;
+  g.rect(x - 1, y - 1, w + 2, h + 2, NONE);
+  g.rect(x, y, w, h, paper(g));
+  g.frame(x, y, w, h, g.dark ? 10132122 : 4868682);
+  if (fold && w > 9) for (let k = 0; k < 4; k++) {
+    g.rect(x + w - 4 + k, y, 4 - k, 1, NONE);
+    for (let j = 0; j < 4 - k; j++) g.dot(x + w - 1 - j, y + k, NONE);
+    g.dot(x + w - 4 + k, y + k, 9079434);
+  }
+  if (lines) for (let j = y + 5, k = 0; j < y + h - 3; j += 3, k++) g.rect(x + 3, j, Math.max(1, (w - 6) * [1, 0.8, 0.95, 0.6][k % 4]), 1, c);
+}
+function ring(g, cx, cy, [w, h, r], [iw, ih, ir], c) {
+  const inside = (x, y, a, b, q) => {
+    if (a <= 0 || b <= 0) return false;
+    q = Math.min(q, a, b);
+    const u = Math.abs(x) - (a - q), v = Math.abs(y) - (b - q);
+    return u <= q && v <= q && (u <= 0 || v <= 0 || u * u + v * v <= q * q);
+  };
+  for (let y = Math.floor(cy - h); y <= cy + h; y++) for (let x = Math.floor(cx - w); x <= cx + w; x++) {
+    const u = x + 0.5 - cx, v = y + 0.5 - cy;
+    if (inside(u, v, w, h, r) && !inside(u, v, iw, ih, ir)) g.dot(x, y, c);
+  }
+}
+var lerp = (a, b, p) => a + (b - a) * p;
+function round(g, i, p, r, hole, c = g.ink, cy = 20) {
+  ring(g, mid(i), lerp(20, cy, p), [lerp(12, r, p), lerp(20, r, p), lerp(0, r, p)], [lerp(4, hole, p), lerp(12, hole, p), lerp(0, hole, p)], c);
+}
+function turned(g, i, a, c = g.ink, { dx = 0, dy = 0, s = 1, sx = 1 } = {}) {
+  const l = WORD[i], cx = mid(i) + dx, cy = 20 + dy, cos = Math.cos(a), sin = Math.sin(a), R = 24 * s;
+  for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) {
+    const u = x + 0.5 - cx, v = y + 0.5 - cy, lx = (u * cos + v * sin) / (s * sx) + l.w / 2, ly = (v * cos - u * sin) / s + 20;
+    if (has(l, lx, ly)) g.dot(x, y, c);
+  }
+}
+var has = (l, x, y) => x >= 0 && y >= 0 && x < l.w && y < H && l.rows[Math.floor(y / 8)][Math.floor(x / 8)] === "#";
+function small(g, x, y, w, h, c = g.ink) {
+  for (let j = 0; j < Math.round(h); j++) for (let i = 0; i < Math.round(w); i++) {
+    const u = (i + 0.5) / w * W, v = (j + 0.5) / h * H;
+    if (WORD.some((l) => has(l, u - l.x, v))) g.dot(Math.round(x) + i, Math.round(y) + j, c);
+  }
+}
 var POINTER = ["o......", "oo.....", "ooo....", "oooo...", "ooooo..", "oooooo.", "ooooooo", "oooo...", "oo.oo..", "o..oo..", "....oo."];
+var pointer = (g, x, y, c = C.red) => g.sprite(POINTER, x, y, { o: c }, { edge: true });
+var TICK = [".......o", "......oo", "o....oo.", "oo..oo..", ".oooo...", "..oo...."];
+var CROSS = ["oo..oo", ".oooo.", "..oo..", "..oo..", ".oooo.", "oo..oo"];
+var tick = (g, x, y, c = C.green, scale = 1) => g.sprite(TICK, x, y, { o: c }, { edge: true, scale });
+var cross = (g, x, y, c = C.red, scale = 1) => g.sprite(CROSS, x, y, { o: c }, { edge: true, scale });
+var coin = (g, x, y, turn = 0) => {
+  const k = Math.abs(Math.cos(turn)), w = Math.max(1, Math.round(4 * k));
+  g.rect(x - w - 1, y - 5, w * 2 + 2, 10, NONE);
+  for (let j = -4; j < 4; j++) {
+    const r = Math.round(Math.sqrt(Math.max(0, 16 - (j + 0.5) ** 2)) * k);
+    g.rect(x - r, y + j, Math.max(1, r * 2), 1, C.gold);
+  }
+  if (w > 1) g.rect(x - Math.max(1, w / 3), y - 2, Math.max(1, w / 1.6), 4, C.yellow);
+};
+var photo = (u, v, t = 0) => {
+  if (Math.hypot((u - 0.72) * 2.4, v - 0.26) < 0.13) return C.gold;
+  const far = 0.58 + Math.sin(u * 9 + 1) * 0.09, near = 0.78 + Math.sin(u * 7 + 4) * 0.07;
+  return v > near ? v > near + 0.1 ? C.leaf : C.green : v > far ? v < far + 0.05 ? 14674677 : 6258616 : mix(4172277, 12576511, v * 1.5 + Math.sin(t) * 0.02);
+};
+var over = (t, a, b) => ease(clamp((t - a) / (b - a)));
+var stay = (t, a, b, n = 0.35) => Math.min(over(t, a, a + n), 1 - over(t, b - n, b));
+
+// ../../../../../home/claude/tools/src/app/pixels/everyday.ts
 var MARKER = [".......bbb", "......bbbb", ".....bbbbb", "....bbbbb.", "...kbbbb..", "..kkkbb...", "..kkkk....", ".yykk.....", "yyyy......", "yy........"];
 var SCISSORS = [
   [".......rrr..", "......r...r.", "kk....r...r.", ".kkkk..rrr..", "...kkkkk....", "....kkkk....", "...kkkkk....", ".kkkk..rrr..", "kk....r...r.", "......r...r.", ".......rrr.."],
@@ -185,7 +289,7 @@ var NOTE = ["..ooo", "..o.o", "..o..", "..o..", "ooo..", "ooo.."];
 var NOTES = ["..ooooo", "..o...o", "..o...o", "..o...o", "ooo.ooo", "ooo.ooo"];
 var LOCK = ["...kkkk...", "..k....k..", "..k....k..", "..k....k..", "oooooooooo", "oooooooooo", "oooo..oooo", "oooo..oooo", "ooooo.oooo", "oooooooooo", "oooooooooo"];
 var TOMATO = ["....gg.gg....", ".....ggg.....", "...rrgggrr...", "..rrrrgrrrr..", ".rwwrrrrrrrr.", ".rwrrrrrrrrr.", ".rrrrrrrrrrr.", ".rrrrrrrrrrr.", "..rrrrrrrrd..", "...rrrrrdd...", ".....ddd....."];
-var turned = (s, q) => {
+var turned2 = (s, q) => {
   const n = Math.max(s.length, s[0].length), at = (x, y) => s[y]?.[x] ?? ".";
   return Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_2, x) => q === 0 ? at(x, y) : q === 1 ? at(y, n - 1 - x) : q === 2 ? at(n - 1 - x, n - 1 - y) : at(n - 1 - y, x)).join(""));
 };
@@ -207,6 +311,7 @@ var EVERYDAY = [
     id: "highlighter",
     title: "Highlighter",
     tier: "common",
+    tools: ["highlight-pdf"],
     about: ["pdf", "text"],
     seconds: 4.6,
     start: () => (g, t) => {
@@ -223,6 +328,7 @@ var EVERYDAY = [
     id: "scanner",
     title: "Scanner",
     tier: "common",
+    tools: ["scan-to-pdf"],
     about: ["pdf", "image", "text"],
     seconds: 4,
     start: () => (g, t) => {
@@ -239,6 +345,7 @@ var EVERYDAY = [
     id: "equalizer",
     title: "Equalizer",
     tier: "common",
+    tools: ["audio-effects"],
     about: ["audio"],
     seconds: 5,
     start: (seed) => (g, t) => {
@@ -257,57 +364,60 @@ var EVERYDAY = [
     id: "cassette",
     title: "Mixtape",
     tier: "common",
+    tools: ["audio-studio"],
     about: ["audio"],
-    seconds: 5.4,
+    seconds: 6.4,
     start: () => (g, t) => {
-      const on2 = hold(t, 0, 5.4, 0.5), full = on2 > 0.85;
+      const reel = Math.min(over(t, 0.25, 1.05), 1 - over(t, 5.35, 6.15)), wound = Math.min(over(t, 0.9, 1.5), 1 - over(t, 4.9, 5.45)), spin = Math.min(t, 5.6) * 4 - 2 * Math.exp(-t * 2), run = clamp((t - 1.5) / 3.4);
       g.word(g.ink, [1, 2]);
       [1, 2].forEach((i, k) => {
-        if (!full) {
-          g.letter(i, g.ink, { sy: 1 - 0.4 * on2 / 0.85, foot: 0.5 });
-          return;
+        const cx = mid(i), hub = 4.8;
+        round(g, i, reel, 12, hub);
+        if (wound > 0) {
+          const r = hub + 0.6 + (k ? 1.2 + run * 4.2 : 5.4 - run * 4.2) * wound;
+          ring(g, cx, 20, [r, r, r], [hub, hub, hub], C.orange);
         }
-        const cx = mid(i) - 0.5, turn = -t * 4, tape = k ? 6.5 + t * 0.9 : 11.4 - t * 0.9;
-        g.disc(cx, 19.5, 12, g.ink);
-        g.disc(cx, 19.5, Math.min(11, tape), C.orange, 5.4);
-        g.disc(cx, 19.5, 4.6, NONE);
-        for (let s = 0; s < 3; s++) {
-          const a = turn + s * TAU / 3;
-          g.line(cx + Math.cos(a) * 1.5, 19.5 + Math.sin(a) * 1.5, cx + Math.cos(a) * 5, 19.5 + Math.sin(a) * 5, k ? C.blue : C.gold, 2);
+        if (reel > 0.55) {
+          const arm = hub * over(reel, 0.55, 1);
+          for (let s = 0; s < 3; s++) {
+            const a = -spin + s * TAU / 3;
+            for (let q = 1.2; q < arm; q += 0.5) g.rect(cx - 1 + Math.cos(a) * q, 19 + Math.sin(a) * q, 2, 2, k ? C.blue : C.gold);
+          }
         }
       });
-      if (full) {
-        g.rect(37, 32, 26, 1, C.orange);
-        [0, 1, 2].forEach((k) => {
-          const p = (t * 0.55 + k / 3) % 1;
-          g.sprite(k === 1 ? NOTES : NOTE, 85 + p * 30, 12 - p * 14 + Math.sin(p * 9) * 2, { o: LAMPS[k] }, { edge: true });
-        });
-      }
+      if (wound > 0) g.rect(38, 32, 24 * wound, 1, C.orange);
+      [0, 1, 2].forEach((k) => {
+        const p = ((t - 1.4) * 0.5 + 1 - k / 3) % 1, on2 = stay(t, 1.4, 5.1, 0.3);
+        if (on2 > 0.5 && t - 1.4 > k * 0.66 - 0.01) g.sprite(k === 1 ? NOTES : NOTE, 85 + p * 32, 12 - p * 19 + Math.sin(p * 9) * 2, { o: LAMPS[k] }, { edge: true });
+      });
     }
   },
   {
     id: "crop",
     title: "Crop",
     tier: "common",
+    tools: ["crop-image"],
     about: ["image"],
-    seconds: 5,
+    seconds: 5.4,
     start: () => (g, t) => {
-      const at = ease(span(t, 0.7, 1.7)) * (1 - ease(span(t, 3.1, 4))), show = t > 0.15 && t < 4.75, x = Math.round(24 * at), w = Math.round(W - 66 * at), y = 0, h = 40;
-      g.word((i) => i >= x && i < x + w ? g.ink : g.faint);
-      if (!show) return;
+      const open = over(t, 0.15, 0.75), at = over(t, 1.05, 2) * (1 - over(t, 3.3, 4.2)), shut = over(t, 4.6, 5.15), x = Math.round(24 * at), w = Math.round((W - 66 * at) * open), h = Math.round(40 * open), dim = mix(g.ink, g.faint, at);
+      g.word((i) => i >= x && i < x + Math.max(w, W * (1 - Math.min(1, at * 9))) ? g.ink : dim);
+      if (open <= 0 || shut >= 1) return;
       const ant = (i, j) => (i + j - Math.floor(t * 12) & 7) < 4;
-      g.frame(x, y, w, h, (i, j) => ant(i, j) ? C.blue : g.dark ? C.black : C.white);
-      for (const [i, j] of [[x, y], [x + w - 4, y], [x, h - 4], [x + w - 4, h - 4], [x + w / 2 - 2, y], [x + w / 2 - 2, h - 4]]) {
-        g.rect(i - 1, j - 1, 6, 6, NONE);
-        g.rect(i, j, 4, 4, C.blue);
+      g.frame(x, 0, w, h, (i, j) => dither(i, j, 1 - shut) ? ant(i, j) ? C.blue : g.dark ? C.black : C.white : g.get(i, j));
+      const s = 4 * (1 - shut);
+      if (open === 1 && s > 1) for (const [i, j] of [[x + 2, 2], [x + w - 2, 2], [x + 2, h - 2], [x + w - 2, h - 2], [x + w / 2, 2], [x + w / 2, h - 2]]) {
+        g.rect(i - s / 2 - 1, j - s / 2 - 1, s + 2, s + 2, NONE);
+        g.rect(i - s / 2, j - s / 2, s, s, C.blue);
       }
-      g.sprite(POINTER, x + w - 2, 25 + Math.sin(t * 2), { o: C.red }, { edge: true });
+      pointer(g, x + w - 3 + shut * 9, h - 8 - over(t, 1, 1.4) * 8 * (1 - over(t, 4.2, 4.6)) + shut * 14);
     }
   },
   {
     id: "bezier",
     title: "Pen tool",
     tier: "common",
+    tools: ["vector-studio"],
     about: ["vector"],
     seconds: 5.2,
     start: () => (g, t) => {
@@ -337,6 +447,7 @@ var EVERYDAY = [
     id: "braces",
     title: "Minify",
     tier: "common",
+    tools: ["json-formatter"],
     about: ["dev"],
     seconds: 4.4,
     start: () => (g, t) => {
@@ -353,17 +464,22 @@ var EVERYDAY = [
     id: "typing",
     title: "Typed again",
     tier: "common",
-    about: ["text", "dev"],
+    tools: ["type-on-pdf"],
+    about: ["text", "dev", "pdf"],
     seconds: 4.6,
     start: () => (g, t) => {
-      const left = t < 0.7 ? 5 : t < 1.7 ? 5 - Math.ceil((t - 0.7) / 0.2) : clamp(Math.floor((t - 1.9) / 0.3), 0, 5), typing = t > 1.8;
-      for (let i = 0; i < left; i++) {
-        const age = t - 1.9 - (i + 1) * 0.3;
-        g.letter(i, typing && age < 0.28 ? LAMPS[i % 4] : g.ink);
-      }
-      const x = left ? Math.min(113, WORD[left - 1].x + WORD[left - 1].w + 1) : 0, blink = t < 0.7 || t > 3.5 ? (t * 3.2 | 0) % 2 === 0 : true;
+      const gone = (i) => over(t, 0.75 + (4 - i) * 0.19, 0.87 + (4 - i) * 0.19), back_ = (i) => over(t, 1.95 + i * 0.3, 2.09 + i * 0.3), typing = t > 1.8;
+      let left = 0;
+      WORD.forEach((l, i) => {
+        const k = typing ? back_(i) : 1 - gone(i);
+        if (k <= 0) return;
+        left = l.x + l.w * k;
+        const fresh = typing ? 1 - over(t, 2.05 + i * 0.3, 2.45 + i * 0.3) : 0;
+        g.letter(i, mix(g.ink, LAMPS[i % 4], fresh), { sx: k, dx: -l.w * (1 - k) / 2, sy: 0.6 + 0.4 * k });
+      });
+      const x = Math.min(113, left ? left + 1 : 0), blink = t < 0.7 || t > 3.7 ? Math.floor(t * 3.2) % 2 === 0 : true;
       if (t > 0.12 && t < 4.4 && blink) {
-        if (left === 5) g.rect(x - 1, 0, 1, 40, NONE);
+        g.rect(x - 1, 0, 1, 40, NONE);
         g.rect(x, 0, 3, 40, C.blue);
       }
     }
@@ -372,6 +488,7 @@ var EVERYDAY = [
     id: "odometer",
     title: "Odometer",
     tier: "common",
+    tools: ["word-counter"],
     about: ["number"],
     seconds: 4.6,
     start: (seed) => {
@@ -395,32 +512,34 @@ var EVERYDAY = [
     id: "countdown",
     title: "Film leader",
     tier: "common",
+    tools: ["video-studio"],
     about: ["video"],
-    seconds: 4.2,
+    seconds: 4.4,
     start: () => (g, t) => {
-      const n = Math.floor((t - 0.4) / 1.05), p = (t - 0.4) % 1.05 / 1.05, run = t > 0.4 && n < 3;
-      if (!run) {
-        g.word();
-        return;
-      }
-      const hue2 = [C.blue, C.yellow, C.red][n], swept = (x, y) => (Math.atan2(x - 57.5, 19.5 - y) + TAU) % TAU / TAU < p;
-      g.word((x, y) => swept(x, y) ? mix(g.ink, hue2, 0.85) : g.soft);
-      const a = p * TAU;
-      g.line(58, 20, 58 + Math.sin(a) * 70, 20 - Math.cos(a) * 70, hue2, 1);
-      g.disc(57.5, 19.5, 23, NONE);
-      g.disc(57.5, 19.5, 21, hue2, 19.6);
-      const d = face(`${3 - n}`), s = 0.7;
-      g.letter({ ...d, x: 46 }, g.ink, { sx: s, sy: s, foot: 0.5 });
+      const on2 = Math.min(over(t, 0.1, 0.5), 1 - over(t, 3.8, 4.25)), at = clamp((t - 0.5) / 1.08, 0, 3), n = Math.min(2, Math.floor(at)), p = at - n, hues = [C.blue, C.yellow, C.red], grey = mix(g.ink, g.soft, on2);
+      const turn = (x, y) => (Math.atan2(x - 57.5, 19.5 - y) + TAU) % TAU / TAU < p;
+      g.word((x, y) => {
+        const c = turn(x, y) ? hues[n] : n ? hues[n - 1] : -1;
+        return c < 0 ? grey : mix(g.ink, c, 0.85 * on2);
+      });
+      if (on2 < 0.05) return;
+      const a = p * TAU, r = 70 * on2;
+      g.line(58, 20, 58 + Math.sin(a) * r, 20 - Math.cos(a) * r, hues[n]);
+      g.disc(57.5, 19.5, 23 * on2, NONE);
+      g.disc(57.5, 19.5, 21 * on2, hues[n], 19.6 * on2);
+      const slip = over(p, 0.88, 1) * (n < 2 ? 1 : 0), s = 0.7 * on2;
+      for (const [k, q] of [[n, 1 - slip], [n + 1, slip]]) if (q > 0.05 && k < 3) g.letter({ ...face(`${3 - k}`), x: 46 }, g.ink, { sx: s * q, sy: s, foot: 0.5 });
     }
   },
   {
     id: "pomodoro",
     title: "Pomodoro",
     tier: "common",
+    tools: ["pomodoro-timer"],
     about: ["number"],
     seconds: 4.8,
     start: () => {
-      const turns = [0, 1, 2, 3].map((q) => turned(TOMATO, q));
+      const turns = [0, 1, 2, 3].map((q) => turned2(TOMATO, q));
       return (g, t) => {
         const x = -14 + span(t, 0.1, 4.5) * 132, hop = Math.abs(Math.sin(span(t, 0.1, 4.5) * Math.PI * 6)) * 5;
         for (let i = 0; i < 5; i++) {
@@ -434,7 +553,7 @@ var EVERYDAY = [
   {
     id: "snake",
     title: "Snake",
-    tier: "common",
+    tier: "uncommon",
     about: ["dev"],
     seconds: 6.4,
     start: () => {
@@ -481,6 +600,7 @@ var EVERYDAY = [
     id: "pages",
     title: "Turning pages",
     tier: "common",
+    tools: ["pdf-viewer"],
     about: ["pdf"],
     seconds: 4.2,
     start: () => (g, t) => WORD.forEach((_, i) => {
@@ -492,7 +612,7 @@ var EVERYDAY = [
   {
     id: "glitch",
     title: "Bad signal",
-    tier: "common",
+    tier: "uncommon",
     about: ["video"],
     seconds: 3.6,
     start: (seed) => (g, t) => {
@@ -517,6 +637,7 @@ var EVERYDAY = [
     id: "cmyk",
     title: "Print layers",
     tier: "common",
+    tools: ["image-to-tiff"],
     about: ["image", "pdf"],
     seconds: 4.4,
     start: () => (g, t) => {
@@ -528,8 +649,8 @@ var EVERYDAY = [
       }
       const inks = { 4: C.blue, 2: C.pink, 1: C.gold, 6: C.violet, 5: C.green, 3: C.red, 7: g.ink };
       for (let y = 0; y < 40; y++) for (let x = 0; x < W; x++) {
-        const has = plates.reduce((s, [dx, dy, bit]) => s | (letterAt(x - dx, y - dy) >= 0 ? bit : 0), 0);
-        if (has) g.dot(x, y, inks[has]);
+        const has3 = plates.reduce((s, [dx, dy, bit]) => s | (letterAt(x - dx, y - dy) >= 0 ? bit : 0), 0);
+        if (has3) g.dot(x, y, inks[has3]);
       }
     }
   },
@@ -537,6 +658,7 @@ var EVERYDAY = [
     id: "fill",
     title: "Paint bucket",
     tier: "common",
+    tools: ["image-studio"],
     about: ["image", "vector"],
     seconds: 5,
     start: (seed) => {
@@ -556,7 +678,7 @@ var EVERYDAY = [
   {
     id: "morse",
     title: "Morse code",
-    tier: "common",
+    tier: "uncommon",
     about: ["text"],
     seconds: 5.2,
     start: () => (g, t) => {
@@ -577,22 +699,22 @@ var EVERYDAY = [
     id: "password",
     title: "Password",
     tier: "common",
+    tools: ["password-generator"],
     about: ["pdf", "dev"],
     seconds: 4.8,
     start: () => (g, t) => {
-      const shake = t > 1.7 && t < 2.3 ? Math.round(Math.sin(t * 38) * 2) : 0, wrong = t > 1.7 && t < 2.4, right = t > 3;
+      const shake = t > 1.8 && t < 2.4 ? Math.round(Math.sin(t * 38) * 2) : 0, wrong = t > 1.8 && t < 2.5, right = t > 3.05, hue2 = wrong ? C.red : right ? C.green : C.blue, lock = stay(t, 1.35, 3.65, 0.2);
       WORD.forEach((_, i) => {
-        const a = 0.2 + i * 0.24, b = 3.2 + i * 0.1, shut = ease(span(t, a, a + 0.18)) * (1 - span(t, b, b + 0.2)), dot = shut > 0.95;
-        if (!dot) g.letter(i, shut > 0 && right ? C.green : g.ink, { sy: 1 - 0.75 * shut, sx: 1 - 0.5 * shut, foot: 0.5 });
-        else g.disc(mid(i) - 0.5 + shake, 19.5, 6, wrong ? C.red : right ? C.green : C.blue);
+        const a = 0.15 + i * 0.2, b = 3.2 + i * 0.13, shut = Math.min(over(t, a, a + 0.32), 1 - over(t, b, b + 0.35));
+        g.letter(i, shut > 0.02 ? dither(i, i * 2, shut) ? hue2 : g.ink : g.ink, { sx: 1 - 0.72 * shut, sy: 1 - 0.8 * shut, foot: 0.5 });
+        if (shut > 0.3) g.disc(mid(i) - 0.5 + shake, 19.5, 6 * over(shut, 0.3, 1), hue2);
       });
-      if (t > 1.4 && t < 3.5) {
-        const up = t > 2.8 ? 4 : 0;
-        g.rect(54, 8, 16, 24, NONE);
-        const s = LOCK;
-        g.sprite(s.slice(0, 4), 57 + shake, 10 - up, { k: g.soft });
-        if (up) g.rect(60, 10, 1, 4, g.soft);
-        g.sprite(s.slice(4), 57 + shake, 14, { o: wrong ? C.red : right ? C.green : C.yellow });
+      if (lock > 0) {
+        const up = 4 * over(t, 2.85, 3.05), y = 24 - 14 * lock + (1 - lock) * 20;
+        g.rect(54, y - 3, 16, 40, NONE);
+        g.sprite(LOCK.slice(0, 4), 57 + shake, y - up, { k: g.soft });
+        if (up > 1) g.rect(60, y + 4 - up, 1, up, g.soft);
+        g.sprite(LOCK.slice(4), 57 + shake, y + 4, { o: wrong ? C.red : right ? C.green : C.yellow });
       }
     }
   },
@@ -600,6 +722,7 @@ var EVERYDAY = [
     id: "signature",
     title: "Signature",
     tier: "common",
+    tools: ["sign-pdf"],
     about: ["pdf"],
     seconds: 4.8,
     start: () => {
@@ -612,7 +735,7 @@ var EVERYDAY = [
           const [x, y] = at(k / 420);
           if (pass) {
             if (!dither(Math.round(x), Math.round(y), gone)) g.rect(x, y, 2, 2, C.blue);
-          } else if (gone < 0.5) g.rect(x - 1, y - 1, 4, 4, NONE);
+          } else for (let v = -1; v < 3; v++) for (let u = -1; u < 3; u++) if (!dither(Math.round(x) + u, Math.round(y) + v, gone)) g.dot(x + u, y + v, NONE);
         }
         if (p > 0 && t < 3.2) {
           const [x, y] = at(p);
@@ -625,6 +748,7 @@ var EVERYDAY = [
     id: "split",
     title: "Split and merge",
     tier: "common",
+    tools: ["split-pdf-by-ranges"],
     about: ["pdf"],
     seconds: 5,
     start: () => (g, t) => {
@@ -644,8 +768,6 @@ var EVERYDAY = [
 ];
 
 // ../../../../../home/claude/tools/src/app/pixels/famous.ts
-var TAU2 = Math.PI * 2;
-var mid2 = (i) => WORD[i].x + WORD[i].w / 2;
 var MOON = { m: 15983539, d: 13481594, s: 11046741, k: 2826520 };
 var RABBIT = [
   ["...ww...ww...", "...wp..wp....", "...wp.wp.....", "...wwwww.....", "..wwwwwww....", "..wwkwwkw....", "..wwwwpww....", "...wwwww.....", "..rrrrrr.....", ".rrryrrrww...", "wwrrrrrr.gg..", "wwrryrr..gg..", "..wwwwww.....", "..www.www....", ".www...www..."],
@@ -704,7 +826,7 @@ var GIVER = ["...........ssss...............", "........sssssssss......sssssss",
 function horse(g, x, y, p, c, dark) {
   const parts = (grow, body, far) => {
     const leg = (hx, phase, fore, k) => {
-      const a = (p + phase) * TAU2, swing = Math.sin(a) * 0.95, lift = Math.max(0, Math.cos(a)), hipY = y + 13;
+      const a = (p + phase) * TAU, swing = Math.sin(a) * 0.95, lift = Math.max(0, Math.cos(a)), hipY = y + 13;
       const kx = x + hx + Math.sin(swing) * 6, ky = hipY + Math.cos(swing) * 6, bend = fore ? swing - lift * 1.5 : swing + lift * 0.4 - 0.5;
       g.line(x + hx, hipY, kx, ky, k, 3 + grow);
       g.line(kx, ky, kx + Math.sin(bend) * 7, ky + Math.cos(bend) * 7, k, 2 + grow);
@@ -715,7 +837,7 @@ function horse(g, x, y, p, c, dark) {
     g.line(x + 25, y + 8, x + 32, y + 1, body, 5 + grow);
     g.line(x + 32, y + 1, x + 38, y + 5, body, 3 + grow);
     g.rect(x + 31, y - 2, 2, 3, body);
-    g.line(x + 5, y + 8, x - 3, y + 6 + Math.sin(p * TAU2) * 3, far, 2 + grow);
+    g.line(x + 5, y + 8, x - 3, y + 6 + Math.sin(p * TAU) * 3, far, 2 + grow);
     g.line(x + 24, y + 4, x + 30, y - 1, far, 1 + grow);
     leg(9, 0.4, false, body);
     leg(26, 0.9, true, body);
@@ -738,7 +860,7 @@ var FAMOUS = [
         return sea + Math.sin(x * 0.13 + t * 4) * 1.6 * Math.min(1, sea / 4) + 32 * (u < 0 ? Math.exp(-((u / 11) ** 2)) : Math.exp(-((u / 34) ** 2)));
       };
       for (let i = 0; i < 5; i++) {
-        const up = clamp((height(mid2(i)) - 14) / 26);
+        const up = clamp((height(mid(i)) - 14) / 26);
         g.letter(i, g.ink, { dy: -Math.round(up * 5 * Math.sin(t * 5 + i)) });
       }
       if (t > 0.5 && t < 5.8) {
@@ -771,13 +893,14 @@ var FAMOUS = [
     about: ["video"],
     seconds: 6.4,
     start: () => (g, t) => {
-      const grow = ease(span(t, 0.3, 1.1)) * (1 - ease(span(t, 5.3, 6.1))), hit = t > 2.6, ouch = hit ? Math.exp(-(t - 2.6) * 5) * Math.sin(t * 60) * 2 : 0;
-      g.word(g.ink, grow > 0.05 ? [2] : []);
-      if (grow > 0.05) {
+      const roll = Math.min(over(t, 0.2, 0.9), 1 - over(t, 5.5, 6.25)), grow = Math.min(over(t, 0.7, 1.3), 1 - over(t, 5.1, 5.75)), hit = t > 2.6, ouch = hit ? Math.exp(-(t - 2.6) * 5) * Math.sin(t * 60) * 2 : 0;
+      g.word(g.ink, [2]);
+      if (grow < 1) round(g, 2, roll, 12, 4 * (1 - grow), (x, y) => dither(x, y, grow) ? MOON.m : g.ink);
+      if (grow > 0) {
         const cx = 61.5 + ouch, cy = 19.5, r = 12 + 6.5 * grow;
-        g.disc(cx, cy, r + 1.5, NONE);
-        g.disc(cx, cy, r, (x, y) => Math.hypot(x - cx + 4, y - cy + 3) > r * 0.98 ? MOON.d : MOON.m);
-        for (const [x, y, q] of [[-10, 8, 2], [9, 11, 2.2], [-3, -14, 1.8], [11, -9, 1.6]]) g.disc(cx + x * grow, cy + y * grow, q * grow, MOON.d);
+        if (grow > 0.5) g.disc(cx, cy, r + 1.5, NONE);
+        g.disc(cx, cy, r, (x, y) => !dither(x, y, grow * 1.3) ? g.get(x, y) : Math.hypot(x - cx + 4, y - cy + 3) > r * 0.98 ? MOON.d : MOON.m);
+        if (grow > 0.6) for (const [x, y, q] of [[-10, 8, 2], [9, 11, 2.2], [-3, -14, 1.8], [11, -9, 1.6]]) g.disc(cx + x * grow, cy + y * grow, q * grow, MOON.d);
         if (grow > 0.7) {
           const shut = t > 1.7 && t < 1.85 || hit && t < 4.8;
           g.rect(cx - 9, cy - 6, 6, 1, MOON.s);
@@ -849,7 +972,7 @@ var FAMOUS = [
         }
         beats.forEach(([a, i, long], k) => {
           const p = span(t, a, a + (long ? 1.9 : 1.1));
-          if (p > 0 && p < 1) g.sprite(long ? NOTES : NOTE, mid2(i) - 3 + Math.sin(p * 7) * 3, 26 - p * 34, { o: long ? C.yellow : LAMPS[(k + 2) % 4] }, { edge: true });
+          if (p > 0 && p < 1) g.sprite(long ? NOTES : NOTE, mid(i) - 3 + Math.sin(p * 7) * 3, 26 - p * 34, { o: long ? C.yellow : LAMPS[(k + 2) % 4] }, { edge: true });
         });
       };
     }
@@ -922,7 +1045,7 @@ var FAMOUS = [
     start: (seed) => (g, t) => {
       const grow = hold(t, 0.1, 5.7, 0.8), fall = t - 1.6, down = clamp(fall / 0.75), y = -1 + bounce(down) * 34 * +(fall > 0), roll = span(t, 2.5, 4.3), x = 17 + roll * 104;
       WORD.forEach((_, i) => {
-        const at = 2.5 + (mid2(i) - 17) / 104 * 1.8, d = i ? clamp(1 - Math.abs(t - at) / 0.22) : 0;
+        const at = 2.5 + (mid(i) - 17) / 104 * 1.8, d = i ? clamp(1 - Math.abs(t - at) / 0.22) : 0;
         g.letter(i, g.ink, { dy: -Math.round(ease(d) * 7) });
       });
       if (grow > 0) for (let j = 0; j < 13; j++) for (let i = 0; i < 26; i++) {
@@ -977,7 +1100,7 @@ var FAMOUS = [
     about: ["pdf", "text"],
     seconds: 5.6,
     start: () => (g, t) => {
-      const ball = span(t, 0.3, 1.8), bx = -8 + ball * 132, down = t < 2.7 ? into(span(t, 2, 2.4)) : 1 - ease(span(t, 2.9, 3.7)), dry = span(t, 3.6, 5.2), flat = 1 - 0.5 * down, plate = 40 * 0.5 * down - 20 * (1 - down);
+      const ball = span(t, 0.3, 1.8), bx = -8 + ball * 132, down = t < 2.7 ? into(span(t, 2, 2.4)) : 1 - ease(span(t, 2.9, 3.7)), dry = span(t, 3.6, 5.2), flat = 1 - 0.5 * down, plate2 = 40 * 0.5 * down - 20 * (1 - down);
       WORD.forEach((_, i) => g.letter(i, (x, y) => t < 1.9 && x > bx ? g.ink : t < 0.3 ? g.ink : dither(x, y, dry) ? g.ink : t > 2.5 && rnd(x, y) > 0.93 ? g.ink : C.blue, { sy: flat }));
       if (ball > 0 && ball < 1) {
         g.disc(bx, 19 + Math.sin(t * 16) * 9, 9, NONE);
@@ -985,7 +1108,7 @@ var FAMOUS = [
         g.rect(bx - 1, 0, 3, 10 + Math.sin(t * 16) * 9, 7029795);
       }
       if (down > 0) {
-        const y = Math.round(plate);
+        const y = Math.round(plate2);
         g.rect(0, y + 1, W, 1, NONE);
         g.rect(0, y - 8, W, 8, (x, j) => j - y === -1 ? 5131854 : (x + (j & 1) * 5) % 11 ? C.brown : 7029795);
         g.rect(52, 0, 12, Math.max(0, y - 8), (_, j) => (j + y) % 4 < 2 ? 9211020 : 6052956);
@@ -997,33 +1120,33 @@ var FAMOUS = [
     title: "Game of Life",
     tier: "uncommon",
     about: ["dev"],
-    seconds: 6.4,
+    seconds: 7.4,
     start: (seed) => {
-      const w = W >> 1, h = H >> 1, first = new Uint8Array(w * h).map((_, i) => +(letterAt(i % w * 2, (i / w | 0) * 2) >= 0)), days = [first];
-      for (let n = 0; n < 24; n++) {
+      const w = W >> 1, h = H >> 1, days = [new Uint8Array(w * h).map((_, i) => +(letterAt(i % w * 2, (i / w | 0) * 2) >= 0))], DAYS = 26, STEP = 0.2;
+      for (let n = 0; n < DAYS; n++) {
         const was = days[n], now = new Uint8Array(w * h);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           let c = 0;
           for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if (u || v) c += was[(y + v + h) % h * w + (x + u + w) % w];
           now[y * w + x] = +(c === 3 || c === 2 && !!was[y * w + x]);
         }
-        if (n === 0) for (let k = 0; k < 40; k++) {
-          const i = Math.floor(rnd(k, seed) * w * h);
-          now[i] = 1;
-        }
+        if (n < 3) for (let k = 0; k < 34; k++) now[Math.floor(rnd(k + n * 50, seed) * w * h)] = 1;
         days.push(now);
       }
       return (g, t) => {
-        const n = t < 0.5 ? 0 : t < 4.4 ? Math.min(24, Math.floor((t - 0.5) * 6.5)) : Math.max(0, Math.round(24 * (1 - ease(span(t, 4.6, 6)))));
-        if (!n) {
-          g.word();
-          return;
-        }
-        const now = days[n], was = days[n - 1];
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-          const i = y * w + x;
-          if (now[i]) g.rect(x * 2, y * 2, 2, 2, was[i] ? g.ink : t < 4.5 ? C.green : C.blue);
-          else if (was[i]) g.dot(x * 2, y * 2, g.faint);
+          const i = y * w + x, own = rnd(x, y), starts = 0.3 + x / w * 1.5 + own * 0.55, ends = 5 + x / w * 1.4 + own * 0.5;
+          if (t < starts || t >= ends) {
+            const fresh = t - ends;
+            for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (letterAt(x * 2 + a, y * 2 + b) >= 0) g.dot(x * 2 + a, y * 2 + b, fresh >= 0 && fresh < 0.4 ? mix(C.blue, g.ink, fresh / 0.4) : g.ink);
+            continue;
+          }
+          const at = Math.max(0, (t - 0.9) / STEP + own), n = Math.min(DAYS, Math.floor(at)), age = (at - n) * STEP, on2 = days[n][i], before = n ? days[n - 1][i] : on2;
+          if (on2 && !before) {
+            if (age < 0.06) g.dot(x * 2, y * 2, C.green);
+            else g.rect(x * 2, y * 2, 2, 2, mix(C.green, g.ink, age / STEP * 0.5));
+          } else if (on2) g.rect(x * 2, y * 2, 2, 2, n > 1 && !days[n - 2][i] ? mix(C.green, g.ink, 0.5 + age / STEP * 0.5) : g.ink);
+          else if (before && age < 0.12) g.dot(x * 2, y * 2, g.soft);
         }
       };
     }
@@ -1095,7 +1218,7 @@ var FAMOUS = [
       g.sprite(ADAM, -32 + near * 58.6, 15 + bob, skin, { edge: true });
       g.sprite(GIVER, 118 - near * 59.4, 12 - bob, skin, { edge: true });
       if (spark > 0 && spark < 1.7) for (let k = 0; k < 9; k++) {
-        const a = k / 9 * TAU2 + (t * 15 | 0), r = 2 + rnd(k, t * 15 | 0) * 7 * (1 - spark / 1.7);
+        const a = k / 9 * TAU + (t * 15 | 0), r = 2 + rnd(k, t * 15 | 0) * 7 * (1 - spark / 1.7);
         g.line(57, 16, 57 + Math.cos(a) * r, 16 + Math.sin(a) * r, k % 2 ? C.gold : C.blue);
       }
     }
@@ -1184,9 +1307,1791 @@ var FAMOUS = [
   }
 ];
 
+// ../../../../../home/claude/tools/src/app/pixels/memes.ts
+var eyes = (g, x, y, look, c = C.white) => {
+  for (const d of [-5, 3]) {
+    g.rect(x + d - 1, y - 1, 5, 6, NONE);
+    g.rect(x + d, y, 3, 4, c);
+    g.rect(x + d + 1 + look, y + 1, 1, 2, C.black);
+  }
+};
+var CAT = ["k.....k.....", "kk...kk.....", "kkkkkkk.....", "kykkkyk.....", "kkkpkkk.....", ".kkkkk......", ".kkkkkkkkk..", ".kkkkkkkkkk.", ".kkkkkkkkkkk", ".k.k..k.k..k"];
+var typed = (s, t, a, v = 14) => s.slice(0, clamp(Math.floor((t - a) * v), 0, s.length));
+var caption = (g, s, y = 33, c = C.white) => {
+  const w = textWidth(s);
+  g.rect(58 - w / 2 - 3, y - 2, w + 6, 9, C.black);
+  text(g, s, 58 - w / 2, y, c);
+};
+var MEMES = [
+  {
+    id: "six-seven",
+    title: "Six, seven",
+    tier: "meme",
+    until: "2027-07-01",
+    about: ["number"],
+    seconds: 5.6,
+    best: 0.45,
+    start: () => (g, t) => {
+      const p = over(t, 0.3, 0.7) * (1 - over(t, 4.8, 5.3)), s = Math.sin((t - 0.7) * 8.5) * 5.5 * p, six = { x: 25, w: 24, rows: ["###", "#..", "###", "#.#", "###"] }, seven = { x: 50, w: 24, rows: ["###", "..#", "..#", "..#", "..#"] }, sq = Math.abs(1 - over(t, 0.3, 0.7) * 2), sz = t < 4.8 ? sq : Math.abs(1 - over(t, 4.8, 5.3) * 2), num = t > 0.5 && t < 5.05;
+      WORD.forEach((_, i) => {
+        if (i !== 1 && i !== 2) g.letter(i, g.ink, { sy: 1 - 0.12 * Math.abs(s / 7) * (i % 2 ? 1 : 0.6) });
+      });
+      const k = Math.max(0.05, sz) * (1 - 0.26 * p);
+      for (const [l, i, d] of [[six, 1, 1], [seven, 2, -1]]) {
+        g.letter(num ? l : i, num ? i === 1 ? C.blue : C.red : g.ink, { sx: Math.max(0.05, sz), sy: k + 0.26 * p * 0 + (sz < 1 ? 0 : 0), dy: -3 * p + d * s * 0.8, foot: 0.4 });
+        if (p === 1) {
+          const y = 32 + d * s * 0.8, x = mid(i);
+          g.rect(x - 9, y - 1, 19, 7, NONE);
+          g.rect(x - 8, y, 17, 4, C.skin);
+          g.rect(x - 8 + (i === 1 ? -1 : 15), y - 2, 3, 4, C.skin);
+          for (let n = 0; n < 3; n++) g.rect(x - 5 + n * 5, y + 1, 1, 3, C.tan);
+        }
+      }
+    }
+  },
+  {
+    id: "awkward-monkey",
+    title: "Awkward monkey",
+    tier: "meme",
+    about: ["image"],
+    seconds: 6.4,
+    best: 0.7,
+    start: () => (g, t) => {
+      const p = over(t, 0.2, 0.9) * (1 - over(t, 5.5, 6.2)), look = t < 1.6 ? 0 : t < 2.5 ? -2 : t < 3.1 ? 0 : t < 4 ? 2 : 0, teeth = t > 4.1 && t < 5.6 ? back(span(t, 4.1, 4.3)) : 0, dark = 7030055, face2 = 15055242, x = 62, y = 20 + (teeth ? Math.sin(t * 40) * 0.5 : 0);
+      g.word(g.ink, [2]);
+      if (p < 0.5) {
+        ring(g, 62, 20, [12 + 4 * p, 20 - 2 * p, 14 * p], [4 * (1 - p * 2), 12 * (1 - p * 2), 0], mix(g.ink, dark, p * 2));
+        return;
+      }
+      g.disc(x, y, 19, (u, v) => Math.abs(v - 20) < 21 && Math.hypot((u - x) / 1.04, v - y) < 18.5 ? NONE : g.get(u, v));
+      for (const d of [-1, 1]) {
+        g.disc(x + d * 17, y - 1, 5.6, NONE);
+        g.disc(x + d * 17, y - 1, 4.8, dark);
+        g.disc(x + d * 17, y - 1, 2.6, face2);
+      }
+      g.disc(x, y, 16.5 * Math.min(1, p * 1.1), (u, v) => (u * 7 + v * 3) % 11 ? dark : 8213553);
+      for (const d of [-1, 1]) g.disc(x + d * 5, y - 4, 6.4, face2);
+      g.disc(x, y + 6, 9, face2);
+      for (const d of [-1, 1]) {
+        g.disc(x + d * 5, y - 4, 4.4, C.white);
+        g.rect(x + d * 5 - 1 + look, y - 5, 3, 3, C.black);
+        if (teeth) g.rect(x + d * 5 - 4, y - 10, 8, 1, dark);
+      }
+      g.rect(x - 1, y + 2, 1, 1, dark);
+      g.rect(x + 1, y + 2, 1, 1, dark);
+      if (teeth) {
+        const w = 15 * Math.min(1, teeth);
+        g.rect(x - w / 2 - 1, y + 5, w + 2, 7, C.wine);
+        g.rect(x - w / 2, y + 6, w, 5, C.white);
+        for (let k = 2; k < w; k += 3) g.rect(x - w / 2 + k, y + 6, 1, 5, 13224393);
+        g.rect(x - w / 2, y + 8, w, 1, 13224393);
+      } else g.rect(x - 4, y + 8, 9, 1, dark);
+    }
+  },
+  {
+    id: "potential-man",
+    title: "Potential Man",
+    tier: "meme",
+    until: "2027-12-31",
+    about: ["number"],
+    seconds: 6.8,
+    best: 0.5,
+    start: () => (g, t) => {
+      const suit = stay(t, 0.4, 6.2, 0.4), pose = t > 0.8 && t < 2.9, jump = t > 3 && t < 3.9 ? Math.sin((t - 3) / 0.9 * Math.PI) * 5 : 0, flop = over(t, 3.9, 4.2) * (1 - over(t, 5.4, 5.9)), wind = Math.sin(t * 6);
+      for (const i of [0, 1, 2, 4]) g.letter(i, suit > 0.5 ? g.faint : g.ink);
+      if (suit > 0) for (let k = 0; k < 30 * suit; k++) {
+        const s = k / 30, w = 5 + s * 13 * suit, y = 6 + k - jump + flop * (28 - k * 0.7);
+        if (flop < 1) g.rect(76 - w * 0.9 - Math.sin(k * 0.3 + t * 6) * 1.5 * s, y, w, 1, C.red);
+      }
+      turned(g, 3, flop * 1.35, (x, y) => mix(g.ink, Math.hypot(x - 80 - flop * 6, y - 14 - flop * 8 + jump) < 3.4 ? C.gold : C.deep, suit), { dy: -jump + flop * 9, dx: flop * 4, s: 1 - 0.12 * suit });
+      void wind;
+      if (pose) {
+        const s = typed("SO MUCH POTENTIAL", t, 0.9, 13);
+        if (s) {
+          tag(g, s, 50, 1, C.gold, 1);
+        }
+        for (let k = 0; k < 8; k++) {
+          const a = k / 8 * TAU + t;
+          g.line(82 + Math.cos(a) * 17, 20 + Math.sin(a) * 17, 82 + Math.cos(a) * 21, 20 + Math.sin(a) * 21, C.gold);
+        }
+      }
+      if (t > 4.1 && t < 5.5) {
+        const p = Math.floor((t - 4.1) * 8);
+        g.rect(24, 0, 60, 11, NONE);
+        g.rect(25, 1, 50, 6, g.faint);
+        g.rect(26, 2, Math.min(3, p), 4, C.red);
+        text(g, "1%", 78, 2, C.red);
+      }
+    }
+  },
+  {
+    id: "off-screen-man",
+    title: "Off-screen Man",
+    tier: "meme",
+    until: "2027-12-31",
+    about: ["video"],
+    seconds: 7,
+    best: 0.8,
+    start: () => (g, t) => {
+      const gone = into(span(t, 0.6, 1.5)), back_ = over(t, 4.3, 4.6), fight = t > 1.7 && t < 4.1, shake = fight && rnd(frameOf(t, 9)) > 0.55 ? Math.round((rnd(frameOf(t, 18)) - 0.5) * 4) : 0, heal = over(t, 5.9, 6.6);
+      for (let i = 0; i < 4; i++) g.letter(i, g.ink, { dy: shake });
+      if (fight) {
+        const k = frameOf(t, 7), c = LAMPS[k % 4];
+        for (let y = 0; y < H; y++) {
+          const w2 = 3 + rnd(y >> 1, k) * 12;
+          for (let x2 = W - w2; x2 < W; x2++) if (dither(x2, y, (x2 - W + w2) / w2)) g.dot(x2, y, k % 2 ? c : C.gold);
+        }
+        for (let n = 0; n < 5; n++) {
+          const f = (t * 2 + rnd(n)) % 1;
+          g.rect(W - f * 26, rnd(n, k) * 34 + f * f * 8, 2, 2, C.orange);
+        }
+        const w = ["BAM", "ZAP", "KRAK"][k % 3];
+        if (k % 2) text(g, w, 94, 3 + k % 4 * 7, c, 1, true);
+      }
+      const x = gone * 34;
+      if (back_ < 1 && t < 4.3) {
+        if (gone < 1) g.letter(4, g.ink, { dx: x, dy: -Math.abs(Math.sin(t * 14)) * 3 * (t > 0.6 ? 1 : 0) });
+        return;
+      }
+      const fall = bounce(span(t, 4.3, 4.9));
+      turned(g, 4, (1 - heal) * 1.57 * (1 - 0), (u, v) => rnd(u >> 1, v >> 1) > 0.86 && heal < 0.5 ? g.faint : g.ink, { dx: (1 - fall) * 34, dy: (1 - heal) * 6, s: 1 - 0.1 * (1 - heal) });
+      if (heal < 0.4 && t > 4.9) {
+        for (const [a, b] of [[97, 21], [108, 22]]) {
+          cross(g, a - 3, b - 2, C.red, 1);
+        }
+        if (t > 5) caption(g, "WHAT HAPPENED?", 2);
+      }
+    }
+  },
+  {
+    id: "almost-man",
+    title: "Almost Man",
+    tier: "meme",
+    until: "2027-12-31",
+    about: ["number"],
+    seconds: 6.8,
+    best: 0.6,
+    start: () => (g, t) => {
+      const p = t < 3.4 ? ease(span(t, 0.6, 2.9)) * 0.99 : 0.99, drop = over(t, 4.2, 5.2), on2 = stay(t, 0.2, 6.1, 0.4), v = Math.round(p * 100 * (1 - drop)), reach = t > 2.9 && t < 4.2, d = 6 * on2;
+      WORD.forEach((_, i) => g.letter(i, (x) => mix(g.ink, x < W * (v / 100) ? reach ? mix(C.green, C.gold, 0.5 + 0.5 * Math.sin(t * 16)) : C.green : g.faint, on2), { sy: 1 - 0.3 * on2, foot: 1, dx: reach ? Math.sin(t * 60) * 0.6 : 0 }));
+      if (on2 < 1) return;
+      void d;
+      const s = `${v}%`;
+      text(g, s, 58 - textWidth(s, 2) / 2, 0, drop > 0 ? C.red : reach ? C.gold : g.ink, 2);
+      if (reach) {
+        g.rect(W - 2, 12, 2, 28, C.red);
+        const w = typed("ALMOST", t, 3, 12);
+        text(g, w, 78, 2, C.gold);
+      }
+      if (drop > 0.3) text(g, "NEXT TIME", 78, 2, g.soft);
+    }
+  },
+  {
+    id: "power-up",
+    title: "Power level",
+    tier: "meme",
+    about: ["number"],
+    seconds: 6.6,
+    best: 0.55,
+    start: (seed) => (g, t) => {
+      const p = over(t, 0.4, 2.8) * (1 - over(t, 5.6, 6.3)), burst = t > 2.8 && t < 5.6, hot = stay(t, 2.5, 5.9, 0.5), shake = p > 0.15 && p < 1 || burst ? Math.round(Math.sin(t * 70) * p * 1.4) : 0;
+      if (p > 0) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        let d = 99;
+        for (const l of WORD) d = Math.min(d, Math.hypot(Math.max(l.x - x, 0, x - l.x - l.w + 1), 0));
+        const lick = Math.sin(x * 0.35 + t * 9) * 3 + Math.sin(x * 0.8 - t * 13) * 2 + (H - y) * 0.12, h = p * 46 + lick;
+        if (H - y < h && dither(x, y + frameOf(t, 16), 0.45 + 0.3 * p) && d < 20) g.dot(x, y, mix(C.blue, rnd(x, y + frameOf(t, 14)) > 0.5 ? C.gold : C.yellow, hot));
+      }
+      for (let k = 0; k < 9; k++) {
+        const f = clamp((t - 0.7 - rnd(k) * 1.2) / 2.4);
+        if (f > 0 && f < 1 && t < 5) g.rect(rnd(k, seed) * W, 38 - f * 42, 3, 3, C.grey);
+      }
+      WORD.forEach((_, i) => {
+        g.letter(i, mix(mix(g.ink, C.blue, p * 0.3), C.white, hot), { dx: shake, sy: 1 - 0.16 * p });
+        if (burst) {
+          const l = WORD[i];
+          for (let k = 0; k < 4; k++) {
+            const x = l.x + 2 + k * (l.w - 4) / 3.4, h = 7 + k % 2 * 3 + Math.sin(t * 20 + k + i) * 1;
+            for (let j = 0; j < h; j++) g.rect(x - (h - j) * 0.22 + 1 + shake, 14 - j - (i === 4 ? -7 : 7), Math.max(1, (h - j) * 0.45), 1, C.gold);
+          }
+        }
+      });
+      if (burst) {
+        const n = Math.floor(out(span(t, 2.8, 4.6)) * 9999);
+        tag(g, `${n}`, 58, 29, C.red, 1);
+      }
+    }
+  },
+  {
+    id: "face-off",
+    title: "The stare before the fight",
+    tier: "meme",
+    about: ["video"],
+    seconds: 6.2,
+    best: 0.45,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.3, 3.1, 0.25), slash = span(t, 3.1, 3.3), split = over(t, 4, 4.6) * (1 - over(t, 5.3, 6));
+      g.word((_x, _y) => g.ink);
+      if (on2 > 0) {
+        const h = 18 * on2;
+        for (const [y0, c, dir] of [[1, C.red, 1], [21, C.blue, -1]]) {
+          g.rect(0, y0 - 1 + 9 - h / 2, W, h + 1, NONE);
+          g.rect(0, y0 + 9 - h / 2, W, h - 1, (x, y) => rnd(y, Math.floor((x * dir * -1 + t * 260) / 26)) > 0.62 ? C.white : c);
+          if (on2 === 1) {
+            const x = 58 + dir * (t - 1.6) * 8;
+            g.rect(x - 27, y0 + 3, 54, 12, C.skin);
+            for (const d of [-1, 1]) {
+              g.rect(x + d * 14 - 8, y0 + 7, 16, 5, C.white);
+              g.rect(x + d * 14 - 3 + dir * 2, y0 + 7, 5, 5, c);
+              g.rect(x + d * 14 - 2 + dir * 2, y0 + 8, 2, 3, C.black);
+              for (let k = 0; k < 18; k++) g.rect(x + d * (5 + k), y0 + 7 - k * 0.22, 1, 2, C.black);
+            }
+          }
+        }
+      }
+      if (slash > 0 && t < 3.6) {
+        g.line(118, -2, 118 - 122 * slash, 42 * slash, NONE, 5);
+        g.line(118, -2, 118 - 122 * slash, 42 * slash, C.white, 3);
+        g.line(118, -2, 118 - 122 * slash, 42 * slash, C.blue);
+      }
+      if (split > 0) {
+        for (let i = 0; i < W * H; i++) g.px[i] = NONE;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (letterAt(x, y) >= 0) {
+          const low = y > 40 - x * 0.345;
+          g.dot(x + (low ? 1 : -1) * Math.round(split * 5), y + (low ? 1 : -1) * Math.round(split * 2.4), g.ink);
+        }
+      }
+    }
+  },
+  {
+    id: "sweat-drop",
+    title: "Sweat drop",
+    tier: "meme",
+    about: ["text"],
+    seconds: 5.8,
+    best: 0.5,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.3, 5.4, 0.3), slide = over(t, 1.6, 3.6), n = Math.floor((t - 0.8) / 0.35);
+      g.word(mix(g.ink, g.soft, on2));
+      if (on2 > 0.8) {
+        for (const i of [1, 2]) {
+          g.rect(mid(i) - 3, 11, 2, 1, C.white);
+          g.rect(mid(i) + 1, 11, 2, 1, C.white);
+        }
+        for (let k = 0; k < Math.min(3, n); k++) g.rect(46 + k * 9, 2, 4, 4, g.dark ? C.white : C.black);
+      }
+      for (const [x, y, s] of [[48, 9, 1], [73, 5, 1.25], [114, 10, 0.9]]) {
+        const d = y + slide * 9;
+        if (on2 < 0.5) continue;
+        const c = 7327999;
+        g.disc(x - 2, d + 5 * s, 5.4 * s, NONE);
+        g.disc(x - 2, d + 5 * s, 4.2 * s, c);
+        for (let k = 0; k < 8 * s; k++) g.rect(x - 2 - k * 0.42, d - 5 * s + k, k * 0.85 + 1, 1, c);
+        g.rect(x - 4, d + 4 * s, 1, 3, C.white);
+      }
+      const cx = 124 - (t - 1.4) * 42;
+      if (t > 1.4) g.sprite(frameOf(t, 6) % 2 ? ["k...k", ".k.k.", "..k.."] : [".....", "kkkkk", "..k.."], cx, 14 + Math.sin(t * 5) * 2, { k: g.dark ? C.white : C.black }, { edge: true });
+    }
+  },
+  {
+    id: "blossoms",
+    title: "Cherry blossom moment",
+    tier: "meme",
+    about: ["image"],
+    seconds: 6.4,
+    best: 0.55,
+    start: (seed) => (g, t) => {
+      const on2 = stay(t, 0.3, 6, 0.6), look = over(t, 1.4, 2.2) * (1 - over(t, 5.2, 5.9));
+      g.word((x, y) => dither(x, y, on2 * 0.9) ? mix(g.ink, C.pink, 0.28 * on2) : g.ink, [3, 4]);
+      g.letter(3, mix(g.ink, C.pink, 0.5 * on2), { dx: 1 * look, sy: 1 - 0.04 * look });
+      g.letter(4, mix(g.ink, C.pink, 0.5 * on2), { dx: -1 * look, sy: 1 });
+      for (let k = 0; k < 34; k++) {
+        const x = (rnd(k, seed) * 150 + t * (14 + rnd(k, 2) * 16)) % 150 - 16, y = (rnd(k, 3) * 60 + t * (5 + rnd(k, 4) * 8)) % 60 - 10 + Math.sin(t * 2 + k) * 3;
+        if (rnd(k, 9) < on2) {
+          g.rect(x, y, 2, 2, k % 3 ? C.pink : 16765411);
+          g.dot(x + 2, y + 1, C.pink);
+        }
+      }
+      if (look > 0.8) {
+        for (const [x, d] of [[80, 1], [106, -1]]) {
+          g.rect(x - 1, 12, 5, 6, NONE);
+          g.rect(x, 13, 3, 4, C.white);
+          g.rect(x + (d > 0 ? 2 : 0), 14, 1, 2, C.black);
+          g.rect(x - 1, 19, 4, 1, C.red);
+        }
+        const b = 1 + Math.abs(Math.sin(t * 5)) * 0.5;
+        g.sprite([".rr.rr.", "rrrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."], 88, 1 - b, { r: C.red }, { edge: true });
+      }
+    }
+  },
+  {
+    id: "glow-up",
+    title: "Loading, 0 to 100",
+    tier: "meme",
+    until: "2027-07-01",
+    about: ["image"],
+    seconds: 6.4,
+    best: 0.8,
+    start: () => (g, t) => {
+      const p = span(t, 0.8, 3.8), v = Math.round(p < 0.7 ? p / 0.7 * 68 : 68 + (p - 0.7) / 0.3 * 32), done = t > 3.9, end = over(t, 5.4, 6.2), on2 = stay(t, 0.3, 4, 0.3), q = Math.max(1, Math.round(6 - v / 20));
+      g.word((x, y) => {
+        if (done) {
+          if (t < 4.15 && !dither(x, y, (t - 3.9) * 4)) return g.soft;
+          const c = hue(x / W * 0.8 + t * 0.35, 0.9, 0.6), sh = Math.abs((t - 3.9) * 90 - x - y * 0.6) < 6;
+          return dither(x, y, end) ? g.ink : sh ? C.white : c;
+        }
+        const X = Math.floor(x / q) * q + (q >> 1), Y = Math.floor(y / q) * q + (q >> 1);
+        return on2 > 0.5 && p < 1 && letterAt(X, Y) < 0 ? NONE : mix(g.ink, x < W * v / 100 ? g.soft : g.faint, Math.max(on2, t > 3.6 && !done ? 1 : 0));
+      });
+      if (on2 > 0.3) tag(g, `${v}%`, 58, 11, C.black, 2, on2);
+      if (done && t < 5.4) for (let k = 0; k < 16; k++) {
+        const f = (t * 0.9 + rnd(k)) % 1, x = rnd(k, 3) * W, y = rnd(k, 4) * H, s = Math.sin(f * Math.PI) * 3;
+        g.rect(x - s, y, s * 2 + 1, 1, C.white);
+        g.rect(x, y - s, 1, s * 2 + 1, C.white);
+      }
+    }
+  },
+  {
+    id: "my-year",
+    title: "Definitely my year",
+    tier: "meme",
+    until: "2027-02-15",
+    about: ["number"],
+    seconds: 6.8,
+    best: 0.45,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.4, 0.4), up = bounce(span(t, 0.6, 1.4)), slip = over(t, 3.2, 3.5), fall = into(span(t, 4.2, 5));
+      g.word(mix(g.ink, g.faint, on2));
+      if (t < 0.6 || fall >= 1) {
+        if (t > 4.9 && t < 6.2) caption(g, "OK, NEXT YEAR");
+        return;
+      }
+      const y0 = -34 + 38 * up + fall * 50, a = slip * 0.32;
+      const pts = [];
+      let k = 0;
+      const fake = { rect: (x2, y, w, h) => pts.push([x2, y, w, h, k]) };
+      let x = 58 - textWidth("2027", 5) / 2;
+      for (const c of "2027") {
+        text(fake, c, x, 0, 0, 5);
+        x += 20;
+        k++;
+      }
+      for (const pass of [1, 0]) for (const [u, v, w, h, n] of pts) for (let j = -pass; j < h + pass; j++) for (let i = -pass; i < w + pass; i++) {
+        const X = u + i - 20, Y = v + j;
+        g.dot(20 + X * Math.cos(a) - Y * Math.sin(a), y0 + X * Math.sin(a) + Y * Math.cos(a), pass ? NONE : frameOf(t, 6) % 2 ? LAMPS[n] : C.gold);
+      }
+      if (t > 1.6 && t < 3.2) for (let n = 0; n < 26; n++) {
+        const f = t - 1.6;
+        g.rect(rnd(n) * W, -4 + f * 30 * (0.5 + rnd(n, 2)), 2, 2, LAMPS[n % 4]);
+      }
+    }
+  },
+  {
+    id: "thrown-hands",
+    title: "Throwing hands",
+    tier: "meme",
+    until: "2027-06-01",
+    about: ["video"],
+    seconds: 6,
+    best: 0.5,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.3, 5.6, 0.3), k = frameOf(t, 7), fight = t > 1.2 && t < 4.8, ko = over(t, 4.2, 4.5) * (1 - over(t, 5.3, 5.8));
+      WORD.forEach((_, i) => {
+        if (i !== 1 && i !== 2) g.letter(i, mix(g.ink, g.soft, on2));
+      });
+      for (const [i, d, c] of [[1, 1, C.red], [2, -1, C.blue]]) {
+        const hit = fight && (k + i) % 2 ? 1 : 0, lean = fight ? (hit ? 0.1 : -0.12) * d : 0;
+        turned(g, i, i === 2 ? lean + ko * 1.4 : lean, g.ink, { dx: -d * 5 * on2 + (i === 2 ? ko * 4 : 0), dy: i === 2 ? ko * 6 : fight ? -Math.abs(Math.sin(t * 11 + i)) * 2 : 0, s: 1 - 0.12 * on2 });
+        if (on2 < 0.6 || i === 2 && ko > 0.3) continue;
+        const x = mid(i) - d * 5;
+        eyes(g, x + d * 2, 5, d > 0 ? 1 : -1);
+        for (const s of [0, 1]) {
+          const out_ = fight && (k + i + s) % 2 ? 9 : 0, gx = x + d * (9 + out_ * 0.9), gy = 18 + s * 8 + (out_ ? -3 : 0);
+          g.disc(gx, gy, 4.6, NONE);
+          g.disc(gx, gy, 3.8, c);
+          g.rect(gx - d * 5, gy - 1, 2, 3, C.white);
+        }
+      }
+      if (fight && t < 4.2) {
+        const n = frameOf(t, 7);
+        if (n % 2) {
+          for (let a = 0; a < 6; a++) {
+            const q = a / 6 * TAU + n;
+            g.line(50 + Math.cos(q) * 3, 14 + Math.sin(q) * 3, 50 + Math.cos(q) * 7, 14 + Math.sin(q) * 7, C.gold);
+          }
+        }
+      }
+      if (ko > 0.5) tag(g, "KO", 50, 2, C.gold, 1);
+    }
+  },
+  {
+    id: "wizard-cat",
+    title: "Wizard at the keyboard",
+    tier: "meme",
+    until: "2027-07-01",
+    about: ["text", "dev"],
+    seconds: 6.4,
+    best: 0.55,
+    start: (seed) => (g, t) => {
+      const on2 = stay(t, 0.2, 6.1, 0.5), y = 44 - 42 * on2, k = frameOf(t, 13), S = "ABRACADABRA";
+      g.word(mix(g.ink, g.faint, on2));
+      if (on2 <= 0) return;
+      g.rect(35, y + 12, 46, 30, NONE);
+      g.sprite(["....p....", "...ppp...", "...pgp...", "..ppppp..", ".ppppgpp.", "ppppppppp"], 45, y - 2, { p: C.violet, g: C.gold }, { edge: true, scale: 2 });
+      g.sprite(["k.....k", "kk...kk", "kkkkkkk", "kykkkyk", "kkkpkkk", ".kkkkk."], 47, y + 10 + k % 2, { k: 3816004, y: C.green, p: C.pink }, { edge: true, scale: 2 });
+      g.rect(34, y + 28, 48, 10, NONE);
+      g.rect(35, y + 29, 46, 8, g.dark ? 14342874 : 5921370);
+      for (let a = 0; a < 11; a++) for (let b = 0; b < 2; b++) g.rect(37 + a * 4, y + 30 + b * 3, 3, 2, (a + b * 3 + k * 5) % 7 === 0 ? C.gold : g.dark ? 9079434 : 12434877);
+      for (const d of [0, 1]) g.rect(45 + d * 20, y + 25 + (k + d) % 2 * 3, 6, 5, 3816004);
+      if (on2 === 1) for (let n = 0; n < 12; n++) {
+        const f = (t * 0.8 + rnd(n, seed)) % 1, s = n % 2 ? 1 : -1;
+        text(g, S[n % S.length], 58 + s * (24 + rnd(n, 2) * 28), 34 - f * 36, [C.violet, C.gold, C.blue][n % 3], 1, true);
+      }
+    }
+  },
+  {
+    id: "fill-the-gaps",
+    title: "We will fill the gaps",
+    tier: "meme",
+    until: "2027-07-01",
+    about: ["image"],
+    seconds: 6.6,
+    best: 0.55,
+    start: () => (g, t) => {
+      const gaps = [24, 49, 74, 91], at = (k2) => 0.7 + k2 * 0.85, gone = over(t, 5.3, 6.2);
+      g.word();
+      gaps.forEach((x2, k2) => {
+        const p = span(t, at(k2), at(k2) + 0.5) * H;
+        for (let y2 = 0; y2 < p; y2++) for (const u of [x2]) if (!dither(u, y2, gone)) g.dot(u, y2, C.gold);
+        if (gone < 0.5 && p > 0) g.rect(x2 - 1, Math.max(0, p - 4), 3, Math.min(4, p), C.gold);
+      });
+      const k = clamp(Math.floor((t - 0.3) / 0.85), 0, 3), f = t - at(k), y = f < 0 ? 0 : span(f, 0, 0.5) * 38, x = gaps[k] - (f < -0.1 && k ? 0 : 0);
+      if (t > 0.4 && t < 4.4) {
+        g.sprite(["......bb", ".....bb.", "..iibb..", ".iiii...", "iiii....", "iii....."], x - 1, y - 7 + Math.sin(t * 24) * 1, { i: 12174540, b: C.brown }, { edge: true, scale: 2 });
+        g.rect(x - 1, y + 2, 4, 2, C.gold);
+      }
+      if (t > 4.3 && t < 5.6) {
+        for (let n = 0; n < 5; n++) {
+          const a = rnd(n) * W, b = rnd(n, 2) * 30, s = Math.sin((t * 1.4 + rnd(n)) % 1 * Math.PI) * 4;
+          g.rect(a - s, b, s * 2 + 1, 1, C.gold);
+          g.rect(a, b - s, 1, s * 2 + 1, C.gold);
+        }
+        caption(g, "LIKE NEW", 32);
+      }
+    }
+  },
+  {
+    id: "two-doors",
+    title: "Easy choice",
+    tier: "meme",
+    until: "2027-07-01",
+    about: ["dev"],
+    seconds: 6.4,
+    best: 0.6,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.1, 0.4), x = 104 - over(t, 1.2, 2) * 40, pick = over(t, 2.6, 3.3), inn = over(t, 3.3, 3.7), shut = t > 3.8 && t < 5.6;
+      WORD.forEach((_, i) => {
+        if (i === 0 || i === 3) g.letter(i, mix(g.ink, g.faint, on2));
+      });
+      for (const [i, s, c] of [[1, "SLEEP", C.green], [2, "REELS", C.red]]) {
+        const cut = 40 * on2;
+        if (on2 < 1) {
+          g.letter(i, (_x, y) => y >= cut ? g.ink : NONE);
+          if (on2 < 0.05) continue;
+        }
+        const X = WORD[i].x + (i === 1 ? -9 : 9) * on2;
+        if (on2 < 1) {
+          g.rect(X, 0, 24, cut, c);
+          continue;
+        }
+        g.rect(X - 1, 0, 26, 40, NONE);
+        g.rect(X, 0, 24, 40, c);
+        g.rect(X + 2, 9, 20, 31, i === 2 && t > 2.9 && t < 3.8 ? C.black : mix(c, C.black, 0.35));
+        g.rect(X + 18, 24, 2, 2, C.gold);
+        text(g, s, X + 12 - textWidth(s) / 2, 2, i === 1 ? C.black : C.white);
+        if (i === 2 && shut) {
+          for (let y = 11; y < 40; y++) for (let u = X + 2; u < X + 22; u++) if (rnd(u >> 1, (y >> 1) + frameOf(t, 7)) > 0.72) g.dot(u, y, LAMPS[(u + y) % 4]);
+        }
+      }
+      const px = on2 < 1 ? 0 : x - 104 + pick * 8, sc = 1 - 0.5 * over(t, 0.8, 1.3) * (1 - over(t, 5.2, 5.8));
+      if (inn < 1 && t < 5.2) g.letter(4, g.ink, { dx: px * (t < 5 ? 1 : 0), sx: sc * (1 - inn * 0.5), sy: sc * (1 - inn * 0.5), foot: 1, dy: -Math.abs(Math.sin(t * 13)) * 3 * (t > 1.2 && t < 3.3 ? 1 : 0) });
+      else g.letter(4, g.ink, { sy: back(span(t, 5.2, 5.8)), foot: 1 });
+    }
+  },
+  {
+    id: "made-up-study",
+    title: "According to a study I made up",
+    tier: "meme",
+    until: "2027-07-01",
+    about: ["number"],
+    seconds: 6.6,
+    best: 0.7,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.3, 0.5), a = over(t, 1, 2.6) * TAU * 0.97;
+      g.word((x, y) => dither(x, y, on2) ? NONE : g.ink);
+      if (on2 < 1) return;
+      const r = 16;
+      g.disc(24, 20, r + 1, (x, y) => {
+        const d = (Math.atan2(y - 20, x - 24) + TAU + 1.57) % TAU;
+        return Math.hypot(x - 24, y - 20) > r ? NONE : d < a ? C.gold : t > 2.6 && d >= TAU * 0.97 ? C.blue : g.faint;
+      });
+      const s = `${Math.round(a / TAU * 100)}%`;
+      text(g, s, 47, 5, C.gold, 3);
+      if (t > 2.6) {
+        text(g, typed("SHOULD NAP MORE.", t, 2.6, 26), 47, 24, g.ink);
+      }
+      if (t > 4 && t < 6) text(g, "*SOURCE: ME", 47, 33, C.red);
+    }
+  },
+  {
+    id: "heart-eyes",
+    title: "My eyes when I see it",
+    tier: "meme",
+    until: "2027-07-01",
+    about: ["image"],
+    seconds: 6,
+    best: 0.55,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.3, 5.6, 0.4), x = 128 - (t - 1) * 46, love = t > 1.9 && t < 5, look = clamp((x - 50) / 30, -1, 1) * 2;
+      g.word();
+      if (on2 > 0.3) for (const i of [1, 2]) {
+        g.rect(mid(i) - 9, 8, 18, 24, (u, v) => Math.hypot((u - mid(i) + 0.5) / 9, (v - 19.5) / 12) < on2 ? C.white : g.ink);
+        if (love) {
+          const b = 1 + (Math.sin(t * 11) > 0 ? 1 : 0);
+          g.sprite([".rr.rr.", "rrrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."], mid(i) - 3.5 * b, 20 - 3 * b, { r: C.red }, { scale: b });
+        } else {
+          g.disc(mid(i) + look, 20, 4, C.black);
+          g.rect(mid(i) + look - 2, 17, 2, 2, C.white);
+        }
+      }
+      if (t > 1 && x > -16) g.sprite(["...ggg...", "..gpppg..", ".gppwppg.", ".pppppppp", ".bbbbbbb.", ".bdbdbdb.", "..bdbdb..", "..bbbbb.."], x, 31 - Math.abs(Math.sin(t * 6)) * 4 - 4, { g: C.red, p: C.pink, w: C.white, b: C.tan, d: C.brown }, { edge: true });
+    }
+  },
+  {
+    id: "tiny-knight",
+    title: "Me against Monday",
+    tier: "meme",
+    until: "2027-07-01",
+    about: ["image"],
+    seconds: 6.4,
+    best: 0.5,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.1, 0.4), x = 70 - over(t, 0.7, 1.4) * 8, sw = t > 2 && t < 4.2 ? Math.sin((t - 2) * 6) : 0, down = over(t, 3.6, 4) * (1 - over(t, 5.4, 5.9));
+      WORD.forEach((_, i) => {
+        if (i === 3 && on2 > 0.5) return;
+        if (i === 0) {
+          turned(g, 0, -down * 0.3, mix(g.ink, C.red, 0.6 * on2), { dx: -down * 2, s: 1 });
+          return;
+        }
+        g.letter(i, mix(g.ink, g.faint, on2));
+      });
+      if (on2 <= 0.5) return;
+      if (!down) text(g, "MON", 6, 1.5, C.white);
+      const cx = 48 + (x - 62) * 1, y = 21 - (sw > 0 ? sw * 6 : 0), h = { k: 5922667, y: C.green, p: C.pink };
+      g.sprite(CAT, cx + 10, y - 2, h, { edge: true, scale: 2 });
+      g.rect(cx + 8, y - 5, 18, 6, NONE);
+      g.rect(cx + 9, y - 4, 16, 5, 12174540);
+      g.rect(cx + 16, y - 9, 2, 5, C.red);
+      const a = -2.5 + sw * 0.75, hx = cx + 9, hy = y + 11;
+      for (const [c, w] of [[NONE, 5], [14674158, 3], [C.white, 1]]) g.line(hx, hy, hx + Math.cos(a) * 30, hy + Math.sin(a) * 26, c, w);
+      g.line(hx - 3, hy + 3, hx + 3, hy - 3, C.gold, 2);
+      if (sw > 0.6 && t < 4) for (let k = 0; k < 6; k++) g.dot(22 + rnd(k, frameOf(t, 12)) * 12, 4 + rnd(k, 3) * 24, C.gold);
+    }
+  },
+  {
+    id: "home-alone-s",
+    title: "Everybody is out",
+    tier: "meme",
+    until: "2027-07-01",
+    about: ["audio"],
+    seconds: 6.8,
+    best: 0.5,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.4, 0.5), n = Math.floor(t * 3.2), f = t * 3.2 - n;
+      for (let y = 0; y < H; y++) for (let x = 0; x < 91; x++) if (letterAt(x, y) < 0 && dither(x, y, on2 * 0.28)) g.dot(x, y, LAMPS[(Math.floor(x / 14 + y / 20) + n) % 4]);
+      for (let i = 0; i < 4; i++) turned(g, i, on2 * Math.sin(f * Math.PI) * 0.16 * ((n + i) % 2 ? 1 : -1), mix(g.ink, LAMPS[(i + n) % 4], on2), { dy: on2 * 2 - on2 * Math.sin(f * Math.PI) * 4, s: 1 - 0.12 * on2 });
+      if (on2 > 0.3) {
+        g.disc(49, 2, 4, (x, y) => (x + y + n) % 3 ? 14674158 : C.white);
+      }
+      g.letter(4, mix(g.ink, g.faint, on2), { sy: 1 - 0.28 * on2, foot: 1 });
+      if (on2 === 1) {
+        for (let y = 0; y < 34; y++) if (rnd(y, frameOf(t, 12)) > 0.6) g.dot(93 + rnd(y, frameOf(t, 11)) * 22, (y + t * 26) % 38, C.blue);
+        eyes(g, 104, 24, t % 3 < 1.6 ? -1 : 0);
+        g.rect(102, 31, 5, 1, C.black);
+        if (t > 3 && t < 5.8) text(g, "FINE.", 95, 3, C.white, 1, true);
+      }
+    }
+  },
+  {
+    id: "talking-to-camera",
+    title: "As seen in a documentary",
+    tier: "meme",
+    until: "2027-07-01",
+    about: ["video"],
+    seconds: 6.8,
+    best: 0.6,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.4, 0.5), z = 1 + over(t, 3.4, 3.7) * 0.28 * (1 - over(t, 5.6, 6.1)), look = t > 1.6 && t < 2.5 ? -1 : t > 3.4 ? 0 : 1, talk = t > 0.9 && t < 5.4 && frameOf(t, 8) % 2;
+      for (let y2 = 0; y2 < H; y2++) for (let x = 0; x < W; x++) {
+        const l = letterAt(x, y2);
+        if (dither(x, y2, on2)) {
+          if (y2 > 33) g.dot(x, y2, 5521452);
+          else g.dot(x, y2, x < 24 && x > 6 && y2 > 6 && y2 < 26 ? x === 7 || y2 === 7 || x === 23 || y2 === 25 || x === 15 ? 9073488 : 10470360 : x > 92 && x < 110 && (y2 === 12 || y2 === 23) ? 9073488 : 3885642);
+        } else if (l >= 0) g.dot(x, y2, g.ink);
+      }
+      if (on2 < 0.6) return;
+      for (const [x, y2, c] of [[94, 6, C.red], [97, 5, C.gold], [100, 7, C.blue], [104, 17, C.green], [96, 18, C.gold]]) g.rect(x, y2, 2, y2 < 12 ? 12 - y2 : 23 - y2, c);
+      const s = 0.72 * z;
+      turned(g, 1, 0, 14277081, { dx: 21, dy: 6 * (2 - z), s });
+      g.rect(58 - 8 * z, 36 - 2, 16 * z, 6, C.wine);
+      const y = 26 - 16 * s + 3;
+      eyes(g, 59, y + 3, look);
+      g.rect(56, y + 11, 5, talk ? 4 : 1, C.black);
+      if (on2 === 1) {
+        g.rect(3, 2, 14, 7, C.black);
+        g.disc(6, 5, 1.4, frameOf(t, 2) % 2 ? C.red : C.wine);
+        text(g, "REC", 9, 3, C.white);
+        caption(g, t < 2.4 ? "IT WAS FINE." : t < 3.4 ? "I WAS CALM." : "I DELETED IT ALL.", 32);
+      }
+    }
+  },
+  {
+    id: "aura-points",
+    title: "Minus a thousand aura",
+    tier: "meme",
+    until: "2027-06-01",
+    about: ["number"],
+    seconds: 6.6,
+    best: 0.75,
+    start: () => (g, t) => {
+      const walk = over(t, 0.5, 2.8), x = 26 * (1 - walk) * (t > 0.5 ? 1 : 0) + (t <= 0.5 ? over(t, 0.1, 0.5) * 26 : 0), cool = t > 0.6 && t < 2.9, trip = over(t, 2.9, 3.2) * (1 - over(t, 5.2, 5.9)), n = cool ? Math.floor(walk * 900) : Math.round(900 - 1900 * out(span(t, 3.1, 4)));
+      for (let i = 0; i < 4; i++) g.letter(i, g.ink);
+      if (cool) for (let k = 0; k < 14; k++) {
+        const a = rnd(k, frameOf(t, 9)) * 24;
+        g.rect(92 + x + a, 38 - rnd(k, frameOf(t, 7)) * 40, 1, 3, C.violet);
+      }
+      turned(g, 4, trip * 1.6, cool ? mix(g.ink, C.violet, 0.5) : g.ink, { dx: x - trip * 3, dy: trip * 7 - (cool ? Math.abs(Math.sin(t * 7)) * 2 : 0), s: 1 - trip * 0.08 });
+      if (cool && x < 14) {
+        g.rect(95 + x, 14, 18, 2, C.black);
+        g.rect(96 + x, 15, 7, 4, C.black);
+        g.rect(105 + x, 15, 7, 4, C.black);
+        g.dot(97 + x, 16, C.white);
+        g.dot(106 + x, 16, C.white);
+      }
+      if (t > 0.9 && t < 5.3) {
+        const s = `${n >= 0 ? "+" : ""}${n} AURA`;
+        tag(g, s, 46, 14, n >= 0 ? C.violet : C.red, 1, stay(t, 0.9, 5.3, 0.2));
+      }
+    }
+  },
+  {
+    id: "half-drawn-horse",
+    title: "Drawn until Friday",
+    tier: "meme",
+    about: ["vector", "image"],
+    seconds: 6.8,
+    best: 0.75,
+    start: () => (g, t) => {
+      const p = over(t, 0.3, 3.4) * 128 - 6, gone = over(t, 5.6, 6.6);
+      g.word((x, y) => x < p && !dither(x, y, gone) ? NONE : g.ink);
+      const keep = (x, y) => x < p && !dither(x, y, gone);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = letterAt(x, y);
+        if (i < 0 || !keep(x, y)) continue;
+        const e = letterAt(x - 1, y) !== i || letterAt(x + 1, y) !== i || letterAt(x, y - 1) !== i || letterAt(x, y + 1) !== i;
+        if (i === 0) {
+          const v = (x + y) / 50 + Math.sin(x * 0.6) * 0.05;
+          g.dot(x, y, e ? C.brown : dither(x, y, v) ? 12156991 : 15780234);
+        } else if (i === 1) g.dot(x, y, e ? C.brown : (x + y) % 5 === 0 ? 12156991 : 15780234);
+        else if (i === 2 && e) g.dot(x, y, C.brown);
+      }
+      if (p > 76) for (let k = 0; k < 40; k++) {
+        const x = 78 + Math.sin(k * 0.5) * 1.4, y = k * 0.92;
+        if (keep(x, y)) g.rect(x, y, 2, 1, g.ink);
+      }
+      for (let k = 0; k < 16; k++) if (keep(78 + k, 37)) g.rect(78 + k, 37 + Math.sin(k) * 1, 1, 2, g.ink);
+      const s = [[113, 11], [103, 9], [95, 14], [99, 21], [109, 24], [112, 31], [103, 36], [94, 34]];
+      for (let k = 1; k < s.length; k++) if (keep(s[k][0], s[k][1])) g.line(s[k - 1][0], s[k - 1][1], s[k][0], s[k][1], g.ink, 2);
+      if (p < W && t > 0.4 && t < 3.5) g.sprite([".....oo", "....ooo", "...ooo.", "..ooo..", ".too...", "kt....."], p, 14 + Math.sin(t * (6 + p * 0.2)) * 12, { o: C.yellow, t: C.tan, k: g.ink }, { edge: true });
+    }
+  },
+  // Older ones, from the time when they came by e-mail.
+  {
+    id: "deal-with-it",
+    title: "Deal with it",
+    tier: "meme",
+    about: ["image"],
+    seconds: 5.8,
+    best: 0.6,
+    start: () => (g, t) => {
+      const y = -14 + 25 * over(t, 0.6, 2.4) - into(span(t, 4.7, 5.4)) * 26, on2 = t > 2.4 && t < 4.7;
+      g.word((x, v) => on2 && Math.abs(x + v - (t - 2.5) * 110) < 5 ? C.white : g.ink);
+      const px = (x, v, w, h, c) => g.rect(x, y + v, w, h, c);
+      if (y > -12) {
+        px(23, -1, 54, 5, NONE);
+        for (const x of [25, 50]) px(x, 0, 24, 13, NONE);
+        px(24, 0, 52, 3, C.black);
+        for (const x of [26, 51]) {
+          px(x, 0, 22, 9, C.black);
+          px(x + 3, 9, 16, 3, C.black);
+          px(x + 3, 3, 3, 3, C.white);
+          px(x + 6, 6, 3, 3, C.white);
+          px(x + 9, 3, 3, 3, C.white);
+        }
+        g.rect(23, y - 1, 54, 1, g.ink);
+      }
+      if (on2) caption(g, "DEAL WITH IT", 32);
+    }
+  },
+  {
+    id: "buffering",
+    title: "Buffering",
+    tier: "meme",
+    about: ["video"],
+    seconds: 6.4,
+    best: 0.5,
+    start: () => (g, t) => {
+      const stop = t > 0.5 && t < 3 || t > 3.7 && t < 5.3, s = stay(t, 0.2, 6, 0.3), pos = t < 0.5 ? 0.2 : t < 3 ? 0.3 : t < 3.7 ? 0.3 + (t - 3) * 0.1 : t < 5.3 ? 0.37 : 0.37 + (t - 5.3) * 0.8;
+      g.word(stop ? g.soft : g.ink);
+      if (stop) {
+        g.disc(58, 18, 13, NONE);
+        for (let k = 0; k < 8; k++) {
+          const a = k / 8 * TAU, n = (8 + k - frameOf(t, 10) % 8) % 8;
+          g.disc(58 + Math.cos(a) * 9, 18 + Math.sin(a) * 9, 2, mix(g.ink, g.dark ? 2434341 : 16777215, n / 8));
+        }
+      }
+      if (s > 0.5) {
+        g.rect(0, 35, W, 5, NONE);
+        g.rect(0, 36, W, 3, g.faint);
+        g.rect(0, 36, W * (pos + 0.06 + Math.sin(t) * 0.01), 3, g.soft);
+        g.rect(0, 36, W * pos, 3, C.red);
+        g.disc(W * pos, 37, 2, C.red);
+      }
+    }
+  },
+  {
+    id: "blue-screen",
+    title: "It ran into a problem",
+    tier: "meme",
+    about: ["dev"],
+    seconds: 6.4,
+    best: 0.55,
+    start: (seed) => (g, t) => {
+      const on2 = t > 1 && t < 5.4, frozen = t > 0.4 && t <= 1;
+      if (!on2) {
+        for (let y = 0; y < H; y++) {
+          const d = frozen || t > 5.4 && t < 5.6 ? Math.round((rnd(y >> 2, frameOf(t, 8) + seed) - 0.5) * 14) : 0;
+          for (let x = 0; x < W; x++) if (letterAt(x, y) >= 0) g.dot(x + d, y, g.ink);
+        }
+        return;
+      }
+      g.rect(0, 0, W, H, C.deep);
+      text(g, ":(", 6, 5, C.white, 4);
+      text(g, "YOUR TOOLS", 34, 6, C.white);
+      text(g, typed("HAD A PROBLEM", t, 1.4), 34, 14, C.white);
+      const v = Math.min(100, Math.floor(span(t, 1.8, 5) ** 2 * 100));
+      text(g, `${v}% DONE`, 34, 23, C.white);
+      g.rect(34, 32, 74, 2, 5017560);
+      g.rect(34, 32, 74 * v / 100, 2, C.white);
+    }
+  },
+  {
+    id: "stick-fight",
+    title: "After school, 2006",
+    tier: "meme",
+    about: ["video", "vector"],
+    seconds: 7,
+    best: 0.5,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.6, 0.4), k = 1 - 0.5 * on2;
+      WORD.forEach((_, i) => g.letter(i, g.ink, { sy: k, foot: 1 }));
+      if (on2 < 1) return;
+      const f = Math.floor(t * 5), stick = (x, y, d, c, pose) => {
+        g.disc(x + d, y - 15, 2.4, c);
+        g.line(x, y - 12, x, y - 6, c, 1);
+        const legs = [[-3, 3], [-4, 2], [-2, 6], [-3, 3]][pose];
+        g.line(x, y - 6, x + legs[0], y, c);
+        g.line(x, y - 6, x + legs[1] * d, pose === 2 ? y - 6 : y, c);
+        const arm = [[4, -9], [7, -11], [3, -13], [6, -8]][pose];
+        g.line(x, y - 11, x + arm[0] * d, y + arm[1], c);
+        g.line(x, y - 11, x - 3 * d, y - 8, c);
+        if (pose !== 2) g.line(x + arm[0] * d, y + arm[1], x + (arm[0] + 7) * d, y + arm[1] - 5, C.grey);
+      };
+      const meet = over(t, 0.7, 1.6), push = Math.sin(t * 2.2) * 9, end = t > 5, ax = 12 + meet * 38 + push, bx = 104 - meet * 34 + push, by = bx > 91 ? 24 : 20;
+      stick(ax, 20 - (f % 5 === 2 ? 4 : 0), 1, C.blue, end ? 2 : f % 4);
+      if (!end) {
+        stick(bx, by - (f % 6 === 4 ? 4 : 0), -1, C.red, (f + 2) % 4);
+        if (meet === 1 && f % 2) for (let n = 0; n < 5; n++) g.dot((ax + bx) / 2 + (rnd(n, f) - 0.5) * 9, 9 + (rnd(n, f + 1) - 0.5) * 7, C.gold);
+      } else {
+        const q = (t - 5) / 1.2;
+        if (q < 1) {
+          const x = bx + q * 44, y = by - 9 - Math.sin(q * 3) * 8;
+          g.line(x, y, x + Math.cos(q * 14) * 7, y + Math.sin(q * 14) * 7, C.red);
+          g.disc(x - Math.cos(q * 14) * 3, y - Math.sin(q * 14) * 3, 2.4, C.red);
+        }
+      }
+    }
+  },
+  {
+    id: "dial-up",
+    title: "Get off the phone",
+    tier: "meme",
+    about: ["dev", "audio"],
+    seconds: 6.6,
+    best: 0.5,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.2, 0.4), n = clamp(Math.floor((t - 0.8) / 0.9), 0, 3), lost = t > 4.6;
+      g.word((x, y) => {
+        const p = (t * 60 + x) % 34 / 34, i = letterAt(x, y);
+        return mix(g.ink, lost ? g.faint : i <= n + 0 || y > 40 - (t - 0.8) * 14 ? Math.sin(x * (0.4 + p) + t * 30) > 0.3 ? C.green : g.soft : g.faint, on2);
+      });
+      if (on2 < 0.9) return;
+      const s = lost ? "NO CARRIER" : ["DIALING...", "BEEP BOOP", "KSHHHHH", "56K ONLINE!"][n];
+      caption(g, s, 17, lost ? C.red : C.green);
+      if (!lost) for (let k = 0; k < 9; k++) {
+        const h = 1 + Math.abs(Math.sin(t * 17 + k * 1.7)) * 5;
+        g.rect(34 + k * 6, 11 - h, 3, h, LAMPS[k % 4]);
+      }
+    }
+  }
+];
+
+// ../../../../../home/claude/tools/src/app/pixels/pop.ts
+var DIRT = ["gGgggGgg", "GgdGgdgG", "dgdddgdd", "dDddddDd", "ddddDddd", "dDdddddd", "ddddddDd", "dddDdddd"];
+var STONE = ["ssssSsss", "sSssssss", "ssssssSs", "ssSSssss", "ssssssss", "Ssssssss", "ssssSSss", "ssSsssss"];
+var ORE = ["ssssSsss", "sSbbssss", "ssbbssSs", "ssSSssbs", "ssssssbb", "Ssbbssss", "ssbbSSss", "ssSsssss"];
+var BLOCK = { g: 6073148, G: 4689708, d: 8806461, D: 7162927, s: 9079434, S: 7303023, b: 11561983 };
+var CROW = ["....kk......", "...kwkk.....", ".yykkkk.....", "...kkkkkk...", "...kkkkkkkk.", "....kkkkkkkk", ".....kkkk.kk", "......k.k...", "......k.k..."];
+var DINO = ["..............ddd...", ".............ddwdd..", ".............ddddddd", ".............dddddd.", "............ddd.....", "...........ddd......", "....ddddddddd.......", "..ddddddddddd.......", ".dddddddddddd.......", "dddddddddddd........", "d.dd.dd.dd.dd.......", "..dd.dd.dd.dd......."];
+var KING = ["g.g.g", "ggggg", ".sss.", ".sss.", "rrrrr", "rrgrr", "rrrrr", ".r.r."];
+var man = (f, hat = ".hhhhh.") => [hat, "..sss..", "..sss..", ".ccccc.", "c.ccc.c", "c.ccc.c", "..ppp..", "..p.p..", f % 2 ? ".p...p." : "..p.p..", f % 2 ? ".p...p." : "..p.p.."];
+var POP = [
+  // Games.
+  {
+    id: "block-world",
+    title: "Mine and build",
+    tier: "uncommon",
+    about: ["image"],
+    seconds: 7.2,
+    best: 0.5,
+    start: (seed) => {
+      const cells = [];
+      for (let i = 0; i < 5; i++) for (let v = 0; v < 5; v++) for (let u = 0; u < WORD[i].w / 8; u++) if (WORD[i].rows[v][u] === "#") cells.push([WORD[i].x + u * 8, v * 8, i]);
+      const dig = cells.filter(([, y, i]) => i > 0 && i < 4 && y > 0 && y < 32).sort((a, b) => rnd(a[0] + a[1], seed) - rnd(b[0] + b[1], seed)).slice(0, 7);
+      return (g, t) => {
+        const on2 = (n) => t > 0.2 + n * 0.025 && t < 6.2 + n * 0.022, night = stay(t, 3.4, 5.2, 0.5);
+        g.word((x, y) => {
+          const n = cells.findIndex(([a, b]) => x >= a && x < a + 8 && y >= b && y < b + 8);
+          return on2(n) ? NONE : g.ink;
+        });
+        cells.forEach(([x, y, i], n) => {
+          if (!on2(n)) return;
+          const d = dig.findIndex(([a, b]) => a === x && b === y), gone = d >= 0 && t > 1.7 + d * 0.28 && t < 4.3 + d * 0.2;
+          if (gone) {
+            const f = t - 1.7 - d * 0.28;
+            if (f < 0.4) for (let k2 = 0; k2 < 7; k2++) g.rect(x + 4 + (rnd(k2, d) - 0.5) * 14 * (f * 3), y + 4 - f * 10 + f * f * 80 + rnd(k2) * 3, 2, 2, BLOCK.s);
+            return;
+          }
+          const art = y === 0 || i === 4 && y === 8 || letterAt(x + 3, y - 3) < 0 ? DIRT : y > 16 && rnd(x, y + seed) > 0.7 ? ORE : STONE;
+          art.forEach((row, v) => [...row].forEach((c, u) => g.dot(x + u, y + v, mix(BLOCK[c], 725040, night * 0.55))));
+        });
+        const k = t < 3.8 ? clamp(Math.floor((t - 1.5) / 0.28), 0, 6) : 0;
+        if (t > 1.4 && t < 3.6) {
+          const [x, y] = dig[k], s = Math.sin(t * 22) * 3;
+          g.frame(x, y, 8, 8, C.white);
+          g.sprite([".iii...", "i..wi..", "...w.i.", "..w..i.", ".w...i.", "w......"], x + 5, y - 4 + s, { i: 14674158, w: C.brown }, { edge: true });
+        }
+        if (night > 0.5) for (const [x, y] of [[29, 3], [82, 3], [104, 3]]) {
+          if (letterAt(x, y) >= 0 || true) {
+            g.rect(x, y, 1, 4, C.brown);
+            g.rect(x - 0, y - 2, 1, 2, frameOf(t, 8) % 2 ? C.gold : C.orange);
+          }
+        }
+      };
+    }
+  },
+  {
+    id: "tiles-2048",
+    title: "Join the tiles",
+    tier: "uncommon",
+    about: ["number"],
+    seconds: 6.4,
+    best: 0.6,
+    start: () => {
+      const hues = { 2: 15656154, 4: 15589576, 8: 15905145, 16: 16094563, 32: 16153695, 64: 16145979, 256: 15584353, 512: 15583312, 1024: 15582527, 2048: 15581742 }, rows = [[256, 256, 512, 1024], [512, 512, 1024], [1024, 1024], [2048]];
+      return (g, t) => {
+        const on2 = stay(t, 0.2, 6.1, 0.4);
+        g.word(mix(g.ink, g.faint, on2));
+        if (on2 < 0.5) return;
+        const k = clamp(Math.floor((t - 1) / 0.85), 0, 3), f = t - 1 - k * 0.85, tiles = rows[k], w = 26;
+        tiles.forEach((n, i) => {
+          const slide = k ? (1 - out(span(f, 0, 0.22))) * (i > 0 ? 29 : 0) : 0, pop = i === 0 && k && f < 0.3 ? 1 + Math.sin(span(f, 0.05, 0.3) * Math.PI) * 0.14 : 1, big = n === 2048 ? 1 + 0.35 * over(f, 0.3, 0.7) : 1, cw = w * pop * big * Math.min(1, on2 * 1.2), x = 2 + i * 28.5 + slide + (n === 2048 ? 43 * over(f, 0.3, 0.7) : 0) + w / 2, h = Math.min(38, 30 * pop * big);
+          g.rect(x - cw / 2 - 1, 20 - h / 2 - 1, cw + 2, h + 2, NONE);
+          g.rect(x - cw / 2, 20 - h / 2, cw, h, hues[n]);
+          const s = `${n}`, sc = 1 + (n === 2048 && big > 1.2 ? 1 : 0);
+          text(g, s, x - textWidth(s, sc) / 2, 20 - 2.5 * sc, n < 8 ? 7827045 : C.white, sc);
+        });
+        if (k === 3 && f > 0.8) for (let n = 0; n < 24; n++) {
+          const a = n / 24 * TAU, r = (f - 0.8) * 60 + 20;
+          g.rect(58 + Math.cos(a) * r, 20 + Math.sin(a) * r * 0.6, 2, 2, LAMPS[n % 4]);
+        }
+      };
+    }
+  },
+  {
+    id: "snakes-ladders",
+    title: "Snakes and ladders",
+    tier: "uncommon",
+    about: ["number"],
+    seconds: 7,
+    best: 0.55,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.7, 0.5);
+      g.word((x2, y2) => dither(x2, y2, on2) ? mix(((x2 >> 3) + (y2 >> 3)) % 2 ? C.gold : 16248016, C.orange, ((x2 >> 3) * 3 + (y2 >> 3)) % 7 === 0 ? 0.5 : 0) : g.ink);
+      if (on2 < 0.9) return;
+      const lad = (x0, y0, x1, y1) => {
+        for (const d of [-2, 3]) {
+          g.line(x0 + d, y0, x1 + d, y1, NONE, 4);
+        }
+        for (const d of [-2, 3]) g.line(x0 + d, y0, x1 + d, y1, C.brown, 2);
+        for (let k = 1; k < 8; k++) g.line(x0 - 2 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8, x0 + 4 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8, C.brown);
+      };
+      lad(30, 38, 42, 1);
+      lad(66, 38, 56, 8);
+      const snake = (p) => [84 + p * 22 + Math.sin(p * 11 + t * 2) * 4, 3 + p * 33];
+      for (const [c, r] of [[NONE, 3], [C.green, 2]]) for (let k = 0; k <= 60; k++) {
+        const [x2, y2] = snake(k / 60);
+        g.disc(x2, y2, r * (1 - k / 60 * 0.5), c === NONE ? NONE : k % 8 < 4 ? C.green : C.leaf);
+      }
+      const [hx, hy] = snake(0);
+      g.disc(hx, hy, 3, C.green);
+      g.rect(hx - 2, hy - 1, 1, 1, C.black);
+      g.rect(hx + 2, hy - 1, 1, 1, C.black);
+      if (frameOf(t, 5) % 3 === 0) g.rect(hx, hy + 3, 1, 3, C.red);
+      const path = [[0.8, 6, 36], [1.3, 18, 36], [1.8, 30, 36], [2.8, 42, 3], [3.2, 54, 3], [3.6, 68, 3], [4, 84, 3]];
+      let x = 6, y = 36;
+      if (t < 4.2) {
+        for (let k = 1; k < path.length; k++) if (t >= path[k - 1][0]) {
+          const [a, u, v] = path[k - 1], [b, m, n] = path[k], p = over(t, a, b);
+          x = u + (m - u) * p;
+          y = v + (n - v) * p - (Math.abs(v - n) < 9 ? Math.sin(p * Math.PI) * 7 : 0);
+        }
+      } else {
+        const [a, b] = snake(ease(span(t, 4.2, 5.4)));
+        x = a;
+        y = b;
+      }
+      g.disc(x, y - 2, 4, NONE);
+      g.disc(x, y - 2, 3, C.red);
+      g.rect(x - 1, y - 4, 1, 1, C.white);
+    }
+  },
+  {
+    id: "checkmate",
+    title: "Checkmate",
+    tier: "uncommon",
+    about: ["dev"],
+    seconds: 6.2,
+    best: 0.75,
+    start: () => {
+      const R = [".......", "o.o.o.o", "ooooooo", ".ooooo.", ".ooooo.", ".ooooo.", "ooooooo"], Q = ["o.o.o.o", "ooooooo", ".ooooo.", "..ooo..", "..ooo..", ".ooooo.", "ooooooo"], K = ["...o...", "..ooo..", "...o...", ".ooooo.", "..ooo..", ".ooooo.", "ooooooo"], P = [".......", "...o...", "..ooo..", "...o...", "..ooo..", ".ooooo.", "......."];
+      return (g, t) => {
+        const on2 = stay(t, 0.2, 5.9, 0.6), light = g.dark ? 10197915 : 14869218, deep = g.dark ? 5000268 : 10132122;
+        g.word((x, y) => dither(x, y, on2) ? NONE : g.ink);
+        if (on2 <= 0) return;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (dither(x, y, on2)) {
+          const l = letterAt(x, y) >= 0;
+          g.dot(x, y, mix(((x / 8 | 0) + (y >> 3)) % 2 ? light : deep, g.ink, l ? 0.28 : 0));
+        }
+        if (on2 < 1) return;
+        const put = (s, x, y, c) => g.sprite(s, x, y, { o: c }, { edge: false });
+        const [w, b] = [C.white, C.black], fall = over(t, 4.2, 4.7);
+        for (const [x, y] of [[80, 8], [88, 8], [104, 8]]) put(P, x + 0.5, y + 0.5, b);
+        for (const [x, y] of [[24, 24], [32, 16], [40, 24]]) put(P, x + 0.5, y + 0.5, w);
+        put(R, 96.5, 32.5, w);
+        const qx = 16 + 56 * ease(span(t, 1.2, 1.8)) + 24 * ease(span(t, 2.8, 3.3)), qy = 32 - 24 * ease(span(t, 2.8, 3.3));
+        if (t > 3.3) {
+          g.rect(96, 0, 8, 8, frameOf(t, 5) % 2 ? C.red : C.orange);
+        }
+        if (fall < 0.5) put(K, 96.5, 0.5, b);
+        else g.sprite([".......", "o...o.o", "oo.o.oo", "ooooooo", "oo.o.oo", "o...o.o", "......."], 96, 1, { o: b });
+        put(Q, qx + 0.5, qy + 0.5, C.gold);
+        if (t > 4.1 && t < 5.8) tag(g, "MATE", 48, 12, C.red, 2, back(span(t, 4.1, 4.4)));
+      };
+    }
+  },
+  {
+    id: "carrom",
+    title: "Carrom",
+    tier: "uncommon",
+    about: ["number"],
+    seconds: 6.2,
+    best: 0.4,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 5.9, 0.5), hit = t - 1.8, slow = (v) => hit < 0 ? 0 : v * (1 - Math.exp(-hit * 1.9));
+      g.word((x, y) => dither(x, y, on2) ? mix(15186039, 13867605, Math.abs(Math.sin(y * 0.5 + Math.sin(x * 0.08) * 2))) : g.ink);
+      if (on2 < 0.8) return;
+      for (const i of [1, 2]) {
+        g.rect(mid(i) - 4, 8, 8, 24, C.black);
+      }
+      const men = Array.from({ length: 9 }, (_, k) => {
+        const a = k ? (k - 1) / 8 * TAU : 0, r = k ? 5.6 : 0;
+        return { x: 90 + Math.cos(a) * r, y: 20 + Math.sin(a) * r, vx: k ? Math.cos(a) * 20 + 3 : -28, vy: k ? Math.sin(a) * 26 : 0, c: k === 0 ? C.red : k % 2 ? C.white : C.black };
+      });
+      for (const m of men.reverse()) {
+        let x = m.x + slow(m.vx), y = m.y + slow(m.vy);
+        if (y < 3) y = 6 - y;
+        if (y > 37) y = 74 - y;
+        if (x > 113) x = 226 - x;
+        if (m.c === C.red && x < 66.5) {
+          const f = clamp((66.5 - x) / 4);
+          if (f < 1) g.disc(66.5 - f * 4, 20, 3 * (1 - f), C.red);
+          continue;
+        }
+        g.disc(x, y, 3.4, NONE);
+        g.disc(x, y, 2.8, m.c);
+        g.dot(x, y, m.c === C.white ? 12303291 : m.c === C.red ? C.wine : 6710886);
+      }
+      const sx = hit < 0 ? 4 + (t > 1.4 ? -2 * over(t, 1.4, 1.7) : 0) + into(span(t, 1.66, 1.8)) * 76 : 80 - slow(18);
+      g.disc(sx, 20, 4.6, NONE);
+      g.disc(sx, 20, 4, C.blue);
+      g.disc(sx, 20, 2, C.white);
+      if (hit > 1.4 && t < 5.4) tag(g, "+3", 62, 14, C.red, 1, back(span(hit, 1.4, 1.7)));
+    }
+  },
+  {
+    id: "spacewar",
+    title: "Spacewar!",
+    tier: "uncommon",
+    about: ["dev"],
+    seconds: 6.8,
+    best: 0.45,
+    start: (seed) => (g, t) => {
+      const on2 = stay(t, 0.2, 6.4, 0.6), c = g.dark ? 8257456 : 1015621, end = t > 4.6;
+      g.word((x, y) => dither(x, y, on2) ? letterAt(x - 1, y) < 0 || letterAt(x + 1, y) < 0 || letterAt(x, y - 1) < 0 || letterAt(x, y + 1) < 0 ? mix(c, g.dark ? 2434341 : 16777215, 0.65) : NONE : g.ink);
+      if (on2 < 0.6) return;
+      for (let k = 0; k < 26; k++) if (rnd(k, frameOf(t, 3)) > 0.2) g.dot(rnd(k, seed) * W, rnd(k, 8) * H, c);
+      for (let k = 0; k < 4; k++) {
+        const a = rnd(frameOf(t, 20), k) * TAU, r = 1 + rnd(k, frameOf(t, 20)) * 4;
+        g.line(58 - Math.cos(a) * r, 20 - Math.sin(a) * r, 58 + Math.cos(a) * r, 20 + Math.sin(a) * r, c);
+      }
+      const ship = (a, s, fat) => {
+        const x = 58 + Math.cos(a) * 42, y = 20 + Math.sin(a) * 14, h = Math.atan2(Math.cos(a) * 14 * s, -Math.sin(a) * 42 * s);
+        for (let q = -5; q <= 5; q++) for (let e = -2; e <= 2; e++) if (Math.abs(e) <= (fat ? (5 - q) * 0.3 : q > 3 ? 0 : 0.9)) g.dot(x + Math.cos(h) * q - Math.sin(h) * e, y + Math.sin(h) * q + Math.cos(h) * e, c);
+        if (frameOf(t, 14) % 2) g.dot(x - Math.cos(h) * 7, y - Math.sin(h) * 7, C.orange);
+        return [x, y, h];
+      };
+      const A = ship(t * 1.1, 1, false);
+      if (!end) {
+        const B = ship(t * 1.1 + 2.6, 1, true);
+        if (t > 3.8) {
+          const f = (t - 3.8) / 0.8;
+          g.rect(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, 2, 2, C.gold);
+        }
+      } else if (t < 5.6) {
+        const a = 4.6 * 1.1 + 2.6, x = 58 + Math.cos(a) * 42, y = 20 + Math.sin(a) * 14, f = t - 4.6;
+        for (let k = 0; k < 26; k++) {
+          const d = rnd(k) * TAU, r = out(f) * 16 * rnd(k, 2);
+          g.dot(x + Math.cos(d) * r, y + Math.sin(d) * r, k % 3 ? c : C.gold);
+        }
+      }
+    }
+  },
+  {
+    id: "brick-by-brick",
+    title: "Brick by brick",
+    tier: "uncommon",
+    about: ["dev"],
+    seconds: 7.4,
+    best: 0.5,
+    start: () => {
+      const bricks = [];
+      for (let y = 0; y < 24; y += 4) for (let x = 0; x < W; x += 8) if ([0, 3, 7].some((d) => letterAt(x + d, y + 1) >= 0)) bricks.push({ x, y, at: 99 });
+      const way = [[1.2, 58, 35]];
+      let now = 1.2;
+      for (let k = 0; k < 9; k++) {
+        const left = bricks.filter((b2) => b2.at === 99), low = left.filter((b2) => !left.some((c) => c.x === b2.x && c.y > b2.y)), b = low[Math.floor(rnd(k, 5) * low.length)];
+        now += 0.27;
+        b.at = now;
+        for (const c of left) if (Math.abs(c.x - b.x) < 9 && c.y === b.y && k % 2) c.at = now;
+        way.push([now, b.x + 4, b.y + 5]);
+        now += 0.27;
+        way.push([now, 14 + rnd(k, 6) * 88, 35]);
+      }
+      return (g, t) => {
+        const on2 = over(t, 0.2, 0.8), again = (x, y) => t > 6.2 + ((x >> 3) + (y >> 2)) * 0.035;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (letterAt(x, y) >= 0) {
+          if (again(x, y)) {
+            g.dot(x, y, g.ink);
+            continue;
+          }
+          if (y >= 24) {
+            if (!dither(x, y, on2)) g.dot(x, y, g.ink);
+            continue;
+          }
+          const b = bricks.find((c) => c.x === x - x % 8 && c.y === y - y % 4);
+          if (t < b.at) g.dot(x, y, on2 > 0.5 ? (x & 7) === 7 || (y & 3) === 3 ? NONE : LAMPS[(y >> 2) % 4] : g.ink);
+          else if (t < b.at + 0.12) g.dot(x, y, C.white);
+        }
+        if (t < 0.8 || t > 6.2) return;
+        let bx = 58, by = 35;
+        for (let k = 1; k < way.length; k++) if (t >= way[k - 1][0]) {
+          const [a, u, v] = way[k - 1], [b, m, n2] = way[k], p = clamp((t - a) / (b - a));
+          bx = u + (m - u) * p;
+          by = v + (n2 - v) * p;
+        }
+        const n = way.findIndex((w, k) => k % 2 === 0 && w[0] > t), next2 = way[n < 0 ? way.length - 1 : n], was = way[Math.max(0, (n < 0 ? way.length - 1 : n) - 2)], px = was[1] + (next2[1] - was[1]) * ease(span(t, was[0], next2[0]));
+        g.rect(px - 9, 36, 18, 3, C.blue);
+        g.rect(bx - 1.5, by - 1.5, 3, 3, g.ink);
+      };
+    }
+  },
+  {
+    id: "dungeon",
+    title: "Down in the dungeon",
+    tier: "uncommon",
+    about: ["dev", "text"],
+    seconds: 7,
+    best: 0.55,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.6, 0.5), way = [[4, 3], [11, 3], [11, 36], [28, 36], [28, 4], [45, 4], [45, 36], [70, 36], [70, 20], [82, 20], [82, 36], [104, 36], [104, 14]], len = way.slice(1).map(([x, y], k) => Math.abs(x - way[k][0]) + Math.abs(y - way[k][1])), all = len.reduce((a, b) => a + b), at = (d2) => {
+        let k = 0;
+        while (k < len.length - 1 && d2 > len[k]) d2 -= len[k++];
+        const p = clamp(d2 / len[k]);
+        return [way[k][0] + (way[k + 1][0] - way[k][0]) * p, way[k][1] + (way[k + 1][1] - way[k][1]) * p];
+      };
+      const d = span(t, 0.9, 5.4) * all, [px, py] = at(d);
+      g.word((x, y) => !dither(x, y, on2) ? g.ink : Math.hypot(x - px, (y - py) * 1.2) < 19 ? x % 4 === 1 && y % 5 === 2 ? g.soft : NONE : (x + y) % 3 === 0 ? g.faint : NONE);
+      if (on2 < 0.8) return;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (letterAt(x, y) < 0 && Math.hypot(x - px, (y - py) * 1.2) < 19 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => letterAt(x + u, y + v) >= 0)) g.dot(x, y, C.brown);
+      const foes = [[0.24, "G", C.green], [0.5, "$", C.gold], [0.74, "D", C.red], [0.98, ">", C.blue]];
+      for (const [p, s, c] of foes) {
+        const [x, y] = at(p * all);
+        if (d < p * all - 3 && Math.hypot(x - px, y - py) < 30) text(g, s, x - 1, y - 2, c, 1, true);
+        else if (d >= p * all - 3 && d < p * all + 9) text(g, "*", x - 1, y - 2, C.white, 1, true);
+      }
+      text(g, "@", px - 2, py - 2, C.gold, 1, true);
+    }
+  },
+  {
+    id: "jump-and-run",
+    title: "Jump and run",
+    tier: "uncommon",
+    about: ["video"],
+    seconds: 6.6,
+    best: 0.5,
+    start: () => (g, t) => {
+      const down = over(t, 0.2, 0.8) * (1 - over(t, 5.8, 6.4));
+      WORD.forEach((_, i) => g.letter(i, (_x, y2) => down > 0.5 && y2 < 21 + 2 * down + (i === 4 ? 4 : 0) ? C.green : down > 0.5 ? mix(g.ink, C.brown, 0.5) : g.ink, { sy: 1 - 0.5 * down }));
+      if (down < 0.9) return;
+      const x = -8 + (t - 0.8) * 27, stops = [-8, 12, 37, 62, 83, 104, 126], k = clamp(stops.findIndex((s) => s > x) - 1, 0, 5), p = clamp((x - stops[k]) / (stops[k + 1] - stops[k])), top = (i) => i === 5 ? 24 : 20, y0 = top(k) + (top(k + 1) - top(k)) * p, y = y0 - Math.sin(p * Math.PI) * 9;
+      stops.slice(1, 6).forEach((s, i) => {
+        if (i < 4 && x < s + 9) {
+          const w = Math.abs(Math.cos(t * 6 + i));
+          g.rect(s + 12 - 2.5 * w, 4, Math.max(1, 5 * w), 6, C.gold);
+        }
+      });
+      const f = frameOf(t, 12);
+      g.sprite([".rrrr.", "rrrrrr", ".sksk.", ".ssss.", "bbbbbb", ".bbbb.", f % 2 || p > 0.1 && p < 0.9 ? "b...b." : ".b.b.."], x - 3, y - 8, { r: C.violet, s: C.tan, k: C.black, b: C.orange }, { edge: true });
+    }
+  },
+  // Films, books and comics from Hollywood and around it.
+  {
+    id: "the-general",
+    title: "The General",
+    tier: "uncommon",
+    about: ["video"],
+    seconds: 6.6,
+    best: 0.5,
+    start: () => (g, t) => {
+      const x = 128 - span(t, 0.4, 6.1) * 215, on2 = stay(t, 0.2, 6.4, 0.4), turn = -t * 7, sepia = (v) => mix(2760728, 15785920, v);
+      g.word(mix(g.ink, g.faint, on2 * 0.7));
+      if (on2 > 0.5) {
+        g.rect(0, 38, W, 2, sepia(0.35));
+        for (let k = 0; k < W; k += 6) g.rect(k, 37, 3, 1, sepia(0.5));
+      }
+      if (x > W + 6 || x < -84) return;
+      for (let k = 0; k < 9; k++) {
+        const f = (t * 1.3 + k / 9) % 1;
+        g.disc(x + 11 + f * 46, 4 - f * 5 + Math.sin(k) * 2, 2 + f * 4, mix(sepia(0.95), g.dark ? 5592405 : 13421772, f));
+      }
+      g.rect(x - 1, 9, 54, 26, NONE);
+      g.rect(x + 6, 14, 32, 10, sepia(0.1));
+      for (const q of [12, 22, 31]) g.rect(x + q, 14, 1, 10, C.gold);
+      g.rect(x + 8, 7, 6, 8, sepia(0.1));
+      g.rect(x + 6, 5, 10, 3, sepia(0.25));
+      g.rect(x + 20, 11, 5, 3, C.gold);
+      g.rect(x + 36, 8, 15, 18, C.wine);
+      g.rect(x + 34, 6, 19, 3, sepia(0.1));
+      g.rect(x + 40, 11, 7, 7, sepia(0.8));
+      g.rect(x + 3, 24, 48, 3, C.wine);
+      for (let k = 0; k < 6; k++) g.rect(x - 4 + k * 1.2, 28 + k * 1.5, 8 - k, 1, C.gold);
+      for (const [q, r] of [[10, 4], [24, 6.5], [40, 6.5]]) {
+        g.disc(x + q, 38 - r, r, sepia(0.05), r - 2);
+        for (let k = 0; k < 4; k++) g.line(x + q, 38 - r, x + q + Math.cos(turn + k * TAU / 4) * r, 38 - r + Math.sin(turn + k * TAU / 4) * r, C.red);
+      }
+      const ry = 31.5 + Math.sin(turn) * 4, rx = x + 24 + Math.cos(turn) * 4;
+      g.rect(rx, ry, 17, 2, sepia(0.6));
+      g.sprite(["hhhhhh", ".ssss.", ".sksk.", ".ssss.", ".wwww.", "dddddd", "dd.ddd"], rx + 5, ry - 7, { h: sepia(0.55), s: 15980216, k: C.black, w: C.white, d: 4868682 }, { edge: true });
+    }
+  },
+  {
+    id: "shadow-on-the-stairs",
+    title: "The shadow on the stairs",
+    tier: "uncommon",
+    about: ["video", "image"],
+    seconds: 6.8,
+    best: 0.55,
+    start: () => (g, t) => {
+      const lit = stay(t, 0.2, 6.3, 0.8), x = -26 + over(t, 0.8, 3.6) * 78, reach = over(t, 3, 4.2), dawn = over(t, 4.7, 5.5), glow = g.dark ? 14209712 : 15854288;
+      for (let y = 0; y < H; y++) for (let u = 0; u < W; u++) {
+        const l = letterAt(u, y) >= 0;
+        if (!dither(u, y, lit)) {
+          if (l) g.dot(u, y, g.ink);
+          continue;
+        }
+        g.dot(u, y, l ? mix(glow, 8026730, 0.72) : glow);
+      }
+      if (lit < 0.5 || dawn >= 1) return;
+      const dark_ = 1315855, put = (a, b, w, h) => g.rect(a, b, w, h, (u, v) => dither(u, v, dawn) ? g.get(u, v) : dark_);
+      const bob = Math.sin(t * 5) * (reach > 0 ? 0 : 1);
+      const Y = 6 + bob;
+      put(x + 3, Y, 8, 2);
+      put(x + 2, Y + 2, 10, 6);
+      put(x + 3, Y + 8, 7, 3);
+      for (const d of [0, 1]) {
+        put(x + (d ? 12 : 0), Y + 1, 2, 4);
+        put(x + (d ? 13 : 0), Y - 1, 1, 2);
+      }
+      put(x + 12, Y + 4, 3, 2);
+      put(x + 4, Y + 11, 5, 2);
+      for (let j = 0; j < 24; j++) put(x + 3 - j * 0.28, Y + 13 + j, 9 + j * 0.5, 1);
+      const hx = x + 14 + reach * 30, hy = 19 - reach * 5;
+      for (let k = 0; k < hx - x - 8; k++) put(x + 9 + k, 21 - k * 0.18 * reach, 1, 3);
+      put(hx - 1, hy - 1, 6, 6);
+      for (let f = 0; f < 5; f++) for (let k = 0; k < 9 + reach * 5; k++) put(hx + 4 + k, hy - 2 + f * 2 + Math.sin(k * 0.3 + f + t * 2) * 1.2 + (f - 2) * k * 0.16, 1, 1);
+      if (dawn > 0) g.disc(110, 34 - dawn * 26, 6, C.gold);
+    }
+  },
+  {
+    id: "twister",
+    title: "Not in Kansas",
+    tier: "uncommon",
+    about: ["image"],
+    seconds: 7,
+    best: 0.45,
+    start: (seed) => (g, t) => {
+      const x = 172 - span(t, 0.2, 3.6) * 250, after = over(t, 2.4, 3.6) * (1 - over(t, 5.8, 6.6)), hit = (i) => clamp((mid(i) - x) / 30 + 0.1) * (t < 4.6 ? 1 : 1 - over(t, 5.6, 6.3));
+      if (after > 0) for (let y = 0; y < H; y++) {
+        const w = 6 + y * 2.1 * after;
+        for (let u = Math.round(58 - w + Math.sin(y * 0.16) * 6); u < 58 + w + Math.sin(y * 0.16) * 6; u++) if (dither(u, y, after)) g.dot(u, y, y % 5 === 0 || (u + Math.floor(y / 5) % 2 * 5) % 10 === 0 ? 13211148 : C.gold);
+      }
+      WORD.forEach((_, i) => {
+        const p = hit(i), land = over(t, 4.6 + i * 0.15, 5.4 + i * 0.15), q = p * (1 - land);
+        if (q <= 0.02) {
+          g.letter(i, g.ink);
+          return;
+        }
+        if (q > 0.97 && land === 0 && t > 3.9) return;
+        const a = t * 7 + i * 1.3;
+        turned(g, i, q * a * (1 - land), g.ink, { dx: (x + 8 - mid(i)) * q * 0.7 + Math.cos(a) * 14 * q, dy: -q * 46 + Math.sin(a) * 3 * q, s: 1 - q * 0.55 });
+      });
+      if (x > -70) for (let y = 0; y < H; y++) {
+        const w = 3 + (H - y) * 0.62, cx = x + Math.sin(y * 0.2 + t * 9) * 3 + (H - y) * 0.15;
+        for (let u = Math.round(cx - w); u < cx + w; u++) if ((Math.floor(u * 0.5 + y * 1.4 - t * 40) % 5 + 5) % 5 < 3 && dither(u, y, 0.8)) g.dot(u, y, mix(7306118, 12174540, rnd(u >> 1, y + frameOf(t, 14))));
+      }
+      if (t > 0.8 && t < 3) {
+        const a = t * 6, hx = x + 14 + Math.cos(a) * 22, hy = 10 + Math.sin(a) * 6;
+        g.sprite(["...rr...", "..rrrr..", ".rrrrrr.", ".wwwwww.", ".wbwdww.", ".wwwdww."], hx, hy, { r: C.red, w: C.white, b: C.blue, d: C.brown }, { edge: true });
+      }
+      void seed;
+    }
+  },
+  {
+    id: "tripods",
+    title: "The war of the worlds",
+    tier: "uncommon",
+    about: ["video"],
+    seconds: 7,
+    best: 0.5,
+    start: () => (g, t) => {
+      const x = -24 + over(t, 0.4, 2.6) * 66, fall = into(span(t, 5, 5.7)), up = 1 - over(t, 5.9, 6.4), ray = t > 2.8 && t < 4.7 ? span(t, 2.8, 4.4) : -1, burn = (u) => ray >= 0 && u < x + 14 + ray * 62 && u > x + 14, cool = over(t, 5.3, 6.6);
+      g.word((u, y) => burn(u) || t >= 4.7 && u > x + 14 && !dither(u, y, cool) ? y < 4 + Math.sin(u * 0.5 + t * 14) * 3 ? NONE : mix(C.orange, C.red, rnd(u >> 1, (y >> 1) + frameOf(t, 12))) : g.ink);
+      if (up <= 0) return;
+      const hy = 5 + fall * 26, tilt = fall * 9;
+      for (let k = 0; k < 3; k++) {
+        const s = Math.sin(t * 4 + k * 2.1) * (t < 2.6 ? 6 : 1), fx = x + (k - 1) * 15 + s, ky = 15 + fall * 14;
+        for (const [c, w] of [[NONE, 4], [8359319, 2]]) {
+          g.line(x + tilt, hy + 3, (x + fx) / 2 + (k - 1) * 5 + tilt, ky, c, w);
+          g.line((x + fx) / 2 + (k - 1) * 5 + tilt, ky, fx, 40, c, w);
+        }
+      }
+      g.disc(x + tilt, hy, 8.4, (u, v) => v < hy + 4 ? NONE : g.get(u, v));
+      g.disc(x + tilt, hy, 7.4, (u, v) => v < hy - 1 ? 11122624 : v < hy + 3 ? 6714237 : g.get(u, v));
+      g.rect(x + tilt + 2, hy - 1, 4, 3, fall > 0.5 ? 4473924 : C.green);
+      if (ray >= 0) {
+        const tx = x + 14 + ray * 62, ty = 10 + Math.sin(t * 9) * 6;
+        g.line(x + 6, hy, tx, ty, C.green, 2);
+        g.line(x + 6, hy, tx, ty, C.white);
+        g.disc(tx, ty, 3, C.white);
+      }
+      if (t > 4.7 && t < 5.2) text(g, "ACHOO!", x + 13, 3, C.green, 1, true);
+    }
+  },
+  {
+    id: "split-arrow",
+    title: "The arrow of Robin Hood",
+    tier: "uncommon",
+    about: ["pdf"],
+    seconds: 6,
+    best: 0.75,
+    start: () => (g, t) => {
+      const p = over(t, 0.2, 1) * (1 - over(t, 5, 5.8)), quake = (a) => t > a ? Math.sin((t - a) * 50) * 2 * Math.exp(-(t - a) * 7) : 0;
+      g.word(g.ink, [2]);
+      if (p === 0) {
+        g.letter(2);
+        return;
+      }
+      const dx = quake(1.9) + quake(3.4);
+      round(g, 2, p, 17, 0, (x, y) => {
+        const d = Math.hypot(x - 62 - dx, y - 20);
+        return mix(g.ink, d < 4 ? C.gold : d < 8 ? C.red : d < 12 ? C.blue : C.white, p);
+      }, 20);
+      if (p === 1) g.disc(62 + dx, 20, 17.5, (x, y) => Math.hypot(x - 62 - dx, y - 20) > 16.6 ? g.ink : g.get(x, y));
+      const arrow = (tip, y, c, len = 30) => {
+        g.rect(tip - len - 1, y - 2, len, 5, NONE);
+        g.rect(tip - len, y, len, 1, C.brown);
+        for (const d of [-1, 1]) for (let k = 0; k < 3; k++) g.rect(tip - len + k * 2, y + d * (1 + (k < 2 ? 1 : 0)), 3, 1, c);
+      };
+      const one2 = into(span(t, 1.6, 1.9)), two = into(span(t, 3.1, 3.4));
+      if (t > 1.6 && t < 5) {
+        if (two < 1) arrow(-6 + 68 * one2, 20 + dx * 0.3, C.green);
+        else {
+          const s = 1 + 8 * out(span(t, 3.4, 3.7));
+          for (let k = 0; k < 28; k++) for (const d of [-1, 1]) g.dot(61 - k, 20 + d * s * k / 28, C.brown);
+          arrow(62, 20 + dx * 0.3, C.red);
+        }
+      }
+      if (t > 3.1 && two < 1) arrow(-6 + 46 * two, 20, C.red);
+      if (t > 3.8 && t < 4.9) text(g, "BULLSEYE!", 80, 2, C.gold, 1, true);
+    }
+  },
+  {
+    id: "its-alive",
+    title: "It is alive",
+    tier: "uncommon",
+    about: ["dev"],
+    seconds: 6.8,
+    best: 0.7,
+    start: (seed) => (g, t) => {
+      const dark_ = stay(t, 0.2, 6.3, 0.5), bolts = [1, 1.6, 2.2], flash = bolts.some((b) => t > b && t < b + 0.09), alive = t > 2.7 && t < 6, sit = alive ? back(span(t, 2.7, 3.2)) * (1 - over(t, 5.6, 6)) : 0;
+      g.word(flash ? C.white : mix(g.ink, g.faint, dark_ * 0.5), [1]);
+      for (const [k, b] of bolts.entries()) if (t > b && t < b + 0.2) {
+        let x = 37 + (rnd(k, seed) - 0.5) * 30, y = 0;
+        while (y < 9) {
+          const nx = x + (37 - x) * 0.5 + (rnd(y, k) - 0.5) * 9, ny = y + 3;
+          g.line(x, y, nx, ny, C.gold, 2);
+          g.line(x, y, nx, ny, C.white);
+          x = nx;
+          y = ny;
+        }
+      }
+      const wob = alive ? Math.sin(t * 5) * 0.06 : t > 1 && t < 2.6 ? Math.sin(t * 60) * 0.03 : 0;
+      turned(g, 1, wob, (x, y) => alive ? y < 7 + Math.sin(x * 1.1) * 2 || x < 27 + Math.sin(y * 0.5 + t * 3) || x > 46 - Math.sin(y * 0.5 + t * 3) ? C.black : 14271594 : flash ? C.white : mix(g.ink, 14271594, over(t, 1, 2.6) * 0.5 * (1 - over(t, 6, 6.6))));
+      if (sit > 0.2) {
+        g.rect(33, 9, 8, 22, 14271594);
+        const open = t > 3.3 ? 1 : 0, look = Math.round(Math.sin(t * 2) * 1);
+        for (const x of [30, 39]) {
+          g.rect(x, 13, 5, open ? 5 : 1, open ? C.white : C.black);
+          if (open) g.rect(x + 2 + look, 15, 2, 2, C.black);
+        }
+        g.rect(33, 28, 9, 2, C.black);
+        g.rect(34, 28, 7, 1, C.white);
+        g.rect(31, 21, 1, 4, 11047487);
+        g.rect(43, 20, 1, 5, 11047487);
+      }
+      if (t > 3.7 && t < 5.5) text(g, "ALIVE!", 78, 1, C.gold, 1, true);
+    }
+  },
+  {
+    id: "jungle-eyes",
+    title: "Eyes in the jungle",
+    tier: "uncommon",
+    about: ["image"],
+    seconds: 6.6,
+    best: 0.55,
+    start: () => (g, t) => {
+      const grow = stay(t, 0.2, 6.2, 1.1), leaf = (k) => {
+        const x = rnd(k, 3) * 124 - 4, top = k % 2 === 0, y = top ? -2 : 42, len = (9 + rnd(k, 4) * 17) * grow, a = (top ? 1 : -1) * (1.57 + (rnd(k, 5) - 0.5) * 1.1) + Math.sin(t * 1.6 + k) * 0.06;
+        for (let r = 0; r < len; r++) {
+          const w = Math.sin(r / len * Math.PI) * 3.6;
+          for (let e = -w; e <= w; e++) g.dot(x + Math.cos(a) * r - Math.sin(a) * e, y + Math.sin(a) * r + Math.cos(a) * e, Math.abs(e) < 0.5 ? 940586 : k % 3 ? C.leaf : 1535283);
+        }
+      };
+      g.word(mix(g.ink, 1194530, grow * 0.7));
+      for (let k = 0; k < 34; k++) leaf(k);
+      const eyes2 = [[1.3, 16, 20, C.gold, 5], [2, 52, 25, C.green, 4], [2.6, 80, 16, C.red, 3], [3.1, 102, 24, C.gold, 6]];
+      for (const [a, x, y, c, d] of eyes2) {
+        const p = stay(t, a, 5.5, 0.2), wink = (t * 1.3 + x) % 2.4 < 0.12;
+        if (p < 0.3) continue;
+        for (const s of [-1, 1]) {
+          const u = x + s * d;
+          g.rect(u - 4, y - 3, 8, 7, 660493);
+          if (wink) {
+            g.rect(u - 2, y, 5, 1, c);
+            continue;
+          }
+          g.rect(u - 2, y - 1, 5, 3, c);
+          g.rect(u - 1, y - 2, 3, 5, c);
+          g.rect(u + Math.round(Math.sin(t * 1.4) * 1), y - 2, 1, 5, C.black);
+        }
+      }
+    }
+  },
+  {
+    id: "gertie",
+    title: "Gertie",
+    tier: "uncommon",
+    about: ["video"],
+    seconds: 7,
+    best: 0.5,
+    start: () => (g, t) => {
+      const x = 128 - over(t, 0.3, 1.8) * 38 - 0 + into(span(t, 5.4, 6.4)) * 48, eat = span(t, 2.4, 3.6), back_ = back(span(t, 4.7, 5.2)), bow = t > 3.9 && t < 4.7 ? Math.sin((t - 3.9) / 0.8 * Math.PI) * 5 : 0;
+      WORD.forEach((l, i) => {
+        if (i !== 3) {
+          g.letter(i, g.ink, i === 4 ? { dx: 0, sy: 1 - 0 } : {});
+          return;
+        }
+        if (eat >= 1 && t < 4.7) return;
+        const y0 = eat * 40;
+        g.letter(3, (u, y) => t < 4 && y < y0 + Math.floor((u - l.x) / 4) % 2 * 3 && eat > 0 ? NONE : g.ink, t > 4.7 ? { sy: back_ } : {});
+      });
+      const chew = t > 2.4 && t < 3.8 && frameOf(t, 7) % 2, c = mix(C.green, C.leaf, 0.35);
+      if (x < 126) {
+        const Y = 15 + bow + (t < 1.8 || t > 5.4 ? Math.abs(Math.sin(t * 9)) * -1.5 : 0);
+        g.sprite(DINO, x - 10, Y - (eat > 0 && eat < 1 ? 5 - eat * 6 : 0), { d: c, w: C.white }, { flip: true, edge: true, scale: 2 });
+        if (chew) g.rect(x - 9, Y + 3 - (eat < 1 ? 5 - eat * 6 : 0), 7, 2, C.wine);
+        if (t > 3.8 && t < 4.8) for (let k = 0; k < 2; k++) {
+          const f = (t * 1.6 + k * 0.5) % 1;
+          g.rect(x - 1, Y + 6 + f * 22, 2, 2, C.blue);
+        }
+      }
+    }
+  },
+  {
+    id: "walking-bed",
+    title: "The bed that walks",
+    tier: "uncommon",
+    about: ["image"],
+    seconds: 6.8,
+    best: 0.45,
+    start: () => (g, t) => {
+      const night = stay(t, 0.2, 6.2, 0.7), x = -34 + span(t, 0.5, 5) * 158, hop = Math.sin(t * 9), fall = t > 5;
+      for (let y = 0; y < H; y++) for (let u = 0; u < W; u++) {
+        const l = letterAt(u, y) >= 0;
+        if (!dither(u, y, night)) {
+          if (l) g.dot(u, y, g.ink);
+          continue;
+        }
+        if (l) {
+          const w = y > 18 && u % 6 > 2 && y % 7 > 3 && rnd(Math.floor(u / 6), Math.floor(y / 7)) > 0.5;
+          if (y > 14) g.dot(u, y, w ? C.gold : 3358827);
+        }
+      }
+      if (night < 0.5) return;
+      g.disc(98, 7, 5, 16052440);
+      for (let k = 0; k < 8; k++) g.dot(rnd(k) * W, rnd(k, 3) * 10, rnd(k, frameOf(t, 3)) > 0.3 ? C.gold : C.white);
+      if (x < W + 6) for (const [q, p] of [[2, 0], [9, 2], [24, 1], [31, 3]]) {
+        const s = Math.sin(t * 7 + p * 1.6), kx = x + q + s * 4, ky = 20 - Math.abs(s) * 2;
+        for (const [c, w] of [[NONE, 4], [C.brown, 2]]) {
+          g.line(x + q, 13, kx + 2, ky, c, w);
+          g.line(kx + 2, ky, x + q + s * 7, 27 - Math.max(0, s) * 4, c, w);
+        }
+      }
+      g.rect(x - 2, 3 + hop, 38, 12, NONE);
+      g.rect(x - 1, 2 + hop, 3, 13, C.gold);
+      g.rect(x + 33, 6 + hop, 3, 9, C.gold);
+      g.rect(x + 2, 9 + hop, 31, 5, C.white);
+      g.rect(x + 11, 7 + hop, 22, 6, (u, v) => (u + v) % 6 < 2 ? C.white : C.red);
+      g.rect(x + 3, 6 + hop, 7, 3, C.white);
+      g.rect(x + 5, 2 + hop, 5, 5, C.skin);
+      g.rect(x + 4, 1 + hop, 6, 2, C.black);
+      g.rect(x + 9, 4 + hop, 1, 1, C.black);
+      void fall;
+    }
+  },
+  {
+    id: "pow",
+    title: "Pow!",
+    tier: "uncommon",
+    about: ["image"],
+    seconds: 5.6,
+    best: 0.4,
+    start: () => {
+      const hits = [[0.6, 28, 20, "POW!", C.red, C.gold], [1.7, 84, 18, "ZAP!", C.blue, C.white], [2.8, 54, 21, "BOOM!", C.gold, C.red]];
+      return (g, t) => {
+        const on2 = stay(t, 0.2, 5.3, 0.5), k = hits.filter(([a2]) => t >= a2).length - 1, f = k < 0 ? 9 : t - hits[k][0], shake = f < 0.25 ? Math.round(Math.sin(t * 90) * 2) : 0;
+        WORD.forEach((_, i) => g.letter(i, (x, y) => {
+          if (!dither(x, y, on2)) return g.ink;
+          const r = 2.6 * (1 - y / H) + 0.3, d = Math.hypot(x % 5 - 2, y % 5 - 2);
+          return d < r ? C.red : C.gold;
+        }, { dx: shake * (i % 2 ? 1 : -1) }));
+        if (k < 0 || (k < 2 ? f > 1.02 : f > 2)) return;
+        const [, cx, cy, s, a, b] = hits[k], p = back(span(f, 0, 0.16)) * (1 - into(span(f, k < 2 ? 0.85 : 1.7, k < 2 ? 1.02 : 2)));
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const u = (x - cx) / 1.7, v = y - cy, n = Math.atan2(v, u), R = (13 + 6 * Math.abs((n / TAU * 11 + 11) % 1 * 2 - 1)) * p, d = Math.hypot(u, v);
+          if (d < R + 1.6) g.dot(x, y, d < R - 3 ? a : d < R ? b : C.black);
+        }
+        if (p > 0.8) {
+          const sc = 2, w = textWidth(s, sc);
+          for (const [u, v] of [[1, 1], [2, 1], [1, 2]]) text(g, s, cx - w / 2 + u, cy - 5 + v, C.black, sc);
+          text(g, s, cx - w / 2, cy - 5, C.white, sc);
+        }
+      };
+    }
+  },
+  // Films and tales from India.
+  {
+    id: "first-reel",
+    title: "Raja Harishchandra",
+    tier: "uncommon",
+    about: ["video"],
+    seconds: 7,
+    best: 0.55,
+    start: (seed) => (g, t) => {
+      const open = 74 * out(span(t, 0.3, 1.6)) * (1 - over(t, 5.6, 6.6)), flick = rnd(frameOf(t, 14), seed) * 0.14, sep = (v) => mix(2826521, 15984329, clamp(v - flick)), inside = (x, y) => Math.hypot(x - 58, (y - 20) * 1.25) < open;
+      g.word();
+      if (open < 1) return;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y)) {
+        const arch = Math.abs((x + 4) % 36 - 18), col = arch > 13 && y > 8, l = letterAt(x, y) >= 0;
+        g.dot(x, y, y > 33 ? sep(0.45) : col ? sep(0.62) : y < 8 + Math.max(0, arch - 8) * 0.8 ? sep(0.55) : mix(sep(0.92), sep(0.6), l ? 0.35 : 0));
+      }
+      const put = (s, x, y, h, flip = false) => {
+        s.forEach((r, j) => [...r].forEach((c, i) => {
+          const v = h[c];
+          if (v !== void 0) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
+            const X = Math.round(x) + (flip ? r.length - 1 - i : i) * 2 + a, Y = Math.round(y) + j * 2 + b;
+            if (inside(X, Y)) g.dot(X, Y, v);
+          }
+        }));
+      };
+      const give = over(t, 2.6, 3.8), robe = { s: sep(0.75), r: sep(0.2), g: C.gold };
+      put(give > 0 ? [".....", ".....", ...KING.slice(2)] : KING, 36, 18 + (t < 2.4 ? 0 : Math.sin(over(t, 2.2, 2.6) * Math.PI) * 2), robe);
+      if (give > 0) put(["g.g.g", "ggggg"], 36 + 34 * give, 18 - Math.sin(give * Math.PI) * 10 - 2 * give, { g: C.gold });
+      put([".www.", ".sss.", ".www.", "ooooo", "ooooo", "ooooo", "ooooo", ".o.o."], 70, 18, { w: sep(1), s: sep(0.7), o: sep(0.4) });
+      for (let k = 0; k < 2; k++) {
+        const x = Math.floor(rnd(frameOf(t, 9), k) * W);
+        for (let y = 0; y < H; y++) if (inside(x, y) && rnd(y >> 2, k) > 0.3) g.dot(x, y, sep(1.1));
+      }
+      for (let k = 0; k < 5; k++) {
+        const x = rnd(frameOf(t, 12), k + 5) * W, y = rnd(frameOf(t, 12), k + 9) * H;
+        if (inside(x, y)) g.dot(x, y, sep(0));
+      }
+      if (t > 1.8 && t < 5.2 && inside(12, 6)) text(g, "1913", 50, 2, sep(0.1));
+    }
+  },
+  {
+    id: "dance-number",
+    title: "And now they all dance",
+    tier: "uncommon",
+    about: ["audio", "video"],
+    seconds: 7.4,
+    best: 0.45,
+    start: (seed) => {
+      const suits = [C.pink, C.orange, C.gold, C.green, C.violet];
+      return (g, t) => {
+        const on2 = stay(t, 0.2, 7, 0.5), beat = (t - 0.7) * 2.4, n = Math.floor(beat), f = beat - n, dance = t > 0.7 && t < 6.6;
+        for (let k = 0; k < 40 * on2; k++) {
+          const x = rnd(k, seed) * W, y = (rnd(k, 2) + t * 0.25) % 1 * H;
+          if (dance) g.rect(x, y, 2, 1, suits[k % 5]);
+        }
+        WORD.forEach((_, i) => {
+          const c = mix(g.ink, suits[(i + (clamp(n, 0, 14) >> 2)) % 5], on2);
+          if (!dance) {
+            g.letter(i, c);
+            return;
+          }
+          const step = (n >> 2) % 4, s = n % 2 ? 1 : -1, sw = Math.sin(f * Math.PI);
+          if (step === 0) turned(g, i, s * sw * 0.2, c, { dy: 3 - sw * 5, s: 0.84 });
+          else if (step === 1) g.letter(i, c, { sy: 0.84 - 0.22 * ((i + n) % 2 ? sw : 0), foot: 1 });
+          else if (step === 2) g.letter(i, c, { sx: Math.cos(over(f + (n % 4 < 3 ? 0 : 0), 0, 1) * Math.PI * 2) || 0.01, sy: 0.84, foot: 1 });
+          else g.letter(i, c, { dx: s * sw * 5, sy: 0.84 - 0.1 * sw, foot: 1 });
+        });
+        const y0 = -8 + 8 * on2;
+        for (let x = 0; x < W; x += 3) {
+          const y = y0 + Math.sin(x % 29 / 29 * Math.PI) * 6;
+          g.disc(x, y, 1.7, x % 2 ? C.orange : C.gold);
+        }
+        if (dance && f < 0.5) for (let k = 0; k < 14; k++) {
+          const q = n % 5, a = rnd(k, n) * TAU, r = f * 34 * rnd(k, 3);
+          g.rect(mid(q) + Math.cos(a) * r, 14 + Math.sin(a) * r * 0.7, 2, 2, suits[(k + n) % 5]);
+        }
+      };
+    }
+  },
+  {
+    id: "hero-entry",
+    title: "The hero makes an entrance",
+    tier: "uncommon",
+    about: ["video"],
+    seconds: 7,
+    best: 0.62,
+    start: () => (g, t) => {
+      const zoom = over(t, 0.3, 1) * (1 - over(t, 6.1, 6.8)), blast = t - 2, boom = blast > 0 && t < 6 ? 1 : 0, gone = over(t, 5.7, 6.6), slide = t < 4 ? over(t, 2.6, 3.4) : 1 - over(t, 5.6, 6);
+      if (boom) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const h = 34 * out(span(blast, 0, 0.5)) * (0.62 + 0.38 * Math.sin(x * 0.13 + t * 3) * Math.sin(x * 0.31 - t * 5)), v = H - y;
+        if (v < h && !dither(x, y, gone)) {
+          const p = v / h + (rnd(x >> 1, (y >> 1) + frameOf(t, 10)) - 0.5) * 0.35;
+          g.dot(x, y, p < 0.35 ? C.gold : p < 0.7 ? C.orange : p < 0.95 ? C.red : 5904912);
+        }
+      }
+      const walk = t > 0.8 && t < 6 ? Math.sin(t * 3.2) : 0;
+      WORD.forEach((_, i) => {
+        const c = boom ? mix(C.black, g.ink, gone) : g.ink, k = i === 0 ? 1 : 1 - 0.16 * zoom;
+        if (boom && gone < 0.5) {
+          g.letter(i, C.gold, { dy: (i ? Math.abs(walk) * -1 : -Math.abs(walk) * 2) - 1, sx: k, sy: k });
+        }
+        g.letter(i, c, { dy: i ? Math.abs(walk) * -1 : -Math.abs(walk) * 2, sx: k, sy: k });
+      });
+      if (slide > 0) {
+        const y = 0 - (1 - slide) * 12 - Math.abs(walk) * 2;
+        g.rect(1, y + 1, 22, 2, C.black);
+        g.rect(1, y, 22, 2, C.gold);
+        for (const x of [2, 13]) {
+          g.rect(x, y, 9, 7, C.gold);
+          g.rect(x + 1, y + 1, 7, 5, C.deep);
+          g.rect(x + 2, y + 2, 2, 1, C.white);
+          g.rect(x + 4, y + 3, 1, 1, C.white);
+        }
+        if (t > 3.4 && t < 3.9) {
+          const s = Math.sin((t - 3.4) / 0.5 * Math.PI) * 5;
+          g.rect(19 - s, y + 2, s * 2 + 1, 1, C.white);
+          g.rect(19, y + 2 - s, 1, s * 2 + 1, C.white);
+        }
+      }
+      for (let k = 0; k < (boom ? 12 : 0); k++) {
+        const f = (blast * 0.5 + rnd(k)) % 1;
+        if (gone < 0.6) g.rect(rnd(k, 4) * W, 36 - f * 40, 1, 2, C.gold);
+      }
+    }
+  },
+  {
+    id: "thirsty-crow",
+    title: "The thirsty crow",
+    tier: "uncommon",
+    about: ["number"],
+    seconds: 7.4,
+    best: 0.6,
+    start: () => (g, t) => {
+      const n = clamp(Math.floor((t - 1.6) / 0.45), 0, 7), level = 8 + n * 2.1 - 9 * over(t, 5.2, 6), wet = stay(t, 0.3, 7, 0.5), come = over(t, 0.5, 1.3), go = into(span(t, 6.2, 7));
+      g.word((_x, _y) => g.ink);
+      if (wet > 0.2) {
+        g.rect(58, 8, 8, 24, (_x, y2) => y2 > 32 - level * wet ? y2 < 33.2 - level * wet ? C.white : C.blue : NONE);
+        for (let k = 0; k < n * wet; k++) {
+          g.rect(58 + k * 3 % 7, 31 - Math.floor(k / 2.4) * 2, 2, 2, k % 2 ? 10129280 : 7300956);
+        }
+      }
+      const f = (t - 1.6) % 0.45 / 0.45, dropping = t > 1.4 && t < 4.9, drink = t > 5.1 && t < 6.1, x = 118 - 48 * come + go * 50, y = 2 + (1 - come) * -6 - go * 16 + (drink ? 3 + Math.sin(t * 12) * 1.5 : 0);
+      const fly = come < 1 || go > 0;
+      if (dropping && t > 1.6) g.rect(61, 6 + f * f * (26 - level), 2, 2, 10129280);
+      if (t > 0.5 && go < 1) {
+        g.sprite(CROW, x - 4 - (dropping && f < 0.3 ? 1 : 0), y - 2 + 0, { k: g.dark ? 1052688 : C.black, w: C.white, y: C.yellow }, { edge: true });
+        if (g.dark) g.sprite(CROW, x - 4 - (dropping && f < 0.3 ? 1 : 0), y - 2, { k: 6253450, w: C.white, y: C.yellow });
+        if (fly && frameOf(t, 9) % 2) for (let k = 0; k < 6; k++) g.rect(x + 1 + k, y - k * 0.8, 2, 3, g.dark ? 6253450 : C.black);
+      }
+      if (t > 5.9 && t < 6.6) text(g, "AAH", 40, 2, C.blue, 1, true);
+    }
+  },
+  {
+    id: "betaal",
+    title: "Vikram and Betaal",
+    tier: "uncommon",
+    about: ["text"],
+    seconds: 7,
+    best: 0.5,
+    start: () => (g, t) => {
+      const night = stay(t, 0.2, 6.7, 0.5), x = 8 + over(t, 0.8, 3.4) * 48, away = over(t, 4.6, 5.8), ask = t > 2 && t < 3.6, say = t > 3.7 && t < 4.6;
+      for (let y = 0; y < H; y++) for (let u = 0; u < W; u++) {
+        const l = letterAt(u, y) >= 0;
+        if (l) g.dot(u, y, dither(u, y, night) ? mix(g.ink, g.dark ? 2304330 : 11186390, 0.82) : g.ink);
+      }
+      if (night < 0.8) return;
+      g.disc(100, 8, 5, 16052440);
+      g.rect(6, 14, 3, 26, C.brown);
+      for (const [a, b] of [[-4, 8], [3, 3], [12, 7], [6, 10]]) g.disc(a + 4, b, 5, 2902570);
+      const f = frameOf(t, 7), walk = t < 3.4;
+      g.sprite(man(walk ? f : 0, "gggggg.").map((r) => r), x, 20, { g: C.gold, s: C.skin, c: C.red, p: C.white }, { edge: true, scale: 2 });
+      const bx = x - 6 + (6 - x) * away, by = 15 - Math.sin(away * Math.PI) * 14 - away * 8, wisp = Math.sin(t * 6);
+      g.sprite(["..www..", ".wwwww.", ".wkwkw.", ".wwwww.", ".wwwwww", "wwwwww.", ".www.w.", "w.w...."], bx + 1, by - 6 + wisp, { w: g.dark ? 13625599 : 10274024, k: C.red }, { edge: true, scale: 2 });
+      if (ask) tag(g, "?", x + 30, 3, C.violet, 2, back(span(t, 2, 2.3)));
+      if (say) tag(g, "!", x + 30, 3, C.gold, 2, back(span(t, 3.7, 3.9)));
+    }
+  },
+  {
+    id: "flying-carpet",
+    title: "The flying carpet",
+    tier: "uncommon",
+    about: ["image"],
+    seconds: 6.8,
+    best: 0.5,
+    start: (seed) => (g, t) => {
+      const lift = over(t, 1.2, 2), land = over(t, 5.2, 6), p = span(t, 1.7, 5.4), a = p * TAU, dx = -46 * (1 - Math.cos(a)) * 1, dy = -Math.sin(a) * 4 - 6 * lift * (1 - land), roll = over(t, 0.3, 1.1) * (1 - over(t, 6, 6.5)), s = 1 - 0.45 * lift * (1 - land);
+      g.word((x, y) => (rnd(x >> 1, seed) > 2 ? NONE : g.ink) + 0 * y, [4]);
+      const cx = 104 + dx, cy = 36 + dy * 1.6 - 4 * lift * (1 - land), w = 26 * roll;
+      if (w > 1) for (let k = -w / 2 - 2; k <= w / 2 + 2; k++) {
+        const y = cy + Math.sin(k * 0.3 + t * 8) * 1.8 * lift * (1 - land), e = Math.abs(k) > w / 2;
+        g.rect(cx + k, y - 1, 1, 6, NONE);
+        if (!e) g.rect(cx + k, y, 1, 4, (_x, v) => Math.abs(Math.abs(k) - w / 2) < 2 ? C.gold : v === Math.round(y) || v === Math.round(y) + 3 ? C.gold : Math.floor(k + 40) % 6 < 3 ? C.red : C.wine);
+        else if (frameOf(t, 6) % 2) g.rect(cx + k, y + 1, 1, 2, C.gold);
+      }
+      const c = lift > 0 && land < 1 ? C.blue : g.ink;
+      g.letter(4, NONE, { dx, dy: dy * 1.6 - 5 * lift * (1 - land) - 1, sx: s + 0.08 * lift * (1 - land), sy: s + 0.05 * lift * (1 - land), foot: 1 });
+      g.letter(4, c, { dx, dy: dy * 1.6 - 5 * lift * (1 - land) - 1 * roll * lift * (1 - land), sx: s, sy: s, foot: 1 });
+      if (lift === 1 && land === 0) for (let k = 0; k < 7; k++) {
+        const q = clamp(p - 0.02 - k * 0.02), b = q * TAU, sx = 104 - 46 * (1 - Math.cos(b)), sy = 34 - Math.sin(b) * 6;
+        g.dot(sx + (rnd(k, frameOf(t, 9)) - 0.5) * 8, sy + rnd(k, 5) * 8 - 8, k % 2 ? C.gold : C.white);
+      }
+    }
+  },
+  {
+    id: "kite-fight",
+    title: "Kite fight",
+    tier: "uncommon",
+    about: ["vector"],
+    seconds: 6.8,
+    best: 0.5,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.4, 0.5), cut = 3.6, drift = Math.max(0, t - cut), A = [40 + Math.sin(t * 1.7) * 14 * on2, 9 + Math.cos(t * 2.3) * 5 + (1 - on2) * -26], B = [78 - Math.sin(t * 1.5) * 16 + drift * 16, 10 + Math.cos(t * 1.9 + 1) * 5 + (1 - on2) * -26 + drift * drift * 7];
+      WORD.forEach((_, i) => g.letter(i, g.ink, { sy: 1 - 0.42 * on2 }));
+      const string = (x0, y0, x1, y1, c) => {
+        for (let k = 0; k <= 40; k++) {
+          const p = k / 40;
+          g.dot(x0 + (x1 - x0) * p, y0 + (y1 - y0) * p + Math.sin(p * Math.PI) * 4, c);
+        }
+      };
+      const kite = ([x, y], c, d, a) => {
+        for (let v = -8; v <= 8; v++) for (let u = -8; u <= 8; u++) {
+          const r = u * Math.cos(a) + v * Math.sin(a), q = v * Math.cos(a) - u * Math.sin(a), n = Math.abs(r) + Math.abs(q);
+          if (n < 8.6) g.dot(x + u, y + v, n > 7.4 ? NONE : r > 0 === q > 0 ? c : d);
+        }
+        for (let k = 1; k < 5; k++) g.rect(x + Math.sin(t * 9 + k) * 1.5, y + 7 + k * 1.6, 2, 1, k % 2 ? c : d);
+      };
+      if (on2 > 0.1) {
+        string(12, 20, A[0], A[1], g.soft);
+        if (t < cut) string(104, 24, B[0], B[1], g.soft);
+        else string(104, 24, 104 - 14 * (1 - span(drift, 0, 0.8)), 24 - 10 * (1 - span(drift, 0, 0.8)), g.soft);
+        kite(A, C.red, C.gold, Math.sin(t * 2) * 0.3);
+        if (B[1] < 52) kite(B, C.blue, C.white, t < cut ? Math.sin(t * 2.4) * 0.3 : drift * 3);
+      }
+      if (t > cut - 0.05 && t < cut + 0.15) for (let k = 0; k < 8; k++) {
+        const d = k / 8 * TAU;
+        g.line(59 + Math.cos(d) * 3, 14 + Math.sin(d) * 3, 59 + Math.cos(d) * 8, 14 + Math.sin(d) * 8, C.gold);
+      }
+      if (t > 3.9 && t < 5.7) text(g, "KAI PO CHE!", 58 - textWidth("KAI PO CHE!") / 2, 33, C.red, 1, true);
+    }
+  }
+];
+
 // ../../../../../home/claude/tools/src/app/pixels/season.ts
-var TAU3 = Math.PI * 2;
-var mid3 = (i) => WORD[i].x + WORD[i].w / 2;
 var TOPS = Array.from({ length: W }, (_, x) => {
   for (let y = 0; y < H; y++) if (letterAt(x, y) >= 0) return y;
   return H;
@@ -1204,7 +3109,7 @@ var BAT = [["o.........o", "oo..o.o..oo", "ooo.ooo.ooo", "ooooooooooo", ".o.oooo
 var GHOST = ["...wwwww...", "..wwwwwww..", ".wwwwwwwww.", ".wwkkwkkww.", ".wwkkwkkww.", ".wwwwwwwww.", ".wwwwkwwww.", ".wwwwkwwww.", ".wwwwwwwww.", ".wwwwwwwww.", ".ww.www.ww.", "..w..w..w.."];
 var DIYA = ["oooooooooooo", ".oyooyooyoo.", "..oooooooo..", "...oooooo..."];
 var snowing = (g, t, seed, amount, c = g.pale) => {
-  for (let k = 0; k < 46 * amount; k++) {
+  for (let k = 0; k < Math.floor(46 * amount); k++) {
     const v = 7 + rnd(k, seed) * 9, y = (rnd(k, 1) * 46 + t * v) % 46 - 3, x = rnd(k, 2) * W + Math.sin(t * 1.4 + k) * 3;
     if (letterAt(Math.round(x), Math.round(y)) < 0 || k % 3 === 0) g.dot(x, y, letterAt(Math.round(x), Math.round(y)) >= 0 ? C.sky : c);
   }
@@ -1301,16 +3206,17 @@ var SEASONS = [
     season: "christmas",
     seconds: 6.6,
     start: (seed) => (g, t) => {
-      const grow = back(span(t, 0.3, 1.2)) * (1 - ease(span(t, 5.7, 6.3))), lit = t > 1.4;
-      g.word(g.ink, grow > 0.15 ? [0] : []);
+      const grown = Math.min(over(t, 0.2, 1.2), 1 - over(t, 5.6, 6.4)), line = 40 * (1 - grown), grow = 1, lit = t > 1.4 && t < 5.7;
+      g.word(g.ink, [0]);
+      g.letter(0, (_, y) => y < line ? g.ink : NONE);
       snowing(g, t, seed, hold(t, 0, 6.6, 1) * 0.5);
-      if (grow <= 0.15) return;
+      if (grown <= 0) return;
       const top = 5, row = (y) => {
         const k = y - top;
         return k < 0 ? 0 : k < 9 ? 1 + k * 0.85 : k < 19 ? 4 + (k - 9) * 0.75 : k < 30 ? 6 + (k - 19) * 0.55 : 0;
       };
-      g.rect(10, 34, 4, 6, C.brown);
-      for (let y = 0; y < 36; y++) {
+      g.rect(10, Math.max(34, line), 4, 40, C.brown);
+      for (let y = Math.ceil(line); y < 36; y++) {
         const w = Math.round(row(y) * clamp(grow, 0, 1.15));
         for (let x = -w; x < w; x++) g.dot(12 + x, y, x > w - 3 || rnd(x + 40, y) > 0.82 ? C.leaf : C.green);
       }
@@ -1323,8 +3229,8 @@ var SEASONS = [
           if (t > 1.5 + k * 0.13) g.rect(x, y, 2, 2, (k + Math.floor(t * 4)) % 3 ? LAMPS[k % 4] : C.white);
         });
       }
-      if (t > 1.2 && t < 5.9) {
-        const s = back(span(t, 1.2, 1.6)), r = 2 + s * 2 + Math.sin(t * 8) * 0.4;
+      if (t > 1.2 && t < 5.7) {
+        const s = back(span(t, 1.2, 1.6)) - 1.6 * into(span(t, 5.4, 5.7)), r = 2 + s * 2 + Math.sin(t * 8) * 0.4;
         for (let y = -5; y < 6; y++) for (let x = -5; x < 6; x++) if (Math.abs(x) + Math.abs(y) < r || Math.abs(x) < 1 && Math.abs(y) <= r || Math.abs(y) < 1 && Math.abs(x) <= r) g.dot(12 + x, 4 + y, C.gold);
       }
     }
@@ -1358,7 +3264,7 @@ var SEASONS = [
           }
           const p = (age - 0.4) / 1.3, r = out(p) * 15;
           for (let k = 0; k < 20; k++) {
-            const a = k / 20 * TAU3, q = k % 2 ? 1 : 0.6;
+            const a = k / 20 * TAU, q = k % 2 ? 1 : 0.6;
             if (p > 0.55 && (k + Math.floor(t * 15)) % 3 === 0) continue;
             const x = s.x + Math.cos(a) * r * q, y = s.y + Math.sin(a) * r * q * 0.9 + p * p * 7;
             g.rect(x - 1, y - 1, 3, 3, NONE);
@@ -1376,7 +3282,7 @@ var SEASONS = [
     seconds: 5.4,
     start: (seed) => (g, t) => {
       const beat = (b) => Math.max(0, Math.sin(t * 7 + b)) ** 4, on2 = hold(t, 0.2, 5.2, 0.5);
-      WORD.forEach((_, i) => g.letter(i, (i === 1 || i === 2) && on2 > 0.5 ? dither(0, i, on2) ? C.red : g.ink : g.ink, { sy: 1 - 0.1 * beat(i) * on2 }));
+      WORD.forEach((_, i) => g.letter(i, (x, y) => (i === 1 || i === 2) && dither(x, y, on2 * 1.2) ? C.red : g.ink, { sy: 1 - 0.1 * beat(i) * on2 }));
       for (let k = 0; k < 13; k++) {
         const p = (t * 0.42 + rnd(k, seed)) % 1, x = rnd(k, 5) * 110, y = 44 - p * 56;
         if (t < 0.3 + rnd(k) || t > 4.4 + rnd(k) * 0.7) continue;
@@ -1406,7 +3312,7 @@ var SEASONS = [
           const age = t - s.at;
           if (age < 0 || age > 1.3) continue;
           for (let k = 0; k < 26; k++) {
-            const a = rnd(k, s.x) * TAU3, d = s.r * (0.5 + rnd(k, 2)) * out(age / 1.3) * 1.2;
+            const a = rnd(k, s.x) * TAU, d = s.r * (0.5 + rnd(k, 2)) * out(age / 1.3) * 1.2;
             if (!dither(k, k >> 2, 1.1 - age)) continue;
             g.dot(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d * 0.8 + age * age * 6, s.c);
           }
@@ -1421,14 +3327,20 @@ var SEASONS = [
     season: "halloween",
     seconds: 6.4,
     start: () => (g, t) => {
-      const on2 = hold(t, 0.3, 6, 0.6), lit = on2 > 0.9;
-      g.word(g.ink, on2 > 0.15 ? [1, 2] : []);
-      if (on2 > 0.15) [1, 2].forEach((i) => {
-        const cx = mid3(i) - 0.5, r = 11.5, glow = Math.floor(t * 9 + i * 3) % 4 ? C.gold : C.yellow;
-        g.rect(cx - 1, 4, 3, 6, C.leaf);
-        g.rect(cx + 1, 3, 3, 2, C.leaf);
+      const swell = Math.min(over(t, 0.2, 1), 1 - over(t, 5.4, 6.2)), on2 = Math.min(over(t, 0.7, 1.2), 1 - over(t, 5.1, 5.6)), lit = on2 > 0.9;
+      g.word(g.ink, [1, 2]);
+      for (const i of [1, 2]) {
+        const p = swell;
+        if (on2 < 1) ring(g, mid(i), 20 + 3 * p, [12 - 0.5 * p, 20 - 7 * p, 11 * p], [4 * (1 - on2), 12 - 6 * p - 6 * on2, 4 * p], (x, y) => dither(x, y, on2) ? C.orange : g.ink);
+      }
+      if (on2 > 0) [1, 2].forEach((i) => {
+        const cx = mid(i) - 0.5, r = 11.5, glow = Math.floor(t * 9 + i * 3) % 4 ? C.gold : C.yellow;
+        if (lit) {
+          g.rect(cx - 1, 5, 3, 6, C.leaf);
+          g.rect(cx + 1, 4, 3, 2, C.leaf);
+        }
         for (let y = -14; y < 15; y++) for (let x = -12; x < 13; x++) {
-          if ((x / r) ** 2 + (y / 13) ** 2 > on2 * on2) continue;
+          if ((x / r) ** 2 + (y / 13) ** 2 > 1 || !dither(cx + x + 0.5, 23 + y, on2 * 1.2)) continue;
           const rib = Math.abs(Math.sin(x * 0.52)) < 0.28 && Math.abs(x) > 1;
           g.dot(cx + x, 23 + y, rib ? 12077069 : C.orange);
         }
@@ -1474,7 +3386,7 @@ var SEASONS = [
         }
       });
       for (const cx of [37, 62]) if (t > 2.4 && t < 5.4) for (let k = 0; k < 12; k++) {
-        const f = Math.floor(t * 15), a = rnd(k, f + cx) * TAU3, r = 2 + rnd(k, f) * 7;
+        const f = Math.floor(t * 15), a = rnd(k, f + cx) * TAU, r = 2 + rnd(k, f) * 7;
         g.dot(cx + Math.cos(a) * r * 0.8, 17 + Math.sin(a) * r, k % 3 ? C.gold : [C.pink, C.blue, C.green][(k + seed) % 3]);
       }
     }
@@ -1504,7 +3416,7 @@ var fromMoon = (at, full = false) => {
   return days - Math.round(days / MONTH) * MONTH;
 };
 function seasonsAt(d) {
-  const m = d.getMonth() + 1, day = d.getDate(), at = d.getTime(), md = m * 100 + day, all = [];
+  const m = d.getMonth() + 1, day2 = d.getDate(), at = d.getTime(), md = m * 100 + day2, all = [];
   if (md >= 1201 || md <= 102) all.push("christmas");
   if (md >= 1229 || md <= 105) all.push("newyear");
   if (md >= 210 && md <= 214) all.push("valentine");
@@ -1518,9 +3430,2916 @@ function seasonsAt(d) {
   return all;
 }
 
+// ../../../../../home/claude/tools/src/app/pixels/tools-image.ts
+var edgeOf = (x, y) => letterAt(x, y) >= 0 && (letterAt(x - 1, y) !== letterAt(x, y) || letterAt(x + 1, y) !== letterAt(x, y) || letterAt(x, y - 1) < 0 || letterAt(x, y + 1) < 0);
+var clear = (g, x, y) => ((x >> 2) + (y >> 2)) % 2 ? g.dark ? 3947580 : 14474460 : NONE;
+var picture = (x, y, t = 0) => photo(x / W, y / H, t);
+var RUN = [
+  ["...oo...", "...oo...", "..ooo...", ".o.ooo..", "o..oo.o.", "...oo...", "..o.oo..", ".o...o..", "o....o..", "......o."],
+  ["...oo...", "...oo...", "..ooo...", "..oooo..", ".o.oo...", "...oo...", "...ooo..", "...o.o..", "..o.o...", "..o....."],
+  ["...oo...", "...oo...", "..oooo..", ".o.oo.o.", "...oo...", "...oo...", "..oo.o..", "..o...o.", ".o....o.", "o......."],
+  ["...oo...", "...oo...", "...oo...", "..oooo..", "...oo.o.", "...oo...", "...oo...", "..o.oo..", "..oo.o..", ".....o.."]
+];
+var IMAGE = [
+  {
+    id: "outlines",
+    title: "Down to the outlines",
+    tier: "common",
+    tools: ["svg-editor"],
+    about: ["vector"],
+    seconds: 6,
+    start: () => {
+      const paths = WORD.map((_, i) => {
+        const all = [];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (letterAt(x, y) === i && edgeOf(x, y)) all.push([x, y]);
+        const path = [all.shift()];
+        while (all.length) {
+          const [a, b] = path.at(-1);
+          let k = 0, d = 1e9;
+          all.forEach(([x, y], n) => {
+            const q = (x - a) ** 2 + (y - b) ** 2;
+            if (q < d) {
+              d = q;
+              k = n;
+            }
+          });
+          path.push(all.splice(k, 1)[0]);
+        }
+        return path;
+      });
+      return (g, t) => {
+        const empty = over(t, 0.3, 0.9) * (1 - over(t, 4.6, 5.6)), p = span(t, 0.8, 3);
+        g.word((x, y) => dither(x, y, empty) ? NONE : g.ink);
+        paths.forEach((path, i) => {
+          const n = path.length * p;
+          for (let k = 0; k < n; k++) if (empty > 0) g.dot(path[k][0], path[k][1], dither(k, k >> 2, empty * 1.3) ? LAMPS[i % 4] : g.ink);
+          if (p > 0 && p < 1) {
+            const [x, y] = path[Math.floor(n)];
+            g.rect(x - 2, y - 2, 5, 5, NONE);
+            g.rect(x - 1, y - 1, 3, 3, g.ink);
+          }
+        });
+        if (t > 3 && t < 4.6) {
+          const f = Math.floor((t - 3) / 0.3);
+          WORD.forEach((l, i) => {
+            for (const y of [0, H - 1]) for (const x of [l.x, l.x + l.w - 1]) if (letterAt(x, y) === i) {
+              g.rect(x - 2, y - 2, 5, 5, NONE);
+              g.rect(x - 1, y - 1, 3, 3, f % 5 === i ? C.gold : g.ink);
+            }
+          });
+        }
+      };
+    }
+  },
+  {
+    id: "squeezed",
+    title: "Fewer kilobytes",
+    tier: "common",
+    tools: ["compress-image"],
+    about: ["image"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.1, 5.5, 0.6), q = over(t, 1.2, 3), n = [1, 2, 4, 8][Math.floor(q * 3.99)] || 1;
+      g.word((x, y) => dither(x, y, on2) ? picture(Math.floor(x / n) * n + n / 2, Math.floor(y / n) * n + n / 2) : g.ink);
+      const up = stay(t, 0.6, 5.1, 0.3), kb = Math.round(980 - 860 * out(q)), s = `${kb}KB`;
+      tag(g, s, 58, 12, t > 3 ? C.green : C.black, 2, up);
+      if (t > 3.1 && t < 4.8) tick(g, 84, 16, C.green, 1);
+    }
+  },
+  {
+    id: "handles",
+    title: "Corner handles",
+    tier: "common",
+    tools: ["resize-image"],
+    about: ["image"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const k = 1 - 0.52 * over(t, 0.8, 1.8) + 0.52 * over(t, 3.3, 4.6), on2 = stay(t, 0.2, 5.3, 0.3), w = W * k, h = H * k;
+      small(g, 0, 0, w, h);
+      if (on2 > 0.1) {
+        for (let i = 0; i < w; i++) if ((i + frameOf(t, 10)) % 4 < 2) for (const y of [0, h - 1]) g.dot(i, y, C.blue);
+        for (let j = 0; j < h; j++) if ((j + frameOf(t, 10)) % 4 < 2) for (const x of [0, w - 1]) g.dot(x, j, C.blue);
+        for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) {
+          g.rect(x - 3, y - 3, 7, 7, NONE);
+          g.rect(x - 2, y - 2, 5, 5, C.blue);
+          g.rect(x - 1, y - 1, 3, 3, C.white);
+        }
+      }
+      if (k < 0.75) {
+        const s = `${Math.round(1200 * k)}X${Math.round(414 * k)}`;
+        text(g, s, w + 5, 6, g.ink);
+        text(g, `${Math.round(k * 100)}%`, w + 5, 17, C.blue, 2);
+      }
+    }
+  },
+  {
+    id: "mirror",
+    title: "Mirror, mirror",
+    tier: "common",
+    tools: ["rotate-and-flip-image"],
+    about: ["image"],
+    seconds: 5.4,
+    start: () => (g, t) => {
+      const flip = (a) => Math.cos(over(t, a, a + 0.75) * Math.PI), x = flip(0.4) * flip(3.1), y = flip(1.7) * flip(4.2), thin = Math.min(Math.abs(x), Math.abs(y));
+      const kx = Math.max(0.02, Math.abs(x)), ky = Math.max(0.03, Math.abs(y));
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        let u = (i + 0.5 - 58) / kx + 58, v = (j + 0.5 - 20) / ky + 20;
+        if (x < 0) u = W - u;
+        if (y < 0) v = H - v;
+        const l = letterAt(Math.floor(u), Math.floor(v));
+        if (l >= 0) g.dot(i, j, thin < 0.97 ? mix(g.ink, x < 0 !== y < 0 ? C.blue : C.red, (1 - thin) * 1.3) : g.ink);
+      }
+      if (thin < 0.97) for (let k = 0; k < (Math.abs(x) < Math.abs(y) ? H : W); k += 4) if (Math.abs(x) < Math.abs(y)) g.rect(58, k, 1, 2, C.gold);
+      else g.rect(k, 20, 2, 1, C.gold);
+    }
+  },
+  {
+    id: "colour-drain",
+    title: "The colour runs out",
+    tier: "common",
+    tools: ["black-and-white-image"],
+    about: ["image"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const fill = over(t, 0.1, 1.1) * 1.05, level = over(t, 1.6, 3.6) * 46, back_ = over(t, 4.6, 5.5);
+      const wave = (x) => level + Math.sin(x * 0.16 + t * 5) * 2.5 * (level > 0 && level < 46 ? 1 : 0);
+      const at = (x, y) => {
+        const c = picture(x, y, t);
+        if (y > wave(x)) return c;
+        const v = (c >> 16) * 0.3 + (c >> 8 & 255) * 0.59 + (c & 255) * 0.11, n = dither(x, y, v / 255) ? 15329769 : 4868682;
+        return mix(n, mix(0, 16777215, v / 255), 0.55);
+      };
+      g.word((x, y) => !dither(x, y, fill) ? g.ink : dither(x, y, back_) ? g.ink : at(x, y));
+      if (t > 1.7 && t < 4.4) for (let k = 0; k < 9; k++) {
+        const f = (t * 0.9 + rnd(k)) % 1, x = 6 + rnd(k, 4) * 104;
+        if (letterAt(Math.round(x), 38) >= 0) g.rect(x, 34 + f * 8, 2, 3, hue(k / 9));
+      }
+    }
+  },
+  {
+    id: "copyright",
+    title: "Copyright",
+    tier: "common",
+    tools: ["watermark-image"],
+    about: ["image"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const gone = over(t, 4.6, 5.3);
+      g.word();
+      [12, 37, 62, 83, 104].forEach((x, i) => {
+        const a = 0.4 + i * 0.5, p = t - a;
+        if (p < 0) return;
+        const land = clamp(p / 0.16), r = 8 + (1 - land) * 9, cy = i === 4 ? 24 : 20;
+        if (gone < 1) {
+          const c = LAMPS[i % 4];
+          if (land === 1) g.disc(x, cy, 9, (u, v) => dither(u, v, gone) ? g.get(u, v) : NONE);
+          for (let k = 0; k < 90; k++) {
+            const d = k / 90 * TAU, u = Math.round(x + Math.cos(d) * r), v = Math.round(cy + Math.sin(d) * r);
+            if (!dither(u, v, gone)) g.dot(u, v, c);
+            if (Math.abs(d - Math.PI) < 2.2) {
+              const e = Math.round(x + Math.cos(d) * r * 0.5), f = Math.round(cy + Math.sin(d) * r * 0.5);
+              if (!dither(e, f, gone)) g.rect(e, f, 1, 1, c);
+            }
+          }
+        }
+      });
+    }
+  },
+  {
+    id: "tags-off",
+    title: "Off with the tags",
+    tier: "common",
+    tools: ["strip-photo-metadata"],
+    about: ["image"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      g.word((x, y) => t > 4.2 && t < 5.4 && Math.abs(x + y - (t - 4.2) * 140) < 8 ? C.white : g.ink);
+      ["GPS", "TIME", "F2.8", "ISO", "CAM"].forEach((s, i) => {
+        const x = [15, 40, 65, 88, 101][i], y = [5, 23, 6, 29, 14][i], come = back(span(t, 0.2 + i * 0.16, 0.5 + i * 0.16)), go = Math.max(0, t - (1.8 + i * 0.45)), w = textWidth(s) + 6;
+        if (come <= 0 || go > 1.1) return;
+        const px = x - w / 2 + Math.sin(go * 7) * 5, py = y + go * go * 42 - (go > 0 ? Math.sin(Math.min(1, go * 3) * Math.PI) * 6 : 0), c = LAMPS[i % 4];
+        if (come < 0.9) {
+          g.rect(px + w / 2 - 2, py, 5, 9, c);
+          return;
+        }
+        g.rect(px - 1, py - 1, w + 2, 11, NONE);
+        g.rect(px, py, w, 9, c);
+        g.dot(px + 1, py + 4, NONE);
+        text(g, s, px + 4, py + 2, bright(c) ? C.black : C.white);
+      });
+    }
+  },
+  {
+    id: "looping",
+    title: "On a loop",
+    tier: "common",
+    tools: ["gif-maker"],
+    about: ["image"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const n = Math.floor((t - 0.4) / 0.125), beat = t > 0.4 && t < 4.9 ? n % 8 : -1;
+      WORD.forEach((_, i) => {
+        if (beat < 0) {
+          g.letter(i, g.ink);
+          return;
+        }
+        const f = (beat + i) % 4, side = beat < 4 ? 1 : -1;
+        turned(g, i, [0, 0.14, 0, -0.14][f] * side, f === 1 ? LAMPS[i % 4] : g.ink, { dy: [0, 2, 0, 2][f], s: [1, 0.9, 1, 0.9][f] });
+      });
+      const p = stay(t, 0.3, 5.1, 0.25);
+      if (p > 0) {
+        tag(g, "GIF", 58, 14, C.red, 1, p);
+        const k = clamp((t - 0.4) % 1 / 1);
+        g.rect(47, 23, 22, 3, NONE);
+        g.rect(48, 24, 20 * k, 1, C.gold);
+      }
+    }
+  },
+  {
+    id: "onion-skin",
+    title: "Onion skin",
+    tier: "common",
+    tools: ["apng-maker"],
+    about: ["image"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const go = span(t, 0.5, 4.6), at = (p) => {
+        const q = clamp(p), hops = q * 4, f = hops % 1, x = q < 0.5 ? 62 + 42 * Math.sin(q * TAU) : 62 - 50 * Math.sin((q - 0.5) * TAU);
+        const up = q >= 1 || q <= 0 ? 0 : Math.sin(f * Math.PI);
+        return [x - 62, 0, up];
+      };
+      const fade = stay(t, 0.3, 5, 0.5);
+      g.word(mix(g.ink, g.faint, fade), [2]);
+      for (let k = 5; k >= 0; k--) {
+        const p = Math.floor((go - k * 0.025) * 80) / 80, [dx, , up] = at(p);
+        if (k && (go - k * 0.025 <= 0 || go >= 1)) continue;
+        const c = k ? mix(k % 2 ? C.blue : C.green, g.faint, k / 7) : mix(g.ink, C.red, fade);
+        g.letter(2, c, { dx: Math.round(dx), sy: 1 - up * 0.42, sx: 1 - up * 0.12, foot: 0 });
+      }
+    }
+  },
+  {
+    id: "sprite-run",
+    title: "Sprite sheet",
+    tier: "common",
+    tools: ["sprite-sheet-builder"],
+    about: ["image"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 5.6, 0.4), play2 = t - 2.1;
+      g.word((x, y) => dither(x, y, on2) ? g.faint : g.ink);
+      if (on2 < 0.5) return;
+      const f = play2 > 0 && t < 5 ? frameOf(play2, 10) % 4 : -1;
+      [12, 37, 62, 104].forEach((x, i) => {
+        if (t < 0.6 + i * 0.3 || t > 4.95 + i * 0.1) return;
+        const lit = f === i;
+        g.rect(x - 11, 5, 23, 32, NONE);
+        g.frame(x - 11, 5, 23, 32, lit ? C.gold : g.soft);
+        g.sprite(RUN[i], x - 7, 11, { o: lit ? C.red : C.blue }, { scale: 2 });
+      });
+      if (play2 > 0 && t < 5) {
+        const x = -12 + play2 / 2.9 * 140;
+        g.sprite(RUN[f < 0 ? 0 : f], x, 28 - 9, { o: g.ink }, { edge: true, scale: 2 });
+      }
+    }
+  },
+  {
+    id: "film-strip",
+    title: "Frame by frame",
+    tier: "common",
+    tools: ["extract-gif-frames"],
+    about: ["image", "video"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const on2 = over(t, 0.2, 0.9) * (1 - over(t, 5, 5.8)), pull = over(t, 1.2, 2) * 30 + over(t, 2.4, 3.2) * 30 + over(t, 3.6, 4.4) * 30, y0 = 40 - 40 * on2;
+      g.word((_x, y) => y >= y0 ? NONE : g.ink);
+      g.rect(0, y0, W, 40, (x, y) => {
+        const v = y - y0, u = ((x + pull) % 30 + 30) % 30, k = Math.floor((x + pull) / 30);
+        if (v < 6 || v > 33) return v > 1 && v < 38 && (x + pull) % 6 < 3 && v !== 5 && v !== 34 ? g.dark ? 2434341 : C.white : C.black;
+        if (u < 2) return C.black;
+        const a = k * 0.7, d = Math.hypot(u - 16, v - 20 + Math.abs(Math.sin(a)) * 8 - 4);
+        return d < 4.5 ? C.gold : v > 29 ? C.leaf : v > 27 - Math.sin(u * 0.3 + k) * 2 ? C.green : [C.sky, 16765608, 14991871, 12447944][(k % 4 + 4) % 4];
+      });
+      const lit = frameOf(t, 6) % 2;
+      if (on2 === 1) g.frame(43 - 1, 5, 30, 30, lit ? C.red : C.white);
+    }
+  },
+  {
+    id: "colour-picker",
+    title: "Five colours",
+    tier: "common",
+    tools: ["color-palette-from-image"],
+    about: ["image"],
+    seconds: 6,
+    start: () => {
+      const spots = [[13, 6], [37, 4], [84, 34], [62, 36], [104, 12]];
+      return (g, t) => {
+        const on2 = stay(t, 0.1, 2.9, 0.4), flat = (i) => over(t, 0.9 + i * 0.4, 1.15 + i * 0.4), gone = over(t, 4.9, 5.7);
+        WORD.forEach((l, i) => {
+          const c = picture(spots[i][0], spots[i][1]), up = flat(i) * H;
+          g.letter(i, (x, y) => H - y <= up ? dither(x, y, gone) ? g.ink : c : dither(x, y, on2 * 1.4) ? picture(x, y) : g.ink);
+          if (t > 1.4 + i * 0.4 && gone < 0.3) {
+            const s = ["3F", "A9", "3F", "1F", "66"][i], cc = bright(c) ? C.black : C.white;
+            void l;
+            if (i !== 3 && t > 3.1) text(g, s, mid(i) - 3 - (i === 1 || i === 2 ? 0 : 0), i === 1 || i === 2 ? 34 : i === 4 ? 34 : 2, cc);
+          }
+        });
+        const k = clamp(Math.floor((t - 0.5) / 0.4), 0, 4), p = over(t, 0.5 + k * 0.4, 0.8 + k * 0.4), a = spots[Math.max(0, k - 1)], b = spots[k];
+        if (t > 0.4 && t < 3) {
+          const x = a[0] + (b[0] - a[0]) * p, y = a[1] + (b[1] - a[1]) * p;
+          g.sprite(["......bbb", ".....bbbb", "....bbbbb", "...wwbbb.", "..wwwbb..", ".wwwb....", ".ww......", "k........"], x, y - 8, { b: C.red, w: C.white, k: C.black }, { edge: true });
+        }
+      };
+    }
+  },
+  {
+    id: "browser-tab",
+    title: "In a browser tab",
+    tier: "common",
+    tools: ["favicon-pack"],
+    about: ["image"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = over(t, 0.3, 1.2) * (1 - over(t, 4.9, 5.7)), tabs = p > 0.2, k = 1 - p * 0.82;
+      if (tabs) {
+        const pg = g.dark ? 3815994 : 15132390, hi = g.dark ? 5658198 : C.white;
+        g.rect(0, 2, W, 12, pg);
+        g.rect(0, 13, W, 27, hi);
+        g.rect(4, 3, 60, 11, hi);
+        g.rect(3, 13, 1, 1, hi);
+        for (const [i, c] of [C.red, C.yellow, C.green].entries()) g.rect(100 + i * 5, 6, 3, 3, c);
+        g.rect(5, 18, 104, 9, pg);
+        text(g, "JPXO", 25, 20, g.soft);
+        ring(g, 11, 22.5, [2.5, 2.5, 1], [1, 1, 1], C.green);
+        g.rect(5, 31, 70, 2, pg);
+        g.rect(5, 35, 48, 2, pg);
+        if (p < 0.7) g.rect(0, 0, W, H, (x2, y2) => dither(x2, y2, (p - 0.2) * 2) ? g.get(x2, y2) : NONE);
+      }
+      const x = 7 * p, y = 4.5 * p;
+      if (k > 0.5) small(g, x, y, W * k, H * k);
+      else {
+        const n = Math.floor((t - 1.4) / 0.5), c = t > 1.4 && t < 4.6 ? LAMPS[n % 4] : g.ink, s = 7 + (t > 1.4 && t < 4.6 ? 2 * Math.abs(Math.sin((t - 1.4) / 0.5 * Math.PI)) : 0);
+        if (tabs) {
+          g.rect(7, 12 - s, s, s, c);
+          const m = Math.max(1, Math.round(s / 5));
+          g.rect(7 + m, 12 - s + m, s - m * 2, m, bright(c) ? C.black : C.white);
+          g.rect(7 + (s - m) / 2, 12 - s + m, m, s - m * 2, bright(c) ? C.black : C.white);
+          if (p === 1) small(g, 22, 5, 26, 7, g.dark ? C.white : C.black);
+        }
+      }
+    }
+  },
+  {
+    id: "passport-photo",
+    title: "Look at the camera",
+    tier: "common",
+    tools: ["passport-photo-sheet"],
+    about: ["image"],
+    seconds: 6.4,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.1, 0.5), flash = t > 2.1 && t < 2.55 ? 1 - (t - 2.1) / 0.45 : 0, many = t > 2.3 && t < 5.2, blink = t > 1.2 && t < 1.32;
+      const who = (x, y, s) => {
+        g.rect(x - 7 * s, y - 9 * s, 14 * s, 18 * s, C.sky);
+        ring(g, x, y - s, [4 * s, 5 * s, 0], [1.4 * s, 2 * s, 0], C.black);
+        g.rect(x - 6 * s, y + 5 * s, 12 * s, 4 * s, C.deep);
+        for (const d of [-1, 1]) g.rect(x + d * 2.7 * s - s * 0.4, y - 2.2 * s, Math.max(1, s * 0.8), Math.max(1, s * 0.8), C.white);
+      };
+      if (many && t < 5.2) {
+        const gone = over(t, 4.7, 5.2);
+        g.rect(0, 0, W, H, (x, y) => dither(x, y, 1 - gone) ? paper(g) : letterAt(x, y) >= 0 ? g.ink : NONE);
+        for (let k = 0; k < 12; k++) if (t > 2.5 + k * 0.07 && t < 4.1 + k * 0.05) who(12 + k % 6 * 18.4, 10 + Math.floor(k / 6) * 20, 1);
+      } else {
+        g.word(g.ink, on2 > 0.4 && t < 2.6 ? [2] : []);
+        if (on2 > 0.4 && t < 2.6) {
+          g.rect(49, 0, 26, 40, C.sky);
+          g.letter(2, C.black, { sy: 0.8, sx: 0.85, foot: 1, dy: -2 });
+          g.rect(51, 35, 22, 5, C.deep);
+          for (const x of [55, 66]) g.rect(x, blink ? 18 : 16, 3, blink ? 1 : 4, C.white);
+          g.rect(58, 27 + (t > 1.5 ? 1 : 0), 8, 1, C.white);
+          if (t > 1.5) {
+            g.dot(57, 27, C.white);
+            g.dot(66, 27, C.white);
+          }
+          for (const [x, y, a, b] of [[47, 0, 1, 1], [76, 0, -1, 1], [47, 39, 1, -1], [76, 39, -1, -1]]) {
+            g.rect(Math.min(x, x + a * 6), y, 7, 1, C.red);
+            g.rect(x, Math.min(y, y + b * 6), 1, 7, C.red);
+          }
+        }
+      }
+      if (flash > 0) g.rect(0, 0, W, H, (x, y) => dither(x, y, flash * 1.2) ? g.dark ? C.white : C.gold : g.get(x, y));
+    }
+  },
+  // Audio.
+  {
+    id: "snip",
+    title: "Snipped to length",
+    tier: "common",
+    tools: ["trim-audio"],
+    about: ["audio"],
+    seconds: 6,
+    start: () => {
+      const loud = (x) => 3 + Math.abs(Math.sin(x * 0.21) * 8 + Math.sin(x * 0.57 + 1) * 6 + Math.sin(x * 0.09) * 5);
+      return (g, t) => {
+        const wave = over(t, 0.2, 1) * (1 - over(t, 4.8, 5.7)), a = 26 * over(t, 1.3, 2.1), b = W - 30 * over(t, 1.8, 2.6), cut = over(t, 2.9, 3.4), play2 = t > 3.4 ? a + (t - 3.4) * 52 : -9;
+        for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
+          const l = letterAt(x, y) >= 0, inside = x >= a && x < b, h = loud(x) * (inside ? Math.min(1, (x - a) / 12 + 0.15, (b - x) / 12 + 0.15) : 1), w = x % 3 < 2 && Math.abs(y - 19.5) < h;
+          if (dither(x, y, 1 - wave)) {
+            if (l) g.dot(x, y, g.ink);
+          } else if (w && (inside || !dither(x, y, cut))) g.dot(x, y, !inside ? g.faint : x < play2 ? C.red : C.green);
+        }
+        if (wave > 0.9 && t > 1.1 && t < 4.7) for (const [x, s] of [[a, 1], [b - 1, -1]]) {
+          g.rect(x - 1, 0, 3, H, NONE);
+          g.rect(x, 0, 1, H, C.gold);
+          g.rect(s > 0 ? x : x - 4, 0, 5, 6, C.gold);
+          g.rect(s > 0 ? x : x - 4, 34, 5, 6, C.gold);
+        }
+      };
+    }
+  },
+  {
+    id: "crossfade",
+    title: "Crossfade",
+    tier: "common",
+    tools: ["merge-audio"],
+    about: ["audio"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const wave = over(t, 0.2, 1) * (1 - over(t, 4.7, 5.5)), gap = 40 * (1 - over(t, 1.1, 2.3)), x0 = 40, x1 = 76;
+      for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
+        if (dither(x, y, 1 - wave)) {
+          if (letterAt(x, y) >= 0) g.dot(x, y, g.ink);
+          continue;
+        }
+        const A = x + gap, B = x - gap, fa = 1 - clamp((A - x0) / (x1 - x0)), fb = clamp((B - x0) / (x1 - x0)), a = fa * (6 + Math.abs(Math.sin(A * 0.5 - t * 7)) * 12), b = fb * (6 + Math.abs(Math.sin(B * 0.33 + t * 6)) * 12), d = Math.abs(y - 19.5);
+        if (x % 3 === 2) continue;
+        if (d < a && d < b) g.dot(x, y, C.violet);
+        else if (d < a) g.dot(x, y, C.blue);
+        else if (d < b) g.dot(x, y, C.red);
+      }
+      if (wave === 1 && t > 2.3) for (let x = x0; x < x1; x++) {
+        const p = (x - x0) / (x1 - x0);
+        for (const y of [2 + p * 35, 37 - p * 35]) {
+          g.rect(x, y - 1, 1, 3, NONE);
+          g.dot(x, y, C.gold);
+        }
+      }
+    }
+  },
+  {
+    id: "voices",
+    title: "Funny voices",
+    tier: "common",
+    tools: ["voice-changer"],
+    about: ["audio"],
+    seconds: 6.2,
+    start: () => (g, t) => {
+      const n = t < 0.4 || t > 5.2 ? -1 : Math.floor((t - 0.4) / 1.6), p = n < 0 ? 0 : Math.min(1, (t - 0.4) % 1.6 / 0.25, (1.6 - (t - 0.4) % 1.6) / 0.25), beat = Math.abs(Math.sin(t * 16));
+      WORD.forEach((_, i) => {
+        const wob = Math.sin(t * (n === 1 ? 7 : 22) + i * 1.3);
+        if (n === 0) g.letter(i, mix(g.ink, C.pink, p), { sy: 1 - p * (0.55 + 0.1 * wob), sx: 1 - p * 0.4 });
+        else if (n === 1) g.letter(i, mix(g.ink, C.deep, p * 0.9), { sx: 1 + p * 0.04, sy: 1 - p * 0.12 * (1 + wob), dy: 0 });
+        else if (n === 2) g.letter(i, (x, y) => p > 0.5 && (y + frameOf(t, 14)) % 4 === 0 ? C.green : mix(g.ink, C.green, p * 0.35), { dx: Math.round(p * 2 * Math.sign(wob)) * (i % 2 ? 1 : -1) });
+        else g.letter(i, g.ink);
+      });
+      if (n === 0 && p === 1) for (let k = 0; k < 5; k++) text(g, "!", mid(k) - 1, 8 + beat * 3 - k % 2 * 3, k % 2 ? C.gold : C.pink);
+      if (n === 1) for (let k = 0; k < 3; k++) {
+        const r = (t * 1.2 + k / 3) % 1;
+        g.rect(0, 38 - r * 38, W, 1, (x, y) => dither(x, y, 0.5) ? C.gold : g.get(x, y));
+      }
+      if (n === 2 && p === 1) for (const i of [1, 2]) {
+        g.rect(mid(i) - 3, 14, 7, 3, C.red);
+        g.rect(mid(i) - 3, 23, 7, 5, (_x, y) => (y + frameOf(t, 14)) % 2 ? C.gold : NONE);
+      }
+    }
+  },
+  {
+    id: "staircase",
+    title: "From wave to steps",
+    tier: "common",
+    tools: ["convert-audio"],
+    about: ["audio"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const on2 = over(t, 0.2, 0.9) * (1 - over(t, 4.8, 5.6)), turn = over(t, 1.5, 3) * 132 - 6;
+      g.word((x, y) => dither(x, y, on2) ? g.faint : g.ink);
+      if (on2 < 0.3) return;
+      let last = 20;
+      for (let x = 0; x < W; x++) {
+        const step = x < turn, u = step ? Math.floor(x / 5) * 5 + 2 : x;
+        let y = 20 - Math.sin(u * 0.11 + t * 2.4) * 12 - Math.sin(u * 0.27 + t) * 4;
+        if (step) y = Math.round(y / 4) * 4;
+        if (!x) last = y;
+        g.rect(x, Math.min(y, last) - 2, 1, Math.abs(y - last) + 5, NONE);
+        g.rect(x, Math.min(y, last) - 1, 1, Math.abs(y - last) + 3, step ? C.green : C.red);
+        last = y;
+      }
+      const names = ["MP3", "WAV", "OGG", "FLAC"];
+      if (on2 === 1) tag(g, names[Math.floor(t * 2.2) % 4], 100, 3, C.black, 1);
+      if (turn > 0 && turn < W) {
+        g.rect(turn - 1, 0, 3, H, NONE);
+        g.rect(turn, 0, 1, H, C.gold);
+      }
+    }
+  }
+];
+
+// ../../../../../home/claude/tools/src/app/pixels/tools-convert.ts
+var plate = (g, s, t, a, b, c = C.black, x = 58, y = 12) => tag(g, s, x, y, c, 2, back(span(t, a, a + 0.3)) * (1 - over(t, b - 0.3, b)));
+var CONVERT = [
+  {
+    id: "pages-to-pictures",
+    title: "Pages become pictures",
+    tier: "common",
+    tools: ["pdf-to-images"],
+    about: ["pdf", "image"],
+    seconds: 5.6,
+    start: () => (g, t) => WORD.forEach((l, i) => {
+      const a = over(t, 0.3 + i * 0.22, 0.95 + i * 0.22) - over(t, 3.6 + i * 0.2, 4.25 + i * 0.2), k = Math.cos(a * Math.PI), w = l.w * Math.max(0.04, Math.abs(k)), x = mid(i) - w / 2, shut = a <= 0;
+      if (shut) {
+        g.letter(i, g.ink);
+        return;
+      }
+      if (k > 0) {
+        g.rect(x, 0, w, 40, mix(paper(g), g.dark ? 2434341 : 16777215, 0));
+        g.letter(i, C.black, { sx: Math.abs(k) });
+      } else {
+        g.rect(x, 0, w, 40, (u, v) => {
+          const p = (u - x) / w;
+          return u <= x || u >= x + w - 1.01 || v < 1 || v > 38 ? C.white : photo((i + p) / 5, v / 40, t);
+        });
+      }
+    })
+  },
+  {
+    id: "stack-up",
+    title: "Pictures on a page",
+    tier: "common",
+    tools: ["images-to-pdf"],
+    about: ["image", "pdf"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const swap = stay(t, 0.1, 5.5, 0.4), pack = over(t, 2.6, 3.3) * (1 - over(t, 4.3, 5));
+      WORD.forEach((l, i) => {
+        const f = out(span(t, 0.2 + i * 0.3, 0.7 + i * 0.3)) * (1 - over(t, 5, 5.5)), dx = (58 - mid(i)) * pack, h = 34 * f;
+        g.letter(i, swap > 0.3 && f > 0 ? (_x, y2) => y2 > 39 * f ? g.ink : NONE : g.ink);
+        if (f <= 0) return;
+        const x = l.x + dx + (l.w - 22) / 2 * pack, w = l.w + (22 - l.w) * pack, y = 3 + (1 - f) * -30 + (i - 2) * 0.8 * pack;
+        g.rect(x - 1, y - 1, w + 2, h + 2, NONE);
+        g.rect(x, y, w, h, C.white);
+        g.rect(x + 2, y + 2, w - 4, h - 8, (u, v) => photo((u - x) / w * 0.7 + i * 0.06, (v - y) / h * 1.15, i));
+      });
+      if (pack > 0.9) {
+        g.rect(43, 0, 30, 40, NONE);
+        sheet(g, 44, 1, 28, 38, C.blue, false);
+        g.rect(47, 7, 22, 14, (x, y) => photo((x - 47) / 22, (y - 7) / 14));
+        tag(g, "PDF", 58, 25, C.red, 1);
+      }
+    }
+  },
+  {
+    id: "just-the-words",
+    title: "Just the words",
+    tier: "common",
+    tools: ["pdf-to-text"],
+    about: ["pdf", "text"],
+    seconds: 5.8,
+    start: (seed) => (g, t) => {
+      const drain = over(t, 0.4, 3) * 44, fill_ = over(t, 4.6, 5.5) * 44;
+      g.word((_x, y) => y >= drain || y < fill_ - 2 ? g.ink : NONE);
+      const S = "TOOLSABCDEFGH1234";
+      for (let n = 0; n < 46; n++) {
+        const col = n % 23, row = Math.floor(n / 23), a = 0.5 + rnd(n, seed) * 2, p = span(t, a, a + 0.9), y = -6 + (row ? 27 : 34) * bounce(p) + 6;
+        if (p <= 0 || t > 4.6 + col * 0.03) continue;
+        text(g, S[n * 7 % S.length].replace(/[MNW]/, "A"), col * 5 + 1, y - (row ? 0 : 1), p < 1 ? C.blue : g.dark ? C.white : C.black, 1, true);
+      }
+      if (t > 3.3 && t < 4.7) plate(g, "TXT", t, 3.3, 4.7, C.blue, 58, 5);
+    }
+  },
+  {
+    id: "word-for-word",
+    title: "Word for word",
+    tier: "common",
+    tools: ["pdf-to-word"],
+    about: ["pdf", "text"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const n = Math.floor((t - 0.5) / 0.85), live = t > 0.5 && t < 4.75, slant = live && n === 1 ? 0.22 : 0, p = Math.min(1, (t - 0.5) % 0.85 / 0.2);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const l = letterAt(Math.round(x + (y - 20) * slant * p), y);
+        if (l >= 0) g.dot(x, y, live && n === 3 ? LAMPS[l % 4] : t > 2.2 && t < 5.3 ? mix(g.ink, C.blue, n === 2 ? p : 1 - over(t, 4.75, 5.3)) : g.ink);
+      }
+      if (live && n === 0) {
+        for (const d of [1, 2]) for (let y = 0; y < H; y++) for (let x = W - 1; x > 0; x--) if (d <= 2 * p && letterAt(x - d, y) >= 0 && letterAt(x, y) < 0) g.dot(x, y, g.ink);
+      }
+      if (live && n === 2) {
+        g.rect(0, 35, 116 * p, 5, NONE);
+        g.rect(0, 37, 116 * p, 2, C.red);
+      }
+      const bar = stay(t, 0.2, 5.6, 0.3);
+      if (bar > 0) {
+        const y = 41 - 12 * bar;
+        g.rect(33, y - 1, 51, 13, NONE);
+        g.rect(34, y, 49, 12, C.deep);
+        ["B", "I", "U", "A"].forEach((s, k) => {
+          const x = 37 + k * 12;
+          if (live && n === k) g.rect(x - 1, y + 1, 9, 10, C.white);
+          text(g, s, x + (s === "I" ? 3 : 2), y + 3, live && n === k ? C.deep : C.white);
+          if (s === "U") g.rect(x + 2, y + 9, 3, 1, live && n === k ? C.deep : C.white);
+        });
+      }
+    }
+  },
+  {
+    id: "cells",
+    title: "Into cells",
+    tier: "common",
+    tools: ["pdf-to-excel"],
+    about: ["pdf", "number"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = stay(t, 0.2, 5.6, 0.8), lines = over(t, 0.3, 1.3);
+      g.word((x, y) => dither(x, y, p) ? mix(g.ink, C.leaf, 0.85) : g.ink);
+      if (p <= 0) return;
+      const grid_ = g.dark ? 9079434 : 12434877;
+      for (let x = 0; x <= W; x += 23) for (let y = 0; y < H * lines * (p === 1 ? 1 : p); y++) g.dot(Math.min(W - 1, x), y, grid_);
+      for (let y = 0; y <= H; y += 10) for (let x = 0; x < W * lines * p; x++) g.dot(x, Math.min(H - 1, y), grid_);
+      const k = Math.floor((t - 1.3) / 0.22);
+      if (t > 1.3 && t < 5.3) {
+        for (let n2 = 0; n2 < Math.min(k, 15); n2++) {
+          if (t > 4.95 + n2 * 0.02) continue;
+          const cx = n2 % 5, cy = Math.floor(n2 / 5), v = `${Math.floor(rnd(n2, 2) * 89 + 10)}`;
+          g.rect(cx * 23 + 1, cy * 10 + 1, 22, 9, paper(g));
+          text(g, v, cx * 23 + 13, cy * 10 + 3, C.black);
+        }
+        const n = Math.min(14, k), done = k > 14;
+        g.frame(done ? 92 : n % 5 * 23, done ? 30 : Math.floor(n / 5) * 10, 24, 11, C.green);
+        if (done) {
+          g.rect(0, 31, 115, 8, C.leaf);
+          text(g, "=TOTAL", 4, 33, C.white);
+          text(g, `${Array.from({ length: 15 }, (_, i) => Math.floor(rnd(i, 2) * 89 + 10)).reduce((a, b) => a + b)}`, 100, 33, C.white);
+        }
+      }
+    }
+  },
+  {
+    id: "next-slide",
+    title: "Next slide",
+    tier: "common",
+    tools: ["pdf-to-powerpoint"],
+    about: ["pdf"],
+    seconds: 6.2,
+    start: () => (g, t) => {
+      const at = over(t, 0.5, 1) + over(t, 2, 2.5) + over(t, 3.5, 4) + over(t, 5, 5.5), off = (n) => Math.round((n - at) * W);
+      for (const n of [0, 4]) if (Math.abs(off(n)) < W) {
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (letterAt(x, y) >= 0) g.dot(x + off(n), y, g.ink);
+      }
+      for (const [n, c] of [[1, C.orange], [2, C.deep], [3, C.violet]]) {
+        const x = off(n);
+        if (Math.abs(x) >= W) continue;
+        g.rect(x, 0, W, H, c);
+        if (n === 1) for (let k = 0; k < 6; k++) {
+          const h = 28 * [0.35, 0.5, 0.42, 0.7, 0.82, 1][k] * back(span(t, 1 + k * 0.08, 1.4 + k * 0.08));
+          g.rect(x + 14 + k * 15, 36 - h, 11, h, k === 5 ? C.gold : C.white);
+        }
+        if (n === 2) {
+          const a = over(t, 2.5, 3.1) * TAU;
+          g.disc(x + 32, 20, 16, (u, v) => {
+            const d = (Math.atan2(v - 20, u - x - 32) + TAU + 1.57) % TAU;
+            return d > a ? NONE : d < 2.4 ? C.gold : d < 4 ? C.red : C.white;
+          });
+          for (let k = 0; k < 3; k++) {
+            g.rect(x + 60, 8 + k * 10, 6, 6, [C.gold, C.red, C.white][k]);
+            g.rect(x + 70, 10 + k * 10, [34, 24, 30][k], 2, C.white);
+          }
+        }
+        if (n === 3) {
+          small(g, x + 23, 6, 70, 24, C.white);
+          g.rect(x + 38, 34, 40, 2, C.gold);
+        }
+        for (let k = 0; k < 3; k++) g.rect(x + 53 + k * 4, 38, 2, 1, k === n - 1 ? C.white : C.black);
+      }
+    }
+  },
+  {
+    id: "view-source",
+    title: "View source",
+    tier: "common",
+    tools: ["pdf-to-html"],
+    about: ["pdf", "dev"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const p = stay(t, 0.2, 5.5, 0.5), k = 1 - 0.36 * p;
+      small(g, 16 * p, 12 * p, W * k, H * k, g.ink);
+      if (p < 0.4) return;
+      const s = clamp((p - 0.4) / 0.6), c = (n2) => LAMPS[Math.floor(t * 2 + n2) % 4];
+      for (const [d, x] of [[-1, 1], [1, 102]]) {
+        for (let j = 0; j < 14; j++) {
+          const u = Math.abs(j - 6.5);
+          g.rect(x + (d < 0 ? u * 0.9 : 8 - u * 0.9) + (1 - s) * d * 14, 18 + j, 3, 1, C.red);
+        }
+        if (d > 0) g.line(x - 8 + (1 - s) * 14, 32, x - 3 + (1 - s) * 14, 17, C.red, 2);
+      }
+      const n = Math.floor((t - 0.9) * 9);
+      if (t > 0.9 && t < 5) {
+        text(g, "<H1>TOOLS</H1>".slice(0, clamp(n, 0, 14)), 30, 3, c(0));
+        if (n % 4 < 2) g.rect(30 + (n > 0 ? textWidth("<H1>TOOLS</H1>".slice(0, clamp(n, 1, 14))) + 2 : 0), 2, 1, 7, g.ink);
+      }
+    }
+  },
+  {
+    id: "key-value",
+    title: "Keys and values",
+    tier: "common",
+    tools: ["pdf-to-json"],
+    about: ["pdf", "dev"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const p = stay(t, 0.2, 5.5, 0.5);
+      if (p === 0) {
+        g.word();
+        return;
+      }
+      const rows = ['"T":1', '"O":2', '"O":3', '"L":4', '"S":5'];
+      WORD.forEach((_, i) => {
+        const a = over(t, 0.3 + i * 0.2, 0.8 + i * 0.2) * (1 - over(t, 4.6 + i * 0.1, 5.1 + i * 0.1)), k = 1 - 0.78 * a, col = i < 3 ? 0 : 1, row = i < 3 ? i : i - 3, X = 26 + col * 44, Y = 9 + row * 12;
+        g.letter(i, a > 0.8 ? LAMPS[i % 4] : g.ink, { sx: k, sy: k, dx: (X - mid(i)) * a, dy: (Y - 20) * a, foot: 0.5 });
+        if (a > 0.95) {
+          g.rect(X - 8, Y - 5, 32, 10, NONE);
+          text(g, rows[i].slice(0, clamp(Math.floor((t - 0.8 - i * 0.2) * 16), 0, 5)), X - 7, Y - 2, LAMPS[i % 4]);
+        }
+      });
+      const b = clamp(p * 1.4 - 0.4);
+      if (b > 0) for (const d of [0, 1]) {
+        const x = d ? 112 : 3, s = d ? -1 : 1, h = 36 * b, y = 20 - h / 2;
+        g.rect(Math.min(x, x + s * 5), y, 6, 2, g.ink);
+        g.rect(x, y, 2, h / 2 - 2, g.ink);
+        g.rect(x - (d ? -1 : 2), 19, 3, 2, g.ink);
+        g.rect(x, y + h / 2 + 2, 2, h / 2 - 2, g.ink);
+        g.rect(Math.min(x, x + s * 5), y + h - 2, 6, 2, g.ink);
+      }
+    }
+  },
+  {
+    id: "jpg-blocks",
+    title: "Eight by eight",
+    tier: "common",
+    tools: ["image-to-jpg"],
+    about: ["image"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const block = (x, y) => (x >> 3) + (y >> 3) * 15, turn = (x, y) => {
+        const a = 0.3 + rnd(block(x, y)) * 1.4, b = 4 + rnd(block(x, y), 3) * 1.2;
+        return over(t, a, a + 0.25) * (1 - over(t, b, b + 0.25));
+      };
+      g.word((x, y) => {
+        const p = turn(x, y);
+        return p > 0.5 ? picture((x >> 3 << 3) + 4 + ((x & 7) - 4) * 0.4, (y >> 3 << 3) + 4 + ((y & 7) - 4) * 0.4) : p > 0 ? C.white : g.ink;
+      });
+      if (t > 1.8 && t < 4.2) {
+        const n = frameOf(t, 6), x = n * 3 % 14 * 8, y = n * 2 % 5 * 8;
+        if (letterAt(x + 4, y + 4) >= 0) g.frame(x, y, 8, 8, C.gold);
+      }
+      plate(g, "JPG", t, 1.8, 4.2, C.yellow, 58, 11);
+    }
+  },
+  {
+    id: "png-clear",
+    title: "Nothing behind it",
+    tier: "common",
+    tools: ["image-to-png"],
+    about: ["image"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const wipe = over(t, 0.3, 1.7) * 132 - 8, back_ = over(t, 4, 5.3) * 132 - 8, sweep = (t - 2) * 90;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x + (y >> 2) * 2 < wipe && x + (y >> 2) * 2 >= back_) g.dot(x, y, clear(g, x, y));
+      g.word((x, y) => Math.abs(x + y * 0.6 - sweep) < 5 ? C.white : x < wipe && x >= back_ ? mix(hue(x / W * 0.8 + 0.5), g.ink, 0.1) : g.ink);
+      for (const x of [wipe, back_]) if (x > 0 && x < W) {
+        g.rect(x - 1, 0, 6, H, NONE);
+        g.rect(x, 0, 4, H, C.pink);
+        g.rect(x + 1, 0, 1, H, C.white);
+      }
+    }
+  },
+  {
+    id: "webp-web",
+    title: "Spun for the web",
+    tier: "common",
+    tools: ["image-to-webp"],
+    about: ["image"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const grow = over(t, 0.3, 2.2), gone = over(t, 4.9, 5.7), cx = 104, cy = 5, c = g.dark ? 14674418 : 8360869, spin = (x, y2) => {
+        if (!dither(x, y2, gone) && !(letterAt(x, y2) >= 0 && false)) g.dot(x, y2, letterAt(x, y2) >= 0 ? mix(g.ink, C.blue, 0.75) : c);
+      };
+      g.word();
+      for (let k = 0; k < 11; k++) {
+        const a = 1.2 + k * 0.205, n = 120 * clamp(grow * 1.6 - k * 0.05);
+        for (let r = 0; r < n; r++) spin(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r));
+      }
+      for (let q = 1; q < 11; q++) {
+        if (grow < 0.4 + q * 0.05) break;
+        for (let k = 0; k < 10; k++) for (let s = 0; s <= 1; s += 0.05) {
+          const a = 1.2 + (k + s) * 0.205, r = q * 11 - Math.sin(s * Math.PI) * 2.4;
+          spin(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r));
+        }
+      }
+      const y = -8 + 22 * over(t, 0.8, 1.8) + Math.sin(t * 2.4) * 3 * over(t, 1.8, 2.2) - 26 * over(t, 4.4, 5.1);
+      if (y > -7) g.line(cx, 0, cx, Math.max(0, y), c);
+      g.sprite(["k.k..k.k", ".k.kk.k.", "..kkkk..", "kkrkkrkk", "..kkkk..", ".k.kk.k.", "k..k..k."], cx - 4, y, { k: C.black, r: C.red }, { edge: true });
+    }
+  },
+  {
+    id: "avif-feather",
+    title: "Light as a feather",
+    tier: "common",
+    tools: ["image-to-avif"],
+    about: ["image"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const up = stay(t, 0.4, 5.4, 1), y = Math.sin(t * 2.2) * 3 * up;
+      WORD.forEach((_, i) => g.letter(i, mix(g.ink, C.blue, up * 0.35), { dy: Math.round(-3 * up + Math.sin(t * 2.6 + i * 0.8) * 3 * up), sy: 1 - 0.2 * up, foot: 0.4 }));
+      const p = over(t, 0.6, 1.8) * (1 - over(t, 4.3, 5.2)), fx = 58 + Math.sin(t * 1.6) * 30, fy = 34 + (1 - p) * 14 + y * 0.4;
+      for (let k = -13; k < 14; k++) {
+        const w = Math.round(4.6 * Math.sqrt(1 - (k / 14) ** 2)), bend = k * -0.42 + k * k * 0.012 - 2;
+        g.rect(fx + k, fy + bend - w / 2 - 1, 1, w + 2, NONE);
+        g.rect(fx + k, fy + bend - w / 2, 1, w, k % 4 === 0 ? C.sky : C.white);
+        g.dot(fx + k, fy + bend, C.blue);
+      }
+      if (p > 0.9) {
+        const kb = Math.round(420 - 380 * over(t, 1.8, 3));
+        tag(g, `${kb}KB`, 58, 1, kb < 60 ? C.green : C.black, 1);
+      }
+    }
+  },
+  {
+    id: "gif-reaction",
+    title: "Two hundred and fifty-six",
+    tier: "common",
+    tools: ["image-to-gif"],
+    about: ["image"],
+    seconds: 5.4,
+    start: () => (g, t) => {
+      const f = Math.floor(t * 8), p = stay(t, 0.2, 5, 0.6);
+      g.word((x, y) => {
+        if (!dither(x, y, p)) return g.ink;
+        const v = (Math.sin(x * 0.09 + f * 0.8) + Math.sin(y * 0.2 - f * 0.8) + Math.sin((x + y) * 0.07 + f * 0.4) + 3) / 6 * 7, n = Math.floor(v) + (dither(x, y, v % 1) ? 1 : 0);
+        return [2821972, 11214693, 16732009, 16744770, 16767557, 4843500, 3369180, 2821972][n % 8];
+      });
+      if (p === 1) tag(g, "GIF", 58, 12, C.black, 2);
+    }
+  },
+  {
+    id: "bmp-raw",
+    title: "Every single pixel",
+    tier: "common",
+    tools: ["image-to-bmp"],
+    about: ["image"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const cols = 29, rows = 10, clean = over(t, 0.2, 0.7), n = span(t, 0.7, 4.2) * cols * rows, gone = over(t, 4.7, 5.5);
+      g.word((x, y) => {
+        const k2 = (rows - 1 - (y >> 2)) * cols + (x >> 2), edge = (x & 3) === 3 || (y & 3) === 3;
+        return k2 < n ? edge && !dither(x, y, gone) ? NONE : k2 > n - 9 ? C.gold : mix(g.ink, LAMPS[(k2 * 7 + (k2 >> 3)) % 4], 0.85 * (1 - gone)) : dither(x, y, clean) ? g.faint : g.ink;
+      });
+      const k = Math.floor(n);
+      if (n > 0 && n < cols * rows) {
+        const x = k % cols * 4, y = (rows - 1 - Math.floor(k / cols)) * 4;
+        g.rect(x - 1, y - 1, 6, 6, NONE);
+        g.rect(x, y, 4, 4, C.red);
+      }
+    }
+  },
+  {
+    id: "ico-nested",
+    title: "Every size at once",
+    tier: "common",
+    tools: ["image-to-ico"],
+    about: ["image"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const sizes = [1, 0.62, 0.38, 0.23, 0.13], p = (k) => back(span(t, 0.4 + k * 0.4, 0.75 + k * 0.4)) * (1 - over(t, 4.6 - k * 0.2, 4.95 - k * 0.2));
+      sizes.forEach((s, k) => {
+        const q = k ? p(k) : 1;
+        if (q <= 0.02) return;
+        const w = W * s * q, h = H * s * q, x = 58 - w / 2, y = 20 - h / 2;
+        if (k) {
+          g.rect(x - 2, y - 2, w + 4, h + 4, NONE);
+          g.rect(x - 1, y - 1, w + 2, h + 2, LAMPS[k - 1]);
+        }
+        small(g, x, y, w, h, k ? k === 2 ? C.white : C.black : g.ink);
+      });
+    }
+  },
+  {
+    id: "icns-dock",
+    title: "Bouncing in the dock",
+    tier: "common",
+    tools: ["image-to-icns"],
+    about: ["image"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 5.7, 0.6), px = -10 + over(t, 1, 2.7) * 90, jump = t > 3 && t < 4.7 ? Math.abs(Math.sin((t - 3) * 5.5)) * 10 : 0;
+      if (on2 > 0) g.rect(3, 40 - 9 * on2, 110, 9 * on2, g.dark ? 4868682 : 14277081);
+      WORD.forEach((l, i) => {
+        const near = clamp(1 - Math.abs(px - mid(i)) / 34) * (t > 0.9 && t < 4.9 ? 1 : 0) * (1 - over(t, 4.6, 5)), k = 1 - 0.48 * on2 + 0.3 * near * on2, up = i === 3 ? jump : 0, h = 40 * k, w = Math.max(l.w * k, 13 * on2 + l.w * k * (1 - on2));
+        if (on2 > 0.5) {
+          const x = mid(i) - w / 2 - 1, y = 38 - h - up;
+          g.rect(x - 1, y - 1, w + 4, h + 2, NONE);
+          g.rect(x, y, w + 2, h, LAMPS[i % 4]);
+          g.letter(i, i % 4 === 1 ? C.white : C.black, { sx: k * 0.72, sy: k * 0.72, dy: -2 - h * 0.14 - up, foot: 1 });
+        } else g.letter(i, g.ink, { sx: k, sy: k, dy: -2 * on2 });
+      });
+      if (on2 === 1 && t < 3) g.sprite(["o....", "oo...", "ooo..", "oooo.", "ooooo", "oo...", ".oo.."], px, 26, { o: C.red }, { edge: true });
+    }
+  },
+  {
+    id: "psd-layers",
+    title: "Layer by layer",
+    tier: "common",
+    tools: ["image-to-psd"],
+    about: ["image"],
+    seconds: 6.2,
+    start: () => (g, t) => {
+      const p = over(t, 0.4, 1.5) * (1 - over(t, 4.6, 5.7)), hide = Math.floor((t - 2) / 0.55), n = 4;
+      if (p === 0) {
+        g.word();
+        return;
+      }
+      for (let k = 0; k < n; k++) {
+        const squash = 1 - 0.55 * p, dy = (n - 1 - k) * 7.2 * p, lean = 0.55 * p, c = k === n - 1 ? g.ink : LAMPS[k];
+        if (t > 2 && t < 4.2 && hide % n === k) continue;
+        const fill = k < n - 1;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const v = (y - dy) / squash, u = (x - 58 + (v - 20) * lean) / (1 - 0.2 * p) + 58;
+          if (v < 0 || v >= H || u < 0 || u >= W) continue;
+          const l = letterAt(Math.floor(u), Math.floor(v)) >= 0;
+          if (l) g.dot(x, y, c);
+          else if (fill && p > 0.5 && (u < 1.2 || u > W - 1.5 || v < 1.5 || v > H - 2)) g.dot(x, y, c);
+        }
+      }
+      if (p === 1) for (let k = 0; k < n; k++) {
+        const seen = !(t > 2 && t < 4.2 && hide % n === k);
+        g.rect(108, 4 + (n - 1 - k) * 8, 7, 5, NONE);
+        g.rect(109, 5 + (n - 1 - k) * 8, 5, 3, seen ? k === n - 1 ? g.ink : LAMPS[k] : g.faint);
+        if (seen) g.dot(111, 6 + (n - 1 - k) * 8, NONE);
+      }
+    }
+  },
+  {
+    id: "tga-arcade",
+    title: "Textures",
+    tier: "common",
+    tools: ["image-to-tga"],
+    about: ["image"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const brick = (x, y) => (y & 7) === 7 || (x + (y >> 3) % 2 * 6) % 12 === 11 ? 7039851 : mix(11027503, 12999487, rnd(x >> 2, y >> 2)), wood = (x, y) => x % 8 === 7 ? 5058324 : mix(9067051, 11565631, (Math.sin(y * 0.5 + Math.sin(x) * 2) + 1) / 2), metal = (x, y) => x % 12 === 2 && y % 12 === 2 ? 14673386 : x % 12 === 0 || y % 12 === 0 ? 5134689 : mix(8095632, 9674921, rnd(x, y)), grass = (x, y) => y < 12 + rnd(x, 1) * 5 ? mix(C.green, C.leaf, rnd(x, y)) : mix(8014882, 6240792, rnd(x >> 1, y >> 1)), lava = (x, y) => {
+        const v = Math.sin(x * 0.3 + t * 2) + Math.sin(y * 0.35 - t * 1.6) + Math.sin((x + y) * 0.2 + t);
+        return v > 1.1 ? C.gold : v > 0.1 ? C.orange : v > -0.9 ? C.red : 3805457;
+      }, skins = [brick, wood, metal, grass, lava];
+      g.word((x, y) => {
+        const i = letterAt(x, y), a = 0.3 + i * 0.3, b = 4.4 + i * 0.15;
+        return dither(x >> 1, y >> 1, span(t, a, a + 0.4) * 1.01) && t > a && !dither(x >> 1, y >> 1, t > b ? span(t, b, b + 0.5) * 1.01 : 0) ? skins[i](x, y) : g.ink;
+      });
+    }
+  },
+  {
+    id: "qoi-okay",
+    title: "Quite OK",
+    tier: "common",
+    tools: ["image-to-qoi"],
+    about: ["image"],
+    seconds: 5.4,
+    start: () => (g, t) => {
+      const n = span(t, 0.3, 1.8) * W * 10, gone = over(t, 4.4, 5.1);
+      g.word((x, y) => {
+        const k = (y >> 2) * W + x;
+        return k < n && !dither(x, y, gone) ? k > n - 24 ? C.white : LAMPS[((y >> 2) * 3 + letterAt(x, y)) % 4] : g.ink;
+      });
+      const p = back(span(t, 2, 2.4)) * (1 - into(span(t, 4, 4.4)));
+      if (p > 0.05) g.sprite(["....bb...", "...bbb...", "...bbb...", "..bbb....", "c.bbbbbbb", "c.bbbbbbb", "c.bbbbbb.", "c.bbbbbb.", "c.bbbbb.."], 49, 41 - 32 * p + (t > 2.4 && t < 3.4 ? Math.round(Math.sin(t * 12)) : 0), { b: C.gold, c: C.blue }, { edge: true, scale: 2 });
+    }
+  },
+  {
+    id: "pnm-numbers",
+    title: "By the numbers",
+    tier: "common",
+    tools: ["image-to-pnm"],
+    about: ["image", "number"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const show = (i, j) => over(t, 0.3 + (i + j * 2) * 0.05, 0.5 + (i + j * 2) * 0.05) * (1 - over(t, 4 + (i + j * 2) * 0.05, 4.2 + (i + j * 2) * 0.05));
+      const done = /* @__PURE__ */ new Set();
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 15; i++) {
+        const x = i * 8 + (i > 2 ? 1 : 0) + (i > 5 ? 1 : 0) + (i > 8 ? 1 : 0) + (i > 10 ? 1 : 0), y = j * 8, l = letterAt(x + 3, y + 3) >= 0, p = show(i, j);
+        if (p <= 0) continue;
+        done.add(j * 15 + i);
+        g.rect(x, y, 8, 8, NONE);
+        const k = Math.max(0, 1 - p * 2);
+        if (k > 0 && l) g.rect(x + 4 - 4 * k, y, 8 * k, 8, g.ink);
+        if (p > 0.5) text(g, l ? "1" : "0", x + 2, y + 2, l ? LAMPS[letterAt(x + 3, y + 3) % 4] : g.faint);
+      }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const l = letterAt(x, y);
+        if (l < 0) continue;
+        const a = x - WORD[l].x, i = [0, 3, 6, 9, 11][l] + (a >> 3);
+        if (!done.has((y >> 3) * 15 + i)) g.dot(x, y, g.ink);
+      }
+    }
+  },
+  {
+    id: "traced",
+    title: "Traced",
+    tier: "common",
+    tools: ["image-to-svg"],
+    about: ["vector", "image"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = stay(t, 0.2, 5.7, 0.5), scan = over(t, 1.2, 3.8) * 124 - 4;
+      g.word((x, y) => dither(x, y, p) ? g.faint : g.ink);
+      if (p < 0.3) return;
+      const star = (x, y) => {
+        let best = 9;
+        for (const [cx, r] of [[21, 15], [58, 17], [95, 15]]) {
+          const d = Math.hypot(x - cx, y - 20), a = Math.atan2(y - 20, x - cx) + 1.57, k = r * (0.72 + 0.28 * Math.cos(a * 5));
+          best = Math.min(best, d / k);
+        }
+        return best;
+      };
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const done = x < scan, X = done ? x : (x >> 2 << 2) + 2, Y = done ? y : (y >> 2 << 2) + 2, d = star(X + 0.5, Y + 0.5);
+        if (d < 1 && dither(x, y, p)) {
+          const rim = done && (star(x - 0.6, y) >= 1 || star(x + 1.6, y) >= 1 || star(x, y - 0.6) >= 1 || star(x, y + 1.6) >= 1);
+          g.dot(x, y, rim ? C.red : done ? C.gold : mix(C.gold, C.brown, rnd(x >> 2, y >> 2) * 0.6));
+        }
+      }
+      if (scan > 0 && scan < W) {
+        g.rect(scan - 1, 0, 3, H, NONE);
+        g.rect(scan, 0, 1, H, C.blue);
+      }
+      if (t > 3.9 && t < 5.2) for (const cx of [21, 58, 95]) for (let k = 0; k < 5; k++) {
+        const a = k / 5 * TAU - 1.57, r = cx === 58 ? 17 : 15;
+        g.rect(cx + Math.cos(a) * r - 1, 20 + Math.sin(a) * r - 1, 3, 3, C.white);
+        g.frame(cx + Math.cos(a) * r - 1, 20 + Math.sin(a) * r - 1, 3, 3, C.red);
+      }
+    }
+  },
+  {
+    id: "one-long-line",
+    title: "One long line",
+    tier: "common",
+    tools: ["image-to-base64"],
+    about: ["image", "dev"],
+    seconds: 6,
+    start: () => {
+      const S = "DATA:IMAGE/PNG;BASE64".replace(";", ":") + ",IVBORW0KGGOAAAANSUHEUGAA".replace(",", "/") + "AB4X7F2K9QZ0", rows = [0, 1, 2, 3, 4, 5];
+      return (g, t) => {
+        const eat = over(t, 0.3, 2.2) * 130 - 6, back_ = over(t, 3.8, 5.5) * 130 - 6;
+        g.word((x) => x < eat && x >= back_ ? NONE : g.ink);
+        const line = /* @__PURE__ */ new Map();
+        const fake = { rect: (x, y, w, h, c) => {
+          for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) line.set(j * 1e3 + i, c);
+        } };
+        for (const r of rows) {
+          const s = (S + S).slice(r * 13 % 40), sh = Math.floor(t * 24 * (r % 2 ? 1 : 0.6)) % 4;
+          text(fake, s.slice(0, 27), 1 - sh, 1 + r * 7 - (r > 2 ? 1 : 0), LAMPS[r % 4]);
+        }
+        for (const [k, c] of line) {
+          const y = Math.floor(k / 1e3), x = k % 1e3;
+          if (x < eat && x >= back_ && x < W) g.dot(x, y, letterAt(x, y) >= 0 ? c : mix(c, g.dark ? 2434341 : 16777215, 0.72));
+        }
+        for (const x of [eat, back_]) if (x > 0 && x < W) {
+          g.rect(x - 1, 0, 5, H, NONE);
+          g.rect(x, 0, 3, H, g.ink);
+        }
+      };
+    }
+  },
+  {
+    id: "off-the-phone",
+    title: "Off the phone",
+    tier: "common",
+    tools: ["heic-to-jpg"],
+    about: ["image"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = stay(t, 0.2, 5.7, 0.5), snap = t > 1.4 && t < 1.7, go = over(t, 2, 2.9) * (1 - over(t, 4.7, 5.2));
+      g.word((_x, _y) => mix(g.ink, g.faint, p), [1]);
+      ring(g, 37, 20, [12, 20, 4 * p], [4 + 5 * p, 12 + 3 * p, 0], g.ink);
+      if (p > 0.6) {
+        g.rect(28, 5, 18, 30, (x, y) => snap ? C.white : photo((x - 28) / 18, (y - 5) / 30, t));
+        g.rect(34, 2, 6, 1, NONE);
+        g.disc(37, 37.5, 1, snap ? C.red : NONE);
+      }
+      if (go > 0) {
+        const x = 36 + 46 * go, w = 6 + 24 * go, h = 6 + 24 * go, y = 20 - h / 2 - Math.sin(go * Math.PI) * 6;
+        g.rect(x - w / 2 - 2, y - 2, w + 4, h + 8, NONE);
+        g.rect(x - w / 2 - 1, y - 1, w + 2, h + 6, C.white);
+        g.rect(x - w / 2, y, w, h, (u, v) => photo((u - x + w / 2) / w, (v - y) / h, t));
+        if (go === 1) {
+          tag(g, t < 3.4 ? "HEIC" : "JPG", x, 27, t < 3.4 ? C.grey : C.green, 1);
+          if (t > 3.5) tick(g, 101, 17, C.green, 1);
+        }
+      }
+    }
+  }
+];
+
+// ../../../../../home/claude/tools/src/app/pixels/tools-pdf.ts
+var L = (i) => WORD[i];
+var laid = (x, y, x1, dark) => x < x1 ? y === 0 || y === H - 1 || x === 0 ? 10132122 : dark ? 15921906 : 15986918 : NONE;
+var PDF = [
+  {
+    id: "one-canvas",
+    title: "One canvas",
+    tier: "common",
+    tools: ["studio"],
+    about: ["pdf", "image", "vector"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const on2 = (i) => stay(t, 0.3 + i * 0.25, 4.6 + i * 0.15, 0.3);
+      WORD.forEach((l2, i) => {
+        const p = on2(i);
+        g.letter(i, g.ink);
+        if (p <= 0) return;
+        const h = Math.round(40 * p);
+        g.rect(l2.x, 0, l2.w, h, (x, y) => {
+          const u = (x - l2.x) / l2.w, v = y / 40, c = LAMPS[[0, 3, 1, 2, 0][i]];
+          if (x === l2.x || x === l2.x + l2.w - 1 || y === 0 || y === h - 1) return c;
+          if (i === 0) return y % 5 === 3 && x > l2.x + 2 && u < [0.85, 0.7, 0.9, 0.5][Math.floor(y / 5) % 4] && t * 60 > y * 2 + x - l2.x ? C.blue : paper(g);
+          if (i === 1) return photo(u, v, t);
+          if (i === 2) {
+            const d = Math.hypot(x - l2.x - 11.5, y - 20);
+            return d < 8.5 && d > 6.5 ? C.red : Math.abs(y - 20) < 1 && d > 8 ? C.blue : paper(g);
+          }
+          if (i === 3) return x % 5 === 0 || y % 6 === 0 ? 12171705 : (Math.floor(x / 5) + Math.floor(y / 6)) % 3 === 0 ? C.green : paper(g);
+          const w = Math.sin(x * 0.5 + t * 3) * 5 + 20 + (x - l2.x - 12) * 0.6;
+          return Math.abs(y - w) < 2 ? C.violet : paper(g);
+        });
+      });
+      const k = clamp(Math.floor((t - 0.4) / 0.8), 0, 4), l = L(k), m = over(t, 0.4 + k * 0.8, 0.7 + k * 0.8), from = L(Math.max(0, k - 1));
+      if (t > 0.4 && t < 4.7) pointer(g, from.x + from.w - 5 + (l.x + l.w - from.x - from.w) * m, 27, C.red);
+    }
+  },
+  {
+    id: "desk",
+    title: "On the desk",
+    tier: "common",
+    tools: ["pdf-studio"],
+    about: ["pdf"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const sheetEdge = over(t, 0.1, 0.8) * 118 * (1 - over(t, 5.2, 5.85)), draw2 = over(t, 0.9, 1.7), ringP = over(t, 1.9, 2.9), stamp = t - 3.4, off = over(t, 4.7, 5.2);
+      g.rect(0, 0, W, H, (x, y) => laid(x, y, sheetEdge, g.dark));
+      g.word((x) => x < sheetEdge ? C.black : g.ink);
+      const keep = (x, y) => !dither(x, y, off);
+      for (let x = 1; x < 24 * draw2; x++) for (const y of [36, 37]) if (keep(x, y)) g.dot(x, y - Math.round(Math.sin(x * 0.6)), C.blue);
+      for (let k = 0; k < 130 * ringP; k++) {
+        const a = k / 125 * TAU - 1.2, x = 62 + Math.cos(a) * (16 + k * 0.02), y = 20 + Math.sin(a) * 17;
+        if (keep(Math.round(x), Math.round(y))) g.rect(x, y, 2, 2, C.red);
+      }
+      if (stamp > 0) {
+        const drop = into(clamp(stamp / 0.22)), y = -14 + 26 * drop;
+        if (stamp > 0.22) {
+          for (let j = 12; j < 25; j++) for (let x = 87; x < 114; x++) if ((j < 14 || j > 22 || x < 89 || x > 111) && rnd(x, j) > 0.12 && keep(x, j)) g.dot(x, j, C.green);
+        }
+        if (stamp > 0.22 && off < 0.5) text(g, "DONE", 93, 16, C.green);
+        if (stamp < 0.8) {
+          const up = stamp > 0.4 ? (stamp - 0.4) * 70 : 0;
+          g.rect(86, y - 6 - up, 29, 8, NONE);
+          g.rect(87, y - 5 - up, 27, 6, C.brown);
+          g.rect(97, y - 13 - up, 7, 8, 7029795);
+        }
+      }
+      const pen = t < 1.8 ? [24 * draw2, 34] : [62 + Math.cos(ringP * TAU - 1.2) * 17, 20 + Math.sin(ringP * TAU - 1.2) * 17];
+      if (t > 0.8 && t < 3.1) g.sprite([".....yy", "....yyy", "...yyy.", "..yyy..", ".kyy...", "kk....."], pen[0], pen[1] - 6, { y: t < 1.8 ? C.blue : C.red, k: C.black }, { edge: true });
+    }
+  },
+  {
+    id: "merge",
+    title: "Merge",
+    tier: "common",
+    tools: ["merge-pdfs"],
+    about: ["pdf"],
+    seconds: 5,
+    start: () => (g, t) => {
+      const apart = Math.round(13 * over(t, 0.2, 0.9) * (1 - into(span(t, 2.1, 2.45)))), papers = stay(t, 0.1, 4.4, 0.5), one2 = t > 2.45, flash = one2 ? 1 - span(t, 2.45, 3.1) : 0;
+      for (const [x, w, d, c] of [[0, 60, -apart, C.red], [60, 56, apart, C.blue]]) g.rect(x + d, 20 - 20 * papers, w, 40 * papers, (i, j) => j < 21 - 20 * papers || j > 18 + 20 * papers || i === x + d || i === x + d + w - 1 ? one2 ? Math.abs(i - 60) < 3 ? paper(g) : C.green : c : paper(g));
+      for (let i = 0; i < 5; i++) for (let y = 0; y < 40; y++) for (let x = L(i).x; x < L(i).x + L(i).w; x++) if (letterAt(x, y) === i) {
+        const d = x < 60 ? -apart : apart;
+        g.dot(x + d, y, Math.abs(y - 19.5) < 20 * papers ? C.black : g.ink);
+      }
+      if (flash > 0) for (let y = 0; y < 40; y++) {
+        const r = (1 - flash) * 30;
+        for (const s of [-1, 1]) if (dither(y, y >> 2, flash)) g.rect(60 + s * r, y, 2, 1, C.gold);
+      }
+      if (one2 && t < 4.2) tick(g, 53, 14, C.green, 2);
+    }
+  },
+  {
+    id: "zip",
+    title: "Zipped together",
+    tier: "common",
+    tools: ["interleave-pdfs"],
+    about: ["pdf"],
+    seconds: 5,
+    start: () => (g, t) => {
+      const open = over(t, 0.2, 1.3), zip = over(t, 1.9, 4) * 150 - 14;
+      for (let y = 0; y < 40; y++) {
+        const odd = Math.floor(y / 4) % 2;
+        for (let x = 0; x < W; x++) if (letterAt(x, y) >= 0) {
+          const shut = clamp((zip - x) / 14), d = Math.round(34 * open * (1 - ease(shut)) * (odd ? 1 : -1) * (0.35 + 0.65 * x / W));
+          g.dot(x + (t < 1.9 ? Math.round(34 * open * (odd ? 1 : -1) * (0.35 + 0.65 * x / W)) : d), y, shut < 1 && open > 0.02 ? mix(g.ink, odd ? C.red : C.blue, Math.min(1, open * 1.2) * (1 - shut * 0.7)) : g.ink);
+        }
+      }
+      if (t > 1.8 && t < 4.1) {
+        g.rect(zip - 3, 13, 11, 14, NONE);
+        g.rect(zip - 2, 14, 7, 12, C.gold);
+        g.rect(zip, 17, 3, 6, NONE);
+        g.rect(zip + 5, 18, 5, 4, C.yellow);
+      }
+    }
+  },
+  {
+    id: "chop",
+    title: "Every few pages",
+    tier: "common",
+    tools: ["split-pdf-into-files"],
+    about: ["pdf"],
+    seconds: 5.2,
+    start: () => (g, t) => {
+      const cuts = [24.5, 49.5, 74.5, 91.5], at = (k) => 0.5 + k * 0.5, close = over(t, 3.6, 4.4);
+      WORD.forEach((_, i) => {
+        let d = 0;
+        cuts.forEach((_c, k) => {
+          const p = back(span(t, at(k) + 0.12, at(k) + 0.4));
+          d += (i > k ? 1 : -1) * p * 1.7;
+        });
+        d *= 1 - close;
+        g.letter(i, t > at(Math.min(i, 3)) + 0.12 && close < 0.5 ? mix(g.ink, LAMPS[i % 4], 0.8 * (1 - over(t, at(Math.min(i, 3)) + 0.6, 3.4))) : g.ink, { dx: Math.round(d), sx: 1 - 0.06 * Math.min(1, Math.abs(d)) });
+      });
+      cuts.forEach((x, k) => {
+        const f = t - at(k);
+        if (f < -0.3 || f > 0.55) return;
+        const y = f < 0.12 ? -30 + 40 * into(clamp((f + 0.3) / 0.42)) : 10 - 46 * into(clamp((f - 0.2) / 0.35));
+        g.rect(x - 7, y - 11, 15, 32, NONE);
+        g.rect(x - 6, y - 10, 13, 6, C.brown);
+        g.rect(x - 5, y - 4, 11, 20, 11121853);
+        for (let j = 0; j < 4; j++) g.rect(x - 5, y + 16 + j, 11 - j * 3, 1, C.white);
+      });
+    }
+  },
+  {
+    id: "weigh",
+    title: "By the megabyte",
+    tier: "common",
+    tools: ["split-pdf-by-size"],
+    about: ["pdf"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const read = span(t, 0.4, 3.4) * W, part = (x) => Math.floor(x / 39), shut = over(t, 4.3, 5.2);
+      for (let k = 0; k < 3; k++) {
+        const done = over(t, 0.4 + (k + 1), 0.7 + (k + 1)), drop = Math.round(done > 0 ? 3 * Math.sin(done * Math.PI) : 0);
+        for (let y = 0; y < 40; y++) for (let x = k * 39; x < Math.min(W, k * 39 + 39); x++) if (letterAt(x, y) >= 0) {
+          const c = x < read ? LAMPS[[0, 3, 1][k]] : g.ink;
+          g.dot(x + Math.round((k - 1) * 2 * done * (1 - shut)), y + drop, dither(x, y, shut) ? g.ink : c);
+        }
+      }
+      if (t > 0.3 && t < 4.6) {
+        const full = clamp(read % 39 / 39), up = stay(t, 0.3, 4.5, 0.25);
+        g.rect(30, 27 + 14 * (1 - up), 56, 13, NONE);
+        g.frame(31, 28 + 14 * (1 - up), 54, 11, g.dark ? C.white : C.black);
+        g.rect(33, 30 + 14 * (1 - up), 50 * (read >= W ? 1 : full), 7, full > 0.8 || read >= W ? C.red : C.green);
+        if (up === 1) text(g, `${Math.min(3, part(read) + 1)}/3`, 51, 31, g.dark ? C.white : C.black, 1);
+      }
+    }
+  },
+  {
+    id: "claw",
+    title: "Claw machine",
+    tier: "common",
+    tools: ["extract-pdf-pages"],
+    about: ["pdf"],
+    seconds: 6.4,
+    start: () => (g, t) => {
+      const x = t < 3 ? 104 - 42 * over(t, 0.2, 1) : 62, first = Math.min(over(t, 1, 1.5), 1 - over(t, 1.9, 2.3)), slip = t > 1.6 && t < 2 ? Math.sin((t - 1.6) / 0.4 * Math.PI) * 6 : 0, second = over(t, 2.6, 3), lift = over(t, 3.3, 4) * (1 - bounce(span(t, 4.8, 5.4))), y = -26 + 28 * Math.max(first, second) * (1 - over(t, 5, 5.5)) + 12 * over(t, 0.3, 0.9) * (1 - over(t, 5, 5.5)) * (1 - Math.max(first, second)) - lift * 8, grab = t > 1.5 && t < 1.75 || t > 3.1 && t < 4.8;
+      g.word(g.ink, [2]);
+      g.letter(2, lift > 0.02 || t > 3.1 && t < 4.9 ? C.gold : g.ink, { dy: -Math.round(slip), sy: 1 - lift * 0.5, sx: 1 - lift * 0.3, foot: 1 - lift * 0.85 });
+      if (lift > 0.3) for (const [a, b] of [[54, 1], [70, 0]]) g.rect(a, 30 - frameOf(t, 8) % 2 * b, 1, 4, C.gold);
+      if (t < 5.6) {
+        g.rect(x - 1, -2, 3, y + 6, C.grey);
+        g.rect(x - 7, y + 3, 15, 6, NONE);
+        g.rect(x - 6, y + 4, 13, 4, C.red);
+        const w = grab ? 7 : 11;
+        for (const s of [-1, 1]) {
+          g.line(x + s * 5, y + 8, x + s * w, y + 13, NONE, 4);
+          g.line(x + s * w, y + 13, x + s * (w - 3), y + 19, NONE, 4);
+          g.line(x + s * 5, y + 8, x + s * w, y + 13, 11121853, 2);
+          g.line(x + s * w, y + 13, x + s * (w - 3), y + 19, 11121853, 2);
+        }
+      }
+    }
+  },
+  {
+    id: "bin",
+    title: "In the bin",
+    tier: "common",
+    tools: ["remove-pdf-pages"],
+    about: ["pdf"],
+    seconds: 6,
+    start: (seed) => (g, t) => {
+      const crush = over(t, 0.4, 1.1), fly = span(t, 1.4, 2.2), bin = stay(t, 0.2, 5.2, 0.35), again = over(t, 3.9, 4.7), bx = 62, x = 104 - (104 - bx) * fly, y = 24 - Math.sin(fly * Math.PI) * 34 + fly * 4;
+      g.word(g.ink, [2, 4]);
+      g.letter(2, g.ink, { sy: 1 - 0.35 * bin });
+      if (t < 0.4 || again >= 1) g.letter(4, g.ink);
+      else if (crush < 0.7) g.letter(4, g.ink, { sx: 1 - crush * 0.6, sy: 1 - crush * 0.7, foot: 0.6 });
+      else if (again > 0) g.letter(4, dither(1, 1, again) ? g.ink : C.green, { sy: back(again), sx: 0.4 + 0.6 * again });
+      if (crush >= 0.7 && fly < 1) {
+        g.disc(x, y, 7, NONE);
+        g.disc(x, y, 6, (i, j) => rnd(Math.floor((i - x) * Math.cos(t * 9) + (j - y) * Math.sin(t * 9)) >> 1, seed) > 0.5 ? paper(g) : 11908533);
+        g.rect(x - 1, y - 2, 4, 1, C.black);
+        g.rect(x - 3, y + 1, 4, 1, C.black);
+      }
+      const b = 40 - 14 * bin, lid = t > 1.3 && t < 2.25 ? 5 : 0, jig = t > 2.2 && t < 2.6 ? Math.round(Math.sin(t * 50)) : 0;
+      if (bin > 0) {
+        g.rect(bx - 9 + jig, b - 1, 19, 16, NONE);
+        for (let j = 0; j < 14; j++) g.rect(bx - 7 + Math.floor(j / 6) + jig, b + 1 + j, 15 - Math.floor(j / 6) * 2, 1, (i) => (i - bx - jig + 70) % 4 === 0 ? C.wine : C.red);
+        g.rect(bx - 9 + jig, b - 1 - lid, 19, 2, C.red);
+        g.rect(bx - 2 + jig, b - 3 - lid, 5, 2, C.red);
+      }
+    }
+  },
+  {
+    id: "reorder",
+    title: "Cup shuffle",
+    tier: "common",
+    tools: ["reorder-pdf-pages"],
+    about: ["pdf"],
+    seconds: 5.8,
+    start: () => {
+      const swaps = [[0, 4], [1, 3], [0, 2], [0, 2], [1, 3], [0, 4]], where = [[0, 1, 2, 3, 4]];
+      for (const [a, b] of swaps) {
+        const now = [...where.at(-1)];
+        [now[a], now[b]] = [now[b], now[a]];
+        where.push(now);
+      }
+      return (g, t) => {
+        const at = clamp((t - 0.4) / 0.8, 0, 6), n = Math.min(5, Math.floor(at)), p = ease(at - n), from = where[n], to = where[n + 1], order = [0, 1, 2, 3, 4].sort((a, b) => +(from.indexOf(a) !== to.indexOf(a)) - +(from.indexOf(b) !== to.indexOf(b)));
+        for (const i of order) {
+          const a = from.indexOf(i), b = to.indexOf(i), moves = a !== b && p > 0 && p < 1, up = moves ? Math.sin(p * Math.PI) * (a < b ? 1 : -1) : 0;
+          g.letter(i, moves ? a < b ? C.blue : C.yellow : g.ink, { dx: Math.round(mid(a) + (mid(b) - mid(a)) * p - mid(i)), sy: 1 - Math.abs(up) * 0.3, sx: 1 - Math.abs(up) * 0.15, foot: up > 0 ? 0 : 1 });
+        }
+      };
+    }
+  },
+  {
+    id: "turn",
+    title: "Quarter turns",
+    tier: "common",
+    tools: ["rotate-pdf"],
+    about: ["pdf"],
+    seconds: 5.2,
+    start: () => (g, t) => WORD.forEach((_, i) => {
+      const at = [0.3, 1.25, 2.2, 3.15].map((a2) => a2 + i * 0.13), n = at.filter((a2) => t >= a2 + 0.4).length, p = back(span(t, at[Math.min(3, n)], at[Math.min(3, n)] + 0.4)), a = (n + (n < 4 ? p : 0)) * TAU / 4;
+      if (n >= 4 || t < at[0]) {
+        g.letter(i, g.ink);
+        return;
+      }
+      const turning = p > 0 && p < 1;
+      turned(g, i, a, turning ? LAMPS[(i + n) % 4] : g.ink, { s: 0.62 + 0.38 * Math.abs(Math.cos(a)) ** 6 });
+    })
+  },
+  {
+    id: "carousel",
+    title: "Back to front",
+    tier: "common",
+    tools: ["reverse-pdf-pages"],
+    about: ["pdf"],
+    seconds: 5.4,
+    start: () => (g, t) => {
+      const p = t < 2.4 ? over(t, 0.3, 2) / 2 : 0.5 + over(t, 3, 4.9) / 2, a = p * TAU, all = WORD.map((_, i) => {
+        const x = mid(i) - 58;
+        return { i, x: x * Math.cos(a), z: x * Math.sin(a) / 58 };
+      }).sort((m, n) => m.z - n.z);
+      for (const { i, x, z } of all) {
+        const s = 1 + z * 0.28, near = clamp((z + 1) / 2);
+        if (Math.abs(z) < 0.01) g.letter(i, g.ink, { dx: Math.round(58 + x - mid(i)) });
+        else {
+          g.letter(i, NONE, { dx: 58 + x - mid(i), sx: s * 0.9 + 0.1, sy: s, foot: 0.5 });
+          g.letter(i, mix(g.faint, near > 0.5 ? C.blue : g.ink, near), { dx: 58 + x - mid(i), sx: s * 0.9, sy: Math.min(1, s * 0.95), foot: 0.5 });
+        }
+      }
+    }
+  },
+  {
+    id: "copies",
+    title: "Duplicates",
+    tier: "common",
+    tools: ["duplicate-pdf-pages"],
+    about: ["pdf"],
+    seconds: 4.8,
+    start: () => (g, t) => {
+      const n = 5, fan = over(t, 0.3, 1.5) * (1 - over(t, 3.2, 4.4));
+      for (let k = n; k > 0; k--) {
+        const d = k * fan;
+        if (d < 0.3) continue;
+        const s = Math.sin(t * 3 - k * 0.7) * fan, c = LAMPS[k % 4];
+        for (let y = 0; y < 40; y++) for (let x = 0; x < W; x++) if (letterAt(x, y) >= 0) {
+          const px = x + Math.round(d * 3.2 * s), py = y + Math.round(d * 1.7 * Math.cos(t * 3 - k * 0.7));
+          g.dot(px, py, c);
+        }
+        if (fan > 0.2) {
+          for (let y = 0; y < 40; y++) for (let x = 0; x < W; x++) if (letterAt(x, y) >= 0 && (letterAt(x - 1, y) < 0 || letterAt(x, y - 1) < 0)) g.dot(x + Math.round((d - 0.5) * 3.2 * s), y + Math.round((d - 0.5) * 1.7 * Math.cos(t * 3 - k * 0.7)), NONE);
+        }
+      }
+      g.word();
+    }
+  },
+  {
+    id: "blank-page",
+    title: "A blank slips in",
+    tier: "common",
+    tools: ["insert-blank-pdf-pages"],
+    about: ["pdf"],
+    seconds: 5.2,
+    start: () => (g, t) => {
+      const room = over(t, 0.3, 0.9) * (1 - over(t, 4.2, 4.8)), gap = 17 * room, down = back(span(t, 0.9, 1.5)) * (1 - into(span(t, 3.7, 4.2))), k = 1 - gap * 1.1 / W;
+      WORD.forEach((_, i) => g.letter(i, g.ink, { sx: k, dx: (mid(i) - 58) * (k - 1) * 0.4 + (i < 2 ? -gap / 2 : gap / 2) * (1 - Math.abs(mid(i) - 49.5) / 130) - (i < 2 ? 0 : (mid(i) - 49.5) * (1 - k) * 0.9) + (i < 2 ? (49.5 - mid(i)) * (1 - k) * 0.9 : 0) }));
+      if (down > 0.02) {
+        const y = -42 + 43 * down, x = 41, w = 17;
+        g.rect(x - 1, y - 1, w + 2, 40, NONE);
+        g.rect(x, y, w, 38, paper(g));
+        for (let j = 0; j < 38; j++) for (const i of [0, w - 1]) if ((j + frameOf(t, 8)) % 6 < 3) g.dot(x + i, y + j, C.blue);
+        for (let i = 0; i < w; i++) for (const j of [0, 37]) if ((i + frameOf(t, 8)) % 6 < 3) g.dot(x + i, y + j, C.blue);
+        if (t > 1.5) {
+          const s = 5 + Math.round(Math.sin(t * 6));
+          g.rect(x + 8 - s / 2 - 1, y + 18, s + 3, 3, C.green);
+          g.rect(x + 7, y + 19 - s / 2 - 1, 3, s + 3, C.green);
+        }
+      }
+    }
+  },
+  {
+    id: "sweep",
+    title: "Blanks swept out",
+    tier: "common",
+    tools: ["remove-blank-pdf-pages"],
+    about: ["pdf"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const come = over(t, 0.2, 0.9), bx = -20 + span(t, 1.4, 4) * 170, spots = [20, 44, 69, 88];
+      g.word();
+      spots.forEach((x0, k) => {
+        const hit = bx + 8 > x0, x = hit ? bx + 10 + k * 1.5 : x0, y = hit ? 26 - Math.abs(Math.sin(t * 9 + k)) * 13 : 12 - (1 - come) * 50 + Math.round(Math.sin(t * 3 + k));
+        if (x > W + 6) return;
+        sheet(g, x - 6, y, 13, 17, C.blue, false);
+        if (!hit && come === 1) text(g, "?", x - 1, y + 6, C.red);
+      });
+      if (bx > -18 && bx < W + 14) {
+        const s = Math.round(Math.sin(t * 14) * 3);
+        g.line(bx - 10 + s, 0, bx + 1, 27, NONE, 5);
+        g.line(bx - 10 + s, 0, bx + 1, 27, C.brown, 3);
+        g.rect(bx - 6, 26, 17, 14, NONE);
+        for (let j = 0; j < 13; j++) g.rect(bx - 4 - j / 4, 27 + j, 12 + j / 2, 1, (x) => (x + j) % 3 ? C.gold : C.yellow);
+        g.rect(bx - 4, 27, 12, 2, C.red);
+      }
+    }
+  },
+  {
+    id: "trim",
+    title: "Trimmed to size",
+    tier: "common",
+    tools: ["crop-pdf-pages"],
+    about: ["pdf"],
+    seconds: 5.4,
+    start: () => (g, t) => {
+      const page = stay(t, 0.1, 5.1, 0.5), m = 6, fall = (k) => Math.max(0, t - (1.9 + k * 0.35)), dark = paper(g);
+      const strips = [[0, 0, W, m], [W - m, 0, m, 40], [0, 40 - m, W, m], [0, 0, m, 40]];
+      const inner = (x, y) => strips.every(([a, b, w, h], k) => fall(k) <= 0 || x < a || y < b || x >= a + w || y >= b + h);
+      if (page > 0) g.rect(0, 0, W, 40, (x, y) => dither(x, y, page) && inner(x, y) ? dark : NONE);
+      g.word((x, y) => page > 0.5 && inner(x, y) ? C.black : page > 0.5 ? NONE : g.ink);
+      if (t > 1 && t < 3.6) for (const [x, y, sx, sy] of [[m, m, -1, -1], [W - m - 1, m, 1, -1], [m, 39 - m, -1, 1], [W - m - 1, 39 - m, 1, 1]]) {
+        const p = Math.round(5 * over(t, 1, 1.4));
+        g.rect(Math.min(x, x + sx * p), y, p + 1, 1, C.red);
+        g.rect(x, Math.min(y, y + sy * p), 1, p + 1, C.red);
+      }
+      strips.forEach(([a, b, w, h], k) => {
+        const f = fall(k);
+        if (f <= 0 || f > 1.2) return;
+        const dx = [0, 1, 0, -1][k] * f * 16, dy = f * f * 60 + [-1, 0, 1, 0][k] * f * 12 - Math.sin(Math.min(1, f * 4) * Math.PI) * 3;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+          const x = a + i, y = b + j;
+          g.dot(x + dx, y + dy + Math.sin(i * 0.1 + f * 9) * 1.5, letterAt(x, y) >= 0 ? 7829367 : 14211288);
+        }
+      });
+      if (t > 3.6 && page < 0.6) g.word((x, y) => dither(x, y, 1 - page) || inner(x, y) ? g.ink : NONE);
+      else if (t > 3.8) g.word((x, y) => inner(x, y) ? C.black : dither(x, y, over(t, 3.9, 4.6)) ? g.ink : NONE);
+    }
+  },
+  {
+    id: "a4",
+    title: "A4 to letter",
+    tier: "common",
+    tools: ["resize-pdf-pages"],
+    about: ["pdf"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 5.4, 0.55), at = over(t, 1.7, 2.3) - over(t, 3.6, 4.2), w = 116 - on2 * (88 - 6 * at), h = 40 - on2 * (1 + 3 * at), x = 58 - w / 2, y = 20 - h / 2, k = on2 > 0.4 ? 1 : 0;
+      if (on2 > 0.1) {
+        g.rect(x, y, w, h, (i, j) => dither(i, j, on2 * 1.4) ? paper(g) : NONE);
+        g.frame(x, y, w, h, C.blue);
+      }
+      const m = 3 * on2;
+      small(g, x + m, y + (h - (w - m * 2) * 40 / 116) / 2 * on2 + m * (1 - on2), w - m * 2, 40 - (40 - (w - 6) * 40 / 116) * on2, k ? C.black : g.ink);
+      if (on2 > 0.9) {
+        for (let j = Math.round(y + 27); j < y + h - 3; j += 3) g.rect(x + 4, j, w - 8, 1, 11579568);
+        tag(g, "A4", 22, 11, at < 0.5 ? C.blue : g.soft, 2);
+        tag(g, "LTR", 95, 11, at > 0.5 ? C.red : g.soft, 2);
+        const ax = 58 + (at - 0.5) * 4;
+        for (const s of [-1, 1]) {
+          g.rect(ax + s * (w / 2 + 3) - 1, 19, 3, 3, C.gold);
+        }
+      }
+    }
+  },
+  {
+    id: "four-up",
+    title: "Four to a sheet",
+    tier: "common",
+    tools: ["nup-pdf-sheet"],
+    about: ["pdf"],
+    seconds: 5.4,
+    start: () => (g, t) => {
+      const p = over(t, 0.4, 1.3) * (1 - over(t, 4, 4.9)), w = 116 - 60 * p, h = 40 - 21 * p;
+      if (p > 0.05) g.rect(0, 0, W, 40, (x, y) => dither(x, y, p * 1.1) ? Math.abs(x - 57.5) < 1 || Math.abs(y - 19.5) < 1 ? 12171705 : paper(g) : NONE);
+      const spots = [[0, 0], [60, 0], [0, 21], [60, 21]];
+      spots.forEach(([x, y], k) => {
+        const come = k ? over(t, 1.2 + k * 0.3, 1.5 + k * 0.3) * (1 - over(t, 3.5 + (3 - k) * 0.15, 3.7 + (3 - k) * 0.15)) : 1;
+        if (come > 0) small(g, x * p + w * (1 - come) / 2, y * p + h * (1 - come), w * come, h * come, p > 0.5 ? [C.black, C.blue, C.red, C.leaf][k] : g.ink);
+      });
+      if (t > 2.4 && t < 3.6) for (let k = 0; k < 4; k++) text(g, `${k + 1}`, spots[k][0] + 50, spots[k][1] + 1, C.yellow, 1);
+    }
+  },
+  {
+    id: "aloud",
+    title: "Read out loud",
+    tier: "common",
+    tools: ["read-pdf-aloud"],
+    about: ["pdf", "audio"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 5.4, 0.5), talk = t > 0.9 && t < 4.9 ? Math.abs(Math.sin(t * 8) * 0.6 + Math.sin(t * 13) * 0.4) : 0, said = Math.floor((t - 1) / 0.8);
+      WORD.forEach((_, i) => {
+        if (i !== 1) g.letter(i, said >= 0 && t < 4.9 && [0, 2, 3, 4][said % 4] === i ? C.gold : g.ink);
+      });
+      const cy = 20, hh = 4 * on2 + 12 * (1 - on2) + 6 * talk;
+      ring(g, 37, cy, [12, 20 - 6 * on2 + 3 * talk, 9 * on2], [4 + 3 * on2, Math.max(1, hh - 3 * on2), 5 * on2], on2 > 0.3 ? (x, y) => dither(x, y, on2) ? C.red : g.ink : g.ink);
+      if (on2 > 0.9 && talk > 0.25) {
+        g.rect(33, 20 - hh + 4, 8, 2, C.white);
+        g.disc(37, 20 + hh - 5, 2.6, C.pink);
+      }
+      if (t > 0.9 && t < 4.9) for (let k = 0; k < 3; k++) {
+        const r = (t * 1.5 + k / 3) % 1 * 22 + 10;
+        for (let a = -0.6; a <= 0.6; a += 0.03) for (const s of [1, -1]) {
+          const x = 37 + s * Math.cos(a) * (r + 6), y = 20 + Math.sin(a) * r;
+          if (letterAt(Math.round(x), Math.round(y)) < 0) g.rect(x, y, 1, 2, k % 2 ? C.blue : C.yellow);
+        }
+      }
+    }
+  },
+  {
+    id: "marked-up",
+    title: "Red pen",
+    tier: "common",
+    tools: ["annotate-pdf"],
+    about: ["pdf"],
+    seconds: 5.8,
+    start: () => {
+      const lines = [Array.from({ length: 50 }, (_, k) => {
+        const a = k / 46 * TAU - 2;
+        return [62 + Math.cos(a) * 15, 20 + Math.sin(a) * 18];
+      }), Array.from({ length: 24 }, (_, k) => [108 - k * 1.2, 4 + k * 0.35 + Math.sin(k * 0.12) * 3]), [[86, 5], [81, 12], [88, 15]], Array.from({ length: 40 }, (_, k) => [1 + k * 0.6, 35 + Math.sin(k * 0.7) * 2]), Array.from({ length: 30 }, (_, k) => {
+        const a = k / 29 * Math.PI;
+        return [104 - Math.cos(a) * 7, 22 + Math.sin(a) * 6];
+      })];
+      const total = lines.reduce((n, l) => n + l.length, 0);
+      return (g, t) => {
+        g.word();
+        const n = span(t, 0.3, 4) * total, gone = span(t, 4.8, 5.6);
+        let left = n, tip;
+        for (const pass of [0, 1]) {
+          left = n;
+          for (const l of lines) {
+            for (let k = 1; k < l.length && k < left; k++) {
+              const [a, b] = l[k - 1], [x, y] = l[k];
+              const paint = (c) => (i, j) => dither(i, j, gone) ? g.get(i, j) : c;
+              g.line(a, b, x, y, paint(pass ? C.red : NONE), pass ? 2 : 4);
+              tip = l[k];
+            }
+            left -= l.length;
+            if (left <= 0) break;
+          }
+        }
+        if (n >= total) {
+          for (const x of [100, 107]) if (!gone) g.rect(x, 14, 2, 4, C.red);
+        }
+        if (tip && t < 4.1) g.sprite([".....rr", "....rrr", "...rrr.", "..rrr..", ".krr...", "kk....."], tip[0], tip[1] - 6, { r: C.wine, k: C.black }, { edge: true });
+      };
+    }
+  },
+  {
+    id: "form",
+    title: "All boxes ticked",
+    tier: "common",
+    tools: ["fill-pdf-form"],
+    about: ["pdf"],
+    seconds: 5.4,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 5, 0.4);
+      WORD.forEach((l, i) => {
+        const at = 0.8 + i * 0.55, done = t > at + 0.12;
+        g.letter(i, mix(g.ink, g.faint, on2));
+        if (on2 <= 0.2) return;
+        const w = l.w, h = Math.round(40 * Math.min(1, on2 * 1.2)), y = 20 - h / 2;
+        g.frame(l.x, y, w, h, done ? C.green : C.blue);
+        g.frame(l.x + 1, y + 1, w - 2, h - 2, done ? C.green : C.blue);
+        const p = back(span(t, at, at + 0.22)), s = i === 3 ? 1 : 2;
+        if (p > 0 && on2 > 0.8) {
+          if (i === 4) {
+            const q2 = clamp((t - at) / 0.5);
+            for (let k2 = 0; k2 < 20 * q2; k2++) g.rect(94 + k2, 22 + Math.sin(k2 * 0.9) * 5, 2, 2, C.blue);
+          } else tick(g, mid(i) - 4 * s, 20 - 3 * s + (1 - p) * -8, C.green, s);
+        }
+      });
+      const k = clamp(Math.floor((t - 0.5) / 0.55), 0, 4), q = over(t, 0.5 + k * 0.55, 0.75 + k * 0.55), a = mid(Math.max(0, k - 1)), b = mid(k);
+      if (t > 0.5 && t < 3.9) pointer(g, a + (b - a) * q + 3, 24 + Math.abs(Math.sin(t * 6)) * 3, C.yellow);
+    }
+  },
+  {
+    id: "whiteout",
+    title: "Correction tape",
+    tier: "common",
+    tools: ["whiteout-pdf"],
+    about: ["pdf"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const rows = [0, 13, 26], ends = rows.map((_, k) => ease(span(t, 0.3 + k * 0.55, 0.8 + k * 0.55)) * (W + 4)), again = span(t, 2.7, 4.9) * (W + 4), tape = g.dark ? 3815994 : 15000804;
+      g.word((x, y) => {
+        const k = Math.min(2, Math.floor(y / 13.4));
+        return x < again - 2 ? g.ink : x < ends[k] ? NONE : g.ink;
+      });
+      const gone = over(t, 5, 5.5);
+      rows.forEach((y, k) => {
+        for (let j = y; j < y + 14 && j < 40; j++) for (let x = 0; x < Math.min(W, ends[k]); x++) if (g.get(x, j) === NONE && !dither(x, j, gone)) g.dot(x, j, (j === y || x % 9 === 0) && rnd(x, j) > 0.5 ? mix(tape, C.grey, 0.25) : tape);
+        if (t > 0.3 + k * 0.55 && t < 0.84 + k * 0.55) {
+          const x = ends[k];
+          g.rect(x - 3, y - 1, 17, 15, NONE);
+          g.rect(x - 2, y, 15, 13, C.blue);
+          g.disc(x + 5, y + 6, 4, C.white);
+          g.disc(x + 5, y + 6, 2, C.deep);
+        }
+      });
+      if (t > 2.7 && t < 4.95) {
+        const y = 20 + Math.sin(t * 22) * 13;
+        g.sprite(["......yy", ".....yyy", "....yyy.", "...yyy..", "..yyy...", ".kyy....", "kk......"], again, y - 7, { y: C.yellow, k: g.dark ? C.white : C.black }, { edge: true });
+      }
+    }
+  },
+  {
+    id: "redacted",
+    title: "Top secret",
+    tier: "common",
+    tools: ["redact-pdf"],
+    about: ["pdf"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const bars = [[0, 0, 74, 12], [28, 14, 88, 12], [0, 28, 66, 12], [74, 28, 42, 12], [82, 0, 34, 12], [0, 14, 22, 12]], ink = g.dark ? 15132390 : 1052688, hit = t - 2.9, out_ = t > 4.6;
+      g.word();
+      bars.forEach(([x, y, w, h], k) => {
+        const a = 0.3 + k * 0.32, p = into(span(t, a, a + 0.22)), q = over(t, 4.6 + k * 0.09, 5 + k * 0.09);
+        if (p <= 0 || q >= 1) return;
+        const x0 = x + w * q, w0 = w * p * (1 - q);
+        g.rect(x0 - 1, y - 1, w0 + 2, h + 2, NONE);
+        g.rect(x0, y, w0, h, ink);
+      });
+      if (hit > 0 && !out_) {
+        const s = hit < 0.16 ? 1 + (1 - hit / 0.16) * 0.5 : 1, w = 74 * s, h = 17 * s, x = 58 - w / 2, y = 20 - h / 2;
+        g.rect(x - 2, y - 2, w + 4, h + 4, NONE);
+        g.rect(x, y, w, h, C.red);
+        g.rect(x + 2, y + 2, w - 4, h - 4, g.dark ? 2434341 : C.white);
+        if (s === 1) {
+          text(g, "SECRET", 58 - textWidth("SECRET", 2) / 2, 15, C.red, 2);
+        }
+      }
+    }
+  },
+  {
+    id: "page-numbers",
+    title: "Page numbers",
+    tier: "common",
+    tools: ["add-page-numbers"],
+    about: ["pdf"],
+    seconds: 5.2,
+    start: () => (g, t) => {
+      const end = over(t, 4.3, 4.8);
+      WORD.forEach((_, i) => {
+        const a = 0.4 + i * 0.32, p = back(span(t, a, a + 0.3)) * (1 - end), hop = t > a && t < a + 0.3 ? Math.sin((t - a) / 0.3 * Math.PI) * 5 : 0;
+        g.letter(i, g.ink, { dy: -Math.round(hop) });
+        if (p > 0.1) {
+          const n = t < 2.4 ? i + 1 : i + 1 + Math.min(94, Math.floor((t - 2.4) * 60)), s = `${n}`, w = textWidth(s, 2) + 6, h = 14 * p;
+          g.rect(mid(i) - w / 2 - 1, 39 - h, w + 2, h + 1, NONE);
+          g.rect(mid(i) - w / 2, 40 - h, w, h, LAMPS[i % 4]);
+          if (p > 0.8) text(g, s, mid(i) - w / 2 + 3, 28, i % 4 === 1 ? C.white : C.black, 2);
+        }
+      });
+    }
+  },
+  {
+    id: "numbering-stamp",
+    title: "Numbering stamp",
+    tier: "common",
+    tools: ["bates-numbering-pdf"],
+    about: ["pdf"],
+    seconds: 5.6,
+    start: () => (g, t) => {
+      const k = Math.floor((t - 0.3) / 0.72), p = (t - 0.3) % 0.72 / 0.72, x = (n) => mid(clamp(n, 0, 4)), gone = over(t, 4.7, 5.3);
+      let sag = 0;
+      if (k >= 0 && k < 5 && p > 0.5 && p < 0.8) sag = Math.sin((p - 0.5) / 0.3 * Math.PI) * 0.22;
+      WORD.forEach((_, i) => {
+        g.letter(i, g.ink, { sy: i === k ? 1 - sag : 1 });
+        if (i < k || i === k && p > 0.65) {
+          const s = `00${i + 1}`, w = textWidth(s);
+          if (gone < 1) {
+            g.rect(x(i) - w / 2 - 2, 15, w + 3, 9, (a, b) => dither(a, b, gone) ? g.get(a, b) : NONE);
+            if (gone < 0.5) text(g, s, x(i) - w / 2, 17, C.blue);
+          }
+        }
+      });
+      if (k >= 0 && k < 5) {
+        const cx = x(k - 1) + (x(k) - x(k - 1)) * ease(clamp(p / 0.4)), y = p < 0.4 ? -9 : p < 0.62 ? -9 + 22 * into((p - 0.4) / 0.22) : 13 - 26 * ease(clamp((p - 0.66) / 0.34));
+        g.rect(cx - 9, y - 13, 19, 16, NONE);
+        g.rect(cx - 8, y - 4, 17, 6, 6052956);
+        g.rect(cx - 6, y - 8, 13, 4, C.red);
+        g.rect(cx - 2, y - 13, 5, 5, C.brown);
+      }
+    }
+  },
+  {
+    id: "watermark",
+    title: "Watermark",
+    tier: "common",
+    tools: ["watermark-pdf"],
+    about: ["pdf"],
+    seconds: 5.4,
+    start: () => {
+      const plate2 = new Uint8Array(W * H), fake = { rect: (x, y, w, h) => {
+        for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
+          const v = Math.round(j - (i - 58) * 0.16);
+          for (const d of [0, 1]) if (i >= 0 && i < W && v + d >= 0 && v + d < H) plate2[(v + d) * W + i] = 1;
+        }
+      } };
+      text(fake, "DRAFT", 58 - textWidth("DRAFT", 4) / 2, 10, 0, 4);
+      return (g, t) => {
+        const on2 = stay(t, 0.3, 5, 1.1), sweep = (t * 60 - 90) % 170;
+        g.word();
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (plate2[y * W + x] && dither(x, y, on2 * 1.1)) {
+          const lit = Math.abs(x + y * 0.5 - sweep) < 6 && t > 1.5;
+          g.dot(x, y, lit ? C.white : letterAt(x, y) >= 0 ? C.blue : mix(C.blue, g.dark ? 2434341 : C.white, 0.45));
+        }
+      };
+    }
+  },
+  {
+    id: "press-down",
+    title: "Hydraulic press",
+    tier: "common",
+    tools: ["compress-pdf"],
+    about: ["pdf"],
+    seconds: 6,
+    start: (seed) => (g, t) => {
+      const come = over(t, 0.2, 0.9), squeeze = over(t, 1, 2.7), open = over(t, 3.6, 4), spring = t > 3.7 ? 1 - Math.exp(-(t - 3.7) * 3.4) * Math.cos((t - 3.7) * 15) : 0, k = t < 3.7 ? 1 - 0.68 * squeeze : 0.32 + 0.68 * spring, shake = t > 1.4 && t < 3.5 ? Math.round(Math.sin(t * 70) * 0.7) : 0;
+      WORD.forEach((_, i) => g.letter(i, squeeze > 0.7 && t < 3.9 ? mix(g.ink, C.red, (squeeze - 0.7) * 2.4 * (1 - open)) : g.ink, { sy: Math.min(1, k), sx: 1 + (1 - k) * 0.03, foot: 0.5, dx: shake }));
+      const half = 20 * k + open * 24 + (1 - come) * 22;
+      if (t < 4.6) for (const s of [-1, 1]) {
+        const y = s < 0 ? 20 - half : 20 + half;
+        g.rect(0, s < 0 ? y - 30 : y, W, 30, NONE);
+        if (half < 22) {
+          g.rect(3, s < 0 ? y - 5 : y + 1, 110, 4, (x) => Math.floor((x + (s < 0 ? 0 : 5)) / 5) % 2 ? C.gold : C.black);
+          g.rect(48, s < 0 ? y - 30 : y + 5, 20, 25, 9213598);
+        }
+      }
+      if (squeeze > 0.8 && t < 3.6) for (let n = 0; n < 8; n++) {
+        const f = (t * 3 + rnd(n)) % 1, s = n % 2 ? 1 : -1;
+        g.dot(58 + s * (57 + f * 0), 20 + (rnd(n, seed) - 0.5) * 10 + f * f * 8, C.gold);
+      }
+    }
+  },
+  {
+    id: "chained",
+    title: "Under lock and key",
+    tier: "common",
+    tools: ["protect-pdf"],
+    about: ["pdf"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const pull = over(t, 0.3, 1.5) * (1 - over(t, 4.7, 5.6)), lock = bounce(span(t, 1.5, 2.1)) * (1 - into(span(t, 4.4, 4.8))), shut = t > 2.4 && t < 4.4;
+      g.word();
+      const link = (x, y, k) => {
+        if (k % 2) {
+          g.rect(x - 3, y - 2, 7, 5, NONE);
+          g.rect(x - 2, y - 1, 5, 3, 9213598);
+          g.rect(x - 1, y, 3, 1, NONE);
+        } else {
+          g.rect(x - 2, y - 1, 5, 3, NONE);
+          g.rect(x - 2, y, 5, 1, C.white);
+        }
+      };
+      for (const s of [0, 1]) for (let k = 0; k * 4.4 < 122 * pull; k++) {
+        const u = k * 4.4 / 122;
+        link(Math.round(s ? 118 - u * 122 : -2 + u * 122), Math.round(3 + u * 34 + Math.sin(u * Math.PI) * 2 * Math.sin(t * 7) * (shut ? 0 : 1)), k);
+      }
+      if (lock > 0) {
+        const y = -18 + 28 * lock, up = shut ? 0 : 3;
+        g.rect(48, y - 1 - up, 20, 25, NONE);
+        ring(g, 58, y + 6 - up, [7, 7, 7], [4, 5, 4], 9213598);
+        g.rect(50, y + 7, 16, 14, C.yellow);
+        g.rect(50, y + 7, 16, 2, C.gold);
+        g.disc(57.5, y + 13, 2, C.black);
+        g.rect(57, y + 14, 2, 4, C.black);
+        if (t > 2.4 && t < 2.7) for (let a = 0; a < 8; a++) g.line(58 + Math.cos(a * TAU / 8) * 13, y + 11 + Math.sin(a * TAU / 8) * 13, 58 + Math.cos(a * TAU / 8) * 17, y + 11 + Math.sin(a * TAU / 8) * 17, C.white);
+      }
+    }
+  },
+  {
+    id: "unlocked",
+    title: "The right key",
+    tier: "common",
+    tools: ["unlock-pdf"],
+    about: ["pdf"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const hole = stay(t, 0.2, 4.3, 0.4), kx = -34 + 58 * out(span(t, 0.6, 1.4)) - into(span(t, 3.4, 3.9)) * 60, turn = over(t, 1.8, 2.3), open = t - 2.4;
+      g.word((x) => open > 0 && Math.abs(Math.abs(x - 37) - open * 60) < 9 ? C.green : g.ink);
+      if (hole > 0) {
+        g.rect(33, 8, 8, 24, (x, y) => {
+          const d = Math.hypot(x - 36.5, y - 15);
+          return d < 3.6 || y > 15 && y < 27 && Math.abs(x - 36.5) < 1.2 + (y - 15) * 0.17 || !dither(x, y, hole) ? NONE : mix(g.ink, C.gold, 0.8);
+        });
+      }
+      if (t > 0.6 && t < 4) {
+        const y = 17, k = Math.max(0.2, Math.abs(Math.cos(turn * Math.PI)));
+        g.rect(kx - 23, y - 7, 15, 15, NONE);
+        ring(g, kx - 16, y + 0.5, [7, 7 * k, 7], [3.5, 3.5 * k, 3.5], C.gold);
+        g.rect(kx - 9, y - 2, 21, 5, NONE);
+        g.rect(kx - 9, y - 1, 20, 3, C.gold);
+        for (const x of [4, 8]) g.rect(kx + x, y + 1, 2, Math.round(5 * k) * (turn > 0.5 ? -1 : 1) + (turn > 0.5 ? 5 : 0), C.gold);
+      }
+      if (open > 0 && open < 1.4) for (let n = 0; n < 12; n++) {
+        const a = n / 12 * TAU, r = 8 + out(open / 1.4) * 22;
+        g.rect(37 + Math.cos(a) * r, 18 + Math.sin(a) * r * 0.8, 2, 2, n % 2 ? C.gold : C.green);
+      }
+    }
+  },
+  {
+    id: "mended",
+    title: "Mended",
+    tier: "common",
+    tools: ["repair-pdf"],
+    about: ["pdf"],
+    seconds: 6.2,
+    start: (seed) => {
+      const crack = (y) => 62 + [0, 3, -2, 4, 1, 6, 0, -4, 2, -1][(Math.floor(y / 4) + seed) % 10];
+      return (g, t) => {
+        const split = over(t, 0.4, 0.65) * (1 - over(t, 3.9, 4.4)), weld = span(t, 1.6, 3.9) * 40, tilt = split * 5;
+        for (let y = 0; y < 40; y++) for (let x = 0; x < W; x++) if (letterAt(x, y) >= 0) {
+          const s = x < crack(y) ? -1 : 1, d = Math.round(s * tilt * (0.6 + (s > 0 ? y : 40 - y) / 60)), dy = Math.round(split * (s < 0 ? 1.5 : -1.5));
+          g.dot(x + d, y + dy, y < weld && Math.abs(x - crack(y)) < 3 && t < 5.4 ? mix(C.orange, g.ink, clamp((weld - y) / 34 + over(t, 4.2, 5.4))) : g.ink);
+        }
+        if (t > 0.4 && t < 0.8) for (let n = 0; n < 12; n++) {
+          const p = (t - 0.4) / 0.4;
+          g.dot(crack(n * 3) + (rnd(n) - 0.5) * 40 * p, n * 3.3 + p * p * 14, g.soft);
+        }
+        if (t > 1.5 && t < 4) {
+          const y = Math.min(38, weld), x = crack(Math.floor(y));
+          g.line(x + 4, y - 4, x + 18, y - 18, NONE, 6);
+          g.line(x + 4, y - 4, x + 18, y - 18, 7307148, 4);
+          g.line(x + 1, y - 1, x + 4, y - 4, C.orange, 2);
+          for (let n = 0; n < 11; n++) {
+            const a = rnd(n, frameOf(t, 24)) * TAU, r = rnd(n, frameOf(t, 24) + 9) * 9;
+            g.dot(x + Math.cos(a) * r, y + Math.sin(a) * r, n % 3 ? C.gold : C.white);
+          }
+          g.disc(x, y, 1.6, C.white);
+        }
+        if (t > 4.4 && t < 5.5) {
+          const p = back(span(t, 4.4, 4.7)) * (1 - over(t, 5.2, 5.5));
+          tick(g, 51, 20 - 7 * p, C.green, 2);
+        }
+      };
+    }
+  },
+  {
+    id: "spot-it",
+    title: "Spot the difference",
+    tier: "common",
+    tools: ["compare-pdfs"],
+    about: ["pdf"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const bar = t < 3 ? -4 + over(t, 0.3, 1.5) * 118 - over(t, 1.9, 2.8) * 56 : 58 - over(t, 4.7, 5.5) * 64, old = (x, y) => {
+        if (x < 24) return letterAt(x, y) === 0 && !(y < 8 && x < 8);
+        if (x >= 25 && x < 49) return letterAt(x, y) === 1 || x > 32 && x < 41 && Math.abs(y - 20 + (x - 36.5) * 1.6) < 3;
+        if (x >= 75 && x < 91) return letterAt(x, y) === 3 || x < 91 && y > 15 && y < 24;
+        return letterAt(x, y) >= 0;
+      };
+      for (let y = 0; y < 40; y++) for (let x = 0; x < W; x++) if (x < bar ? old(x, y) : letterAt(x, y) >= 0) g.dot(x, y, x < bar ? mix(g.ink, C.blue, 0.35) : g.ink);
+      if (bar > -3) {
+        g.rect(bar - 1, 0, 4, 40, NONE);
+        g.rect(bar, 0, 2, 40, C.gold);
+        g.rect(bar - 3, 16, 8, 8, NONE);
+        g.rect(bar - 2, 17, 6, 6, C.gold);
+      }
+      for (const [k, x, y, w, h] of [[0, 0, 0, 9, 9], [1, 31, 9, 12, 22], [2, 81, 13, 11, 13]]) if (t > 1.9 && x + w < bar + 60 && bar > x + w && (frameOf(t, 5) + k) % 4 > 0) g.frame(x, y, w, h, C.red);
+    }
+  },
+  {
+    id: "reading-machine",
+    title: "Reading machine",
+    tier: "common",
+    tools: ["ocr-image-to-text"],
+    about: ["pdf", "text"],
+    seconds: 6,
+    start: (seed) => (g, t) => {
+      const noisy = stay(t, 0.1, 5.2, 0.6), k = Math.floor((t - 0.8) / 0.7);
+      g.word((x, y) => noisy > 0 && rnd(x + frameOf(t, 8) * 3, y + seed) < noisy * 0.3 && !(letterAt(x, y) <= k - 1) ? g.faint : g.ink);
+      for (let n = 0; n < 26 * noisy; n++) {
+        const x = rnd(n, 3) * W, y = rnd(n, 5) * H;
+        if (letterAt(Math.floor(x), Math.floor(y)) < 0 && x > (k > 0 ? L(clamp(k - 1, 0, 4)).x + L(clamp(k - 1, 0, 4)).w : 0)) g.dot(x, y, g.faint);
+      }
+      if (k >= 0 && k < 5) {
+        const l = L(k), was = L(Math.max(0, k - 1)), p = over(t, 0.8 + k * 0.7, 1.02 + k * 0.7), x = was.x + (l.x - was.x) * p, w = was.w + (l.w - was.w) * p;
+        for (const [i, j, a, b] of [[x, 0, 1, 1], [x + w - 1, 0, -1, 1], [x, 39, 1, -1], [x + w - 1, 39, -1, -1]]) {
+          g.rect(Math.min(i, i + a * 5), j, 6, 1, C.green);
+          g.rect(Math.min(i, i + a * 5), j + b, 6, 1, C.green);
+          g.rect(i, Math.min(j, j + b * 5), 1, 6, C.green);
+          g.rect(i + a, Math.min(j, j + b * 5), 1, 6, C.green);
+        }
+        const y = (t - 0.8) % 0.7 / 0.7 * 40;
+        g.rect(x, y, w, 1, C.green);
+      }
+      "TOOLS".split("").forEach((c, i) => {
+        const p = back(span(t, 1.35 + i * 0.7, 1.6 + i * 0.7)) * (1 - over(t, 5.1, 5.5));
+        if (p > 0.1) {
+          g.rect(mid(i) - 5, 30 - 1, 11, 12, NONE);
+          g.rect(mid(i) - 4, 40 - 10 * p, 9, 10, C.green);
+          if (p > 0.9) text(g, c, mid(i) - 1, 32, C.black);
+        }
+      });
+    }
+  },
+  {
+    id: "find-text",
+    title: "Searchable",
+    tier: "common",
+    tools: ["ocr-searchable-pdf"],
+    about: ["pdf", "text"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const bar = over(t, 0.2, 0.7), sel = over(t, 1.7, 3) * 118, clear2 = over(t, 4.4, 5.2) * 118, on2 = (x) => x < sel && x >= clear2;
+      g.rect(0, 0, W, 40, (x) => on2(x) ? C.blue : NONE);
+      g.word((x) => on2(x) ? C.white : g.ink);
+      if (sel > 0 && clear2 < 117) {
+        const x = clamp(sel, 0, 113);
+        if (t < 4.4) {
+          g.rect(x - 1, 0, 4, 40, NONE);
+          g.rect(x, 0, 2, 40, C.gold);
+          g.rect(x - 2, 0, 6, 1, C.gold);
+          g.rect(x - 2, 39, 6, 1, C.gold);
+        }
+      }
+      const up = bar * (1 - over(t, 4.6, 5.1)), y = 41 - 14 * up;
+      if (up > 0) {
+        g.rect(62, y - 1, 54, 15, NONE);
+        g.rect(63, y, 52, 13, paper(g));
+        g.frame(63, y, 52, 13, C.black);
+        const s = "TOOLS".slice(0, clamp(Math.floor((t - 0.8) / 0.16), 0, 5));
+        text(g, s, 67, y + 4, C.black);
+        if (frameOf(t, 4) % 2 || t < 1.7) g.rect(68 + (s ? textWidth(s) : 0), y + 3, 1, 7, C.red);
+        ring(g, 106, y + 6, [3.5, 3.5, 3.5], [2, 2, 2], C.red);
+        g.line(108, y + 8, 111, y + 11, C.red, 2);
+        if (t > 3) text(g, "1/1", 89, y + 4, C.leaf);
+      }
+    }
+  }
+];
+
+// ../../../../../home/claude/tools/src/app/pixels/tools-rest.ts
+var CAKE = ["..................", ".wwwwwwwwwwwwwwww.", "wwpwwwpwwwpwwwpwww", "pppppppppppppppppp", "bbbbbbbbbbbbbbbbbb", "pppppppppppppppppp", "bbbbbbbbbbbbbbbbbb", "bbbbbbbbbbbbbbbbbb"];
+var leafy = (g, x, y, d, s) => {
+  for (let k = 0; k < 7 * s; k++) {
+    const w = Math.round(Math.sin((k + 1) / (7 * s + 1) * Math.PI) * 3 * s);
+    g.rect(x + d * k, y - k * 0.35 - w / 2, 1, w, k % 3 ? C.green : C.leaf);
+  }
+};
+var REST = [
+  // Text.
+  {
+    id: "shift-key",
+    title: "tOOlS",
+    tier: "common",
+    tools: ["case-converter"],
+    about: ["text"],
+    seconds: 5.4,
+    start: () => (g, t) => {
+      const press = (a) => t > a && t < a + 0.22 ? 1 : 0, k = over(t, 0.9, 1.3) - over(t, 2.2, 2.6) + over(t, 3.1, 3.5) - over(t, 4.2, 4.6), down = press(0.8) || press(2.1) || press(3) || press(4.1), on2 = stay(t, 0.2, 5.1, 0.3);
+      WORD.forEach((_, i) => {
+        const s = i === 4 ? 1 + 0.25 * k : 1 - 0.36 * k;
+        if (i === 4) {
+          g.letter(4, mix(g.ink, C.red, k), { sy: s, foot: 1 });
+        } else g.letter(i, mix(g.ink, C.blue, k), { sx: 1 - 0.2 * k, sy: s, foot: 1 });
+      });
+      const y = 41 - 14 * on2 + down * 2;
+      if (on2 > 0) {
+        g.rect(40, y - 1, 37, 16, NONE);
+        g.rect(41, y, 35, 12, g.dark ? C.white : 15263976);
+        g.rect(41, y + 10, 35, 3 - down * 2, 10132122);
+        text(g, "SHIFT", 52, y + 3, C.black);
+        for (let j = 0; j < 4; j++) g.rect(47 - j, y + 3 + j, j * 2 + 1, 1, C.red);
+        g.rect(46, y + 6, 3, 3, C.red);
+      }
+    }
+  },
+  {
+    id: "squeegee",
+    title: "Wiped clean",
+    tier: "common",
+    tools: ["clean-text"],
+    about: ["text"],
+    seconds: 5.8,
+    start: (seed) => {
+      const spots = Array.from({ length: 34 }, (_, k) => [rnd(k, seed) * W, rnd(k, seed + 5) * H, 1 + rnd(k, seed + 9) * 2.6, k]);
+      return (g, t) => {
+        const dirt = over(t, 0.1, 1.1), x = -14 + span(t, 1.7, 4.1) * 170;
+        g.word((u, v) => {
+          const d = u - x;
+          return d < 0 && d > -26 && Math.floor(d * 0.5 + v * 0.5) % 9 === 0 ? C.white : g.ink;
+        });
+        for (const [a, b, r, k] of spots) if (k / 34 < dirt && a > x + 5) {
+          g.disc(a, b, r, k % 3 ? C.brown : C.leaf);
+          if (k % 4 === 0) g.rect(a - 5, b, 10, 1, C.brown);
+        }
+        if (x > -13 && x < W + 14) {
+          for (let k = 0; k < 9; k++) {
+            const a = x + 7 + rnd(k, frameOf(t, 9)) * 9, b = rnd(k, 4) * H;
+            g.disc(a, b, 1.5 + rnd(k) * 2, C.sky);
+            g.dot(a - 1, b - 1, C.white);
+          }
+          g.rect(x - 1, 0, 9, H, NONE);
+          g.rect(x, 0, 3, H, C.black);
+          g.rect(x + 3, 0, 4, H, C.blue);
+          g.rect(x - 14, 17, 14, 6, NONE);
+          g.rect(x - 14, 18, 14, 4, C.red);
+        }
+      };
+    }
+  },
+  {
+    id: "sorted-lines",
+    title: "In order",
+    tier: "common",
+    tools: ["line-tools"],
+    about: ["text"],
+    seconds: 6,
+    start: (seed) => {
+      const len = [62, 104, 38, 88, 50].map((v, k) => v + Math.floor(rnd(k, seed) * 9)), order = [0, 1, 2, 3, 4].sort((a, b) => len[a] - len[b]);
+      return (g, t) => {
+        const p = over(t, 0.3, 1) * (1 - over(t, 4.7, 5.5)), sort = over(t, 1.7, 2.9) * (1 - over(t, 4.2, 4.9));
+        for (let k = 0; k < 5; k++) {
+          const to = order.indexOf(k), y = Math.round((k + (to - k) * sort) * 8), gap = p > 0.5 ? 1 : 0;
+          for (let x = 0; x < W; x++) for (let j = 0; j < 8 - gap; j++) {
+            const l = letterAt(x, k * 8 + j) >= 0, bar = x < len[k], use = dither(x, j, p) ? bar : l;
+            if (use) g.dot(x, y + j, dither(x, j, p) ? LAMPS[k % 4] : g.ink);
+          }
+          if (p === 1) text(g, `${(sort > 0.5 ? to : k) + 1}`, 3, y + 1, k % 4 === 1 ? C.white : C.black);
+        }
+      };
+    }
+  },
+  {
+    id: "four-for-three",
+    title: "Three in, four out",
+    tier: "common",
+    tools: ["base64-encode-and-decode"],
+    about: ["text", "dev"],
+    seconds: 6,
+    start: () => {
+      const code = "VE9PTHM=", cell = W / 8;
+      return (g, t) => WORD.concat().length && [...code].forEach((c, k) => {
+        const p = over(t, 0.4 + k * 0.17, 0.75 + k * 0.17) * (1 - over(t, 4 + k * 0.15, 4.35 + k * 0.15)), x0 = Math.round(k * cell), w = Math.round((k + 1) * cell) - x0, y0 = Math.round(H * p);
+        for (let y = 0; y < H; y++) for (let x = x0; x < x0 + w; x++) if (y >= y0 && letterAt(x, y) >= 0) g.dot(x, y, g.ink);
+        if (p > 0) {
+          const y = y0 - H, hc = LAMPS[k % 4], cw = textWidth(c, 2);
+          g.rect(x0, y, w - 1, H, NONE);
+          g.rect(x0, y + 6, w - 1, 28, hc);
+          text(g, c, x0 + (w - 1 - cw) / 2, y + 15, bright(hc) ? C.black : C.white, 2);
+          if (p < 1) g.rect(x0, y0, w, 1, C.gold);
+        }
+      });
+    }
+  },
+  {
+    id: "chain-link",
+    title: "Links",
+    tier: "common",
+    tools: ["url-encode-and-decode"],
+    about: ["text", "dev"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = over(t, 0.3, 1.3) * (1 - over(t, 4.6, 5.7)), near = over(t, 1.4, 2) * (1 - over(t, 4.2, 4.7));
+      g.word((x) => mix(g.ink, g.faint, p) + 0 * x, [1, 2]);
+      const at = (s) => 49.5 + s * (12.5 + 8 * p - 9 * near + (t > 2 && t < 2.3 ? Math.sin((t - 2) * 20) : 0)), size = [12 + 4 * p, 20 - 10 * p, 9 * p], hole = [4 + 6 * p, 12 - 8 * p, 4 * p];
+      if (p === 0) {
+        g.letter(1);
+        g.letter(2);
+        return;
+      }
+      ring(g, at(-1), 20, size, hole, mix(g.ink, C.blue, p));
+      ring(g, at(1), 20, size, hole, (x, y) => near > 0.6 && x < 52 && y < 20 && g.get(x, y) !== NONE && g.get(x, y) !== g.ink ? g.get(x, y) : mix(g.ink, C.green, p));
+      if (t > 2.4 && t < 4.3) {
+        const s = t < 3.3 ? "A%20B" : "A B";
+        tag(g, s, 100, 1, t < 3.3 ? C.red : C.green, 1);
+      }
+    }
+  },
+  // Developer.
+  {
+    id: "blender",
+    title: "Into the blender",
+    tier: "common",
+    tools: ["hash-generator"],
+    about: ["dev"],
+    seconds: 6.2,
+    start: (seed) => {
+      const HEX = "0123456789ABCDEF";
+      return (g, t) => {
+        const p = over(t, 0.4, 1.6), out_ = over(t, 4.6, 5.7), mixed = p * (1 - out_), spin = t * 14;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (letterAt(x, y) >= 0) {
+          const n = rnd(x >> 1, (y >> 1) + seed), a = n * TAU + spin * (0.6 + n), r = 4 + rnd(x >> 1, y >> 1) * 13, u = 58 + Math.cos(a) * r * 1.5, v = 20 + Math.sin(a) * r, m = clamp(mixed * 1.5 - rnd(y >> 1, x >> 1) * 0.5);
+          if (m === 0) g.dot(x, y, g.ink);
+          else if (((x ^ y) & 1) === 0 || m < 0.5) {
+            const done = t > 3 && t < 4.7;
+            if (!done) g.dot(x + (u - x) * m, y + (v - y) * m, mix(g.ink, LAMPS[letterAt(x, y) % 4], m));
+          }
+        }
+        if (t > 3 && t < 4.7) {
+          const s = Array.from({ length: 24 }, (_, k) => HEX[Math.floor(rnd(k, t < 3.6 + k * 0.03 ? frameOf(t, 16) : seed) * 16)]);
+          s.forEach((c, k) => text(g, c, 4 + k % 12 * 9.3, 8 + Math.floor(k / 12) * 15, LAMPS[k % 4], 2));
+        }
+      };
+    }
+  },
+  {
+    id: "one-of-a-kind",
+    title: "One of a kind",
+    tier: "common",
+    tools: ["uuid-generator"],
+    about: ["dev"],
+    seconds: 5.8,
+    start: (seed) => {
+      const HEX = "0123456789ABCDEF";
+      return (g, t) => WORD.forEach((l, i) => {
+        const p = over(t, 0.3 + i * 0.12, 0.6 + i * 0.12) * (1 - over(t, 4.5 + i * 0.12, 4.9 + i * 0.12));
+        g.letter(i, g.ink, { sx: 1 - p });
+        if (p <= 0.1) return;
+        const w = l.w * p, x = mid(i) - w / 2;
+        g.rect(x, 0, w, H, g.dark ? 3815994 : 15132390);
+        g.rect(x, 0, w, 1, LAMPS[i % 4]);
+        g.rect(x, 39, w, 1, LAMPS[i % 4]);
+        if (p < 1) return;
+        const stop = 1.4 + i * 0.4, roll = t < stop, off = roll ? Math.floor(t * 60) % 12 : 0, cols = i === 3 ? 1 : 2;
+        for (let r = -1; r < 4; r++) for (let c = 0; c < cols; c++) {
+          const y = 2 + r * 13 + off;
+          if (y < 1 || y > 28) continue;
+          text(g, HEX[Math.floor(rnd(r * 9 + c + i * 31, roll ? frameOf(t, 14) : seed) * 16)], mid(i) - (cols * 8 - 2) / 2 + c * 8, y, roll ? g.soft : LAMPS[i % 4], 2);
+        }
+      });
+    }
+  },
+  {
+    id: "ticket",
+    title: "Three-part ticket",
+    tier: "common",
+    tools: ["jwt-decoder"],
+    about: ["dev"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const come = over(t, 0.2, 0.9), tear = over(t, 1.4, 1.8) * (1 - over(t, 4, 4.4)), gone = over(t, 4.8, 5.6), parts = [[0, 34, C.red, "HEAD"], [36, 44, C.violet, "DATA"], [82, 34, C.blue, "SIGN"]];
+      g.word((x, y) => y < 40 * come && !dither(x, y, gone) ? NONE : g.ink);
+      parts.forEach(([x0, w, c, s], k) => {
+        const dx = 0, dy = [2, -2, 2][k] * tear;
+        for (let y = 0; y < 40 * come; y++) for (let x = x0; x < x0 + w; x++) {
+          if (dither(x, y, gone)) continue;
+          const notch = Math.hypot(k === 0 ? x : 99, y - 20) < 4 || Math.hypot(k === 2 ? x - 115 : 99, y - 20) < 4;
+          if (notch) continue;
+          const l = letterAt(x, y) >= 0;
+          g.dot(x + dx, y + dy, l ? c : mix(c, g.dark ? 2434341 : 16777215, 0.72));
+        }
+        if (come === 1 && gone === 0) tag(g, s, x0 + w / 2, 15 + dy, C.black, 1);
+        if (k && come === 1 && gone < 0.5) for (let y = 1; y < 40; y += 4) g.rect(x0 - 2, y, 1, 2, g.soft);
+      });
+      if (t > 2.4 && t < 4.5) tick(g, 91, 24, C.green, 2);
+    }
+  },
+  {
+    id: "clock-hands",
+    title: "Round the clock",
+    tier: "common",
+    tools: ["timestamp-converter"],
+    about: ["dev", "number"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = over(t, 0.3, 1.1) * (1 - over(t, 4.7, 5.6)), n = 1798761600 + Math.floor(over(t, 1.2, 4.6) * 31536e3), v = over(t, 1.1, 4.7) * TAU;
+      g.word((_x, _y) => mix(g.ink, g.faint, p), [1, 2]);
+      for (const i of [1, 2]) {
+        round(g, i, p, 12, 9.5, mix(g.ink, i === 1 ? C.blue : C.red, p));
+        if (p === 1) {
+          for (let k = 0; k < 12; k += 3) g.rect(mid(i) + Math.cos(k / 12 * TAU) * 8 - 0.5, 20 + Math.sin(k / 12 * TAU) * 8 - 0.5, 1, 1, g.ink);
+          const a = v * (i === 1 ? 6 : 14) - TAU / 4, b = v * (i === 1 ? 0.5 : 14 / 12) - TAU / 4;
+          g.line(mid(i), 20, mid(i) + Math.cos(a) * 8, 20 + Math.sin(a) * 8, g.ink);
+          g.line(mid(i), 20, mid(i) + Math.cos(b) * 5, 20 + Math.sin(b) * 5, C.gold, 2);
+        }
+      }
+      const up = stay(t, 1.1, 4.8, 0.25);
+      if (up > 0) {
+        const y = 41 - 8 * up;
+        g.rect(36, y - 1, 45, 10, NONE);
+        text(g, `${n}`, 39, y + 1, C.green);
+      }
+    }
+  },
+  {
+    id: "pattern",
+    title: "It matches",
+    tier: "common",
+    tools: ["regex-tester"],
+    about: ["dev", "text"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const n = clamp(Math.floor((t - 1) / 0.4), -1, 4), hit = t > 2.3 && t < 5.1, p = stay(t, 0.2, 5.5, 0.3), pulse = hit ? Math.abs(Math.sin((t - 2.3) * 4)) : 0;
+      WORD.forEach((_, i) => g.letter(i, hit && (i === 1 || i === 2) ? mix(C.green, C.gold, pulse * 0.5) : mix(g.ink, g.soft, p)));
+      if (t > 1 && t < 2.6) {
+        const l = WORD[clamp(n, 0, 4)];
+        g.frame(l.x, 0, l.w, H, [1, 2].includes(n) ? C.green : C.red);
+        g.frame(l.x + 1, 1, l.w - 2, H - 2, [1, 2].includes(n) ? C.green : C.red);
+      }
+      if (hit) {
+        g.frame(24, 0, 51, H, C.gold);
+        g.frame(25, 1, 49, H - 2, NONE);
+      }
+      if (p > 0.1) {
+        const s = "/O+/G".slice(0, clamp(Math.floor((t - 0.3) * 8), 0, 5));
+        if (s) tag(g, s, 49.5, 14, C.black, 1, p);
+      }
+    }
+  },
+  {
+    id: "red-green",
+    title: "Plus and minus",
+    tier: "common",
+    tools: ["text-diff"],
+    about: ["text", "dev"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = stay(t, 0.3, 5.6, 0.6), pick = over(t, 2.7, 3.4), k = 1 - 0.52 * p, topY = 0;
+      if (p === 0) {
+        g.word();
+        return;
+      }
+      const y2 = 21 * p + (0 - 21 * p) * 0;
+      void topY;
+      const bad = [0, 1, 3, 3, 4];
+      if (p > 0.2) {
+        g.rect(0, 0, W, 19, (x2, y) => dither(x2, y, p) ? mix(C.red, g.dark ? 2434341 : 16777215, 0.72) : NONE);
+        let x = 14;
+        bad.forEach((l) => {
+          const w = WORD[l].w * 0.72;
+          g.letter(l, l === 3 && x > 48 && x < 62 && false ? C.red : C.red, { sx: 0.72, sy: 0.4, foot: 0, dx: x + w / 2 - mid(l), dy: 1.5 });
+          x += w + 2;
+        });
+        g.rect(3, 9, 7, 2, C.red);
+        if (pick > 0) g.rect(12, 9, 96 * pick, 2, g.ink);
+      }
+      if (p > 0.8) g.rect(0, 20, W, 20, mix(C.green, g.dark ? 2434341 : 16777215, 0.72));
+      WORD.forEach((_, i) => g.letter(i, mix(g.ink, C.green, p), { sx: 1 - 0.28 * p, sy: k, foot: 1, dx: (12 + 58 * 0.82 - 58 + (mid(i) - 58) * -0.2) * p, dy: -1 * p + (y2 - y2) }));
+      if (p > 0.8) {
+        g.rect(3, 29, 7, 2, C.green);
+        g.rect(5.5, 26.5, 2, 7, C.green);
+      }
+    }
+  },
+  {
+    id: "braces-commas",
+    title: "Braces to commas",
+    tier: "common",
+    tools: ["json-and-csv-converter"],
+    about: ["dev"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 5.7, 0.6), x = 58 + Math.sin(over(t, 1.2, 4.6) * TAU) * 46;
+      g.word((u, v) => !dither(u, v, on2) ? g.ink : u < x ? C.blue : (u - Math.floor(x)) % 12 === 0 || v % 8 === 7 ? NONE : C.green);
+      if (on2 > 0.8) {
+        g.rect(x - 4, 0, 9, H, NONE);
+        g.rect(x - 1, 0, 3, H, C.gold);
+        if (x > 16) text(g, "{", x - 14, 13, C.white, 3, true);
+        if (x < 98) {
+          text(g, ",", x + 7, 0, C.white);
+          for (const y of [9, 19, 29]) g.rect(x + 7, y, 6, 3, C.white);
+        }
+      }
+    }
+  },
+  {
+    id: "can-you-read-it",
+    title: "Can you read this?",
+    tier: "common",
+    tools: ["color-contrast-checker"],
+    about: ["dev", "image"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 5.7, 0.4), v = over(t, 1, 2.6) - over(t, 3.2, 4.8), bg = mix(g.dark ? 1118481 : 16777215, g.dark ? 10263708 : 4868682, v), r = 21 - 19.4 * v, ok = r >= 4.5;
+      g.rect(0, 0, W, H, (x, y) => dither(x, y, on2) ? bg : NONE);
+      g.word();
+      const s = `${r.toFixed(1)}:1`;
+      if (on2 === 1) {
+        tag(g, s, 45, 11, ok ? C.green : C.red, 2);
+        g.rect(84, 10, 21, 20, NONE);
+        g.rect(85, 11, 19, 18, ok ? C.green : C.red);
+        if (ok) text(g, r > 7 ? "AAA" : "AA", 95 - textWidth(r > 7 ? "AAA" : "AA") / 2, 17, C.black);
+        else cross(g, 88, 14, C.white, 2);
+      }
+    }
+  },
+  // Calculators.
+  {
+    id: "percent",
+    title: "Per cent",
+    tier: "common",
+    tools: ["percentage-calculator"],
+    about: ["number"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = over(t, 0.3, 1.1) * (1 - over(t, 4.8, 5.6)), v = over(t, 1.2, 2.3) * 0.75 + over(t, 2.7, 3.4) * 0.25, y = 40 - 40 * v;
+      const c = (_x, u) => p < 1 ? g.ink : u >= y ? C.green : g.faint;
+      g.word(c, [1, 2]);
+      if (p < 1 && p > 0) g.word((_x, _y) => mix(g.ink, g.faint, t < 2 ? p : 0), [1, 2]);
+      for (const [i, dx, dy] of [[1, 2, -10], [2, -2, 10]]) {
+        const cx = mid(i) + dx * p, w = 12 - 4 * p, h = 20 - 12 * p;
+        ring(g, cx, 20 + dy * p, [w, h, 7 * p], [4 - 0.5 * p, 12 - 8.5 * p, 3.5 * p], mix(g.ink, C.blue, p));
+      }
+      if (p > 0.2) g.line(36 + 27 * (1 - p) * 0.5, 39, 36 + 28 * p, 39 - 38 * p, C.red, 4);
+      if (p === 1) tag(g, `${Math.round(v * 100)}`, 98, 0, v === 1 ? C.green : C.black, 1);
+    }
+  },
+  {
+    id: "home-loan",
+    title: "Month by month",
+    tier: "common",
+    tools: ["emi-calculator"],
+    about: ["number"],
+    seconds: 6.4,
+    start: () => (g, t) => {
+      const p = over(t, 0.2, 0.9) * (1 - over(t, 5.5, 6.2)), n = clamp(Math.floor((t - 1.2) / 0.42), 0, 8), paid = n / 8;
+      g.word(mix(g.ink, g.faint, p * 0.8), [2]);
+      g.letter(2, (x, y) => 40 - (y - 0) <= paid * 40 && p === 1 ? y > 28 && x > 58 && x < 66 ? NONE : C.green : mix(g.ink, C.gold, p * 0.6), { sy: 1 - 0.38 * p });
+      if (p > 0.3) {
+        for (let j = 0; j < 14 * p; j++) g.rect(62 - j * 1.25 - 1, 3 + j + (1 - p) * 8, j * 2.5 + 2, 1, paid === 1 ? C.green : C.red);
+        g.rect(69, 3, 4, 7 * p, C.wine);
+        if (p === 1) {
+          g.rect(58, 28, 8, 12, C.brown);
+          g.dot(64, 34, C.gold);
+        }
+        if (paid === 1) for (let k = 0; k < 3; k++) {
+          const f = (t + k / 3) % 1;
+          g.disc(71 + f * 5, 2 - f * 6 + 2, 1 + f * 1.5, g.soft);
+        }
+      }
+      if (t > 1 && t < 4.7) {
+        const f = (t - 1.2) % 0.42 / 0.42, from = n % 2 ? 6 : 110;
+        const x = from + (62 - from) * f, y = 16 - Math.sin(f * Math.PI) * 12 + f * 8;
+        if (t > 1.2) coin(g, x, y, t * 12);
+      }
+    }
+  },
+  {
+    id: "receipt",
+    title: "Plus tax",
+    tier: "common",
+    tools: ["gst-calculator"],
+    about: ["number"],
+    seconds: 6.2,
+    start: () => (g, t) => {
+      const p = over(t, 0.3, 2.4), end = into(span(t, 4.7, 5.4)), len = 42 * p, y0 = -4 - end * 50, rows = [["TEA", "20"], ["PEN", "80"], ["GST", "18"]];
+      g.word();
+      const x0 = 28;
+      if (p > 0 && end < 1) {
+        const top = Math.round(y0 - 42 + len + 4);
+        g.rect(x0 - 1, 0, 60, Math.max(0, top + 42), NONE);
+        g.rect(x0, Math.max(0, top), 58, Math.max(0, Math.min(41, top + 41)), paper(g));
+        for (let k = 0; k < 58; k += 4) {
+          g.rect(x0 + k, top + 41, 2, 1, paper(g));
+        }
+        rows.forEach(([a, b], k) => {
+          const y2 = top + 5 + k * 8;
+          if (y2 < -5) return;
+          const c = k === 2 ? C.red : C.black;
+          text(g, a, x0 + 4, y2, c);
+          text(g, b, x0 + 54 - textWidth(b), y2, c);
+        });
+        const y = top + 28;
+        g.rect(x0 + 4, y, 50, 1, C.black);
+        text(g, "₹", x0 + 4, y + 3, C.leaf, 1);
+        text(g, "118", x0 + 54 - textWidth("118", 1), y + 3, C.leaf);
+        if (t < 2.4) g.rect(x0 - 4, 0, 66, 2, frameOf(t, 14) % 2 ? C.gold : g.soft);
+      }
+    }
+  },
+  {
+    id: "birthday",
+    title: "One year older",
+    tier: "common",
+    tools: ["age-and-date-difference"],
+    about: ["number"],
+    seconds: 6.4,
+    start: (seed) => (g, t) => {
+      const p = back(span(t, 0.2, 0.8)) * (1 - over(t, 5.6, 6.1)), blow = t > 3.2, age = 1 + Math.floor(rnd(seed) * 8);
+      g.word((_x, y) => y > 41 - 17 * clamp(p) ? NONE : mix(g.ink, g.faint, 0.4 * stay(t, 0.3, 6.2, 0.4)));
+      if (p > 0.02) {
+        const y = 42 - 18 * p;
+        g.rect(29, y - 1, 58, 20, NONE);
+        for (let k = 0; k < 3; k++) g.sprite(CAKE, 31 + k * 18, y, { w: C.white, p: C.pink, b: 14725242 }, { scale: 1 });
+        g.rect(31, y + 8, 54, 9, (x, v) => (v - Math.round(y)) % 5 === 1 ? C.pink : (x + v) % 9 === 0 ? LAMPS[x % 4] : 15913896);
+        for (let k = 0; k < Math.min(8, age); k++) {
+          const x = 36 + k * 6, lit = Math.floor((t - 1) / 0.18) >= k && !(blow && t > 3.2 + k * 0.05);
+          g.rect(x - 1, y - 10, 4, 11, NONE);
+          g.rect(x, y - 7, 2, 8, LAMPS[k % 4]);
+          if (lit) {
+            g.rect(x, y - 10 - (frameOf(t, 9) + k) % 2, 2, 3, C.gold);
+            g.dot(x, y - 9, C.orange);
+          } else if (blow && t < 4.4) g.dot(x + Math.sin(t * 8 + k), y - 9 - (t - 3.2) * 12, g.soft);
+        }
+      }
+      if (t > 3.4 && t < 5.7) for (let k = 0; k < 40; k++) {
+        const f = t - 3.4 - rnd(k) * 0.5;
+        if (f > 0) g.rect(rnd(k, 2) * W, -3 + f * 26 * (0.7 + rnd(k, 3) * 0.6), 2, 2 - frameOf(t + k, 8) % 2, LAMPS[k % 4]);
+      }
+    }
+  },
+  {
+    id: "tape-measure",
+    title: "Tape measure",
+    tier: "common",
+    tools: ["unit-converter"],
+    about: ["number"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = out(span(t, 0.4, 2.2)) * (1 - into(span(t, 4.4, 5))), inch = t > 3, x1 = 14 + 101 * p, up = stay(t, 0.1, 5.5, 0.3), y = 41 - 15 * up;
+      g.word((_x, yy) => yy > y - 2 && up > 0 ? NONE : g.ink);
+      if (up <= 0) return;
+      g.rect(14, y + 2, Math.max(0, x1 - 14), 10, C.gold);
+      const step = inch ? 13 : 5;
+      for (let k = 0; k * step < x1 - 16; k++) {
+        const big = inch || k % 5 === 0;
+        g.rect(15 + k * step, y + 2, 1, big ? 5 : 3, C.black);
+        if (big && k && 15 + k * step + 4 < x1) text(g, `${inch ? k : k}`, 17 + k * step - (inch ? 0 : 9), y + 6, inch ? C.red : C.black);
+        if (inch) {
+          for (const q of [3, 6, 9]) if (k * step + q < x1 - 16) g.rect(15 + k * step + q, y + 2, 1, q === 6 ? 3 : 2, C.black);
+        }
+      }
+      g.rect(x1 - 1, y + 1, 2, 13, C.grey);
+      g.rect(0, y - 1, 15, 17, NONE);
+      g.rect(0, y, 14, 15, C.red);
+      g.disc(6.5, y + 7, 4, C.white);
+      g.disc(6.5, y + 7, 2, C.black);
+      if (t > 1.8 && t < 4.4) tag(g, inch ? "11.4IN" : "29CM", 58, 6, inch ? C.red : C.black, 2);
+    }
+  },
+  {
+    id: "in-words",
+    title: "In words",
+    tier: "common",
+    tools: ["number-to-words"],
+    about: ["number", "text"],
+    seconds: 6.2,
+    start: () => (g, t) => {
+      const on2 = over(t, 0.2, 0.7) * (1 - over(t, 5.3, 6)), say = [["1", "ONE"], ["12", "TWELVE"], ["100", "HUNDRED"], ["1000", "THOUSAND"]], n = clamp(Math.floor((t - 0.7) / 1.12), 0, 3), q = (t - 0.7) % 1.12 / 1.12, [a, b] = say[n];
+      g.word((x, y) => dither(x, y, on2) ? NONE : g.ink);
+      if (on2 < 0.9) return;
+      const flip = span(q, 0.3, 0.5), w = flip > 0.5, k = Math.abs(1 - flip * 2), s = w ? b : a, sc = w ? b.length > 7 ? 3 : b.length > 5 ? 3 : 4 : 6, tw = textWidth(s, sc), h = 5 * sc;
+      const fake = [];
+      text({ rect: (x, y, u, v) => fake.push([x, y, u, v]) }, s, 58 - tw / 2, 20 - h / 2, 0, sc);
+      for (const [x, y, u, v] of fake) g.rect(x, 20 + (y - 20) * k, u, Math.max(1, v * k), w ? C.blue : C.gold);
+    }
+  },
+  {
+    id: "money-plant",
+    title: "Money plant",
+    tier: "common",
+    tools: ["sip-calculator"],
+    about: ["number"],
+    seconds: 6.4,
+    start: () => (g, t) => {
+      const p = stay(t, 0.3, 6, 0.5), up = over(t, 0.8, 4.2) * (1 - over(t, 5.3, 6)), pour = t > 0.7 && t < 4.4;
+      g.word(mix(g.ink, g.faint, p * 0.6), [3]);
+      g.letter(3, mix(g.ink, C.leaf, p));
+      for (let k = 0; k < 7; k++) {
+        const s = clamp(up * 8 - k);
+        if (s > 0) {
+          const y = 33 - k * 4.8, d = k % 2 ? 1 : -1;
+          leafy(g, d > 0 ? 83 : 75, y, d, s * 1.1);
+          if (s === 1 && up > 0.5 + k * 0.06) coin(g, d > 0 ? 92 : 65, y - 3, t * 3 + k);
+        }
+      }
+      if (pour) {
+        const x = 40, y = 4 + Math.sin(t * 3);
+        g.rect(x - 11, y - 1, 26, 13, NONE);
+        g.rect(x - 8, y, 13, 11, C.blue);
+        g.rect(x - 11, y + 2, 3, 6, C.blue);
+        g.rect(x - 9, y + 3, 1, 4, NONE);
+        g.line(x + 5, y + 8, x + 13, y + 2, C.blue, 2);
+        for (let k = 0; k < 7; k++) {
+          const f = (t * 1.5 + k / 7) % 1;
+          g.rect(x + 14 + f * 20, y + 2 + f * f * 32, 1, 2, C.sky);
+        }
+      }
+    }
+  },
+  {
+    id: "doubling",
+    title: "It doubles",
+    tier: "common",
+    tools: ["compound-interest"],
+    about: ["number"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const n = [1, 2, 4, 8, 16, 32], k = clamp(Math.floor((t - 0.6) / 0.6), -1, 5), on2 = stay(t, 0.2, 5.7, 0.4), away = into(span(t, 4.7, 5.6));
+      g.word(mix(g.ink, g.faint, on2 * 0.7));
+      if (k < 0) return;
+      const many = n[k], fresh = n[Math.max(0, k - 1)];
+      for (let i = 0; i < many; i++) {
+        const col = i % 11, row = Math.floor(i / 11), x = 8 + col * 10, y = 34 - row * 11, p = i < fresh && k > 0 ? 1 : bounce(span(t - 0.6 - k * 0.6, 0, 0.45));
+        coin(g, x, y - (1 - p) * 40 + away * (60 + col * 3), i < fresh ? 0 : (1 - p) * 8);
+      }
+      if (away === 0) tag(g, `X${many}`, 100, 2, C.black, 1);
+    }
+  },
+  {
+    id: "price-tag",
+    title: "Half price",
+    tier: "common",
+    tools: ["discount-calculator"],
+    about: ["number"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const come = bounce(span(t, 0.3, 1)) * (1 - into(span(t, 4.9, 5.4))), a = Math.sin(t * 5) * Math.exp(-(t - 1) * 0.7) * 0.5 * (t > 0.9 ? 1 : 0) + (t > 2.2 ? Math.sin((t - 2.2) * 9) * Math.exp(-(t - 2.2) * 2) * 0.4 : 0), sale = t > 2.2;
+      g.word();
+      const ax = 62, ay = 4 - (1 - come) * 44;
+      if (come <= 0.02) return;
+      const cos = Math.cos(a), sin = Math.sin(a), c = sale ? C.red : C.gold;
+      for (let y = -4; y < 46; y++) for (let x = 20; x < 105; x++) {
+        const u = (x - ax) * cos + (y - ay) * sin, v = (y - ay) * cos - (x - ax) * sin;
+        const w = v < 6 ? 4 + v * 2 : 17, inn = v >= -1 && v <= 31 && Math.abs(u) <= w;
+        if (inn) g.dot(x, y, NONE);
+        if (v >= 0 && v <= 30 && Math.abs(u) <= w - 1 && Math.hypot(u, v - 4) > 2) g.dot(x, y, c);
+      }
+      const cx = ax - sin * 19, cy = ay + cos * 18, s = sale ? "50%" : "100";
+      text(g, s, cx - textWidth(s, 2) / 2, cy - 5, sale ? C.white : C.black, 2);
+      if (sale && t < 2.6) for (let k = 0; k < 10; k++) {
+        const d = k / 10 * TAU, r = 18 + (t - 2.2) * 50;
+        g.rect(cx + Math.cos(d) * r, cy + Math.sin(d) * r, 2, 2, C.gold);
+      }
+    }
+  },
+  {
+    id: "weighing-scale",
+    title: "On the scale",
+    tier: "common",
+    tools: ["bmi-calculator"],
+    about: ["number"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const up = stay(t, 0.2, 5.4, 0.4), on2 = t > 0.8 && t < 4.8 ? 1 - Math.exp(-(t - 0.8) * 2.4) * Math.cos((t - 0.8) * 9) : 0, sag = 3 * on2 * up, h = 13 * up;
+      WORD.forEach((_, i) => g.letter(i, g.ink, { sy: 1 - 0.33 * up, foot: 0, dy: Math.max(0, sag) * 0.7 }));
+      if (up > 0.1) {
+        const y = 41 - h + sag * 0.4;
+        g.rect(0, y - 2, W, 16, NONE);
+        g.rect(4, y - 1, 108, 3, C.grey);
+        g.rect(8, y + 2, 100, 12, g.dark ? 15000804 : 3815994);
+        for (let x = 0; x < 60; x++) g.rect(28 + x, y + 4, 1, 3, x < 15 ? C.blue : x < 30 ? C.green : x < 45 ? C.yellow : C.red);
+        const nx = 28 + clamp(on2, 0, 1.4) * 24;
+        g.rect(nx - 1, y + 3, 3, 9, g.dark ? 15000804 : 3815994);
+        g.rect(nx, y + 3, 1, 9, g.dark ? C.black : C.white);
+      }
+    }
+  },
+  {
+    id: "calendar",
+    title: "Tear off a day",
+    tier: "common",
+    tools: ["date-calculator"],
+    about: ["number"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = back(span(t, 0.2, 0.8)) * (1 - over(t, 5.3, 5.8)), k = Math.floor((t - 1.1) / 0.42), n = clamp(k + 1, 0, 8), f = (t - 1.1) % 0.42 / 0.42;
+      g.word(mix(g.ink, g.soft, p));
+      if (p <= 0.05) return;
+      const w = 36 * Math.min(1, p), x = 58 - w / 2, page = (dx, dy, d, shade = 0) => {
+        g.rect(x + dx - 1, 6 + dy, w + 2, 34, NONE);
+        g.rect(x + dx, 7 + dy, w, 32, mix(paper(g), 10066329, shade));
+        const s = `${d}`;
+        if (p > 0.9) text(g, s, 58 + dx - textWidth(s, 4) / 2, 13 + dy, d === 1 ? C.red : C.black, 4);
+      };
+      page(0, 0, (24 + n - 1) % 31 + 1);
+      if (k >= 0 && k < 8) page(f * f * 46 * (k % 2 ? 1 : -1), -Math.sin(f * 2) * 6 + f * f * 40, (24 + n - 2) % 31 + 1, f * 0.4);
+      g.rect(x - 1, 0, w + 2, 9, NONE);
+      g.rect(x, 0, w, 8, C.red);
+      for (const q of [0.22, 0.72]) {
+        g.rect(x + w * q, 0, 2, 5, C.white);
+      }
+    }
+  },
+  {
+    id: "binary",
+    title: "Ones and zeros",
+    tier: "common",
+    tools: ["number-base-converter"],
+    about: ["number", "dev"],
+    seconds: 6,
+    start: (seed) => (g, t) => {
+      const on2 = over(t, 0.2, 0.8) * (1 - over(t, 5.2, 5.8)), n = Math.min(31, Math.floor(span(t, 0.9, 4.8) * 32));
+      void seed;
+      WORD.forEach((_, i) => {
+        const bit = n >> 4 - i & 1, lit = on2 > 0.5 && t > 0.9 && t < 5;
+        g.letter(i, mix(g.ink, lit && bit ? C.gold : g.faint, on2));
+        if (lit) {
+          const f = i === 3 ? 2 : 3, s = `${bit}`;
+          const w = textWidth(s, f);
+          g.rect(mid(i) - w / 2 - 2, 18 - 3, w + 4, 5 * f + 5, NONE);
+          text(g, s, mid(i) - w / 2, 18, bit ? C.gold : g.soft, f);
+        }
+      });
+      if (on2 === 1 && t > 0.9 && t < 5) tag(g, `${n}`, 104, 0, C.red, 1);
+    }
+  },
+  // Students.
+  {
+    id: "graduation",
+    title: "Hats off",
+    tier: "common",
+    tools: ["cgpa-to-percentage"],
+    about: ["number"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 5.7, 0.4), toss = span(t, 2, 4.2), hats = [0, 1, 2, 3, 4];
+      WORD.forEach((_, i) => g.letter(i, t > 2 && t < 5.2 ? LAMPS[i % 4] : g.ink, { sy: 1 - 0.3 * on2 }));
+      for (const i of hats) {
+        const h = Math.sin(toss * Math.PI) * (11 + i % 3 * 4), land = i === 4 ? 17 : 12, y = land - 3 - h - (1 - on2) * 30, w = i === 3 ? 8 : 11, a = toss > 0 && toss < 1 ? Math.cos(toss * TAU * 1.5 + i) : 1, x = mid(i);
+        g.rect(x - w - 1, y - 3, w * 2 + 3, 9, NONE);
+        g.rect(x - w * 0.55, y + 1, w * 1.1, 4, 3096422);
+        for (let j = -2; j < 3; j++) {
+          const q = (w - Math.abs(j) * 4) * Math.max(0.3, Math.abs(a));
+          g.rect(x - q, y + j * 0.6, q * 2, 1, 4019088);
+        }
+        g.line(x, y, x + w - 2, y + 1, C.gold);
+        g.rect(x + w - 2, y + 1, 1, 5, C.gold);
+      }
+      if (t > 4.2 && t < 5.4) tag(g, "A+", 58, 20, C.red, 2, back(span(t, 4.2, 4.5)));
+    }
+  },
+  {
+    id: "late-again",
+    title: "Late again",
+    tier: "common",
+    tools: ["attendance-calculator"],
+    about: ["number"],
+    seconds: 6.4,
+    start: () => (g, t) => {
+      const away = over(t, 0.2, 0.8), back_ = span(t, 3.5, 4.2), x = 40 * (away - out(back_)), hop = back_ > 0 && back_ < 1 ? Math.abs(Math.sin(back_ * 14)) * 6 : 0;
+      WORD.forEach((_, i) => {
+        if (i < 4) {
+          const up = t > 1 + i * 0.5 && t < 1.25 + i * 0.5 ? 1 : 0;
+          g.letter(i, g.ink, { sy: 1 - up * 0.1 });
+        } else g.letter(4, t > 3.5 && t < 5.2 ? C.red : g.ink, { dx: x, dy: -Math.round(hop) });
+        if (t > 1.05 + i * 0.5 && t < 5.7 && i < 4) tick(g, mid(i) - 4, 17 + (1 - back(span(t, 1.05 + i * 0.5, 1.25 + i * 0.5))) * 6, C.green, 1);
+      });
+      if (t > 2.9 && t < 3.7) text(g, "?", 101, 13, C.red, 3);
+      if (t > 4.4 && t < 5.7) tick(g, 100, 17, C.yellow, 1);
+      if (back_ > 0 && t < 4.6) for (let k = 0; k < 3; k++) g.rect(112 - k * 2 + x * 0.2, 14 + k * 9, 4, 1, g.soft);
+    }
+  },
+  {
+    id: "quoted",
+    title: "Said who?",
+    tier: "common",
+    tools: ["citation-generator"],
+    about: ["text"],
+    seconds: 5.8,
+    start: () => (g, t) => {
+      const p = stay(t, 0.2, 5.5, 0.5), k = 1 - 0.3 * p;
+      small(g, W * (1 - k) / 2, 6 * p, W * k, H * k, g.ink);
+      const q = (x, y, s) => {
+        for (const d of [0, 7]) {
+          g.rect(x + d, y, 5 * s, 5 * s, C.blue);
+          g.rect(x + d + (y > 9 ? 3 : 0), y + (y > 9 ? 5 : -3), 2, 3, C.blue);
+        }
+      };
+      if (p > 0.5) {
+        const s = back(clamp(p * 2 - 1));
+        q(1, 7, s);
+        q(102, 14, s);
+      }
+      const n = Math.floor((t - 1.2) * 13), line = "JPXO, TOOLS, 2026.";
+      if (t > 1.2 && t < 5) {
+        text(g, line.slice(0, clamp(n, 0, 18)), 24, 35 - 1, g.soft);
+        if (t > 2.9) {
+          text(g, "(1)", 99, 2, C.red);
+        }
+        if (n < 20 && n % 4 < 2) g.rect(24 + textWidth(line.slice(0, clamp(n, 1, 18))) + 2, 33, 1, 7, C.gold);
+      }
+    }
+  },
+  {
+    id: "admit-card",
+    title: "Admit card",
+    tier: "common",
+    tools: ["exam-photo-and-signature"],
+    about: ["image"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const p = over(t, 0.2, 1) * (1 - over(t, 4.9, 5.7)), k = 1 - 0.62 * p;
+      if (p > 0.1) {
+        g.rect(0, 0, W, H, (x, y) => dither(x, y, p * 1.1) ? paper(g) : NONE);
+        if (p > 0.7) g.frame(0, 0, W, H, C.deep);
+        if (p > 0.9) g.rect(1, 1, W - 2, 4, C.deep);
+      }
+      small(g, 34 * p, 8 * p, W * k, H * k, p > 0.4 ? C.black : g.ink);
+      if (p < 1) return;
+      const ph = back(span(t, 1.1, 1.4));
+      if (ph > 0.1) {
+        g.rect(5, 8, 24 * Math.min(1, ph), 27, C.sky);
+        if (ph > 0.9) {
+          ring(g, 17, 19, [6, 7, 0], [2, 3, 0], C.black);
+          g.rect(8, 28, 18, 7, C.deep);
+          for (const x of [13, 20]) g.dot(x, 17, C.white);
+        }
+        g.frame(5, 8, 24 * Math.min(1, ph), 27, C.black);
+      }
+      const s = span(t, 1.7, 2.7) * 38;
+      g.rect(36, 36, 40, 1, 12303291);
+      for (let i = 0; i < s; i++) g.rect(37 + i, 31 + Math.sin(i * 0.62) * 4 * Math.cos(i * 0.13), 1, 2, C.deep);
+      const st = span(t, 3, 3.2);
+      if (st > 0) {
+        const r = 11 + (1 - st) * 10;
+        for (let a = 0; a < 80; a++) for (const q of [r, r - 3]) g.dot(96 + Math.cos(a / 80 * TAU) * q, 21 + Math.sin(a / 80 * TAU) * q, C.red);
+        if (st === 1) text(g, "OK", 93, 19, C.red);
+      }
+    }
+  },
+  // Everyday.
+  {
+    id: "qr-code",
+    title: "Scan me",
+    tier: "common",
+    tools: ["qr-code"],
+    about: ["text"],
+    seconds: 6,
+    start: (seed) => {
+      const cell = (x, y) => rnd(x, y + seed % 97) > 0.5, eye = (x, y, x0, y0) => {
+        const u = x - x0, v = y - y0;
+        if (u < -1 || v < -1 || u > 7 || v > 7) return void 0;
+        if (u < 0 || v < 0 || u > 6 || v > 6) return false;
+        return u === 0 || v === 0 || u === 6 || v === 6 || u > 1 && u < 5 && v > 1 && v < 5;
+      };
+      return (g, t) => {
+        const at = (x, y) => {
+          const a = 0.2 + rnd(x, y + 40) * 1.1, b = 4.5 + rnd(x, y + 41) * 1;
+          return t >= a && t < b;
+        };
+        for (let y = 0; y < 20; y++) for (let x = 0; x < 58; x++) {
+          const q = at(x, y);
+          for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+            const px = x * 2 + i, py = y * 2 + j;
+            if (!q) {
+              if (letterAt(px, py) >= 0) g.dot(px, py, g.ink);
+              continue;
+            }
+            const u = x - 19, in_ = u >= 0 && u < 20;
+            const e = in_ ? eye(u, y, 0, 0) ?? eye(u, y, 13, 0) ?? eye(u, y, 0, 13) : void 0;
+            if (in_ && (e ?? cell(u, y))) g.dot(px, py, g.ink);
+          }
+        }
+        if (t > 1.8 && t < 4.2) {
+          const y = 20 + Math.sin((t - 1.8) * 4) * 18;
+          g.rect(34, y, 48, 1, C.red);
+          for (const [x, yy, a, b] of [[33, 0, 1, 1], [82, 0, -1, 1], [33, 39, 1, -1], [82, 39, -1, -1]]) {
+            g.rect(Math.min(x, x + a * 6), yy, 7, 2 * b > 0 ? 1 : 1, C.green);
+            g.rect(x, Math.min(yy, yy + b * 6), 1, 7, C.green);
+          }
+          if (t > 3.2) {
+            tick(g, 92, 14, C.green, 2);
+          }
+        }
+      };
+    }
+  },
+  {
+    id: "rgb-mix",
+    title: "Red, green, blue",
+    tier: "common",
+    tools: ["color-converter"],
+    about: ["image", "dev"],
+    seconds: 6,
+    start: () => (g, t) => {
+      const r = 21 * over(t, 0.2, 1) * (1 - over(t, 4.9, 5.7)), near = over(t, 1.2, 2.2) * (1 - over(t, 3.6, 4.7)), a = t * 1.3;
+      const on2 = [0, 1, 2].map((k) => [58 + (k - 1) * 38 * (1 - near) + Math.cos(a + k * TAU / 3) * 13 * near, 20 + Math.sin(a + k * TAU / 3) * 9 * near]);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        let c = 0, any = false;
+        on2.forEach(([cx, cy], k) => {
+          if (Math.hypot(x - cx, y - cy) < r) {
+            c |= [16726832, 3465306, 3107839][k] & (k === 0 ? 16711680 : k === 1 ? 65280 : 255);
+            any = true;
+          }
+        });
+        const l = letterAt(x, y) >= 0;
+        if (any) {
+          if (l) g.dot(x, y, c === 16769279 ? C.white : c);
+          else if (dither(x, y, 0.35)) g.dot(x, y, c);
+        } else if (l) g.dot(x, y, g.ink);
+      }
+    }
+  },
+  {
+    id: "time-zones",
+    title: "Day here, night there",
+    tier: "common",
+    tools: ["time-zone-converter"],
+    about: ["number"],
+    seconds: 6.4,
+    start: () => (g, t) => {
+      const on2 = stay(t, 0.2, 6.1, 0.6), x = 58 + Math.cos(t * 1.1) * 60;
+      for (let y = 0; y < H; y++) for (let u = 0; u < W; u++) {
+        const l = letterAt(u, y) >= 0;
+        if (!dither(u, y, on2)) {
+          if (l) g.dot(u, y, g.ink);
+          continue;
+        }
+        const day2 = u < x + Math.sin(y * 0.12) * 5;
+        if (l) g.dot(u, y, day2 ? C.black : C.gold);
+        else g.dot(u, y, day2 ? mix(9426687, 14218239, y / 40) : rnd(u, y) > 0.985 ? C.white : 1515594);
+      }
+      if (on2 === 1) {
+        g.disc(x - 24, 9, 6, C.gold);
+        g.disc(x - 24, 9, 4, C.yellow);
+        g.disc(x + 26, 9, 6, 16052440);
+        g.disc(x + 29, 7, 5, 1515594);
+        const h = Math.floor(t * 2) % 12 + 1;
+        tag(g, `${h}:00`, 18, 29, C.black, 1);
+        tag(g, `${(h + 5) % 12 + 1}:30`, 98, 29, C.white, 1);
+      }
+    }
+  },
+  {
+    id: "dice-roll",
+    title: "Roll the dice",
+    tier: "common",
+    tools: ["random-picker-and-teams"],
+    about: ["number"],
+    seconds: 6,
+    start: (seed) => {
+      const pips = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]], end = [1 + Math.floor(rnd(seed) * 6), 1 + Math.floor(rnd(seed, 3) * 6)], win = Math.floor(rnd(seed, 5) * 5);
+      return (g, t) => {
+        const p = over(t, 0.2, 0.8) * (1 - over(t, 5.2, 5.8)), run = t > 2.4 && t < 4.6 ? Math.floor(14 * out(span(t, 2.4, 3.9))) : -1, lit = run < 0 ? -1 : (run - 14 + win + 15) % 5;
+        WORD.forEach((_, i) => {
+          if (i !== 1 && i !== 2) g.letter(i, lit === i ? C.gold : g.ink);
+        });
+        for (const i of [1, 2]) {
+          const roll = t > 0.8 && t < 2.1, a = roll ? (t - 0.8) * 9 * (i === 1 ? 1 : -1) : 0, hop = roll ? Math.abs(Math.sin((t - 0.8) * 4.8)) * 7 : 0, n = roll ? 1 + (frameOf(t, 9) + i * 2) % 6 : end[i - 1], c = lit === i ? C.gold : mix(g.ink, i === 1 ? C.red : C.blue, p);
+          if (p < 1) {
+            ring(g, mid(i), 20, [12, 20 - 8 * p, 3 * p], [4 * (1 - p), 12 - 12 * p, 0], c);
+            continue;
+          }
+          const cos = Math.cos(a), sin = Math.sin(a);
+          for (let y = 0; y < H; y++) for (let x = Math.floor(mid(i) - 17); x < mid(i) + 17; x++) {
+            const u = (x - mid(i) + 0.5) * cos + (y - 20 + hop) * sin, v = (y - 20 + hop) * cos - (x - mid(i) + 0.5) * sin;
+            if (Math.abs(u) > 11.5 || Math.abs(v) > 11.5 || Math.abs(u) + Math.abs(v) > 21) continue;
+            const dot = pips[n].some((q) => Math.hypot(u - (q % 3 - 1) * 6.5, v - (Math.floor(q / 3) - 1) * 6.5) < 2.1);
+            g.dot(x, y, dot ? lit === i ? C.black : C.white : c);
+          }
+        }
+      };
+    }
+  }
+];
+
 // ../../../../../home/claude/tools/src/app/pixels/wild.ts
-var TAU4 = Math.PI * 2;
-var mid4 = (i) => WORD[i].x + WORD[i].w / 2;
 var PLATES = [
   // The s becomes the wings and the fists.
   [[92, 8, 24, 8], [66, 5, 19, 6], 1],
@@ -1552,7 +6371,7 @@ var PLATES = [
 function robot(g, t) {
   const n = PLATES.length, go = t < 5.6;
   const seams = Math.min(span(t, 0.1, 0.6), 1 - span(t, 9.1, 9.5)), steady = clamp(Math.min(span(t, 3.1, 3.3), 1 - span(t, 6.9, 7.1)));
-  const live = t > 3.3 && t < 6.9, step = live && t > 4.9 && t < 6.3 ? Math.sin((t - 4.9) * 9) : 0, nod = live && t > 3.6 && t < 4.6 ? Math.round(Math.sin((t - 3.6) * TAU4) * 2) : 0, wave = live && t > 4 && t < 5.2;
+  const live = t > 3.3 && t < 6.9, step = live && t > 4.9 && t < 6.3 ? Math.sin((t - 4.9) * 9) : 0, nod = live && t > 3.6 && t < 4.6 ? Math.round(Math.sin((t - 3.6) * TAU) * 2) : 0, wave = live && t > 4 && t < 5.2;
   const jolt = t > 0.25 && t < 0.7 ? Math.round(Math.sin(t * 70)) : t > 3 && t < 3.25 ? 1 : 0, breath = live ? Math.round(Math.sin(t * 5) * 0.5) : 0;
   if (seams <= 0) {
     g.word();
@@ -1707,23 +6526,23 @@ var WILD = [
             g.dot(p ? 57.5 + Math.cos(b) * q : x, p ? 19.5 + Math.sin(b) * q / 1.6 : y, p > 0.72 ? C.gold : p > 0.45 ? C.orange : g.ink);
           }
           if (core > 0) {
-            const ring = (front) => {
+            const ring2 = (front) => {
               for (let k = 0; k < 150; k++) {
-                const a = k / 150 * TAU4 + t * 3, r = (14 + rnd(k) * 12) * core, y = Math.sin(a) * r * 0.22;
+                const a = k / 150 * TAU + t * 3, r = (14 + rnd(k) * 12) * core, y = Math.sin(a) * r * 0.22;
                 if (front === y > 0) g.dot(57.5 + Math.cos(a) * r, 19.5 + y, rnd(k, 3) > 0.6 ? C.gold : rnd(k, 3) > 0.25 ? C.orange : C.white);
               }
             };
-            ring(false);
+            ring2(false);
             g.disc(57.5, 19.5, 10.5 * core, C.orange);
             g.disc(57.5, 19.5, 9.5 * core, C.gold);
             g.disc(57.5, 19.5, 8.3 * core, 328965);
-            ring(true);
+            ring2(true);
           }
           return;
         }
         const flash = 1 - span(t, 4.5, 4.85);
         for (const [x, y, r, a] of bits) {
-          const k = rnd(x, y), p = out(span(t, 4.5, 5.3 + k * 1.4)), over = Math.sin(p * Math.PI) * (12 + k * 26), q = r * p + over, b = a + (1 - p) * 2.4;
+          const k = rnd(x, y), p = out(span(t, 4.5, 5.3 + k * 1.4)), over2 = Math.sin(p * Math.PI) * (12 + k * 26), q = r * p + over2, b = a + (1 - p) * 2.4;
           const home = p > 0.985;
           g.dot(home ? x : 57.5 + Math.cos(b) * q, home ? y : 19.5 + Math.sin(b) * q / 1.6, home ? t < 5.6 + k * 1.5 ? hue(k + seed * 0.1) : g.ink : hue(r / 60 + k * 0.2));
         }
@@ -1759,12 +6578,12 @@ var WILD = [
         if (burn) for (let j = 0; j < 22 * burn; j++) {
           const f = Math.floor(t * 15), wide = (i === 0 ? 8 : l.w - 2) * (1 - j / (26 * burn)), y = 40 + dy + j;
           if (t < 1.9) continue;
-          const cx = i === 0 ? 12 : mid4(i), w = wide * (0.7 + rnd(j, f + i) * 0.5);
+          const cx = i === 0 ? 12 : mid(i), w = wide * (0.7 + rnd(j, f + i) * 0.5);
           g.rect(cx - w / 2, y, w, 1, j < 5 ? C.white : j < 11 ? C.gold : j < 16 ? C.orange : C.red);
         }
       });
       if (t > 0.6 && t < 3.4 || t > 6 && t < 7.6) for (let k = 0; k < 40; k++) {
-        const p = (t * 0.8 + rnd(k)) % 1, s = k % 2 ? 1 : -1, x = mid4(k % 5) + s * p * 26, r = 1 + p * 4 * clamp(t - 0.6);
+        const p = (t * 0.8 + rnd(k)) % 1, s = k % 2 ? 1 : -1, x = mid(k % 5) + s * p * 26, r = 1 + p * 4 * clamp(t - 0.6);
         if (rnd(k, 8) < (t < 4 ? clamp((t - 0.6) * 1.2) * (1 - span(t, 2.8, 3.4)) : span(t, 6, 6.5) * (1 - span(t, 6.8, 7.6)) * 0.7)) g.disc(x, 40 - p * 5 * rnd(k, 4), r, k % 3 ? g.faint : k % 2 ? C.orange : g.soft);
       }
     }
@@ -1830,21 +6649,25 @@ var WILD = [
 ];
 
 // ../../../../../home/claude/tools/src/app/pixels/cast.ts
-var ACTS = [...EVERYDAY, ...FAMOUS, ...SEASONS, ...WILD];
-var ODDS = { common: 58, uncommon: 30, rare: 9, legendary: 3 };
-var IN_SEASON = 0.4;
+var ACTS = [...EVERYDAY, ...PDF, ...IMAGE, ...CONVERT, ...REST, ...FAMOUS, ...POP, ...MEMES, ...SEASONS, ...WILD];
+var ODDS = { common: 60, meme: 14, uncommon: 17, rare: 6, legendary: 3 };
+var IN_SEASON = 0.2;
+var OWN = 0.75;
 var FITTING = 0.6;
 var one = (all, dice) => all[Math.floor(dice() * all.length)];
-function draw({ about = [], recent: recent2 = [], date = /* @__PURE__ */ new Date(), dice = Math.random } = {}) {
-  let at = dice() * 100;
-  const tier = Object.keys(ODDS).find((k) => (at -= ODDS[k]) < 0) ?? "common", usual = tier === "common" || tier === "uncommon", now = seasonsAt(date);
-  const fresh = (all2) => {
+var day = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function draw({ tool, about = [], recent: recent2 = [], date = /* @__PURE__ */ new Date(), dice = Math.random } = {}) {
+  const acts = ACTS.filter((a) => !a.until || day(date) < a.until), seasons = seasonsAt(date), fresh = (all2) => {
     const left = all2.filter((a) => !recent2.includes(a.id));
     return left.length ? left : all2;
   };
-  const festive = ACTS.filter((a) => a.season && now.includes(a.season));
-  if (usual && festive.length && dice() < IN_SEASON) return one(fresh(festive), dice);
-  const all = ACTS.filter((a) => !a.season && a.tier === tier), fitting = all.filter((a) => a.about?.some((k) => about.includes(k)));
+  let at = dice() * 100, tier = Object.keys(ODDS).find((k) => (at -= ODDS[k]) < 0) ?? "common";
+  if (!acts.some((a) => a.tier === tier)) tier = "common";
+  const own = tool && tier === "common" ? acts.filter((a) => a.tools?.includes(tool) && a.id !== recent2[0]) : [];
+  if (own.length && dice() < OWN) return one(own, dice);
+  const festive = tier === "rare" || tier === "legendary" ? [] : acts.filter((a) => a.season && seasons.includes(a.season));
+  if (festive.length && dice() < IN_SEASON) return one(fresh(festive), dice);
+  const all = acts.filter((a) => !a.season && a.tier === tier), fitting = all.filter((a) => a.about?.some((k) => about.includes(k)));
   return one(fresh(fitting.length && dice() < FITTING ? fitting : all), dice);
 }
 
@@ -1852,6 +6675,10 @@ function draw({ about = [], recent: recent2 = [], date = /* @__PURE__ */ new Dat
 var KEY = "jpxo_pixels";
 var RECENT = 10;
 var INTRO = 0.45;
+try {
+  localStorage.setItem("jpxo_pixels_file", new URL(import.meta.url).pathname.split("/").pop());
+} catch {
+}
 var running;
 function foot(host) {
   const mark = document.createElement("i");
@@ -1873,8 +6700,9 @@ var subject = () => {
   const k = window.jpxoAbout?.() ?? "home";
   return k === "home" ? [] : k === "text" ? ["text", "dev"] : [k];
 };
-var next = () => {
-  const act = draw({ about: subject(), recent: recent() });
+var toolOf = (host) => host.dataset.for || location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] || void 0;
+var next = (host) => {
+  const act = draw({ tool: toolOf(host), about: subject(), recent: recent() });
   try {
     sessionStorage.setItem(KEY, JSON.stringify([act.id, ...recent()].slice(0, RECENT)));
   } catch {
@@ -1882,7 +6710,7 @@ var next = () => {
   return act;
 };
 function play(host, id, intro = false) {
-  const act = id ? ACTS.find((a) => a.id === id) : next();
+  const act = id ? ACTS.find((a) => a.id === id) : next(host);
   if (!act) return void 0;
   running?.stop();
   const canvas = document.createElement("canvas"), brush = canvas.getContext("2d");
@@ -1893,7 +6721,7 @@ function play(host, id, intro = false) {
   canvas.className = "px";
   canvas.dataset.act = act.id;
   canvas.style.cssText = `position:absolute;left:0;width:${BOX.width}em;height:${BOX.height}em;pointer-events:none`;
-  const grid = new Grid(), picture = brush.createImageData(W, H), paint = act.start(Math.floor(Math.random() * 1e6)), born = performance.now();
+  const grid = new Grid(), picture2 = brush.createImageData(W, H), paint = act.start(Math.floor(Math.random() * 1e6)), born = performance.now();
   let raf = 0, last = -1, colour = "", end = () => {
   };
   const done = new Promise((ok) => {
@@ -1914,12 +6742,12 @@ function play(host, id, intro = false) {
     } else paint(grid, t);
     for (let i = 0; i < W * H; i++) {
       const c = grid.px[i], o = i * 4;
-      picture.data[o] = c >> 16 & 255;
-      picture.data[o + 1] = c >> 8 & 255;
-      picture.data[o + 2] = c & 255;
-      picture.data[o + 3] = c < 0 ? 0 : 255;
+      picture2.data[o] = c >> 16 & 255;
+      picture2.data[o + 1] = c >> 8 & 255;
+      picture2.data[o + 2] = c & 255;
+      picture2.data[o + 3] = c < 0 ? 0 : 255;
     }
-    brush.putImageData(picture, 0, 0);
+    brush.putImageData(picture2, 0, 0);
   };
   const frame = (now) => {
     const f = Math.max(0, Math.floor((now - born) / 1e3 * FPS));

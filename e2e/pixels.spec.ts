@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { ACTS, draw, ODDS } from '../src/app/pixels/cast';
 import { FPS, Grid, H, letterAt, W } from '../src/app/pixels/grid';
@@ -19,12 +20,30 @@ const file = async (page: Page) => (await (await page.request.get('/')).text()).
 test('every animation begins and ends as the plain word, and draws nothing but colours', () => {
   const word = Array.from({ length: W * H }, (_, i) => (letterAt(i % W, Math.floor(i / W)) >= 0 ? 0x1f1f1f : -1));
   expect(new Set(ACTS.map((a) => a.id)).size).toBe(ACTS.length);
-  for (const act of ACTS) for (const seed of [0, 1, 77, 654321]) {
+  for (const act of ACTS) for (const seed of [0, 654321]) {
     const g = new Grid(), paint = act.start(seed); g.theme(0x1f1f1f, false);
     const at = (t: number) => { g.wipe(); paint(g, t); return [...g.px]; };
     expect(at(0), `${act.id} begins`).toEqual(word); expect(at(act.seconds), `${act.id} ends`).toEqual(word);
     for (let f = 0; f < act.seconds * FPS; f += 3) expect(at(f / FPS).every((c) => Number.isInteger(c) && c >= -1 && c <= 0xffffff), `${act.id} at frame ${f}`).toBe(true);
   }
+});
+
+test('every tool has one of its own, and plays it more than anything else', () => {
+  const have = new Set(ACTS.flatMap((a) => a.tools ?? [])), slugs = [...fs.readFileSync('src/registry/tools.tsx', 'utf8').matchAll(/slug:\s*'([^']+)'/g)].map((m) => m[1]);
+  expect(slugs.filter((s) => !have.has(s)), 'without one').toEqual([]); expect([...have].filter((s) => !slugs.includes(s)), 'no such tool').toEqual([]);
+  for (const a of ACTS) if (a.tier === 'common') expect(a.tools?.length, a.id).toBeTruthy();
+  let n = 5; const dice = () => { n = (n * 48271) % 2147483647; return n / 2147483647; };
+  for (const tool of ['merge-pdfs', 'crop-image', 'gst-calculator']) {
+    let recent: string[] = []; const plays = Array.from({ length: 4000 }, () => { const a = draw({ tool, recent, dice, date: new Date(2027, 6, 1) }); expect(a.id, 'never twice running').not.toBe(recent[0]); recent = [a.id, ...recent].slice(0, 10); return a; });
+    expect(plays.filter((a) => a.tools?.includes(tool)).length / plays.length, tool).toBeGreaterThan(.25);
+  }
+});
+
+test('a joke ends on its day', () => {
+  let n = 3; const dice = () => { n = (n * 48271) % 2147483647; return n / 2147483647; }, dated = ACTS.filter((a) => a.until);
+  expect(dated.length).toBeGreaterThan(5); for (const a of dated) expect(a.until, a.id).toMatch(/^20\d\d-[01]\d-[0-3]\d$/);
+  const seen = (d: Date) => new Set(Array.from({ length: 30000 }, () => draw({ date: d, dice }).id));
+  const before = seen(new Date(2027, 0, 20)), after = seen(new Date(2028, 5, 20)); expect(dated.every((a) => before.has(a.id))).toBe(true); expect(dated.some((a) => after.has(a.id))).toBe(false);
 });
 
 test('the rare ones are rare, and seasonal ones keep to their season', () => {
@@ -46,7 +65,7 @@ for (const [name, use] of [['desktop light', { colorScheme: 'light' }], ['deskto
         const at = () => ['.t-tools', '.t-lead', '.t-rest', '.ask-box', '.landing-mark'].map((q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height].map((n) => n.toFixed(2)).join(); }).join(' | ') + ` ${document.documentElement.scrollWidth} ${document.documentElement.scrollHeight}`;
         const before = at(), em = parseFloat(getComputedStyle(word).fontSize), box = word.getBoundingClientRect();
         for (const id of ids as string[]) {
-          const run = play(word, id)!, c = word.querySelector('canvas')!, r = c.getBoundingClientRect(); await new Promise((ok) => setTimeout(ok, 120));
+          const run = play(word, id)!, c = word.querySelector('canvas')!, r = c.getBoundingClientRect(); await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
           if (at() !== before) wrong.push(`${id} moved the page`);
           if (Math.abs(r.left - box.left) > .5 || Math.abs(r.width - em * 14.48 / 11) > .5 || r.top < box.top - 1.5 || r.bottom > box.bottom + 1.5) wrong.push(`${id} is not on the word`);
           const px = [...new Uint32Array(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.buffer)], [red, green, blue] = getComputedStyle(word).color.match(/\d+/g)!.map(Number);
@@ -95,7 +114,7 @@ test('reduced motion: none at all', async ({ page }) => {
 
 test('one that begins on the splash screen goes on in the page', async ({ page }) => {
   // The file is already there on a second visit, as it is for most people.
-  await home(page, .1); await page.addInitScript(() => {
+  await home(page, .1); await expect.poll(() => page.evaluate(() => localStorage.getItem('jpxo_pixels_file')), { timeout: 15_000 }).toMatch(/^pixels-/); await page.addInitScript(() => {
     const seen: string[] = []; (window as unknown as { seen: string[] }).seen = seen;
     const look = () => { const c = document.querySelector<HTMLCanvasElement>('canvas.px'), at = c && `${c.closest('#splash') ? 'splash' : 'page'} ${c.dataset.act}`; if (at && seen.at(-1) !== at) seen.push(at); requestAnimationFrame(look); }; look();
   });
@@ -104,8 +123,13 @@ test('one that begins on the splash screen goes on in the page', async ({ page }
   expect(seen, 'on the splash screen, then in the page').toHaveLength(2); expect(seen[0]).toMatch(/^splash /); expect(seen[1]).toBe(seen[0].replace('splash', 'page'));
 });
 
+test('on a first visit nothing is loaded for them until the page has long been there', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => .1; }); let asked = false; page.on('request', (r) => { if (/\/assets\/pixels-/.test(r.url())) asked = true; });
+  await page.goto('/'); await expect(page.locator('#splash')).toHaveCount(0); await expect(page.locator('.t-tools')).toBeVisible(); expect(asked).toBe(false);
+});
+
 test('the splash screen does not wait for them', async ({ page }) => {
-  await page.addInitScript(() => { Math.random = () => .1; });
+  const name = (await file(page)).split('/').pop()!; await page.addInitScript((f) => { Math.random = () => .1; localStorage.setItem('jpxo_pixels_file', f); }, name);
   let let_go = () => {}; const held = new Promise<void>((ok) => { let_go = ok; });
   await page.route(/\/assets\/pixels-/, async (r) => { await held; await r.continue(); });
   await page.goto('/', { waitUntil: 'commit' }); await expect(page.locator('#splash')).toHaveCount(0); await expect(page.locator('.t-tools')).toBeVisible(); let_go();

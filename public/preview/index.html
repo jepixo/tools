@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>TOOLs pixel animations</title>
-<meta name="claude:search" content="A viewer for 53 pixel art animations of the word TOOLs. The word stands large at the top, and tapping any of the pictures below plays that animation in it, in light or dark. Grouped into everyday, famous, rare, legendary and seasonal ones, each with how often it comes up.">
+<meta name="claude:search" content="A viewer for the pixel art animations of the word TOOLs. The word stands large at the top, and tapping any of the pictures below plays that animation in it, in light or dark. New ones carry a badge, and they are grouped into tools, memes, pop culture, rare, legendary and seasonal ones.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -11,25 +11,29 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#1f1f1f,#eee);--soft:light-dark(#5f5f5f,#b3b3b3);--box:light-dark(#eee,#2f2f2f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Lexend,system-ui,sans-serif;letter-spacing:-.02em;overflow-x:clip}
+html{scroll-padding-top:330px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Lexend,system-ui,sans-serif;letter-spacing:-.02em;overflow-x:clip}
 .stage{position:sticky;top:0;z-index:2;background:#fff;color:#1f1f1f;padding:clamp(18px,4vw,44px) 16px 12px;box-shadow:0 8px 18px -12px #0008}
 .stage.dark{background:#252525;color:#bfbfbf}
 .word{display:block;width:max-content;margin:0 auto;font:400 min(66vw,300px)/.47 'Micro 5',monospace;letter-spacing:-.08em}
 .has-px{position:relative;-webkit-text-fill-color:transparent}
 .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:760px;margin:clamp(14px,3vw,30px) auto 0}
-.now{flex:1 1 100%;margin:0;text-align:center;min-height:1.5em;font-weight:600}
+.now{flex:1 1 100%;margin:0;text-align:center;height:1.5em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button{font:inherit;letter-spacing:inherit;color:inherit;border:0;cursor:pointer}
 .bar button{min-height:44px;padding:0 16px;border-radius:12px;background:#eee;color:#1f1f1f}.dark .bar button{background:#3c3c3c;color:#eee}
 .bar button[aria-pressed=true]{background:#1f1f1f;color:#fff}.dark .bar button[aria-pressed=true]{background:#eee;color:#1f1f1f}
 button:focus-visible{outline:3px solid #3fc8ff;outline-offset:2px}
-main{max-width:1240px;margin:0 auto;padding:22px 16px 60px}
+main{max-width:1240px;margin:0 auto;padding:14px 16px 60px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:4px 16px 12px}
+.chips button{flex:none;min-height:44px;padding:0 16px;border-radius:12px;background:var(--box)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 main>p{max-width:62ch;color:var(--soft);margin:0 0 8px}
-h2{margin:34px 0 0;font-size:24px;line-height:1.1;font-weight:600}h2+p{margin:6px 0 14px;color:var(--soft)}
+h2{margin:30px 0 0;font-size:24px;line-height:1.1;font-weight:600}h2+p{margin:6px 0 14px;color:var(--soft)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(152px,46%),1fr));gap:10px}
-.grid button{display:block;width:100%;padding:12px;border-radius:14px;background:var(--box);text-align:start}
+.grid button{position:relative;display:block;width:100%;padding:12px;border-radius:14px;background:var(--box);text-align:start}
 .grid button[aria-current=true]{box-shadow:0 0 0 3px #3fc8ff}
 .grid canvas{display:block;width:100%;aspect-ratio:116/40;image-rendering:pixelated;margin-bottom:8px}
-.grid b{display:block;font-weight:600;font-size:15px;line-height:1.25}.grid small{color:var(--soft);font-size:13px}
+.grid b{display:block;font-weight:600;font-size:15px;line-height:1.25}.grid small{display:block;color:var(--soft);font-size:13px;line-height:1.3}
+.grid i{position:absolute;top:-6px;inset-inline-end:-4px;padding:1px 8px;border-radius:8px;background:#e03131;color:#fff;font-size:13px;font-style:normal;font-weight:600}
 </style>
 </head>
 <body>
@@ -42,34 +46,49 @@ h2{margin:34px 0 0;font-size:24px;line-height:1.1;font-weight:600}h2+p{margin:6p
   </div>
 </section>
 <main>
-  <p>On the site the word sits still. After about 9 to 16 seconds without a touch one plays, and then another every 25 to 60 seconds. With a tool open the gaps are twice as long. Roll one picks the way the site does, odds and season included.</p>
+  <div class="chips" id="chips"></div>
+  <p id="how">On the site the word sits still. After about 9 to 16 seconds without a touch one plays, and then another every 25 to 60 seconds. With a tool open the gaps are twice as long. Roll one picks the way the site does, odds and season included.</p>
   <div id="list"></div>
 </main>
 <script type="module">
 import { ACTS, ODDS, IN_SEASON, draw, Grid, W, H, play } from './pixels.js';
 const $ = (id) => document.getElementById(id), word = $('word'), stage = $('stage');
+const TOOL_NAMES = {"studio": "Studio", "pdf-studio": "PDF Studio", "svg-editor": "SVG Editor", "vector-studio": "Vector Studio", "audio-studio": "Audio Studio (Multi-Track DAW)", "video-studio": "Video Studio", "trim-audio": "Trim & Fade Audio", "merge-audio": "Merge Audio (Crossfade)", "audio-effects": "Audio Effects (Reverb, EQ & Speed)", "voice-changer": "Voice Changer Presets", "convert-audio": "Convert Audio to WAV", "merge-pdfs": "Merge PDFs", "interleave-pdfs": "Interleave Odd/Even PDFs", "split-pdf-into-files": "Split PDF Every N Pages", "split-pdf-by-ranges": "Split PDF by Page Ranges", "split-pdf-by-size": "Split PDF by File Size", "extract-pdf-pages": "Extract PDF Pages", "remove-pdf-pages": "Delete PDF Pages", "reorder-pdf-pages": "Reorder PDF Pages", "rotate-pdf": "Rotate PDF Pages", "reverse-pdf-pages": "Reverse PDF Page Order", "duplicate-pdf-pages": "Duplicate PDF Pages", "insert-blank-pdf-pages": "Insert Blank PDF Pages", "remove-blank-pdf-pages": "Auto-Remove Blank PDF Pages", "crop-pdf-pages": "Crop PDF Pages", "resize-pdf-pages": "Resize PDF Pages (A4 / Letter)", "nup-pdf-sheet": "N-up Sheet PDF (2-up / 4-up)", "pdf-viewer": "PDF Viewer & Search", "read-pdf-aloud": "Read PDF Aloud", "annotate-pdf": "Annotate & Draw on PDF", "highlight-pdf": "Highlight PDF", "type-on-pdf": "Type on PDF", "sign-pdf": "Sign PDF", "fill-pdf-form": "Fill PDF Form", "whiteout-pdf": "Whiteout PDF", "redact-pdf": "Redact PDF", "add-page-numbers": "Add Page Numbers to PDF", "bates-numbering-pdf": "Bates Numbering PDF", "watermark-pdf": "Watermark PDF", "compress-pdf": "Compress PDF", "protect-pdf": "Protect PDF (AES-256)", "unlock-pdf": "Unlock PDF", "repair-pdf": "Repair PDF", "compare-pdfs": "Compare PDFs (Text & Visual)", "pdf-to-images": "PDF to Images", "images-to-pdf": "Images to PDF", "scan-to-pdf": "Scan to PDF", "pdf-to-text": "PDF to Text", "pdf-to-word": "PDF to Word (.docx)", "pdf-to-excel": "PDF to Excel (.xlsx)", "pdf-to-powerpoint": "PDF to PowerPoint (.pptx)", "pdf-to-html": "PDF to HTML", "pdf-to-json": "PDF to JSON", "ocr-image-to-text": "OCR: Image to Text", "ocr-searchable-pdf": "OCR to Searchable PDF", "image-studio": "Image Studio", "compress-image": "Compress Image", "resize-image": "Resize Image", "crop-image": "Crop Image", "rotate-and-flip-image": "Rotate & Flip Image", "black-and-white-image": "Black & White Image", "watermark-image": "Watermark Image", "strip-photo-metadata": "Strip Photo Metadata (EXIF)", "image-to-jpg": "Image to JPG", "image-to-png": "Image to PNG", "image-to-webp": "Image to WebP", "image-to-avif": "Image to AVIF", "image-to-gif": "Image to GIF", "image-to-bmp": "Image to BMP", "image-to-ico": "Image to ICO", "image-to-icns": "Image to ICNS (macOS)", "image-to-tiff": "Image to TIFF", "image-to-psd": "Image to PSD (Photoshop)", "image-to-tga": "Image to TGA", "image-to-qoi": "Image to QOI", "image-to-pnm": "Image to PNM (PPM)", "image-to-svg": "Image to SVG", "image-to-base64": "Image to Base64", "heic-to-jpg": "HEIC to JPG", "gif-maker": "GIF Maker (Animated GIF)", "apng-maker": "APNG Maker (Animated PNG)", "sprite-sheet-builder": "Sprite Sheet Builder", "extract-gif-frames": "Extract GIF Frames", "color-palette-from-image": "Color Palette from Image", "favicon-pack": "Favicon Pack Generator", "passport-photo-sheet": "Passport Photo Sheet", "word-counter": "Word Counter", "case-converter": "Case Converter", "clean-text": "Clean Text", "line-tools": "Line Tools", "json-formatter": "JSON Formatter", "base64-encode-and-decode": "Base64 Encode & Decode", "url-encode-and-decode": "URL Encode & Decode", "hash-generator": "Hash Generator", "uuid-generator": "UUID Generator", "jwt-decoder": "JWT Decoder", "timestamp-converter": "Timestamp Converter", "regex-tester": "Regex Tester", "text-diff": "Text Diff", "json-and-csv-converter": "JSON & CSV Converter", "color-contrast-checker": "Color Contrast Checker", "percentage-calculator": "Percentage Calculator", "emi-calculator": "EMI Calculator", "gst-calculator": "GST Calculator", "age-and-date-difference": "Age & Date Difference", "unit-converter": "Unit Converter", "number-to-words": "Number to Words", "sip-calculator": "SIP Calculator", "compound-interest": "Compound Interest", "discount-calculator": "Discount Calculator", "bmi-calculator": "BMI Calculator", "date-calculator": "Date Calculator", "number-base-converter": "Number Base Converter", "cgpa-to-percentage": "CGPA to Percentage", "attendance-calculator": "Attendance Calculator", "citation-generator": "Citation Generator", "pomodoro-timer": "Pomodoro Timer", "exam-photo-and-signature": "Exam Photo & Signature", "qr-code": "QR Code Generator", "password-generator": "Password Generator", "color-converter": "Color Converter", "time-zone-converter": "World Time Zones", "random-picker-and-teams": "Random Picker & Teams"};
 const SEASONS = { christmas: 'Christmas', newyear: 'New Year', valentine: 'Valentine', holi: 'Holi', halloween: 'Halloween', diwali: 'Diwali' };
+const SEEN = new Set('highlighter scanner equalizer bezier braces odometer pomodoro snake pages glitch cmyk fill morse signature split wave horse fifth rabbit detective apple excalibur press rosetta mona adam saucer landing tennis fairy-lights snowfall sleigh fireworks holi diyas rangoli starry-night kraken black-hole liftoff robot spectrum midas'.split(' ')); // the first round, as it still is
+const isNew = (a) => !SEEN.has(a.id);
+const per = (k) => `${ODDS[k]} in 100 plays.`;
 const GROUPS = [
-  ['Common', (a) => !a.season && a.tier === 'common', `${ODDS.common} in 100 plays. Each is about something the site does.`],
-  ['Uncommon', (a) => !a.season && a.tier === 'uncommon', `${ODDS.uncommon} in 100 plays. Famous things that are free to use.`],
-  ['Rare', (a) => a.tier === 'rare', `${ODDS.rare} in 100 plays.`],
-  ['Legendary', (a) => a.tier === 'legendary', `${ODDS.legendary} in 100 plays, so about 1 in 100 for each.`],
-  ['Seasonal', (a) => a.season, `Only in their season, where they take ${IN_SEASON * 100}% of the common and uncommon plays.`],
-];
+  ['Tools', (a) => !a.season && a.tier === 'common', `${per('common')} The tool that is open or in the light plays its own most of the time.`],
+  ['Memes', (a) => !a.season && a.tier === 'meme', `${per('meme')} Each retires by itself after a date.`],
+  ['Pop culture', (a) => !a.season && a.tier === 'uncommon', `${per('uncommon')} Famous things that are free to use.`],
+  ['Rare', (a) => a.tier === 'rare', per('rare')],
+  ['Legendary', (a) => a.tier === 'legendary', per('legendary')],
+  ['Seasonal', (a) => a.season, `Only in their season, where they take ${Math.round(IN_SEASON * 100)}% of all but the rare plays.`],
+].filter(([, fits]) => ACTS.some(fits));
 const isDark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' || (document.documentElement.dataset.theme !== 'light' && document.documentElement.dataset.theme !== 'dark' && matchMedia('(prefers-color-scheme: dark)').matches);
 // The moment of each that shows best what it is, as a part of its length.
 const BEST = { highlighter: .62, typing: .3, odometer: .35, moon: .55, detective: .42, apple: .45, excalibur: .6, life: .3, landing: .6, 'black-hole': .33, liftoff: .34, robot: .5, kraken: .55, fireworks: .3, scanner: .3, password: .42, split: .52, horse: .42, adam: .45, rabbit: .3, sleigh: .4, pages: .42, press: .3, snake: .5, tennis: .4, glitch: .16, hearts: .4, equalizer: .4 };
-const list = $('list'), cards = [];
-for (const [name, fits, note] of GROUPS) {
-  const h = document.createElement('h2'), p = document.createElement('p'), grid = document.createElement('div'); h.textContent = name; p.textContent = note; grid.className = 'grid';
-  for (const act of ACTS.filter(fits)) {
-    const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('b'); c.width = W; c.height = H; t.textContent = act.title; b.append(c, t);
-    if (act.season) { const s = document.createElement('small'); s.textContent = SEASONS[act.season]; b.append(s); }
-    b.onclick = () => { auto(false); show(act); }; grid.append(b); cards.push({ act, b, c });
+const list = $('list'); let cards = [], view = 'New';
+const draw1 = ({ act, c }) => { const dark = isDark(), g = new Grid(), x = c.getContext('2d'), im = x.createImageData(W, H); g.theme(dark ? 0xbfbfbf : 0x1f1f1f, dark); act.start(7)(g, act.seconds * (act.best ?? BEST[act.id] ?? .5)); g.px.forEach((v, i) => { im.data.set([v >> 16 & 255, v >> 8 & 255, v & 255, v < 0 ? 0 : 255], i * 4); }); x.putImageData(im, 0, 0); };
+const near = new IntersectionObserver((all) => { for (const e of all) if (e.isIntersecting) { near.unobserve(e.target); draw1(cards.find((k) => k.b === e.target)); } }, { rootMargin: '400px' });
+const fill = () => {
+  near.disconnect(); cards = []; list.replaceChildren();
+  for (const [name, fits, note] of GROUPS) {
+    const all = ACTS.filter((a) => fits(a) && (view === 'New' ? isNew(a) : view === 'All' || view === name)); if (!all.length) continue;
+    const h = document.createElement('h2'), p = document.createElement('p'), grid = document.createElement('div'); h.textContent = view === 'New' ? `${name}, ${all.length} new` : name; p.textContent = note; grid.className = 'grid';
+    for (const act of all) {
+      const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('b'); c.width = W; c.height = H; t.textContent = act.title; b.append(c, t);
+      const about = act.season ? SEASONS[act.season] : (act.tools ?? []).map((id) => TOOL_NAMES[id] ?? id).join(', '); if (about && about !== act.title) { const s = document.createElement('small'); s.textContent = about; b.append(s); }
+      if (isNew(act)) { const i = document.createElement('i'); i.textContent = 'New'; b.append(i); }
+      b.onclick = () => { auto(false); show(act); }; grid.append(b); cards.push({ act, b, c }); near.observe(b);
+    }
+    list.append(h, p, grid);
   }
-  list.append(h, p, grid);
-}
-const paint = () => { const dark = isDark(); for (const { act, c } of cards) { const g = new Grid(), x = c.getContext('2d'), im = x.createImageData(W, H); g.theme(dark ? 0xbfbfbf : 0x1f1f1f, dark); act.start(7)(g, act.seconds * (BEST[act.id] ?? .5)); g.px.forEach((v, i) => { im.data.set([v >> 16 & 255, v >> 8 & 255, v & 255, v < 0 ? 0 : 255], i * 4); }); x.putImageData(im, 0, 0); } };
+  $('how').hidden = view !== 'All';
+};
+for (const name of ['New', 'All', ...GROUPS.map(([n]) => n)]) { const b = document.createElement('button'); b.textContent = name === 'New' ? `New (${ACTS.filter(isNew).length})` : name; b.setAttribute('aria-pressed', String(name === view)); b.onclick = () => { view = name; for (const o of $('chips').children) o.setAttribute('aria-pressed', String(o === b)); fill(); list.scrollIntoView({ block: 'start' }); }; $('chips').append(b); }
+const paint = () => fill();
 let run, playing = false;
 const show = (act, intro = false) => {
   run?.stop(); const mine = run = play(word, act.id, intro); $('now').textContent = `${act.title}, ${act.season ? SEASONS[act.season] : act.tier}`;
