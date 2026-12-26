@@ -53,8 +53,7 @@ Everything here is drawn by the code in this folder, pixel by pixel. No picture,
 |---|---|---|
 | `six-seven` | "6 7" and the hands that go up and down | [The Week](https://theweek.com/culture-life/the-six-seven-meme-that-has-taken-over-the-world) |
 | `awkward-monkey` | Looking away awkwardly. The known one is a [puppet from a Japanese TV programme](https://meme.com/memes/monkey-puppet), so this is a monkey of our own, with teeth | |
-| `potential-man` | A superhero who only ever has potential. The known one shows a figure from Jujutsu Kaisen | [PopCreep](https://popcreep.com/potential-man-meme-meaning-and-origin-explained/) |
-| `off-screen-man`, `almost-man` | A great fight that nobody gets to see, and somebody who always nearly makes it. Drawn from the names, as no source was found that explains them | |
+| `off-screen-man`, `almost-man` | A great fight that nobody gets to see, in green, and somebody who always nearly makes it, in grey, red and black with lightning. Two heroes of our own, drawn from the names | |
 | `power-up`, `face-off`, `sweat-drop`, `blossoms` | Things that every anime does | |
 | `glow-up` | Counting to 100, and then the result | |
 | `my-year`, `thrown-hands`, `wizard-cat`, `home-alone-s`, `two-doors`, `fill-the-gaps`, `talking-to-camera`, `aura-points` | Of 2026: "definitely my year", throwing hands, the cat with the wizard hat, everybody is out but me, the obvious choice, filling gaps with grout, the interview in a documentary, aura points | Lists of the memes of 2026 |
