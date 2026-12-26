@@ -23,6 +23,8 @@
       .sp-word { font: 400 1em/.47 'Micro 5'; letter-spacing: -.08em; color: var(--word); visibility: hidden; }
       .sp-word b { display: inline-block; font-weight: inherit; transform-origin: 50% 100%; }
       .is-set .sp-word { visibility: visible; }
+      /* While a pixel animation (src/app/pixels) is drawn over the word, here or on the page. */
+      .has-px { position: relative; -webkit-text-fill-color: transparent; }
       @media (max-width: 760px) { .sp-lockup { font-size: 30vw; } .sp-mark { aspect-ratio: 846 / 466; } .sp-j, .sp-p { display: none; } }
       .sp-word b:nth-child(2) { --i: 1; } .sp-word b:nth-child(3) { --i: 2; } .sp-word b:nth-child(4) { --i: 3; } .sp-word b:nth-child(5) { --i: 4; }
       /* How the logo puts itself together (data-logo) and how the word then arrives (data-play). The script below picks both. Every one ends at rest,
@@ -98,8 +100,10 @@
         if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) el.dataset.dark = '';
         var still = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
         // What the open page is about, by the first pattern its address fits. Each has its own animations: [logo, word].
-        var slug = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
-        var about = !slug ? 'home' : (/video|gif|apng|sprite/.test(slug) && 'video') || (/audio|voice/.test(slug) && 'audio') || (/vector|svg-editor/.test(slug) && 'vector') || (/pdf|bates|page-numbers/.test(slug) && 'pdf') || (/image|photo|favicon|colou?r|^studio$/.test(slug) && 'image') || (/text|case|line|word-counter|json|base64|url|regex|jwt|hash|uuid|citation|password|qr/.test(slug) && 'text') || 'number';
+        var about = (window.jpxoAbout = function () {
+          var slug = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+          return !slug ? 'home' : (/video|gif|apng|sprite/.test(slug) && 'video') || (/audio|voice/.test(slug) && 'audio') || (/vector|svg-editor/.test(slug) && 'vector') || (/pdf|bates|page-numbers/.test(slug) && 'pdf') || (/image|photo|favicon|colou?r|^studio$/.test(slug) && 'image') || (/text|case|line|word-counter|json|base64|url|regex|jwt|hash|uuid|citation|password|qr/.test(slug) && 'text') || 'number';
+        })();
         var plays = {
           home: ['spin drop', 'roll tumble', 'drop stretch', 'spin eyes', 'roll wave'],
           pdf: ['spin pages', 'drop stamp', 'roll shuffle'],
@@ -115,10 +119,21 @@
         var play = plays[Math.floor(Math.random() * plays.length)], parts = play.split(' ');
         try { sessionStorage.setItem('jpxo_splash', play); } catch (e) { /* storage is off */ }
         el.dataset.about = about;
+        // On about every other visit the word gets one of the pixel animations (src/app/pixels) instead of its own. Slow connections are left alone.
+        var pixels, file = '__PIXELS__', word = el.querySelector('.sp-word'), net = navigator.connection || {};
+        if (!still && !net.saveData && !/[23]g/.test(net.effectiveType) && Math.random() < .5) pixels = import(file).then(function (m) { return window.jpxoPixels = m; }).catch(function () { /* the word has its own */ });
         if (!still) { el.dataset.logo = parts[0]; el.dataset.play = parts[1]; }
         var time = { eyes: 1300, frames: 1050, shuffle: 950, focus: 960, develop: 1050, levels: 950, wave: 1050, bend: 1000, pages: 900 }[parts[1]] || 850;
         // The word stays hidden until its own font is there, so it never shows in another one.
-        window.jpxoSplash = Promise.race([document.fonts.load("1em 'Micro 5'"), wait(3000)]).catch(function () {}).then(function () { el.classList.add('is-set'); return wait(still ? 0 : time); });
+        window.jpxoSplash = Promise.race([document.fonts.load("1em 'Micro 5'"), wait(3000)]).catch(function () {}).then(function () {
+          var from = performance.now();
+          if (!pixels) { el.classList.add('is-set'); return wait(still ? 0 : time); }
+          // The logo is still putting itself together, so the word can wait this long for the file. Either way the splash screen is over no later.
+          return Promise.race([pixels, wait(300)]).then(function (m) {
+            var on; try { on = m && m.splash(word); } catch (e) { /* the word has its own */ }
+            el.dataset.play = on ? 'pixels' : 'type'; el.classList.add('is-set'); return wait(850 - (performance.now() - from));
+          });
+        });
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

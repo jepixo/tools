@@ -32,6 +32,8 @@ export function leaveSplash(): void {
   // Two frames later Belt.tsx has measured the title where it really is.
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const pairs = [['.sp-mark', '.landing-mark'], ['.sp-word', '.t-tools']].map(([from, to]) => { const a = el.querySelector(from)!, b = page.querySelector<HTMLElement>(to); return { a: a.getBoundingClientRect(), colour: getComputedStyle(a).color, b }; });
+    // A pixel animation that began on the splash screen goes on in the page's word.
+    (window as unknown as { jpxoPixels?: typeof import('./pixels/play') }).jpxoPixels?.carry(page.querySelector<HTMLElement>('.t-tools'));
     el.remove();
     for (const { a, b, colour } of pairs) {
       const at = b?.getBoundingClientRect(); if (!b || !at?.width) continue;

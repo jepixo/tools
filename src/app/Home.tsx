@@ -7,6 +7,7 @@ import { CATEGORY_HUE, hueOf, ToolIcon } from './ToolIcon';
 import { Scene } from './Scene';
 import { Shelf, type ShelfProps } from './Shelf';
 import { ToolStage, ToolView } from './ToolView';
+import { idlePixels } from './pixels';
 import { S } from './strings';
 import { useTheme } from './theme';
 import './home.css';
@@ -67,7 +68,8 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
   const [theme, setTheme] = useTheme();
   const [sheet, setSheet] = useState<'tools' | 'recents' | null>(null);
   const [aimed, setAimed] = useState<ToolDefinition>();
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null), word = useRef<HTMLSpanElement>(null);
+  useEffect(() => idlePixels(word.current), []);
   useEffect(() => { if (browsing) setSheet('tools'); }, [browsing]);
   const [away, setAway] = useState(working); // the belts and lights
   // Landing page to workspace: the belts and lights leave first, then everything else moves into place. Going back is the reverse.
@@ -128,7 +130,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
 
       <h1 className="landing-title" aria-hidden={!!tool}>
         <span className="t-lead">{S.homeLead} <em>{S.homeMy}</em></span>{' '}
-        <span className="t-tools">TOOLs<i className="t-base" /></span>{' '}
+        <span ref={word} className="t-tools">TOOLs<i className="t-base" /></span>{' '}
         <span className="t-rest"><span className="t-in">{S.homeRest}</span></span>
       </h1>
       {working && <button type="button" className="logo-home" aria-label={S.navHome} onClick={onHome} />}
