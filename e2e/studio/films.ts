@@ -10,6 +10,8 @@ import { FILES } from '../fixtures';
 
 export interface Kind { seconds: number; w?: number; h?: number; fps?: number; /** Megabits a second: noise is drawn that needs them. */ heavy?: number; /** Only so many seconds are encoded; the film repeats them. */ loop?: number; silent?: boolean; hz?: number }
 const DIR = path.join(FILES, 'films'), HOME = () => 'http://localhost:' + (process.env.E2E_PORT ?? 4173) + '/xo.svg'; // Encoders only exist on a safe origin.
+/** Puts a finished film in its place. Several tests may make the same one at once: the first stays, because another test may have it open, and a browser refuses a file that was replaced. */
+const settle = (part: string, to: string) => { try { fs.linkSync(part, to); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e; } finally { fs.rmSync(part); } };
 /** Works through a long film in pieces, several pages at a time. The pieces come back in order. */
 async function inPieces<T>(browser: Browser, first: Page, long: number, step: number, one: (page: Page, from: number, to: number) => Promise<T>): Promise<T[]> {
   const count = Math.ceil(long / step), out: T[] = [], many = Math.min(count, long > 600 ? 6 : 1); let next = 0;
@@ -53,7 +55,7 @@ export async function filmFile(browser: Browser, name: string, k: Kind): Promise
       const once = r.out.slice(0, part * 50).map((b) => Buffer.from(b, 'base64')); for (let i = 0; i < k.seconds * 50 + 50; i++) sound.push({ data: once[i % once.length], at: i * 0.02, key: true });
     }
     const out = webm({ w, h, fps, video: true, ...(!k.silent && { audio: { packets: sound, setup, codec: 'opus' as const, rate: 48000, size: 960, skip } }) }); for (const p of all) if (p.at < k.seconds) out.add(p); const blob = out.end(k.seconds);
-    const part = `${to}.${process.pid}`; await fs.promises.writeFile(part, blob.stream()); fs.renameSync(part, to); return to;
+    const part = `${to}.${process.pid}`; await fs.promises.writeFile(part, blob.stream()); settle(part, to); return to;
   } finally { await page.close(); }
 }
 
@@ -84,7 +86,7 @@ export async function cameraFile(browser: Browser, name: string, { seconds, weig
     const round = heard.out.slice(375, 750).map((b) => Buffer.from(b, 'base64')), sound = Array.from({ length: Math.ceil((seconds * 48000) / 1024) + 3 }, (_, i): Packet => ({ data: round[i % 375], at: (i * 1024) / 48000, key: true }));
     const film = mp4({ w, h, fps, video: true, audio: { packets: sound, setup: new Uint8Array(Buffer.from(heard.head, 'base64')), codec: 'aac', rate: 48000, size: 1024, skip: 0 } });
     firsts.flatMap((x) => x.out).forEach((b, s) => { film.add({ data: Buffer.from(b, 'base64'), at: s, key: true }); same.forEach((d, i) => film.add({ data: d, at: s + (i + 1) / fps, key: false })); });
-    const small = Buffer.from(await film.end(seconds, new Uint8Array(Buffer.from(whole.head, 'base64'))).arrayBuffer()), part = `${to}.${process.pid}`; spread(small, part, weight); fs.renameSync(part, to); return to;
+    const small = Buffer.from(await film.end(seconds, new Uint8Array(Buffer.from(whole.head, 'base64'))).arrayBuffer()), part = `${to}.${process.pid}`; spread(small, part, weight); settle(part, to); return to;
   } finally { await page.close(); }
 }
 

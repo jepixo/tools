@@ -1,10 +1,11 @@
 import { canFilm, film, RATE } from '../video/film';
+import { IMA, MICROSOFT, unpacked } from './adpcm';
 import { seeThrough, type Shot } from './prores';
 import type { Film4 } from './xvid';
 
 /** Films no browser opens, AVI and ProRes, are read here and written again as a film every browser plays. */
 interface Bit { at: number; size: number }
-interface Sound { /** The start of a WAV file, or nothing when the pieces are a file of their own. */ head?: Uint8Array; bits: Bit[]; /** The highest byte comes first, in numbers this long. */ flip?: number; adts?: (n: number) => Uint8Array; name: string }
+interface Sound { /** The start of a WAV file, or nothing when the pieces are a file of their own. */ head?: Uint8Array; bits: Bit[]; /** The highest byte comes first, in numbers this long. */ flip?: number; adts?: (n: number) => Uint8Array; /** Small sound that is unpacked here. */ small?: { tag: number; ch: number; rate: number; block: number }; name: string }
 interface Reel { w: number; h: number; fps: number; kind: string; frames: Bit[]; /** The second each picture starts at, if they are not equally long. */ starts?: number[]; seconds: number; setup?: Uint8Array; depth?: number; /** Rows run from the top. */ down?: boolean; sound?: Sound; /** Ask the browser for the sound of the whole file. */ whole?: boolean }
 export type Tell = (part: number) => boolean | void;
 
@@ -26,7 +27,7 @@ async function avi(file: File): Promise<Reel> {
     while (at + 8 <= end) {
       const h = await read(at, 12); if (h.length < 8) return; const id = chars(h, 0), size = view(h).getUint32(4, true), body = at + 8, stop = Math.min(end, body + size);
       if (id === 'RIFF' || id === 'LIST') { if (h.length < 12) return; await walk(at + 12, size && size < 0xfffffff0 ? stop : end); }
-      else if (id === 'strh') { const b = (await read(body, 48)).slice(), v = view(b); streams++; type = chars(b, 0); if (type === 'vids' && eye < 0) { eye = streams; r.fps = v.getUint32(24, true) / Math.max(1, v.getUint32(20, true)) || 25; r.kind = chars(b, 4); } else if (type === 'auds' && ear < 0) ear = streams; }
+      else if (id === 'strh') { const b = (await read(body, 48)).slice(), v = view(b); streams++; type = chars(b, 0); if (type === 'iavs') throw new Error('it is a DV film from a tape camera, and those cannot be read yet'); if (type === 'vids' && eye < 0) { eye = streams; r.fps = v.getUint32(24, true) / Math.max(1, v.getUint32(20, true)) || 25; r.kind = chars(b, 4); } else if (type === 'auds' && ear < 0) ear = streams; }
       else if (id === 'strf' && streams === eye && type === 'vids') { const b = (await read(body, size)).slice(), v = view(b), high = v.getInt32(8, true); r.w = v.getInt32(4, true); r.h = Math.abs(high); r.down = high < 0; r.depth = v.getUint16(14, true); r.setup = b.subarray(40); const four = v.getUint32(16, true); r.kind = four > 3 ? chars(b, 16) : four ? 'RLE ' : 'RGB '; }
       else if (id === 'strf' && streams === ear && type === 'auds') fmt = (await read(body, size)).slice();
       else if (/^\d\d(d[bc]|wb)$/.test(id)) { const n = Number(id.slice(0, 2)); if (n === eye && id[2] === 'd') r.frames.push({ at: body, size: stop - body }); else if (n === ear && id[2] === 'w' && size) heard.push({ at: body, size: stop - body }); }
@@ -38,6 +39,7 @@ async function avi(file: File): Promise<Reel> {
     const v = view(fmt), tag = v.getUint16(0, true), ch = v.getUint16(2, true); rate = v.getUint32(4, true);
     if (tag === 0x55 || tag === 0x50 || tag === 0x2000) r.sound = { bits: heard, name: tag === 0x2000 ? 'AC-3' : 'MP3' };
     else if (tag === 0xff || tag === 0x1610 || tag === 0x706d) { const f = Math.max(0, RATES.indexOf(rate)); r.sound = { bits: heard, name: 'AAC', adts: (n) => { const s = n + 7; return Uint8Array.of(0xff, 0xf1, 0x40 | (f << 2) | (ch >> 2), ((ch & 3) << 6) | (s >> 11), (s >> 3) & 255, ((s & 7) << 5) | 31, 0xfc); } }; }
+    else if ((tag === IMA || tag === MICROSOFT) && ch && v.getUint16(12, true) > ch * 7 && v.getUint16(14, true) === 4) r.sound = { bits: heard, name: 'ADPCM', small: { tag, ch, rate, block: v.getUint16(12, true) } };
     else r.sound = { bits: heard, name: `kind ${tag}`, head: wave(tag === 1 ? plain(1, ch, rate, v.getUint16(14, true)) : fmt, many(heard)) };
   }
   r.seconds = r.frames.length / r.fps; return r;
@@ -71,7 +73,11 @@ async function mov(file: File): Promise<Reel | undefined> {
 
 /* Sound */
 async function hear(file: File, r: Reel): Promise<File | undefined> {
-  const s = r.sound; if (!s) return undefined; if (many(s.bits) > 1.5e9) throw new Error('its sound is too long'); const parts: BlobPart[] = s.head ? [s.head as BlobPart] : [];
+  const s = r.sound; if (!s) return undefined; if (many(s.bits) > (s.small ? 4e8 : 1.5e9)) throw new Error('its sound is too long'); const parts: BlobPart[] = s.head ? [s.head as BlobPart] : [];
+  if (s.small) {
+    const { tag, ch, rate, block } = s.small, all = new Uint8Array(await new Blob(s.bits.map((b) => file.slice(b.at, b.at + b.size))).arrayBuffer()), out: Int16Array<ArrayBuffer>[] = []; for (let at = 0; at < all.length; at += block * 2048) { out.push(unpacked(all.subarray(at, at + block * 2048), tag, ch, block)); if (out.length % 16 === 0) await new Promise((ok) => setTimeout(ok)); }
+    return new File([wave(plain(1, ch, rate, 16), out.reduce((n, x) => n + x.byteLength, 0)) as BlobPart, ...out], file.name.replace(/\.[^.]+$/, '.wav'), { type: 'audio/wav' });
+  }
   for (const b of s.bits) { if (s.adts) parts.push(s.adts(b.size) as BlobPart); if (!s.flip) { parts.push(file.slice(b.at, b.at + b.size)); continue; } const d = await slice(file, b.at, b.size), n = s.flip; for (let i = 0; i + n <= d.length; i += n) for (let a = i, z = i + n - 1; a < z; a++, z--) { const t = d[a]; d[a] = d[z]; d[z] = t; } parts.push(d); }
   return new File(parts, file.name.replace(/\.[^.]+$/, s.head ? '.wav' : s.adts ? '.aac' : '.mp3'), { type: s.head ? 'audio/wav' : s.adts ? 'audio/aac' : 'audio/mpeg' });
 }
@@ -135,6 +141,7 @@ async function eyeOf(file: File, r: Reel): Promise<Eye> {
   if (/^(HEVC|H265|X265|HVC1|HEV1)$/.test(k)) return coded(file, r, 'hev1.1.6.L153.B0', (b) => { for (const p of units(b)) { const t = (b[p] >> 1) & 63; if (t >= 16 && t <= 21) return true; if (t < 10) return false; } return false; });
   if (k === 'VP80') return coded(file, r, 'vp8', (b) => !(b[0] & 1)); if (k === 'VP90') return coded(file, r, 'vp09.00.51.08', (b) => !(b[0] & 4)); if (k === 'AV01') return coded(file, r, 'av01.0.12M.08', () => true);
   if (/^(RGB |YUY2|YUYV|UYVY|2VUY|HDYC|I420|IYUV|YV12|NV12)$/.test(k)) return stills(file, r, bare(r));
+  if (/^(DVSD|DV25|DV50|DVCS|DVC |DVH.|DVSL|DVHD)$/.test(k)) throw new Error('it is a DV film from a tape camera, and those cannot be read yet');
   throw new Error(`its pictures are of a kind that is not known here (${r.kind.trim()})`);
 }
 

@@ -14,7 +14,7 @@ const tone = (dir: string, name: string, seconds: number, of: object) => { const
 async function out(page: Page, set: { format?: string; pick?: [string, string][] } = {}) {
   if (!(await page.locator('.is-go button').count())) await press(page, 'Export', page.viewportSize()!.width < 1000); const box = page.locator('.is-project').filter({ has: page.locator('.is-go') });
   if (set.format) await box.getByRole('radio', { name: set.format }).or(box.getByRole('button', { name: set.format, exact: true })).first().click();
-  for (const [label, value] of set.pick ?? []) await box.getByLabel(label, { exact: true }).selectOption(value);
+  for (const [label, value] of set.pick ?? []) { await box.getByRole('combobox', { name: label, exact: true }).click(); await page.locator(`.ms-options:popover-open [role=option][data-value="${value}"]`).click(); }
   const [d] = await Promise.all([page.waitForEvent('download'), box.locator('.is-go button').click()]); return { name: d.suggestedFilename(), b: (await got(d)).bytes };
 }
 

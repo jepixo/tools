@@ -1,17 +1,16 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { IconDots, IconDownload, IconFilePlus, IconFolderOpen, IconHistory, IconMoon, IconSun } from '@tabler/icons-react';
-import { ToolIcon } from '../../../app/ToolIcon';
 import type { useTheme } from '../../../app/theme';
 import { LOCALES, LOCALE_NAMES, useI18n } from '../../../i18n';
+import { HomeMenu } from '../../media/HomeMenu';
 import { Pop } from '../../media/panes';
 
 type Theme = ReturnType<typeof useTheme>[0];
 /** The slim bar of the Image Studio: every tool on the left, saving and one menu on the right. All else is in the menu, and undo is with the tools. */
 export const Bar: React.FC<{ name: string; onName: (v: string) => void; theme: Theme; onTheme: (t: Theme) => void; fresh: () => void; open: () => void; keep: () => void; before?: () => void; exporting: boolean; onExport: () => void; children?: React.ReactNode }> = ({ name, onName, theme, onTheme, fresh, open, keep, before, exporting, onExport, children }) => {
-  const nav = useNavigate(), { locale, setLocale, t } = useI18n(), dark = theme === 'dark';
+  const { locale, setLocale, t } = useI18n(), dark = theme === 'dark';
   return <header className="ms-top im-top">
-    <button type="button" className="ms-home" aria-label="All tools" data-tip="All tools" onClick={() => nav('/tools')}><ToolIcon id="ui-toolkit" /></button>
+    <HomeMenu />
     <div className="im-topmid">{children}</div>
     <button type="button" className="ms-btn is-main im-out" aria-label="Export" aria-expanded={exporting} onClick={onExport}><IconDownload size={18} /><span>Export</span></button>
     <Pop tip="File and settings" className="ms-ico im-menu" button={<IconDots size={21} />}>{(shut) => { const go = (f: () => void) => () => { shut(); f(); }; return <div className="im-filemenu">

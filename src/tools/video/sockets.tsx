@@ -12,6 +12,7 @@ import { inside, said, still, valueOf, type Dial, type Item, type Layer, type Se
 import { DETAIL, HDR, KEYER, LOGS, LUTMIX, MIX, MIXER, NODE_DIALS, OP_DIALS, PRIMARY, RANGES, SOURCE_DIALS, WARP, WHEELS, WINDOW, ZONES, named, nodeDial, nodeValue, type ColourNode } from './nodes';
 import { NUMBERS, leans, numOf, type NumKind } from './numbers';
 import type { Studio } from './studio';
+import { Select } from '../media/Select';
 
 /** An item at one moment. All sliders that ask for the same moment share the answer. */
 const kept = new WeakMap<Item, { k: number; bare?: Item; full?: Item }>();
@@ -82,7 +83,7 @@ export const Row: React.FC<{ s: Studio; sel: NonNullable<Selection>; dial: Dial;
     <div className="nr-bar" role={d.names || typed !== undefined ? undefined : 'slider'} aria-label={d.name} aria-valuemin={d.min} aria-valuemax={d.max} aria-valuenow={v} aria-valuetext={text} tabIndex={from || d.names || typed !== undefined ? undefined : 0} onPointerDown={down} onKeyDown={(e) => { if (typed !== undefined) return; const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); if (!from) turn(v + by * (d.step ?? 0.01) * (e.shiftKey ? 10 : 1)); } else if (e.key === 'Enter' && !from) { e.preventDefault(); e.stopPropagation(); type(); } }}>
       {!wide && !d.names && <s style={{ width: `${p * 100}%` }} />}<span>{d.name}</span>{fns.some((f) => !f.off) && <IconMathFunction size={11} stroke={2.6} />}
       {typed !== undefined ? <input ref={box} autoFocus aria-label={d.name} value={typed} onChange={(e) => setTyped(e.target.value)} onPointerDown={(e) => e.stopPropagation()} onBlur={done} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setTyped(undefined); }} />
-        : d.names ? (from ? <b>{d.names[Math.round(v - d.min)]}</b> : <select aria-label={d.name} value={Math.round(v)} onChange={(e) => turn(Number(e.target.value))}>{d.names.map((x, i) => <option key={x} value={d.min + i}>{x}</option>)}</select>) : <b>{text}</b>}</div>
+        : d.names ? (from ? <b>{d.names[Math.round(v - d.min)]}</b> : <Select label={d.name} value={Math.round(v)} items={d.names.map((x, i) => [d.min + i, x] as const)} onChange={turn} />) : <b>{text}</b>}</div>
     <button type="button" className={cx('nr-key', !!points?.length && 'has', here && 'is-here')} disabled={!!from} aria-label={`${d.name}: ${here ? 'remove this point' : 'add a point here'}`} aria-pressed={here} onPointerDown={(e) => e.stopPropagation()} onClick={dot.toggle}><i /></button>
   </div>;
 };

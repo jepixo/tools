@@ -96,6 +96,12 @@ export function goTo(i: number) { while (past.length > i) undo(); while (past.le
 const oneGraph = (d: Doc): Doc => { let any = false; d.pages.forEach((p) => walk(p.nodes, (n) => { any ||= !!n.comp; })); return any ? { ...d, pages: d.pages.map((p) => ({ ...p, nodes: mapNodes(p.nodes, merged) })) } : d; };
 export function open(doc: Doc, mode: Mode = s.mode, extra: Partial<State> = {}) { past = []; future = []; lastKey = ''; moment.t = moment.live = 0; moment.playing = false; set({ doc: poseDoc(oneGraph(doc)), mode, page: doc.pages[0].id, sel: [], editing: null, cell: null, mask: null, area: null, quick: false, tool: 'select', past: 0, future: 0, saved: true, ...extra }); trim(); }
 
+/** Makes a change that came from somewhere else to every step of undo as well, so that undoing leaves it alone. */
+export function rebase(fn: (d: Doc) => Doc) {
+  const on = (p: Snap) => ({ ...p, doc: fn(p.doc) }); past = past.map(on); future = future.map(on); const doc = fn(s.doc), page = doc.pages.find((p) => p.id === s.page) ?? doc.pages[0], gone = page.id !== s.page;
+  set({ doc, ...(gone ? { page: page.id, sel: [], editing: null, cell: null, mask: null, area: null } : { sel: s.sel.every((i) => find(page.nodes, i)) ? s.sel : s.sel.filter((i) => find(page.nodes, i)), ...(s.editing && !find(page.nodes, s.editing) && { editing: null, cell: null }), ...(s.mask && !find(page.nodes, s.mask) && { mask: null }) }) });
+}
+
 /* ---------- document edits ---------- */
 export const curPage = (st: State = s): Page => st.doc.pages.find((p) => p.id === st.page) ?? st.doc.pages[0];
 export const setPage = (d: Doc, id: string, fn: (p: Page) => Page): Doc => { let hit = false; const pages = d.pages.map((p) => { if (p.id !== id) return p; const q = fn(p); if (q !== p) hit = true; return q; }); return hit ? { ...d, pages } : d; };

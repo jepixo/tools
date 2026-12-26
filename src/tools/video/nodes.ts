@@ -39,6 +39,8 @@ export const OPS = [
 /** The same as a plain list. */
 export const OPLIST = OPS as unknown as [string, [Op, string, string][]][];
 export type Op = (typeof OPS)[number][1][number][0];
+/** Stands for the chosen node while none is chosen. */
+export const NONE = '-';
 export const newNode = (): ColourNode => ({ id: uid(), v: {} });
 
 const d = (id: string, name: string, min: number, max: number, reset: number, more: Partial<Dial> = {}): Dial => ({ id, name, min, max, reset, digits: 2, step: 0.005, ...more }), pct = { scale: 100, digits: 0 };

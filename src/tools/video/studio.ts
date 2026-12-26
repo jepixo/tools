@@ -1,3 +1,4 @@
+import type { Line } from './lines';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Fn, Key } from '../media/keys';
 import type { Engine } from './engine';
@@ -36,6 +37,10 @@ export interface Studio {
   browse: (kind: 'media' | 'audio') => void; take: (files: File[], put: boolean) => Promise<Asset[]>; place: (list: Asset[], at?: number, over?: boolean) => void; hide: (a: Asset) => void;
   addText: (style: Omit<TextItem, 'id' | 'start' | 'duration'>) => void; record: () => void; save: () => void;
   /** Begins a drawing over the video at the playhead. */ draw: () => void;
+  /** The main timeline, with all others in `lines`. */ root: Project; /** The timelines that are open, one inside the other. None means the main one is on the table. */ trail: Line[];
+  /** Puts a timeline on the table. With a clip it opens at the moment the playhead is on. */ openLine: (id: string, clip?: string) => void; /** One step back, or to a timeline of the trail; '' is the main one. */ closeLine: (to?: string) => void; addLine: () => void;
+  /** Makes a timeline of the chosen strip or of the marked part. */ fold: (of: 'sel' | 'range') => void; /** Puts what a strip holds back on this timeline. */ unfold: (clip: string) => void;
+  renameLine: (id: string, name: string) => void; copyLine: (id: string) => void; dropLine: (id: string) => void;
   split: () => void; copy: () => void; remove: () => void; cutOff: (side: 'left' | 'right') => void;
   /** Shows a slider in the graph editor. */ /** Shows an editor, in a panel of its own if none has it yet. */ show: (kind: string, opt?: Record<string, unknown>, /** Leaves the layout as it is if no panel has it. */ calm?: boolean) => void; graph: (lane: string) => void;
   /** Brings a shelf of the library into view, in the library panel used last. */ openTab: (t: LibraryTab) => void;

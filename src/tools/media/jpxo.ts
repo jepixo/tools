@@ -24,8 +24,8 @@ export interface Heard { name: string; desk: Desk; /** Sounds that lie in the li
 /** All that can be heard in a project, as tracks that keep their clips, plugins and moving knobs. Its names are new, so it can be laid next to other tracks. */
 export async function heardIn(file: Blob): Promise<Heard> {
   const { meta, body, files } = await unpack(file), { renewed } = await import('../audio/keep'); if (meta.kind === 'audio') { const { openAudio } = await import('../audio/keep'), got = await openAudio(body as Sounds, files); return { name: meta.name, desk: renewed(got.project), sounds: got.sounds, lost: got.lost }; }
-  const [{ openVideo }, { Reels, deskOf }, { cameFrom }] = await Promise.all([import('../video/keep'), import('../video/sound'), import('../audio/keep')]), b = body as Film, { designs: _, ...rest } = b, reels = new Reels();
-  const got = await openVideo({ ...rest, assets: b.assets.filter((a) => a.kind !== 'image') }, files, () => undefined), byId = new Map(got.assets.map((a) => [a.id, a]));
+  const [{ openVideo }, { Reels, deskOf }, { cameFrom }, { lineAssets }] = await Promise.all([import('../video/keep'), import('../video/sound'), import('../audio/keep'), import('../video/lines')]), b = body as Film, { designs: _, ...rest } = b, reels = new Reels();
+  const got = await openVideo({ ...rest, assets: b.assets.filter((a) => a.kind !== 'image') }, files, () => undefined), byId = new Map([...got.assets, ...lineAssets(b.project)].map((a) => [a.id, a]));
   try {
     reels.reset(got.made); await reels.want(b.project, byId, true); const parts = await reels.parts(b.project, 0, Infinity, 3600), sounds: Heard['sounds'] = [];
     for (const a of got.assets) { const buffer = a.kind === 'audio' && !a.hidden && reels.get(a.id); if (!buffer) continue; if (a.file) cameFrom(buffer, a.file); sounds.push({ name: a.name, buffer }); }

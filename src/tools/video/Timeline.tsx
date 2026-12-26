@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { IconArrowsLeftRight, IconChevronRight, IconKeyframes, IconLetterT, IconMusic, IconPlus, IconSitemap, IconSparkles, IconStack2, IconVolume, IconVolumeOff, IconVideoPlus } from '@tabler/icons-react';
+import { IconMovie, IconArrowsLeftRight, IconChevronRight, IconKeyframes, IconLetterT, IconMusic, IconPlus, IconSitemap, IconSparkles, IconStack2, IconVolume, IconVolumeOff, IconVideoPlus } from '@tabler/icons-react';
 import { cx } from '../../ui';
+import { Others } from '../media/Others';
 import { IconButton, Playhead, Ruler, Wave, useSize, widest } from '../media/kit';
 import type { Folds } from '../media/Channels';
 import { openMenu } from '../media/Ctx';
 import { itemActs, lineActs } from './menus';
 import { ItemRows } from './rows';
 import { FxRows } from './strips';
-import { FX_CARD, layEffect } from './NodeGraph';
+import { FX_CARD, layEffect } from './AddNode';
 import { useStudio } from './studio';
 import type { Engine } from './engine';
 import type { ColourNode } from './nodes';
@@ -32,8 +33,8 @@ type Drag = { sel: NonNullable<Selection>; grip: Grip; d: number; /** How far a 
 
 export const Timeline: React.FC<{
   engine: Engine; project: Project; assets: Map<string, Asset>; pps: number; setPps: (v: number) => void; sel: Selection; onSelect: (s: Selection) => void; snap: boolean; compact: boolean; playing: boolean; theme: string;
-  folds: Folds; setFolds: (f: Folds) => void; onDrop: (next: Project) => void; onQuiet: () => void; onAdd: (what: 'media' | 'audio' | 'text') => void; onAsset: (id: string, at: number) => void; onFiles: (files: File[]) => void;
-}> = ({ engine, project, assets, pps, setPps, sel, onSelect, snap, compact, playing, theme, folds, setFolds, onDrop, onQuiet, onAdd, onAsset, onFiles }) => {
+  folds: Folds; setFolds: (f: Folds) => void; onDrop: (next: Project) => void; onQuiet: () => void; onAdd: (what: 'media' | 'audio' | 'text') => void; onAsset: (id: string, at: number) => void; /** A double click on a strip that holds a timeline. */ onOpen: (clip: string) => void; onFiles: (files: File[]) => void;
+}> = ({ engine, project, assets, pps, setPps, sel, onSelect, snap, compact, playing, theme, folds, setFolds, onDrop, onQuiet, onAdd, onAsset, onOpen, onFiles }) => {
   const scroller = useRef<HTMLDivElement>(null), s = useStudio();
   const { w: view } = useSize(scroller);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -108,7 +109,7 @@ export const Timeline: React.FC<{
     const up = drag?.sel.id === id && kind === 'clip' && drag.grip === 'move';
     return (
       <div key={id} role="button" tabIndex={0} aria-label={name} aria-pressed={is(kind, id)} data-id={id} className={cx('ms-item', `is-${kind}`, goal === id && 'is-goal', extra, is(kind, id) && 'is-sel', up && 'is-lifted', len * pps < 26 && 'is-slim')} style={{ left: left(start), width: Math.max(3, len * pps - 2), transform: up ? `translate(${drag!.d * pps}px, ${drag!.dy ?? 0}px)` : undefined }}
-        onContextMenu={(e) => menuOf(e, { kind, id }, name)}
+        onContextMenu={(e) => menuOf(e, { kind, id }, name)} onDoubleClick={kind === 'clip' && !compact ? () => onOpen(id) : undefined}
         onPointerDown={(e) => begin(e, { kind, id }, 'move')} onKeyDown={(e) => { if (e.key === 'Enter') onSelect({ kind, id }); }}>
         {inner}{marks(kind, id, start, len)}<i className="ms-grip" onPointerDown={(e) => begin(e, { kind, id }, 'left')} /><i className="ms-grip is-r" onPointerDown={(e) => begin(e, { kind, id }, 'right')} />
       </div>
@@ -130,14 +131,14 @@ export const Timeline: React.FC<{
         <div className="ms-row is-ruler">{!compact && <div className="ms-head" />}<Ruler scroller={scroller} pps={pps} pad={pad} head={head} width={width} theme={theme} onSeek={compact ? () => undefined : seek} />{s.range && <i className="ms-marked" style={{ left: head + pad + s.range.a * pps, width: Math.max(2, (s.range.b - s.range.a) * pps) }} />}</div>
         {!empty && (project.whole || sel?.kind === 'whole') && <><div className="ms-row is-whole">{!compact && <div className="ms-head">{unfold('whole', <IconSitemap size={17} />)}</div>}<div className="ms-lane"><div role="button" tabIndex={0} aria-label="Whole video" aria-pressed={is('whole', 'whole')} data-id="whole" className={cx('ms-item is-whole', goal === 'whole' && 'is-goal', is('whole', 'whole') && 'is-sel')} style={{ left: left(0), width: Math.max(3, endOf(project) * pps - 2) }} onContextMenu={(e) => menuOf(e, { kind: 'whole', id: 'whole' }, 'Whole video')} onPointerDown={(e) => { if (!e.button) e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onSelect({ kind: 'whole', id: 'whole' }); }} onKeyDown={(e) => { if (e.key === 'Enter') onSelect({ kind: 'whole', id: 'whole' }); }}><span className="ms-name">Whole video{badge(wholeOf(project))}</span>{marks('whole', 'whole', 0, endOf(project))}</div></div></div>{rows('whole', 'whole', [{ id: 'whole', start: 0, end: endOf(project) }])}</>}
         {texts.map((row, i) => <React.Fragment key={i}><div className="ms-row is-text">{!compact && <div className="ms-head">{unfold(`text${i}`, <IconLetterT size={17} />)}</div>}<div className="ms-lane">{row.map((x) => block('text', x.id, x.start, x.duration, x.text, <span className="ms-name">{x.text}{badge(x)}</span>, x.sticker ? 'is-sticker' : undefined))}</div></div>{rows(`text${i}`, 'text', row.map((x) => ({ id: x.id, start: x.start, end: x.start + x.duration })))}</React.Fragment>)}
-        {stack.map((row, i) => <React.Fragment key={`o${i}`}><div className="ms-row is-over">{!compact && <div className="ms-head">{unfold(`over${i}`, <IconStack2 size={17} />)}</div>}<div className="ms-lane">{row.map(({ clip, start }) => { const a = assets.get(clip.asset), len = lengthOf(clip); return a && block('clip', clip.id, start, len, clip.name ?? a.name, <><Strip asset={a} clip={clip} width={len * pps} /><span className="ms-name">{clip.name ?? a.name}{badge(clip)}{clip.muted && a.kind === 'video' && <IconVolumeOff size={12} />}<em>{len.toFixed(1)}s</em></span></>); })}</div></div>{rows(`over${i}`, 'clip', row.map((p) => ({ id: p.clip.id, start: p.start, end: p.end })))}</React.Fragment>).reverse()}
+        {stack.map((row, i) => <React.Fragment key={`o${i}`}><div className="ms-row is-over">{!compact && <div className="ms-head">{unfold(`over${i}`, <IconStack2 size={17} />)}</div>}<div className="ms-lane">{row.map(({ clip, start }) => { const a = assets.get(clip.asset), len = lengthOf(clip); return a && block('clip', clip.id, start, len, clip.name ?? a.name, <><Strip asset={a} clip={clip} width={len * pps} /><span className="ms-name">{a.line && <IconMovie size={13} />}{clip.name ?? a.name}{badge(clip)}{clip.muted && a.kind === 'video' && <IconVolumeOff size={12} />}<em>{len.toFixed(1)}s</em></span></>); })}</div></div>{rows(`over${i}`, 'clip', row.map((p) => ({ id: p.clip.id, start: p.start, end: p.end })))}</React.Fragment>).reverse()}
         <div className="ms-row is-main">
           {!compact && <div className="ms-head is-two">{unfold('main', null)}<IconButton tip={isQuiet(project) ? 'Turn clip sound on' : 'Mute all clips'} on={isQuiet(project)} onClick={onQuiet}>{isQuiet(project) ? <IconVolumeOff size={18} /> : <IconVolume size={18} />}</IconButton></div>}
           <div className="ms-lane">
             {empty && <button type="button" className="ms-start" style={{ left: compact ? pad + 8 : pad }} onClick={() => onAdd('media')}><svg aria-hidden><rect x="1.5" y="1.5" rx="11" /></svg><IconVideoPlus size={22} /><span>{compact ? 'Add video' : 'Drop videos, pictures or music here to start'}</span></button>}
             {places.map(({ clip, start }, i) => {
               const a = assets.get(clip.asset); if (!a) return null; const len = lengthOf(clip), s = start + (from >= 0 && i >= from ? slack : 0);
-              return block('clip', clip.id, s, len, clip.name ?? a.name, <><Strip asset={a} clip={clip} width={len * pps} /><span className="ms-name">{clip.name ?? a.name}{badge(clip)}{clip.speed !== 1 && ` · ${clip.speed}×`}{clip.muted && a.kind === 'video' && <IconVolumeOff size={12} />}<em>{len.toFixed(1)}s</em></span></>);
+              return block('clip', clip.id, s, len, clip.name ?? a.name, <><Strip asset={a} clip={clip} width={len * pps} /><span className="ms-name">{a.line && <IconMovie size={13} />}{clip.name ?? a.name}{badge(clip)}{clip.speed !== 1 && ` · ${clip.speed}×`}{clip.muted && a.kind === 'video' && <IconVolumeOff size={12} />}<em>{len.toFixed(1)}s</em></span></>);
             })}
             {!drag && places.slice(1).map(({ clip, start }) => <button key={clip.id} type="button" className={cx('ms-cut', clip.enter && 'has', is('cut', clip.id) && 'is-sel')} style={{ left: left(start) }} aria-label="Transition" data-tip="Transition" onContextMenu={(e) => menuOf(e, { kind: 'cut', id: clip.id }, 'Transition')} onClick={() => onSelect({ kind: 'cut', id: clip.id })}>{clip.enter ? <IconArrowsLeftRight size={13} stroke={2.4} /> : <IconPlus size={13} stroke={2.6} />}</button>)}
             {landing >= 0 && <i className="ms-landing" style={{ left: left(rest[landing]?.start ?? rest.at(-1)?.end ?? 0) - 2 }} />}
@@ -147,7 +148,7 @@ export const Timeline: React.FC<{
         {rows('main', 'clip', places.map((p) => ({ id: p.clip.id, start: p.start, end: p.end })))}
         {audios.map((row, i) => <React.Fragment key={i}><div className="ms-row is-audio">{!compact && <div className="ms-head">{unfold(`audio${i}`, <IconMusic size={17} />)}</div>}<div className="ms-lane">{row.map((x) => { const a = assets.get(x.asset), len = x.to - x.from; return a && block('audio', x.id, x.start, len, x.name ?? a.name, <>{a.peaks && <Wave peaks={a.peaks} rate={PEAKS} from={x.from} to={x.to} width={len * pps} height={40} gain={x.muted ? 0 : x.volume} theme={theme} />}<span className="ms-name">{x.name ?? a.name}{x.muted && <IconVolumeOff size={12} />}</span></>); })}</div></div>{rows(`audio${i}`, 'audio', row.map((x) => ({ id: x.id, start: x.start, end: x.start + x.to - x.from })))}</React.Fragment>)}
         {compact && !empty && <>{!audios.length && <div className="ms-row is-ghost"><button type="button" style={{ left: pad }} onClick={() => onAdd('audio')}><IconMusic size={15} />Add audio</button></div>}{!texts.length && <div className="ms-row is-ghost"><button type="button" style={{ left: pad }} onClick={() => onAdd('text')}><IconLetterT size={15} />Add text</button></div>}</>}
-        <Playhead clock={engine.clock} scroller={scroller} pps={pps} pad={pad} head={head} centred={compact} playing={playing} />
+        <Playhead clock={engine.clock} scroller={scroller} pps={pps} pad={pad} head={head} centred={compact} playing={playing} /><Others pps={pps} left={head + pad} mark="data-id" />
       </div>
     </div>
   );

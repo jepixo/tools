@@ -3,6 +3,7 @@ import { IconAlertTriangle, IconCheck, IconDeviceFloppy, IconDotsVertical, IconD
 import { cx, toast } from '../../ui';
 import { formatBytes, triggerDownload } from '../../utils/format';
 import { openMenu, type Acts } from './Ctx';
+import { Dots } from './Others';
 import { IconButton, brief } from './kit';
 import { all, copyOf, fromFile, remove, rename, sizeOf, toFile, watch, type Desk, type Meta } from './vault';
 import { PROJECTS, kindOfJpxo } from './jpxo';
@@ -14,7 +15,7 @@ export const size = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(
 /** Opens the projects, and says whether the open one is stored. */
 export const ProjectButton: React.FC<{ desk: Desk; words?: boolean }> = ({ desk, words }) => {
   const bad = desk.state === 'full' || desk.state === 'failed', say = STATE[desk.state];
-  return <button type="button" className={cx('pj-open', `is-${desk.state}`)} aria-label={`Projects. ${say}`} data-tip={`Projects  Ctrl O${desk.state === 'saved' ? `\nSaved ${ago(desk.at)}` : ''}`} onClick={() => desk.pick(true)}><IconFolder size={20} />{desk.state !== 'new' && (words ? <span role="status">{bad ? <IconAlertTriangle size={14} /> : desk.state === 'saved' ? <IconCheck size={14} stroke={2.6} /> : <IconDeviceFloppy size={14} />}<em>{say}</em></span> : <i />)}</button>;
+  return <button type="button" className={cx('pj-open', `is-${desk.state}`)} aria-label={`Projects. ${say}`} data-tip={`Projects  Ctrl O${desk.state === 'saved' ? `\nSaved ${ago(desk.at)}` : ''}`} onClick={() => desk.pick(true)}><IconFolder size={20} /><Dots crowd={desk.crowd} />{desk.state !== 'new' && (words ? <span role="status">{bad ? <IconAlertTriangle size={14} /> : desk.state === 'saved' ? <IconCheck size={14} stroke={2.6} /> : <IconDeviceFloppy size={14} />}<em>{say}</em></span> : <i />)}</button>;
 };
 
 /** Every project of a studio, to open one or start anew. It lies over the studio. */

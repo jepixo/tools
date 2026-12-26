@@ -130,7 +130,7 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
       window.removeEventListener('paste', paste); window.removeEventListener('keydown', key); mq.removeEventListener('change', size);
     };
   }, []);
-  useEffect(() => { main.current?.scrollTo(0, 0); }, [slug, tool]);
+  useEffect(() => { main.current?.scrollTo(0, 0); setHistory(loadHistory()); /* a studio's own menu may have added to it */ }, [slug, tool]);
   const title = tool && as(tool).name;
   useEffect(() => { document.title = title ? `${title} | JPXO Tools` : 'JPXO Tools'; }, [title]);
 

@@ -3,7 +3,7 @@ import { IconArrowDown, IconArrowUp, IconEye, IconEyeOff, IconKeyframes, IconSpa
 import { cx } from '../../ui';
 import { menu, type Acts } from '../media/Ctx';
 import { clamp } from '../media/kit';
-import { effectList } from './NodeGraph';
+import { effectList } from './AddNode';
 import { effectOf } from './effects';
 import { firm, remove, shift } from './graph';
 import { inside, layerOf, listOf } from './model';

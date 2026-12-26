@@ -17,7 +17,7 @@ export interface Editor { name: string; group: string; icon: React.ComponentType
 
 export const leaf = (kind: string, opt: Opt = {}): Leaf => ({ id: uid(), kind, opt });
 export const split = (dir: 'x' | 'y', at: number, a: Node, b: Node): Split => ({ id: uid(), dir, at, a, b });
-const isLeaf = (n: Node): n is Leaf => 'kind' in n;
+export const isLeaf = (n: Node): n is Leaf => 'kind' in n;
 const copyOf = (n: Node): Node => (isLeaf(n) ? { ...n, id: uid(), opt: { ...n.opt } } : { ...n, id: uid(), a: copyOf(n.a), b: copyOf(n.b) });
 
 const swapNode = (n: Node, id: string, fn: (n: Node) => Node | null): Node | null => {
@@ -55,7 +55,7 @@ export const Pop: React.FC<{ tip: string; button: React.ReactNode; className?: s
   }, [open]);
   return <>
     <button ref={b} type="button" className={cx('pn-pop-b', className)} aria-label={tip} data-tip={open ? undefined : tip} popoverTarget={id} aria-expanded={open}>{button}</button>
-    <div ref={pop} id={id} popover="auto" className={cx('pn-pop', wide && 'is-wide')} onToggle={(e) => { const now = e.newState === 'open'; if (!now) delete e.currentTarget.dataset.placed; setOpen(now); }}>{open && children(() => pop.current?.hidePopover())}</div>
+    <div ref={pop} id={id} popover="auto" className={cx('pn-pop', wide && 'is-wide')} onToggle={(e) => { if (e.target !== e.currentTarget) return; /* A list inside it that closes. */ const now = e.newState === 'open'; if (!now) delete e.currentTarget.dataset.placed; setOpen(now); }}>{open && children(() => pop.current?.hidePopover())}</div>
   </>;
 };
 
@@ -152,7 +152,7 @@ const Kinds: React.FC<{ editors: Record<string, Editor>; now: string; onPick: (k
 /** Named layouts kept in this browser. The ones we ship can always be brought back. */
 export function useSpaces(key: string, ship: () => Space[], valid: (kind: string) => boolean, /** Brings panels of an older version up to date. */ mend?: (l: Leaf) => Leaf, /** The same for a whole workspace. */ renew?: (s: Space) => Space) {
   const [state, setState] = useState<{ on: string; list: Space[]; /** What was shipped when this was kept. Anything newer is added once, so a layout you removed stays away. */ knew?: string[] }>(() => {
-    try { const s = JSON.parse(localStorage.getItem(key) ?? '') as { on: string; list: Space[]; knew?: string[] }; if (renew) s.list = s.list.map(renew); if (mend) { const go = (n: Node): Node => (isLeaf(n) ? mend(n) : { ...n, a: go(n.a), b: go(n.b) }); s.list.forEach((x) => { x.root = go(x.root); }); } if (s.list.length && s.list.every((x) => leavesOf(x.root).every((l) => valid(l.kind) && !!l.opt))) { const all = ship(), knew = s.knew ?? all.map((x) => x.id).filter((id) => id !== 'export'); return { on: s.on, list: [...s.list, ...all.filter((x) => !knew.includes(x.id) && !s.list.some((y) => y.id === x.id))], knew: all.map((x) => x.id) }; } } catch { /* first visit */ }
+    try { const s = JSON.parse(localStorage.getItem(key) ?? '') as { on: string; list: Space[]; knew?: string[] }; if (renew) s.list = s.list.map(renew); if (mend) { const go = (n: Node): Node => (isLeaf(n) ? mend(n) : { ...n, a: go(n.a), b: go(n.b) }); s.list.forEach((x) => { x.root = go(x.root); }); } if (s.list.length && s.list.every((x) => leavesOf(x.root).every((l) => valid(l.kind) && !!l.opt))) { const all = ship(), knew = s.knew ?? all.map((x) => x.id).filter((id) => id !== 'export'); const list = [...s.list]; all.forEach((x, i) => { if (knew.includes(x.id) || list.some((y) => y.id === x.id)) return; /* Beside the one it comes after. */ const by = i ? list.findIndex((y) => y.id === all[i - 1].id) : -1; list.splice(by < 0 ? list.length : by + 1, 0, x); }); return { on: s.on, list, knew: all.map((x) => x.id) }; } } catch { /* first visit */ }
     const list = ship(); return { on: list[0].id, list, knew: list.map((x) => x.id) };
   });
   const born = useRef(key); useEffect(() => { if (born.current !== key) return; const w = setTimeout(() => { try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* private window */ } }, 300); return () => clearTimeout(w); }, [key, state]);

@@ -9,6 +9,7 @@ import { WIDE, segment, trace } from './magic';
 import { assetOf, fullOf, inside, type Clip } from './model';
 import { ROTO_IDS, nodeValue, type ColourNode, type Magic, type Pt, type RotoShape } from './nodes';
 import { anchors, centred, wayOf } from './roto';
+import { Select } from '../media/Select';
 
 const OPS: [RotoShape['op'], string][] = [['add', 'Add'], ['take', 'Take away'], ['cross', 'Only where both']];
 /** Ends a shape that is being drawn. */
@@ -21,7 +22,7 @@ export const RotoPanel: React.FC<{ g: Grade }> = ({ g }) => {
     {tool === 'roto' && <div className="ms-line"><span>Tap for corners, pull for curves. Tap the first point to close.</span><button type="button" className="ms-btn is-main" onClick={() => finish(g)}><IconCheck size={17} />Done</button></div>}
     {(tool === 'brush' || tool === 'rub') && <label className="ms-line"><span>Brush size</span><input type="range" min={0.005} max={0.3} step={0.005} value={s.colour.size} aria-label="Brush size" onChange={(e) => s.setColour({ size: Number(e.target.value) })} /></label>}
     {l.length > 0 && <div className="rt-list" role="listbox" aria-label="Shapes">{l.map((x) => <div key={x.id} className={cx(now === x && 'is-on', x.off && 'is-off')}><button type="button" role="option" aria-selected={now === x} onClick={() => s.setColour({ shape: x.id, window: true })}>{x.brush ? <IconBrush size={15} /> : <IconLasso size={15} />}{x.name}</button>
-      <select className="ms-field" aria-label="How it counts" value={x.op} onChange={(e) => put(x.id, { op: e.target.value as RotoShape['op'] })}>{OPS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>
+      <Select<RotoShape['op']> className="ms-field" label="How it counts" value={x.op} items={OPS as [RotoShape['op'], string][]} onChange={(op) => put(x.id, { op })} />
       <IconButton tip={x.off ? 'Turn on' : 'Turn off'} onClick={() => put(x.id, { off: !x.off })}>{x.off ? <IconEyeOff size={16} /> : <IconEye size={16} />}</IconButton><IconButton tip="Remove" onClick={() => g.patch((n) => { const shapes = { ...n.shapes }; delete shapes[`r:${x.id}`]; return { ...n, roto: n.roto?.filter((y) => y.id !== x.id), shapes: Object.keys(shapes).length ? shapes : undefined }; })}><IconTrash size={16} /></IconButton></div>)}</div>}
     {now && <><div className="ms-line"><span>{now.name}, its form</span><FormDot g={g} id={`r:${now.id}`} name={`${now.name}, its form`} /></div><div className="ms-many"><Dials g={g} ids={ROTO_IDS.map((k) => `r.${now.id}.${k}`)} /></div></>}</>;
 };
@@ -67,7 +68,7 @@ export const mark = (g: Grade, p: Pt, out: boolean) => {
   const old = near && !here ? near.d : undefined, d = segment(img.px, img.w, img.h, marks, old); g.patch((q) => ({ ...q, window: 'magic', magic: { w: img.w, h: img.h, marks, at: t, frames: [...(was?.frames ?? []).filter((f) => Math.abs(f.t - t) >= 0.05), { t, d }].sort((a, b) => a.t - b.t) } }), `magic${Math.round(performance.now())}`);
 };
 export const MagicPanel: React.FC<{ g: Grade }> = ({ g }) => {
-  const { s, node, clip } = g, { tool } = s.colour, m = node!.magic, file = s.byId.get(assetOf(clip) ?? ''), film = file?.kind === 'video', [share, setShare] = useState(-1), stop = useRef(false);
+  const { s, node, clip } = g, { tool } = s.colour, m = node!.magic, file = s.byId.get(assetOf(clip) ?? ''), film = file?.kind === 'video' && !file.line, [share, setShare] = useState(-1), stop = useRef(false);
   const run = async (dir: 1 | -1) => {
     if (!m || !clip) return; const its = inside(s.project, g.sel)!, t = its.of(s.engine.clock.t), from = m.frames.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)), end = dir > 0 ? (clip as Clip).to - 0.04 : (clip as Clip).from; stop.current = false; s.engine.pause(); setShare(0); const got: Magic['frames'] = [];
     try { const held = await trace(file!.url, from.t, end, from.d, m.w, m.h, 1 / 15, (q, at, d) => { got.push({ t: at, d }); setShare(q); return !stop.current; }); if (!held) toast('It lost sight of it here. Mark it again on this picture and go on', 'info', 5000); }

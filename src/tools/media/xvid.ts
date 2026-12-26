@@ -72,6 +72,8 @@ function fourths(o: Uint8Array, op: number, os: number, both: boolean, s: Uint8A
 export interface Film4 { w: number; h: number; data: Uint8Array }
 export class Xvid {
   plan?: Plan; private W = 0; private H = 0; private mbs = 0; private cols = 0; private older?: Pic; private newer?: Pic; private held = false; private bad = false; private spare: Pic[] = [];
+  /** Early DivX 5 leaves a mark out and counts camera moves in smaller steps. Early Xvid always says which way the lines of a square lie. */
+  private early = false; private talks = false; private faults = 0;
   private base = 0; private lastBase = 0; private lastTime = 0; private pp = 0; private pb = 0; private ppf = 0; private pbf = 0; private frame = 0; private crowded = false;
   // One picture's worth of notes
   private b!: Bits; private cur!: Pic; private type = 0; private q = 1; private r = 0; private thr = 0; private ff = 1; private fb = 1; private top = false; private alt = false; private start = 0; private pack = 1; private owned = new Uint16Array(0); private qs = new Uint8Array(0); private dc = new Int16Array(0); private ac = new Int16Array(0); private before = new Int32Array(8);
@@ -85,9 +87,10 @@ export class Xvid {
   /** Takes one piece of the file and gives the pictures that can be shown now, in order. */
   feed(d: Uint8Array): Film4[] {
     const out: Film4[] = []; let count = 0;
-    for (const p of partsOf(d)) { if (p.kind >= 0x20 && p.kind < 0x30) { try { this.use(planOf(new Bits(d.subarray(p.at)))); } catch (e) { if (!this.plan) throw e; } } else if (p.kind === 0xb6 && this.plan) { count++; let end = d.length; for (const n of partsOf(d.subarray(p.at))) { end = p.at + n.at - 4; break; } this.picture(new Bits(d.subarray(p.at, end)), out, count); } }
+    for (const p of partsOf(d)) { if (p.kind === 0xb2) this.madeBy(d.subarray(p.at, p.at + 24)); else if (p.kind >= 0x20 && p.kind < 0x30) { try { this.use(planOf(new Bits(d.subarray(p.at)))); } catch (e) { if (!this.plan) throw e; } } else if (p.kind === 0xb6 && this.plan) { count++; let end = d.length; for (const n of partsOf(d.subarray(p.at))) { end = p.at + n.at - 4; break; } this.picture(new Bits(d.subarray(p.at, end)), out, count); } }
     this.crowded = count > 1; return out;
   }
+  private madeBy(d: Uint8Array) { const m = /^DivX(\d+)(?:Build|b)(\d+)/.exec(String.fromCharCode(...d)); if (m) this.early = m[1] === '500' && m[2] === '413'; }
   flush(): Film4[] { const l = this.held && this.newer ? [this.give(this.newer)] : []; this.held = false; return l; }
 
   private picture(b: Bits, out: Film4[], count: number) {
@@ -97,7 +100,7 @@ export class Xvid {
     if (!b.get(1)) { if (!this.newer || (count === 1 && this.crowded)) return; if (this.held) out.push(this.give(this.newer)); this.held = true; return; }
     if (type === 1 || (type === 3 && pl.sprite === 2)) this.r = b.get(1); else this.r = 0; this.thr = BELOW[b.get(3)]; this.top = this.alt = false; if (pl.laced) { this.top = !!b.get(1); this.alt = !!b.get(1); } if (type === 3) this.camera(b); this.q = Math.max(1, b.get(5)); this.ff = this.fb = 1; if (type) this.ff = b.get(3) || 1; if (type === 2) this.fb = b.get(3) || 1;
     if (type === 2 ? !this.older || !this.newer : type && !this.newer) { if (type === 2 && this.newer) out.push(this.give(this.newer)); return; }
-    const cur = (this.cur = this.fresh()); this.squares(b); if (type === 2) { out.push(this.give(cur)); this.spare.push(cur); return; } if (this.held && this.newer) out.push(this.give(this.newer)); if (this.older) this.spare.push(this.older); this.older = this.newer; this.newer = cur; this.held = true;
+    const cur = (this.cur = this.fresh()), { p, end } = b, { q } = this, read = () => { b.p = p; b.end = end; this.q = q; cur.how.fill(0); this.faults = 0; this.squares(b); return !this.faults; }; if (!read() && pl.laced && type === 1) { this.talks = !this.talks; if (!read()) { this.talks = !this.talks; read(); } } if (type === 2) { out.push(this.give(cur)); this.spare.push(cur); return; } if (this.held && this.newer) out.push(this.give(this.newer)); if (this.older) this.spare.push(this.older); this.older = this.newer; this.newer = cur; this.held = true;
   }
 
   /** All squares of 16 of one picture. */
@@ -106,7 +109,7 @@ export class Xvid {
     const head = () => { const at = b.get(many), q = b.get(5); if (q) this.q = q; if (b.get(1)) { while (b.get(1)); b.mark(); b.get(Math.max(1, 32 - Math.clz32(this.plan!.ticks - 1))); b.mark(); b.get(2); b.get(3); if (this.type === 3) this.camera(b); if (this.type) b.get(3); if (this.type === 2) b.get(3); } this.pack++; this.before.fill(0); return at; };
     while (n < this.mbs) {
       try { this.square(n); n++; if (n < this.mbs && this.plan!.packets && b.packet(zeros)) { const at = head(); if (at !== n) { if (at < n || at >= this.mbs) throw new Error('A packet is damaged'); this.copy(n, at); n = at; } this.start = n; } }
-      catch (e) { if (!this.bad) { this.bad = true; console.warn('Part of a picture is damaged', e); } let to = this.mbs; while (this.plan!.packets && b.seek(zeros)) { let at = 0; try { at = head(); } catch { continue; } if (at > n && at < this.mbs) { to = at; break; } } this.copy(n, to); n = to; this.start = n; }
+      catch (e) { this.faults++; if (!this.bad) { this.bad = true; console.warn('Part of a picture is damaged', e); } let to = this.mbs; while (this.plan!.packets && b.seek(zeros)) { let at = 0; try { at = head(); } catch { continue; } if (at > n && at < this.mbs) { to = at; break; } } this.copy(n, to); n = to; this.start = n; }
     }
   }
   /** Where nothing could be read the last picture stays. */
@@ -119,7 +122,7 @@ export class Xvid {
       if (b.get(1)) { if (type === 3) { this.warp(); this.amv(n); this.put(n, 0, false); } else { cur.mv.fill(0, n * 8, n * 8 + 8); cur.how[n] = SKIP; this.mv.fill(0, 0, 8); this.whole(0, this.newer!, false); this.put(n, 0, false); } return; }
       let k = b.code(T.kindP); while (k === 20) { if (b.get(1)) { cur.mv.fill(0, n * 8, n * 8 + 8); cur.how[n] = SKIP; this.mv.fill(0, 0, 8); this.whole(0, this.newer!, false); this.put(n, 0, false); return; } k = b.code(T.kindP); } own = !!(k & 4); change = !!(k & 8); const four = !!(k & 16); cbp = k & 3;
       if (!own) {
-        const cam = type === 3 && !four && !!b.get(1); cbp |= (b.code(T.which) ^ 15) << 2; if (change) this.q = Math.max(1, Math.min(31, this.q + CHANGE[b.get(2)])); if (pl.laced && cbp) dctF = !!b.get(1); const m = this.mv;
+        const cam = type === 3 && !four && !!b.get(1); cbp |= (b.code(T.which) ^ 15) << 2; if (change) this.q = Math.max(1, Math.min(31, this.q + CHANGE[b.get(2)])); if (pl.laced && (cbp || this.talks)) dctF = !!b.get(1); const m = this.mv;
         if (four) { for (let i = 0; i < 4; i++) { const [x, y] = this.expect(n, i); m[i * 2] = this.move(x, this.ff); m[i * 2 + 1] = this.move(y, this.ff); cur.mv[n * 8 + i * 2] = m[i * 2]; cur.mv[n * 8 + i * 2 + 1] = m[i * 2 + 1]; } this.parts(0, this.newer!, false); }
         else if (cam) { this.warp(); this.amv(n); }
         else if (pl.laced && b.get(1)) { this.sel[0] = b.get(1); this.sel[1] = b.get(1); const [x, y] = this.expect(n, 0); for (let i = 0; i < 2; i++) { m[i * 2] = this.move(x, this.ff); m[i * 2 + 1] = this.move(Math.trunc(y / 2), this.ff); } cur.pair.set(m.subarray(0, 4), n * 4); cur.side[n] = this.sel[0] | (this.sel[1] << 1); cur.how[n] = FIELDS; const sx = half(m[0] + m[2]), sy = m[1] + m[3]; for (let i = 0; i < 4; i++) { cur.mv[n * 8 + i * 2] = sx; cur.mv[n * 8 + i * 2 + 1] = sy; } this.fields(0, this.newer!, false); }
@@ -167,10 +170,10 @@ export class Xvid {
 
   /* The camera's own move */
   camera(b: Bits) {
-    const { w, h, points, fine } = this.plan!, d = [0, 0, 0, 0, 0, 0], num = () => { const n = b.code(T.length); let v = 0; if (n) { v = b.get(n); if (!(v >> (n - 1))) v -= (1 << n) - 1; } b.mark(); return v; }; for (let i = 0; i < points; i++) { d[i * 2] = num(); d[i * 2 + 1] = num(); } this.sprite(w, h, points, fine, d);
+    const { w, h, points, fine } = this.plan!, d = [0, 0, 0, 0, 0, 0], num = (open = false) => { const n = b.code(T.length); let v = 0; if (n) { v = b.get(n); if (!(v >> (n - 1))) v -= (1 << n) - 1; } if (!open) b.mark(); return v; }; for (let i = 0; i < points; i++) { d[i * 2] = num(this.early); d[i * 2 + 1] = num(); } this.sprite(w, h, points, fine, d);
   }
   private sprite(w: number, h: number, points: number, fine: number, d: number[]) {
-    const a = 2 << fine, rho = 3 - fine, r = 16 / a; let al = 1, be = 0; while (1 << al < w) al++; while (1 << be < h) be++; const w2 = 1 << al, h2 = 1 << be, s = a >> 1, sx = s * d[0], sy = s * d[1], tx = s * (2 * w + d[0] + d[2]), ty = s * (d[1] + d[3]), ux = s * (d[0] + d[4]), uy = s * (2 * h + d[1] + d[5]);
+    const a = 2 << fine, rho = 3 - fine, r = 16 / a; let al = 1, be = 0; while (1 << al < w) al++; while (1 << be < h) be++; const w2 = 1 << al, h2 = 1 << be, s = this.early ? 1 : a >> 1, sx = s * d[0], sy = s * d[1], tx = a * w + s * (d[0] + d[2]), ty = s * (d[1] + d[3]), ux = s * (d[0] + d[4]), uy = a * h + s * (d[1] + d[5]);
     if (points < 2) { this.off = points ? [sx, sy, half(sx), half(sy)] : [0, 0, 0, 0]; this.slope = [a, 0, 0, a]; this.shift = 0; return; }
     const v0x = 16 * w2 + div((w - w2) * r * sx + w2 * (r * tx - 16 * w), w) - r * sx, v0y = div((w - w2) * r * sy + w2 * r * ty, w) - r * sy; let m: number[], k: number, sh: number;
     if (points === 2) { m = [v0x, -v0y, v0y, v0x]; k = w2; sh = al + rho; } else { const v1x = div((h - h2) * r * sx + h2 * r * ux, h) - r * sx, v1y = 16 * h2 + div((h - h2) * r * sy + h2 * (r * uy - 16 * h), h) - r * sy, low = Math.min(al, be), w3 = w2 >> low, h3 = h2 >> low; m = [v0x * h3, v1x * w3, v0y * h3, v1y * w3]; k = w2 * h3; sh = al + be + rho - low; }
@@ -184,7 +187,7 @@ export class Xvid {
   /** The middle move of a square that follows the camera, for its neighbours. */
   private amv(n: number) {
     const { off, slope, shift } = this, a = this.plan!.fine, qp = this.plan!.quarter ? 1 : 0, len = 16 << this.ff, round = (v: number, b: number) => { if (b <= 0) return v * 2 ** -b; const h = 2 ** (b - 1); return Math.floor((v > 0 ? v + h : v + h - 1) / 2 ** b); }, by = 2 ** shift;
-    for (let j = 0; j < 2; j++) { let v = 0; if (!shift) v = round(off[j], a - qp); else { const dx = slope[j * 2] - (j ? 0 : by * (2 << a)), dy = slope[j * 2 + 1] - (j ? by * (2 << a) : 0), from = off[j] + (dx * this.px + dy * this.py) * 16; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) v += Math.floor((from + dx * x + dy * y) / by); v = round(v, a + 8 - qp); } v = Math.max(-len, Math.min(len - 1, v)); for (let i = 0; i < 4; i++) this.cur.mv[n * 8 + i * 2 + j] = v; }
+    for (let j = 0; j < 2; j++) { let v = 0; if (!shift) v = this.early ? Math.trunc(off[j] / 2 ** (a - qp)) : round(off[j], a - qp); else { const dx = slope[j * 2] - (j ? 0 : by * (2 << a)), dy = slope[j * 2 + 1] - (j ? by * (2 << a) : 0), from = off[j] + (dx * this.px + dy * this.py) * 16; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) v += Math.floor((from + dx * x + dy * y) / by); v = round(v, a + 8 - qp); } v = Math.max(-len, Math.min(len - 1, v)); for (let i = 0; i < 4; i++) this.cur.mv[n * 8 + i * 2 + j] = v; }
   }
 
   /* What is left over after moving */

@@ -2,6 +2,7 @@ import type { Doc, Gradient, Show, Styles } from '../../studio/model';
 import type { Device } from '../audio/devices';
 import type { Moving } from '../media/open';
 import type { Sounds } from './sound';
+import type { Line } from './lines';
 import type { Deep } from '../media/raw';
 import { counted, type Drives } from './numbers';
 import { clamp, uid } from '../media/small';
@@ -50,6 +51,7 @@ export interface Asset {
   thumb?: string; /** Small frames side by side, spread evenly over the length. */ strip?: { image: HTMLCanvasElement; count: number; w: number; h: number }; /** What it was read from, to keep with the project. */ file?: File;
   peaks?: Float32Array; hidden?: boolean; /** More bits than the picture shows, from a RAW photo. */ deep?: Deep; /** The frames of a moving picture. */ moving?: Moving;
   /** A page of the Image Studio, drawn anew for every frame. It has no file. */ design?: Design; /** Seconds a moving design runs before it is over or begins anew. */ run?: number;
+  /** A timeline of this project, played like a film. It has no file either. */ line?: Project;
 }
 export interface Design { doc: Doc; page: string }
 /** What draws designs. It is empty until `design.ts` is loaded, which only happens once there is one. */
@@ -80,7 +82,7 @@ export const wholeOf = (p: Project): Whole => p.whole ?? WHOLE;
 export type Layer = Clip | TextItem | Whole;
 export interface AudioItem { id: string; asset: string; start: number; from: number; to: number; volume: number; muted: boolean; fadeIn: number; fadeOut: number; /** By the file's own seconds. */ keys?: Keys; fns?: Fns;
   sfx?: Device[]; name?: string; /** The track of the audio studio it is on. */ track?: string; /** The clip whose sound it was. It follows that clip. */ of?: string; /** The voice it wears, and how it sounded before. */ voice?: { id: string; asset: string; from: number; to: number } }
-export interface Project { clips: Clip[]; texts: TextItem[]; audios: AudioItem[]; aspect: Aspect; back: string; quiet: boolean; whole?: Whole; set?: Partial<Settings>; /** The tracks, plugins and master of the audio studio. */ sound?: Sounds }
+export interface Project { clips: Clip[]; texts: TextItem[]; audios: AudioItem[]; aspect: Aspect; back: string; quiet: boolean; whole?: Whole; set?: Partial<Settings>; /** The tracks, plugins and master of the audio studio. */ sound?: Sounds; /** The other timelines of a project. Only the main one has them. */ lines?: Line[] }
 export const BLANK: Project = { clips: [], texts: [], audios: [], aspect: '16:9', back: '#000000', quiet: false };
 export type Selection = { kind: 'clip' | 'text' | 'audio' | 'cut' | 'whole'; id: string } | null;
 
@@ -136,7 +138,7 @@ export const merged = <T extends Graphs & { drives?: Drives; keys?: Keys; fns?: 
   const took = new Set(comp.map((n) => n.id)), to = new Map(x.nodes.filter((n) => took.has(n.id)).map((n) => [n.id, uid()])), of = (id: string) => to.get(id) ?? id, late = to.size ? firm(x.nodes).map((n) => ({ ...n, id: of(n.id), from: n.from.map(of), mask: n.mask && of(n.mask) })) : x.nodes;
   const hold = uid(), say = (id: string) => (id === '~cut' ? hold : id); return { ...rest, nodes: chain(comp, late).map((n) => ({ ...n, id: say(n.id), from: n.from?.map(say), pos: undefined })), nums } as unknown as T;
 };
-export const mergedAll = (p: Project): Project => ({ ...p, clips: p.clips.map(merged), texts: p.texts.map(merged), whole: p.whole && merged(p.whole) });
+export const mergedAll = (p: Project): Project => ({ ...p, clips: p.clips.map(merged), texts: p.texts.map(merged), whole: p.whole && merged(p.whole), ...(p.lines && { lines: p.lines.map((l) => ({ ...l, project: mergedAll(l.project) })) }) });
 /** What belongs to some nodes of a layer besides the nodes: the numbers wired into their sliders, their keyframes and their functions. */
 export interface Bag { at: number; nums: ColourNode[]; drives: Drives; keys: Keys; fns: Fns }
 const startOf = (x: Layer) => ('asset' in x ? x.from : 0);

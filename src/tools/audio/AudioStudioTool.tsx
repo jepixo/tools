@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   IconDownload, IconFileMusic, IconMicrophone, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerSkipBackFilled, IconPlayerStopFilled, IconRepeat, IconWaveSine,
 } from '@tabler/icons-react';
@@ -14,11 +14,13 @@ import { Reading } from '../media/Reading';
 import { PROJECTS, heardIn, kindOfJpxo, laid } from '../media/jpxo';
 import { HEARS, heard as soundIn, mute } from '../media/open';
 import { ProjectButton, ProjectPicker } from '../media/Projects';
+import { CrowdContext, useLook } from '../media/Others';
 import { fromFile, useProject } from '../media/vault';
 import { IconButton, TopBar, UndoContext, clamp, uid, useClock, useHistory, useMedia } from '../media/kit';
 import { Panes, SpaceTabs, leaf, leavesOf, reveal, split, useSpaces, type Space } from '../media/panes';
 import { EDITORS as SHARED, SHELF } from './editors';
-import { cameFrom, openAudio, packAudio, type Body } from './keep';
+import { cameFrom, forget, heardAgain, openAudio, packAudio, readyAudio, takeAudio, type Body } from './keep';
+import { apply, under } from '../media/merge';
 import { toDb } from './dsp';
 import { setHome } from '../media/links';
 import { WorksContext } from '../media/formulas';
@@ -46,7 +48,7 @@ const ship = (): Space[] => [
 export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t } = useI18n();
   const [theme, setTheme] = useTheme();
-  const { value: project, edit: change, reset, undo, redo, canUndo, canRedo } = useHistory<Project>(EMPTY, renamedSound), tracks = project.tracks;
+  const { value: project, edit: change, reset, rebase, undo, redo, canUndo, canRedo } = useHistory<Project>(EMPTY, renamedSound), tracks = project.tracks;
   const spaces = useSpaces('jpxo_audio_panels2', ship, (k) => k in EDITORS);
   const [name, setName] = useState(''), [sounds, setSounds] = useState<Sound[]>([]);
   const [trackId, setTrackId] = useState(''), [clipId, setClipId] = useState('');
@@ -78,13 +80,19 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
     } catch (e) { console.warn(e); toast(`${g.name} could not be opened${e instanceof Error && e.message ? `: ${e.message}` : ''}`, 'bad', 6000); } continue; } try { const f = await soundIn(g), heard = await decodeAudioFile(f), c = pieceOf(g.name.replace(/\.[^.]+$/, ''), heard, into ? when : 0); cameFrom(heard, f); when += c.to; pieces.push(c); } catch (e) { console.warn(e); toast(await mute(g) ? `${g.name} has no sound in it` : t('daw.unreadable', { name: g.name }), 'bad', 5000); } }
     setBusy(false); if (!pieces.length) return; if (!now.current.tracks.length) setName((n) => n || pieces[0].name); lay(pieces, into);
   }, [lay, t, setBusy, change]);
+  const all_ = useRef({ sounds, out, name }); all_.current = { sounds, out, name };
   const desk = useProject({
+    share: {
+      take: () => takeAudio(held.current, all_.current.sounds, all_.current.out, all_.current.name), ready: (_, files) => readyAudio(files), fits: () => true,
+      put: (raw) => { const ops = heardAgain(raw), p = under(ops, 'project'); if (p.length) rebase((r) => apply(r, p)); setSounds((l) => apply(l, under(ops, 'sounds'))); setOut_((o) => apply(o, under(ops, 'out'))); setName((n) => apply(n, under(ops, 'name'))); },
+    },
     kind: 'audio', name, files: attachedFiles, empty: !any && !sounds.length, live: [project, sounds, out], begin: (f) => { const l = f.filter((x) => /^(audio|video)\//.test(x.type) || SOUND.test(x.name) || PROJECTS.test(x.name)); if (l.length) void open(l); }, pack: () => packAudio(project, sounds, player.clock.t, out),
     load: async (p) => {
-      const b = p?.body as Body | undefined, got = b && (await openAudio(b, p!.files)); if (got?.lost) toast(`${got.lost} clips have lost their sound`, 'bad', 6000);
+      forget(); const b = p?.body as Body | undefined, got = b && (await openAudio(b, p!.files)); if (got?.lost) toast(`${got.lost} clips have lost their sound`, 'bad', 6000);
       return () => { recorder.current?.stop(); player.stop(); setSheet(''); setGot(''); setOut_({ ...OUT, ...b?.out }); setRange(null); setSounds(got?.sounds ?? []); setName(p?.meta.name ?? ''); const k = got?.project.tracks[0]; setTrackId(k?.id ?? ''); setClipId(k?.clips[0]?.id ?? ''); reset(got?.project ?? EMPTY); requestAnimationFrame(() => player.seek(b?.at ?? 0)); };
     },
   }), { pick: pickProject, saveNow, picking } = desk; openIt.current = desk.open;
+  const { crowd } = desk, crowd_ = useMemo(() => ({ crowd, place: '' }), [crowd]); useLook(desk, player.clock, clipId || trackId, '');
   // A recording that is still going belongs to the project it was begun in.
   useEffect(() => { if (picking) recorder.current?.stop(); }, [picking]);
 
@@ -132,7 +140,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   const strips = !!phone.tracks?.strips, show = (id: string) => { if (id === 'auto') { if (!strips) setSheet(''); setPhone((v) => ({ ...v, tracks: { ...v.tracks, strips: !strips, folds: {} } })); return; } setSheet(sheet === id ? '' : id); if (!clip && id !== 'mixer' && id !== 'loud' && !(id in OWN)) { const k = track?.clips.length ? track : tracks.find((x) => x.clips.length); if (k) pick(k.id, k.clips[0].id); } };
 
   return (
-    <UndoContext.Provider value={compact && any ? { undo, redo, canUndo, canRedo } : null}><StudioContext.Provider value={studio}><WorksContext.Provider value={soundWorks(studio)}><DeskContext.Provider value={{ project, set: (p) => change((v) => ({ ...v, set: { ...v.set, ...p } })), name, setName, range, out, setOut, busy: writing, got, run: () => void run() }}>
+    <CrowdContext.Provider value={crowd_}><UndoContext.Provider value={compact && any ? { undo, redo, canUndo, canRedo } : null}><StudioContext.Provider value={studio}><WorksContext.Provider value={soundWorks(studio)}><DeskContext.Provider value={{ project, set: (p) => change((v) => ({ ...v, set: { ...v.set, ...p } })), name, setName, range, out, setOut, busy: writing, got, run: () => void run() }}>
       <div ref={root} className={cx('ms', 'is-audio', compact && 'is-compact')} data-theme={theme} style={{ '--hue': HUE.green } as React.CSSProperties} onWheel={(e) => { const row = (e.target as Element).closest('.pn-tools, .ms-keys, .pn-spaces'); if (row && !e.deltaX) row.scrollLeft += e.deltaY; }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void open([...e.dataTransfer.files]); }}>
         <input ref={input} type="file" accept={HEARS} multiple hidden onChange={(e) => { if (e.target.files?.length) void open([...e.target.files]); e.target.value = ''; }} />
         <TopBar id="audio-studio" name="Audio Studio" project={name} onProject={setName} theme={theme} onTheme={setTheme} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo} desk={<ProjectButton desk={desk} words={!compact} />} middle={compact ? undefined : <SpaceTabs spaces={spaces} />}>
@@ -148,7 +156,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
         </>}
         {picking && <ProjectPicker desk={desk} title="Audio projects" />}<Reading /><MenuHost />
       </div>
-    </DeskContext.Provider></WorksContext.Provider></StudioContext.Provider></UndoContext.Provider>
+    </DeskContext.Provider></WorksContext.Provider></StudioContext.Provider></UndoContext.Provider></CrowdContext.Provider>
   );
 };
 

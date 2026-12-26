@@ -10,8 +10,8 @@ import { make, moveBy, setBox, type Doc } from '../../studio/model';
 import { intoFrame } from '../../studio/ops';
 import { onTime, pause, play, seek } from '../../studio/play';
 import { fitPage, keepClear } from '../../studio/Stage';
-import { edit, fresh, get, mark, newDoc, open, patch, redo, redraw, remove, set, setPage, subscribe, timeline, undo, useStudio as useFile } from '../../studio/store';
-import { TIME, moment } from '../../studio/time';
+import { edit, fresh, get, mark, newDoc, open, patch, rebase, redo, redraw, remove, set, setPage, subscribe, timeline, undo, useStudio as useFile } from '../../studio/store';
+import { TIME, moment, poseDoc } from '../../studio/time';
 import { toast, withToast } from '../../ui';
 import { decodeImageToCanvas } from '../../utils/imageCodecs';
 import { ImageContext, type ImageApi } from '../image/studio/context';
@@ -22,7 +22,8 @@ import { KEYED } from '../image/studio/tools';
 import { uid } from '../media/kit';
 import type { PaneProps } from '../media/panes';
 import { facts, pageOf, picturesOf } from './design';
-import { tell, useDrawing } from './drawing';
+import { apply, under as within } from '../media/merge';
+import { others, tell, useDrawing } from './drawing';
 import { inside, still, type Asset, type Clip, type Design } from './model';
 import { StudioContext, useStudio } from './studio';
 import '../../studio/studio.css';
@@ -84,6 +85,9 @@ export const DrawHost: React.FC<{ onAssets: (fn: (l: Asset[]) => Asset[]) => voi
     clearTimeout(soon.current); soon.current = window.setTimeout(() => onAssets((l) => l.map((a) => (a.design?.doc.id === doc.id && pageOf(a.design) ? { ...a, ...facts(a.design) } : a))), 700);
   };
   useEffect(() => { void loadFonts(); keepClear(0); const off = subscribe(() => { if (!get().saved && !late.current && get().doc.id === openId.current) late.current = window.setTimeout(() => send.current(), 120); }); return () => { off(); send.current(); keepClear(76); engine.split = ''; tell({ clip: '', studio: undefined, api: undefined, past: 0, future: 0, key: () => false }); }; }, [engine]);
+
+  // What others change in the open design goes into every step of undo too, so that undoing only takes back what was done here.
+  useEffect(() => { const was = { ...others }; others.mine = (d) => { if (d.id === openId.current) mine.add(d); }; others.put = (ops) => { if (get().doc.id !== openId.current) return; const l = within(ops, 'designs', openId.current, 'doc'); if (l.length) quiet(() => rebase((d) => poseDoc(apply(d, l)))); }; return () => { Object.assign(others, was); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- one moment for both ---------- */
   const busy = useRef(false), quiet = (f: () => void) => { const was = busy.current; busy.current = true; try { f(); } finally { busy.current = was; } };

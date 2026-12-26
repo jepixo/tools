@@ -9,7 +9,9 @@ import { tapOf, type Tap } from '../media/listen';
 import { peaksOf, uid } from '../media/kit';
 import { moveKeys, type Fn, type Key } from '../media/keys';
 import { RATE, paced, speaks } from './film';
-import { PEAKS, placeOf, placesOf, stackOf, type Asset, type AudioItem, type Clip, type Place, type Project } from './model';
+import { within } from '../media/links';
+import { videoBook } from './book';
+import { PEAKS, endOf, placeOf, placesOf, stackOf, type Asset, type AudioItem, type Clip, type Place, type Project } from './model';
 
 /* The audio studio works on tracks of sounds. Here the clips and songs of a video are shown to it that way, and what it changes is carried back.
    It never touches the picture: once the sound of a clip is moved, cut or replaced, it becomes a sound of its own that still goes where the clip goes. */
@@ -19,6 +21,16 @@ export interface Sounds { tracks: Omit<Track, 'clips'>[]; master: Desk['master']
 const FLAT: Desk['master'] = { gain: 1, fx: [] };
 /** A file longer than this, in seconds or bytes, stays on the disk and plays from there. */
 const LONG = 900, HEAVY = 6e8;
+
+const used = (p: Project) => new Set([...p.clips.map((c) => c.asset), ...p.audios.flatMap((a) => (a.voice ? [a.asset, a.voice.asset] : [a.asset]))]);
+/** Whether a timeline has files in it that stay on the disk. */
+const heavyIn = (p: Project, assets: Map<string, Asset>): boolean => [...used(p)].some((id) => { const a = assets.get(id); return !!a && a.kind !== 'image' && (a.duration > LONG || (a.file?.size ?? 0) >= HEAVY || (!!a.line && heavyIn(a.line, assets))); });
+const signs = new WeakMap<Project, string>();
+/** All of a timeline that can be heard, in one line of text. */
+function signOf(p: Project, assets: Map<string, Asset>): string {
+  let own = signs.get(p); if (!own) signs.set(p, (own = JSON.stringify([endOf(p), p.quiet, p.sound, p.clips.map((c) => [c.id, c.asset, c.from, c.to, c.speed, c.over, c.enter, c.volume, c.muted, c.gone, c.fadeIn, c.fadeOut, c.sfx, c.keys?.volume, c.fns?.volume]), p.audios])));
+  return own + [...used(p)].map((id) => { const l = assets.get(id)?.line; return l ? signOf(l, assets) : assets.has(id) ? '' : '-'; }).join('|');
+}
 
 /** Files read into memory, so that they start to the sample and can go through the plugins. */
 export class Reels {
@@ -31,15 +43,20 @@ export class Reels {
   /** The sound of a file, null if it has none or is too long, undefined while it is read. */
   get(asset: string, speed = 1): AudioBuffer | null | undefined { const b = this.made.get(asset); if (b && speed === 1) return b; const x = this.all.get(`${asset}@${speed}`); return x instanceof Promise ? undefined : x; }
   /** Reads what a project needs and lets go of the rest. `every` leaves nothing out, however long it is. */
-  async want(p: Project, assets: Map<string, Asset>, every = false) {
-    const need = new Map<string, [Asset, number]>(), add = (id: string | undefined, speed: number) => { const a = id && assets.get(id); if (a && a.kind !== 'image') { if (speed !== 1) need.set(`${a.id}@1`, [a, 1]); need.set(`${a.id}@${speed}`, [a, speed]); } };
-    assets.forEach((a) => { if (a.kind === 'audio' && !a.hidden) add(a.id, 1); }); for (const c of p.clips) add(c.asset, c.speed); for (const a of p.audios) { add(a.asset, 1); add(a.voice?.asset, 1); }
+  async want(p: Project, assets: Map<string, Asset>, every = false, /** Projects that are not on the table now. What was read for them stays. */ rest: Project[] = []) {
+    const need = new Map<string, [Asset, number]>(), add = (id: string | undefined, speed: number) => { const a = id && assets.get(id); if (a && a.kind !== 'image') { if (speed !== 1) need.set(`${a.id}@1`, [a, 1]); need.set(`${a.id}@${speed}`, [a, speed]); if (a.line) all(a.line); } }, seen = new Set<Project>(), all = (q: Project) => { if (seen.has(q)) return; seen.add(q); for (const c of q.clips) add(c.asset, c.speed); for (const x of q.audios) { add(x.asset, 1); add(x.voice?.asset, 1); } };
+    assets.forEach((a) => { if (a.kind === 'audio' && !a.hidden) add(a.id, 1); }); all(p); const own = new Map(need); rest.forEach(all);
     if (!every) for (const k of this.all.keys()) if (!need.has(k)) this.all.delete(k);
-    const jobs: Promise<void>[] = []; for (const [k, [a, speed]] of need) { const had = this.all.get(k); if (had instanceof Promise) jobs.push(had); else if (had === undefined || (every && had === null)) { if (every) this.big.add(k); const job = this.read(k, a, speed, every); if (job) { this.all.set(k, job); jobs.push(job); } } }
+    // A timeline is mixed anew once something in it sounds different.
+    for (const [a] of own.values()) if (a.line) { const sign = signOf(a.line, assets); if (this.signs.get(a.id) !== sign) { this.signs.set(a.id, sign); this.far.delete(a.id); for (const k of this.all.keys()) if (k.startsWith(`${a.id}@`)) this.all.delete(k); } }
+    const jobs: Promise<void>[] = []; for (const [k, [a, speed]] of own) { const had = this.all.get(k); if (had instanceof Promise) jobs.push(had); else if (had === undefined || (every && had === null)) { if (every) this.big.add(k); const job = this.read(k, a, speed, every, assets); if (job) { this.all.set(k, job); jobs.push(job); } } }
     await Promise.all(jobs);
   }
+  /** What a timeline sounded like when it was mixed. */ private signs = new Map<string, string>();
   /** Starts over with the sounds of another project. */
-  reset(made: [string, AudioBuffer][]) { this.all.clear(); this.big.clear(); this.made = new Map(made); made.forEach(([id, b]) => this.names.set(b, id)); this.n++; this.subs.forEach((f) => f()); }
+  reset(made: [string, AudioBuffer][]) { this.all.clear(); this.signs.clear(); this.big.clear(); this.made = new Map(made); made.forEach(([id, b]) => this.names.set(b, id)); this.n++; this.subs.forEach((f) => f()); }
+  /** A sound that somebody else made. */
+  learn(id: string, b: AudioBuffer) { this.made.set(id, b); this.names.set(b, id); this.n++; this.subs.forEach((f) => f()); }
   /** Long files, from which only the stretches that are needed are read. */ private far = new Map<string, Tap>();
   /** Whether any of the long files can be heard. */
   farHeard(p: Project) { return p.clips.some((c) => !c.muted && this.far.has(c.asset)) || p.audios.some((a) => !a.muted && this.far.has(a.asset)); }
@@ -53,10 +70,19 @@ export class Reels {
   }
   /** Lets go of what was only read for an export. */
   trim() { this.far.clear(); this.big.forEach((k) => { if (this.all.has(k)) this.put(k, null); }); this.big.clear(); }
-  private read(key: string, a: Asset, speed: number, every: boolean): Promise<void> | undefined {
-    const keep = (b: AudioBuffer | null) => { if (this.all.has(key)) this.put(key, b); };
+  /** Mixes a timeline down to one sound. A long one, or one with long files in it, is mixed stretch by stretch where it is needed. */
+  private async mix(a: Asset, every: boolean, assets: Map<string, Asset>, fresh: () => boolean): Promise<AudioBuffer | null> {
+    const p = a.line!, long = a.duration > LONG || heavyIn(p, assets); if (!a.duration || (long && !every)) return null;
+    await Promise.all([...used(p)].flatMap((id) => [...this.all].flatMap(([k, x]) => (k.startsWith(`${id}@`) && x instanceof Promise ? [x] : [])))); if (!fresh()) return null;
+    const make = async (from: number, to: number, parts?: Parts) => { const desk = deskOf(p, this, assets, parts); return desk.tracks.some((t) => t.clips.some((c) => !c.off)) ? within(videoBook(p, assets, from), () => mixdown(desk, from, to, RATE)) : null; };
+    if (long) { this.far.set(a.id, { read: async (from, to) => { const end = Math.min(to, a.duration); if (end <= from) return null; const b = await make(from, end, await this.parts(p, from, end)); return b && { buffer: b, at: from }; } }); return null; }
+    const b = await make(0, a.duration); if (b) this.names.set(b, a.id); return b;
+  }
+  private read(key: string, a: Asset, speed: number, every: boolean, assets: Map<string, Asset>): Promise<void> | undefined {
+    const sign = this.signs.get(a.id), fresh = () => this.all.has(key) && this.signs.get(a.id) === sign, keep = (b: AudioBuffer | null) => { if (fresh()) this.put(key, b); };
     if (this.made.has(a.id) && speed === 1) return undefined;
     if (speed !== 1) return (async () => { const had = this.all.get(`${a.id}@1`); await (had instanceof Promise ? had : undefined); const b = this.get(a.id); if (!b) { keep(null); return; } const l = await paced(Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, i) => b.getChannelData(i)), speed), n = getAudioContext().createBuffer(l.length, Math.max(1, l[0].length), b.sampleRate); l.forEach((d, i) => n.copyToChannel(d as Float32Array<ArrayBuffer>, i)); keep(n); })();
+    if (a.line) return (async () => { await null; let b: AudioBuffer | null = null; try { b = await this.mix(a, every, assets, fresh); } catch (e) { if (every) { keep(null); throw e; } console.warn(e); } if (b && fresh()) this.onPeaks(a.id, peaksOf(b, PEAKS)); keep(b); })();
     if (!every && a.duration > LONG) return Promise.resolve().then(() => keep(null));
     return (async () => {
       await null; let b: AudioBuffer | null = null; // The one who asked has to note it down first.

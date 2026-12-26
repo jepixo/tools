@@ -14,6 +14,7 @@ import { BANDS, KINDS, kept, newDevice, paramsOf, type Device, type Param } from
 import { noisePrint } from './dsp';
 import { MASTER, type Tap } from './mixer';
 import { aimed, cargo, carry, freqAt, freqTo, hearRack, hz, receive, say, setLastAim, sheet, tint, useFrame, useStudio, type Aim } from './studio';
+import { Select } from '../media/Select';
 
 const toP = (q: Param, v: number) => clamp(q.log ? Math.log(v / q.min) / Math.log(q.max / q.min) : (v - q.min) / (q.max - q.min), 0, 1);
 const fromP = (q: Param, p: number) => { const v = q.log ? q.min * (q.max / q.min) ** p : q.min + (q.max - q.min) * p; return q.digits === 0 && !q.log ? Math.round(v) : v; };
@@ -40,7 +41,7 @@ export const Knob: React.FC<{ param: Param; value: number; onChange: (v: number)
   );
 };
 const Control: React.FC<{ q: Param; v: number; on: (v: number) => void; at: Spot }> = ({ q, v, on, at }) => (q.options
-  ? <label className="au-choice"><span>{q.name}</span><select value={Math.round(v)} onChange={(e) => on(Number(e.target.value))}>{q.options.map((o, i) => <option key={o} value={i}>{o}</option>)}</select></label>
+  ? <label className="au-choice"><span>{q.name}</span><Select label={q.name} value={Math.round(v)} items={q.options.map((o, i) => [i, o] as const)} onChange={on} /></label>
   : q.still ? <Knob param={q} value={v} onChange={on} /> : <Moves at={at} q={q}>{(x, turn, extra) => <Knob param={q} value={x} onChange={turn} extra={extra} />}</Moves>);
 
 /** Frequencies along the bottom of a picture. */
