@@ -4,8 +4,8 @@
  * Nothing is ever drawn outside of it, so an animation cannot reach the text and the lights around the word.
  */
 export const W = 116, H = 40, FPS = 15;
-/** The size of the grid and where it starts, in em of the word: 14.48 squares wide and 5 high. */
-export const BOX = { left: 0, top: 0.0017, width: 14.48 / 11, height: 5 / 11 };
+/** The size of the grid in em of the word: 14.48 squares wide and 5 high. */
+export const BOX = { width: 14.48 / 11, height: 5 / 11 };
 
 /** A colour as 0xRRGGBB, or -1 for none: the page shows through. */
 export type Ink = number;

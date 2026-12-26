@@ -12,6 +12,13 @@ const INTRO = .45;
 interface Run { act: Act; host: HTMLElement; done: Promise<void>; stop: () => void; move: (to: HTMLElement) => void }
 let running: Run | undefined;
 
+/** Where the letters stand, in em from the top of the box. Browsers round a line of text to whole pixels in their own ways, so it is measured. */
+function foot(host: HTMLElement): number {
+  const mark = document.createElement('i'); mark.style.cssText = 'display:inline-block;width:0;height:0'; host.append(mark);
+  const box = host.getBoundingClientRect(), y = (mark.getBoundingClientRect().bottom - box.top) * (host.offsetHeight / box.height || 1); mark.remove();
+  return y / parseFloat(getComputedStyle(host).fontSize);
+}
+
 const calm = ['(prefers-reduced-motion: reduce)', '(forced-colors: active)'].map((q) => matchMedia(q));
 const still = () => calm.some((q) => q.matches);
 const recent = (): string[] => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? '[]'); } catch { return []; } };
@@ -28,7 +35,7 @@ export function play(host: HTMLElement, id?: string, intro = false): Run | undef
   running?.stop();
   const canvas = document.createElement('canvas'), brush = canvas.getContext('2d'); if (!brush) return undefined;
   canvas.width = W; canvas.height = H; canvas.setAttribute('aria-hidden', 'true'); canvas.className = 'px'; canvas.dataset.act = act.id;
-  canvas.style.cssText = `position:absolute;left:${BOX.left}em;top:${BOX.top}em;width:${BOX.width}em;height:${BOX.height}em;pointer-events:none`;
+  canvas.style.cssText = `position:absolute;left:0;width:${BOX.width}em;height:${BOX.height}em;pointer-events:none`;
   const grid = new Grid(), picture = brush.createImageData(W, H), paint = act.start(Math.floor(Math.random() * 1e6)), born = performance.now();
   let raf = 0, last = -1, colour = '', end = () => {}; const done = new Promise<void>((ok) => { end = ok; });
 
@@ -38,7 +45,7 @@ export function play(host: HTMLElement, id?: string, intro = false): Run | undef
     // Large, the pixels are meant to be seen. Small, they would come out uneven.
     if (f % FPS === 0) canvas.style.imageRendering = canvas.clientWidth * devicePixelRatio / W >= 2.5 ? 'pixelated' : 'auto';
     grid.wipe(); if (t < 0) { const p = 1 + t / INTRO; grid.word((x, y) => (dither(x, y, p * 1.7 - x / W * .7) ? grid.ink : -1)); } else paint(grid, t);
-    for (let i = 0; i < W * H; i++) { const c = grid.px[i], o = i * 4; picture.data[o] = c >> 16; picture.data[o + 1] = c >> 8; picture.data[o + 2] = c; picture.data[o + 3] = c < 0 ? 0 : 255; }
+    for (let i = 0; i < W * H; i++) { const c = grid.px[i], o = i * 4; picture.data[o] = c >> 16 & 255; picture.data[o + 1] = c >> 8 & 255; picture.data[o + 2] = c & 255; picture.data[o + 3] = c < 0 ? 0 : 255; }
     brush.putImageData(picture, 0, 0);
   };
   const frame = (now: number) => {
@@ -49,7 +56,7 @@ export function play(host: HTMLElement, id?: string, intro = false): Run | undef
   const run: Run = {
     act, host, done,
     stop: () => { cancelAnimationFrame(raf); canvas.remove(); run.host.classList.remove('has-px'); if (running === run) running = undefined; end(); },
-    move: (to) => { run.host.classList.remove('has-px'); run.host = to; to.append(canvas); to.classList.add('has-px'); },
+    move: (to) => { run.host.classList.remove('has-px'); run.host = to; to.classList.add('has-px'); canvas.style.top = `${foot(to) - BOX.height}em`; to.append(canvas); },
   };
   running = run; run.move(host); frame(born);
   return run;

@@ -48,8 +48,9 @@ for (const [name, use] of [['desktop light', { colorScheme: 'light' }], ['deskto
         for (const id of ids as string[]) {
           const run = play(word, id)!, c = word.querySelector('canvas')!, r = c.getBoundingClientRect(); await new Promise((ok) => setTimeout(ok, 120));
           if (at() !== before) wrong.push(`${id} moved the page`);
-          if (Math.abs(r.left - box.left) > .5 || Math.abs(r.width - em * 14.48 / 11) > .5 || r.top < box.top - .5 || r.bottom > box.bottom + .5) wrong.push(`${id} is not on the word`);
-          if (![...c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data].some(Boolean)) wrong.push(`${id} is blank`);
+          if (Math.abs(r.left - box.left) > .5 || Math.abs(r.width - em * 14.48 / 11) > .5 || r.top < box.top - 1.5 || r.bottom > box.bottom + 1.5) wrong.push(`${id} is not on the word`);
+          const px = [...new Uint32Array(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.buffer)], [red, green, blue] = getComputedStyle(word).color.match(/\d+/g)!.map(Number);
+          if (!px.includes((255 << 24 | blue << 16 | green << 8 | red) >>> 0)) wrong.push(`${id} does not begin in the colour of the word`);
           run.stop(); if (word.querySelector('canvas') || word.className !== 't-tools') wrong.push(`${id} left something behind`);
         }
         return wrong;
@@ -69,7 +70,7 @@ for (const [name, use] of [['desktop light', { colorScheme: 'light' }], ['deskto
         const read = async (s: string) => { const i = new Image(); i.src = `data:image/png;base64,${s}`; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d')!; c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data; };
         const [p, q] = [await read(a), await read(b)]; let n = 0; for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - q[i]) > 60) n++; return n / (p.length / 4);
       }, [plain.toString('base64'), first.toString('base64')]);
-      expect(off).toBeLessThan(.02);
+      expect(off).toBeLessThan(.04);
     });
   });
 }

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TOOLs pixel animations</title>
+<meta name="claude:search" content="A viewer for 53 pixel art animations of the word TOOLs. The word stands large at the top, and tapping any of the pictures below plays that animation in it, in light or dark. Grouped into everyday, famous, rare, legendary and seasonal ones, each with how often it comes up.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Micro 5';src:url(micro5.woff2) format('woff2');font-display:block}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1f1f);--ink:light-dark(#1f1f1f,#eee);--soft:light-dark(#5f5f5f,#b3b3b3);--box:light-dark(#eee,#2f2f2f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Lexend,system-ui,sans-serif;letter-spacing:-.02em;overflow-x:clip}
+.stage{position:sticky;top:0;z-index:2;background:#fff;color:#1f1f1f;padding:clamp(18px,4vw,44px) 16px 12px;box-shadow:0 8px 18px -12px #0008}
+.stage.dark{background:#252525;color:#bfbfbf}
+.word{display:block;width:max-content;margin:0 auto;font:400 min(66vw,300px)/.47 'Micro 5',monospace;letter-spacing:-.08em}
+.has-px{position:relative;-webkit-text-fill-color:transparent}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:760px;margin:clamp(14px,3vw,30px) auto 0}
+.now{flex:1 1 100%;margin:0;text-align:center;min-height:1.5em;font-weight:600}
+button{font:inherit;letter-spacing:inherit;color:inherit;border:0;cursor:pointer}
+.bar button{min-height:44px;padding:0 16px;border-radius:12px;background:#eee;color:#1f1f1f}.dark .bar button{background:#3c3c3c;color:#eee}
+.bar button[aria-pressed=true]{background:#1f1f1f;color:#fff}.dark .bar button[aria-pressed=true]{background:#eee;color:#1f1f1f}
+button:focus-visible{outline:3px solid #3fc8ff;outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:22px 16px 60px}
+main>p{max-width:62ch;color:var(--soft);margin:0 0 8px}
+h2{margin:34px 0 0;font-size:24px;line-height:1.1;font-weight:600}h2+p{margin:6px 0 14px;color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(152px,46%),1fr));gap:10px}
+.grid button{display:block;width:100%;padding:12px;border-radius:14px;background:var(--box);text-align:start}
+.grid button[aria-current=true]{box-shadow:0 0 0 3px #3fc8ff}
+.grid canvas{display:block;width:100%;aspect-ratio:116/40;image-rendering:pixelated;margin-bottom:8px}
+.grid b{display:block;font-weight:600;font-size:15px;line-height:1.25}.grid small{color:var(--soft);font-size:13px}
+</style>
+</head>
+<body>
+<section class="stage" id="stage" aria-label="Preview">
+  <span class="word" id="word">TOOLs</span>
+  <div class="bar">
+    <p class="now" id="now" aria-live="polite">Tap one below</p>
+    <button id="dice">Roll one</button><button id="all" aria-pressed="false">Play all</button><button id="intro">Splash entrance</button>
+    <button id="light" aria-pressed="true">Light</button><button id="dark" aria-pressed="false">Dark</button>
+  </div>
+</section>
+<main>
+  <p>On the site the word sits still. After about 9 to 16 seconds without a touch one plays, and then another every 25 to 60 seconds. With a tool open the gaps are twice as long. Roll one picks the way the site does, odds and season included.</p>
+  <div id="list"></div>
+</main>
+<script type="module">
+import { ACTS, ODDS, IN_SEASON, draw, Grid, W, H, play } from './pixels.js';
+const $ = (id) => document.getElementById(id), word = $('word'), stage = $('stage');
+const SEASONS = { christmas: 'Christmas', newyear: 'New Year', valentine: 'Valentine', holi: 'Holi', halloween: 'Halloween', diwali: 'Diwali' };
+const GROUPS = [
+  ['Common', (a) => !a.season && a.tier === 'common', `${ODDS.common} in 100 plays. Each is about something the site does.`],
+  ['Uncommon', (a) => !a.season && a.tier === 'uncommon', `${ODDS.uncommon} in 100 plays. Famous things that are free to use.`],
+  ['Rare', (a) => a.tier === 'rare', `${ODDS.rare} in 100 plays.`],
+  ['Legendary', (a) => a.tier === 'legendary', `${ODDS.legendary} in 100 plays, so about 1 in 100 for each.`],
+  ['Seasonal', (a) => a.season, `Only in their season, where they take ${IN_SEASON * 100}% of the common and uncommon plays.`],
+];
+const isDark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' || (document.documentElement.dataset.theme !== 'light' && document.documentElement.dataset.theme !== 'dark' && matchMedia('(prefers-color-scheme: dark)').matches);
+// The moment of each that shows best what it is, as a part of its length.
+const BEST = { highlighter: .62, typing: .3, odometer: .35, moon: .55, detective: .42, apple: .45, excalibur: .6, life: .3, landing: .6, 'black-hole': .33, liftoff: .34, robot: .5, kraken: .55, fireworks: .3, scanner: .3, password: .42, split: .52, horse: .42, adam: .45, rabbit: .3, sleigh: .4, pages: .42, press: .3, snake: .5, tennis: .4 };
+const list = $('list'), cards = [];
+for (const [name, fits, note] of GROUPS) {
+  const h = document.createElement('h2'), p = document.createElement('p'), grid = document.createElement('div'); h.textContent = name; p.textContent = note; grid.className = 'grid';
+  for (const act of ACTS.filter(fits)) {
+    const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('b'); c.width = W; c.height = H; t.textContent = act.title; b.append(c, t);
+    if (act.season) { const s = document.createElement('small'); s.textContent = SEASONS[act.season]; b.append(s); }
+    b.onclick = () => { auto(false); show(act); }; grid.append(b); cards.push({ act, b, c });
+  }
+  list.append(h, p, grid);
+}
+const paint = () => { const dark = isDark(); for (const { act, c } of cards) { const g = new Grid(), x = c.getContext('2d'), im = x.createImageData(W, H); g.theme(dark ? 0xbfbfbf : 0x1f1f1f, dark); act.start(7)(g, act.seconds * (BEST[act.id] ?? .5)); g.px.forEach((v, i) => { im.data.set([v >> 16 & 255, v >> 8 & 255, v & 255, v < 0 ? 0 : 255], i * 4); }); x.putImageData(im, 0, 0); } };
+let run, playing = false;
+const show = (act, intro = false) => {
+  run?.stop(); const mine = run = play(word, act.id, intro); $('now').textContent = `${act.title}, ${act.season ? SEASONS[act.season] : act.tier}`;
+  for (const { act: a, b } of cards) b.setAttribute('aria-current', String(a === act));
+  return mine.done.then(() => run === mine);
+};
+const auto = async (on) => { playing = on; $('all').setAttribute('aria-pressed', String(on)); $('all').textContent = on ? 'Stop' : 'Play all'; if (!on) return; for (const { act } of cards) { if (!playing || !(await show(act)) || !playing) return; await new Promise((ok) => setTimeout(ok, 500)); if (!playing) return; } auto(false); };
+let past = [];
+$('dice').onclick = () => { auto(false); const act = draw({ recent: past }); past = [act.id, ...past].slice(0, 10); show(act); };
+$('intro').onclick = () => { auto(false); const act = draw({ recent: past }); past = [act.id, ...past].slice(0, 10); show(act, true); };
+$('all').onclick = () => { if (playing) { auto(false); run?.stop(); } else auto(true); };
+const theme = (dark) => { stage.classList.toggle('dark', dark); $('dark').setAttribute('aria-pressed', String(dark)); $('light').setAttribute('aria-pressed', String(!dark)); };
+$('light').onclick = () => theme(false); $('dark').onclick = () => theme(true);
+theme(isDark()); paint(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint); new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+document.fonts.load("1em 'Micro 5'").then(() => setTimeout(() => { if (!run) show(ACTS.find((a) => a.id === 'robot')); }, 500));
+</script>
+</body>
+</html>
