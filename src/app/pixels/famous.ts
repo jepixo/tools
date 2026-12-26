@@ -1,9 +1,8 @@
 import { back, bounce, C, clamp, dither, ease, H, hold, into, LAMPS, letterAt, mix, NONE, out, rnd, span, W, WORD, type Act, type Grid, type Ink, type Letter, type Sprite } from './grid';
 import { NOTE, NOTES } from './everyday';
+import { mid, over, round, TAU } from './kit';
 
 /** Famous things that belong to everyone, each next to a tool it has something to do with. SOURCES.md says where they come from. */
-const TAU = Math.PI * 2;
-const mid = (i: number) => WORD[i].x + WORD[i].w / 2;
 
 const MOON: Record<string, Ink> = { m: 0xf3e3b3, d: 0xcdb67a, s: 0xa88f55, k: 0x2b2118 };
 const RABBIT: Sprite[] = [
@@ -67,10 +66,12 @@ export const FAMOUS: Act[] = [
   {
     id: 'moon', title: 'A Trip to the Moon', tier: 'uncommon', about: ['video'], seconds: 6.4,
     start: () => (g, t) => {
-      const grow = ease(span(t, .3, 1.1)) * (1 - ease(span(t, 5.3, 6.1))), hit = t > 2.6, ouch = hit ? Math.exp(-(t - 2.6) * 5) * Math.sin(t * 60) * 2 : 0; g.word(g.ink, grow > .05 ? [2] : []);
-      if (grow > .05) {
-        const cx = 61.5 + ouch, cy = 19.5, r = 12 + 6.5 * grow; g.disc(cx, cy, r + 1.5, NONE); g.disc(cx, cy, r, (x, y) => (Math.hypot(x - cx + 4, y - cy + 3) > r * .98 ? MOON.d : MOON.m));
-        for (const [x, y, q] of [[-10, 8, 2], [9, 11, 2.2], [-3, -14, 1.8], [11, -9, 1.6]]) g.disc(cx + x * grow, cy + y * grow, q * grow, MOON.d);
+      const roll = Math.min(over(t, .2, .9), 1 - over(t, 5.5, 6.25)), grow = Math.min(over(t, .7, 1.3), 1 - over(t, 5.1, 5.75)), hit = t > 2.6, ouch = hit ? Math.exp(-(t - 2.6) * 5) * Math.sin(t * 60) * 2 : 0; g.word(g.ink, [2]);
+      // The O rolls up into a disc first, and the moon rises in it.
+      if (grow < 1) round(g, 2, roll, 12, 4 * (1 - grow), (x, y) => (dither(x, y, grow) ? MOON.m : g.ink));
+      if (grow > 0) {
+        const cx = 61.5 + ouch, cy = 19.5, r = 12 + 6.5 * grow; if (grow > .5) g.disc(cx, cy, r + 1.5, NONE); g.disc(cx, cy, r, (x, y) => (!dither(x, y, grow * 1.3) ? g.get(x, y) : Math.hypot(x - cx + 4, y - cy + 3) > r * .98 ? MOON.d : MOON.m));
+        if (grow > .6) for (const [x, y, q] of [[-10, 8, 2], [9, 11, 2.2], [-3, -14, 1.8], [11, -9, 1.6]]) g.disc(cx + x * grow, cy + y * grow, q * grow, MOON.d);
         if (grow > .7) { // the face
           const shut = (t > 1.7 && t < 1.85) || (hit && t < 4.8); g.rect(cx - 9, cy - 6, 6, 1, MOON.s); g.rect(cx + 3, cy - 6, 6, 1, MOON.s);
           if (shut) g.rect(cx - 8, cy - 2, 5, 1, MOON.k); else { g.rect(cx - 8, cy - 3, 4, 3, C.white); g.rect(cx - 6, cy - 3, 2, 3, MOON.k); }
@@ -168,20 +169,25 @@ export const FAMOUS: Act[] = [
     },
   },
   {
-    id: 'life', title: 'Game of Life', tier: 'uncommon', about: ['dev'], seconds: 6.4,
+    id: 'life', title: 'Game of Life', tier: 'uncommon', about: ['dev'], seconds: 7.4,
     start: (seed) => {
-      // Two pixels to a cell, by the rules of 1970. It is played back again at the end.
-      const w = W >> 1, h = H >> 1, first = new Uint8Array(w * h).map((_, i) => +(letterAt((i % w) * 2, (i / w | 0) * 2) >= 0)), days = [first];
-      for (let n = 0; n < 24; n++) {
+      // Two pixels to a cell, by the rules of 1970.
+      const w = W >> 1, h = H >> 1, days = [new Uint8Array(w * h).map((_, i) => +(letterAt((i % w) * 2, (i / w | 0) * 2) >= 0))], DAYS = 26, STEP = .2;
+      for (let n = 0; n < DAYS; n++) {
         const was = days[n], now = new Uint8Array(w * h);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let c = 0; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if (u || v) c += was[(y + v + h) % h * w + (x + u + w) % w]; now[y * w + x] = +(c === 3 || (c === 2 && !!was[y * w + x])); }
-        if (n === 0) for (let k = 0; k < 40; k++) { const i = Math.floor(rnd(k, seed) * w * h); now[i] = 1; } // without a few strays the letters stay too tidy
+        if (n < 3) for (let k = 0; k < 34; k++) now[Math.floor(rnd(k + n * 50, seed) * w * h)] = 1; // without a few strays the letters stay too tidy
         days.push(now);
       }
-      return (g, t) => {
-        const n = t < .5 ? 0 : t < 4.4 ? Math.min(24, Math.floor((t - .5) * 6.5)) : Math.max(0, Math.round(24 * (1 - ease(span(t, 4.6, 6))))); if (!n) { g.word(); return; }
-        const now = days[n], was = days[n - 1]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (now[i]) g.rect(x * 2, y * 2, 2, 2, was[i] ? g.ink : t < 4.5 ? C.green : C.blue); else if (was[i]) g.dot(x * 2, y * 2, g.faint); }
-      };
+      // No two cells turn at the same moment: life spreads in from the left, every cell keeps its own time, and the letters grow back the same way.
+      return (g, t) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, own = rnd(x, y), starts = .3 + x / w * 1.5 + own * .55, ends = 5 + x / w * 1.4 + own * .5;
+        if (t < starts || t >= ends) { const fresh = t - ends; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (letterAt(x * 2 + a, y * 2 + b) >= 0) g.dot(x * 2 + a, y * 2 + b, fresh >= 0 && fresh < .4 ? mix(C.blue, g.ink, fresh / .4) : g.ink); continue; }
+        const at = Math.max(0, (t - .9) / STEP + own), n = Math.min(DAYS, Math.floor(at)), age = (at - n) * STEP, on = days[n][i], before = n ? days[n - 1][i] : on;
+        if (on && !before) { if (age < .06) g.dot(x * 2, y * 2, C.green); else g.rect(x * 2, y * 2, 2, 2, mix(C.green, g.ink, age / STEP * .5)); }
+        else if (on) g.rect(x * 2, y * 2, 2, 2, n > 1 && !days[n - 2][i] ? mix(C.green, g.ink, .5 + age / STEP * .5) : g.ink);
+        else if (before && age < .12) g.dot(x * 2, y * 2, g.soft);
+      } };
     },
   },
   {

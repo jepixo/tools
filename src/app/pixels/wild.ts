@@ -1,8 +1,7 @@
 import { back, C, clamp, dither, ease, H, hold, hue, into, LAMPS, letterAt, mix, NONE, out, rnd, span, W, WORD, type Act, type Grid, type Ink, type Sprite } from './grid';
+import { mid, TAU } from './kit';
 
 /** The rare ones, in which the whole word goes along. */
-const TAU = Math.PI * 2;
-const mid = (i: number) => WORD[i].x + WORD[i].w / 2;
 
 /**
  * The robot is made of the word: every plate is a piece of a letter, and all of the word is used. Each is [from x, y, w, h], [to x, y, w, h],

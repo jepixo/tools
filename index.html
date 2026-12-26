@@ -119,9 +119,11 @@
         var play = plays[Math.floor(Math.random() * plays.length)], parts = play.split(' ');
         try { sessionStorage.setItem('jpxo_splash', play); } catch (e) { /* storage is off */ }
         el.dataset.about = about;
-        // On about every other visit the word gets one of the pixel animations (src/app/pixels) instead of its own. Slow connections are left alone.
-        var pixels, file = '__PIXELS__', word = el.querySelector('.sp-word'), net = navigator.connection || {};
-        if (!still && !net.saveData && !/[23]g/.test(net.effectiveType) && Math.random() < .5) pixels = import(file).then(function (m) { return window.jpxoPixels = m; }).catch(function () { /* the word has its own */ });
+        // On about every other visit the word gets one of the pixel animations (src/app/pixels) instead of its own. Only once this browser has their file:
+        // nothing is loaded for it here, so it cannot make the page open later. The page fetches it when all is quiet and leaves its name.
+        var pixels, file = '__PIXELS__', word = el.querySelector('.sp-word'), have;
+        try { have = localStorage.getItem('jpxo_pixels_file'); } catch (e) { /* storage is off */ }
+        if (!still && have && file.slice(-have.length) === have && Math.random() < .5) pixels = import(file).then(function (m) { return window.jpxoPixels = m; }).catch(function () { /* the word has its own */ });
         if (!still) { el.dataset.logo = parts[0]; el.dataset.play = parts[1]; }
         var time = { eyes: 1300, frames: 1050, shuffle: 950, focus: 960, develop: 1050, levels: 950, wave: 1050, bend: 1000, pages: 900 }[parts[1]] || 850;
         // The word stays hidden until its own font is there, so it never shows in another one.

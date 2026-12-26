@@ -130,7 +130,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
 
       <h1 className="landing-title" aria-hidden={!!tool}>
         <span className="t-lead">{S.homeLead} <em>{S.homeMy}</em></span>{' '}
-        <span ref={word} className="t-tools">TOOLs<i className="t-base" /></span>{' '}
+        <span ref={word} className="t-tools" data-for={(inUse ?? now)?.slug}>TOOLs<i className="t-base" /></span>{' '}
         <span className="t-rest"><span className="t-in">{S.homeRest}</span></span>
       </h1>
       {working && <button type="button" className="logo-home" aria-label={S.navHome} onClick={onHome} />}

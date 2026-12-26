@@ -3,7 +3,7 @@
  * 1/11 em, so at 8 by 8 of these pixels to a square, and with the word's own letter spacing, every edge of the letters falls on the grid.
  * Nothing is ever drawn outside of it, so an animation cannot reach the text and the lights around the word.
  */
-export const W = 116, H = 40, FPS = 15;
+export const W = 116, H = 40, FPS = 24;
 /** The size of the grid in em of the word: 14.48 squares wide and 5 high. */
 export const BOX = { width: 14.48 / 11, height: 5 / 11 };
 
@@ -104,13 +104,21 @@ export class Grid {
   word(c: Paint = this.ink, not: number[] = []) { for (let i = 0; i < W * H; i++) if (AT[i] >= 0 && !not.includes(AT[i])) this.px[i] = typeof c === 'number' ? c : c(i % W, i / W | 0); }
 }
 
-export type Tier = 'common' | 'uncommon' | 'rare' | 'legendary';
+/** Common ones each show a tool at work. The others are there for fun: memes, famous things, and the ones that go all out. */
+export type Tier = 'common' | 'meme' | 'uncommon' | 'rare' | 'legendary';
 /** What the animation has to do with. The splash screen picks by it for the address it opens at. */
 export type About = 'pdf' | 'image' | 'audio' | 'video' | 'vector' | 'text' | 'dev' | 'number';
 export interface Act {
   id: string; title: string; tier: Tier; about?: About[];
+  /** The tools it shows at work, by the last part of their address. */
+  tools?: string[];
   /** Only at this time of the year. */
-  season?: Season; seconds: number;
+  season?: Season;
+  /** Not played from this day on, YYYY-MM-DD: for a joke that will be old by then. */
+  until?: string;
+  seconds: number;
+  /** The moment that shows best what it is, as a part of its length. For a still of it. */
+  best?: number;
   /** Called once a run, with a number that differs from run to run. Returns what draws the picture at `t` seconds. It begins and ends as the plain word. */
   start: (seed: number) => (g: Grid, t: number) => void;
 }

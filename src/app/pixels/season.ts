@@ -1,8 +1,7 @@
 import { back, bounce, C, clamp, dither, ease, H, hold, hue, into, LAMPS, letterAt, mix, NONE, out, rnd, span, W, WORD, type Act, type Grid, type Ink, type Season, type Sprite } from './grid';
+import { mid, over, ring, TAU } from './kit';
 
 /** For a time of the year. Each only plays while its season lasts. */
-const TAU = Math.PI * 2;
-const mid = (i: number) => WORD[i].x + WORD[i].w / 2;
 /** The tops things can rest on: the first ink from above in each column, over open space. */
 const TOPS = Array.from({ length: W }, (_, x) => { for (let y = 0; y < H; y++) if (letterAt(x, y) >= 0) return y; return H; });
 /** Floors under open space inside the letters: the holes of the Os, the foot of the L, the lower half of the s. */
@@ -20,7 +19,7 @@ const BAT: Sprite[] = [['o.........o', 'oo..o.o..oo', 'ooo.ooo.ooo', 'oooooooooo
 const GHOST: Sprite = ['...wwwww...', '..wwwwwww..', '.wwwwwwwww.', '.wwkkwkkww.', '.wwkkwkkww.', '.wwwwwwwww.', '.wwwwkwwww.', '.wwwwkwwww.', '.wwwwwwwww.', '.wwwwwwwww.', '.ww.www.ww.', '..w..w..w..'];
 const DIYA: Sprite = ['oooooooooooo', '.oyooyooyoo.', '..oooooooo..', '...oooooo...'];
 
-const snowing = (g: Grid, t: number, seed: number, amount: number, c: Ink = g.pale) => { for (let k = 0; k < 46 * amount; k++) { const v = 7 + rnd(k, seed) * 9, y = (rnd(k, 1) * 46 + t * v) % 46 - 3, x = rnd(k, 2) * W + Math.sin(t * 1.4 + k) * 3; if (letterAt(Math.round(x), Math.round(y)) < 0 || k % 3 === 0) g.dot(x, y, letterAt(Math.round(x), Math.round(y)) >= 0 ? C.sky : c); } };
+const snowing = (g: Grid, t: number, seed: number, amount: number, c: Ink = g.pale) => { for (let k = 0; k < Math.floor(46 * amount); k++) { const v = 7 + rnd(k, seed) * 9, y = (rnd(k, 1) * 46 + t * v) % 46 - 3, x = rnd(k, 2) * W + Math.sin(t * 1.4 + k) * 3; if (letterAt(Math.round(x), Math.round(y)) < 0 || k % 3 === 0) g.dot(x, y, letterAt(Math.round(x), Math.round(y)) >= 0 ? C.sky : c); } };
 /** Snow lying on the letters, `deep` pixels of it, dripping unevenly over their edge. */
 const covered = (g: Grid, deep: number) => { const c = g.dark ? C.white : 0xbfe6f7; for (let x = 0; x < W; x++) { const d = Math.round(deep * (.7 + .5 * Math.sin(x * .9) * Math.sin(x * .37) + .3 * rnd(x >> 1))); for (let k = 0; k < d; k++) if (TOPS[x] + k < H) g.dot(x, TOPS[x] + k, c); } for (const [a, b, y] of LEDGES) for (let x = Math.max(a, 33); x < b; x++) for (let k = 1; k <= deep * .8 * (1 - Math.abs((x - (a + b - 1) / 2) / (b - a)) * .8); k++) if (letterAt(x, y - k) < 0 && letterAt(x, y) >= 0) g.dot(x, y - k, c); };
 
@@ -54,13 +53,13 @@ export const SEASONS: Act[] = [
   {
     id: 'tree', title: 'Oh Christmas tree', tier: 'uncommon', season: 'christmas', seconds: 6.6,
     start: (seed) => (g, t) => {
-      const grow = back(span(t, .3, 1.2)) * (1 - ease(span(t, 5.7, 6.3))), lit = t > 1.4; g.word(g.ink, grow > .15 ? [0] : []); snowing(g, t, seed, hold(t, 0, 6.6, 1) * .5);
-      if (grow <= .15) return;
-      // The T grows into the tree: three tiers and a trunk.
+      const grown = Math.min(over(t, .2, 1.2), 1 - over(t, 5.6, 6.4)), line = 40 * (1 - grown), grow = 1, lit = t > 1.4 && t < 5.7; g.word(g.ink, [0]); g.letter(0, (_, y) => (y < line ? g.ink : NONE)); snowing(g, t, seed, hold(t, 0, 6.6, 1) * .5);
+      if (grown <= 0) return;
+      // The T grows into the tree from the ground up: three tiers and a trunk.
       const top = 5, row = (y: number) => { const k = y - top; return k < 0 ? 0 : k < 9 ? 1 + k * .85 : k < 19 ? 4 + (k - 9) * .75 : k < 30 ? 6 + (k - 19) * .55 : 0; };
-      g.rect(10, 34, 4, 6, C.brown); for (let y = 0; y < 36; y++) { const w = Math.round(row(y) * clamp(grow, 0, 1.15)); for (let x = -w; x < w; x++) g.dot(12 + x, y, x > w - 3 || rnd(x + 40, y) > .82 ? C.leaf : C.green); }
+      g.rect(10, Math.max(34, line), 4, 40, C.brown); for (let y = Math.ceil(line); y < 36; y++) { const w = Math.round(row(y) * clamp(grow, 0, 1.15)); for (let x = -w; x < w; x++) g.dot(12 + x, y, x > w - 3 || rnd(x + 40, y) > .82 ? C.leaf : C.green); }
       if (lit) { for (let k = 0; k < 30; k++) { const y = 10 + k, x = Math.sin(k * .8) * row(y) * .85; if (y < 34 && k < (t - 1.4) * 40) g.dot(12 + x, y, C.gold); } [[9, 13], [14, 18], [7, 22], [15, 26], [6, 31], [12, 29], [18, 32], [11, 23]].forEach(([x, y], k) => { if (t > 1.5 + k * .13) g.rect(x, y, 2, 2, (k + Math.floor(t * 4)) % 3 ? LAMPS[k % 4] : C.white); }); }
-      if (t > 1.2 && t < 5.9) { const s = back(span(t, 1.2, 1.6)), r = 2 + s * 2 + Math.sin(t * 8) * .4; for (let y = -5; y < 6; y++) for (let x = -5; x < 6; x++) if (Math.abs(x) + Math.abs(y) < r || (Math.abs(x) < 1 && Math.abs(y) <= r) || (Math.abs(y) < 1 && Math.abs(x) <= r)) g.dot(12 + x, 4 + y, C.gold); }
+      if (t > 1.2 && t < 5.7) { const s = back(span(t, 1.2, 1.6)) - 1.6 * into(span(t, 5.4, 5.7)), r = 2 + s * 2 + Math.sin(t * 8) * .4; for (let y = -5; y < 6; y++) for (let x = -5; x < 6; x++) if (Math.abs(x) + Math.abs(y) < r || (Math.abs(x) < 1 && Math.abs(y) <= r) || (Math.abs(y) < 1 && Math.abs(x) <= r)) g.dot(12 + x, 4 + y, C.gold); }
     },
   },
   {
@@ -77,7 +76,7 @@ export const SEASONS: Act[] = [
   {
     id: 'hearts', title: 'Hearts', tier: 'common', season: 'valentine', seconds: 5.4,
     start: (seed) => (g, t) => {
-      const beat = (b: number) => Math.max(0, Math.sin(t * 7 + b)) ** 4, on = hold(t, .2, 5.2, .5); WORD.forEach((_, i) => g.letter(i, (i === 1 || i === 2) && on > .5 ? (dither(0, i, on) ? C.red : g.ink) : g.ink, { sy: 1 - .1 * beat(i) * on }));
+      const beat = (b: number) => Math.max(0, Math.sin(t * 7 + b)) ** 4, on = hold(t, .2, 5.2, .5); WORD.forEach((_, i) => g.letter(i, (x, y) => ((i === 1 || i === 2) && dither(x, y, on * 1.2) ? C.red : g.ink), { sy: 1 - .1 * beat(i) * on }));
       for (let k = 0; k < 13; k++) { const p = (t * .42 + rnd(k, seed)) % 1, x = rnd(k, 5) * 110, y = 44 - p * 56; if (t < .3 + rnd(k) || t > 4.4 + rnd(k) * .7) continue; g.sprite(HEART, x + Math.sin(t * 3 + k) * 3, y, { o: k % 3 ? C.pink : C.red, w: C.white }, { edge: true }); }
     },
   },
@@ -95,10 +94,12 @@ export const SEASONS: Act[] = [
   {
     id: 'pumpkins', title: 'Trick or treat', tier: 'common', season: 'halloween', seconds: 6.4,
     start: () => (g, t) => {
-      const on = hold(t, .3, 6, .6), lit = on > .9; g.word(g.ink, on > .15 ? [1, 2] : []);
-      if (on > .15) [1, 2].forEach((i) => {
-        const cx = mid(i) - .5, r = 11.5, glow = Math.floor(t * 9 + i * 3) % 4 ? C.gold : C.yellow; g.rect(cx - 1, 4, 3, 6, C.leaf); g.rect(cx + 1, 3, 3, 2, C.leaf);
-        for (let y = -14; y < 15; y++) for (let x = -12; x < 13; x++) { if ((x / r) ** 2 + (y / 13) ** 2 > on * on) continue; const rib = Math.abs(Math.sin(x * .52)) < .28 && Math.abs(x) > 1; g.dot(cx + x, 23 + y, rib ? 0xb8480d : C.orange); }
+      const swell = Math.min(over(t, .2, 1), 1 - over(t, 5.4, 6.2)), on = Math.min(over(t, .7, 1.2), 1 - over(t, 5.1, 5.6)), lit = on > .9; g.word(g.ink, [1, 2]);
+      // The Os swell up into pumpkins.
+      for (const i of [1, 2]) { const p = swell; if (on < 1) ring(g, mid(i), 20 + 3 * p, [12 - .5 * p, 20 - 7 * p, 11 * p], [4 * (1 - on), 12 - 6 * p - 6 * on, 4 * p], (x, y) => (dither(x, y, on) ? C.orange : g.ink)); }
+      if (on > 0) [1, 2].forEach((i) => {
+        const cx = mid(i) - .5, r = 11.5, glow = Math.floor(t * 9 + i * 3) % 4 ? C.gold : C.yellow; if (lit) { g.rect(cx - 1, 5, 3, 6, C.leaf); g.rect(cx + 1, 4, 3, 2, C.leaf); }
+        for (let y = -14; y < 15; y++) for (let x = -12; x < 13; x++) { if ((x / r) ** 2 + (y / 13) ** 2 > 1 || !dither(cx + x + .5, 23 + y, on * 1.2)) continue; const rib = Math.abs(Math.sin(x * .52)) < .28 && Math.abs(x) > 1; g.dot(cx + x, 23 + y, rib ? 0xb8480d : C.orange); }
         if (lit) { for (const s of [-1, 1]) for (let k = 0; k < 5; k++) g.rect(cx + s * 5 - k / 2, 16 + k, k + 1, 1, glow); g.rect(cx, 22, 1, 2, glow); for (let x = -7; x < 8; x++) { const y = 27 + Math.round(Math.sqrt(49 - x * x) * .55); g.rect(cx + x, 27, 1, (x + 8) % 4 < 2 && Math.abs(x) < 6 ? y - 28 : y - 26, glow); } }
       });
       for (const k of [0, 1, 2]) { const p = span(t, .8 + k * 1.1, 3.4 + k * 1.1); if (p > 0 && p < 1) g.sprite(BAT[Math.floor(t * 9 + k) % 2], -12 + p * 130, 6 + k * 4 + Math.sin(p * 15 + k) * 7, { o: g.dark ? C.violet : 0x4a2f7d }, { edge: true }); }

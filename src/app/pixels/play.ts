@@ -9,6 +9,9 @@ const KEY = 'jpxo_pixels', RECENT = 10;
 /** On the splash screen the word builds up out of its pixels first. */
 const INTRO = .45;
 
+// This browser has the file now, so the splash screen may use it from the next visit on.
+try { localStorage.setItem('jpxo_pixels_file', new URL(import.meta.url).pathname.split('/').pop()!); } catch { /* storage is off */ }
+
 interface Run { act: Act; host: HTMLElement; done: Promise<void>; stop: () => void; move: (to: HTMLElement) => void }
 let running: Run | undefined;
 
@@ -24,14 +27,16 @@ const still = () => calm.some((q) => q.matches);
 const recent = (): string[] => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? '[]'); } catch { return []; } };
 /** What the open page is about. index.html works it out, as the splash screen needs it first. */
 const subject = (): About[] => { const k = (window as { jpxoAbout?: () => string }).jpxoAbout?.() ?? 'home'; return k === 'home' ? [] : k === 'text' ? ['text', 'dev'] : [k as About]; };
-const next = () => { const act = draw({ about: subject(), recent: recent() }); try { sessionStorage.setItem(KEY, JSON.stringify([act.id, ...recent()].slice(0, RECENT))); } catch { /* storage is off */ } return act; };
+/** The tool that is open or in the light: the page says so on its word, and before there is a page the address does. */
+const toolOf = (host: HTMLElement) => host.dataset.for || location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || undefined;
+const next = (host: HTMLElement) => { const act = draw({ tool: toolOf(host), about: subject(), recent: recent() }); try { sessionStorage.setItem(KEY, JSON.stringify([act.id, ...recent()].slice(0, RECENT))); } catch { /* storage is off */ } return act; };
 
 /**
  * Plays one in the word that `host` shows. A canvas exactly as large as the letters lies over them until it is done, and the letters are only made
  * see-through, so nothing on the page moves and the word can still be read out.
  */
 export function play(host: HTMLElement, id?: string, intro = false): Run | undefined {
-  const act = id ? ACTS.find((a) => a.id === id) : next(); if (!act) return undefined;
+  const act = id ? ACTS.find((a) => a.id === id) : next(host); if (!act) return undefined;
   running?.stop();
   const canvas = document.createElement('canvas'), brush = canvas.getContext('2d'); if (!brush) return undefined;
   canvas.width = W; canvas.height = H; canvas.setAttribute('aria-hidden', 'true'); canvas.className = 'px'; canvas.dataset.act = act.id;
