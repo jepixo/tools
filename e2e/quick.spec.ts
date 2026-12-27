@@ -147,7 +147,7 @@ for (const l of ['en', 'hi', 'mr', 'ta', 'de', 'es', 'ml']) test(`on a phone in 
   for (const slug of SLUGS) {
     await open(page, slug); await wide[slug]?.(page); await expect(body(page)).not.toContainText(/\bq\.[a-z]/);
     expect(await body(page).evaluate((b) => [...b.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && !e.closest('.diff, pre, .hide, .pick-fold') && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => `${e.tagName}.${e.className}`)), slug).toEqual([]);
-    if (process.env.SHOTS && l === 'en') { await fs.mkdir('shots', { recursive: true }); await page.screenshot({ path: `shots/phone-${slug}.png` }); }
+    if (process.env.SHOTS && l === 'en') { await fs.mkdir('shots', { recursive: true }); await page.waitForTimeout(900); await page.screenshot({ path: `shots/phone-${slug}.png` }); }
     await page.goto('about:blank');
   }
 });

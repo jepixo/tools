@@ -148,7 +148,7 @@ export default {
   'q.cmp.run': 'Compare',
   'q.cmp.page': 'Page {page} of {pages}',
   'q.cmp.some': { one: '{changed} of {pages} pages differs.', other: '{changed} of {pages} pages differ.' },
-  'q.cmp.words': 'In the text: {gone} lines removed, {added} added.',
+  'q.cmp.words': 'Lines of text: {gone} removed, {added} added.',
   'q.cmp.none': 'Every page is the same.',
   'q.cmp.hidden': 'The pages look the same, but the text behind them differs.',
   'q.cmp.blank': 'These are scans, so only their look was compared.',

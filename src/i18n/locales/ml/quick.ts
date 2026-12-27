@@ -148,7 +148,7 @@ const quick: Record<keyof typeof en, Message> = {
   'q.cmp.run': 'താരതമ്യം ചെയ്യുക',
   'q.cmp.page': '{pages}-ൽ പേജ് {page}',
   'q.cmp.some': '{pages} പേജുകളിൽ {changed} വ്യത്യസ്തമാണ്.',
-  'q.cmp.words': 'വാചകത്തിൽ: {gone} വരികൾ നീക്കി, {added} ചേർത്തു.',
+  'q.cmp.words': 'വാചകത്തിലെ വരികൾ: {gone} നീക്കി, {added} ചേർത്തു.',
   'q.cmp.none': 'എല്ലാ പേജുകളും ഒന്നുതന്നെ.',
   'q.cmp.hidden': 'പേജുകൾ ഒരുപോലെയാണ്, പക്ഷേ പിന്നിലെ വാചകം വ്യത്യസ്തമാണ്.',
   'q.cmp.blank': 'ഇവ സ്കാനുകളാണ്, അതിനാൽ രൂപം മാത്രമേ താരതമ്യം ചെയ്തുള്ളൂ.',

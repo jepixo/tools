@@ -148,7 +148,7 @@ const quick: Record<keyof typeof en, Message> = {
   'q.cmp.run': 'Comparar',
   'q.cmp.page': 'Página {page} de {pages}',
   'q.cmp.some': { one: '{changed} de {pages} páginas es distinta.', other: '{changed} de {pages} páginas son distintas.' },
-  'q.cmp.words': 'En el texto: {gone} líneas eliminadas, {added} añadidas.',
+  'q.cmp.words': 'Líneas de texto: {gone} eliminadas, {added} añadidas.',
   'q.cmp.none': 'Todas las páginas son iguales.',
   'q.cmp.hidden': 'Las páginas se ven iguales, pero el texto que hay detrás es distinto.',
   'q.cmp.blank': 'Son escaneos, así que solo se comparó su aspecto.',

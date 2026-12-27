@@ -22,7 +22,7 @@ test.describe('passport sheet', () => {
   });
   test('a sheet for a photo shop, and one for a printer', async ({ page }) => {
     await open(page, 'passport-photo-sheet'); await drop(page, 'photo.png'); await expect(body(page)).toContainText('8 photos'); const jpg = await press(page, /Download JPG/); expect(jpg.name).toBe('photo-35x45-sheet.jpg'); expect([...jpg.bytes.subarray(13, 18)]).toEqual([1, 1, 44, 1, 44]);
-    const s = layout([35, 45], '4x6')!, px = (mm: number) => Math.round((mm / 25.4) * 300), [x, y] = s.at[0], p = await dots(page, jpg.bytes, [2, 2], [px(x + 17), px(y + 22)], [px(x + 36), px(y + 20)]); expect([p.w, p.h]).toEqual([1800, 1200]); expect(p.at[0].every((v) => v > 245)).toBe(true); expect(p.at[1].every((v) => v > 245)).toBe(false); expect(p.at[2].every((v) => v > 235)).toBe(true);
+    const s = layout([35, 45], '4x6')!, px = (mm: number) => Math.round((mm / 25.4) * 300), [x, y] = s.at[0], p = await dots(page, jpg.bytes, [2, 2], [px(x + 3), px(y + 3)], [px(x + 36), px(y + 20)]); expect([p.w, p.h]).toEqual([1800, 1200]); expect(p.at[0].every((v) => v > 245)).toBe(true); expect(p.at[1].every((v) => v > 245)).toBe(false); expect(p.at[2].every((v) => v > 235)).toBe(true);
     const pdf = await press(page, /Download PDF/), sheet = (await load(pdf.bytes)).getPage(0); expect([Math.round(sheet.getWidth()), Math.round(sheet.getHeight())]).toEqual([432, 288]);
     await pick(page, 'Photo size', '2 × 2'); await expect(body(page)).toContainText('6 photos'); await pick(page, 'Paper', 'A4'); await expect(body(page)).toContainText('20 photos'); expect((await dots(page, (await press(page, /Download JPG/)).bytes)).w % 1240).toBeLessThan(3600);
   });
@@ -60,7 +60,7 @@ test.describe('compress', () => {
   test('several at once, one of them broken', async ({ page }) => {
     await open(page, 'compress-pdf'); await give(page, ['a.pdf', await heavy()], ['a.pdf', await heavy(2)], ['bad.pdf', Buffer.from('%PDF-1.7 nonsense')]); await run(page, 'Compress PDF'); await expect(body(page).locator('.notice')).toHaveCount(3, { timeout: 45_000 }); await expect(warn(page)).toContainText('bad.pdf'); const z = await unzip((await save(page)).bytes); expect(Object.keys(z).sort()).toEqual(['a-compressed 2.pdf', 'a-compressed.pdf']);
   });
-  test('the size asked for in the search box', async ({ page }) => { await page.goto('/#/'); await expect(page.locator('#splash')).toHaveCount(0); await page.locator('.ask-box input:not([type=file])').fill('compress pdf under 2 mb'); await page.keyboard.press('Enter'); await drop(page, 'one.pdf'); await expect(page.getByRole('combobox', { name: 'How small' }).first()).toHaveValue('Under a size'); await expect(page.locator('.tool-body input[inputmode=decimal]').first()).toHaveValue('2048'); });
+  test('the size asked for in the search box', async ({ page }) => { await page.goto('/#/'); await expect(page.locator('#splash')).toHaveCount(0); await page.getByLabel('Find a tool or describe a task').fill('compress pdf under 2 mb'); await expect(page.locator('.ask-name')).toHaveText('Compress PDF'); await page.keyboard.press('Enter'); await drop(page, 'one.pdf'); await expect(page.getByRole('combobox', { name: 'How small' }).first()).toHaveValue('Under a size'); await expect(page.locator('.tool-body input[inputmode=decimal]').first()).toHaveValue('2048'); });
 });
 
 /** A bank statement of several pages, with the columns where a bank puts them. */
@@ -83,7 +83,7 @@ test.describe('tables out of a PDF', () => {
 const book = async (words: string[]) => { const d = await PDFDocument.create(), font = await d.embedFont(StandardFonts.Helvetica); for (const w of words) d.addPage([400, 500]).drawText(w, { x: 40, y: 400, size: 16, font }); return d; };
 test.describe('comparing PDFs', () => {
   test('a change on a later page is found and marked', async ({ page }) => {
-    await open(page, 'compare-pdfs'); await give(page, ['old.pdf', await (await book(['One', 'The price is 100', 'Three'])).save()], ['new.pdf', await (await book(['One', 'The price is 900', 'Three'])).save()]); await run(page, /compare/i); await expect(body(page).locator('.notice')).toHaveText('1 of 3 pages differs. In the text: 1 lines removed, 1 added.'); await expect(body(page).locator('.cmp-pages button')).toHaveCount(1); await expect(body(page).locator('.cmp-pic')).toBeVisible(); await expect(body(page).locator('.is-add mark')).toHaveText('900');
+    await open(page, 'compare-pdfs'); await give(page, ['old.pdf', await (await book(['One', 'The price is 100', 'Three'])).save()], ['new.pdf', await (await book(['One', 'The price is 900', 'Three'])).save()]); await run(page, /compare/i); await expect(body(page).locator('.notice')).toHaveText('1 of 3 pages differs. Lines of text: 1 removed, 1 added.'); await expect(body(page).locator('.cmp-pages button')).toHaveCount(1); await expect(body(page).locator('.cmp-pic')).toBeVisible(); await expect(body(page).locator('.is-add mark')).toHaveText('900');
     const red = await body(page).locator('.cmp-pic').evaluate(async (i: HTMLImageElement) => { await i.decode(); const c = new OffscreenCanvas(i.naturalWidth, i.naturalHeight), g = c.getContext('2d')!; g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] > 190 && d[k + 1] < 110 && d[k + 2] < 110) n++; return n; }); expect(red).toBeGreaterThan(100);
   });
   test('a page put in does not make the rest look changed', async ({ page }) => { await open(page, 'compare-pdfs'); await give(page, ['old.pdf', await (await book(['One', 'Two', 'Three', 'Four'])).save()], ['new.pdf', await (await book(['One', 'Extra', 'Two', 'Three', 'Four'])).save()]); await run(page, /compare/i); await expect(body(page).locator('.notice')).toContainText('1 of 5 pages differs.'); await expect(body(page).locator('.cmp-pages')).toHaveText('New: 2'); });
@@ -107,6 +107,6 @@ for (const l of ['en', 'hi', 'mr', 'ta', 'de', 'es', 'ml']) test(`on a phone in 
   for (const [slug, go] of Object.entries(make)) {
     await open(page, slug); await go(); await expect(body(page)).not.toContainText(/\bq\.[a-z]/);
     expect(await body(page).evaluate((b) => [...b.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && !e.closest('.diff, .pdf-grid, .hide, .pick-fold') && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => `${e.tagName}.${e.className}`)), slug).toEqual([]);
-    if (process.env.SHOTS && l === 'en') { await fs.mkdir('shots', { recursive: true }); await page.screenshot({ path: `shots/phone-${slug}.png` }); } await clear(page);
+    if (process.env.SHOTS && l === 'en') { await fs.mkdir('shots', { recursive: true }); await page.waitForTimeout(1500); await page.screenshot({ path: `shots/phone-${slug}.png` }); } await clear(page);
   }
 });

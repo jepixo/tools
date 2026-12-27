@@ -148,7 +148,7 @@ const quick: Record<keyof typeof en, Message> = {
   'q.cmp.run': 'तुलना करा',
   'q.cmp.page': '{pages} पैकी पान {page}',
   'q.cmp.some': { one: '{pages} पैकी {changed} पान वेगळे आहे.', other: '{pages} पैकी {changed} पाने वेगळी आहेत.' },
-  'q.cmp.words': 'मजकुरात: {gone} ओळी काढल्या, {added} जोडल्या.',
+  'q.cmp.words': 'मजकुराच्या ओळी: {gone} काढल्या, {added} जोडल्या.',
   'q.cmp.none': 'प्रत्येक पान सारखेच आहे.',
   'q.cmp.hidden': 'पाने सारखी दिसतात, पण त्यामागचा मजकूर वेगळा आहे.',
   'q.cmp.blank': 'हे स्कॅन आहेत, म्हणून फक्त दिसण्याची तुलना झाली.',
