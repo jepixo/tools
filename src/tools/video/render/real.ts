@@ -1,9 +1,11 @@
 import { type Gpu, HEAD, type Tex, type Val } from './gpu';
 import { BOUNCE, DRESS, FILM, GRAIN, LAMPS, POINT, ROOM, STUFF } from './light';
+import { isCloth, TABLE, tabled, ways } from './later';
 import type { Around } from './room';
 import type { Scene, Thing, V3 } from './scene';
 import { CEL, INK, PLACE as MARK } from './toon';
 import { placed, SAME, SHADOWS, stuffed, VERT, type Sight, type Stage } from './stage';
+import { type Forest, RAYS } from './tree';
 
 /** The realistic look, drawn the usual way: every thing once, with four looks a point at its edges. It keeps up with a film. */
 /** From a net to a point of a surface with everything there is to know about it. The first look of all three starts with this. */
@@ -13,7 +15,6 @@ bool FRONT;Pt surface(){Pt s;s.p=zP;s.v=normalize(EYE-zP);s.n=normalize(zN);FRON
   s.base=COL;s.warp=COL;s.rough=ROUGH;s.metal=METAL;s.coat=COAT;s.fuzz=FUZZ;s.silk=SILK;s.through=THRU;s.sheer=SHEER;s.clear=CLEAR;s.high=1.;${cloth ? 'dress(s,zU,ux,uy,FRONT);' : ''}
   return s;}
 `;
-export const isCloth = (t: Thing) => (t.stuff.weave ?? 5) !== 5 || !!t.stuff.crease || (t.stuff.fuzz ?? 0) > 0 || !!t.stuff.back;
 /** All light that a point of a surface sends to the camera. */
 export const LIT = `uniform sampler2D HAZE,HAZE2,HAZED;uniform int HAS;
 /** Light from all around, from the smaller picture that it was worked out in. Of the four points there around this one, those on the same surface count. */
@@ -25,17 +26,27 @@ vec3 lit(Pt s){vec3 sum=vec3(0.),shine=vec3(0.);
   float nv=max(dot(s.n,s.v),0.),open;vec3 r=reflect(-s.v,s.n);vec4 h=aura(s,r,open);vec3 f=f0Of(s),all=s.base*(1.-s.metal)*(1.-s.clear);
   /* Light that is caught between folds comes out in the colour of the thing (after Jimenez, 2016). */
   vec3 a=max(2.0404*s.base-.3324,0.),b=-4.7951*s.base+.6417,c=2.7552*s.base+.6903;float o=h.a;vec3 back=max(vec3(o),((o*a+b)*o+c)*o);
-  sum+=all*sky(s.n)*mix(h.rgb,back,.5);if(s.through>0.){float x;vec4 q=heaven(s.p,-s.g,-r,vec2(0.),x);sum+=all*sky(-s.g)*q.rgb*s.through*.6;}
-  vec3 g=gleam(f,s.rough,nv);float still=min(open,mix(1.,o,s.rough));shine+=room(r,s.rough)*g*still*s.high;
-  if(s.coat>0.){float k=s.coat*(.04+.96*pow(1.-nv,5.));sum*=1.-k;shine=shine*(1.-k)+room(r,.03)*k*open;}
+  sum+=all*sky(s.n)*mix(h.rgb,back,.3);if(s.through>0.){float x;vec4 q=heaven(s.p,-s.g,-r,vec2(0.),x);sum+=all*sky(-s.g)*q.rgb*s.through*.6;}
+  vec3 g=gleam(f,s.rough,nv),seenm=room(r,s.rough),coatm=room(r,.03);float copen=open;/*RAYS*/float still=min(open,mix(1.,o,s.rough));shine+=seenm*g*still*s.high;
+  if(s.coat>0.){float k=s.coat*(.04+.96*pow(1.-nv,5.));sum*=1.-k;shine=shine*(1.-k)+coatm*k*copen;}
   if(s.fuzz>0.){float pile=s.fuzz*s.fuzz;shine+=s.fuzz*sky(s.n)*h.rgb*pow(1.-nv,mix(3.,2.,pile))*mix(.35,1.2,pile)*mix(vec3(.6),clamp(s.warp*3.+.06,0.,1.),.35+.5*pile);}
   return sum+shine+GLOW;}
 `;
-const DRAW = (cloth: boolean) => `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(cloth)}${LIT}uniform float EXPO;uniform int TOBACK;out vec4 o;
+/** Things that are smooth or clear show what is really there: one ray for a mirror, a few for glass. Everything a ray meets is lit the simple way. */
+const MIRROR = `uniform int CATCH;${RAYS}${TABLE}vec3 plain(Pt s){vec3 c=vec3(0.);for(int i=0;i<MANY;i++){float f;vec4 l=lamp(i,s.p,f);float k=dot(s.n,l.xyz)*l.w;if(k>0.)c+=LC[i].rgb*k*seen(i,s.p+s.g*SLIP);}vec3 r=reflect(-s.v,s.n);return s.base*(1.-s.metal)*(c+sky(s.n)*.75)+room(r,max(s.rough,.2))*gleam(f0Of(s),s.rough,max(dot(s.n,s.v),0.))+(s.metal>0.?s.base*c*s.metal*.25:vec3(0.));}
+/** What comes from a side. \`found\` says whether a thing or the ground was there. */
+vec3 comes(vec3 p,vec3 d,float rough,out float found){Hit h=meet(p,d,1e4,.5);float e=below(p,d);found=1.;Pt s;if(e>0.&&e<h.t){vec3 q=p+d*e;float k=CATCH>0?0.:fades(q);if(k>0.){s=earth();s.p=q;s.v=-d;s.n=s.g=vec3(0.,1.,0.);s.t=vec3(1.,0.,0.);found=k;return mix(backdrop(d),plain(s),k);}}
+  if(h.stuff<0){found=0.;return room(d,rough);}s=made(h.stuff);s.p=p+d*h.t;s.v=-d;s.n=h.n;s.g=h.g;if(dot(s.g,d)>0.){s.g=-s.g;s.n=-s.n;}s.t=spin(s.n);if(s.clear>.5)return room(reflect(d,s.n),0.)*.25+backdrop(d)*s.base*.75;return plain(s)+T3[h.stuff].rgb;}
+/** Through glass: in, perhaps thrown back inside once or twice, and out again. */
+vec3 across(Pt s,float bend){vec3 d=refract(-s.v,s.n,1./bend),p=s.p-s.g*SLIP*.02,left=vec3(1.);float f;for(int k=0;k<3;k++){Hit h=meet(p,d,1e4,.5);if(h.stuff<0||SEE[h.stuff]>0.)break;left*=exp(-DEEP*(1.-COL)*h.t*3.);p+=d*h.t;vec3 n=dot(h.n,d)>0.?-h.n:h.n,e=refract(d,n,bend);if(dot(e,e)>.01){d=e;p+=d*SLIP*.02;break;}d=reflect(d,n);p+=n*SLIP*.02;}return left*comes(p,d,0.,f);}
+`;
+const DRAW = (cloth: boolean, rays: boolean) => `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(cloth)}${rays ? MIRROR : ''}${LIT.replace('/*RAYS*/', rays ? 'if(s.rough<.42||s.coat>0.){float found;vec3 t=comes(s.p+s.g*SLIP*.1,r,s.rough,found);float k=s.coat>0.?1.:1.-smoothstep(.16,.42,s.rough);seenm=mix(seenm,t,k);open=mix(open,1.,k);coatm=t;copen=1.;}' : '')}uniform float EXPO;out vec4 o;
 void main(){Pt s=surface();float see=1.;if(s.sheer>0.){float f=abs(dot(s.g,s.v));see=mix(1.-s.sheer,1.,pow(1.-f,2.5));if(see<.004)discard;}
   vec3 c=lit(s);
-  if(s.clear>0.){float nv=max(dot(s.n,s.v),0.);vec3 d=refract(-s.v,s.n,1./BEND),e=normalize(mix(d,-s.v,.25)+d*.6);float k=.04+.96*pow(1.-nv,5.);vec3 q=pow(max(s.base,1e-3),vec3(DEEP*.5));c+=s.clear*(1.-k)*q*mix(room(e,s.rough),backdrop(-s.v),smoothstep(.35,.9,nv)*.5);}
+  if(s.clear>0.){float nv=max(dot(s.n,s.v),0.),k=.04+.96*pow(1.-nv,5.);${rays ? 'c+=s.clear*(1.-k)*across(s,BEND);' : 'vec3 d=refract(-s.v,s.n,1./BEND),e=normalize(mix(d,-s.v,.25)+d*.6);c+=s.clear*(1.-k)*pow(max(s.base,1e-3),vec3(DEEP*.5))*mix(room(e,s.rough),backdrop(-s.v),smoothstep(.35,.9,nv)*.5);'}}
   o=vec4(srgb(film(c*EXPO))*see,see);}`;
+/** Whether what is around a thing can be seen in it. */
+export const shiny = (t: Thing) => (t.stuff.clear ?? 0) > 0.5 || (t.stuff.coat ?? 0) > 0.2 || (t.stuff.rough < 0.4 && ((t.stuff.metal ?? 0) > 0.3 || t.stuff.rough < 0.2));
 /** The ground: a surface that fades into what is around, or only the shadows on it. */
 const FLOOR = `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(false)}${LIT}uniform float EXPO,DARK,FADE;uniform vec3 MID;uniform int CATCH;out vec4 o;
 void main(){Pt s=surface();s.t=vec3(1.,0.,0.);float far=smoothstep(FADE*.35,FADE,length(s.p.xz-MID.xz));if(CATCH>0){vec3 full=vec3(0.),got=vec3(0.);for(int i=0;i<MANY;i++){float q;vec4 l=lamp(i,s.p,q);float c=max(dot(s.n,l.xyz),0.)*l.w;full+=LC[i].rgb*c;if(c>0.)got+=LC[i].rgb*c*seen(i,s.p+s.n*SLIP);}float x;vec4 h=heaven(s.p,s.n,s.n,vec2(0.),x);full+=sky(s.n);got+=sky(s.n)*h.rgb;float k=dot(got,vec3(.333))/max(dot(full,vec3(.333)),1e-4);o=vec4(0.,0.,0.,clamp((1.-k)*DARK,0.,1.)*(1.-far));return;}
@@ -47,14 +58,13 @@ const HAZY = `${GRAIN}${SHADOWS}in vec2 u;uniform sampler2D G;uniform vec3 EYE,A
 const SMOOTH = `uniform sampler2D S,S2,G;uniform int W;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(S,0)-1;vec4 g=texelFetch(G,p,0);vec4 a=vec4(0.),b=a;float w=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){ivec2 e=clamp(p+ivec2(x,y)*W,ivec2(0),z);vec4 h=texelFetch(G,e,0);float n=max(dot(g.xyz,h.xyz),0.);n*=n;n*=n;n*=n;float k=(x==0?1.:.75)*(y==0?1.:.75)*n*exp(-abs(g.w-h.w)/(g.w*.004*float(W)+1e-5))+1e-6;a+=texelFetch(S,e,0)*k;b+=texelFetch(S2,e,0)*k;w+=k;}o=a/w;o2=b/w;}`;
 export const SHEET: Thing = { id: 'ground', net: { x: Float32Array.from([-1, 0, -1, 1, 1, 0, -1, 1, 1, 0, 1, 1, -1, 0, 1, 1]), face: Float32Array.from([0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0]), uv: Float32Array.from([0, 0, 1, 0, 1, 1, 0, 1]), tris: Uint32Array.from([0, 2, 1, 0, 3, 2]), moved: 0, made: 0 }, stuff: { colour: [0.5, 0.5, 0.5], rough: 0.8 } };
 export const groundAt = (s: Scene, at: Sight): Thing => { const far = at.R * 40; return { ...SHEET, stuff: s.ground.stuff, at: Float32Array.from([far, 0, 0, 0, 1, 0, 0, 0, far, at.mid[0], s.ground.high, at.mid[2]]) }; };
-export const ways = (at: Sight): Record<string, Val> => { const { x, y, z, tall } = at.view; return { AX: x.map((q) => q * tall * at.wide), AY: y.map((q) => q * tall), AZ: z }; };
 
 /** What the ground throws back up of the light that falls on it. */
 export const earthOf = (s: Scene) => (light: (d: V3) => V3): V3 | undefined => { if (s.ground.kind !== 'solid') return undefined; const c = s.ground.stuff.colour, sides = [[0, 1, 0], [0.7, 0.6, 0.4], [-0.7, 0.6, 0.4], [0, 0.6, -0.8]].map((d) => light(d as V3)); return [0, 1, 2].map((i) => c[i] * (sides.reduce((a, x) => a + x[i], 0) / 4 + s.lamps.reduce((a, l) => a + (l.kind === 'sun' ? l.colour[i] * l.power * Math.max(0, Math.sin((l.up * Math.PI) / 180)) : 0), 0) * 0.85)) as V3; };
 
 export class Real {
   private room?: { w: number; h: number; many: number; f: WebGLFramebuffer; c: WebGLRenderbuffer; d: WebGLRenderbuffer }; private half: Tex[] = []; private deep?: Tex; private marks: Tex[] = [];
-  constructor(private gpu: Gpu, private stage: Stage) {}
+  constructor(private gpu: Gpu, private stage: Stage, private forest: Forest) {}
   drop() { this.gpu.free(...this.half, this.deep, ...this.marks); this.half = []; this.marks = []; this.deep = undefined; this.let_(); }
   private let_() { const g = this.gpu.g, r = this.room; if (r) { g.deleteFramebuffer(r.f); g.deleteRenderbuffer(r.c); g.deleteRenderbuffer(r.d); } this.room = undefined; }
   private space(w: number, h: number) {
@@ -73,10 +83,10 @@ export class Real {
     gpu.into([to]); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); gpu.pass(INK, { G: m, LINE: s.toon.line, WIDE: Math.max(0.8, (s.toon.ink / 2000) * h), INNER: s.toon.inner }); g.disable(g.BLEND);
   }
   /** Draws a scene into a texture. */
-  paint(s: Scene, at: Sight, all: Around, to: Tex, toon = false) {
+  paint(s: Scene, at: Sight, all: Around, to: Tex, toon = false, rays = true) {
     const { gpu, stage } = this, g = gpu.g, soft = toon ? {} : this.haze(s, at, to.w, to.h), r = this.space(to.w, to.h); g.bindFramebuffer(g.FRAMEBUFFER, r.f); g.viewport(0, 0, to.w, to.h); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.disable(g.BLEND); g.disable(g.CULL_FACE); g.disable(g.DEPTH_TEST); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
-    const base: Record<string, Val> = { ...at.vals, ...soft, ROOM: all.blur, SOFT: all.soft, ...(toon ? { STEPS: Math.max(2, Math.round(s.toon.steps)), SOFTLY: s.toon.soft, SHADE: s.toon.shade, RIM: s.toon.rim } : {}) }; if (s.behind) gpu.pass(BEHIND, { ...base, ...ways(at) }); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL);
-    const one = (t: Thing, seed: number) => { const p = gpu.prog(VERT, toon ? CEL(false) : DRAW(isCloth(t))); if (!p) return; gpu.use(p, { ...base, ...stuffed(t.stuff), zB: placed(t), THIN: t.thin ? 1 : 0, SEED: seed }); stage.draw(t); }, veil = (t: Thing) => (t.stuff.sheer ?? 0) > 0 || (toon && (t.stuff.clear ?? 0) > 0.5), shown = s.things.filter((t) => t.seen !== false);
+    rays &&= !toon && s.things.some(shiny); if (rays) this.forest.follow(s); const table: Record<string, Val> = rays ? tabled(s, at, all, this.forest) : {}, base: Record<string, Val> = { PUNCH: s.punch, ...at.vals, ...soft, ROOM: all.blur, SOFT: all.soft, ...(toon ? { STEPS: Math.max(2, Math.round(s.toon.steps)), SOFTLY: s.toon.soft, SHADE: s.toon.shade, RIM: s.toon.rim } : {}) }; if (s.behind) gpu.pass(BEHIND, { ...base, ...ways(at) }); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL);
+    const one = (t: Thing, seed: number) => { const p = gpu.prog(VERT, toon ? CEL(false) : DRAW(isCloth(t), rays && shiny(t))); if (!p) return; gpu.use(p, { ...base, ...stuffed(t.stuff), zB: placed(t), THIN: t.thin ? 1 : 0, SEED: seed, ...(rays && shiny(t) ? table : {}) }); stage.draw(t); }, veil = (t: Thing) => (t.stuff.sheer ?? 0) > 0 || (toon && (t.stuff.clear ?? 0) > 0.5), shown = s.things.filter((t) => t.seen !== false);
     shown.forEach((t, i) => { if (!veil(t)) one(t, i); });
     if (s.ground.kind !== 'none') { const p = gpu.prog(VERT, toon ? CEL(true) : FLOOR), t = groundAt(s, at); if (p) { gpu.use(p, { ...base, ...stuffed(t.stuff), zB: t.at ? placed(t) : SAME, MID: at.mid, CATCH: s.ground.kind === 'catch' ? 1 : 0, DARK: s.ground.shadow, FADE: at.R * 9 }); if (s.ground.kind === 'catch') { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); } stage.draw(t); g.disable(g.BLEND); g.depthMask(true); } }
     // What lets things behind it through comes last: first the sides that look away, then those that look here.

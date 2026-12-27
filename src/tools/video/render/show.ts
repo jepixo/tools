@@ -4,17 +4,18 @@ import { roomOf, type Around } from './room';
 import type { LookKind, Scene } from './scene';
 import { Stage } from './stage';
 import { Traced } from './trace';
+import { Forest } from './tree';
 
 /** Draws a scene in one of the three looks. Keeps what it made, so nothing is drawn again that has not changed. */
 export interface Ask { look: LookKind; w: number; h: number; /** How long the graphics card may be busy with one piece of a ray traced picture. 0 does all `passes` at once, for an export. */ ms?: number; passes?: number; /** While a film plays a traced picture has no time to get clean: then this many passes make a picture. 0 shows the realistic one until it stands still. */ live?: number; clean?: number }
 const COPY = 'in vec2 u;uniform sampler2D S;out vec4 o;void main(){o=texture(S,u);}';
 /** Everything but the nets, in words, to see whether something has changed. */
-const words = (s: Scene) => JSON.stringify([s.lamps, { ...s.room, picture: 0 }, s.ground, s.eye, s.stage, s.exposure, s.behind, s.bounces, s.toon, s.things.map((t) => [t.id, t.stuff, t.at && [...t.at], t.thin, t.seen, t.net.moved, t.net.made])]);
+const words = (s: Scene) => JSON.stringify([s.lamps, { ...s.room, picture: 0 }, s.ground, s.eye, s.stage, s.exposure, s.punch, s.behind, s.bounces, s.toon, s.things.map((t) => [t.id, t.stuff, t.at && [...t.at], t.thin, t.seen, t.net.moved, t.net.made])]);
 export class Renderer {
-  readonly gpu: Gpu; readonly stage: Stage; private real: Real; private traced: Traced; private all?: Around; private out?: Tex; private made = ''; /** Counts up with every new picture, so that whoever goes on with it knows when to. */ version = 0;
-  constructor(g: WebGL2RenderingContext, readonly small = false) { this.gpu = new Gpu(g); this.stage = new Stage(this.gpu, small); this.real = new Real(this.gpu, this.stage); this.traced = new Traced(this.gpu, this.stage); }
-  drop() { this.real.drop(); this.traced.drop(); this.stage.drop(); this.gpu.drop(); this.all = this.out = undefined; this.made = ''; }
-  get said() { return this.gpu.said; } /** Passes of a traced picture that are done. */ get passes() { return this.traced.passes; } get pace() { return this.traced.pace; } get tris() { return this.traced.forest.tris; } get fitting() { return this.traced.forest.took; }
+  readonly gpu: Gpu; readonly stage: Stage; readonly forest: Forest; private real: Real; private traced: Traced; private all?: Around; private out?: Tex; private made = ''; /** Counts up with every new picture, so that whoever goes on with it knows when to. */ version = 0;
+  constructor(g: WebGL2RenderingContext, readonly small = false) { this.gpu = new Gpu(g); this.stage = new Stage(this.gpu, small); this.forest = new Forest(this.gpu); this.real = new Real(this.gpu, this.stage, this.forest); this.traced = new Traced(this.gpu, this.stage, this.forest); }
+  drop() { this.real.drop(); this.forest.drop(); this.traced.drop(); this.stage.drop(); this.gpu.drop(); this.all = this.out = undefined; this.made = ''; }
+  get said() { return this.gpu.said; } /** Passes of a traced picture that are done. */ get passes() { return this.traced.passes; } get pace() { return this.traced.pace; } get tris() { return this.forest.tris; } get fitting() { return this.forest.took; }
   /** Gives the picture as a texture, see-through where nothing is, and whether it is as good as was asked for. */
   paint(s: Scene, q: Ask): { tex: Tex; done: boolean } {
     const { gpu } = this, { w, h } = q; if (this.out && (this.out.w !== w || this.out.h !== h)) { gpu.free(this.out); this.out = undefined; } this.out ??= gpu.tex(w, h, 'rgba8'); const out = this.out, sig = `${w}x${h}/${words(s)}`, most = q.passes ?? 256;

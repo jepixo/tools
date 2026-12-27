@@ -1,10 +1,11 @@
-import { type Gpu, HEAD, type Tex, type Val } from './gpu';
+import { type Gpu, HEAD, type Tex } from './gpu';
 import { BOUNCE, FILM, GRAIN, LAMPS, POINT, ROOM } from './light';
-import { isCloth, SURFACE, ways } from './real';
+import { isCloth, MOST, TABLE, tabled } from './later';
+import { SURFACE } from './real';
 import { CELLS, type Around } from './room';
 import type { Scene } from './scene';
 import { placed, stuffed, VERT, type M4, type Sight, type Stage } from './stage';
-import { Forest, RAYS } from './tree';
+import { type Forest, RAYS } from './tree';
 
 /** The ray traced look. Things are drawn once the usual way to find what each point shows, and from there on light is followed back as it bounces.
  *  It works in passes, and each pass in tiles that are as large as the graphics card can take in the time there is. What was gathered stays, so it can stop and carry on at any moment. */
@@ -19,16 +20,6 @@ vec2 dice(){uint s=mix32(SEEDP+SEEDD*0x9e3779b9u);SEEDD++;uint i=owen(SEEDI,s),y
 const FIRST = (cloth: boolean) => `${HEAD}${POINT}${TURN}${SURFACE(cloth)}uniform float ID,PASS;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;
 void main(){Pt s=surface();if(s.sheer>0.){float f=abs(dot(s.g,s.v)),see=mix(1.-s.sheer,1.,pow(1.-f,2.5)),r=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy)+PASS*5.588238,vec2(.06711056,.00583715))));if(r>see)discard;}
   vec3 x=spin(s.n),y=cross(s.n,x);float turn=fract(atan(dot(s.t,y),dot(s.t,x))/3.14159265+1.);o0=vec4(s.p,1.+ID+turn*.99);o1=vec4(fold(s.n),fold(s.g));o2=vec4(sqrt(clamp(s.base,0.,1.)),s.metal);o3=vec4(s.rough,s.fuzz,s.silk,s.through);}`;
-export const MOST = 32;
-/** What a ray finds out about things it meets later. Close up is not needed there. */
-const TABLE = `uniform vec4 T0[${MOST}],T1[${MOST}],T2[${MOST}],T3[${MOST}];uniform vec4 GR0,GR1;uniform float HIGH0,FADE;uniform vec3 MID;uniform int GROUND;
-Pt made(int i){Pt s;s.base=T0[i].rgb;s.warp=s.base;s.rough=T0[i].a;s.metal=T1[i].x;s.coat=T1[i].y;s.fuzz=T1[i].z;s.silk=T1[i].w;s.through=T2[i].x;s.sheer=0.;s.clear=T2[i].y;s.high=1.;return s;}
-Pt earth(){Pt s;s.base=GR0.rgb;s.warp=s.base;s.rough=GR0.a;s.metal=GR1.x;s.coat=GR1.y;s.fuzz=s.silk=s.through=s.sheer=s.clear=0.;s.high=1.;return s;}
-/** Where a ray meets the ground. */
-float below(vec3 o,vec3 d){if(GROUND==0||abs(d.y)<1e-5)return -1.;float t=(HIGH0-o.y)/d.y;return t>1e-4?t:-1.;}
-/** How much of the ground is still there so far out. */
-float fades(vec3 p){return 1.-smoothstep(FADE*.35,FADE,length(p.xz-MID.xz));}
-`;
 const WALK = `${HEAD}${GRAIN}${POINT}${TURN}${ROOM}uniform sampler2D ROOM0,PICKS;${BOUNCE}${LAMPS}${RAYS}${TABLE}${DICE}
 in vec2 u;uniform sampler2D G0,G1,G2,G3;uniform vec3 EYE,AX,AY,AZ;uniform vec2 JIT;uniform int PASS,TIMES,BEHIND,CATCH;uniform float DARK,SLIP;layout(location=0) out vec4 o;layout(location=1) out vec4 alb;layout(location=2) out vec4 gui;
 vec3 cone(vec3 z,float tan_,vec2 r){vec3 x=spin(z),y=cross(z,x);float a=r.x*6.2831853,q=sqrt(r.y)*tan_;return normalize(z+(x*cos(a)+y*sin(a))*q);}
@@ -79,25 +70,21 @@ const CALM = `uniform sampler2D S,G;uniform int W;uniform float SIG,ZED;out vec4
   for(int y=-2;y<3;y++)for(int x=-2;x<3;x++){ivec2 e=p+ivec2(x,y)*W;if(any(lessThan(e,ivec2(0)))||any(greaterThan(e,z)))continue;vec4 q=texelFetch(S,e,0),h=texelFetch(G,e,0);if(h.w<=0.)continue;float a=(x==0?.375:abs(x)==1?.25:.0625)*(y==0?.375:abs(y)==1?.25:.0625),n=max(dot(normalize(g.xyz+1e-6),normalize(h.xyz+1e-6)),0.);n*=n;n*=n;n*=n;n*=n;n*=n;float d=abs(g.w-h.w)/(ZED*g.w*float(W)*length(vec2(x,y))+1e-5),l=abs(lum(m.rgb)-lum(q.rgb))/(SIG*(mean+.02));a*=n*exp(-d-l);s+=q*a;w+=a;}o=w>1e-5?s/w:m;}`;
 /** Takes the colours of things out of the light. A point that is far brighter than all around it was hit by a rare ray: it only counts as much as its neighbours. */
 const APART = 'uniform sampler2D S,A;uniform int FEW;out vec4 o;vec4 at(ivec2 p){vec4 s=texelFetch(S,p,0);return vec4(s.rgb/max(texelFetch(A,p,0).rgb,.02),s.a);}void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(S,0)-1;o=at(p);if(FEW>0){float m=0.,n=0.,l=dot(o.rgb,vec3(.3,.6,.1));for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){if(x==0&&y==0)continue;float k=dot(at(clamp(p+ivec2(x,y),ivec2(0),z)).rgb,vec3(.3,.6,.1));if(k>m){n=m;m=k;}else n=max(n,k);}if(l>n&&l>1e-4)o.rgb*=n/l;}}';
-const SHOW = `uniform sampler2D S,A,C;uniform float EXPO,K;out vec4 o;${FILM}void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(S,p,0);if(K>0.){vec4 c=texelFetch(C,p,0);s=mix(s,vec4(c.rgb*max(texelFetch(A,p,0).rgb,.02),c.a),K);}s.a=clamp(s.a,0.,1.);o=vec4(srgb(film(s.rgb*EXPO)),s.a);o.rgb=min(o.rgb,vec3(1.));}`;
+const SHOW = `uniform sampler2D S,A,C;${FILM}uniform float EXPO,K;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(S,p,0);if(K>0.){vec4 c=texelFetch(C,p,0);s=mix(s,vec4(c.rgb*max(texelFetch(A,p,0).rgb,.02),c.a),K);}s.a=clamp(s.a,0.,1.);o=vec4(srgb(film(s.rgb*EXPO)),s.a);o.rgb=min(o.rgb,vec3(1.));}`;
 
 /** Where in a point the rays of a pass go through, spread evenly. */
 const nudge = (i: number): [number, number] => { let f = 1, a = 0, b = 0, k = i + 1; while (k) { f /= 2; a += f * (k % 2); k = Math.floor(k / 2); } f = 1; k = i + 1; while (k) { f /= 3; b += f * (k % 3); k = Math.floor(k / 3); } return [a - 0.5, b - 0.5]; };
 
 export class Traced {
-  readonly forest: Forest; private size = ''; private g: Tex[] = []; private depth?: Tex; private now: Tex[] = []; private a: Tex[] = []; private b: Tex[] = []; private c: Tex[] = []; /** Finished passes, and rows of the next one that are done. */ passes = 0; private row = 0; private sig = ''; private first = -1;
+  private size = ''; private g: Tex[] = []; private depth?: Tex; private now: Tex[] = []; private a: Tex[] = []; private b: Tex[] = []; private c: Tex[] = []; /** Finished passes, and rows of the next one that are done. */ passes = 0; private row = 0; private sig = ''; private first = -1;
   /** Rows in one go. It finds out by itself how many the graphics card can take. */ rows = 32; private fences: { f: WebGLSync; at: number; rows: number }[] = []; private done = 0; /** Milliseconds the graphics card took for a whole pass, as far as can be told. */ pace = 0;
-  constructor(private gpu: Gpu, private stage: Stage) { this.forest = new Forest(gpu); }
-  drop() { this.forest.drop(); this.gpu.free(...this.g, this.depth, ...this.now, ...this.a, ...this.b, ...this.c); this.g = []; this.now = []; this.a = []; this.b = []; this.c = []; this.depth = undefined; this.size = this.sig = ''; this.passes = this.row = 0; }
-  private room(w: number, h: number) { const { gpu } = this, s = `${w}x${h}`; if (s === this.size) return; const f = this.forest; gpu.free(...this.g, this.depth, ...this.now, ...this.a, ...this.b, ...this.c); this.size = s; void f; const t = (form: Tex['form']) => gpu.tex(w, h, form, { soft: false }); this.g = [t('rgba32'), t('rgba16'), t('rgba8'), t('rgba8')]; this.depth = t('depth'); this.now = [t('rgba16'), t('rgba16'), t('rgba16')]; this.a = [t('rgba32'), t('rgba16'), t('rgba16')]; this.b = [t('rgba32'), t('rgba16'), t('rgba16')]; this.c = [t('rgba16'), t('rgba16')]; this.passes = this.row = 0; this.first = -1; }
+  constructor(private gpu: Gpu, private stage: Stage, readonly forest: Forest) {}
+  drop() { this.gpu.free(...this.g, this.depth, ...this.now, ...this.a, ...this.b, ...this.c); this.g = []; this.now = []; this.a = []; this.b = []; this.c = []; this.depth = undefined; this.size = this.sig = ''; this.passes = this.row = 0; }
+  private room(w: number, h: number) { const { gpu } = this, s = `${w}x${h}`; if (s === this.size) return; gpu.free(...this.g, this.depth, ...this.now, ...this.a, ...this.b, ...this.c); this.size = s; const t = (form: Tex['form']) => gpu.tex(w, h, form, { soft: false }); this.g = [t('rgba32'), t('rgba16'), t('rgba8'), t('rgba8')]; this.depth = t('depth'); this.now = [t('rgba16'), t('rgba16'), t('rgba16')]; this.a = [t('rgba32'), t('rgba16'), t('rgba16')]; this.b = [t('rgba32'), t('rgba16'), t('rgba16')]; this.c = [t('rgba16'), t('rgba16')]; this.passes = this.row = 0; this.first = -1; }
   /** Draws what each point shows. Every pass looks through another place in the points, which makes edges smooth. */
   private look(s: Scene, at: Sight, w: number, h: number, J: [number, number]) {
     const { gpu, stage } = this, g = gpu.g, V: M4 = Float32Array.from(at.V); for (let c = 0; c < 4; c++) { V[c * 4] -= J[0] * V[c * 4 + 3]; V[c * 4 + 1] -= J[1] * V[c * 4 + 3]; } void w; void h; gpu.into(this.g, this.depth); g.depthMask(true); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE);
     s.things.slice(0, MOST).forEach((t, i) => { if (t.seen === false) return; const p = gpu.prog(VERT, FIRST(isCloth(t))); if (!p) return; gpu.use(p, { ...at.vals, ...stuffed(t.stuff), zV: V, zB: placed(t), THIN: t.thin ? 1 : 0, SEED: i, ID: i, PASS: this.passes }); stage.draw(t); }); g.disable(g.DEPTH_TEST);
-  }
-  private table(s: Scene, at: Sight, all: Around): Record<string, Val> {
-    const T = [0, 0, 0, 0].map(() => new Float32Array(MOST * 4)), SEE = new Float32Array(MOST).fill(1), TINT = new Float32Array(MOST * 3).fill(1); s.things.slice(0, MOST).forEach((t, i) => { const m = t.stuff, cloth = isCloth(t), c = cloth && m.second ? m.colour.map((x, k) => (x * 0.7 + m.second![k] * 0.3) * 0.95) : m.colour; T[0].set([...c, m.rough], i * 4); T[1].set([m.metal ?? 0, m.coat ?? 0, m.fuzz ?? 0, m.silk ?? 0], i * 4); T[2].set([m.through ?? 0, m.clear ?? 0, m.bend ?? 1.5, m.deep ?? 1], i * 4); T[3].set([...(m.glow ?? [0, 0, 0]), t.low ? 0.6 : 0.03], i * 4); SEE[i] = (m.clear ?? 0) > 0.5 ? 0 : 1 - (m.sheer ?? 0) * 0.85; TINT.set(m.colour.map((x) => Math.sqrt(Math.max(x, 1e-3)) * 0.96), i * 3); });
-    const f = this.forest, e = s.ground.stuff; return { ...at.vals, ...ways(at), ROOM: all.blur, ROOM0: all.map, PICKS: all.picks, SOFT: all.soft, T0: T[0], T1: T[1], T2: T[2], T3: T[3], SEE, TINT, GR0: [...e.colour, e.rough], GR1: [e.metal ?? 0, e.coat ?? 0, 0, 0], HIGH0: s.ground.high, FADE: at.R * 9, MID: at.mid, GROUND: s.ground.kind === 'none' ? 0 : 1, CATCH: s.ground.kind === 'catch' ? 1 : 0, DARK: s.ground.shadow, BEHIND: s.behind ? 1 : 0, TIMES: s.bounces, BOXES: f.boxes, WAYS: f.ways, CORNERS: f.corners, BOXED: s.things.length ? 1 : 0 };
   }
   /** Whether there is room for another piece: two may wait, so that the graphics card never stands still. Learns how large they may be, to take about `ms` each. */
   private idle(ms: number, h: number): boolean {
@@ -108,14 +95,14 @@ export class Traced {
   go(s: Scene, at: Sight, all: Around, w: number, h: number, sig: string, ms = 0): boolean {
     const { gpu } = this, g = gpu.g; if (!gpu.ok) return false; this.room(w, h); const moved = this.forest.follow(s); if (moved || sig !== this.sig) { this.sig = sig; this.passes = this.row = 0; this.first = -1; } if (ms && !this.idle(ms, h)) return false;
     const J = nudge(this.passes).map((x, i) => (x * 2) / (i ? h : w)) as [number, number], code = WALK; if (this.first !== this.passes) { this.first = this.passes; this.look(s, at, w, h, J); this.row = 0; }
-    const p = gpu.prog(PLAINV, code); if (!p) return false; const many = ms ? Math.min(h - this.row, this.rows) : h - this.row; gpu.into(this.now); g.disable(g.DEPTH_TEST); g.enable(g.SCISSOR_TEST); g.scissor(0, this.row, w, many); gpu.use(p, { ...this.table(s, at, all), G0: this.g[0], G1: this.g[1], G2: this.g[2], G3: this.g[3], JIT: J, PASS: this.passes }); gpu.cover(); g.disable(g.SCISSOR_TEST); this.row += many; let anew = false;
+    const p = gpu.prog(PLAINV, code); if (!p) return false; const many = ms ? Math.min(h - this.row, this.rows) : h - this.row; gpu.into(this.now); g.disable(g.DEPTH_TEST); g.enable(g.SCISSOR_TEST); g.scissor(0, this.row, w, many); gpu.use(p, { ...tabled(s, at, all, this.forest), G0: this.g[0], G1: this.g[1], G2: this.g[2], G3: this.g[3], JIT: J, PASS: this.passes }); gpu.cover(); g.disable(g.SCISSOR_TEST); this.row += many; let anew = false;
     if (this.row >= h) { const [A, B, N] = [this.a, this.b, this.now]; gpu.run(GATHER, B, { A0: A[0], A1: A[1], A2: A[2], N0: N[0], N1: N[1], N2: N[2], K: 1 / (this.passes + 1) }); this.a = B; this.b = A; this.passes++; this.row = 0; anew = true; }
     if (ms) { const f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); if (f) this.fences.push({ f, at: performance.now(), rows: many }); g.flush(); } gpu.tidy(); return anew;
   }
   /** Makes a picture of what was gathered. \`clean\` from 0 to 1 is how much grain is taken out at the start; it fades as passes add up. */
   show(s: Scene, to: Tex, clean = 1) {
     const { gpu } = this, K = this.passes ? clean * Math.min(1, Math.max(0, 1.15 - this.passes / 220)) : 0; let [x, y] = this.c; if (K > 0) { gpu.run(APART, [x], { S: this.a[0], A: this.a[1], FEW: this.passes < 64 ? 1 : 0 }); const n = this.passes < 40 ? 5 : 4; for (let i = 0; i < n; i++) { gpu.run(CALM, [y], { S: x, G: this.a[2], W: 1 << i, SIG: Math.min(1.5, 4 / Math.sqrt(this.passes)) * 0.55 ** i + 0.02, ZED: 0.004 }); [x, y] = [y, x]; } }
-    gpu.run(SHOW, [to], { S: this.a[0], A: this.a[1], C: x, EXPO: s.exposure, K }); gpu.tidy();
+    gpu.run(SHOW, [to], { S: this.a[0], A: this.a[1], C: x, EXPO: s.exposure, PUNCH: s.punch, K }); gpu.tidy();
   }
 }
 const PLAINV = '#version 300 es\nlayout(location=0) in vec2 p;out vec2 u;void main(){u=p*.5+.5;gl_Position=vec4(p,1.,1.);}';

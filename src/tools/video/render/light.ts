@@ -30,7 +30,9 @@ vec4 lamp(int i,vec3 p,out float far){far=1e4;if(LP[i].w<.5)return vec4(LP[i].xy
 `;
 /** From light to a screen. Up to four fifths of white everything keeps its colour. What is brighter rolls off and turns white, as on film. */
 export const FILM = `vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c));}
-vec3 film(vec3 c){float m=max(c.r,max(c.g,c.b));if(m>.76){float k=.76+.24*(1.-exp(-(m-.76)/.55));c=mix(c/m*k,vec3(k),smoothstep(1.2,8.,m)*.85);}return c;}
+/** \`PUNCH\` makes light parts lighter and dark parts deeper around a middle grey, and colours a little fuller. 0 leaves everything as it is. */
+uniform float PUNCH;
+vec3 film(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));if(PUNCH>0.&&l>0.){float k=.34*pow(l/.34,1.+PUNCH*.5);k=mix(k,l,smoothstep(.34,2.,l));c=max(mix(vec3(l),c,1.+PUNCH*.22),0.)*(k/l);}float m=max(c.r,max(c.g,c.b));if(m>.76){float k=.76+.24*(1.-exp(-(m-.76)/.55));c=mix(c/m*k,vec3(k),smoothstep(1.2,8.,m)*.85);}return c;}
 `;
 export { ROOM };
 
