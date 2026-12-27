@@ -84,7 +84,7 @@ export class Traced {
   /** Draws what each point shows. Every pass looks through another place in the points, which makes edges smooth. */
   private look(s: Scene, at: Sight, w: number, h: number, J: [number, number]) {
     const { gpu, stage } = this, g = gpu.g, V: M4 = Float32Array.from(at.V); for (let c = 0; c < 4; c++) { V[c * 4] -= J[0] * V[c * 4 + 3]; V[c * 4 + 1] -= J[1] * V[c * 4 + 3]; } void w; void h; gpu.into(this.g, this.depth); g.depthMask(true); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE);
-    s.things.slice(0, MOST).forEach((t, i) => { if (t.seen === false) return; const p = gpu.prog(VERT, FIRST(isCloth(t))); if (!p) return; gpu.use(p, { ...at.vals, ...stuffed(t.stuff), zV: V, zB: placed(t), THIN: t.thin ? 1 : 0, SEED: i, ID: i, PASS: this.passes }); stage.draw(t); }); g.disable(g.DEPTH_TEST);
+    s.things.slice(0, MOST).forEach((t, i) => { if (t.seen === false) return; const p = gpu.prog(VERT, FIRST(isCloth(t))); if (!p) return; gpu.use(p, { ...at.vals, ...stuffed(t.stuff), ...(isCloth(t) ? stage.woven(t.stuff) : {}), zV: V, zB: placed(t), THIN: t.thin ? 1 : 0, SEED: i, ID: i, PASS: this.passes }); stage.draw(t); }); g.disable(g.DEPTH_TEST);
   }
   /** Whether there is room for another piece: two may wait, so that the graphics card never stands still. Learns how large they may be, to take about `ms` each. */
   private idle(ms: number, h: number): boolean {

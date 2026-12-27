@@ -5,7 +5,7 @@ import { SHADOWS } from './stage';
 
 /** The drawn look: light falls in steps, shadows have a colour of their own, the edge that faces away from us catches light, and ink runs along everything.
  *  It is drawn like the realistic one, only with less to work out. */
-export const CEL = (ground: boolean) => `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(false)}uniform float EXPO,STEPS,SOFTLY,RIM,FADE,DARK;uniform vec3 SHADE,MID;uniform int CATCH;out vec4 o;
+export const CEL = (ground: boolean) => `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(false, !ground)}uniform float EXPO,STEPS,SOFTLY,RIM,FADE,DARK;uniform vec3 SHADE,MID;uniform int CATCH;out vec4 o;
 /** Rounds down to steps, with an edge that is as sharp as a point of the picture or as soft as is wanted. */
 float cut(float x,float n){x=clamp(x,0.,1.)*n;float f=fract(x),w=max(SOFTLY*.5,min(fwidth(x),.5));return min((floor(x)+smoothstep(1.-w,1.,f))/max(n-1.,1.),1.);}
 void main(){Pt s=surface();float see=1.;if(s.sheer>0.)see=1.-s.sheer*.7;

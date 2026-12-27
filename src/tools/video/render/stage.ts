@@ -1,5 +1,7 @@
 import { towards, viewOf, type View } from '../fire/look';
 import { HEAD, type Gpu, type Prog, type Tex, type Val } from './gpu';
+import { isCloth } from './later';
+import { weave } from '../cloth/weave';
 import type { Net, Scene, Stuff, Thing, V3 } from './scene';
 
 /** Holds the things of a scene on the graphics card, says where everything is seen from, and draws the shadow maps that all looks use. */
@@ -45,13 +47,16 @@ interface Held { va: WebGLVertexArrayObject; px: WebGLBuffer; pn: WebGLBuffer; p
 export interface Sight { view: View; V: M4; mid: V3; R: number; vals: Record<string, Val>; near: number; wide: number }
 export const bounds = (n: Net): [V3, V3] => { const lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9], { x } = n; for (let i = 0; i < x.length; i += 4) for (let a = 0; a < 3; a++) { const v = x[i + a]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; } return [lo, hi]; };
 /** The settings of a material, as the shaders name them. */
-export const stuffed = (s: Stuff): Record<string, Val> => ({ COL: s.colour, TWO: s.second ?? s.colour, GLOW: s.glow ?? [0, 0, 0], ROUGH: s.rough, METAL: s.metal ?? 0, COAT: s.coat ?? 0, FUZZ: s.fuzz ?? 0, SILK: s.silk ?? 0, THRU: s.through ?? 0, SHEER: s.sheer ?? 0, CLEAR: s.clear ?? 0, BEND: s.bend ?? 1.5, DEEP: s.deep ?? 1, BACK: s.back ?? 0, WEAVE: s.weave ?? 5, THREAD: s.thread ?? 0.003, HIGH: s.high ?? 0, CREASE: s.crease ?? 0 });
+export const stuffed = (s: Stuff): Record<string, Val> => ({ COL: s.colour, TWO: s.second ?? s.colour, GLOW: s.glow ?? [0, 0, 0], ROUGH: s.rough, METAL: s.metal ?? 0, COAT: s.coat ?? 0, FUZZ: s.fuzz ?? 0, SILK: s.silk ?? 0, THRU: s.through ?? 0, SHEER: s.sheer ?? 0, CLEAR: s.clear ?? 0, BEND: s.bend ?? 1.5, DEEP: s.deep ?? 1, BACK: s.back ?? 0, WEAVE: s.weave ?? 5, THREAD: s.thread ?? 0.003, HIGH: s.high ?? 0, CREASE: s.crease ?? 0, HEM: s.hem ?? 0, STITCH: s.stitch ?? s.colour, WIDE: s.wide ?? [1, 1], PRINT: s.print ? (s.print.cut ? 2 : 1) : 0, ...(s.print ? { PIC: s.print.tex, FIT: s.print.fit } : {}) });
 
 export class Stage {
   private held = new Map<string, Held>(); private turn = 0; private lampMap?: Tex; private lessMap?: Tex; private skyMap?: Tex; private drawn = '';
   /** \`small\` spares what phones are slow at. */
   constructor(readonly gpu: Gpu, readonly small = false) {}
-  drop() { for (const h of this.held.values()) this.let_(h); this.held.clear(); this.gpu.free(this.lampMap, this.lessMap, this.skyMap); this.lampMap = this.lessMap = this.skyMap = undefined; this.drawn = ''; }
+  drop() { for (const h of this.held.values()) this.let_(h); this.held.clear(); this.gpu.free(this.lampMap, this.lessMap, this.skyMap); this.lampMap = this.lessMap = this.skyMap = undefined; this.drawn = ''; for (const t of this.weaves) if (t) this.gpu.g.deleteTexture(t.t); this.weaves = []; }
+  private weaves: (Tex | undefined)[] = [];
+  /** Close-ups of a fabric and of a crumpled sheet, made when they are first needed. `see` asks for them before anything is drawn, because making them leaves the context in a mess. */
+  woven(s: Stuff): Record<string, Val> { const { gpu, small } = this, g = gpu.g, of = (k: number) => { if (!(k in this.weaves)) { const size = k === 6 || small ? 512 : 1024, t = weave(g, k, size, (v, f) => { const p = gpu.prog(v, f); return p && { p: p.p, at: (n) => p.at.get(n)?.l ?? null }; }, gpu.whole()); this.weaves[k] = t && { t, w: size, h: size, form: 'rgba8' }; } return this.weaves[k]; }; return { WV: of(s.weave ?? 5), WN: of(6) }; }
   private let_(h: Held) { const g = this.gpu.g; g.deleteVertexArray(h.va); for (const b of [h.px, h.pn, h.pu, h.pi]) g.deleteBuffer(b); }
   private hold(key: string, n: Net): Held {
     const g = this.gpu.g; let h = this.held.get(key); const put = (at: number, b: WebGLBuffer, d: ArrayBufferView, how: number) => { g.bindBuffer(at, b); g.bufferData(at, d, how); };
@@ -66,7 +71,7 @@ export class Stage {
 
   /** Where everything is, with the maps of what is in the shade. */
   see(s: Scene, w: number, h: number, light: (d: V3) => V3): Sight {
-    const { gpu, small } = this, g = gpu.g; let lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9]; const signs: string[] = [], floor = floorOf(s), lying = s.things.filter((t) => t.flat); let near_: V3 | undefined, far_: V3 | undefined;
+    const { gpu, small } = this, g = gpu.g; for (const t of s.things) if (isCloth(t)) this.woven(t.stuff); let lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9]; const signs: string[] = [], floor = floorOf(s), lying = s.things.filter((t) => t.flat); let near_: V3 | undefined, far_: V3 | undefined;
     // Sheets come last: what stands on them says how closely the maps look.
     for (const t of [...s.things.filter((t) => !t.flat), ...lying]) { if (t === lying[0] && hi[0] >= lo[0]) { const r = Math.max(...hi.map((x, i) => x - lo[i])) * 0.75; near_ = lo.map((x) => x - r) as V3; far_ = hi.map((x) => x + r) as V3; } if (near_ && lies(t)[0] > 0.9) { signs.push(`${t.id},${t.at ? [...t.at].map((x) => x.toFixed(5)) : ''},${t.catch ?? 0}`); continue; } const [a, b] = this.boundsOf(t.low ?? t.net), m = placed(t); for (let c = 0; c < 8; c++) { const p = [c & 1 ? b[0] : a[0], c & 2 ? b[1] : a[1], c & 4 ? b[2] : a[2]]; for (let k = 0; k < 3; k++) { const v = m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k], q = near_ ? Math.min(far_![k], Math.max(near_[k], v)) : v; if (q < lo[k]) lo[k] = q; if (q > hi[k]) hi[k] = q; } } signs.push(`${t.id},${t.net.moved},${t.net.made},${t.at ? [...t.at].map((x) => x.toFixed(5)) : ''},${t.stuff.sheer ?? 0},${t.catch ?? 0}`); }
     if (!(hi[0] >= lo[0])) { lo = [-1, 0, -1]; hi = [1, 1, 1]; } const mid = lo.map((x, i) => (x + hi[i]) / 2) as V3, R = Math.max(0.05, Math.hypot(...hi.map((x, i) => x - lo[i])) / 2) * 1.02, reach = R * 2, lamps = s.lamps.slice(0, 4), view = viewOf(s.eye, s.stage);

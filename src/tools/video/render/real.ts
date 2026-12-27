@@ -1,5 +1,5 @@
 import { type Gpu, HEAD, type Tex, type Val } from './gpu';
-import { BOUNCE, DRESS, FILM, GRAIN, LAMPS, POINT, ROOM, STUFF } from './light';
+import { BOUNCE, DRESS, FILM, PRINTED, GRAIN, LAMPS, POINT, ROOM, STUFF } from './light';
 import { isCloth, TABLE, tabled, ways } from './later';
 import type { Around } from './room';
 import type { Scene, Thing, V3 } from './scene';
@@ -9,10 +9,10 @@ import { type Forest, RAYS } from './tree';
 
 /** The realistic look, drawn the usual way: every thing once, with four looks a point at its edges. It keeps up with a film. */
 /** From a net to a point of a surface with everything there is to know about it. The first look of all three starts with this. */
-export const SURFACE = (cloth: boolean) => `in vec3 zP,zN;in vec2 zU;uniform vec3 EYE;${STUFF}${cloth ? DRESS : ''}
+export const SURFACE = (cloth: boolean, drawn = false) => `in vec3 zP,zN;in vec2 zU;uniform vec3 EYE;${STUFF}${cloth ? DRESS : drawn ? PRINTED : ''}
 bool FRONT;Pt surface(){Pt s;s.p=zP;s.v=normalize(EYE-zP);s.n=normalize(zN);FRONT=gl_FrontFacing;if(THIN>0){if(!FRONT)s.n=-s.n;}s.g=s.n;if(dot(s.n,s.v)<.01)s.n=normalize(s.n+s.v*(.02-dot(s.n,s.v)));
   vec3 px=dFdx(zP),py=dFdy(zP);vec2 ux=dFdx(zU),uy=dFdy(zU);float turn=ux.x*uy.y-uy.x*ux.y;vec3 t=(px*uy.y-py*ux.y)*sign(turn+1e-20);t-=s.n*dot(t,s.n);s.t=dot(t,t)>1e-16?normalize(t):spin(s.n);
-  s.base=COL;s.warp=COL;s.rough=ROUGH;s.metal=METAL;s.coat=COAT;s.fuzz=FUZZ;s.silk=SILK;s.through=THRU;s.sheer=SHEER;s.clear=CLEAR;s.high=1.;${cloth ? 'dress(s,zU,ux,uy,FRONT);' : ''}
+  s.base=COL;s.warp=COL;s.rough=ROUGH;s.metal=METAL;s.coat=COAT;s.fuzz=FUZZ;s.silk=SILK;s.through=THRU;s.sheer=SHEER;s.clear=CLEAR;s.high=1.;${cloth ? 'dress(s,zU,ux,uy,FRONT);' : drawn ? 'if(!FRONT)s.base=mix(s.base,TWO,BACK);vec4 pic=printed(zU,ux,uy);if(PRINT>1){if(pic.a<.5)discard;pic.a=1.;}s.base=mix(s.base,pic.rgb,pic.a*(FRONT?1.:1.-BACK*.75));' : ''}
   return s;}
 `;
 /** All light that a point of a surface sends to the camera. */
@@ -86,7 +86,7 @@ export class Real {
   paint(s: Scene, at: Sight, all: Around, to: Tex, toon = false, rays = true) {
     const { gpu, stage } = this, g = gpu.g, soft = toon ? {} : this.haze(s, at, to.w, to.h), r = this.space(to.w, to.h); g.bindFramebuffer(g.FRAMEBUFFER, r.f); g.viewport(0, 0, to.w, to.h); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.disable(g.BLEND); g.disable(g.CULL_FACE); g.disable(g.DEPTH_TEST); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
     rays &&= !toon && s.things.some((t) => !t.catch && shiny(t)); if (rays) this.forest.follow(s); const table: Record<string, Val> = rays ? tabled(s, at, all, this.forest) : {}, base: Record<string, Val> = { PUNCH: s.punch, ...at.vals, ...soft, ROOM: all.blur, SOFT: all.soft, ...(toon ? { STEPS: Math.max(2, Math.round(s.toon.steps)), SOFTLY: s.toon.soft, SHADE: s.toon.shade, RIM: s.toon.rim } : {}) }; if (s.behind) gpu.pass(BEHIND, { ...base, ...ways(at) }); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL);
-    const one = (t: Thing, seed: number) => { if (t.catch) { const c = gpu.prog(VERT, toon ? CEL(true) : FLOOR); if (c) { gpu.use(c, { ...base, ...stuffed(t.stuff), zB: placed(t), MID: at.mid, CATCH: 1, DARK: t.catch, FADE: 1e9, THIN: t.thin ? 1 : 0 }); stage.draw(t); } return; } const p = gpu.prog(VERT, toon ? CEL(false) : DRAW(isCloth(t), rays && shiny(t))); if (!p) return; gpu.use(p, { ...base, ...stuffed(t.stuff), zB: placed(t), THIN: t.thin ? 1 : 0, SEED: seed, ...(t.flat ? { RIM: 0 } : {}), ...(rays && shiny(t) ? table : {}) }); stage.draw(t); }, veil = (t: Thing) => !t.catch && ((t.stuff.sheer ?? 0) > 0 || (toon && (t.stuff.clear ?? 0) > 0.5)), shown = s.things.filter((t) => t.seen !== false);
+    const one = (t: Thing, seed: number) => { if (t.catch) { const c = gpu.prog(VERT, toon ? CEL(true) : FLOOR); if (c) { gpu.use(c, { ...base, ...stuffed(t.stuff), zB: placed(t), MID: at.mid, CATCH: 1, DARK: t.catch, FADE: 1e9, THIN: t.thin ? 1 : 0 }); stage.draw(t); } return; } const p = gpu.prog(VERT, toon ? CEL(false) : DRAW(isCloth(t), rays && shiny(t))); if (!p) return; gpu.use(p, { ...base, ...stuffed(t.stuff), ...(isCloth(t) && !toon ? stage.woven(t.stuff) : {}), zB: placed(t), THIN: t.thin ? 1 : 0, SEED: seed, ...(t.flat ? { RIM: 0 } : {}), ...(rays && shiny(t) ? table : {}) }); stage.draw(t); }, veil = (t: Thing) => !t.catch && ((t.stuff.sheer ?? 0) > 0 || (toon && (t.stuff.clear ?? 0) > 0.5)), shown = s.things.filter((t) => t.seen !== false);
     shown.forEach((t, i) => { if (!veil(t)) one(t, i); });
     if (s.ground.kind !== 'none') { const p = gpu.prog(VERT, toon ? CEL(true) : FLOOR), t = groundAt(s, at); if (p) { gpu.use(p, { ...base, ...stuffed(t.stuff), zB: t.at ? placed(t) : SAME, MID: at.mid, CATCH: s.ground.kind === 'catch' ? 1 : 0, DARK: s.ground.shadow, FADE: at.R * 9 }); if (s.ground.kind === 'catch') { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); } stage.draw(t); g.disable(g.BLEND); g.depthMask(true); } }
     // What lets things behind it through comes last: first the sides that look away, then those that look here.

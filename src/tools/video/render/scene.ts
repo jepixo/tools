@@ -1,5 +1,6 @@
 import type { V3 } from '../fire/grid';
 import type { Eye } from '../fire/look';
+import type { Tex } from './gpu';
 
 export type { V3, Eye };
 /** What everything in a scene has in common. Fire, water, cloth and objects fill these in, and all three looks read them. Metres, seconds, linear light. */
@@ -16,6 +17,8 @@ export interface Stuff {
   /** 1 is clear, like glass or water. Then `bend` is how strongly it bends light, and `colour` is left of white light after a metre divided by `deep`. */ clear?: number; bend?: number; deep?: number;
   /** It gives light of its own. */ glow?: V3;
   /** Cloth: threads across, the back, the weave, metres from thread to thread, how high they stand, small creases. */ second?: V3; back?: number; weave?: number; thread?: number; high?: number; crease?: number;
+  /** How large the sheet is in metres, how far from its edge it is stitched, and the colour of those stitches. */ wide?: [number, number]; hem?: number; stitch?: V3;
+  /** A picture on it: how much of it lies on the sheet across and up, how often it repeats, and whether what is see-through in it is cut away. `made` counts up with what it shows, `mean` is its colour from afar. */ print?: { tex: Tex; fit: [number, number, number, number]; cut: boolean; made: number; mean?: V3 };
 }
 /** A lamp as fire has it, with a size. */
 export interface Lamp { kind: 'sun' | 'lamp' | 'spot'; round: number; up: number; pos: V3; aim: V3; cone: number; edge: number; colour: V3; /** Of a lamp it is what arrives one metre away. */ power: number; /** How large it is: a radius in metres, or for a sun half its width in degrees. The larger, the softer its shadows. */ wide?: number }

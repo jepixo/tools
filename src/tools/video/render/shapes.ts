@@ -17,5 +17,14 @@ export const block = (a: number, b: number, c: number, soft = 0.04, N = 6): Net 
 export const plane = (a: number, c: number): Net => { const b = bag(); sheet(b, 1, 1, (u, v) => [[(u * 2 - 1) * a, 0, (v * 2 - 1) * c], [0, 1, 0]], true); return done(b); };
 /** The same, round. */
 export const disc = (r: number, U = 96): Net => { const b = bag(); sheet(b, U, 1, (u, v) => [[Math.cos(u * T) * r * v, 0, Math.sin(u * T) * r * v], [0, 1, 0]], false); return done(b); };
+/** Makes a net wider, higher and deeper. */
+export const stretch = (n: Net, a: number, b: number, c: number): Net => { const x = n.x.slice(), face = n.face.slice(); for (let i = 0; i < x.length; i += 4) { x[i] *= a; x[i + 1] *= b; x[i + 2] *= c; const p = face[i] / a, q = face[i + 1] / b, r = face[i + 2] / c, l = Math.hypot(p, q, r) || 1; face[i] = p / l; face[i + 1] = q / l; face[i + 2] = r / l; } return { ...n, x, face }; };
+/** A line that is turned round the upright axis, with its own idea of which way each of its points faces: how far out, how high, and that way. */
+const spun = (line: [number, number, number, number][], U = 72): Net => { const b = bag(); sheet(b, U, line.length - 1, (u, v) => { const [r, y, n, m] = line[Math.round(v * (line.length - 1))]; return [[Math.cos(u * T) * r, y, Math.sin(u * T) * r], [Math.cos(u * T) * n, m, Math.sin(u * T) * n]]; }, true); return done(b); };
+/** A quarter of a round edge. */
+const edge = (r: number, y: number, soft: number, from: number, to: number): [number, number, number, number][] => Array.from({ length: 7 }, (_, i) => { const a = ((from + ((to - from) * i) / 6) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [r + c * soft, y + s * soft, c, s]; });
+/** A tube that is `h` high to both sides, with lids and round edges. */
+export const tube = (r: number, h: number, soft: number): Net => spun([[0, -h, 0, -1], ...edge(r - soft, -h + soft, soft, -90, 0), ...edge(r - soft, h - soft, soft, 0, 90), [0, h, 0, 1]]);
+export const cone = (r: number, h: number): Net => { const l = Math.hypot(r, 2 * h), n = (2 * h) / l, m = r / l; return spun([[0, -h, 0, -1], [r, -h, 0, -1], [r, -h, n, m], ...Array.from({ length: 8 }, (_, i): [number, number, number, number] => [r * (1 - (i + 1) / 8), -h + (2 * h * (i + 1)) / 8, n, m])]); };
 /** Turned round the upright axis by degrees, scaled, and put somewhere. */
 export const put = (pos: V3, turn = 0, size = 1): Float32Array => { const a = (turn * Math.PI) / 180, c = Math.cos(a) * size, s = Math.sin(a) * size; return Float32Array.from([c, 0, -s, 0, size, 0, s, 0, c, ...pos]); };

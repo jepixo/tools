@@ -54,7 +54,8 @@ export class Gpu {
     }
   }
   /** One triangle that covers everything. */
-  cover() { const g = this.g; if (!this.flat) { this.flat = g.createVertexArray()!; g.bindVertexArray(this.flat); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); } g.bindVertexArray(this.flat); g.drawArrays(g.TRIANGLES, 0, 3); }
+  cover() { const g = this.g; g.bindVertexArray(this.whole()); g.drawArrays(g.TRIANGLES, 0, 3); }
+  whole(): WebGLVertexArrayObject { const g = this.g; if (!this.flat) { this.flat = g.createVertexArray()!; g.bindVertexArray(this.flat); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); } return this.flat; }
   /** Runs a program over every point of some textures. */
   run(frag: string, to: Tex[], vals: Record<string, Val>, level = 0): boolean { const p = this.prog(FULL, HEAD + frag); if (!p) return false; this.into(to, undefined, level); this.use(p, vals); this.cover(); return true; }
   /** The same into whatever is drawn into now. */

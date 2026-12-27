@@ -1,3 +1,4 @@
+import { TILE } from '../cloth/weave';
 import { ROOM } from './room';
 
 /** How light and things act on each other. All looks use the same words, so that a thing keeps its colours when the look changes.
@@ -39,23 +40,20 @@ export { ROOM };
 /** What a point of a thing is made of. Things that need more than one colour bring words of their own: \`dress\` changes the point. */
 export const STUFF = `uniform vec3 COL,GLOW,TWO;uniform float ROUGH,METAL,COAT,FUZZ,SILK,THRU,SHEER,CLEAR,BEND,DEEP,BACK,THREAD,HIGH,CREASE,SEED;uniform int WEAVE,THIN;
 `;
-/** The threads of cloth: how high the cloth is at a place and which of the two threads lies on top. Counts in threads. 0 plain, 1 twill, 2 satin, 3 knit, 4 leather, 5 smooth. */
-export const THREADS = `float zR(vec2 p){return fract(sin(dot(mod(p,289.),vec2(127.1,311.7)))*43758.5453);}
-float zNoise(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(zR(i),zR(i+vec2(1.,0.)),f.x),mix(zR(i+vec2(0.,1.)),zR(i+1.),f.x),f.y);}
-vec2 zThread(vec2 c,int k){vec2 i=floor(c),f=c-i,g=sqrt(max(1.-(2.*f-1.)*(2.*f-1.),0.));
-if(k==3){vec2 q=vec2(c.x*.5,c.y*.62);float s=abs(fract(q.x)-.5)*2.,y=fract(q.y+s*.75);float a=1.-pow(abs(y*2.-1.),2.2),b=sqrt(max(1.-pow(abs(s*2.-1.),2.5),0.));return vec2(a*b,step(.5,fract(q.x)));}
-if(k==4){vec2 q=c*.45,b=floor(q);float a=9.,d=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 e=b+vec2(x,y),z=e+.15+.7*vec2(zR(e),zR(e+17.3))-q;float l=dot(z,z);if(l<a){d=a;a=l;}else if(l<d)d=l;}return vec2(smoothstep(.0,.35,sqrt(d)-sqrt(a))*.8+.2*zNoise(c*2.),1.);}
-float m=k==0?2.:k==1?4.:5.,over=k==0?step(mod(i.x+i.y,2.),.5):k==1?step(mod(i.x+i.y,4.),2.5):step(mod(i.x*2.+i.y,5.),3.5);
-float w=k==0?.5+.5*g.y:.62+.38*sin(3.14159*clamp((mod((k==1?i.x+i.y:i.x*2.+i.y),m)+f.y)/(m-1.),0.,1.));return over>.5?vec2(g.x*w,1.):vec2(g.y*(.45+.4*g.x)*(k==0?1.:.75),0.);}
-/** How high small creases are. They are sharp lines that cross, as in linen that was worn. */
-float zFold(vec2 p){float s=0.,a=1.;for(int i=0;i<3;i++){p=mat2(.8,.6,-.6,.8)*p*1.7+3.1;float r=1.-abs(zNoise(p+zNoise(p*.7)*1.5)*2.-1.);s+=a*r*r*r;a*=.55;}return s;}
+/** A picture that lies on a sheet of cloth. `q` is the place on the sheet in metres. */
+export const PRINTED = `uniform sampler2D PIC;uniform vec4 FIT;uniform vec2 WIDE;uniform int PRINT;vec4 printed(vec2 q,vec2 dx,vec2 dy){if(PRINT==0)return vec4(0.);vec2 e=(q/WIDE-.5)*FIT.xy;e=FIT.z>1.?fract(e*FIT.z+.5):e+.5;if(min(e.x,e.y)<0.||max(e.x,e.y)>1.)return vec4(0.);vec2 k=FIT.xy*FIT.z/WIDE;vec4 c=textureGrad(PIC,e,dx*k,dy*k);return vec4(pow(max(c.rgb,0.),vec3(2.2)),c.a);}
 `;
-/** Cloth close up. \`q\` is the place on the sheet in metres, \`dx\` and \`dy\` how it changes from point to point, \`front\` which side is seen. */
-export const DRESS = `${THREADS}void dress(inout Pt s,vec2 q,vec2 dx,vec2 dy,bool front){vec2 c=q/THREAD;float side=front?1.:-1.,wide=max(length(dx),length(dy))/THREAD,near=WEAVE==5?0.:1.-smoothstep(.16,.42,wide),top=WEAVE==1||WEAVE==2?.77:WEAVE==0?.5:1.,high=.75;vec2 g=vec2(0.);vec3 b=cross(s.n,s.t);
-  if(near>.003){vec2 h=zThread(c,WEAVE);float e=.12;g=clamp(vec2(zThread(c+vec2(e,0.),WEAVE).x-h.x,zThread(c+vec2(0.,e),WEAVE).x-h.x)/e*HIGH*near,-1.6,1.6);top=mix(top,h.y,near);high=mix(high,.62+.3*h.x,near);}
-  if(CREASE>0.){vec2 k=q*7.;float e=.05,h=zFold(k);g+=vec2(zFold(k+vec2(e,0.))-h,zFold(k+vec2(0.,e))-h)/e*CREASE*.55;}
+/** Cloth close up, with its threads, creases, hem and print. The threads come from pictures that the cloth makes once, with smaller copies, so they blur into their mean from afar.
+ *  `q` is the place on the sheet in metres, `dx` and `dy` how it changes from point to point, `front` which side is seen. */
+export const DRESS = `${PRINTED}uniform sampler2D WV,WN;uniform float HEM;uniform vec3 STITCH;
+void dress(inout Pt s,vec2 q,vec2 dx,vec2 dy,bool front){float side=front?1.:-1.;vec3 b=cross(s.n,s.t);vec2 c=q/THREAD,ct=c/${TILE}.;float wide=max(length(dx),length(dy))/THREAD,lost=smoothstep(.1,.6,wide);
+  vec4 pic=printed(q,dx,dy);if(PRINT>1){if(pic.a<.5)discard;pic.a=1.;}vec4 w4=textureGrad(WV,ct,dx/THREAD/${TILE}.*1.8,dy/THREAD/${TILE}.*1.8),w5=textureGrad(WN,q*1.7,dx*1.7,dy*1.7),w6=textureGrad(WN,q*.61+.37,dx*.61,dy*.61);
+  float top=w4.a,high=mix(1.,w4.b/.72,min(HIGH*1.6,1.)),worn=clamp((w5.b+w6.b)*.5/.72-.72,0.,1.);vec2 g=(w4.xy-.5)*6.*HIGH;g+=((w5.xy-.5)*.55+(w6.xy-.5)*.75)*CREASE*3.;
+  float hem=0.,sew=0.;if(HEM>0.){vec2 ed=min(q,WIDE-q),es=vec2(q.x<WIDE.x*.5?1.:-1.,q.y<WIDE.y*.5?1.:-1.);bool aside=ed.x<ed.y;float e=min(ed.x,ed.y),al=aside?q.y:q.x,fw=max(length(aside?vec2(dx.x,dy.x):vec2(dx.y,dy.y)),1e-6),fine=1.-smoothstep(HEM*.1,HEM*.45,fw);hem=1.-smoothstep(HEM-fw,HEM+fw,e);
+    float edge=exp(-pow((e-HEM)/(HEM*.13+fw),2.)),lip=exp(-e/(HEM*.16+fw)),d=(e-HEM*.78)/(HEM*.07+fw*.6),run=fract(al/(HEM*.42)),dash=smoothstep(0.,.12,run)*smoothstep(.78,.66,run);sew=exp(-d*d)*mix(.6,dash,fine)*fine;vec2 pull=aside?vec2(es.x,0.):vec2(0.,es.y);g+=pull*(-edge*.5+lip*.7+d*exp(-d*d)*-.6*dash)*fine;high*=1.-edge*.28*fine-.22*exp(-d*d*.35)*(1.-sew)*fine;}
   s.n=normalize(s.n-side*(s.t*g.x*side+b*g.y));if(dot(s.n,s.v)<.02)s.n=normalize(s.n+s.v*(.04-dot(s.n,s.v)));s.t=normalize(s.t-s.n*dot(s.t,s.n));
-  vec3 warp=s.base,weft=TWO;if(!front){vec3 w=mix(warp,weft,BACK);weft=mix(weft,warp,BACK);warp=w;}s.warp=warp;s.base=mix(weft,warp,top)*(.72+.28*high/.75);s.base*=1.-.06*near*zR(floor(c.xx)+SEED);
-  if(WEAVE<4&&HIGH>0.){float k=1.-smoothstep(.15,.6,wide*.3);if(k>0.){float y=zNoise(vec2(c.x*.3,c.y*.018))+zNoise(vec2(c.y*.3,c.x*.018)+7.)-1.;s.base*=1.+y*k*.22*min(HIGH,1.);}}
-  float pile=s.fuzz*s.fuzz;s.base*=mix(1.,.25+1.1*pow(1.-max(dot(s.n,s.v),0.),1.5),pile);s.high=min(high*1.2,1.);if(WEAVE==2&&top<.4)s.t=cross(s.n,s.t);}
+  vec3 warp=s.base,weft=TWO;if(!front){vec3 w=mix(warp,weft,BACK);weft=mix(weft,warp,BACK);warp=w;}s.warp=warp;top=clamp(top-worn*CREASE*1.4,0.,1.);
+  float yarns=(textureGrad(WN,q*vec2(9.7,.7),dx*vec2(9.7,.7),dy*vec2(9.7,.7)).a+textureGrad(WN,q*vec2(.8,8.9)+.5,dx*vec2(.8,8.9),dy*vec2(.8,8.9)).a-1.)*(WEAVE>3?.25:WEAVE==3?.4:.85)*min(HIGH*1.5,1.);
+  s.base=mix(weft,warp,top)*(1.+yarns*.45);s.base=mix(s.base,pic.rgb*(1.+yarns*.12),pic.a*(front?1.:1.-BACK*.75));s.base=mix(s.base,STITCH,sew*.9);s.sheer*=1.-hem*.45;
+  float pile=s.fuzz*s.fuzz;s.base*=mix(1.,.25+1.1*pow(1.-max(dot(s.n,s.v),0.),1.5),pile);s.rough=clamp(sqrt(s.rough*s.rough+lost*HIGH*HIGH*.22),.04,1.);s.high=clamp(high,0.,1.);if(WEAVE==2&&top<.4)s.t=cross(s.n,s.t);}
 `;
