@@ -1,4 +1,5 @@
 import { allAt, anyMoving } from '../audio/auto';
+import type { V3 } from './fire/grid';
 import { ready, setEase } from '../audio/devices';
 import { EMPTY, Rig, laid, leveled, mixdown, type Loudness, type Project as Desk } from '../audio/mixer';
 import { RATE, fade, film, gifOf, song, stillsOf } from './film';
@@ -244,17 +245,22 @@ export class Engine {
   }
   /** The picture of the file a source node brings in. A film in it runs along with the clip, over and over. */
   private feeder = (clip: Layer, local?: number, live = false) => (n: ColourNode, how?: { w: number; h: number; picture?: Shot; looks?: Shot[] }) => {
-    if (n.group?.fire) return fires().ask({ ...this.fireOf(clip), step: n.group.fire, t: this.when_(clip, local), w: how?.w ?? 1, h: how?.h ?? 1, picture: how?.picture, looks: how?.looks, how: local === undefined || !how ? 'look' : this.exact || this.exactly ? 'exact' : live ? 'live' : 'still', again: () => this.again() });
+    if (n.group?.fire) return fires().ask({ ...this.fireOf(clip), goes: how && this.goes(clip, how), step: n.group.fire, t: this.when_(clip, local), w: how?.w ?? 1, h: how?.h ?? 1, picture: how?.picture, looks: how?.looks, how: local === undefined || !how ? 'look' : this.exact || this.exactly ? 'exact' : live ? 'live' : 'still', again: () => this.again() });
     const a = n.asset ? this.assets.get(n.asset) : undefined; if (!a || a.kind === 'audio') return undefined; if (a.kind === 'image') return this.image(a, nodeValue(n, 's.hold') > 0.5 ? nodeValue(n, 's.at') : Math.max(0, (local ?? 0) * nodeValue(n, 's.speed') - nodeValue(n, 's.late')), this.exporting ? Math.min(4096, Math.max(this.picture.width, this.picture.height)) : 1280); const id = `${clip.id}/${n.id}`; if (a.line) return this.inner.get(id)?.e.picture; const el = this.element({ id, asset: a.id } as Clip, 'video') as HTMLVideoElement | undefined; if (!el) return undefined;
     if (local !== undefined) { this.fed.add(id); const { at, fast, hold } = this.when(n, a, clip, local); this.follow(el, at, Math.min(16, Math.max(0.0625, fast)), 0, live && !hold, el.paused); } return this.shot(el);
   };
   private readonly me = ++engines; private burning = new WeakMap<Layer, { moving: unknown; at: (t: number) => ColourNode[] }>();
   /** The moment of a layer in the time its keyframes are in. */
   private when_(x: Layer, local = 0) { return 'asset' in x ? x.from + local * x.speed : local; }
+  /** How a layer is carried over the picture, for a fire in it that feels that. */
+  private goes(x: Layer, s: { w: number; h: number }): ((t: number) => V3) | undefined {
+    const raw = layerOf(this.project, x.id); if (!raw || !('x' in raw) || !raw.nodes?.some((n) => (n.v['s.firesim.feel'] ?? 0) > 0) || !['x', 'y'].some((k) => raw.keys?.[k] || raw.fns?.[k] || raw.drives?.[k])) return undefined; const W = this.picture.width, H = this.picture.height;
+    return (t) => { const v = still(raw as Clip, t), a = 'asset' in raw && this.assets.get(raw.asset as string), h = a ? a.h * (v.fill ? Math.max : Math.min)(W / a.w, H / a.h) * v.scale : s.h; const k = Math.max(1, h * (v.nodes ?? []).reduce((q, n) => (n.fx === 'xform' && !n.off && !n.within ? q * (n.v['f.xform.zoom'] ?? 1) : q), 1)); return [(v.x * W) / k, (v.y * H) / k, 0]; };
+  }
   /** What a fire has to know about its layer. A film that was cut in two burns on in its second half, for as long as it takes to look the same. */
   fireOf(clip: Layer) {
     const raw = layerOf(this.project, clip.id) ?? clip; let k = this.burning.get(raw);
-    if (!k) { const own = new Set([...fullOf(raw).filter(isFire), ...(raw.nodes ?? []).filter(isGroup)].map((n) => n.id)), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1])), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
+    if (!k) { const own = new Set([...fullOf(raw).filter(isFire), ...(raw.nodes ?? []).filter(isGroup)].map((n) => n.id)), feels = (raw.nodes ?? []).some((n) => (n.v['s.firesim.feel'] ?? 0) > 0), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1]) || (feels && (id === 'x' || id === 'y'))), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
     return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', ...k };
   }
   /** Where the film of a source node stands. It starts over at its end. */
