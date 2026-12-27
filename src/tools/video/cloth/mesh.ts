@@ -2,11 +2,11 @@ import { posed, type V3 } from './things';
 
 /** A sheet of cloth before anything happens to it. */
 export interface Piece {
-  kind: 'sheet' | 'round' | 'pennant' | 'picture' | 'panel'; /** Metres. */ size: [number, number]; /** Where its middle is, and how it is turned. Without a turn it stands upright and looks at you. */ pos: V3; turn: V3;
+  kind: 'sheet' | 'round' | 'pennant' | 'picture' | 'panel' | 'sail' | 'cape'; /** Metres. */ size: [number, number]; /** Where its middle is, and how it is turned. Without a turn it stands upright and looks at you. */ pos: V3; turn: V3;
   /** Points on its longest side. */ detail: number;
   /** Flat, in folds like a curtain, bent round into a tube, or crumpled. */ form: 'flat' | 'folds' | 'tube' | 'crumpled'; /** How much of that. */ much: number;
   /** For a sheet that is cut like a picture: how much is there, the lowest row first. */ mask?: { w: number; h: number; d: Uint8Array };
-  /** For a panel of a garment: how wide it is at the bottom, below the sleeve and at the top as shares of its width, and how far the shoulders slope and the neck dips as shares of its height, with how wide the neck is. */ cutout?: { hem: number; /** How wide it is at the waist, and how high up that is. */ waist?: [number, number]; chest: number; at: number; top: number; slope: number; neck: number; dip: number };
+  /** For a panel of a garment: how wide it is at the bottom, below the sleeve and at the top as shares of its width, and how far the shoulders slope and the neck dips as shares of its height, with how wide the neck is. */ cutout?: { hem: number; /** How wide it is at the waist, and how high up that is. */ waist?: [number, number]; chest: number; at: number; top: number; slope: number; neck: number; dip: number; /** With sleeves it is as wide as from cuff to cuff. How wide the body is, how high up the sleeves begin, and by how much of its height they hang down at the cuff and get narrower to there. */ sleeve?: { body: number; under: number; drop: number; taper: number } };
   /** Thickness of its fabric in metres. */ thick: number;
 }
 /** Sides of a sheet, in the order that the menus have them. */
@@ -34,13 +34,20 @@ export function sheet(pieces: Piece[], seed: number): Mesh {
     // A square is there when the middle of it is on the sheet.
     const there = (i: number, j: number) => {
       const u = (i + 0.5) / (nx - 1), v = (j + 0.5) / (ny - 1); if (p.kind === 'round') { const a = u * 2 - 1, b = v * 2 - 1; return a * a + b * b < 1; } if (p.kind === 'pennant') return Math.abs(v * 2 - 1) < 1 - u * 0.97;
+      if (p.cutout?.sleeve && v < p.cutout.sleeve.under && Math.abs(u * 2 - 1) > p.cutout.sleeve.body) return false;
       if (p.kind === 'picture' && p.mask) { const { w: W, h: H, d } = p.mask, r = 0.6; for (const [a, b] of [[0, 0], [-r, 0], [r, 0], [0, -r], [0, r]]) { const x = Math.floor(((i + 0.5 + a) / (nx - 1)) * W), y = Math.floor(((j + 0.5 + b) / (ny - 1)) * H); if (x >= 0 && y >= 0 && x < W && y < H && d[y * W + x] > 100) return true; } return false; } return true;
     };
     const point = (i: number, j: number) => {
       const o = j * nx + i; if (id[o] >= 0) return id[o]; id[o] = X.length / 3; let u = i * gx, v = j * gy;
       // The edge of a round sheet follows the circle.
       if (p.kind === 'round' && [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => i < a || j < b || i - a >= nx - 1 || j - b >= ny - 1 || !there(i - a, j - b))) { const a = (u / w) * 2 - 1, b = (v / h) * 2 - 1, l = Math.sqrt(a * a + b * b); u = ((a / l + 1) / 2) * w; v = ((b / l + 1) / 2) * h; }
-      if (p.kind === 'panel' && p.cutout) {
+      if (p.kind === 'cape') { u = w / 2 + (u - w / 2) * (1 - 0.62 * (v / h) ** 1.3); v += 0.05 * h * (((u / w) * 2 - 1) ** 2) * (1 - v / h); }
+      if (p.kind === 'sail') u *= 1 - 0.8 * (v / h) + 0.09 * Math.sin((v / h) * Math.PI);
+      if (p.kind === 'panel' && p.cutout?.sleeve) {
+        const { sleeve: { body, under, drop, taper }, hem, waist, slope, neck, dip } = p.cutout, f = u / w, z = Math.abs(f * 2 - 1), e = v / h, soft = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); }, out = Math.max(0, z - body * 0.6) / (1 - body * 0.6), in_ = z / Math.max(0.02, neck), low = (in_ < 1 ? dip * (1 - in_ * in_) ** 0.6 : 0) + slope * Math.min(1, z / body);
+        const thin = e < under ? 1 + (hem - 1) * (1 - e / under) - (waist ? (1 - waist[0]) * (1 - Math.min(1, Math.abs(e - waist[1]) / 0.3) ** 2) : 0) : 1; u = w / 2 + (f - 0.5) * w * thin; const mid = (1 + under) / 2, narrow = e > under ? mid + (e - mid) * (1 - taper * Math.max(0, z - body) / (1 - body)) : e;
+        v = h * (narrow - drop * out * soft(e / under) - low * e ** 3);
+      } else if (p.kind === 'panel' && p.cutout) {
         const { hem, waist, chest, at, top, slope, neck, dip } = p.cutout, f = u / w, z = Math.abs(f * 2 - 1), e = v / h, soft = (t: number) => t * t * (3 - 2 * t), broad = e < at ? (!waist ? hem + (chest - hem) * (e / at) : e < waist[1] ? waist[0] + (hem - waist[0]) * (1 - e / waist[1]) ** 1.25 : waist[0] + (chest - waist[0]) * soft((e - waist[1]) / (at - waist[1]))) : chest + (top - chest) * soft((e - at) / (1 - at)), in_ = z / Math.max(0.05, neck), low = slope * z + (in_ < 1 ? dip * (1 - in_ * in_) ** 0.6 : 0); u = w / 2 + (f - 0.5) * w * broad; v = h * e * (1 - low * e ** 3);
       }
       const a = u - w / 2, b = v - h / 2, m = Math.min(1, Math.max(0, p.much)); let q: V3 = [a, b, 0];
