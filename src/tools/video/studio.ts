@@ -36,7 +36,7 @@ export interface Studio {
   gradeAll: (g: Grade) => void; cutAll: (id: string) => void; transition: (id: string, kind: TransitionKind | null) => void;
   browse: (kind: 'media' | 'audio') => void; take: (files: File[], put: boolean) => Promise<Asset[]>; place: (list: Asset[], at?: number, over?: boolean) => void; hide: (a: Asset) => void;
   addText: (style: Omit<TextItem, 'id' | 'start' | 'duration'>) => void; record: () => void; save: () => void;
-  /** Begins a drawing over the video at the playhead. */ draw: () => void; /** Lays a fire over the video at the playhead. */ fire: () => void;
+  /** Begins a drawing over the video at the playhead. */ draw: () => void; /** Lays a fire over the video at the playhead. Only a film can burn: the studios for still pictures have none. */ fire?: () => void;
   /** The main timeline, with all others in `lines`. */ root: Project; /** The timelines that are open, one inside the other. None means the main one is on the table. */ trail: Line[];
   /** Puts a timeline on the table. With a clip it opens at the moment the playhead is on. */ openLine: (id: string, clip?: string) => void; /** One step back, or to a timeline of the trail; '' is the main one. */ closeLine: (to?: string) => void; addLine: () => void;
   /** Makes a timeline of the chosen strip or of the marked part. */ fold: (of: 'sel' | 'range') => void; /** Puts what a strip holds back on this timeline. */ unfold: (clip: string) => void;

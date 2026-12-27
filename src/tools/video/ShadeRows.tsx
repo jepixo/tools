@@ -64,7 +64,7 @@ export const ShadeRow: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: Col
   if (x.shade === 'ramp') return <div className="nr-extra is-ramp" style={style} {...menu(acts, x.name)}><Ramp s={s} sel={sel} n={n} dials={x.dials!} at={Number(x.id)} flip={flip} /></div>;
   if (x.shade === 'curve') return <div className="nr-extra is-curve" style={style}><Bend n={n} high={high} /></div>;
   if (x.shade === 'code') return <div className="nr-extra is-code" style={style}><Code n={n} name={x.name} say={x.say!} flip={flip} /></div>;
-  if (x.shade === 'bake') return <div className="nr-extra is-bake" style={style}><Bake s={s} sel={sel} n={n} flip={flip} /></div>;
+  if (x.shade === 'bake') return !s.fire ? <div className="nr" style={style}><span>Burns in the Video Studio</span></div> : <div className="nr-extra is-bake" style={style}><Bake s={s} sel={sel} n={n} flip={flip} /></div>;
   if (x.shade === 'say') return <div className="nr nr-sock" style={style}><Words n={n} name={x.name} say={x.say!} flip={flip} /></div>;
   const dye = x.shade === 'dye' || x.sock?.t === 'c', opens = x.open !== undefined && !x.fed;
   return <div className={cx('nr nr-sock', x.fed && 'is-wired')} style={style} data-tile={opens ? x.id : undefined} {...menu(acts, x.name)}>{port}{x.say ? <Words n={n} name={x.name} say={x.say} flip={flip} /> : opens ? <button type="button" className="nr-open" aria-expanded={x.open} aria-label={x.name} onClick={turn}><IconChevronDown size={13} /><span>{x.name}</span>{!dye && !x.open && <Numbers s={s} sel={sel} ids={ids} />}</button> : <span>{x.name}</span>}{opens && dye && <Swatch s={s} sel={sel} name={x.name} ids={ids} />}</div>;
