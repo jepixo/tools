@@ -9,6 +9,7 @@ export default {
   'shell.category.PDF': 'PDF',
   'shell.category.Images': 'Images',
   'shell.category.Audio': 'Audio',
+  'shell.category.Video': 'Video',
   'shell.category.Text': 'Text',
   'shell.category.Developer': 'Developer',
   'shell.category.Calculators': 'Calculators',

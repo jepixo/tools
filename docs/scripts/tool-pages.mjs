@@ -22,7 +22,7 @@ const tools = registry
   });
 
 const pages = {
-  pdf: 'PDF', images: 'Images', audio: 'Audio', text: 'Text', developer: 'Developer',
+  pdf: 'PDF', images: 'Images', audio: 'Audio', video: 'Video', text: 'Text', developer: 'Developer',
   calculators: 'Calculators', student: 'Student', utilities: 'Utilities', 'file-conversion': 'File Conversion',
 };
 

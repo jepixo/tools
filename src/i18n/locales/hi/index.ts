@@ -3,7 +3,8 @@ import ui from './ui';
 import shell from './shell';
 import studio from './studio';
 import small from './small';
+import film from './film';
 import tools from './tools';
 
-const bundle: LocaleBundle = { messages: { ...ui, ...shell, ...studio, ...small }, tools };
+const bundle: LocaleBundle = { messages: { ...ui, ...shell, ...studio, ...small, ...film }, tools };
 export default bundle;

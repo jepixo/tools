@@ -5,6 +5,7 @@ export type ToolCategory =
   | 'PDF'
   | 'Images'
   | 'Audio'
+  | 'Video'
   | 'Text'
   | 'Developer'
   | 'Calculators'

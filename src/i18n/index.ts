@@ -3,6 +3,7 @@ import ui from './locales/en/ui';
 import shell from './locales/en/shell';
 import studio from './locales/en/studio';
 import small from './locales/en/small';
+import film from './locales/en/film';
 import { setLive } from './live';
 
 export { LanguageSwitcher } from './LanguageSwitcher';
@@ -22,7 +23,7 @@ export const LOCALE_NAMES: Record<Locale, string> = {
 };
 
 export type Message = string | ({ other: string } & Partial<Record<Intl.LDMLPluralRule, string>>);
-const english = { ...ui, ...shell, ...studio, ...small };
+const english = { ...ui, ...shell, ...studio, ...small, ...film };
 export type MessageKey = keyof typeof english;
 export type Messages = Record<MessageKey, Message>;
 /** tool id -> [name, description]. English comes from the registry. */
