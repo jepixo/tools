@@ -12,6 +12,15 @@ export async function shaken(url: string, a: number, b: number, on: (share: numb
   const all = Math.max(4, Math.min(600, Math.round((b - a) * 24))), way: number[][] = [], times: number[] = []; let spots: ReturnType<typeof spotter> | undefined, k = 0, high = 1, x = 0, y = 0, z = 0, r = 0;
   const done = await walk(url, Array.from({ length: all + 1 }, (_, i) => a + ((b - a) * i) / all), WIDE, (d, h, share, at) => { times.push(at); spots ??= spotter((high = Math.round(WIDE * h) / WIDE), 120); spots.next(d, WIDE); if (k) { const l = spots.paths.flatMap((p) => { const o = (k - p.from) * 2; return o >= 2 && o < p.at.length ? [[p.at[o - 2], p.at[o - 1], p.at[o], p.at[o + 1]] as [number, number, number, number]] : []; }), m = agreed(l, true); if (m) { const c = m[0], s = m[3], nx = c * x - s * y + m[2], ny = s * x + c * y + m[5]; x = nx; y = ny; z += Math.log(Math.hypot(c, s)); r += Math.atan2(s, c); } } way.push([x, y, z, r]); k++; return on(share); }); return done ? { way, times, high } : null;
 }
+/** The same for a film of any length. It is watched in pieces short enough to see every picture, and each piece goes on where the last one ended. */
+export async function watched(url: string, to: number, on: (share: number) => boolean): Promise<Shake | null> {
+  const n = Math.max(1, Math.ceil(to / 24)), out: Shake = { way: [], times: [], high: 1 }; let [X, Y, Z, R] = [0, 0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const p = await shaken(url, (to * i) / n, (to * (i + 1)) / n, (q) => on((i + q) / n)); if (!p) return null; out.high = p.high;
+    const l = p.way.map(([x, y, z, r]) => { const k = Math.exp(z), c = Math.cos(r) * k, s = Math.sin(r) * k; return [c * X - s * Y + x, s * X + c * Y + y, Z + z, R + r]; }); l.forEach((m, j) => { if (!out.times.length || p.times[j] > out.times.at(-1)! + 1e-3) { out.way.push(m); out.times.push(p.times[j]); } }); if (l.length) [X, Y, Z, R] = l.at(-1)!;
+  }
+  return out.way.length > 1 ? out : null;
+}
 /** The opposite of the shaking, and how much larger the picture has to be so that its edges stay out of sight. `how` is 1 for a little, 2 for more and 3 for a picture that stands still. */
 export function calmed({ way, times, high }: Shake, how: number): { zoom: number; l: { t: number; v: number[] }[] } {
   const n = way.length - 1;

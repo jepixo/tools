@@ -75,6 +75,8 @@ const WANTS: Record<string, string[]> = {
   'Old Film & VHS Effect': ['vhs', 'old film effect'],
   'Glitch Video': ['rgb split', 'glitch effect'],
   'Cartoon & Sketch Video': ['cartoon video', 'halftone video'],
+  'Voice Recorder': ['voice recorder', 'record my voice', 'voice memo', 'dictaphone'], 'Spectrogram Viewer': ['spectrogram', 'see sound'], 'Remove One Sound': ['remove a cough', 'spectral repair', 'remove beep'], 'Video Scopes': ['vectorscope', 'waveform monitor', 'rgb parade'], 'Photo Histogram & Scopes': ['histogram', 'photo histogram', 'blown highlights'],
+  'Blur Part of a Video': ['blur face in video', 'blur license plate video', 'hide face video'], 'Stabilize Video': ['stabilize video', 'shaky video', 'remove camera shake'], 'Slides to Video or GIF': ['slides to video', 'powerpoint to video', 'pptx to mp4', 'slides to gif'],
   'Video Glow & Light Leaks': ['light leak on video', 'lens flare video'],
   'Video Effects': ['video fx', 'kaleidoscope video'],
   'Green Screen Remover': ['chroma key', 'change video background'],
