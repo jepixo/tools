@@ -5,7 +5,7 @@ import { expect, test } from './kit';
 const WANTS: Record<string, string[]> = {
   'Rotate & Flip Image': ['mirror image', 'flip a photo', 'rotate or flip an image'],
   'Merge PDFs': ['merge pdf', 'combine pdf', 'join pdf files', 'put pdfs together', 'mege pdf', 'add pages to pdf'],
-  'Compress PDF': ['reduce pdf size', 'make pdf smaller', 'pdf under 100kb', 'pdf too large to email', 'comprss pdf'],
+  'Compress PDF': ['reduce pdf size', 'make pdf smaller', 'pdf under 100kb', 'pdf too large to email', 'comprss pdf', 'compress pdf under 2 mb', 'compress pdf 500 kb'],
   'Delete PDF Pages': ['remove page from pdf'],
   'Extract PDF Pages': ['save one page of pdf'],
   'Split PDF Every N Pages': ['separate pdf pages'],

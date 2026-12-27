@@ -1548,7 +1548,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Compress PDF',
     category: 'PDF',
     description: 'Make PDFs smaller while the text stays text, or bring them under a size such as 200 KB',
-    keywords: ['compress pdf', 'reduce pdf', 'shrink pdf', 'smaller pdf', 'reduce pdf size', 'pdf size reducer', 'make pdf smaller', 'pdf under 100kb', 'pdf under 200kb', 'pdf under 1mb', 'pdf too large to email', 'pdf kb', 'compress several pdfs'],
+    keywords: ['compress pdf', 'reduce pdf', 'shrink pdf', 'smaller pdf', 'reduce pdf size', 'pdf size reducer', 'make pdf smaller', 'pdf under 100kb', 'pdf under 200kb', 'pdf under 1mb', 'pdf too large to email', 'pdf kb', 'compress several pdfs', 'compress pdf under 2 mb', 'compress pdf to 500 kb', 'compress pdf to 100 kb'],
     phrases: ['compress a pdf', 'reduce pdf file size'],
     accepts: ['pdf'],
     popular: true,
