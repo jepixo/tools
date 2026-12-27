@@ -16,6 +16,14 @@ import type { Studio } from './studio';
 /** What only shader nodes have on them. */
 const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text', h: 'Shape', e: 'Emitter', o: 'Force', x: 'Solid', m: 'Simulation', d: 'Colours of fire', y: 'Camera', u: 'Light of fire', r: 'Sparks' };
 export const kindName = (t: SockKind) => KINDS[t];
+/** The shape of a socket says which family it is of: what is round turns into anything else that is round, the rest only fits its own shape and colour. Squares are masks. */
+export type Form = 'round' | 'gem' | 'word' | 'part' | 'look';
+export const formOf = (t: SockKind): Form => ('fvcp'.includes(t) ? 'round' : 'slwkb'.includes(t) ? 'gem' : t === 't' ? 'word' : 'heoxr'.includes(t) ? 'part' : 'look');
+const FORMS: Record<Form, string> = { round: '', gem: 'M0-5.6L5.6 0L0 5.6L-5.6 0Z', word: 'M-5.4-3H5.4V3H-5.4Z', part: 'M-4.4-5.2L5.2 0L-4.4 5.2Z', look: 'M-1.8-5.4H1.8V-1.8H5.4V1.8H1.8V5.4H-1.8V1.8H-5.4V-1.8H-1.8Z' };
+/** What is drawn in a socket that is not round. */
+export const Mark: React.FC<{ t: SockKind }> = ({ t }) => { const d = FORMS[formOf(t)]; return d ? <svg viewBox="-7 -7 14 14" aria-hidden><path d={d} /></svg> : null; };
+/** What a socket is called by its looks. */
+export const sockClass = (t: SockKind) => `is-s-${t}${formOf(t) === 'round' ? '' : ' is-cut'}`;
 /** Several settings at the playhead, as one line of text so that nothing is drawn again without need. */
 const useValues = (s: Studio, sel: NonNullable<Selection>, ids: string[]) => { const its = inside(s.project, sel), all = ids.join(' '); return useSyncExternalStore(s.engine.clock.sub, () => { if (!its) return ''; const now = momentIn(its.item, its.of(s.engine.clock.t), !(its.item as Layer).drives); return all.split(' ').map((id) => Math.round(valueOf(now, id) * 1e4) / 1e4).join(' '); }).split(' ').map(Number); };
 const hex = (c: number[]) => `#${c.map((x) => Math.round(clamp(x || 0, 0, 1) * 255).toString(16).padStart(2, '0')).join('')}`, rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
