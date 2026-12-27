@@ -46,24 +46,21 @@ vec4 near(vec3 p){vec4 r=vec4(0.,0.,0.,1e3);vec3 x=world(p);for(int i=0;i<BLN;i+
 void main(){ivec3 c=cell(N);vec3 p=vec3(c);vec4 m=near(p+.5);o=vec4(1.,1.,1.,m.w);v=vec4(m.xyz,0.);for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(wall(c)||wall(c-e)){o[i]=0.;continue;}vec3 f=vec3(.5);f[i]=0.;if(m.w<3.)o[i]=clamp(near(p+f).w+.5,0.,1.);if(o[i]<.02)o[i]=0.;}}`);
 
 /** One point for each particle and each of three layers. It covers three by three cubes around the one it is in. */
-const DROP = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out vec3 r;flat out vec3 vel;flat out ivec3 b;
-void main(){int i=gl_VertexID/3,k=gl_VertexID-i*3-1;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(P,f,0);gl_PointSize=3.;gl_Position=vec4(9.,9.,9.,1.);r=vel=vec3(0.);b=ivec3(0);if(p.w<0.)return;
-  ivec3 c=ivec3(floor(p.xyz)),l=c+ivec3(0,0,k);if(l.z<0||l.z>=N.n.z||any(lessThan(c.xy,ivec2(1)))||any(greaterThan(c.xy,N.n.xy-2)))return;ivec2 q=at(l,N);r=p.xyz-vec3(c);vel=texelFetch(V,f,0).xyz;b=ivec3(q,k);gl_Position=vec4((vec2(q)+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`;
-/** Speeds belong to the sides of the cubes, how full it is to their middle. */
-const LAND = `flat in vec3 r;flat in vec3 vel;flat in ivec3 b;layout(location=0) out vec4 o;layout(location=1) out vec4 w;
-void main(){ivec2 e=ivec2(gl_FragCoord.xy)-b.xy;vec3 d=vec3(e,b.z)-r,s=max(1.-abs(d),0.),m=max(1.-abs(d+.5),0.);w=vec4(s.x*m.y*m.z,m.x*s.y*m.z,m.x*m.y*s.z,m.x*m.y*m.z);o=vec4(w.xyz*vel,e==ivec2(0)&&b.z==0?1.:0.);}`;
+const DROP = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out vec3 r;flat out vec4 vel;flat out ivec3 b;
+void main(){int i=gl_VertexID/3,k=gl_VertexID-i*3-1;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(P,f,0);gl_PointSize=3.;gl_Position=vec4(9.,9.,9.,1.);r=vec3(0.);vel=vec4(0.);b=ivec3(0);if(p.w<0.)return;
+  ivec3 c=ivec3(floor(p.xyz)),l=c+ivec3(0,0,k);if(l.z<0||l.z>=N.n.z||any(lessThan(c.xy,ivec2(1)))||any(greaterThan(c.xy,N.n.xy-2)))return;ivec2 q=at(l,N);r=p.xyz-vec3(c);vel=texelFetch(V,f,0);b=ivec3(q,k);gl_Position=vec4((vec2(q)+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`;
+/** Speeds belong to the sides of the cubes, how full it is to their middle. The last number counts the particles in a cube, and what it has behind the point is their air, a thirty-second for a full one. */
+const LAND = `flat in vec3 r;flat in vec4 vel;flat in ivec3 b;layout(location=0) out vec4 o;layout(location=1) out vec4 w;
+void main(){ivec2 e=ivec2(gl_FragCoord.xy)-b.xy;vec3 d=vec3(e,b.z)-r,s=max(1.-abs(d),0.),m=max(1.-abs(d+.5),0.);w=vec4(s.x*m.y*m.z,m.x*s.y*m.z,m.x*m.y*s.z,m.x*m.y*m.z);o=vec4(w.xyz*vel.xyz,e==ivec2(0)&&b.z==0?1.+clamp(vel.w,0.,.98)*.03125:0.);}`;
 
-/** How much air the water in each cube carries: the sum over its particles, and how many there are. */
-const HOLD = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out float a;void main(){ivec2 f=ivec2(gl_VertexID%SIDE,gl_VertexID/SIDE);vec4 p=texelFetch(P,f,0);a=max(texelFetch(V,f,0).w,0.);gl_PointSize=1.;ivec3 c=ivec3(p.xyz);gl_Position=p.w<0.||any(lessThan(c,ivec3(0)))||any(greaterThanEqual(c,N.n))?vec4(9.,9.,9.,1.):vec4((vec2(at(c,N))+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`;
-const HELD = 'flat in float a;out vec4 o;void main(){o=vec4(a,1.,0.,0.);}';
 /** Which sides have a known speed is kept in the last number, one bit for each. */
 const BITS = 'bvec3 bits(float w){int b=int(w+.5);return bvec3(b&1,b&2,b&4);}float pack(bvec3 k){return float(int(k.x)|(int(k.y)<<1)|(int(k.z)<<2));}';
 /** Sums to speeds, and then everything that pushes. The speeds before and after are both kept: particles take over the difference. */
-const PUSH = byName(`uniform sampler2D A,B,AR;${WALLS}uniform vec3 G;uniform float DT,DRAG,REST;${BODY}${LIST('FO', MOST_FORCES, 3)}${LIST('WA', MOST_WAVES, ROWS + 1)}${BITS}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;layout(location=2) out vec4 o3;
+const PUSH = byName(`uniform sampler2D A,B;${WALLS}uniform vec3 G;uniform float DT,DRAG,REST;${BODY}${LIST('FO', MOST_FORCES, 3)}${LIST('WA', MOST_WAVES, ROWS + 1)}${BITS}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;layout(location=2) out vec4 o3;
 vec3 storm(vec3 p,int s){return vec3(noise(p,s),noise(p+vec3(31.4,0.,0.),s+3),noise(p+vec3(0.,17.7,0.),s+5));}
 /** How full a cube is, 1 is just right. What fell onto the wall beside it counts too, or water would gather there unseen. A wall is as full as what is next to it. */
 float full(ivec3 c){ivec3 q=clamp(c,ivec3(LO),N.n-1-ivec3(HI));float s=get(B,q,N).w;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(q[i]==1&&LO[i]>.5)s+=get(B,q-e,N).w;if(q[i]==N.n[i]-2&&HI[i]>.5)s+=get(B,q+e,N).w;}return s/(REST*clamp(.5+get(W,q,N).w,.4,1.));}
-void main(){ivec3 c=cell(N);vec4 m=texelFetch(A,ivec2(gl_FragCoord.xy),0),w=texelFetch(B,ivec2(gl_FragCoord.xy),0);vec4 ar=texelFetch(AR,min(ivec2(gl_FragCoord.xy),textureSize(AR,0)-1),0)*.125;o3=vec4(full(c),m.w,ar.xy);bvec3 k=greaterThan(w.xyz,vec3(1e-4));o=vec4(0.);for(int i=0;i<3;i++)if(k[i])o[i]=m[i]/w[i];o.w=pack(k);o2=o;if(o.w<.5)return;
+void main(){ivec3 c=cell(N);vec4 m=texelFetch(A,ivec2(gl_FragCoord.xy),0),w=texelFetch(B,ivec2(gl_FragCoord.xy),0);vec2 ar=vec2(fract(m.w+.0005)*4.,floor(m.w+.0005)*.125);o3=vec4(full(c),m.w,ar);bvec3 k=greaterThan(w.xyz,vec3(1e-4));o=vec4(0.);for(int i=0;i<3;i++)if(k[i])o[i]=m[i]/w[i];o.w=pack(k);o2=o;if(o.w<.5)return;
   // Water full of bubbles is lighter, and rises where it is under water.
   float lift=ar.y>0.?ar.x/ar.y*.25*smoothstep(1.5,.5,abs(o.y)*H)*smoothstep(.7,1.,o3.x):0.;
   for(int i=0;i<3;i++){if(!k[i])continue;vec3 f=vec3(.5);f[i]=0.;vec3 x=world(vec3(c)+f),a=G*(1.-lift*2.);
@@ -173,7 +170,7 @@ const longOf = (s: Shape, d: V3, filled = 1) => { const r = turned(s.turn), l = 
 
 type Level = { g: Grid; k: Tex; p: Pair };
 export class Water {
-  readonly n: Grid; readonly h: number; readonly size: V3; readonly side: number; readonly cap: number; private p: Pair; private v: Pair; private sum: Tex; private how: Tex; private held?: Tex; private rich: Tex; private u: Pair; private was: Tex; private walls: Tex; private moves: Tex; private thin?: Tex; private edges?: Tex; private third?: Tex; private bent?: Pair; private levels: Level[] = []; foam?: Foam; private blank: Tex;
+  readonly n: Grid; readonly h: number; readonly size: V3; readonly side: number; readonly cap: number; private p: Pair; private v: Pair; private sum: Tex; private how: Tex;  private rich: Tex; private u: Pair; private was: Tex; private walls: Tex; private moves: Tex; private thin?: Tex; private edges?: Tex; private third?: Tex; private bent?: Pair; private levels: Level[] = []; foam?: Foam; private blank: Tex;
   /** Born since the start, and how much of a particle each source still owes. */ private born = 0; private owed: number[] = []; private last = new Map<string, V3>(); private solid = ''; steps = 0; time = 0; /** Whether there may be air in the water. */ airy = false;
   constructor(readonly card: Card, readonly tank: Tank) {
     const m = cubesOf(tank), n = m.map((x) => x + 2) as V3; this.n = gridOf(n); this.h = Math.max(...tank.size) / tank.detail; this.size = m.map((x) => x * this.h) as V3; const { w, h } = this.n;
@@ -188,15 +185,15 @@ export class Water {
   /** Whether something solid stands in it. */ get blocked() { return this.last.size > 0; }
   get bytes() { return this.cap * 48 + this.n.w * this.n.h * 8 * 8 + this.levels.reduce((a, l) => a + l.g.w * l.g.h * 24, 0); }
   reset() { const c = this.card; c.clear(this.p.a, this.p.b, [0, 0, 0, -1]); c.clear(this.v.a, this.v.b, this.sum, this.how, this.rich, this.u.a, this.u.b, this.was, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.born = 0; this.owed = []; this.last.clear(); this.solid = ''; this.steps = 0; this.time = 0; this.foam?.reset(); }
-  drop() { this.foam?.drop(); this.card.free(this.p, this.v, this.sum, this.how, this.rich, this.u, this.was, this.walls, this.moves, this.thin, this.edges, this.third, this.bent, this.held, this.blank, ...this.levels.flatMap((l) => [l.k, l.p])); }
+  drop() { this.foam?.drop(); this.card.free(this.p, this.v, this.sum, this.how, this.rich, this.u, this.was, this.walls, this.moves, this.thin, this.edges, this.third, this.bent, this.blank, ...this.levels.flatMap((l) => [l.k, l.p])); }
 
   step(s: Pool, dt: number) {
     const c = this.card, N = this.n, { flow, tank } = s, on = Number, LO = [on(tank.sides), on(tank.floor), on(tank.sides)], HI = [on(tank.sides), on(tank.top), on(tank.sides)], body: Record<string, Val> = { SZ: this.size, TI: this.time, H: this.h, SEED: { i: Math.round(s.seed) }, PIC: s.picture ?? this.blank }, walls: Record<string, Val> = { W: this.walls, N, LO, HI }, SIDE = { i: this.side };
     const lean = ((tank.slope ?? 0) * Math.PI) / 180, down: V3 = [-Math.sin(lean) * flow.gravity, -Math.cos(lean) * flow.gravity, 0];
     this.pour(s, dt, body); this.things(s, dt, body, LO, HI);
     c.clear(this.sum, this.how); c.points(DROP, LAND, this.many * 3, [this.sum, this.how], { P: this.p.a, V: this.v.a, N, SIDE });
-    const airy = !!s.froth?.much || s.sources.some((q) => q.air); if (airy) { this.held ??= c.tex(N.w, N.h); c.clear(this.held); c.points(HOLD, HELD, this.many, [this.held], { P: this.p.a, V: this.v.a, N, SIDE }); } this.airy = airy;
-    c.run(PUSH, [this.was, this.u.a, this.rich], { ...body, ...walls, AR: airy ? this.held! : this.blank, A: this.sum, B: this.how, REST: EACH, G: down, DT: dt, DRAG: flow.drag, FO: list(MOST_FORCES, 3, s.forces.map((f) => [...f.pos, FORCE_KINDS.indexOf(f.kind), ...f.dir, f.radius, f.power, f.grain, f.pace, 0])), FON: { i: Math.min(MOST_FORCES, s.forces.length) }, ...this.waves(s) });
+    const airy = !!s.froth?.much || s.sources.some((q) => q.air); this.airy = airy;
+    c.run(PUSH, [this.was, this.u.a, this.rich], { ...body, ...walls, A: this.sum, B: this.how, REST: EACH, G: down, DT: dt, DRAG: flow.drag, FO: list(MOST_FORCES, 3, s.forces.map((f) => [...f.pos, FORCE_KINDS.indexOf(f.kind), ...f.dir, f.radius, f.power, f.grain, f.pace, 0])), FON: { i: Math.min(MOST_FORCES, s.forces.length) }, ...this.waves(s) });
     if (flow.thick > 0) { const k = (flow.thick * dt) / (this.h * this.h), rounds = Math.min(48, Math.ceil(6 + Math.sqrt(k) * 3.2)); this.thin ??= c.tex(N.w, N.h); c.run(COPY, [this.thin], { S: this.u.a }); this.edges ??= c.tex(N.w, N.h); c.run(EDGES, [this.edges], { ...walls, B: this.rich }); this.third ??= c.tex(N.w, N.h);
       // Each round goes on in the way the last ones went, by as much as is best for thickness like this (Chebyshev's method). Without that thick honey would need hundreds of rounds.
       const most = 3, least = 1 / (1 + 8 * k), mid = (most + least) / 2, half = (most - least) / 2; let was = this.u.a, now = this.u.b, r = half / mid; c.run(THICKEN, [now], { ...walls, V: was, VB: was, V0: this.thin, S: this.moves, E: this.edges, K: k, AS: 1 / mid, ON: 0 }); let spare = this.third;
