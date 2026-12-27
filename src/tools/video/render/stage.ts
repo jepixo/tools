@@ -44,7 +44,7 @@ float glance(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;vec2 l
 int H0=0,HS=1;
 /** Light from all sides that are free. Gives it, and how free the place is. With \`r\` also how free the side is that is mirrored. \`dice\` makes edges soft, the more the farther away the thing is that stands in the way: every point looks at another place, and the grain of that is taken out later. */
 vec4 heaven(vec3 p,vec3 n,vec3 r,vec2 dice,out float clear_){vec3 s=vec3(0.),all=vec3(1e-4);float w=1e-3,o=0.,mw=1e-3,mo=0.;vec2 w0=vec2(cos(dice.x*6.2831853),sin(dice.x*6.2831853));for(int i=H0;i<${SKIES};i+=HS){vec2 w1=w0;w0=GOLD*w0;if(HS>1)w0=GOLD*w0;float c=dot(n,SK[i].xyz),m=max(dot(r,SK[i].xyz),0.);m*=m;m*=m;if(c<=0.&&m<.05)continue;vec4 q=SM[i]*vec4(p+n*SLIP,1.);vec3 z=q.xyz*.5+.5;z.z=min(z.z,1.);vec2 lo=vec2(ivec2(i&3,i>>2))*.25,e=min(z.xy,1.-z.xy);float v=1.;
-  if(min(e.x,e.y)>.01){if(dice.y>0.){vec2 d=w1*sqrt(fract(dice.y+float(i)*.754878));float k=z.z-textureLod(AOR,clamp(z.xy+d*.2,.004,.996)*.25+lo,0.).r;z.xy=clamp(z.xy+d*clamp(k*1.1,.004,.2),.004,.996);}
+  if(min(e.x,e.y)>.01){if(dice.y>0.){vec2 d=w1*sqrt(fract(dice.y+float(i)*.754878));float k=z.z-textureLod(AOR,clamp(z.xy+d*.2,.004,.996)*.25+lo,0.).r;z.xy=clamp(z.xy+d*clamp(k*(HS>1?2.2:1.1),.004,HS>1?.3:.2),.004,.996);}
     v=mix(1.,texture(AO,vec3(z.xy*.25+lo,z.z)),smoothstep(.01,.12,min(e.x,e.y)));}
   mo+=m*v;mw+=m;c=max(c,0.);vec3 l=SC[i].rgb*c;s+=l*v;all+=l;o+=c*v;w+=c;}clear_=mo/mw;return vec4(s/all,o/w);}
 ${GATHERED}`;

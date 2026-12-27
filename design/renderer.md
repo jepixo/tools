@@ -8,7 +8,13 @@ The goal: it looks good as soon as it is added, it is fast on a phone, and every
 - **Realistic**: real materials, soft shadows, light from all around, reflections. Live, while the film plays.
 - **Ray traced**: follows light as it bounces. Also on a phone. It starts from the Realistic picture and gets cleaner for as long as nothing changes. An export takes as many passes as were asked for.
 
-All three read the same scene. Changing the look changes no other setting.
+All three read the same scene. An empty scene has no floor. Shadows only fall on things that are there: a plane, a floor, a box, or something that stands in for what is in the footage and only catches shadows.
+
+Two more are being tried (`anime.ts`, `paint.ts`), not in the studio yet:
+- **Anime**: as an animator would draw it. Light is gathered in a picture of its own, evened out within each thing, and only then cut into flat shapes. Lines swell, thin out and change a little with every drawing, and a drawing is held for two or three pictures.
+- **Painted**: every stroke has a place of its own on a thing and stays there. It follows folds, or the lines of equal light around a body. Its colour, size and thickness come from the light at its place.
+
+All read the same scene. Changing the look changes no other setting.
 
 ## What it leaves alone
 - It draws 3D things and nothing else. Footage, pictures, text and clip art stay flat layers and go through the studio exactly as before. A project without a Scene comes out the same to the last point and never loads the renderer: it is a file of its own that is fetched when the first Scene needs it. A test holds both.
@@ -40,6 +46,30 @@ WebGL2, for all of it, first.
 - The studio's node graph writes GLSL, and so do fire, water and cloth. WebGPU has a language of its own, so all of them would need a second copy, and every picture would have to go from one to the other.
 - WebGPU has compute shaders, which suit rays. It has no access to ray tracing hardware. Chrome on Android has it since version 121 for ARM and Qualcomm graphics (Android 12 and up), Safari since iOS 26, Firefox on Android not yet (WebGPU's own status page, read December 2026).
 - So the tree and the rays live in files of their own (`tree.ts`, `trace.ts`). If numbers from real phones say that WebGPU is worth it, only those two get a second version.
+
+## Speed, measured
+On Joel's phone (Mali-G610 MC6, 630 × 773 points, a cloth of 18,000 triangles over a ball, five things and a floor), December 27, 2026, the first version. Pictures a second:
+
+| | only the view moves | everything moves |
+|---|---|---|
+| Toon | 54 | 48 |
+| Realistic | 24 | 22 |
+| Ray traced, one pass | 13 | 11 |
+
+A clean ray traced picture took 2.2 s, and fitting the boxes for rays 9.3 ms. That everything may move costs little, so the time goes into light for each point.
+Where it goes in Realistic (without a graphics chip, so only good for comparing parts): cloth up close first, then the soft edges of lamp shadows, then rays for mirrors and glass, then the floor. What was done about it:
+- Soft edges of lamp shadows are worked out at half the size, together with light from around. Only points along an edge look again for themselves.
+- Phones ask every second side of the sky in each point and even it out with their neighbours.
+- Balls have no triangles for rays. They are worked out, which is quicker and rounder.
+- What is seen in a mirror looks at a shadow once instead of 28 times.
+- What stands closest is drawn first, floors last.
+- A mirror that hardly shows (paint seen from the front) is not followed on phones.
+
+Together less than half of the work was left on the machine without a chip (538 to 221 ms with the coarser cloth that phones get). The phone has to say what that is worth there.
+
+## Light that glass and metal gather
+`focus.ts`. Seen from each lamp, a grid of rays goes to every thing of glass or bare metal, and each is followed until it lands. There it leaves a soft patch that is as wide as the gap to its neighbours and as bright as its light is then spread. All patches are added up in a map that lies on the scene like a shadow map, so whatever is lit only needs one look more. Realistic keeps the map until something moves. Ray traced makes one for each pass with other rays, so it gets finer.
+For the rainbow, a red and a violet ray are followed, and all colours in between land between the two. Dials on 3D Scene: Light gathered by glass, Rainbow.
 
 ## How the others plug in
 A thing gives the renderer up to three answers. Names and shapes of the data: `render/scene.ts`.
