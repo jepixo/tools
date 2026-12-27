@@ -24,7 +24,7 @@ export function useEar(of: unknown) {
 
 /** Cuts a sound: keep a part, or take a part out. The ends are dragged on the wave or typed. */
 export const TrimTool: React.FC<ToolContextProps> = ({ attachedFiles, initialQuery }) => {
-  const { t } = useI18n(), file = attachedFiles[0] ?? null, [buf, setBuf] = useResult<AudioBuffer | null>(file, null), [err, setErr] = useResult(file, ''), [part, setPart] = useResult<[number, number]>(buf, [0, buf?.duration ?? 0]), [typed, setTyped] = useState<{ i: 0 | 1; s: string } | null>(null);
+  const { t } = useI18n(), file = attachedFiles[0] ?? null, [buf, setBuf] = useResult<AudioBuffer | null>(file, null), [err, setErr] = useResult(file, ''), whole = useMemo<[number, number]>(() => [0, buf?.duration ?? 0], [buf]), [part, setPart] = useResult(buf, whole), [typed, setTyped] = useState<{ i: 0 | 1; s: string } | null>(null);
   const [how, setHow] = useState<'keep' | 'drop'>('keep'), [fades, setFades] = useState<[number, number]>([0, 0]), [songs, setSongs] = useState<string[]>([]), [w, setW] = useState<Written>(AS_WAV), [busy, setBusy] = useState(false), wave = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), line = useRef<HTMLElement>(null), held = useRef<0 | 1 | null>(null), job = useRef(0);
   const state = useMemo(() => ({}), [buf, part, how, fades, w]), [out, setOut] = useResult<{ blob: Blob; name: string } | null>(state, null), { since, play, stop } = useEar(file), total = buf?.duration ?? 0, [a, z] = part;
   useEffect(() => { let on = true; void canSing().then((l) => on && setSongs(l)); return () => { on = false; job.current++; }; }, []);
