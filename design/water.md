@@ -15,12 +15,22 @@ Shape → Water Emitter → Water Simulation → Water Picture. Shapes, Forces, 
 - Particles carry the water and its speed, a grid makes it keep its volume (FLIP with a little PIC). WebGL2 has no compute, so particles are drawn into the grid as points that add up.
 - Pressure: multigrid. The coarse boxes are made by joining cubes, so they follow the shape of the water. The air next to it holds the surface at zero, at the place between two cubes where it is.
 - Walls count the water that would be in them, or it piles up on the floor. Speeds deep in walls come from the water beside them, or walls hold it back.
-- Thick liquids: each speed becomes more like those around it, worked out as many times as the thickness needs. It sticks to walls.
-- Foam (`water/foam.ts`): flakes are born where fast water runs into itself or spins at the surface. Out of the water they fly, in it they rise, on it they drift and burst.
+- Thick liquids: neighbours drag each other along, with the whole stress and none at the surface (Batty and Bridson, 2008). Without that a thread of honey cannot turn, and does not coil. It is solved with Chebyshev's method. Plain rounds stopped far too early, and every thick liquid came out equally thin.
+- The lowest layer sticks to the ground. So the upper ones run ahead and roll over the edge, which bulges, as Huppert (1982) describes for slow spreading.
+- Surface tension presses on the surface where it is bent, with an angle at walls (Weta's drips, 2019). It only shows where cubes are millimetres, and is held below what is stable for the length of a step. Films thinner than a cube are held back by the ground.
+- Air: each particle carries how much air is in it. A tap mixes it in, breaking water stirs more in, and it leaves again as bubbles rise. Water full of bubbles is lighter.
+- A fill can melt: until its turn comes, from the lower edge up, each part of it waits where it is.
+
+## White water (`water/foam.ts`)
+- Drops and bubbles come in all sizes, ten times fewer at twice the size. Bubbles under breaking waves fall off with the power 3/2 below about a millimetre and 10/3 above it (Deane and Stokes, 2002). Drops torn from a splash are as uneven (Villermaux and Bossa).
+- A jet that falls more than about twenty times its width is rough by up to a third of that width, and takes along as much air as water or more (arXiv 2411.05426). So a tap's stream has holes and uneven speeds.
+- Foam on the surface is one layer seen from above. Flakes add up in it, and a net of bubbles that the water carries along decides what is covered first. Where foam gets thin only the walls between bubbles are left.
+- A drop that falls in is gone, and leaves a dent in a sheet of small waves. The dent runs away as a ring.
 
 ## The picture (`water/look.ts`)
 A surface on cubes half as wide goes over the particles. One ray a point enters it, bends, is thrown back where it is flat to it, loses colour on its way and lands on the floor, a solid or the picture behind.
-Foam on the water is drawn as scraps of a net of bubbles that lie flat and open up as they get old. Spray and bubbles are dots.
+White water glows from inside: along the ray more and more of the light comes back from bubbles. Drops show what is behind them upside down and are drawn as long as they fly in a four-hundredth of a second, big bubbles are thin shells with bright rims. Bubbles too small to see are part of the foam or of the white.
+Seas, rivers and pools differ in how much of each colour a metre of water takes and how much its dirt throws back. Attenuation in green light goes from 0.15 a metre in clear ocean over 0.3 at the coast to over 2 in a harbour (Sensors 2020, 20, 2261); the looks follow that order, and clear water takes red first. Their exact colours are chosen by eye. Jerlov's types are the finer scale to go on with.
 Ground that water has just left stays dark and shiny and dries in a few seconds.
 `surface` hands the box of distances to other ways of drawing it.
 Waves gather light on the floor: light goes down through every column of the surface and is added up where it lands.
@@ -32,4 +42,4 @@ Waves of every length, as strong as the wind makes them, added up by a Fourier t
 `Runs` does what `Fires` does for fire: play, pause, jump back, export, bake. It knows nothing about water, so other simulations can use it.
 
 ## Missing
-Surface tension, water that pushes solids, water that wets what it runs over, 3D objects from files.
+Tension of water in streams and splashes larger than a hand, water that pushes solids, water that wets what it runs over, 3D objects from files.

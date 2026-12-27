@@ -11,7 +11,7 @@ export const WATER_LOOKS: WaterStuff[] = [
   { id: 'clear', name: 'Clear water look', words: 'fresh clean drink glass', v: { ...tint('tint', [0.8, 0.92, 0.95]), deep: 0.7 } },
   { id: 'pool', name: 'Pool look', words: 'blue swimming turquoise', v: { ...tint('tint', [0.76, 0.92, 0.95]), deep: 0.6 } },
   { id: 'sea', name: 'Sea look', words: 'ocean green blue salt', v: { ...tint('tint', [0.63, 0.9, 0.89]), deep: 1.4, cloud: 0.6, ...tint('body', [0.105, 0.3, 0.355]) } },
-  // How much of each colour these take and throw back follows what is measured in kinds of sea water, from the clearest ocean to a harbour (Jerlov's types), as if the box were some metres deep.
+  // How much of each colour these take and throw back follows the order that is measured from clear ocean to harbour, as if the box were some metres deep.
   { id: 'tropic', name: 'Tropical shallows look', words: 'lagoon turquoise caribbean clear island maldives', v: { ...tint('tint', [0.425, 0.93, 0.98]), deep: 1.5, cloud: 0.4, ...tint('body', [0.2, 0.62, 0.7]) } },
   { id: 'ocean', name: 'Deep ocean look', words: 'open sea navy dark blue atlantic', v: { ...tint('tint', [0.46, 0.935, 0.987]), deep: 1.6, cloud: 2.2, ...tint('body', [0.03, 0.15, 0.34]) } },
   { id: 'coast', name: 'Green coast look', words: 'north sea shore plankton algae murky', v: { ...tint('tint', [0.6, 0.86, 0.72]), deep: 1.4, cloud: 4, ...tint('body', [0.13, 0.27, 0.2]) } },
