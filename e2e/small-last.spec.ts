@@ -114,7 +114,7 @@ test.describe('formula tester', () => {
 
 test.describe('the wrong file', () => {
   for (const slug of ['remove-image-background', 'remove-object-from-photo', 'blur-part-of-photo', 'round-corners-border-and-shadow']) test(`${slug}: an empty and a broken one are told, a good one after them works`, async ({ page }) => { await open(page, slug); await feed(page, { name: 'bad.png', bytes: Buffer.from('nothing here') }); await expect(warn(page)).toContainText('bad.png', { timeout: 20_000 }); await clear(page); await open(page, slug); await feed(page, { name: 'none.png', bytes: Buffer.alloc(0) }); await expect(warn(page)).toContainText('none.png', { timeout: 20_000 }); await clear(page); await start(page, slug, { ...CARD, name: 'one.png' }); await expect(warn(page)).toHaveCount(0); });
-  test('a photo of one point and a very long strip', async ({ page }) => { const dot = png('dot.png', 1, 1, () => RED), strip = png('strip.png', 2000, 3, (x) => [x % 255, 80, 90]); for (const f of [dot, strip]) { await start(page, 'round-corners-border-and-shadow', f); const p = await read(page, await out(page)); expect(p.w).toBeGreaterThanOrEqual(1); } });
+  test('a photo of one point and a very long strip', async ({ page }) => { const dot = png('dot.png', 1, 1, () => RED), strip = png('strip.png', 2000, 3, (x) => [x % 255, 80, 90]); for (const f of [dot, strip]) { await start(page, 'round-corners-border-and-shadow', f); const p = await read(page, await out(page)); expect(p.w).toBeGreaterThanOrEqual(1); await clear(page); } });
 });
 
 test.describe('@stress the last small tools', () => {
