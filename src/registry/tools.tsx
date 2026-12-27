@@ -77,7 +77,7 @@ const CitationTool = lazyTool(loadStudent, 'CitationTool');
 const PomodoroTool = lazyTool(loadStudent, 'PomodoroTool');
 const QrCodeTool = lazyTool(loadStudent, 'QrCodeTool');
 const PasswordGenTool = lazyTool(loadStudent, 'PasswordGenTool');
-const ColorConverterTool = lazyTool(loadStudent, 'ColorConverterTool');
+const ColorConverterTool = lazyTool(() => import('../tools/color/ColorConverter'), 'ColorConverterTool');
 const TimeZoneTool = lazyTool(loadStudent, 'TimeZoneTool');
 const RandomPickerTool = lazyTool(loadStudent, 'RandomPickerTool');
 
@@ -3393,9 +3393,9 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'color-converter',
     name: 'Color Converter',
     category: 'Utilities',
-    description: 'Pick colors and convert between HEX and RGB',
-    keywords: ['color', 'hex', 'rgb', 'color picker', 'rgb to hex', 'hsl', 'colour code', 'colour converter'],
-    phrases: ['convert hex to rgb'],
+    description: 'Paste any color and get HEX, RGB, HSL, CMYK, OKLCH, LAB and more',
+    keywords: ['color', 'color converter', 'colour converter', 'color code', 'color codes', 'color picker', 'color format', 'color names', 'hex', 'hex code', 'rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'hsv', 'hsb', 'cmyk', 'oklch', 'oklab', 'cielab', 'lab color', 'lch', 'xyz', 'rgb to hex', 'hex to rgb', 'hex to cmyk', 'cmyk to hex', 'cmyk to rgb'],
+    phrases: ['convert hex to rgb', 'convert rgb to cmyk', 'convert cmyk to hex', 'convert hex to oklch', 'what is the hex code of a color', 'find the name of a color'],
     component: ColorConverterTool,
   },
   {

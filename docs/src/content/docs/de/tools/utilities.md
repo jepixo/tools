@@ -12,6 +12,6 @@ title: "Hilfsmittel"
 | Excel-Formeln testen | Eine Formel an einer kleinen Tabelle ausprobieren und sehen, was herauskommt und was daran falsch ist |
 | QR-Code-Generator | PNG-QR-Codes für Links oder Text herunterladen |
 | Passwortgenerator | Kryptografisch zufällige Passwörter mit Web Crypto |
-| Farbumrechner | Farben wählen und zwischen HEX und RGB umrechnen |
+| Farbumrechner | Farbe in jedem Format einfügen und HEX, RGB, HSL, CMYK, OKLCH, LAB und mehr erhalten |
 | Weltzeitzonen | Aktuelle Uhrzeit wichtiger Zeitzonen |
 | Zufallsauswahl und Teams | Gewinner auslosen oder Liste in gleich große Teams teilen |
