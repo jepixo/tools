@@ -41,6 +41,7 @@ const film: Record<keyof typeof en, Message> = {
   'vid.export': 'एक्सपोर्ट',
   'vid.all-zip': 'सब एक ZIP में',
   'vid.not-smaller': 'इससे छोटा करने पर वीडियो बिगड़ जाएगा।',
+  'vid.small-already': 'यह पहले से {size} है',
   'vid.too-many': 'यह {count} तस्वीरें होंगी। एक ZIP में {most} आती हैं, इसलिए छोटा हिस्सा या कम तस्वीरें चुनें।',
   'vid.cannot-write': 'यह ब्राउज़र इस तरह का वीडियो नहीं लिख सकता। WebM आज़माएँ, या Chrome या Edge।',
   'vid.need-sound': 'आगे बढ़ने के लिए गाना या साउंड जोड़ें',

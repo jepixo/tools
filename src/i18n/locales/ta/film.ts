@@ -41,6 +41,7 @@ const film: Record<keyof typeof en, Message> = {
   'vid.export': 'ஏற்றுமதி',
   'vid.all-zip': 'எல்லாம் ஒரே ZIP இல்',
   'vid.not-smaller': 'இதைவிடச் சிறியதாக்கினால் வீடியோ சிதைந்துவிடும்.',
+  'vid.small-already': 'இது ஏற்கனவே {size}',
   'vid.too-many': 'அது {count} படங்களாகும். ஒரு ZIP இல் {most} அடங்கும், எனவே சிறிய பகுதி அல்லது குறைந்த படங்களைத் தேர்ந்தெடுங்கள்.',
   'vid.cannot-write': 'இந்த உலாவியால் இவ்வகை வீடியோவை எழுத முடியாது. WebM, அல்லது Chrome அல்லது Edge ஐ முயலுங்கள்.',
   'vid.need-sound': 'தொடர ஒரு பாடல் அல்லது ஒலியைச் சேருங்கள்',

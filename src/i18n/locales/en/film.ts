@@ -42,6 +42,7 @@ export default {
   'vid.export': 'Export',
   'vid.all-zip': 'All in one ZIP',
   'vid.not-smaller': 'It does not get any smaller than this without falling apart.',
+  'vid.small-already': 'it is {size} already',
   'vid.too-many': 'That would be {count} pictures. {most} fit into one ZIP, so choose a shorter part or fewer pictures.',
   'vid.cannot-write': 'This browser cannot write this kind of video. Try WebM, or Chrome or Edge.',
   'vid.need-sound': 'Add a song or a sound to go on',

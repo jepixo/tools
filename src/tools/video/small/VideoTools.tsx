@@ -49,9 +49,17 @@ const Wheel: React.FC<{ name: string; id: string; far: number; v: Values; on: (p
 };
 
 /** The film from end to end. Pressing somewhere goes there; the two ends of a chosen stretch can be pulled. */
-const Strip: React.FC<{ engine: Engine; total: number; image?: HTMLCanvasElement; span?: [number, number]; onSpan: (a: number, b: number) => void }> = ({ engine, total, image, span, onSpan }) => {
+const Strip: React.FC<{ engine: Engine; total: number; /** The little pictures of each film in it, and where it begins and ends, from 0 to 1. */ rows: { image?: HTMLCanvasElement; still?: string; from: number; to: number }[]; span?: [number, number]; onSpan: (a: number, b: number) => void }> = ({ engine, total, rows, span, onSpan }) => {
   const { t } = useI18n(), box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), line = useRef<HTMLElement>(null), grip = useRef<'a' | 'b' | ''>('');
-  useEffect(() => { const c = canvas.current!, g = c.getContext('2d')!; g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, c.width, c.height); if (!image) return; const count = Math.max(1, Math.round(image.width / Math.max(1, image.height * 1.2))), k = c.height / image.height, wide = Math.min(image.width * k, 1e5); if (wide >= c.width) g.drawImage(image, 0, 0, c.width, c.height); else for (let i = 0, n = Math.ceil(c.width / Math.max(1, wide)); i < n && count; i++) g.drawImage(image, i * wide, 0, wide, c.height); }, [image, image?.width]);
+  useEffect(() => {
+    const c = canvas.current!, g = c.getContext('2d')!; g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, c.width, c.height);
+    const put = (src: HTMLCanvasElement | HTMLImageElement | undefined, image: HTMLCanvasElement | undefined, from: number, to: number) => {
+      if (!src) return; const [iw, ih] = src instanceof HTMLImageElement ? [src.naturalWidth, src.naturalHeight] : [src.width, src.height], x = from * c.width, room = (to - from) * c.width, wide = Math.max(1, Math.min((iw * c.height) / ih, 1e5));
+      g.save(); g.beginPath(); g.rect(x, 0, room - (rows.length > 1 ? 2 : 0), c.height); g.clip(); if (wide >= room && src === image) g.drawImage(src, x, 0, room, c.height); else for (let i = 0; i * wide < room; i++) g.drawImage(src, x + i * wide, 0, wide, c.height); g.restore();
+    };
+    let off = false; for (const { image, still, from, to } of rows) if (image?.width) put(image, image, from, to); else if (still) { const im = new Image(); im.onload = () => { if (!off) put(im, undefined, from, to); }; im.src = still; }
+    return () => { off = true; };
+  }, [rows]);
   useEffect(() => { const move = () => { const at = Math.min(engine.clock.t, total); if (line.current) line.current.style.left = `${total ? (at / total) * 100 : 0}%`; box.current?.setAttribute('aria-valuenow', at.toFixed(2)); }; move(); return engine.clock.sub(move); }, [engine, total]);
   const at = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); return Math.min(total, Math.max(0, ((e.clientX - r.left) / r.width) * total)); };
   const go = (e: React.PointerEvent) => { const x = at(e); if (span && grip.current) onSpan(grip.current === 'a' ? Math.min(x, span[1] - 0.05) : span[0], grip.current === 'b' ? Math.max(x, span[0] + 0.05) : span[1]); engine.seek(x); };
@@ -128,7 +136,7 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const got = opened.list.slice(0, order.length), ready = order.length > 0 && got.every(Boolean), films = got.flatMap((x) => x?.asset ?? []), other = second ? opened.list[order.length]?.asset : undefined, a: Asset | undefined = ready ? films[0] : undefined;
   /* What is set. */
   const [picked, setPicked] = useState(r.pick?.[0] ?? ''), [vals, setVals] = useState<Record<string, Values>>({}), base = useMemo(() => startOf(r, picked, a), [r, picked, a?.id]), v = useMemo(() => ({ ...base, ...vals[picked] }), [base, vals, picked]);
-  const [open, setOpen] = useState(false), [before, setBefore] = useState(false), [ratio, setRatio] = useState(0), [colour, setColour] = useState(typeof r.colour === 'string' ? r.colour : '#2b6cff'), [letters, setLetters] = useState(r.asks === 'lines' ? 'Caption' : 'Default'), [text, setText] = useState(''), [lut, setLut] = useState<Lut>();
+  const [open, setOpen] = useState(false), [before, setBefore] = useState(false), [ratio, setRatio] = useState(0), [colour, setColour] = useState(typeof r.colour === 'string' ? r.colour : '#2b6cff'), [letters, setLetters] = useState(r.asks === 'lines' ? 'Caption' : 'Outline'), [text, setText] = useState(''), [lut, setLut] = useState<Lut>();
   const [cut, setCut] = useResult<[number, number] | null>(a?.id, null), [w, setW] = useState<{ ext: Ext; q: keyof typeof WEIGHT; short: number; fps: number }>({ ext: 'mp4', q: 'good', short: 0, fps: 0 });
   const [playing, setPlaying] = useState(false), [part, setPart] = useState<number | null>(null), [out, setOut] = useResult<{ files: Out[]; of: object; note?: string } | null>(id, null);
   const lines = useMemo(() => (r.asks === 'lines' ? subtitles(`${text.trim()}\n`) : []), [text]), it: Stuff = { files: films, other, lut, text, colour, lines, letters }, made: Made = { v, picked, it }, clear = !!r.clear?.(made);
@@ -136,6 +144,8 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const assets = useMemo(() => new Map([...films, ...(other ? [other] : [])].map((x) => [x.id, x])), [films.map((f) => f.id).join(), other?.id]);
   const total = project ? endOf(project) : 0, span: [number, number] | undefined = r.span ? cut ?? [0, Math.min(total, r.span)] : undefined, spanned = useRef(span); spanned.current = span;
   const fps = Math.min(60, Math.max(10, ...got.map((x) => x?.fps ?? 0).filter(Boolean).concat(of === 'photo-and-sound' ? [] : many && films.every((f) => f.kind === 'image') ? [30] : [])));
+  // The pictures in the strip: those of the one film, or of every film after the other.
+  const rows = useMemo(() => { const on = project?.clips.filter((c) => c.over === undefined) ?? []; let at = 0; return on.map((c) => { const x = assets.get(c.asset), long = (c.to - c.from) / c.speed, from = at / total; at += long; return { image: x?.strip?.image, still: x?.kind === 'image' ? x.thumb ?? x.url : undefined, from, to: Math.min(1, at / total) }; }); }, [project, total, got.map((x) => x?.asset.strip?.image?.width ?? 0).join()]);
   // A new object whenever something changes that the file depends on. A file made before that is out of date.
   const state = useMemo(() => ({}), [project, w, cut]), fresh = out?.of === state ? out : null;
 
@@ -163,11 +173,11 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
 
   const save = async () => {
     if (!last || !first || !a || missing) return; const ask = ++job.current, gone = () => job.current !== ask; engine.pause(); setErr(''); setOut(null); setPart(0); const name = `${baseName(first.name)}${r.tag && `-${r.tag}`}`, files: Out[] = []; let note = '';
-    const best = r.sized && !short ? fitting(last, v['o.mb'] * 1e6, total, rate) : short, pen = new Writer({ project: last, assets, fps: rate, short: best, ext, weight: WEIGHT[w.q], silent: r.silent, clear }, (p) => { if (!gone()) setPart(p); }); writer.current = pen; pen.total = total;
+    const aim = Math.min(v['o.mb'] * 1e6, a.file?.size ?? Infinity), best = r.sized && !short ? fitting(last, aim, total, rate) : short, pen = new Writer({ project: last, assets, fps: rate, short: best, ext, weight: WEIGHT[w.q], silent: r.silent, clear }, (p) => { if (!gone()) setPart(p); }); writer.current = pen; pen.total = total;
     try {
       const type = kind === 'frames' && r !== RECIPES.clear ? ['image/jpeg', 'image/png'][Math.round(v['o.as'])] : kind === 'frame' ? ['image/png', 'image/jpeg', 'image/webp'][Math.round(v['o.as'])] : 'image/png', end = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[type]!;
       if (r === RECIPES.old && old && !w.short && !w.fps && w.q === 'good' && old.name.endsWith(`.${ext}`)) files.push({ blob: old, name: `${name}.${ext}` });
-      else if (kind === 'film') { const b = r.sized ? await pen.under(v['o.mb'] * 1e6, total, true) : await pen.film(from, to); if (b) files.push({ blob: b, name: `${name}.${ext}` }); if (b && r.sized && b.size > v['o.mb'] * 1e6 * 1.01) note = t('vid.not-smaller'); }
+      else if (kind === 'film') { const b = r.sized ? await pen.under(aim, total, true) : await pen.film(from, to); if (b) files.push({ blob: b, name: `${name}.${ext}` }); if (b && r.sized && b.size > v['o.mb'] * 1e6 * 1.01) note = t('vid.not-smaller'); }
       else if (kind === 'parts') for (const [i, [x, y]] of parts.entries()) { const b = await pen.film(x, y, x / total, y / total); if (!b) break; files.push({ blob: b, name: `${name}-${String(i + 1).padStart(String(parts.length).length, '0')}.${ext}` }); }
       else if (kind === 'gif') { const b = await pen.gif(from, to, gifShort(r, v, last), r.makes === 'gif' ? v['o.rate'] : Math.min(25, fps)); if (b) files.push({ blob: b, name: `${name}.gif` }); }
       else if (kind === 'frame') { const at = Math.min(engine.clock.t, Math.max(0, total - 1 / fps)); await pen.pictures(at, 1, fps, type, (b) => files.push({ blob: b, name: `${name}.${end}` })); }
@@ -189,7 +199,7 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const drag = (e: React.PointerEvent<HTMLCanvasElement>) => { const h = held.current; if (!h || !Array.isArray(r.drags)) return; const b = e.currentTarget.getBoundingClientRect(), d = [(e.clientX - b.left) / b.width - h.x, (e.clientY - b.top) / b.height - h.y], next: Values = {}; r.drags.forEach((k, i) => { const q = r.own!.find((o) => o.id === k)!; if (Math.abs(h.by[i]) > 1e-4) next[k] = Math.min(q.max, Math.max(q.min, h.v[k] + d[i] / h.by[i])); }); turn(next); };
 
   const pickRatio = (n: number) => { setRatio(n); if (!n || !a) return; const s = a.w / a.h, w = Math.min(1, n / s), h = Math.min(1, s / n); turn({ 'o.l': (1 - w) / 2, 'o.t': (1 - h) / 2, 'o.w': w, 'o.h': h }); };
-  const styles = r.styles ?? {}, busy = part !== null, setSpan = (x: number, y: number) => setCut([Math.max(0, x), Math.min(total, y)]), strip = films.length === 1 && project?.clips.filter((c) => c.over === undefined).length === 1 ? a?.strip?.image : undefined;
+  const links = fresh?.files.map((f) => <button key={f.name} type="button" className="dl-link" onClick={() => triggerDownload(f.blob, f.name)}><Download size={15} /> {t('common.download', { name: f.name })} ({formatBytes(f.blob.size)})</button>), crowd = (fresh?.files.length ?? 0) > 2, styles = r.styles ?? {}, busy = part !== null, setSpan = (x: number, y: number) => setCut([Math.max(0, x), Math.min(total, y)]);
   const readLut = async (f?: File) => { if (!f) return; setErr(''); try { setLut(readCube(await f.text(), f.name.replace(/\.cube$/i, ''))); } catch (e) { console.warn(e); setErr(t('vid.bad-lut', { name: f.name })); } }, readLines = async (f?: File) => { if (!f) return; setErr(''); const s = await plain(f); if (!subtitles(`${s}\n`).length) { setErr(t('vid.bad-lines', { name: f.name })); return; } setText(s.replace(/\r/g, '').replace(/^\uFEFF/, '').trim()); };
   const Hand: React.FC<{ label: string; accept: string; note?: string; on: (f?: File) => void }> = ({ label, accept, note, on }) => <label className="btn-ghost vid-hand"><FileUp size={15} /> {label}{note && <small>{note}</small>}<input type="file" className="hide" accept={accept} onChange={(e) => { on(e.target.files?.[0]); e.target.value = ''; }} /></label>;
 
@@ -204,7 +214,7 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
         <canvas ref={view} aria-label={t('common.preview')} data-drags={Array.isArray(r.drags) || r.drags === 'hue' || undefined} onPointerDown={down} onPointerMove={drag} onPointerUp={() => { held.current = null; }} onPointerCancel={() => { held.current = null; }} />
         {r.drags === 'crop' && a && <Frame v={v} shape={a.w / a.h} ratio={ratio} on={turn} />}
       </div></div>}
-      {project && <Strip engine={engine} total={total} image={strip} span={span} onSpan={setSpan} />}
+      {project && <Strip engine={engine} total={total} rows={rows} span={span} onSpan={setSpan} />}
       {(r.other || r.asks === 'lut' || r.asks === 'lines') && order.length > 0 && <div className="row">
         {r.other && (r.must || r.other === 'sound' || Math.round(v['o.back']) === 1) && <Hand label={t(r.other === 'sound' ? 'vid.pick-sound' : r.other === 'film' ? 'vid.pick-film' : 'vid.pick-picture')} accept={SECOND[r.other]} note={second?.name} on={(f) => f && intake?.add([f])} />}
         {r.asks === 'lut' && <Hand label={t('vid.pick-lut')} accept=".cube" note={lut?.name} on={(f) => void readLut(f)} />}
@@ -231,14 +241,15 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
           <div className="field"><span className="field-label">{t('vid.pictures-a-second')}</span><Select label={t('vid.pictures-a-second')} value={w.fps} onChange={(fps) => setW({ ...w, fps })}><option value={0}>{t('vid.as-it-is')}</option>{[60, 50, 30, 25, 24, 15].map((n) => <option key={n} value={n}>{String(n)}</option>)}</Select></div></>}
       </div>}
       {r.before && project && <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={before} onChange={(e) => setBefore(e.target.checked)} /> {t('vid.see-original')}</label>}
-      {project && <p className="vid-note">{missing || [`${size.w} × ${size.h}`, kind === 'frame' ? <Now key="now" engine={engine} /> : formatAudioTime(to - from), kind === 'frames' ? t('vid.pictures', { count }) : kind === 'parts' ? t('vid.parts-made', { count: parts.length }) : ''].filter(Boolean).map((x, i) => <React.Fragment key={i}>{i > 0 && ' · '}{x}</React.Fragment>)}</p>}
+      {project && <p className="vid-note">{missing || [`${size.w} × ${size.h}`, kind === 'frame' ? <Now key="now" engine={engine} /> : formatAudioTime(to - from), kind === 'frames' ? t('vid.pictures', { count }) : kind === 'parts' ? t('vid.parts-made', { count: parts.length }) : r.sized && (a?.file?.size ?? 0) > 0 && a!.file!.size <= v['o.mb'] * 1e6 ? t('vid.small-already', { size: formatBytes(a!.file!.size) }) : ''].filter(Boolean).map((x, i) => <React.Fragment key={i}>{i > 0 && ' · '}{x}</React.Fragment>)}</p>}
       {busy && <div className="vid-wait" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(part * 100)}><span>{t('vid.writing')} {Math.round(part * 100)}%</span><i style={{ width: `${part * 100}%` }} /></div>}
       {fresh?.note && <div className="notice warn">{fresh.note}</div>}
+      {crowd && <div className="vid-files">{links}</div>}
       <div className="row">
         <button type="button" className="btn-ghost" disabled={!project} onClick={play}>{playing ? <Square size={15} /> : <Play size={15} />} {t(playing ? 'common.stop' : 'daw.play')}</button>
-        <button type="button" className="btn" disabled={!project || busy || !!missing} onClick={() => void save()}>{t(busy ? 'au.rendering' : kind === 'frame' ? 'vid.save-frame' : 'vid.export')}</button>
+        <button type="button" className="btn" disabled={!project || busy || !!missing} onClick={() => void save()}>{busy ? `${Math.round(part * 100)}%` : t( kind === 'frame' ? 'vid.save-frame' : 'vid.export')}</button>
         {busy && <button type="button" className="btn-ghost" onClick={halt}>{t('vid.cancel')}</button>}
-        {fresh?.files.map((f) => <button key={f.name} type="button" className="dl-link" onClick={() => triggerDownload(f.blob, f.name)}><Download size={15} /> {t('common.download', { name: f.name })} ({formatBytes(f.blob.size)})</button>)}
+        {!crowd && links}
         {fresh && fresh.files.length > 1 && <button type="button" className="btn-ghost" onClick={() => void zipped(fresh.files)}><Download size={15} /> {t('vid.all-zip')}</button>}
       </div>
     </div>

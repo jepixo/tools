@@ -41,6 +41,7 @@ const film: Record<keyof typeof en, Message> = {
   'vid.export': 'Exportar',
   'vid.all-zip': 'Todo en un ZIP',
   'vid.not-smaller': 'No se puede reducir más sin que se deshaga la imagen.',
+  'vid.small-already': 'ya pesa {size}',
   'vid.too-many': 'Serían {count} imágenes. En un ZIP caben {most}, así que elige una parte más corta o menos imágenes.',
   'vid.cannot-write': 'Este navegador no puede escribir este tipo de video. Prueba WebM, o Chrome o Edge.',
   'vid.need-sound': 'Añade una canción o un sonido para seguir',
