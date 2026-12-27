@@ -97,6 +97,7 @@ export default {
   'shell.count.image': { one: '{count} image', other: '{count} images' },
   'shell.count.pdf': { one: '{count} PDF', other: '{count} PDFs' },
   'shell.count.audio': { one: '{count} audio file', other: '{count} audio files' },
+  'shell.count.video': { one: '{count} video', other: '{count} videos' },
   'shell.filesMore': 'Show all files',
   'shell.filesLess': 'Show fewer files',
   'shell.close': 'Close',

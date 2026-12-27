@@ -3,6 +3,7 @@ import type { Fn, Key } from '../media/keys';
 import { shiftOf, type Spot } from './auto';
 import type { Device, Param } from './devices';
 import type { Loudness, Piece, Project, Rig, Tap, Track } from './mixer';
+import { clamp } from '../media/small';
 import type { Clock } from '../media/kit';
 import { MASTER } from './mixer';
 import { moveKeys } from '../media/keys';
@@ -72,3 +73,6 @@ export const freqAt = (p: number) => 20 * 1000 ** p, freqTo = (f: number) => Mat
 export const hz = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(f >= 10000 ? 1 : 2).replace(/\.?0+$/, '')}k` : `${Math.round(f)}`);
 /** A knob's value in words. */
 export const say = (q: Param, v: number) => { const x = v * (q.scale ?? 1); return q.unit === ' Hz' && q.log && q.max > 100 ? `${hz(x)}${x >= 1000 ? 'Hz' : ' Hz'}` : `${x.toFixed(q.digits ?? 0)}${q.unit ?? ''}`; };
+/** Where a value sits on its knob or slider, 0 to 1, and back. */
+export const toP = (q: Param, v: number) => clamp(q.log ? Math.log(v / q.min) / Math.log(q.max / q.min) : (v - q.min) / (q.max - q.min), 0, 1);
+export const fromP = (q: Param, p: number) => { const v = q.log ? q.min * (q.max / q.min) ** p : q.min + (q.max - q.min) * p; return q.digits === 0 && !q.log ? Math.round(v) : v; };

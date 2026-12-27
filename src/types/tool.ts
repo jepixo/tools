@@ -29,7 +29,7 @@ export interface ToolDefinition {
   description: string;
   keywords: string[];
   phrases: string[];
-  accepts?: ('pdf' | 'image' | 'audio' | 'text')[];
+  accepts?: ('pdf' | 'image' | 'audio' | 'video' | 'text')[];
   popular?: boolean;
   badge?: string;
   component: ComponentType<ToolContextProps>;

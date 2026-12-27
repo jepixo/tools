@@ -16,7 +16,7 @@ const idOf = (f: File) => { if (!ids.has(f)) ids.set(f, nextId++); return ids.ge
 export const sameCard = (from: File, to: File) => { ids.set(to, idOf(from)); };
 /** Cards that fit across the phone strip. With more, a notch opens it to show them all. */
 const FIT = 3;
-const GLYPH = { pdf: 'pdf-viewer', image: 'img-jpg', audio: 'audio-studio', text: 'wc', other: 'vector-studio' };
+const GLYPH = { pdf: 'pdf-viewer', image: 'img-jpg', audio: 'audio-studio', video: 'video-studio', text: 'wc', other: 'vector-studio' };
 
 /** A small picture of a file: the image itself, or the first page of a PDF. Undefined when there is nothing to show. */
 function useThumb(file?: File) {

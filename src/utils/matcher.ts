@@ -1,7 +1,7 @@
 import type { ToolDefinition } from '../types/tool';
 import { suggest } from './suggest';
 
-export type FileKind = 'pdf' | 'image' | 'audio' | 'text' | 'other';
+export type FileKind = 'pdf' | 'image' | 'audio' | 'video' | 'text' | 'other';
 
 export function classifyFile(file: File): FileKind {
   const t = file.type.toLowerCase();
@@ -13,6 +13,7 @@ export function classifyFile(file: File): FileKind {
   ) {
     return 'image';
   }
+  if (t.startsWith('video/') || /\.(mp4|m4v|mov|mkv|avi|divx|ogv|3gp|mpe?g|wmv)$/i.test(n)) return 'video';
   if (
     t.startsWith('audio/') ||
     /\.(mp3|wav|ogg|flac|aac|m4a|opus|webm|wma|aiff?)$/i.test(n)
@@ -27,6 +28,9 @@ export function classifyFile(file: File): FileKind {
   }
   return 'other';
 }
+
+/** Whether a tool can open a file. A browser calls every WebM a video, though many hold only sound, so sound tools take those as well. */
+export const takes = (t: ToolDefinition, f: File) => { const k = classifyFile(f); return !!t.accepts?.some((a) => a === k || (a === 'audio' && k === 'video' && /\.webm$/i.test(f.name))); };
 
 export interface ContentDetection {
   message: string;

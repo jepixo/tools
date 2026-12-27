@@ -19,7 +19,7 @@ const GROUPS: [string, string][] = [
   [grey, 'txt md log'],
 ];
 const BY_EXT = new Map(GROUPS.flatMap(([hue, list]) => list.split(' ').map((ext) => [ext, hue] as const)));
-const BY_KIND = { pdf: red, image: blue, audio: purple, text: grey, other: grey };
+const BY_KIND = { pdf: red, image: blue, audio: purple, video: pink, text: grey, other: grey };
 
 /** A file card's colour, from its extension. Names without a known one go by the kind of file. */
 export const fileHue = (name: string, file?: File) =>

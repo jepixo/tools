@@ -1,5 +1,5 @@
 import type { ToolDefinition } from '../types/tool';
-import { classifyFile } from '../utils/matcher';
+import { classifyFile, takes } from '../utils/matcher';
 import { extOf } from '../utils/suggest';
 
 /** What a tool makes: one PDF or one file out of all of them, or a file for each. The rest work on a single file, or on two to compare. */
@@ -12,9 +12,9 @@ const most = (id: string) => ({ compare: 2, single: 1, pdf: Infinity, one: Infin
 export const least = (id: string) => (['pdf-merge', 'pdf-interleave', 'pdf-compare', 'audio-merge'].includes(id) ? 2 : 1);
 
 /** Files a tool can work with, so they get a tick box. */
-export const usable = (t: ToolDefinition, f: File) => { const k = classifyFile(f); if (t.id === 'svg-editor') return extOf(f) === 'svg'; return !!t.accepts?.includes(k as 'pdf') || (makes(t.id) === 'pdf' && (k === 'pdf' || k === 'image')); };
+export const usable = (t: ToolDefinition, f: File) => { const k = classifyFile(f); if (t.id === 'svg-editor') return extOf(f) === 'svg'; return takes(t, f) || (makes(t.id) === 'pdf' && (k === 'pdf' || k === 'image')); };
 /** Files a tool is meant for, so they are ticked by themselves. */
-const meant = (t: ToolDefinition, f: File) => usable(t, f) && !!t.accepts?.includes(classifyFile(f) as 'pdf') && (t.id === 'gif-frames' ? extOf(f) === 'gif' : t.id === 'heic2jpg' ? extOf(f) === 'heic' : true);
+const meant = (t: ToolDefinition, f: File) => usable(t, f) && takes(t, f) && (t.id === 'gif-frames' ? extOf(f) === 'gif' : t.id === 'heic2jpg' ? extOf(f) === 'heic' : true);
 
 /** The ticks someone set themselves for a tool. Without any, the tool's own choice counts. */
 export interface Ticks { id: string; files: File[] }

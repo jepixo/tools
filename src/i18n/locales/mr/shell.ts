@@ -97,6 +97,7 @@ const shell: Record<keyof typeof en, Message> = {
   'shell.count.image': '{count} प्रतिमा',
   'shell.count.pdf': '{count} PDF',
   'shell.count.audio': { one: '{count} ऑडिओ फाइल', other: '{count} ऑडिओ फाइल्स' },
+  'shell.count.video': { one: '{count} व्हिडिओ', other: '{count} व्हिडिओ' },
   'shell.filesMore': 'सर्व फाइल्स दाखवा',
   'shell.filesLess': 'कमी फाइल्स दाखवा',
   'shell.close': 'बंद करा',
