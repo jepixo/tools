@@ -19,6 +19,16 @@ export function headed(mp3: Uint8Array, samples: number): Uint8Array {
   const out = new Uint8Array(total); out.set(one); out.set(mp3, size); return out;
 }
 
+/** A sound that comes piece by piece, as an MP3, always stereo. Only what is already written stays in memory. */
+export async function mp3Of(pieces: AsyncIterable<Sides>, rate: number, kbps: Kbps = 192): Promise<Blob> {
+  const worker = new Worker(new URL('./mp3.worker.ts', import.meta.url), { type: 'module' }), parts: Uint8Array[] = []; let n = 0;
+  const ask = (m: object) => new Promise<Uint8Array>((ok, no) => { worker.onmessage = (e) => (e.data instanceof Uint8Array ? ok(e.data) : no(new Error(String(e.data)))); worker.onerror = (e) => no(new Error(e.message || 'mp3')); worker.postMessage(m); });
+  try {
+    await ask({ rate, channels: 2, kbps }); for await (const p of pieces) { n += p.length; parts.push(await ask({ sides: [0, 1].map((c) => p.getChannelData(Math.min(c, p.numberOfChannels - 1)).slice()) })); }
+    parts.push(await ask({ end: true })); const all = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let at = 0; for (const p of parts) { all.set(p, at); at += p.length; } return new Blob([headed(all, n) as BlobPart], { type: 'audio/mpeg' });
+  } finally { worker.terminate(); }
+}
+
 /** The sound as an MP3 of one steady bitrate. It has to come at one of `MP3_RATES`. Nothing comes back when it was called off. */
 export async function mp3(sound: Sides, kbps: Kbps = 192, off = () => false): Promise<Blob | null> {
   const n = sound.length, channels = Math.min(2, sound.numberOfChannels), worker = new Worker(new URL('./mp3.worker.ts', import.meta.url), { type: 'module' }), parts: Uint8Array[] = [], STEP = 1152 * 200;
