@@ -59,5 +59,5 @@ void dress(inout Pt s,vec2 q,vec2 dx,vec2 dy,bool front){float side=front?1.:-1.
 `;
 /** For what is lit: how much light was gathered here from a lamp, compared with what it gives without anything in the way. */
 export const GATHERED = `uniform sampler2D CAU;uniform mat4 CM[4];uniform vec4 CD[4];uniform int CAUS;uniform float CTILE,CTOL,CMUCH;
-vec3 gathered(int i,vec3 p){if(CAUS==0)return vec3(0.);vec4 c=CM[i]*vec4(p,1.);vec2 q=c.xy/c.w;if(c.w<=0.||max(abs(q.x),abs(q.y))>.995)return vec3(0.);vec4 t=textureLod(CAU,(q*.5+.5+vec2(i&1,i>>1))*CTILE,0.);float l=dot(t.rgb,vec3(.3333));if(l<1e-4)return vec3(0.);return t.rgb*CMUCH*smoothstep(2.,1.,abs(t.a/l-dot(vec4(p,1.),CD[i]))/CTOL);}
+vec3 gathered(int i,vec3 p){if(CAUS==0)return vec3(0.);vec4 c=CM[i]*vec4(p,1.);vec2 q=c.xy/c.w;if(c.w<=0.||max(abs(q.x),abs(q.y))>.995)return vec3(0.);vec4 t=textureLod(CAU,(q*.5+.5+vec2(i&1,i>>1))*CTILE,0.);float l=dot(t.rgb,vec3(.3333));if(l<1e-4)return vec3(0.);/* It can be hundreds of times as bright as the lamp. No screen shows that, so it is held back a little, and its lines keep their shape. */vec3 v=mix(t.rgb,vec3(l),smoothstep(6.,60.,l)*.85);return v*CMUCH*(l>1.?(1.+.9*log(l))/l:1.)*smoothstep(2.,1.,abs(t.a/l-dot(vec4(p,1.),CD[i]))/CTOL);}
 `;
