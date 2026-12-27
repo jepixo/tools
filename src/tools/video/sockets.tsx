@@ -1,5 +1,5 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
-import { IconMathFunction, IconPlugConnected, IconPlugConnectedX, IconTimeline } from '@tabler/icons-react';
+import { IconLogout2, IconMathFunction, IconPlugConnected, IconPlugConnectedX, IconTimeline } from '@tabler/icons-react';
 import { cx } from '../../ui';
 import { type Acts } from '../media/Ctx';
 import { dotOf } from '../media/curves';
@@ -9,10 +9,11 @@ import { keyNear, type Key } from '../media/keys';
 import { clamp, uid } from '../media/kit';
 import { effectOf } from './effects';
 import { inside, said, still, valueOf, type Dial, type Item, type Layer, type Selection } from './model';
-import { DETAIL, HDR, KEYER, LOGS, LUTMIX, MIX, MIXER, NODE_DIALS, OP_DIALS, PRIMARY, RANGES, SOURCE_DIALS, WARP, WHEELS, WINDOW, ZONES, named, nodeDial, nodeValue, type ColourNode } from './nodes';
+import { DETAIL, HDR, KEYER, LOGS, LUTMIX, MIX, MIXER, NODE_DIALS, OP_DIALS, PRIMARY, RANGES, SOURCE_DIALS, WARP, WHEELS, WINDOW, ZONES, labelOf, named, nodeDial, nodeValue, partsOf, type ColourNode } from './nodes';
 import { NUMBERS, leans, numOf, type NumKind } from './numbers';
 import { dialId, inputsOf, moreDials, optDial, optsOf, outputsOf, shaderOf, sockDials, type Sock } from './shaders';
 import { wireOf } from './shade';
+import { above, doorSays, doors, isGroup, portName, shown, type Door } from './group';
 import type { Studio } from './studio';
 import { Select } from '../media/Select';
 
@@ -38,10 +39,13 @@ export const bake = (s: Studio, sel: NonNullable<Selection>, d: Dial) => {
   const near = (d.max - d.min) / 1000, out = [all[0]]; for (let i = 1, from = 0; i < all.length; i++) { if (i === all.length - 1) { out.push(all[i]); break; } let fits = true; for (let j = from + 1; j <= i && fits; j++) fits = Math.abs(all[from].v + ((all[i + 1].v - all[from].v) * (all[j].t - all[from].t)) / (all[i + 1].t - all[from].t) - all[j].v) < near; if (!fits) { out.push(all[i]); from = i; } }
   const tag = `bake${d.id}${Date.now()}`; s.setKeys(sel, d.id, out, undefined, tag); s.feed(sel.id, d.id, undefined, tag);
 };
+/** Puts a setting of a node that is in a group on the outside of that group, or takes it off. */
+const outsideActs = (s: Studio, layer: Layer, id: string): Acts => { if (!id.startsWith('n:')) return []; const l = layer.nodes ?? [], [g] = above(l, partsOf(id)[0]), n = l.find((x) => x.id === g); if (!n) return []; const on = !!n.face?.rows?.includes(id); return [{ name: on ? `Take it off the outside of ${labelOf(n, l)}` : `Put it on the outside of ${labelOf(n, l)}`, icon: <IconLogout2 size={17} />, run: () => s.onNodes(layer.id, (q) => shown(q, g, 'rows', id)) }]; };
 /** What the menu of any slider of a layer offers to let numbers drive it. */
 export const driveActs = (s: Studio, sel: NonNullable<Selection>, d: Dial, pos?: [number, number]): Acts => {
   const layer = inside(s.project, sel)?.item as Layer | undefined; if (!layer || sel.kind === 'audio') return []; const from = feedOf(layer, d.id), nums = (layer.nums ?? []).filter((n) => n.id !== from?.id && !(d.id.startsWith('n:') && leans(layer.drives ?? {}, n.id, d.id.split(':')[1])));
   return [{ name: 'Drive it with', icon: <IconPlugConnected size={17} />, more: () => [...NUMBERS.map((m) => ({ name: m.name, run: () => { drive(s, layer, sel, d, m.id, pos); } })), nums.length > 0 && 'Already here', ...nums.map((n) => ({ name: nameOf(n, layer.nums!), run: () => s.feed(layer.id, d.id, n.id) }))] },
+    ...outsideActs(s, layer, d.id),
     from && { name: 'Take its wire off', icon: <IconPlugConnectedX size={17} />, run: () => s.feed(layer.id, d.id) }, from && { name: 'Turn the wire into points', icon: <IconTimeline size={17} />, run: () => bake(s, sel, d) }];
 };
 export const nameOf = (n: ColourNode, l: ColourNode[]) => { if (n.name) return n.name; const m = numOf(n), same = l.filter((x) => !x.name && numOf(x) === m); return same.length > 1 ? `${m.name} ${same.indexOf(n) + 1}` : m.name; };
@@ -49,7 +53,7 @@ export const nameOf = (n: ColourNode, l: ColourNode[]) => { if (n.name) return n
 /** What a node shows on itself, from top to bottom: sliders, or something of its own that is so many rows high. */
 export type Line = ShadeLine | { dial: Dial; /** The input of a shader node that this number belongs to. */ sock?: Sock; extra?: undefined; rows?: undefined; tile?: undefined; part?: undefined } | { extra: 'how' | 'key' | 'file' | 'rest' | 'blend' | 'first' | 'alphaOut' | 'maskOut'; rows: number; sock?: undefined; dial?: undefined; tile?: undefined; part?: undefined } | { extra: Show; rows: number; part: Part; sock?: undefined; dial?: undefined; tile?: undefined } | TileLine;
 /** What only shader nodes show: their sockets, folds, and what is drawn or written on them. */
-export interface ShadeLine { shade: 'out' | 'in' | 'dye' | 'fold' | 'ramp' | 'curve' | 'code' | 'say' | 'bake'; id: string; name: string; rows: number; sock?: Sock; /** Sockets that end here while this is folded. */ holds?: string[]; /** Settings that are inside. */ dials?: Dial[]; open?: boolean; fed?: boolean; used?: boolean; say?: [string, string]; extra?: undefined; dial?: undefined; part?: undefined; tile?: undefined }
+export interface ShadeLine { shade: 'out' | 'in' | 'dye' | 'fold' | 'ramp' | 'curve' | 'code' | 'say' | 'bake' | 'pick' | 'enter'; id: string; /** The socket of a node inside that this one of a group stands for. */ door?: Door; mask?: boolean; name: string; rows: number; sock?: Sock; /** Sockets that end here while this is folded. */ holds?: string[]; /** Settings that are inside. */ dials?: Dial[]; open?: boolean; fed?: boolean; used?: boolean; say?: [string, string]; extra?: undefined; dial?: undefined; part?: undefined; tile?: undefined }
 export const isShade = (x: Line): x is ShadeLine => 'shade' in x;
 export interface TileLine { tile: Part; open: boolean; used: boolean; deep: number; rows: 1; extra?: undefined; dial?: undefined; part?: undefined }
 export const isTile = (x: Line): x is TileLine => !!x.tile;
@@ -60,14 +64,19 @@ const starts = (l: Dial[], id: string) => l.filter((d) => d.id.startsWith(`${id}
 export const TILES: Part[] = [{ id: 'prim', name: 'Primaries', dials: PRIMARY }, { id: 'wheels', name: 'Wheels', dials: [], parts: wheels(WHEELS, NODE_DIALS) }, { id: 'log', name: 'Log wheels', dials: RANGES, parts: wheels(LOGS, NODE_DIALS) }, { id: 'hdr', name: 'HDR wheels', dials: [], parts: wheels(ZONES, HDR) }, { id: 'curves', name: 'Curves', dials: [], show: ['curve', 8] }, { id: 'warp', name: 'Colour warper', dials: WARP, show: ['net', 8], few: true }, { id: 'mixer', name: 'Mixer', dials: MIXER }, { id: 'detail', name: 'Blur and grain', dials: DETAIL }, { id: 'key', name: 'Colour mask', dials: KEYER, show: ['chosen', 1] }, { id: 'window', name: 'Window', dials: WINDOW, show: ['window', 1] }];
 export const inPart = every, tilesOf = (n: ColourNode): string[] => n.tiles ?? [...(!n.window && !n.key && !n.fx ? ['prim'] : []), ...(n.window ? ['window'] : []), ...(n.key ? ['key'] : [])];
 export const ROW = 24, OPEN = 188;
-export const linesOf = (n: ColourNode, x: Layer): Line[] => {
-  const at = (d: Dial): Line => ({ dial: nodeDial(named(n.id, d.id)) }); if (n.num) return numOf(n).dials.map(at); if (n.kind === 'shade') return shadeLines(n, x);
+export const linesOf = (n: ColourNode, x: Layer, l: ColourNode[] = x.nodes ?? []): Line[] => {
+  const at = (d: Dial): Line => ({ dial: nodeDial(named(n.id, d.id)) }); if (n.num) return numOf(n).dials.map(at); if (n.kind === 'shade') return shadeLines(n, x); if (isGroup(n)) return groupLines(n, l);
   const e = effectOf(n.fx), used = (d: Dial) => { const id = named(n.id, d.id); return d.id in n.v || !!x.keys?.[id] || !!x.fns?.[id] || !!x.drives?.[id]; }, open = new Set(tilesOf(n));
   const main: Dial[] = n.kind === 'source' ? SOURCE_DIALS.filter((d) => (nodeValue(n, 's.hold') > 0.5 ? d.id !== 's.late' && d.id !== 's.speed' : d.id !== 's.at') || used(d)) : n.kind === 'masks' ? [] : [...(e?.dials ?? []), ...(OP_DIALS[n.how!] ?? []), ...(n.lut ? [LUTMIX] : []), MIX];
   const worked = (p: Part): boolean => (p.id === 'curves' ? !!Object.keys(n.curves ?? {}).length || !!Object.keys(n.shapes ?? {}).some((k) => k !== 'pen' && !k.startsWith('r:')) : p.id === 'key' ? !!n.key : p.id === 'window' ? !!n.window : every(p).some(used));
   const tile = (p: Part, deep: number): Line[] => { const on = open.has(p.id), use = worked(p); if ((e || (n.tool && !deep && n.tool !== p.id)) && !use && !on) return []; const l: Line[] = [{ tile: p, open: on, used: use, deep, rows: 1 }]; if (!on) return l; if (p.show) l.push({ extra: p.show[0], rows: p.show[1], part: p }); if ((p.id === 'key' && !n.key) || (p.id === 'window' && (!n.window || n.window === 'magic'))) return l; return [...l, ...p.dials.filter((d) => !p.few || used(d)).map(at), ...(p.parts ?? []).flatMap((q) => tile(q, deep + 1))]; };
   const own: Line[] = ([['blend', !n.kind || n.how === 'layers'], ['first', (n.kind === 'merge' || n.kind === 'masks') && (n.from?.length ?? 0) > 1], ['alphaOut', n.alpha], ['maskOut', n.mask || n.how === 'hold']] as const).flatMap(([extra, on]) => (on ? [{ extra, rows: 1 }] : []));
   return [...(n.kind === 'merge' || n.kind === 'masks' ? [{ extra: 'how' as const, rows: 1 }] : []), ...(n.kind === 'source' ? [{ extra: 'file' as const, rows: 1 }] : []), ...(e?.group === 'Keying' && e.names.includes('hue') ? [{ extra: 'key' as const, rows: 2 }] : []), ...(n.when ? [{ extra: 'rest' as const, rows: 1 }] : []), ...main.map(at), ...own, ...(n.kind ? [] : TILES.flatMap((p) => tile(p, 0)))];
+};
+/** The outside of a group: its outputs, its ready-made looks, its dials, settings from inside, its inputs, and the way in. */
+const groupLines = (n: ColourNode, l: ColourNode[]): Line[] => {
+  const { ins, outs } = doors(l, n.id), called = (x: ColourNode) => labelOf(x, l), sock = (d: Door): Line => { const { t, name, mask } = doorSays(l, d, called), same = (d.out ? outs : ins).filter((q) => doorSays(l, q, called).name === name).length > 1, id = d.out ? d.a! : portName(d.node, d.port, d.slot); return { shade: d.out ? 'out' : 'in', id, name: same ? `${name} of ${called(l.find((q) => q.id === d.node)!)}` : name, rows: 1, sock: { id, name, t, def: [], min: 0, max: 0 }, holds: [id], fed: !d.out && !!d.a, door: d, mask }; };
+  return [...outs.map(sock), ...(n.face?.pick ? [{ shade: 'pick' as const, id: 'pick', name: 'Look', rows: 1 }] : []), ...(n.face?.knobs ?? []).map((k): Line => ({ dial: nodeDial(named(n.id, k.id)) })), ...(n.face?.rows ?? []).filter((id) => l.some((x) => x.id === partsOf(id)[0])).map((id): Line => ({ dial: nodeDial(id) })), ...ins.map(sock), { shade: 'enter', id: 'enter', name: 'Open', rows: 1 }];
 };
 const shadeLines = (n: ColourNode, x: Layer): Line[] => {
   const sh = shaderOf(n.op), has = n as { op?: string; v: Record<string, number> }, o = optsOf(has), open = new Set(n.tiles ?? []), full = (d: Dial): Dial => nodeDial(named(n.id, d.id)), used = (d: Dial) => { const id = named(n.id, d.id); return d.id in n.v || !!x.keys?.[id] || !!x.fns?.[id] || !!x.drives?.[id]; }, more = Object.fromEntries(moreDials(sh).map((d) => [d.id.slice(dialId(sh.id, '').length), d]));

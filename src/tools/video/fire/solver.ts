@@ -10,9 +10,9 @@ export type ShapeKind = 'ball' | 'box' | 'tube' | 'ring' | 'cone' | 'picture';
 export const SHAPE_KINDS: ShapeKind[] = ['ball', 'box', 'tube', 'ring', 'cone', 'picture'];
 export interface Shape { kind: ShapeKind; pos: V3; /** Degrees round x, y and z. */ turn: V3; /** Half of its width, height and depth. */ size: V3; soft: number; /** How far noise eats into its edge, how fine the noise is, and how fast it changes. */ rough: number; grain: number; pace: number }
 export interface Emitter { shape: Shape; smoke: number; fuel: number; heat: number; /** Metres a second. */ push: V3; /** Blows the air apart. */ blast: number; /** 0 while a burst rests. */ on: number }
-export type ForceKind = 'wind' | 'point' | 'twist' | 'noise' | 'drag';
-export const FORCE_KINDS: ForceKind[] = ['wind', 'point', 'twist', 'noise', 'drag'];
-export interface Force { kind: ForceKind; pos: V3; dir: V3; power: number; radius: number; /** Noise: how fine and how fast. */ grain: number; pace: number }
+export type ForceKind = 'wind' | 'point' | 'twist' | 'noise' | 'drag' | 'tornado';
+export const FORCE_KINDS: ForceKind[] = ['wind', 'point', 'twist', 'noise', 'drag', 'tornado'];
+export interface Force { kind: ForceKind; pos: V3; dir: V3; power: number; radius: number; /** Noise: how fine and how fast. A tornado: how fast it rises, as a share of how fast it spins, and how much it sways. */ grain: number; pace: number }
 export interface Solid { shape: Shape; /** How fast it moves. */ vel: V3 }
 export interface Box { size: V3; /** Cubes along the longest side. */ detail: number; /** The smoke has this many times finer cubes than the air. */ fine: 1 | 2; floor: boolean; sides: boolean; top: boolean }
 export interface Physics { lift: number; weight: number; /** How fast heat is lost. */ cool: number; /** Share of the smoke that fades each second. */ fade: number; burn: number; ignite: number; warm: number; soot: number; /** How much burning blows the air up. */ gas: number; /** Seconds a flame lives on. */ life: number; swirl: number; /** Swirls that are smaller than the cubes of the air. */ curls: number; shred: number; drag: number; sharp: number; /** How much cooling flames spread at their edges. */ melt: number; /** How often the pressure is solved a step. */ rounds: number }
@@ -71,7 +71,9 @@ void main(){ivec3 c=cell(M);if(none(c)){o=vec4(0.);return;}vec3 p=vec3(c)+.5,wh=
   if(B2.w>0.){float g=B2.w*(1.-smoothstep(.3,.9,x.w));if(g>0.){vec4 a=vec4(0.);for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;a+=get(A,min(c+e,M.n-1),M)+get(A,max(c-e,ivec3(0)),M);}x=mix(x,a/6.,min(1.,(x.w+a.w)*4.)*g*vec4(.2,1.,0.,1.));}}
   vec3 n=vec3(M.n),lo=q/UP,hi=(n-q)/UP;if(any(lessThan(mix(vec3(1.),lo,LO),vec3(0.)))||any(lessThan(mix(vec3(1.),hi,HI),vec3(0.))))x=vec4(0.);
   vec3 w=(p/UP)*H-vec3(SZ.x*.5,0.,SZ.z*.5);float k=1.-exp(-14.*DT);
-  for(int i=0;i<EMN;i++){vec4 e=EM[i*${ROWS + 2}+${ROWS}];if(e.w<=0.)continue;${SHAPE_OF('EM', 'i', ROWS + 2)}float m=body(s,w)*e.w;if(m<=0.)continue;x.xzy=max(x.xzy,mix(x.xzy,vec3(e.x,e.y,e.z),m*k));}
+  // In a fast wind the air crosses a small emitter in less than a step. What passed through it on the way burns too, or there would be gaps.
+  vec3 way=(p-q)/UP*H;int far=int(min(4.,length(way)/(H*2.)));
+  for(int i=0;i<EMN;i++){vec4 e=EM[i*${ROWS + 2}+${ROWS}];if(e.w<=0.)continue;${SHAPE_OF('EM', 'i', ROWS + 2)}float m=body(s,w);for(int j=1;j<=far&&m<1.;j++)m=max(m,body(s,w-way*float(j)/float(far)));m*=e.w;if(m<=0.)continue;x.xzy=max(x.xzy,mix(x.xzy,vec3(e.x,e.y,e.z),m*k));}
   float b=burns(x.y,x.z);x.z-=b;x.y=min(x.y+b*B1.z,3.);x.x+=b*B1.w;x.w=min(x.w*exp(-DT/B2.z)+b*7.,1.6);
   x.y=x.y/pow(1.+3.*B2.x*DT*x.y*x.y*x.y,1./3.)*exp(-B2.x*.12*DT);x.x*=B2.y;x.z*=exp(-DT*.15);
   vec3 rim=min(mix(vec3(9.),p/UP,LO),mix(vec3(9.),(n-p)/UP,HI));x*=smoothstep(0.,3.,min(rim.x,min(rim.y,rim.z)));
@@ -81,6 +83,9 @@ const FLOW = `${TRACE}uniform sampler2D V;out vec4 o;void main(){vec3 c=vec3(cel
 const CURL = `uniform sampler2D MID;uniform Grid N;out vec4 o;void main(){ivec3 c=cell(N);const ivec2 e=ivec2(1,0);vec3 x=get(MID,c+e.xyy,N).xyz-get(MID,c-e.xyy,N).xyz,y=get(MID,c+e.yxy,N).xyz-get(MID,c-e.yxy,N).xyz,z=get(MID,c+e.yyx,N).xyz-get(MID,c-e.yyx,N).xyz;vec3 w=vec3(y.z-z.y,z.x-x.z,x.y-y.x)*.5;o=vec4(w,length(w));}`;
 /** Everything that pushes the air, in the middle of each cube. */
 const PUSH = `uniform sampler2D MID,D,CU;uniform Grid N,M;uniform float UP,SWIRL,SHRED,LIFT,WEIGHT,DRAG;${BODY}${LIST('EM', MOST_EMITTERS, ROWS + 2)}${LIST('FO', MOST_FORCES, 3)}out vec4 o;
+/** How the air goes in a tornado, r from its foot: round a core that widens as it climbs and sways, in along the ground, and up in the middle. */
+vec3 whirlwind(vec3 r,float spin,float wide,float rise,float sway,vec2 tilt){float y=max(r.y,0.),k=y/SZ.y,t=TI*.7;vec2 lean=vec2(sin(y*1.1/wide*.3-t*1.3)+.5*sin(y*.7/wide*.3+t*2.1),cos(y*.9/wide*.3-t)+.5*sin(y*1.3/wide*.3-t*1.7))*sway*wide*.55*min(1.,k*2.)+tilt*SZ.y*.5*k*(.5+.5*k);vec2 q=r.xz-lean;float R=wide*(.42+.9*k*k+.25*k),slope=wide*(1.8*k+.25)/SZ.y,d=length(q)+1e-4,e=d/R;vec2 n=q/d;
+  float round_=spin*1.4/e*(1.-exp(-1.25*e*e)),up=spin*rise*exp(-e*e*.45)*smoothstep(0.,.05,k+.01),in_=-spin*.45*e*exp(-e*.6)*exp(-k*14.)+up*slope*min(e,1.4);vec2 go=tilt*(.25+.5*k)*up;return vec3(-n.y*round_+n.x*in_+go.x,up,n.x*round_+n.y*in_+go.y);}
 vec3 storm(vec3 p,int s){return vec3(noise(p,s),noise(p+vec3(31.4,0.,0.),s+3),noise(p+vec3(0.,17.7,0.),s+5));}
 void main(){ivec3 c=cell(N);vec3 p=vec3(c)+.5,x=p*H-vec3(SZ.x*.5,0.,SZ.z*.5),v=get(MID,c,N).xyz*H,f=vec3(0.);vec4 d=tri(D,p*UP,M);
   f.y+=LIFT*d.y-WEIGHT*d.x;f-=v*DRAG;float here=clamp(d.x*2.+d.y*3.+d.w*3.,0.,1.);
@@ -90,7 +95,7 @@ void main(){ivec3 c=cell(N);vec3 p=vec3(c)+.5,x=p*H-vec3(SZ.x*.5,0.,SZ.z*.5),v=g
   for(int i=0;i<FON;i++){vec4 a=FO[i*3],b=FO[i*3+1],g=FO[i*3+2];int k=int(a.w);vec3 r=x-a.xyz;float far=length(r),w=b.w>0.?smoothstep(b.w,0.,far):1.;
     if(k==0)f+=(b.xyz*g.x-v)*2.*w*(b.w>0.?1.:max(here,.25));else if(k==1)f+=r/(far+1e-3)*g.x*w;
     else if(k==2){vec3 n=normalize(b.xyz+1e-6),q=r-n*dot(r,n);float l=length(q);w=b.w>0.?smoothstep(b.w,0.,l):1.;f+=(cross(n,q/(l+1e-3))*g.x-q/(l+1e-3)*abs(g.x)*.35)*w;}
-    else if(k==3)f+=storm(x*g.y+vec3(0.,-TI*g.z,TI*g.z*.3),SEED+23+i)*g.x*w*max(here,.05);else f-=v*g.x*w;}
+    else if(k==3)f+=storm(x*g.y+vec3(0.,-TI*g.z,TI*g.z*.3),SEED+23+i)*g.x*w*max(here,.05);else if(k==4)f-=v*g.x*w;else f+=(whirlwind(x-a.xyz,g.x,max(b.w,.02),g.y,g.z,b.xz)-v)*8.;}
   o=vec4(f,0.);}`;
 /** Puts the push on the sides of the cubes, and stops the air at walls and things. */
 const APPLY = `uniform sampler2D V,F;uniform Grid N;uniform float DT,H;uniform vec3 LO;${SOLIDS}out vec4 o;void main(){ivec3 c=cell(N);vec3 v=get(V,c,N).xyz,a=get(F,c,N).xyz;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;v[i]+=.5*(a[i]+get(F,c-e,N)[i])*DT;if(c[i]==0)v[i]*=LO[i];
