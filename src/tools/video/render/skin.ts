@@ -5,13 +5,14 @@ import type { Net } from './scene';
 export interface Surface { far: Tex; grid: Grid; /** How wide a small cube is, in metres. */ h: number; size: V3 }
 /** Four cubes in one point, from every `STEP`th cube on. */
 const PACK = `uniform sampler2D F;uniform Grid M;uniform ivec3 Z;uniform int STEP,ACROSS;out vec4 o;void main(){ivec2 f=ivec2(gl_FragCoord.xy);int i=(f.y*ACROSS+f.x)*4;for(int k=0;k<4;k++){int j=i+k;ivec3 c=ivec3(j%Z.x,(j/Z.x)%Z.y,j/(Z.x*Z.y));float d=1.;if(c.z<Z.z)d=STEP>1?tri(F,(vec3(c)+.5)*float(STEP),M).x:get(F,c,M).x;/* Along the sides of the box the net is closed. */if(any(equal(c,ivec3(0)))||any(greaterThanEqual(c,Z-1)))d=max(d,.35);o[k]=clamp(d/float(STEP)*.5+.5,0.,1.);}}`;
+export interface Skinned { net: Net; low?: Net }
 export class Skin {
   private at?: Tex; private bytes = new Uint8Array(0); private index = new Int32Array(0); private count = 0; private store?: { b: WebGLBuffer; sync?: WebGLSync; job?: { z: V3; step: number; s: Surface } };
   constructor(private card: Card) {}
   drop() { this.card.free(this.at); this.at = undefined; if (this.store) { this.card.g.deleteBuffer(this.store.b); if (this.store.sync) this.card.g.deleteSync(this.store.sync); } this.store = undefined; }
   /** The net of now. When there is no time to wait for the card it is that of a picture or two ago, and nothing while there is none. */
-  take(s: Surface, step: number, wait: boolean): Net | undefined {
-    const { card } = this, g = card.g, z = s.grid.n.map((n) => Math.max(4, Math.floor(n / step))) as V3, all = Math.ceil((z[0] * z[1] * z[2]) / 4), w = Math.min(card.most, Math.ceil(Math.sqrt(all))), h = Math.ceil(all / w); let old: Net | undefined;
+  take(s: Surface, step: number, wait: boolean): Skinned | undefined {
+    const { card } = this, g = card.g, z = s.grid.n.map((n) => Math.max(4, Math.floor(n / step))) as V3, all = Math.ceil((z[0] * z[1] * z[2]) / 4), w = Math.min(card.most, Math.ceil(Math.sqrt(all))), h = Math.ceil(all / w); let old: Skinned | undefined;
     if (!wait && this.store?.job && this.store.sync) { const st = g.clientWaitSync(this.store.sync, 0, 0); if (st === g.TIMEOUT_EXPIRED) return undefined; g.deleteSync(this.store.sync); this.store.sync = undefined; const { z: y, step: k, s: was } = this.store.job; this.room(y); g.bindBuffer(g.PIXEL_PACK_BUFFER, this.store.b); g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, this.bytes); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); old = this.weave(y, k, was); }
     if (this.at?.w !== w || this.at.h !== h) { card.free(this.at); this.at = card.tex(w, h, 'rgba8', false); }
     card.run(PACK, [this.at], { F: s.far, M: s.grid, Z: { i: z }, STEP: { i: step }, ACROSS: { i: w } }); /* It is still bound, so it can be read. */ g.pixelStorei(g.PACK_ALIGNMENT, 1);
@@ -19,7 +20,13 @@ export class Skin {
     this.store ??= { b: g.createBuffer()! }; g.bindBuffer(g.PIXEL_PACK_BUFFER, this.store.b); g.bufferData(g.PIXEL_PACK_BUFFER, Math.max(w * h * 4, this.bytes.length), g.STREAM_READ); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, 0); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); this.store.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined; this.store.job = { z, step, s }; g.flush(); return old;
   }
   private room([a, b, c]: V3, much = Math.ceil((a * b * c) / 4) * 4) { if (this.bytes.length < much) this.bytes = new Uint8Array(much); if (this.index.length < a * b * c) this.index = new Int32Array(a * b * c); }
-  private weave([A, B, C]: V3, step: number, s: Surface): Net { return woven(this.bytes, this.index, A, B, C, s.h * step, [-s.size[0] / 2 - 2 * s.h + (0.5 * step) * s.h, -2 * s.h + 0.5 * step * s.h, -s.size[2] / 2 - 2 * s.h + 0.5 * step * s.h], ++this.count); }
+  private few = new Uint8Array(0);
+  private weave([A, B, C]: V3, step: number, s: Surface): Skinned {
+    const at = (k: number): V3 => [-s.size[0] / 2 - 2 * s.h + 0.5 * k * s.h, -2 * s.h + 0.5 * k * s.h, -s.size[2] / 2 - 2 * s.h + 0.5 * k * s.h], net = woven(this.bytes, this.index, A, B, C, s.h * step, at(step), ++this.count); if (net.tris.length < 12000) return { net };
+    // Rays make do with every second cube.
+    const [a, b, c] = [A, B, C].map((x) => x >> 1), d = this.bytes, few = this.few.length < a * b * c ? (this.few = new Uint8Array(a * b * c)) : this.few; for (let z = 0, i = 0; z < c; z++) for (let y = 0; y < b; y++) for (let x = 0; x < a; x++, i++) { const j = (z * 2 * B + y * 2) * A + x * 2; few[i] = (d[j] + d[j + 1] + d[j + A] + d[j + A + 1] + d[j + A * B] + d[j + A * B + 1] + d[j + A * B + A] + d[j + A * B + A + 1]) >> 3; }
+    return { net, low: woven(few, this.index, a, b, c, s.h * step * 2, at(step * 2), this.count) };
+  }
 }
 /** Bytes to a net: below 127.5 is water. `h` is how wide a cube is and `at` where the middle of the first one lies. */
 export function woven(d: Uint8Array, index: Int32Array, A: number, B: number, C: number, h: number, at: V3, count: number): Net {

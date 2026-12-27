@@ -2,16 +2,20 @@ import type { ColourNode } from '../nodes';
 import type { Ask, Shot } from '../fire/fires';
 import type { Card, Tex } from '../fire/grid';
 import { turned } from '../fire/look';
+import { bodyOf } from '../fire/nodes';
 import { ClothWork } from '../cloth/cloths';
 import { Fine } from '../cloth/fine';
 import { stitchOf, WEAVES } from '../cloth/look';
 import { fitsOf, wornBy } from '../cloth/nodes';
+import { viewIn } from '../water/nodes';
 import { bringIn, type Work } from '../water/runs';
-import { PLASTER, both, clothIn, sceneIn, type Shown } from './nodes';
+import { WaterWork } from '../water/waters';
+import { PLASTER, both, clothIn, sceneIn, waterIn, type Shown } from './nodes';
 import type { Net, Stuff, Thing, V3 } from './scene';
 import { ball, block, cone, ring, stretch, tube } from './shapes';
 import { DRAWINGS, smear } from './anime';
 import { Renderer } from './show';
+import { Skin, type Skinned } from './skin';
 
 const small = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 /** A net as it is right now, for later. */
@@ -23,12 +27,20 @@ const shapeNet = (kind: string, [a, b, c]: V3): Net | undefined => (kind === 'ba
 
 /** Everything of a 3D Scene that has to last from one picture to the next: the renderer, simulations that run in it, and their nets. */
 export class SceneWork implements Work {
-  private made = 0; private renderer: Renderer; private cloth?: ClothWork; private fine?: Fine; private low = new Fine(0); private nets: { net: Net; low: Net }[] = []; private people: Net[] = []; private solids = new Map<string, Net>(); private prints: { shot: Shot; tex: Tex; made: number; mean: V3 }[] = []; private count = 1; private seen?: object; private seenAt = -1; private stood: string[] = []; open = false; rough = false;
+  private made = 0; private renderer: Renderer; private cloth?: ClothWork; private water?: WaterWork; private skin?: Skin; private skinned?: Skinned; private skinnedAt = -1; private fine?: Fine; private low = new Fine(0); private nets: { net: Net; low: Net }[] = []; private people: Net[] = []; private solids = new Map<string, Net>(); private prints: { shot: Shot; tex: Tex; made: number; mean: V3 }[] = []; private count = 1; private seen?: object; private seenAt = -1; private stood: string[] = []; open = false; rough = false;
   constructor(private card: Card) { this.renderer = new Renderer(card.g, small()); }
   get steps() { return this.made; } get away() { return !!this.cloth?.away; } get due() { return this.cloth?.due ?? 0; } get full() { return !!this.cloth?.full; } get held() { return !!this.cloth?.held; }
-  reset() { this.made = 0; this.cloth?.reset(); }
-  drop() { this.cloth?.drop(); this.renderer.drop(); this.card.free(...this.prints.map((p) => p?.tex)); }
-  step(l: ColourNode[], q: Ask, time: number, dt: number) { this.made++; if (clothIn(l, q.step.id)) (this.cloth ??= new ClothWork(this.card)).step(l, q, time, dt); else { this.cloth?.drop(); this.cloth = undefined; } }
+  reset() { this.made = 0; this.cloth?.reset(); this.water?.reset(); this.skinned = undefined; this.skinnedAt = -1; }
+  drop() { this.cloth?.drop(); this.water?.drop(); this.skin?.drop(); this.renderer.drop(); this.card.free(...this.prints.map((p) => p?.tex)); }
+  step(l: ColourNode[], q: Ask, time: number, dt: number) { this.made++; if (clothIn(l, q.step.id)) (this.cloth ??= new ClothWork(this.card)).step(l, q, time, dt); else { this.cloth?.drop(); this.cloth = undefined; }
+    const u = waterIn(l, q.step.id); if (u) { const ask = { ...q, step: { ...q.step, id: u.id } }; (this.water ??= new WaterWork(this.card, u.l, u.sim, ask)).step(u.l, ask, time, dt); } else if (this.water) { this.water.drop(); this.water = undefined; this.skinned = undefined; this.skinnedAt = -1; } }
+  /** Water as a thing. While a film plays its net may be a picture old, because the graphics card is not kept waiting. */
+  private wet(l: ColourNode[], q: Ask, all: Float32Array): Thing[] {
+    const u = waterIn(l, q.step.id), { water } = this; if (!u || !water) return []; const v = viewIn(u.l, u.id), k = v.stuff, live = q.how === 'live';
+    if (this.skinnedAt !== water.steps || live) { const s = water.surface(v), cells = s.grid.n[0] * s.grid.n[1] * s.grid.n[2], step = cells > (small() ? 3e5 : live ? 1.2e6 : 5e6) ? 2 : 1, had = (this.skin ??= new Skin(this.card)).take(s, step, !live || !this.skinned); if (had) this.skinned = had; this.skinnedAt = live ? -1 : water.steps; }
+    if (!this.skinned?.net.tris.length) return []; const thick = k.murk > 5, t = turned([0, 0, v.body.turn[2] - (bodyOf(l, q.step.id).turn[2])]), stuff: Stuff = k.metal > 0.5 ? { colour: k.body, rough: Math.max(0.04, k.rough), metal: 1 } : thick ? { colour: k.body, rough: 0.5, coat: 1, glow: k.glow } : { colour: k.tint.map((x) => Math.min(1, x)) as V3, rough: Math.max(0, k.rough), clear: 1, bend: k.bend, deep: (k.deep * 5) / 3, glow: k.glow };
+    return [{ id: 'water', ...this.skinned, stuff, liquid: true, at: both(all, Float32Array.from([...t[0], ...t[1], ...t[2], 0, 0, 0])) }];
+  }
   /** The sheets of a cloth as things, with what they lie on. */
   private worn(l: ColourNode[], q: Ask, all: Float32Array, solids: boolean): Thing[] {
     const sim = clothIn(l, q.step.id), at = sim && this.cloth?.now_(); if (!sim || !at) return []; const { m, time } = at, look = wornBy(l, sim, time), many = look.skins.length, most = Math.max(...m.mesh.size.map((_, i) => { let c = 0; for (let j = 0; j < m.mesh.n; j++) if (m.mesh.of[j] === i) c++; return c; })), level = most > (small() ? 2500 : 9000) ? 1 : small() ? 1 : 2; if (this.fine?.level !== level) { this.fine = new Fine(level); this.nets = []; this.seen = undefined; }
@@ -45,15 +57,15 @@ export class SceneWork implements Work {
     if (p?.shot !== shot) { const { d } = shot, one = d instanceof Float32Array ? 1 : 255, sum = [0, 0, 0, 1e-6], step = Math.max(4, Math.floor(d.length / 4 / 400) * 4); for (let k = 0; k + 3 < d.length; k += step) { const a = d[k + 3] / one; for (let e = 0; e < 3; e++) sum[e] += (d[k + e] / one) ** 2.2 * a; sum[3] += a; } this.prints[i] = p = { shot, tex: bringIn(this.card, p?.tex, shot, true), made: ++this.count, mean: sum.slice(0, 3).map((x) => x / sum[3]) as V3 }; }
     const a = wide[0] / wide[1] / (shot.w / shot.h), cover = how.fit === 'cover', fit = how.fit === 'stretch' || !(a > 0) ? [1, 1] : a > 1 === cover ? [1, 1 / a] : [a, 1]; return { tex: { ...p.tex, form: 'rgba8' }, fit: [fit[0], fit[1], how.many, 0], cut: how.cut, made: p.made, mean: p.mean };
   }
-  private drawing?: { n: number; things: Thing[]; was: Thing[] };
+  private wetted: Thing[] = []; private drawing?: { n: number; things: Thing[]; was: Thing[] };
   /** An animator makes a new drawing for every second picture of a film, and holds it. Only the camera moves on. */
   private hold(s: Shown, q: Ask) {
     const n = Math.floor((q.t - q.from) * DRAWINGS + 1e-6), when = (n: number) => { const l = q.at(q.from + Math.max(0, n) / DRAWINGS), x = sceneIn(l, q.step.id); return { l, x }; }, now = when(n), had = this.drawing;
-    if (had?.n !== n || q.how === 'still') { const cloth = this.worn(now.l, q, s.all, s.solids).map((t) => (t.thin ? { ...t, net: kept(t.net), low: t.low && kept(t.low) } : t)); this.drawing = { n, things: cloth, was: had?.n === n - 1 ? had.things : had?.n === n ? had.was : cloth }; }
-    const { things, was } = this.drawing!; s.scene.things = smear([...now.x.scene.things, ...things], [...when(n - 1).x.scene.things, ...was], s.smear, () => ++this.count); s.scene.lamps = now.x.scene.lamps;
+    if (had?.n !== n || q.how === 'still') { this.wetted = this.wet(now.l, q, s.all); const cloth = this.worn(now.l, q, s.all, s.solids).map((t) => (t.thin ? { ...t, net: kept(t.net), low: t.low && kept(t.low) } : t)); this.drawing = { n, things: cloth, was: had?.n === n - 1 ? had.things : had?.n === n ? had.was : cloth }; }
+    const { things, was } = this.drawing!, wet = this.wetted; s.scene.things = smear([...now.x.scene.things, ...things, ...wet], [...when(n - 1).x.scene.things, ...was], s.smear, () => ++this.count); s.scene.lamps = now.x.scene.lamps;
   }
   paint(l: ColourNode[], q: Ask, w: number, h: number): boolean {
-    const s = sceneIn(l, q.step.id), { renderer: r } = this, g = this.card.g; if (s.look === 'anime') this.hold(s, q); else s.scene.things.push(...this.worn(l, q, s.all, s.solids)); const was = r.version, live = q.how === 'live', traced = s.look === 'traced', o = r.paint(s.scene, { look: traced && live && !s.live ? 'real' : s.look, w, h, drawing: Math.floor(q.t * 12 + 1e-6), loose: s.loose, relief: s.relief, ...(traced ? (live ? { live: 1, clean: s.clean } : q.how === 'exact' ? { passes: s.passes, clean: s.clean } : { ms: 22, passes: s.passes, clean: s.clean }) : {}) });
+    const s = sceneIn(l, q.step.id), { renderer: r } = this, g = this.card.g; if (s.look === 'anime') this.hold(s, q); else s.scene.things.push(...this.worn(l, q, s.all, s.solids), ...this.wet(l, q, s.all)); const was = r.version, live = q.how === 'live', traced = s.look === 'traced', o = r.paint(s.scene, { look: traced && live && !s.live ? 'real' : s.look, w, h, drawing: Math.floor(q.t * 12 + 1e-6), loose: s.loose, relief: s.relief, ...(traced ? (live ? { live: 1, clean: s.clean } : q.how === 'exact' ? { passes: s.passes, clean: s.clean } : { ms: 22, passes: s.passes, clean: s.clean }) : {}) });
     this.open = traced && !live && !o.done; this.rough = traced && live; if (r.said) this.card.said ||= r.said; g.bindFramebuffer(g.FRAMEBUFFER, null); r.onto(o.tex, w, h); return was !== r.version;
   }
 }
