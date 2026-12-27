@@ -61,7 +61,7 @@ float full(ivec3 c){ivec3 q=clamp(c,ivec3(LO),N.n-1-ivec3(HI));float s=get(B,q,N
 void main(){ivec3 c=cell(N);vec4 m=texelFetch(A,ivec2(gl_FragCoord.xy),0),w=texelFetch(B,ivec2(gl_FragCoord.xy),0);o3=vec4(full(c),m.w,0.,0.);bvec3 k=greaterThan(w.xyz,vec3(1e-4));o=vec4(0.);for(int i=0;i<3;i++)if(k[i])o[i]=m[i]/w[i];o.w=pack(k);o2=o;if(o.w<.5)return;
   for(int i=0;i<3;i++){if(!k[i])continue;vec3 f=vec3(.5);f[i]=0.;vec3 x=world(vec3(c)+f),a=G;
     for(int j=0;j<FON;j++){vec4 a0=FO[j*3],a1=FO[j*3+1],a2=FO[j*3+2];int t=int(a0.w);vec3 d=x-a0.xyz;float l=length(d),s=a1.w>0.?smoothstep(1.,.3,l/a1.w):1.;if(s<=0.)continue;
-      if(t==0)a+=normalize(a1.xyz+1e-6)*a2.x*s;else if(t==1)a+=d/max(l,1e-3)*a2.x*s;else if(t==2)a+=cross(normalize(a1.xyz+1e-6),d)/max(l,.05)*a2.x*s;else if(t==3)a+=storm(x*a2.y+vec3(0.,TI*a2.z,0.),SEED+j*11)*a2.x*s;else a-=o.xyz*H*a2.x*s;}
+      if(t==0)a+=normalize(a1.xyz+1e-6)*a2.x*s;else if(t==1)a+=d/max(l,1e-3)*a2.x*s;else if(t==2)a+=cross(normalize(a1.xyz+1e-6),d)/max(l,.05)*a2.x*s;else if(t==3)a+=storm(x*a2.y+vec3(0.,TI*a2.z,0.),SEED+j*11)*a2.x*s;else if(t==4)a-=o.xyz*H*a2.x*s;}
     o2[i]=(o[i]+a[i]*DT/H)*exp(-DRAG*DT);
     for(int j=0;j<WAN;j++){${SHAPE_OF('WA', 'j', ROWS + 1)}vec4 p=WA[j*${ROWS + 1}+${ROWS}];float m=clamp(.5-body(s,x)/H*.5,0.,1.);if(m>0.&&abs(p[i])>0.)o2[i]=mix(o2[i],p[i]*p.w,m*.8);}}}`;
 const COPY = 'uniform sampler2D S;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);}';
