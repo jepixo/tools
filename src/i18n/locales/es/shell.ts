@@ -9,6 +9,7 @@ const shell: Record<keyof typeof en, Message> = {
   'shell.category.PDF': 'PDF',
   'shell.category.Images': 'Imágenes',
   'shell.category.Audio': 'Audio',
+  'shell.category.Video': 'Video',
   'shell.category.Text': 'Texto',
   'shell.category.Developer': 'Desarrollo',
   'shell.category.Calculators': 'Calculadoras',

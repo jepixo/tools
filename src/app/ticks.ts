@@ -4,17 +4,17 @@ import { extOf } from '../utils/suggest';
 
 /** What a tool makes: one PDF or one file out of all of them, or a file for each. The rest work on a single file, or on two to compare. */
 const PDF = new Set(['pdf-merge', 'pdf-interleave', 'img2pdf', 'scan2pdf']);
-const ONE = new Set(['audio-merge', 'gif-maker', 'apng-maker', 'sprite-sheet']);
+const ONE = new Set(['audio-merge', 'gif-maker', 'apng-maker', 'sprite-sheet', 'video-merge', 'video-music', 'video-green', 'video-logo', 'video-pip', 'video-slideshow', 'video-still']);
 export const makes = (id: string): 'pdf' | 'one' | 'each' | 'compare' | 'single' =>
   PDF.has(id) ? 'pdf' : ONE.has(id) ? 'one' : id === 'pdf-compare' ? 'compare' : id === 'gif-frames' || id === 'heic2jpg' || id === 'exam-photo' || id === 'raw2jpg' || (id.startsWith('photo-') && id !== 'photo-retouch' && id !== 'photo-text') || (id.startsWith('img-') && id !== 'img-crop') ? 'each' : 'single';
 /** How many files a tool takes, and how many it needs. */
 const most = (id: string) => ({ compare: 2, single: 1, pdf: Infinity, one: Infinity, each: Infinity })[makes(id)];
-export const least = (id: string) => (['pdf-merge', 'pdf-interleave', 'pdf-compare', 'audio-merge'].includes(id) ? 2 : 1);
+export const least = (id: string) => (['pdf-merge', 'pdf-interleave', 'pdf-compare', 'audio-merge', 'video-merge'].includes(id) ? 2 : 1);
 
 /** Files a tool can work with, so they get a tick box. */
 export const usable = (t: ToolDefinition, f: File) => { const k = classifyFile(f); if (t.id === 'svg-editor') return extOf(f) === 'svg'; return takes(t, f) || (makes(t.id) === 'pdf' && (k === 'pdf' || k === 'image')); };
 /** Files a tool is meant for, so they are ticked by themselves. */
-const meant = (t: ToolDefinition, f: File) => usable(t, f) && takes(t, f) && (t.id === 'gif-frames' ? extOf(f) === 'gif' : t.id === 'heic2jpg' ? extOf(f) === 'heic' : true);
+const meant = (t: ToolDefinition, f: File) => usable(t, f) && takes(t, f) && (t.id === 'gif-frames' ? extOf(f) === 'gif' : t.id === 'gif-video' ? ['gif', 'webp', 'apng', 'png'].includes(extOf(f)) : t.id === 'heic2jpg' ? extOf(f) === 'heic' : true);
 
 /** The ticks someone set themselves for a tool. Without any, the tool's own choice counts. */
 export interface Ticks { id: string; files: File[] }
