@@ -2,10 +2,11 @@ import { posed, type V3 } from './things';
 
 /** A sheet of cloth before anything happens to it. */
 export interface Piece {
-  kind: 'sheet' | 'round' | 'pennant' | 'picture'; /** Metres. */ size: [number, number]; /** Where its middle is, and how it is turned. Without a turn it stands upright and looks at you. */ pos: V3; turn: V3;
+  kind: 'sheet' | 'round' | 'pennant' | 'picture' | 'panel'; /** Metres. */ size: [number, number]; /** Where its middle is, and how it is turned. Without a turn it stands upright and looks at you. */ pos: V3; turn: V3;
   /** Points on its longest side. */ detail: number;
   /** Flat, in folds like a curtain, bent round into a tube, or crumpled. */ form: 'flat' | 'folds' | 'tube' | 'crumpled'; /** How much of that. */ much: number;
   /** For a sheet that is cut like a picture: how much is there, the lowest row first. */ mask?: { w: number; h: number; d: Uint8Array };
+  /** For a panel of a garment: how wide it is at the bottom, below the sleeve and at the top as shares of its width, and how far the shoulders slope and the neck dips as shares of its height, with how wide the neck is. */ cutout?: { hem: number; chest: number; at: number; top: number; slope: number; neck: number; dip: number };
   /** Thickness of its fabric in metres. */ thick: number;
 }
 /** Sides of a sheet, in the order that the menus have them. */
@@ -20,6 +21,8 @@ export interface Mesh {
   edge: (piece: number, side: number) => number[]; corners: (piece: number, side: number) => number[]; middle: (piece: number) => number[];
   rim: (i: number) => boolean; split: (i: number, towards: number) => number; drop: (squares: number[]) => void; /** Takes away bits of fewer squares than this that hang on to nothing. */ crumbs: (least: number) => void;
 }
+/** Every net counts its changes from a number of its own, so that nobody takes one for another. */
+const SPAN = 1e6; let made = 0; export const untouched = (m: Pick<Mesh, 'version'>) => m.version % SPAN === 0;
 const mix32 = (n: number) => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const round9 = (x: number) => Math.round(x * 1e7) / 1e7;
 
@@ -36,6 +39,9 @@ export function sheet(pieces: Piece[], seed: number): Mesh {
       const o = j * nx + i; if (id[o] >= 0) return id[o]; id[o] = X.length / 3; let u = i * gx, v = j * gy;
       // The edge of a round sheet follows the circle.
       if (p.kind === 'round') { let a = (u / w) * 2 - 1, b = (v / h) * 2 - 1; const l = Math.sqrt(a * a + b * b); if (l > 1) { a /= l; b /= l; u = ((a + 1) / 2) * w; v = ((b + 1) / 2) * h; } }
+      if (p.kind === 'panel' && p.cutout) {
+        const { hem, chest, at, top, slope, neck, dip } = p.cutout, f = u / w, z = Math.abs(f * 2 - 1), e = v / h, soft = (t: number) => t * t * (3 - 2 * t), broad = e < at ? hem + (chest - hem) * (e / at) : chest + (top - chest) * soft((e - at) / (1 - at)), in_ = z / Math.max(0.05, neck), low = slope * z + (in_ < 1 ? dip * (1 - in_ * in_) ** 0.6 : 0); u = w / 2 + (f - 0.5) * w * broad; v = h * e * (1 - low * e ** 3);
+      }
       const a = u - w / 2, b = v - h / 2, m = Math.min(1, Math.max(0, p.much)); let q: V3 = [a, b, 0];
       if (p.form === 'folds') { const wave = Math.max(2, Math.round(w / 0.16)), deep = (w / wave) * 0.32 * m * 2, t = (u / w) * wave * Math.PI * 2; q = [a * (1 - m * 0.55), b, deep * Math.sin(t) + deep * 0.15 * Math.sin(t * 0.37 + 1)]; }
       else if (p.form === 'tube') { const t = (u / w) * Math.PI * 2 * m, r = m > 0.01 ? w / (Math.PI * 2 * m) : 0; q = r ? [Math.sin(t - Math.PI * m) * r, b, (Math.cos(t - Math.PI * m) - 1) * r + r * m] : q; }
@@ -49,7 +55,7 @@ export function sheet(pieces: Piece[], seed: number): Mesh {
   const n0 = X.length / 3, room = Math.ceil(n0 * 1.6) + 64, count = Q.length / 4, wide = <T extends Float32Array | Int32Array | Uint8Array>(T: new (n: number) => T, l: number[], per: number): T => { const a = new T(room * per); a.set(l); return a; }; first.push(n0);
   const lot = new Float32Array(room); for (let i = 0; i < room; i++) lot[i] = mix32(i * 7 + seed * 131 + 5);
   const m: Mesh = {
-    n: n0, room, roomQ: count, count, x: wide(Float32Array, X, 3), uv: wide(Float32Array, UV, 2), at: wide(Int32Array, AT, 2), of: wide(Uint8Array, OF, 1), lot, quads: Int32Array.from(Q), nb: new Int32Array(room * 4), first, gap, size: pieces.map((p) => p.size), thick: Math.max(0.001, ...pieces.map((p) => p.thick)), version: 1, tip: new Uint8Array(room), worn: new Uint8Array(room),
+    n: n0, room, roomQ: count, count, x: wide(Float32Array, X, 3), uv: wide(Float32Array, UV, 2), at: wide(Int32Array, AT, 2), of: wide(Uint8Array, OF, 1), lot, quads: Int32Array.from(Q), nb: new Int32Array(room * 4), first, gap, size: pieces.map((p) => p.size), thick: Math.max(0.001, ...pieces.map((p) => p.thick)), version: ++made * SPAN, tip: new Uint8Array(room), worn: new Uint8Array(room),
     edge: (k, side) => { const q = ids[k]; if (!q) return []; const out: number[] = [], along = side % 2 ? q.ny : q.nx, deep = side % 2 ? q.nx : q.ny; for (let a = 0; a < along; a++) for (let b = 0; b < deep; b++) { const i = side === 0 ? a : side === 1 ? deep - 1 - b : side === 2 ? a : b, j = side === 0 ? deep - 1 - b : side === 1 ? a : side === 2 ? b : a, p = q.id[j * q.nx + i]; if (p >= 0) { if (pieces[k].kind !== 'picture' || b < deep / 2) out.push(p); break; } } return pieces[k].kind === 'round' ? out.filter((_, a) => a > out.length * 0.2 && a < out.length * 0.8) : out; },
     corners: (k, side) => { const e = m.edge(k, side); return e.length ? [e[0], e[e.length - 1]] : []; }, middle: (k) => { const q = ids[k]; if (!q) return []; let best = -1, far = 1e9; q.id.forEach((p, o) => { if (p < 0) return; const a = (o % q.nx) - (q.nx - 1) / 2, b = Math.floor(o / q.nx) - (q.ny - 1) / 2, d = a * a + b * b; if (d < far) { far = d; best = p; } }); return best < 0 ? [] : [best]; },
     rim: (i) => m.nb[i * 4] < 0 || m.nb[i * 4 + 1] < 0 || m.nb[i * 4 + 2] < 0 || m.nb[i * 4 + 3] < 0,

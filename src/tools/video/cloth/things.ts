@@ -2,6 +2,9 @@ import type { V3 } from '../fire/grid';
 import type { Force, Shape } from '../fire/solver';
 
 export type { Force, Shape, V3 };
+/** What cloth can lie on: every shape there is, and limbs. A limb is round at both ends, `size` is how thick it is at its top, half its length, and how thick it is at its bottom. */
+export type Thing = Omit<Shape, 'kind'> & { kind: Shape['kind'] | 'limb'; /** Seen in this colour instead of plaster. */ colour?: V3 };
+export const THINGS: Thing['kind'][] = ['ball', 'box', 'tube', 'ring', 'cone', 'picture', 'limb'];
 /** Places on every device to the same last digit, though sine is not. */
 const same = (x: number) => Math.round(x * 1e9) / 1e9, sin = (x: number) => same(Math.sin(x)), cos = (x: number) => same(Math.cos(x));
 /** Degrees round x, y and z as three rows, turned the same way as everything that burns. */
@@ -14,7 +17,7 @@ export const posed = (s: Pick<Shape, 'pos' | 'turn' | 'size'>): Pose => {
 };
 const hyp = (...l: number[]) => { let s = 0; for (const x of l) s += x * x; return Math.sqrt(s); };
 /** How far a place is outside of a thing (below 0 when it is inside), and the way out. */
-export const dents = (s: Shape, to: Pose, p: V3): { d: number; n: V3 } => {
+export const dents = (s: Pick<Thing, 'kind' | 'size'>, to: Pose, p: V3): { d: number; n: V3 } => {
   const q = to.into(p), [a, b, c] = s.size.map((x) => Math.max(1e-3, x)); let d = 0, n: V3 = [0, 1, 0];
   /** Round about the middle line, as far out as `r` shares of the width. */
   const round = (r: number) => { const l = hyp(q[0] / a, q[2] / c), g = hyp(q[0] / (a * a), q[2] / (c * c)); return l < 1e-6 ? { e: -r * Math.min(a, c), x: 1, z: 0 } : { e: ((l - r) * l) / g, x: q[0] / (a * a) / g, z: q[2] / (c * c) / g }; };
@@ -22,6 +25,7 @@ export const dents = (s: Shape, to: Pose, p: V3): { d: number; n: V3 } => {
   const meet = (e: number, u: V3, f: number, v: V3, soft: number) => { const g = e + soft, h = f + soft; if (g > 0 && h > 0) { const l = hyp(g, h); return { d: l - soft, n: u.map((x, i) => (x * g + v[i] * h) / l) as V3 }; } return e > f ? { d: e, n: u } : { d: f, n: v }; };
   if (s.kind === 'ball') { const l = hyp(q[0] / a, q[1] / b, q[2] / c), g = hyp(q[0] / (a * a), q[1] / (b * b), q[2] / (c * c)); if (l < 1e-6) d = -Math.min(a, b, c); else { d = ((l - 1) * l) / g; n = [q[0] / (a * a) / g, q[1] / (b * b) / g, q[2] / (c * c) / g]; } }
   else if (s.kind === 'tube' || s.kind === 'cone') { const soft = Math.min(a, b, c) * 0.1, t = s.kind === 'tube' ? 1 : Math.min(1, Math.max(0, 0.5 - q[1] / (2 * b))), r = round(t), k = s.kind === 'cone' ? hyp(1, Math.min(a, c) / (2 * b)) : 1, up = k > 1 ? Math.min(a, c) / (2 * b) / k : 0; ({ d, n } = meet(r.e / k, [r.x / k, up, r.z / k], Math.abs(q[1]) - b, [0, q[1] < 0 ? -1 : 1, 0], soft)); }
+  else if (s.kind === 'limb') { const u = Math.max(-b, Math.min(b, q[1])), l = hyp(q[0], q[1] - u, q[2]); d = l - (c + ((a - c) * (u + b)) / (2 * b)); n = l < 1e-6 ? [1, 0, 0] : [q[0] / l, (q[1] - u) / l, q[2] / l]; }
   else if (s.kind === 'ring') { const r = round(1), l = hyp(r.e, q[1]); d = l - b; n = l < 1e-9 ? [0, 1, 0] : [(r.x * r.e) / l, q[1] / l, (r.z * r.e) / l]; }
   else { const soft = Math.min(a, b, c) * 0.08, e: V3 = [Math.abs(q[0]) - a + soft, Math.abs(q[1]) - b + soft, Math.abs(q[2]) - c + soft], g = q.map((x) => (x < 0 ? -1 : 1)), o = e.map((x) => Math.max(0, x)), l = hyp(...o); if (l > 1e-9) { d = l - soft; n = o.map((x, i) => (x / l) * g[i]) as V3; } else { const k = e[0] > e[1] ? (e[0] > e[2] ? 0 : 2) : e[1] > e[2] ? 1 : 2; d = e[k] - soft; n = [0, 0, 0]; n[k] = g[k]; } }
   return { d, n: to.way(n) };

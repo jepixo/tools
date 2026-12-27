@@ -30,7 +30,7 @@ struct Net {
   I *c4; F *cs; I *o4; F *os;
   I *cell, *list, *key; F *flat; I cells;
   F *shapes; I stale; I back;
-  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws;
+  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close;
 };
 struct Net net;
 struct Net *at(void) { return &net; }
@@ -152,6 +152,8 @@ static F meet(F e, F ux, F uy, F uz, F f, F vy, F soft, F *n) { F g = e + soft, 
 /* How far a place is outside of a thing, and the way out. */
 static F dent(I kind, F a, F b, F c, F x, F y, F z, F *n) {
   if (kind == 0) { F l = hyp3(x / a, y / b, z / c), p = x / (a * a), q = y / (b * b), r = z / (c * c), g = hyp3(p, q, r); if (l < 1e-6f) { n[0] = n[2] = 0; n[1] = 1; return -least(a, least(b, c)); } n[0] = p / g; n[1] = q / g; n[2] = r / g; return (l - 1) * l / g; }
+  /* A limb is as thick as its two ends say, which are round. */
+  if (kind == 6) { F u = most(-b, least(b, y)), t = (u + b) / (2 * b), l = hyp3(x, y - u, z); if (l < 1e-6f) { n[0] = 1; n[1] = n[2] = 0; return -least(a, c); } n[0] = x / l; n[1] = (y - u) / l; n[2] = z / l; return l - (c + (a - c) * t); }
   if (kind == 1 || kind == 5) { F soft = least(a, least(b, c)) * .08f, e[3] = { __builtin_fabsf(x) - a + soft, __builtin_fabsf(y) - b + soft, __builtin_fabsf(z) - c + soft }, g[3] = { x < 0 ? -1 : 1, y < 0 ? -1 : 1, z < 0 ? -1 : 1 }, o[3]; for (I i = 0; i < 3; i++) o[i] = most(0, e[i]); F l = hyp3(o[0], o[1], o[2]); if (l > 1e-9f) { for (I i = 0; i < 3; i++) n[i] = o[i] / l * g[i]; return l - soft; } I k = e[0] > e[1] ? (e[0] > e[2] ? 0 : 2) : e[1] > e[2] ? 1 : 2; n[0] = n[1] = n[2] = 0; n[k] = g[k]; return e[k] - soft; }
   F l = hyp2(x / a, z / c), p = x / (a * a), q = z / (c * c), g = hyp2(p, q), t = kind == 4 ? most(0, least(1, .5f - y / (2 * b))) : 1, e, ux, uz; if (l < 1e-6f) { e = -t * least(a, c); ux = 1; uz = 0; } else { e = (l - t) * l / g; ux = p / g; uz = q / g; }
   if (kind == 3) { F r = hyp2(e, y); if (r < 1e-9f) { n[0] = n[2] = 0; n[1] = 1; return -b; } n[0] = ux * e / r; n[1] = y / r; n[2] = uz * e / r; return r - b; }
@@ -162,9 +164,12 @@ static F dent(I kind, F a, F b, F c, F x, F y, F z, F *n) {
 static void hits(struct Net *s, I k) {
   V *x = s->x, *p = s->p; F *w = s->w;
   for (I i = 0; i < s->solids; i++) {
-    F *head = s->shapes + i * (4 + ROWS * (s->fine + 1)), *o = head + 4 + ROWS * k, *was = o - ROWS; I kind = (I)head[0], moved = (I)head[2]; F rough = head[1], gap = s->coat + (kind ? s->spacing * .08f : 0), a = o[12], b = o[13], c = o[14], R = hyp3(a, b, c) * (kind == 3 ? 1.6f : 1) + gap, n[3]; V mid = wasm_f32x4_make(o[0], o[1], o[2], 0);
-    for (I j = 0; j < s->n; j++) {
-      if (w[j] == 0) continue; V r = SUB(x[j], mid); if (dot(r, r) > R * R) continue; F rx = GET(r, 0), ry = GET(r, 1), rz = GET(r, 2), d = dent(kind, a, b, c, o[3] * rx + o[4] * ry + o[5] * rz, o[6] * rx + o[7] * ry + o[8] * rz, o[9] * rx + o[10] * ry + o[11] * rz, n) - gap; if (d >= 0) continue;
+    F *head = s->shapes + i * (4 + ROWS * (s->fine + 1)), *o = head + 4 + ROWS * k, *was = o - ROWS; I kind = (I)head[0], moved = (I)head[2]; F rough = head[1], gap = s->coat + (kind && kind != 6 ? s->spacing * .08f : 0), a = o[12], b = o[13], c = o[14], R = (kind == 6 ? b + most(a, c) : hyp3(a, b, c) * (kind == 3 ? 1.6f : 1)) + gap, n[3]; V mid = wasm_f32x4_make(o[0], o[1], o[2], 0);
+    /* Which points are close to it is only looked up now and then. */
+    I *l = s->close + i * (s->n + 1), many; if (k % 4 == 1 || k == 1) { F far = R + .04f; V F2 = ALL(far * far); I c = 0, j = 0; V a0 = wasm_i32x4_shuffle(mid, mid, 0, 0, 0, 0), a1 = wasm_i32x4_shuffle(mid, mid, 1, 1, 1, 1), a2 = wasm_i32x4_shuffle(mid, mid, 2, 2, 2, 2);
+      for (; j + 4 <= s->n; j += 4) { V p0 = wasm_i32x4_shuffle(x[j], x[j + 1], 0, 4, 1, 5), p1 = wasm_i32x4_shuffle(x[j + 2], x[j + 3], 0, 4, 1, 5), q0 = wasm_i32x4_shuffle(x[j], x[j + 1], 2, 6, 3, 7), q1 = wasm_i32x4_shuffle(x[j + 2], x[j + 3], 2, 6, 3, 7), X = SUB(wasm_i64x2_shuffle(p0, p1, 0, 2), a0), Y = SUB(wasm_i64x2_shuffle(p0, p1, 1, 3), a1), Z = SUB(wasm_i64x2_shuffle(q0, q1, 0, 2), a2); I on = wasm_i32x4_bitmask(wasm_f32x4_lt(ADD(ADD(MUL(X, X), MUL(Y, Y)), MUL(Z, Z)), F2)); while (on) { l[++c] = j + __builtin_ctz(on); on &= on - 1; } } for (; j < s->n; j++) l[++c] = j; l[0] = c; } many = l[0];
+    for (I e = 1; e <= many; e++) {
+      I j = l[e]; if (w[j] == 0) continue; V r = SUB(x[j], mid); if (dot(r, r) > R * R) continue; F rx = GET(r, 0), ry = GET(r, 1), rz = GET(r, 2), d = dent(kind, a, b, c, o[3] * rx + o[4] * ry + o[5] * rz, o[6] * rx + o[7] * ry + o[8] * rz, o[9] * rx + o[10] * ry + o[11] * rz, n) - gap; if (d >= 0) continue;
       V m = wasm_f32x4_make(o[3] * n[0] + o[6] * n[1] + o[9] * n[2], o[4] * n[0] + o[7] * n[1] + o[10] * n[2], o[5] * n[0] + o[8] * n[1] + o[11] * n[2], 0); x[j] = SUB(x[j], MUL(m, ALL(d))); V go = SUB(x[j], p[j]);
       /* The thing takes along what lies on it. */
       if (moved) { r = SUB(x[j], mid); rx = GET(r, 0); ry = GET(r, 1); rz = GET(r, 2); F u = (o[3] * rx + o[4] * ry + o[5] * rz) * was[12] / a, v = (o[6] * rx + o[7] * ry + o[8] * rz) * was[13] / b, z = (o[9] * rx + o[10] * ry + o[11] * rz) * was[14] / c; go = SUB(go, SUB(x[j], wasm_f32x4_make(was[0] + was[3] * u + was[6] * v + was[9] * z, was[1] + was[4] * u + was[7] * v + was[10] * z, was[2] + was[5] * u + was[8] * v + was[11] * z, 0))); }
