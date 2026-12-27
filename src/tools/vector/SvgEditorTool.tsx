@@ -44,7 +44,7 @@ const Name: React.FC<{ value: string; label: string; onRename: (to: string) => v
   );
 };
 
-const Editor: React.FC<{ owner: object; start: string }> = ({ owner, start }) => {
+const Editor: React.FC<{ owner: object; start: string; first: Mode }> = ({ owner, start, first }) => {
   const { t } = useI18n(), intake = useContext(IntakeContext), name = owner instanceof File ? baseName(owner.name) : titles.get(owner) ?? t('studio.untitled');
   const [hist, setHist] = useState<Past>(() => drafts.get(owner) ?? { past: [], code: start, next: [] });
   useEffect(() => { drafts.set(owner, hist); }, [hist, owner]);
@@ -53,7 +53,7 @@ const Editor: React.FC<{ owner: object; start: string }> = ({ owner, start }) =>
   const root = 'root' in good.current ? good.current.root : undefined;
   const box: Box = useMemo(() => (root ? boxOf(root) : { x: 0, y: 0, w: 400, h: 300 }), [root]);
   const [tab, setTab] = useState<'canvas' | 'code'>(bad ? 'code' : 'canvas');
-  const [mode, setMode] = useState<Mode>('points');
+  const [mode, setMode] = useState<Mode>(first);
   const [picks, setPicks] = useState(() => { const n = root ? all(root).findIndex((e) => e.matches(SHAPES) && isShape(e)) : -1; return n < 0 ? [] : [n]; }), sel = picks.length === 1 ? picks[0] : -1;
   const [on, setOn] = useState(NONE); // picked points; the select tool picks whole islands of them
   const [seg, setSeg] = useState(''); // the line that was picked, by the point it starts from
@@ -432,13 +432,13 @@ const Editor: React.FC<{ owner: object; start: string }> = ({ owner, start }) =>
 };
 
 /** A light vector editor: shapes and their points on an endless canvas, and the same drawing as code. */
-export const SvgEditorTool: React.FC<ToolContextProps> = ({ attachedFiles, attachedText }) => {
+export const SvgEditorTool: React.FC<ToolContextProps> = ({ attachedFiles, attachedText, preset }) => {
   const file = attachedFiles[0], owner = file ?? blank;
   const [src, setSrc] = useState<{ of: object; code: string }>();
   useEffect(() => { let off = false; if (file) void file.text().then((code) => { if (!off) setSrc({ of: file, code }); }); else setSrc({ of: blank, code: /<svg[\s>]/i.test(attachedText) ? attachedText : EMPTY }); return () => { off = true; }; }, [file]);
   return (
     <div className="vec-wrap">
-      {src && keyOf(src.of) === keyOf(owner) && <Editor key={keyOf(owner)} owner={owner} start={src.code} />}
+      {src && keyOf(src.of) === keyOf(owner) && <Editor key={keyOf(owner)} owner={owner} start={src.code} first={preset?.mode as Mode ?? 'points'} />}
     </div>
   );
 };

@@ -3,7 +3,7 @@ import { HashRouter, useLocation, useNavigate } from 'react-router-dom';
 import { IconLayoutGrid, IconMovie, IconVector, IconWaveSine } from '@tabler/icons-react';
 import { TOOLS, findToolByIdOrSlug } from './registry/tools';
 import { classifyFile, matchTools } from './utils/matcher';
-import { studioFor } from './utils/suggest';
+import { opens, studioFor } from './utils/suggest';
 import type { ToolDefinition, ToolContextProps } from './types/tool';
 import { Home } from './app/Home';
 import { loadHistory, record, saveHistory } from './app/history';
@@ -87,10 +87,12 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
 
   /** Takes in files from anywhere on the page, or `given` to a tool in its own drop area. */
   const add = async (list: FileList | File[], given?: ToolDefinition) => {
-    const every = [...list]; const fresh: File[] = [], bad: string[] = []; let studio = '';
+    // What the open tool reads itself stays there.
+    const every = [...list], to = given ?? live.current.tool, mine = (f: File) => !!to && !fills(to) && opens(to, f); const fresh: File[] = [], bad: string[] = []; let studio = '';
     for (const f of every) {
       const kind = classifyFile(f);
-      if (PROJECT.test(f.name)) { const made = await import('./tools/media/jpxo').then((m) => m.kindOfJpxo(f)).then(async (k) => (k === 'image' ? (await import('./studio/io/files')).modeOf(f) : k)).catch((e) => { console.warn(e); return null; }); if (made) { studio ||= `${made}-studio`; fresh.push(f); } else toast(`${f.name} is damaged or not a project`, 'bad', 5000); }
+      if (mine(f)) fresh.push(f);
+      else if (PROJECT.test(f.name)) { const made = await import('./tools/media/jpxo').then((m) => m.kindOfJpxo(f)).then(async (k) => (k === 'image' ? (await import('./studio/io/files')).modeOf(f) : k)).catch((e) => { console.warn(e); return null; }); if (made) { studio ||= `${made}-studio`; fresh.push(f); } else toast(`${f.name} is damaged or not a project`, 'bad', 5000); }
       else if (DESIGN.test(f.name) || studioFor(TOOLS, f)) fresh.push(f);
       else if (kind === 'text') { setText((await f.text()).slice(0, 500_000)); setTextName(f.name); setFed((n) => n + 1); }
       else if (kind === 'other') bad.push(f.name);
@@ -103,9 +105,9 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
     }
     if (bad.length) toast(`${S.unsupported} ${bad.slice(0, 4).join(', ')}${bad.length > 4 ? ` … (${bad.length})` : ''}`, 'bad', 5000);
     // A file from an office program goes to its own studio. Several kinds of them share one file in the PDF Studio.
-    const office = [...new Set(fresh.map((f) => studioFor(TOOLS, f)?.id))];
+    const office = [...new Set(fresh.filter((f) => !mine(f)).map((f) => studioFor(TOOLS, f)?.id))];
     if (studio) openId(studio);
-    else if (fresh.some((f) => DESIGN.test(f.name))) openId('image-studio');
+    else if (fresh.some((f) => DESIGN.test(f.name) && !mine(f))) openId('image-studio');
     else if (office.some(Boolean)) openId(office.length === 1 ? office[0]! : 'pdf-studio');
     else if ((fresh.length || every.some((f) => classifyFile(f) === 'text')) && !live.current.slug) navigate('/files');
   };
@@ -167,7 +169,7 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
     if (on.length < least(t.id)) return tr('shell.uses.more', { name });
     if (kind === 'compare') return tr('shell.uses.compare', { name, other: on[1].name });
     if (on.length === 1 && kind !== 'pdf' && !(kind === 'each' && formats > 1)) return tr('shell.uses.file', { name });
-    const parts = (['image', 'pdf', 'audio'] as const).flatMap((k) => { const count = on.filter((f) => classifyFile(f) === k).length; return count ? tr(`shell.count.${k}`, { count }) : []; });
+    const parts = (['image', 'pdf', 'audio', 'video'] as const).flatMap((k) => { const count = on.filter((f) => classifyFile(f) === k).length; return count ? tr(`shell.count.${k}`, { count }) : []; });
     return tr(kind === 'pdf' ? 'shell.uses.toPdf' : kind === 'one' ? 'shell.uses.toOne' : 'shell.uses.toEach', { count: kind === 'each' ? on.length * formats : on.length, files: new Intl.ListFormat(intlLocale ?? 'en').format(parts) });
   };
   const own = isStudio || tool?.id === 'audio-studio';

@@ -1,0 +1,6 @@
+/* The small sound tools. Everything else about them comes from tool.css. */
+.snd-styles { display: flex; flex-wrap: wrap; gap: 6px; }
+.snd-wave { position: relative; border-radius: 14px; overflow: hidden; cursor: pointer; line-height: 0; touch-action: pan-y; } .snd-wave canvas { width: 100%; height: 96px; }
+.snd-wave i { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: #eee; pointer-events: none; }
+.snd-curve { width: 100%; height: 64px; border-radius: 12px; background: var(--box); } .snd-curve path { fill: none; stroke: var(--hue); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.landing .tool-body .snd-more { align-self: flex-start; } .snd-more svg { transition: rotate 200ms; } .snd-more[aria-expanded=true] svg { rotate: 180deg; }
