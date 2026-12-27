@@ -1,0 +1,4 @@
+camera 9508 ms 80 points, 0.8 px off. Lens about 36 mm.
+{"x":594.3203125,"y":113.9921875,"width":325.328125,"height":182.984375}
+camera 9478 ms 80 points, 0.8 px off. Lens about 36 mm.
+{"x":594.3203125,"y":113.9921875,"width":325.328125,"height":182.984375}
