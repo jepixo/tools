@@ -6,55 +6,91 @@ export interface Froth { /** How much of it there is, 1 is like real water. */ m
 /** What it needs to know of the water. */
 export interface Around { /** Particles, how fast they go, and how many there are. */ P: Tex; V: Tex; side: number; many: number; /** Speed of the water in the grid, how full it is, and what would pile up in it. */ U: Tex; B: Tex; T: Tex; W: Tex; N: Grid; H: number; LO: V3; HI: V3; gravity: number; time: number; seed: number; /** Between these two corners no foam is born: something pushes the water there. */ calm?: [V3, V3] }
 
+/** The layer of foam has this many places along each cube of the flow. */
+const FINE = 4;
 const FLOW = 'vec3 flow(sampler2D s,vec3 p){return vec3(tri(s,p+vec3(.5,0.,0.),N).x,tri(s,p+vec3(0.,.5,0.),N).y,tri(s,p+vec3(0.,0.,.5),N).z);}';
 /** How much air a place takes in: where water is squeezed together or tears apart fast, close to its surface. */
 const AIR = `uniform sampler2D U,B,T,W;uniform Grid N;uniform float H;out vec4 o;void main(){ivec3 c=cell(N);o=vec4(0.);vec4 b=get(B,c,N);if(b.x<.08)return;const ivec2 e=ivec2(1,0);
   // What had to be taken out of the flow in this step, and how much it turns.
   float hit=abs(get(T,c,N).y)*H,open=0.;for(int i=0;i<6;i++){ivec3 d=ivec3(0);d[i>>1]=(i&1)*2-1;open=max(open,1.-get(B,c+d,N).x);}
   vec3 x=get(U,c+e.xyy,N).xyz-get(U,c-e.xyy,N).xyz,y=get(U,c+e.yxy,N).xyz-get(U,c-e.yxy,N).xyz,z=get(U,c+e.yyx,N).xyz-get(U,c-e.yyx,N).xyz;vec3 v=(get(U,c,N).xyz+vec3(get(U,c+e.xyy,N).x,get(U,c+e.yxy,N).y,get(U,c+e.yyx,N).z))*.5*H;
-  float curl=length(vec3(y.z-z.y,z.x-x.z,x.y-y.x))*.5*H,fast=length(v);o=vec4((smoothstep(.12,1.1,hit)*1.5+smoothstep(.25,1.4,curl)*.7)*smoothstep(.35,1.6,fast)*(.25+.75*smoothstep(.15,.7,open))*smoothstep(.2,1.4,get(W,c,N).w),0.,0.,1.);}`;
-const MOVE = `uniform sampler2D F,G,P,V,U,B,A,W;uniform Grid N;uniform vec3 LO,HI,QA,QB;uniform float DT,H,GRAV,MUCH,LIFE,RISE,MANY;uniform int SIDE,FROM,STEP;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;${FLOW}
+  float curl=length(vec3(y.z-z.y,z.x-x.z,x.y-y.x))*.5*H,fast=length(v);o=vec4((smoothstep(.12,1.1,hit)*1.5+smoothstep(.25,1.4,curl)*.7+(b.w>.01?b.z/b.w:0.)*.35*open)*smoothstep(.35,1.6,fast)*(.25+.75*smoothstep(.15,.7,open))*smoothstep(.2,1.4,get(W,c,N).w),0.,0.,1.);}`;
+/** Sizes, from a chance between 0 and 1: very many small ones and few big ones, about ten to one from end to end. Bubbles in breaking waves and drops from a splash both fall off so steeply that
+ *  there are ten times fewer at twice the size (Deane and Stokes, 2002; Villermaux and Bossa, 2011). The number before the point says where one is: 2 in the air, 4 just fallen in. */
+const WIDE = 'float wide_(float v){return .34*inversesqrt(1.-min(fract(v),.999)*.99);}';
+const MOVE = `uniform sampler2D F,G,P,V,U,B,A,W;uniform Grid N;uniform vec3 LO,HI,QA,QB;uniform float DT,H,GRAV,MUCH,LIFE,RISE,MANY;uniform int SIDE,FROM,STEP;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;${WIDE}${FLOW}
 void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(F,f,0),v=texelFetch(G,f,0);o=p;o2=v;ivec3 id=ivec3(f,STEP);
   if(p.w<=0.){o=vec4(0.);o2=vec4(0.);
     // A free one looks at three particles of water, and comes to life where the most air is taken in.
     float best=0.;ivec2 at_=ivec2(0);for(int i=0;i<3;i++){int k=int(h13(id,31+i)*MANY);ivec2 q=ivec2(k%SIDE,k/SIDE);vec4 w=texelFetch(P,q,0);if(w.w<0.||(all(greaterThan(w.xyz,QA))&&all(lessThan(w.xyz,QB))))continue;float a=tri(A,w.xyz,N).x;if(a>best){best=a;at_=q;}}
-    if(h13(id,40)>=1.-exp(-best*MUCH*DT*14.))return;vec4 w=texelFetch(P,at_,0);vec3 r=vec3(h13(id,41),h13(id,42),h13(id,43))-.5;o=vec4(w.xyz+r,LIFE*(.35+1.3*h13(id,44)*h13(id,45)));o2=vec4(texelFetch(V,at_,0).xyz+r*.12*length(texelFetch(V,at_,0).xyz),h13(id,46));return;}
-  float full=tri(B,p.xyz,N).x;vec3 u=flow(U,p.xyz);
-  if(full<.2){v.y-=GRAV/H*DT;v.xyz*=exp(-DT*(.4+1.6*v.w));p.w-=DT*.5;}
-  else if(full<.75){if(p.y<2.2&&LO.y>.5&&full<.4)p.w-=DT*2.5;vec3 to=u;to.y+=(.42-full)*-3.;v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
-  else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.5+v.w),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
+    if(h13(id,40)>=1.-exp(-best*MUCH*DT*14.))return;vec4 w=texelFetch(P,at_,0);vec3 r=vec3(h13(id,41),h13(id,42),h13(id,43))-.5,go=texelFetch(V,at_,0).xyz;float h=min(h13(id,46),.999);o=vec4(w.xyz+r,LIFE*(.35+1.3*h13(id,44)*h13(id,45)));
+    // Close to the surface about half of them are thrown out of it as drops. What hits the water bounces off it, a few fly far and most do not.
+    float full=tri(B,w.xyz,N).x;if(full<.95&&h13(id,47)<.72){const vec2 e=vec2(1.,0.);vec3 up=-vec3(tri(B,w.xyz+e.xyy,N).x-tri(B,w.xyz-e.xyy,N).x,tri(B,w.xyz+e.yxy,N).x-tri(B,w.xyz-e.yxy,N).x,tri(B,w.xyz+e.yyx,N).x-tri(B,w.xyz-e.yyx,N).x);up=normalize(up+vec3(0.,.35,0.));float s=length(go),far=h13(id,48);go-=up*min(dot(go,up),0.);go=go*.75+normalize(up+r*2.2)*s*(.08+.62*far*far*far*far);o.xyz+=up*(1.2-full);h+=2.;}
+    else go+=r*.12*length(go);o2=vec4(go,h);return;}
+  float full=tri(B,p.xyz,N).x,big=wide_(v.w);if(v.w>=4.){v.w=fract(v.w);}vec3 u=flow(U,p.xyz);bool fly=v.w>=2.;
+  if(full<.2){v.y-=GRAV/H*DT;v.xyz*=exp(-DT*(.15+.75/big));p.w-=DT*.35;if(!fly)v.w+=2.;}
+  // A drop that falls in is water again. It leaves a ring of waves, and now and then a bubble.
+  else if(fly){v.w=fract(v.w)+4.;v.xyz=u;if(h13(id,49)<exp(-LIFE*.45))p.w=min(p.w,DT*1.5);}
+  else if(full<.75){if((p.y<2.2&&LO.y>.5||tri(W,p.xyz,N).w<1.2)&&full<.45)p.w-=DT*2.5;vec3 to=u;to.y+=(.42-full)*-3.;v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
+  else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.3+.7*big),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
   p.xyz+=v.xyz*DT;float d=tri(W,p.xyz,N).w;if(d<0.){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}p.xyz+=normalize(g+1e-5)*-d;v.xyz*=.5;if(full<.3)p.w-=DT*5.;}
   vec3 lo=vec3(1.02),hi=vec3(N.n)-1.02;for(int i=0;i<3;i++){if(p[i]<lo[i]){if(LO[i]>.5){p[i]=lo[i];v[i]=max(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}if(p[i]>hi[i]){if(HI[i]>.5){p[i]=hi[i];v[i]=min(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}}
   o=p;o2=v;}`;
-/** Each one as a soft flake. `S` holds how far away the water is at every point of the picture: what lies behind that shines through only a little. */
-const FLAKE = `uniform sampler2D F,G,S,B,FI;uniform Grid N,M;uniform vec3 EYE,AX,AY,AZ,SZ,SUN,SUNC,SKY;uniform float TRIM,FADE,LIFE,H,SIZE,ASP,TALL,TALLPX,MURK;uniform int SIDE;out vec4 col;out float kind;out float big;flat out vec4 lace;
-void main(){int i=gl_VertexID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(F,f,0),v=texelFetch(G,f,0);col=lace=vec4(0.);kind=big=0.;gl_PointSize=1.;gl_Position=vec4(9.,9.,9.,1.);if(p.w<=0.||(p.x-1.)*H<TRIM)return;
-  vec3 x=(p.xyz-1.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),d=x-EYE;float z=dot(d,AZ);if(z<.02)return;vec2 q=vec2(dot(d,AX)/(TALL*TALL*ASP),dot(d,AY)/(TALL*TALL))/z;float full=tri(B,p.xyz,N).x,air=1.-smoothstep(.1,.3,full),wet=smoothstep(.75,1.,full);
-  float wide=SIZE*mix(mix(1.,.8,wet),.3+.3*v.w,air)*(.6+.8*v.w),px=wide/(z*TALL)*TALLPX,size=max(px,1.);float a=min(1.,px*px)*mix(mix(.55,.22,wet),.8,air)*smoothstep(0.,.5,p.w);
-  vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-(far-at_)*MURK);
-  // On the water it is a scrap of a net of bubbles, flat on the surface. The net opens up as it gets old, and scraps that lie over each other close it.
-  float on=(1.-air)*(1.-wet),old=1.-clamp(p.w/LIFE,0.,1.);if(on>.5){px*=4.2*mix(.7,1.25,old);size=max(px,2.);a=min(1.,px*px*.25)*smoothstep(0.,.5,p.w)*mix(.75,.45,old);if(at_>0.&&far>at_+SIZE*6.)a*=exp(-(far-at_-SIZE*6.)*MURK);lace=vec4(v.w,fract(v.w*7.31),old,max(.22,abs(normalize(d).y)));}
-  a*=smoothstep(TRIM,TRIM+max(FADE,.25),(p.x-1.)*H+(TRIM>0.||FADE>0.?0.:9.));if(FADE>0.){vec3 e=min(p.xyz-1.,vec3(N.n)-1.-p.xyz)*H;a*=smoothstep(0.,FADE,min(e.x,e.z));}
-  // The rest of the water throws a little shade on it.
+
+/** Seen from above, foam is one layer that the water carries. Each flake on the surface adds its share to how much there is at a place. */
+const LIE = `uniform sampler2D F,G,B;uniform Grid N;uniform float H,SIZE,LIFE,CELL;uniform int SIDE;flat out float k;${WIDE}void main(){ivec2 f=ivec2(gl_VertexID%SIDE,gl_VertexID/SIDE),z=N.n.xz*${FINE};vec4 p=texelFetch(F,f,0),v=texelFetch(G,f,0);gl_PointSize=1.;gl_Position=vec4(9.,9.,9.,1.);k=0.;if(p.w<=0.||v.w>=2.)return;float full=tri(B,p.xyz,N).x;if(full<.15||full>.93)return;
+  float r=SIZE*3.4*sqrt(wide_(v.w))/CELL,w=max(r,2.2);k=r*r/(w*w)*.6*smoothstep(0.,LIFE*.3,p.w)*smoothstep(.93,.7,full);gl_PointSize=2.*w;gl_Position=vec4(p.xz*float(${FINE})/vec2(z)*2.-1.,0.,1.);}`;
+const LAIN = 'flat in float k;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float r=1.-dot(q,q);if(r<=0.)discard;o=vec4(k*r*r);}';
+/** How far the surface has carried the pattern of the foam. Two of them take turns, so that neither is pulled out of shape for long. */
+const CARRY = `uniform sampler2D D,U,B;uniform Grid N;uniform float DT,TI,TURN;out vec4 o;${FLOW}void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec2 q=(vec2(f)+.5)/2.,go=vec2(0.);for(int y=N.n.y-2;y>0;y--)if(get(B,ivec3(ivec2(q),y).xzy,N).x>.4){go=flow(U,vec3(q.x,float(y)+.5,q.y)).xz;break;}
+  vec2 z=vec2(N.n.xz);o=texture(D,(q-go*DT)/z)+go.xyxy*DT;vec2 a=fract(vec2(TI,TI+TURN*.5)/TURN),b=fract(vec2(TI-DT,TI-DT+TURN*.5)/TURN);if(a.x<b.x)o.xy=vec2(0.);if(a.y<b.y)o.zw=vec2(0.);}`;
+/** Little waves, on a sheet seen from above: how high it is now, and how high it was. Each drop that falls in pushes a dent into it, which runs away as a ring. */
+const RING = `uniform sampler2D R;uniform float C,KEEP;out vec4 o;void main(){ivec2 f=ivec2(gl_FragCoord.xy),z=textureSize(R,0)-1;vec2 h=texelFetch(R,f,0).xy;float s=0.;for(int i=0;i<4;i++){ivec2 e=ivec2(0);e[i>>1]=(i&1)*2-1;s+=texelFetch(R,clamp(f+e,ivec2(0),z),0).x;}for(int i=0;i<4;i++)s+=texelFetch(R,clamp(f+ivec2(i&1,i>>1)*2-1,ivec2(0),z),0).x*.5;o=vec4((2.*h.x-h.y+C*(s/6.-h.x)*1.5)*KEEP,h.x*KEEP,0.,0.);}`;
+const DENT = `uniform sampler2D F,G;uniform Grid N;uniform float SIZE,CELL;uniform int SIDE;flat out float k;${WIDE}void main(){ivec2 f=ivec2(gl_VertexID%SIDE,gl_VertexID/SIDE);vec4 p=texelFetch(F,f,0),v=texelFetch(G,f,0);gl_PointSize=1.;gl_Position=vec4(9.,9.,9.,1.);k=0.;if(p.w<=0.||v.w<4.)return;float r=SIZE*wide_(v.w)*2.2/CELL,w=clamp(r,1.6,4.);k=-min(r*CELL,CELL*3.)*min(1.,r/w)*.55;gl_PointSize=2.*w;gl_Position=vec4(p.xz/vec2(N.n.xz)*2.-1.,0.,1.);}`;
+const DENTED = 'flat in float k;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float r=1.-dot(q,q);if(r<=0.)discard;o=vec4(vec2(k*r*r),0.,0.);}';
+
+/** Drops in the air and single bubbles. `S` holds how far away the water is at every point of the picture: what lies behind that shines through only a little. */
+const FLAKE = `uniform sampler2D F,G,S,B,FI;uniform Grid N,M;uniform vec3 EYE,AX,AY,AZ,SZ,SUN,SUNC,SKY;uniform float TRIM,FADE,LIFE,H,SIZE,ASP,TALL,TALLPX,MURK,OPEN;uniform int SIDE;flat out vec4 col;flat out vec4 way;flat out vec4 sun;flat out float sort;${WIDE}
+void main(){int i=gl_VertexID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(F,f,0),v=texelFetch(G,f,0);col=way=sun=vec4(0.);sort=0.;gl_PointSize=1.;gl_Position=vec4(9.,9.,9.,1.);if(p.w<=0.||(p.x-1.)*H<TRIM)return;
+  float w=wide_(v.w),full=tri(B,p.xyz,N).x;bool fly=v.w>=2.&&v.w<4.,on=!fly&&full<.8;
+  // Small bubbles are not worth a point each: on the water they are part of the layer of foam, and under it they make the water white.
+  if(!fly&&w<(on?1.5:.9))return;
+  vec3 x=(p.xyz-1.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),d=x-EYE,g=v.xyz*H;float z=dot(d,AZ);if(z<.02)return;vec2 T=vec2(TALL*TALL*ASP,TALL*TALL),q=vec2(dot(d,AX),dot(d,AY))/T/z,go=vec2(dot(g,AX),dot(g,AY))/(TALL*TALL)/z*.5*TALLPX*OPEN;
+  float px=SIZE*(fly?.5:on?1.3:.7)*w/(z*TALL)*TALLPX,wide=max(px,1.),a=min(1.,px*px)*smoothstep(0.,.06,p.w);vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-max(0.,far-at_-(on?SIZE*8.:0.))*MURK);
+  a*=smoothstep(TRIM,TRIM+max(FADE,.25),(p.x-1.)*H+(TRIM>0.||FADE>0.?0.:9.));if(FADE>0.){vec3 e=min(p.xyz-1.,vec3(N.n)-1.-p.xyz)*H;a*=smoothstep(0.,FADE,min(e.x,e.z));}if(!fly)a*=smoothstep(6.,14.,px);if(a<.004)return;
+  float run=fly?min(length(go),wide*1.4+1.5):0.,size=wide+run;sort=fly?1.:on?2.:3.;way=vec4(run>.01?go/run:vec2(1.,0.),run/size,wide/size);sun=vec4(dot(SUN,normalize(AX)),dot(SUN,normalize(AY)),-dot(SUN,normalize(AZ)),size);if(on)way=vec4(0.,0.,max(.45,abs(normalize(d).y)),1.);
   float dark=0.;for(int k=1;k<6;k++)dark+=clamp(.6-tri(FI,p.xyz*2.+SUN*float(k)*1.6,M).x,0.,1.);
-  col=vec4((SKY*.75+SUNC*.75*exp(-dark*.22))*a,a);kind=air;big=smoothstep(5.,14.,size);gl_PointSize=min(size,64.);gl_Position=vec4(q,0.,1.);}`;
-/** Foam and bubbles are brighter at their rim than in their middle, drops of spray are full. */
-const SOFT = 'in vec4 col;in float kind;in float big;flat in vec4 lace;uniform sampler2D NET;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;if(lace.w>0.){q.y/=lace.w;float r=dot(q,q);if(r>1.)discard;float t=6.283*lace.x;vec2 c=mat2(cos(t),sin(t),-sin(t),cos(t))*q*.13+lace.xy*vec2(3.7,5.3);float n=textureLod(NET,c,0.).x,m=textureLod(NET,c*.31+.3,2.5).x;float k=smoothstep(.12+lace.z*.6,.5+lace.z*.6,n)*smoothstep(1.,.25,r+(.5-m)*1.6);if(k<=0.)discard;o=col*k;return;}float r=dot(q,q);if(r>1.)discard;float k=1.-r,ring=smoothstep(.15,.7,r)*smoothstep(1.,.8,r);o=col*mix(mix(k*1.1,.35*k+.95*ring,big),k*1.3,kind);}';
+  // The share of the time that a fast drop is at each place of its streak.
+  col=vec4(SKY*.62+SUNC*.5*exp(-dark*.22),fly?a*wide/(wide+run*.8):a);gl_PointSize=min(size,64.);gl_Position=vec4(q,0.,1.);}`;
+/** A drop shows what is behind it upside down, with a dark rim and two spots of light, as every ball of water does. A bubble is only a thin skin: clear in the middle and bright at its rim. */
+const SOFT = `flat in vec4 col;flat in vec4 way;flat in vec4 sun;flat in float sort;uniform sampler2D RAW;uniform vec3 SKY,SUNC;uniform vec2 RES;out vec4 o;void main(){vec2 q=vec2(gl_PointCoord.x,1.-gl_PointCoord.y)*2.-1.;float a=col.a;
+  if(sort<1.5){float l=clamp(dot(q,way.xy),-way.z,way.z);vec2 c=(q-way.xy*l)/way.w;float r=dot(c,c);if(r>1.)discard;float wide=sun.w*way.w;if(wide<2.5){o=vec4(col.rgb,1.)*a*(1.-r)*1.5;return;}
+    float z=sqrt(1.-r);vec3 n=vec3(c,z);vec4 b=textureLod(RAW,gl_FragCoord.xy/RES-c*(.5+r)*(6.+wide)/RES,1.);vec3 s=mix(SKY*mix(.95,.3,smoothstep(-.6,.6,c.y)),b.rgb,min(b.a,1.));s*=mix(.45,1.05,smoothstep(0.,.55,z));s+=SUNC*(pow(max(dot(n,normalize(sun.xyz+vec3(0.,0.,1.))),0.),50.)*5.+pow(max(dot(n,normalize(vec3(-sun.xy,.6))),0.),8.)*.55);o=vec4(s,1.)*a*3.*smoothstep(1.,.75,r)*mix(1.,smoothstep(1.,.35,abs(l)/max(way.z,.01)),min(way.z*1.6,1.));return;}
+  float flat_=sort<2.5?way.z:1.;q.y/=flat_;float r=dot(q,q);if(r>1.)discard;float z=sqrt(1.-r),rim=pow(1.-z,2.2),edge=smoothstep(1.,.9,r);vec3 n=vec3(q,z);float hot=pow(max(dot(n,normalize(sun.xyz+vec3(0.,0.,1.))),0.),70.)+.35*pow(max(dot(n,normalize(vec3(-sun.xy,1.2))),0.),40.);float k=(sort<2.5?.06+.75*rim:.02+.4*rim)*edge;o=(vec4(col.rgb*1.15,1.)*k+vec4(SUNC*2.,1.)*hot*.8)*a;}`;
 
 /** A picture of a net of bubbles that repeats: bright where walls of bubbles are, dark in the holes. Big holes with small ones between them. */
 const NETS = `out vec4 o;vec2 at2(ivec2 c,int m,int s){c=(c%m+m)%m;return vec2(h13(ivec3(c,s),3),h13(ivec3(c,s),4));}
 float net(vec2 p,int m,int s){vec2 i=floor(p),f=p-i;float a=9.,b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),r=g+at2(ivec2(i+g),m,s)-f;float d=length(r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return b-a;}
 void main(){vec2 q=u;float a=net(q*16.,16,1),b=net(q*40.,40,2),c=net(q*96.,96,5);float w=max(1.-smoothstep(.0,.55,a),(1.-smoothstep(0.,.5,b))*.8);o=vec4(clamp(w*.85+(1.-smoothstep(0.,.5,c))*.3,0.,1.));}`;
+/** Seconds after which the pattern of the foam starts anew. */
+const TURN = 3;
 export class Foam {
-  private p: Pair; private v: Pair; private air: Tex; private net?: Tex; readonly side: number;
-  constructor(private card: Card, n: Grid, most: number) { this.side = Math.ceil(Math.sqrt(most)); this.p = card.pair(this.side, this.side, 'rgba32'); this.v = card.pair(this.side, this.side); this.air = card.tex(n.w, n.h); this.reset(); }
-  reset() { this.card.clear(this.p.a, this.p.b, this.v.a, this.v.b); }
-  drop() { this.card.free(this.p, this.v, this.air, this.net); }
+  private p: Pair; private v: Pair; private air: Tex; private net?: Tex; private layer: Tex; private way: Pair; private rings: Pair; private at: number; readonly side: number;
+  constructor(private card: Card, private n: Grid, most: number) { this.side = Math.ceil(Math.sqrt(most)); this.p = card.pair(this.side, this.side, 'rgba32'); this.v = card.pair(this.side, this.side); this.air = card.tex(n.w, n.h); this.at = 0; const [x, , z] = n.n; this.layer = card.tex(x * FINE, z * FINE); this.way = card.pair(x * 2, z * 2); this.rings = card.pair(x * 2, z * 2); this.reset(); }
+  reset() { this.card.clear(this.p.a, this.p.b, this.v.a, this.v.b, this.air, this.layer, this.way.a, this.way.b, this.rings.a, this.rings.b); }
+  drop() { this.card.free(this.p, this.v, this.air, this.net, this.layer, this.way, this.rings); }
   get places() { return this.p.a; }
+  /** Where the water takes in air. */ get stirred() { return this.air; }
   step(k: Froth, w: Around, dt: number, steps: number) {
-    const c = this.card, i = (x: number) => ({ i: x }); c.run(AIR, [this.air], { U: w.U, B: w.B, T: w.T, W: w.W, N: w.N, H: w.H });
-    c.run(MOVE, [this.p.b, this.v.b], { F: this.p.a, G: this.v.a, P: w.P, V: w.V, U: w.U, B: w.B, A: this.air, W: w.W, N: w.N, LO: w.LO, HI: w.HI, QA: w.calm?.[0] ?? [0, 0, 0], QB: w.calm?.[1] ?? [0, 0, 0], DT: dt, H: w.H, GRAV: w.gravity, MUCH: k.much, LIFE: k.life, RISE: k.rise, MANY: w.many, SIDE: i(w.side), STEP: i(steps + w.seed * 9973) }); [this.p.a, this.p.b] = [this.p.b, this.p.a]; [this.v.a, this.v.b] = [this.v.b, this.v.a];
+    const c = this.card, i = (x: number) => ({ i: x }), N = w.N, SIDE = i(this.side), H = w.H; this.at = w.time; c.run(AIR, [this.air], { U: w.U, B: w.B, T: w.T, W: w.W, N, H });
+    c.run(MOVE, [this.p.b, this.v.b], { F: this.p.a, G: this.v.a, P: w.P, V: w.V, U: w.U, B: w.B, A: this.air, W: w.W, N, LO: w.LO, HI: w.HI, QA: w.calm?.[0] ?? [0, 0, 0], QB: w.calm?.[1] ?? [0, 0, 0], DT: dt, H, GRAV: w.gravity, MUCH: k.much, LIFE: k.life, RISE: k.rise, MANY: w.many, SIDE: i(w.side), STEP: i(steps + w.seed * 9973) }); [this.p.a, this.p.b] = [this.p.b, this.p.a]; [this.v.a, this.v.b] = [this.v.b, this.v.a];
+    c.clear(this.layer); c.points(LIE, LAIN, this.side ** 2, [this.layer], { F: this.p.a, G: this.v.a, B: w.B, N, H, SIZE: k.size, LIFE: k.life, CELL: H / FINE, SIDE });
+    c.turn(CARRY, this.way, 'D', { U: w.U, B: w.B, N, DT: dt, TI: w.time, TURN });
+    // Waves this short run about a third of a metre a second. In one go they may not run further than from cube to cube.
+    const cell = H / 2, far = (0.32 * dt) / cell, goes = Math.min(3, Math.max(1, Math.ceil(far / 0.75))), C = Math.min(0.6, (far / goes) ** 2); c.points(DENT, DENTED, this.side ** 2, [this.rings.a], { F: this.p.a, G: this.v.a, N, SIZE: k.size, CELL: cell, SIDE }); for (let j = 0; j < goes; j++) c.turn(RING, this.rings, 'R', { C, KEEP: Math.exp((-dt / goes) * 1.6) });
   }
-  /** Adds them up into a picture: their light, and how much they cover. */
-  draw(to: Tex, k: Froth, eye: Record<string, Val>) { if (!this.net) { const g = this.card.g, t = (this.net = this.card.tex(512, 512, 'rgba8')); g.bindTexture(g.TEXTURE_2D, t.t); for (const w of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, w, g.REPEAT); this.card.run(NETS, [t], {}); } this.card.clear(to); this.card.points(FLAKE, SOFT, this.side ** 2, [to], { ...eye, NET: this.net, LIFE: k.life, F: this.p.a, G: this.v.a, SIDE: { i: this.side }, SIZE: k.size }); }
+  /** What the water is drawn with: the layer of foam, how it has moved, its pattern, and rings on the water. */
+  seen(k: Froth): Record<string, Val> { if (!this.net) { const g = this.card.g, t = (this.net = this.card.tex(512, 512, 'rgba8')); g.bindTexture(g.TEXTURE_2D, t.t); for (const w of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, w, g.REPEAT); this.card.run(NETS, [t], {}); g.bindTexture(g.TEXTURE_2D, t.t); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); } const t = (this.at / TURN) % 1; return { LAY: this.layer, WAY: this.way.a, NET: this.net, RIN: this.rings.a, NETM: k.size * 32, TURNS: Math.abs(2 * t - 1), FOAMY: 1 }; }
+  /** Adds the drops and bubbles up into a picture: their light, and how much they cover. */
+  draw(to: Tex, k: Froth, eye: Record<string, Val>) { this.card.clear(to); this.card.points(FLAKE, SOFT, this.side ** 2, [to], { ...eye, LIFE: k.life, F: this.p.a, G: this.v.a, SIDE: { i: this.side }, SIZE: k.size, OPEN: 1 / 700, RES: [to.w, to.h] }); }
 }

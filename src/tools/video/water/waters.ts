@@ -10,14 +10,17 @@ import { Sea } from './sea';
 import { Water, cubesOf } from './solver';
 import { isClothPicture } from '../cloth/nodes';
 import { CLOTH, type ClothWork } from '../cloth/cloths';
+import { isScenePicture } from '../render/nodes';
+import { SPACE } from '../render/space';
 
 /** Water as a simulation that `Runs` can keep going. */
-class WaterWork implements Work {
+export class WaterWork implements Work {
   private water: Water; private painter: WaterPainter; private stuff?: Tex; private shot?: Shot; private filled = 1; private back?: Tex; private under?: Tex; private seen?: Shot;
   constructor(private card: Card, l: ColourNode[], sim: ColourNode, q: Ask) { this.water = new Water(card, tankOf(l, sim, q, card)); this.painter = new WaterPainter(card, this.water); }
   get steps() { return this.water.steps; }
   reset() { this.water.reset(); }
   drop() { this.painter.drop(); this.water.drop(); this.card.free(this.stuff, this.back, this.under); }
+  /** Its surface, for a scene that draws it. */ surface(k: { smooth: number; drop: number }) { return this.painter.surface(k); }
   step(l: ColourNode[], q: Ask, time: number, dt: number) {
     const sim = poolOf(l, q.step.id)!; if (q.picture && q.picture !== this.shot) { this.shot = q.picture; this.stuff = bringIn(this.card, this.stuff, q.picture); const { d } = q.picture; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++; this.filled = n / (d.length / 4); }
     this.water.step({ ...poolAt(l, sim, time, this.water.steps === 0, dt, half(l, q)), tank: this.water.tank, picture: this.stuff, filled: this.filled }, dt);
@@ -46,7 +49,7 @@ const NONE = { half: [1, 1] as [number, number], at: [0, 1, 0] as V3 }, bare = (
 /** The box, as fine as the graphics card can take it. The surface has eight cubes for each of the flow. */
 const tankOf = (l: ColourNode[], sim: ColourNode, _: Ask | undefined, card: Card) => { const t = { ...bare(l, sim) }; for (let i = 0; i < 6; i++) { const n = cubesOf(t).map((x) => (x + 2) * 2), all = n[0] * n[1] * n[2]; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; t.detail = Math.max(24, Math.round(t.detail * 0.8)); } return t; };
 
-const WATER: Kind = {
+export const WATER: Kind = {
   sorry: 'This device cannot work out water: its graphics card has no fine enough numbers', sim: poolOf, timing: waterTiming,
   words: (q, now) => {
     const l = q.moving ? q.at(q.from) : now, sim = poolOf(l, q.step.id), run = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []), word = (runs: boolean) => JSON.stringify([kinOf(l, q.step.id).filter((n) => run.has(n.id) === runs).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]), pic = pictured(l, q.step.id);
@@ -57,18 +60,18 @@ const WATER: Kind = {
 
 /** All simulations of the studio, whatever they are made of. Each question goes to those of its kind. */
 export class Sims {
-  readonly fire: Fires; readonly water: Runs; readonly cloth: Runs;
-  constructor(touch: (c: HTMLCanvasElement) => void) { this.fire = new Fires(touch); this.water = new Runs(WATER, touch); this.cloth = new Runs(CLOTH, touch); }
-  private of(q: Pick<Ask, 'at' | 'from' | 'step'>) { const n = q.at(q.from).find((x) => x.id === q.step.id); return isWaterPicture(n) ? this.water : isClothPicture(n) ? this.cloth : this.fire; }
-  get finding() { return this.fire.finding || this.water.finding || this.cloth.finding; }
+  readonly fire: Fires; readonly water: Runs; readonly cloth: Runs; readonly space: Runs;
+  constructor(touch: (c: HTMLCanvasElement) => void) { this.fire = new Fires(touch); this.water = new Runs(WATER, touch); this.cloth = new Runs(CLOTH, touch); this.space = new Runs(SPACE, touch); }
+  private of(q: Pick<Ask, 'at' | 'from' | 'step'>) { const n = q.at(q.from).find((x) => x.id === q.step.id); return isWaterPicture(n) ? this.water : isClothPicture(n) ? this.cloth : isScenePicture(n) ? this.space : this.fire; }
+  get finding() { return this.fire.finding || this.water.finding || this.cloth.finding || this.space.finding; }
   /** Why there is no picture of a node, if there is none. */
-  troubleOf(n: ColourNode) { return isWaterPicture(n) ? this.water.trouble : isClothPicture(n) ? this.cloth.trouble : this.fire.trouble; }
+  troubleOf(n: ColourNode) { return isWaterPicture(n) ? this.water.trouble : isClothPicture(n) ? this.cloth.trouble : isScenePicture(n) ? this.space.trouble : this.fire.trouble; }
   ask(q: Ask) { return this.of(q).ask(q); }
   /** A cloth that is there, so that a finger can pull at it. */
   hold(key: string) { return this.cloth.hold(key) as ClothWork | undefined; }
   fits(q: Parameters<Fires['fits']>[0], b: Baked) { return this.of(q).fits(q, b); }
   sign(q: Parameters<Fires['fits']>[0]) { return this.of(q).sign(q); }
-  made(layer: string, id: string, show: Show) { return this.fire.made(layer, id, show) ?? this.water.made(layer, id, show) ?? this.cloth.made(layer, id, show); }
-  set anew(id: string) { this.fire.anew = id; this.water.anew = id; this.cloth.anew = id; }
-  quit() { this.fire.quit(); this.water.quit(); this.cloth.quit(); }
+  made(layer: string, id: string, show: Show) { return this.fire.made(layer, id, show) ?? this.water.made(layer, id, show) ?? this.cloth.made(layer, id, show) ?? this.space.made(layer, id, show); }
+  set anew(id: string) { this.fire.anew = id; this.water.anew = id; this.cloth.anew = id; this.space.anew = id; }
+  quit() { this.fire.quit(); this.water.quit(); this.cloth.quit(); this.space.quit(); }
 }

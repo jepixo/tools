@@ -1,0 +1,63 @@
+import { TILE } from '../cloth/weave';
+import { ROOM } from './room';
+
+/** How light and things act on each other. All looks use the same words, so that a thing keeps its colours when the look changes.
+ *  A white, rough thing under a room of brightness 1 comes out as 1. */
+
+/** What there is to know about one point of a surface. */
+export const POINT = `struct Pt{vec3 p,n,g,v,t;vec3 base;float rough,metal,coat,fuzz,silk,through,sheer,clear;vec3 warp;float high;};
+vec3 spin(vec3 n){return normalize(cross(abs(n.y)<.95?vec3(0.,1.,0.):vec3(1.,0.,0.),n));}
+`;
+/** Soft noise of the pattern that single points of a picture start with (Jimenez, 2014). */
+export const GRAIN = 'float grain(vec2 p){return fract(52.9829189*fract(dot(floor(p),vec2(.06711056,.00583715))));}\n';
+export const BOUNCE = `const float PI=3.14159265;
+vec3 f0Of(Pt s){return mix(vec3(.04),s.base,s.metal);}
+/** How wide the threads or brush marks stretch a shine: along them and across. */
+vec2 wide2(Pt s,float more){float r=max(s.rough,.045),a=min(r*r+more,1.);return vec2(max(a*mix(1.,.35,s.silk),.002),min(a*mix(1.,1.9,s.silk),1.));}
+/** Bumps too small to see that throw light back (GGX), and how they shade each other (Smith). */
+float bumps(vec3 n,vec3 t,vec3 b,vec3 v,vec3 l,vec3 h,vec2 a){float nh=max(dot(n,h),0.),th=dot(t,h)/a.x,bh=dot(b,h)/a.y,d=th*th+bh*bh+nh*nh,nl=max(dot(n,l),1e-4),nv=max(dot(n,v),1e-3),g=nl*length(vec3(a.x*dot(t,v),a.y*dot(b,v),nv))+nv*length(vec3(a.x*dot(t,l),a.y*dot(b,l),nl));return .5/max(g,1e-5)/(PI*a.x*a.y*d*d);}
+vec3 schlick(vec3 f,float c){float k=1.-clamp(c,0.,1.);float q=k*k;return f+(vec3(1.)-f)*q*q*k;}
+/** Light that is spread evenly, and light that shines, for a lamp at \`l\`. Both already count how steeply it falls. \`more\` is how large the lamp looks. */
+void answer(Pt s,vec3 l,float more,out vec3 flat_,out vec3 shine){flat_=shine=vec3(0.);float nl=dot(s.n,l);if(nl<=0.)return;vec3 h=normalize(s.v+l),b=cross(s.n,s.t),f=schlick(f0Of(s),dot(s.v,h));float nv=max(dot(s.n,s.v),1e-3),k=1.;
+  if(s.coat>0.){float r=.004+more,c=.04+.96*pow(1.-max(dot(s.v,h),0.),5.);shine+=vec3(PI*bumps(s.n,s.t,b,s.v,l,h,vec2(r))*c*s.coat*nl);k=1.-c*s.coat;}
+  shine+=PI*bumps(s.n,s.t,b,s.v,l,h,wide2(s,more))*f*nl*k*s.high;flat_=s.base*(1.-s.metal)*(1.-s.clear)*(vec3(1.)-f)*nl*k;
+  if(s.fuzz>0.){float nh=dot(s.n,h),sn=sqrt(max(1.-nh*nh,0.)),ir=1./mix(.55,.28,s.fuzz),d=(2.+ir)*pow(sn,ir)/(2.*PI),pile=s.fuzz*s.fuzz;shine+=PI*d*nl/(4.*(nl+nv-nl*nv)+1e-3)*s.fuzz*mix(1.,1.6,pile)*mix(vec3(.5),clamp(sqrt(s.warp),0.,1.),.7+.2*pile)*k;}}
+/** How much of what is all around shines back from a surface seen like this (a fit by Karis, 2014). */
+vec3 gleam(vec3 f,float rough,float nv){vec4 r=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y;vec2 q=vec2(-1.04,1.04)*a+r.zw;return f*q.x+q.y;}
+`;
+export const LAMPS = `uniform vec4 LP[4],LC[4],LA[4];uniform int MANY;
+/** Which way a lamp is, and how strong it is here. */
+vec4 lamp(int i,vec3 p,out float far){far=1e4;if(LP[i].w<.5)return vec4(LP[i].xyz,1.);vec3 d=LP[i].xyz-p;float l=dot(d,d),e=1./max(l,.0025);far=sqrt(l);d/=far;if(LP[i].w>1.5)e*=smoothstep(LC[i].w,LA[i].w,dot(-d,LA[i].xyz));return vec4(d,e);}
+`;
+/** From light to a screen. Up to four fifths of white everything keeps its colour. What is brighter rolls off and turns white, as on film. */
+export const FILM = `vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c));}
+/** \`PUNCH\` makes light parts lighter and dark parts deeper around a middle grey, and colours a little fuller. 0 leaves everything as it is. */
+uniform float PUNCH;
+vec3 film(vec3 c){float l=dot(c,vec3(.2126,.7152,.0722));if(PUNCH>0.&&l>0.){float k=.34*pow(l/.34,1.+PUNCH*.5);k=mix(k,l,smoothstep(.34,2.,l));c=max(mix(vec3(l),c,1.+PUNCH*.22),0.)*(k/l);}float m=max(c.r,max(c.g,c.b));if(m>.76){float k=.76+.24*(1.-exp(-(m-.76)/.55));c=mix(c/m*k,vec3(k),smoothstep(1.2,8.,m)*.85);}return c;}
+`;
+export { ROOM };
+
+/** What a point of a thing is made of. Things that need more than one colour bring words of their own: \`dress\` changes the point. */
+export const STUFF = `uniform vec3 COL,GLOW,TWO;uniform float ROUGH,METAL,COAT,FUZZ,SILK,THRU,SHEER,CLEAR,BEND,DEEP,BACK,THREAD,HIGH,CREASE,SEED;uniform int WEAVE,THIN;
+`;
+/** A picture that lies on a sheet of cloth. `q` is the place on the sheet in metres. */
+export const PRINTED = `uniform sampler2D PIC;uniform vec4 FIT;uniform vec2 WIDE;uniform int PRINT;vec4 printed(vec2 q,vec2 dx,vec2 dy){if(PRINT==0)return vec4(0.);vec2 e=(q/WIDE-.5)*FIT.xy;e=FIT.z>1.?fract(e*FIT.z+.5):e+.5;if(min(e.x,e.y)<0.||max(e.x,e.y)>1.)return vec4(0.);vec2 k=FIT.xy*FIT.z/WIDE;vec4 c=textureGrad(PIC,e,dx*k,dy*k);return vec4(pow(max(c.rgb,0.),vec3(2.2)),c.a);}
+`;
+/** Cloth close up, with its threads, creases, hem and print. The threads come from pictures that the cloth makes once, with smaller copies, so they blur into their mean from afar.
+ *  `q` is the place on the sheet in metres, `dx` and `dy` how it changes from point to point, `front` which side is seen. */
+export const DRESS = `${PRINTED}uniform sampler2D WV,WN;uniform float HEM;uniform vec3 STITCH;
+void dress(inout Pt s,vec2 q,vec2 dx,vec2 dy,bool front){float side=front?1.:-1.;vec3 b=cross(s.n,s.t);vec2 c=q/THREAD,ct=c/${TILE}.;float wide=max(length(dx),length(dy))/THREAD,lost=smoothstep(.1,.6,wide);
+  vec4 pic=printed(q,dx,dy);if(PRINT>1){if(pic.a<.5)discard;pic.a=1.;}vec4 w4=texture(WV,ct,.85),w5=texture(WN,q*1.7),w6=texture(WN,q*.61+.37);
+  float top=w4.a,high=mix(1.,w4.b/.72,min(HIGH*1.6,1.)),worn=clamp((w5.b+w6.b)*.5/.72-.72,0.,1.);vec2 g=(w4.xy-.5)*6.*HIGH;g+=((w5.xy-.5)*.55+(w6.xy-.5)*.75)*CREASE*3.;
+  float hem=0.,sew=0.;if(HEM>0.){vec2 ed=min(q,WIDE-q),es=vec2(q.x<WIDE.x*.5?1.:-1.,q.y<WIDE.y*.5?1.:-1.);bool aside=ed.x<ed.y;float e=min(ed.x,ed.y),al=aside?q.y:q.x,fw=max(length(aside?vec2(dx.x,dy.x):vec2(dx.y,dy.y)),1e-6),fine=1.-smoothstep(HEM*.1,HEM*.45,fw);hem=1.-smoothstep(HEM-fw,HEM+fw,e);
+    float edge=exp(-pow((e-HEM)/(HEM*.13+fw),2.)),lip=exp(-e/(HEM*.16+fw)),d=(e-HEM*.78)/(HEM*.07+fw*.6),run=fract(al/(HEM*.42)),dash=smoothstep(0.,.12,run)*smoothstep(.78,.66,run);sew=exp(-d*d)*mix(.6,dash,fine)*fine;vec2 pull=aside?vec2(es.x,0.):vec2(0.,es.y);g+=pull*(-edge*.5+lip*.7+d*exp(-d*d)*-.6*dash)*fine;high*=1.-edge*.28*fine-.22*exp(-d*d*.35)*(1.-sew)*fine;}
+  s.n=normalize(s.n-side*(s.t*g.x*side+b*g.y));if(dot(s.n,s.v)<.02)s.n=normalize(s.n+s.v*(.04-dot(s.n,s.v)));s.t=normalize(s.t-s.n*dot(s.t,s.n));
+  vec3 warp=s.base,weft=TWO;if(!front){vec3 w=mix(warp,weft,BACK);weft=mix(weft,warp,BACK);warp=w;}s.warp=warp;top=clamp(top-worn*CREASE*1.4,0.,1.);
+  float yarns=(texture(WN,q*vec2(9.7,.7)).a+texture(WN,q*vec2(.8,8.9)+.5).a-1.)*(WEAVE>3?.25:WEAVE==3?.4:.85)*min(HIGH*1.5,1.);
+  s.base=mix(weft,warp,top)*(1.+yarns*.45);s.base=mix(s.base,pic.rgb*(1.+yarns*.12),pic.a*(front?1.:1.-BACK*.75));s.base=mix(s.base,STITCH,sew*.9);s.sheer*=1.-hem*.45;
+  float pile=s.fuzz*s.fuzz;s.base*=mix(1.,.25+1.1*pow(1.-max(dot(s.n,s.v),0.),1.5),pile);s.rough=clamp(sqrt(s.rough*s.rough+lost*HIGH*HIGH*.22),.04,1.);s.high=clamp(high,0.,1.);if(WEAVE==2&&top<.4)s.t=cross(s.n,s.t);}
+`;
+/** For what is lit: how much light was gathered here from a lamp, compared with what it gives without anything in the way. */
+export const GATHERED = `uniform sampler2D CAU;uniform mat4 CM[4];uniform vec4 CD[4];uniform int CAUS;uniform float CTILE,CTOL,CMUCH;
+vec3 gathered(int i,vec3 p){if(CAUS==0)return vec3(0.);vec4 c=CM[i]*vec4(p,1.);vec2 q=c.xy/c.w;if(c.w<=0.||max(abs(q.x),abs(q.y))>.995)return vec3(0.);vec4 t=textureLod(CAU,(q*.5+.5+vec2(i&1,i>>1))*CTILE,0.);float l=dot(t.rgb,vec3(.3333));if(l<1e-4)return vec3(0.);/* It can be hundreds of times as bright as the lamp. No screen shows that, so it is held back a little, and its lines keep their shape. */vec3 v=mix(t.rgb,vec3(l),smoothstep(6.,60.,l)*.85);return v*CMUCH*(l>1.?(1.+.9*log(l))/l:1.)*smoothstep(2.,1.,abs(t.a/l-dot(vec4(p,1.),CD[i]))/CTOL);}
+`;
