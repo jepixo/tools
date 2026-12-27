@@ -10,6 +10,13 @@ The goal: it looks good as soon as it is added, it is fast on a phone, and every
 
 All three read the same scene. Changing the look changes no other setting.
 
+## What it leaves alone
+- It draws 3D things and nothing else. Footage, pictures, text and clip art stay flat layers and go through the studio exactly as before. A project without a Scene comes out the same to the last point and never loads the renderer: it is a file of its own that is fetched when the first Scene needs it. A test holds both.
+- What a Scene gives is a picture with see-through parts (premultiplied, like every node's), so blending, colour grading and effects go on top of it as on any layer.
+- Its picture is kept. When only a grade or an effect above it changes, nothing in 3D is drawn again. While a ray traced picture gets cleaner, each cleaner version is handed on, a few times a second, so the nodes above always work on the newest one.
+- Time for a picture while playing: the scene gets about half of it, the rest belongs to the grade, the effects and the film itself. When it does not fit, the scene makes a smaller picture before anything else is dropped.
+- Later, not now: a clip as the skin of a real 3D shape. `Stuff` has room for a picture, and then it catches and throws shadows like any thing.
+
 ## How they share work
 1. **The first look.** All things are drawn the usual way into a few textures: which way each point faces, how far it is, its colour, its material, which thing it is. All three looks start here. Ray tracing saves its first and most expensive ray like this, and sees threads and creases as fine as the live picture.
 2. **Light.** Realistic and Toon ask shadow maps. Ray traced follows rays. Lamps, surroundings and materials are the same code (`render/light.ts`).
@@ -61,7 +68,7 @@ Ready-made scenes are one group with these dials: **Look**, **Light** (how brigh
 4. Tree and rays, tiles, cleaning.
 5. A page that shows and measures all three on a phone. What it says decides what comes next.
 6. Fire, smoke and water in the same scene.
-7. Nodes in the studio.
+7. Nodes in the studio. Tests: a project without a scene is untouched, a change of grade draws no scene, and the speed of the preview with a grade and two effects on top.
 
 ## Where the ideas come from
 Read, not copied. No code of Blender is in here: Eevee and Blender are under the GPL. Cycles is under the Apache License 2.0, but nothing was taken from it either.
