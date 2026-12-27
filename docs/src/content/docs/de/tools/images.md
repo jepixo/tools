@@ -17,9 +17,9 @@ title: "Bilder"
 | Einzelbild speichern | Ein Video im richtigen Moment anhalten und das Bild in voller Größe speichern |
 | Foto-Diashow | Fotos und Clips zu einem Video mit Übergängen, langsamem Zoom und Musik machen |
 | Foto-Histogramm & Scopes | Histogramm, Helligkeit und Farben eines Fotos sehen, und wie viel davon rein schwarz oder weiß ist |
-| PDF zu Bildern | Jede Seite als PNG, JPEG oder WebP in einer ZIP |
-| Bilder zu PDF | Fotos in gewünschter Reihenfolge zu einem PDF verbinden |
-| Scan zu PDF | Gescannte Bilder zu einem sauberen A4-PDF zusammenfügen |
+| PDF zu Bildern | Seiten als PNG, JPG oder WebP, einzeln oder als ein langes Bild |
+| Bilder zu PDF | Fotos in einer PDF, eins oder mehrere je Seite, mit oder ohne Rand |
+| Scan zu PDF | Fotos von Papier werden saubere Seiten: Blatt gefunden, begradigt, weiß gemacht |
 | PSD-, AI- & Figma-Viewer | PSD-, AI--, Figma-, Sketch-, XD- und IDML-Dateien ohne ihre Programme ansehen |
 | Designdatei zu PNG & PDF | PSD-, AI--, Figma-, Sketch-, XD- oder IDML-Dateien als Bild, PDF oder SVG speichern |
 | SVG zu PDF | Eine SVG wird zum PDF, das in jeder Größe scharf bleibt |
@@ -30,7 +30,7 @@ title: "Bilder"
 | AI zu SVG | Eine Illustrator-Zeichnung in echte SVG-Pfade, PDF oder PNG umwandeln |
 | SVG-Formen kombinieren | Formen verbinden, voneinander abziehen oder nur die Schnittmenge behalten |
 | Mit der Zeichenfeder zeichnen | Saubere Kurven und Formen mit der Feder zeichnen und als SVG speichern |
-| OCR: Bild zu Text | Text aus Fotos oder Scans lokal mit Tesseract erkennen |
+| OCR: Bild zu Text | Die Wörter in Fotos und Scans als Text zum Kopieren, in sieben Sprachen |
 | Bildstudio | Malen, retuschieren, zuschneiden, filtern und mit Ebenen arbeiten, dann als PNG, AVIF, PSD und mehr exportieren |
 | Bild komprimieren | Fotos und GIFs verkleinern oder unter eine Größe wie 50 KB bringen |
 | Bildgröße ändern | Breite und Höhe in Pixeln, Prozent, cm oder Zoll, oder eine fertige Größe |

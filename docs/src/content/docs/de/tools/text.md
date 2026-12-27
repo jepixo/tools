@@ -12,7 +12,7 @@ title: "Text"
 | PDF zu Text | Gesamten lesbaren Text extrahieren |
 | Wörter in Word-Dateien zählen | Wörter, Zeichen, Seiten und Lesezeit eines Word-Dokuments zählen |
 | Text in SVG | Text in Umrisse als SVG wandeln, das überall gleich aussieht und keine Schrift braucht |
-| OCR: Bild zu Text | Text aus Fotos oder Scans lokal mit Tesseract erkennen |
+| OCR: Bild zu Text | Die Wörter in Fotos und Scans als Text zum Kopieren, in sieben Sprachen |
 | Texteffekte | Deinen Text in Neon, Gold, 3D, Comic oder über hundert anderen Looks als durchsichtiges PNG speichern |
 | Wörter zählen | Wörter, Zeichen, Sätze und Absätze zählen, mit Lese- und Sprechzeit |
 | Groß-/Kleinschreibung | UPPER, lower, Title, Sentence oder camelCase, snake_case und andere Code-Namen, Zeile für Zeile |

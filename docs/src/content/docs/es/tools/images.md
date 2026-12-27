@@ -17,9 +17,9 @@ title: "Imágenes"
 | Capturar un fotograma | Detén un video en el momento justo y guarda esa imagen a tamaño completo |
 | Presentación de fotos | Convierte fotos y clips en un video con transiciones, zoom lento y música |
 | Histograma y scopes de foto | Mira el histograma, la luz y los colores de una foto, y cuánto es negro o blanco puro |
-| PDF a imágenes | Cada página en PNG, JPEG o WebP dentro de un ZIP |
-| Imágenes a PDF | Une fotos en un PDF en el orden que elijas |
-| Escaneo a PDF | Convierte imágenes escaneadas en un PDF A4 limpio |
+| PDF a imágenes | Páginas en PNG, JPG o WebP, una a una o en una sola imagen larga |
+| Imágenes a PDF | Fotos en un PDF, una o varias por página, con o sin borde blanco |
+| Escaneo a PDF | Fotos de papeles como páginas limpias: hoja encontrada, enderezada y blanca |
 | Visor de PSD, AI y Figma | Mira archivos PSD, AI, Figma, Sketch, XD e IDML sin sus programas |
 | Archivo de diseño a PNG y PDF | Guarda archivos PSD, AI, Figma, Sketch, XD o IDML como imagen, PDF o SVG |
 | SVG a PDF | Convierte un SVG en un PDF nítido a cualquier tamaño |
@@ -30,7 +30,7 @@ title: "Imágenes"
 | AI a SVG | Convierte un dibujo de Illustrator en trazados SVG reales, PDF o PNG |
 | Combinar formas SVG | Une formas en una, recorta una de otra o quédate solo con la intersección |
 | Dibujar con la pluma | Dibuja curvas y formas limpias con la pluma y guárdalas como SVG |
-| OCR: imagen a texto | Extrae texto de fotos o escaneos en tu dispositivo con Tesseract |
+| OCR: imagen a texto | Las palabras de fotos y escaneos como texto para copiar, en siete idiomas |
 | Estudio de imagen | Pinta, retoca, recorta, filtra y trabaja con capas; después exporta a PNG, AVIF, PSD y más |
 | Comprimir imagen | Reduce fotos y GIF, o déjalos por debajo de un tamaño como 50 KB |
 | Redimensionar imagen | Ancho y alto en píxeles, por ciento, cm o pulgadas, o un tamaño listo |

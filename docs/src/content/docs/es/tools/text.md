@@ -12,7 +12,7 @@ title: "Texto"
 | PDF a texto | Extrae todo el texto legible |
 | Contar palabras de un Word | Cuenta las palabras, letras, páginas y el tiempo de lectura de un documento de Word |
 | Texto a SVG | Convierte palabras en contornos SVG que se ven igual en todas partes y no necesitan la fuente |
-| OCR: imagen a texto | Extrae texto de fotos o escaneos en tu dispositivo con Tesseract |
+| OCR: imagen a texto | Las palabras de fotos y escaneos como texto para copiar, en siete idiomas |
 | Efectos de texto | Pon tus palabras en neón, oro, 3D, cómic o más de cien estilos y guárdalas en PNG transparente |
 | Contador de palabras | Cuenta palabras, caracteres, frases y párrafos, con tiempo de lectura y de habla |
 | Conversor de mayúsculas | UPPER, lower, Title, Sentence o camelCase, snake_case y otros nombres de código, línea por línea |

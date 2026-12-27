@@ -17,11 +17,11 @@ title: "Conversión de archivos"
 | Convertir audio a WAV | Convierte MP3, M4A, OGG, FLAC y otros sonidos en WAV, uno o muchos |
 | Convertidor de audio (MP3, WAV, M4A) | Convierte sonidos y películas en MP3, WAV, M4A u Opus, uno o muchos a la vez |
 | Extraer audio de video | Saca el sonido de vídeos y guárdalo en MP3, WAV, M4A u Opus |
-| PDF a imágenes | Cada página en PNG, JPEG o WebP dentro de un ZIP |
-| Imágenes a PDF | Une fotos en un PDF en el orden que elijas |
-| Escaneo a PDF | Convierte imágenes escaneadas en un PDF A4 limpio |
+| PDF a imágenes | Páginas en PNG, JPG o WebP, una a una o en una sola imagen larga |
+| Imágenes a PDF | Fotos en un PDF, una o varias por página, con o sin borde blanco |
+| Escaneo a PDF | Fotos de papeles como páginas limpias: hoja encontrada, enderezada y blanca |
 | PDF a texto | Extrae todo el texto legible |
-| PDF a Word (.docx) | Exporta el texto a un documento Word editable |
+| PDF a Word (.docx) | Un archivo de Word con sus títulos, negritas, listas, tablas e imágenes |
 | Visor de Word | Abre y lee un documento de Word sin Word, página a página |
 | Word a PDF | Convierte un documento de Word en PDF con sus páginas, tablas e imágenes |
 | Word a texto, HTML y Markdown | Saca el texto de un documento de Word como texto, HTML, Markdown o RTF |
@@ -55,11 +55,11 @@ title: "Conversión de archivos"
 | Aplanar PDF | Fija los campos rellenados en la página para que nadie pueda cambiarlos |
 | Crear un PDF rellenable | Pon campos de texto, casillas y listas en un PDF para que otros lo rellenen |
 | PDF a Excel (.xlsx) | Tablas de un PDF como filas y columnas reales en Excel o CSV |
-| PDF a PowerPoint (.pptx) | Convierte páginas en diapositivas |
+| PDF a PowerPoint (.pptx) | Cada página como una diapositiva igual, con texto que puedes cambiar |
 | PDF a HTML | Exporta el contenido como página web independiente |
 | PDF a JSON | Extrae el texto por página en JSON estructurado |
-| OCR: imagen a texto | Extrae texto de fotos o escaneos en tu dispositivo con Tesseract |
-| OCR a PDF con búsqueda | Añade una capa de texto invisible y seleccionable |
+| OCR: imagen a texto | Las palabras de fotos y escaneos como texto para copiar, en siete idiomas |
+| OCR a PDF con búsqueda | Un escaneo cuyas palabras se pueden buscar, seleccionar y copiar |
 | Imagen a JPG | Convierte PNG, WebP, AVIF, TIFF, PSD, HEIC o SVG a JPG |
 | Imagen a PNG | Convierte JPG, WebP, AVIF, TIFF, PSD, TGA o QOI a PNG sin pérdida |
 | Imagen a WebP | Convierte a WebP, moderno y compacto |
