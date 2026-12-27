@@ -17,7 +17,8 @@ const exact = async (page: Page, t = 0): Promise<number[]> => { await seek(page,
 const point = (d: number[], x: number, y: number) => d.slice((Math.floor(y * 36) * 64 + Math.floor(x * 64)) * 4).slice(0, 3), red = (d: number[]) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 60 && d[i] > d[i + 1] * 2) n++; return n; }, apart = (a: number[], b: number[]) => a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length;
 /** Points that are clearly darker than an empty film. */
 const dark = (d: number[], than: number) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < than && Math.abs(d[i] - d[i + 2]) < 25) n++; return n; };
-const film = async (page: Page, colour: string) => { page.setDefaultTimeout(15_000); await still(page, colour); };
+/** The film is small, because here every point is worked out without a graphics chip. */
+const film = async (page: Page, colour: string) => { page.setDefaultTimeout(15_000); await still(page, colour); await page.evaluate(() => window.S().onProject({ set: { short: 180 } })); };
 
 at(ALL, () => {
   test('the Add menu has whole scenes in it, and one step takes them back', async ({ vid: page }) => {
@@ -29,12 +30,12 @@ test('a film without anything 3D is the same as before and never fetches the ren
   test.setTimeout(120_000); const got: string[] = []; page.on('request', (r) => got.push(r.url())); await film(page, '#3a7bd5'); const plain = await exact(page); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); expect(apart(plain, await exact(page))).toBe(0); expect(got.filter((u) => /\/scenes-/.test(u))).toEqual([]);
   await lay(page, [...BOX(), OVER]); expect(red(await exact(page))).toBeGreaterThan(40); expect(got.filter((u) => /\/scenes-/.test(u)).length).toBeGreaterThan(0);
 });
-for (const [name, look] of [['Realistic', 0], ['Ray traced', 1], ['Toon', 2]] as const) test(`${name}: a box stands over the film, and the film stays as it is`, async ({ vid: page }) => {
+for (const [name, look] of [['Realistic', 0], ['Ray traced', 1], ['Toon', 2], ['Anime', 3], ['Painted', 4]] as const) test(`${name}: a box stands over the film, and the film stays as it is`, async ({ vid: page }) => {
   test.setTimeout(180_000); await film(page, '#3a7bd5'); const plain = await exact(page); await lay(page, [...BOX({ look, passes: 4 }), OVER]); const d = await exact(page); expect(red(d)).toBeGreaterThan(100); expect(point(d, 0.5, 0.5)[0]).toBeGreaterThan(90);
   // Nothing falls on the film where there is nothing to catch it.
   for (const [x, y] of [[0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.9, 0.9], [0.8, 0.7]]) expect(point(d, x, y)).toEqual(point(plain, x, y));
 });
-for (const [name, look] of [['Realistic', 0], ['Ray traced', 1], ['Toon', 2]] as const) test(`${name}: shadows fall on a plane, and on one that only catches them`, async ({ vid: page }) => {
+for (const [name, look] of [['Realistic', 0], ['Ray traced', 1], ['Toon', 2], ['Anime', 3], ['Painted', 4]] as const) test(`${name}: shadows fall on a plane, and on one that only catches them`, async ({ vid: page }) => {
   test.setTimeout(240_000); await film(page, '#ffffff'); await lay(page, [...BOX({ look, passes: 4 }), OVER]); const none = dark(await exact(page), 200); await lay(page, [...BOX({ look, passes: 4 }, { t2: 'ground' }, GROUND(1)), OVER]); const caught = await exact(page); expect(dark(caught, 200)).toBeGreaterThan(none + 25); expect(Math.min(...point(caught, 0.04, 0.9))).toBeGreaterThan(235);
   await lay(page, [...BOX({ look, passes: 4 }, { t2: 'ground' }, GROUND(0)), OVER]); expect(Math.max(...point(await exact(page), 0.04, 0.9))).toBeLessThan(250);
 });

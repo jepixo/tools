@@ -43,7 +43,7 @@ export class SceneWork implements Work {
     const a = wide[0] / wide[1] / (shot.w / shot.h), cover = how.fit === 'cover', fit = how.fit === 'stretch' || !(a > 0) ? [1, 1] : a > 1 === cover ? [1, 1 / a] : [a, 1]; return { tex: { ...p.tex, form: 'rgba8' }, fit: [fit[0], fit[1], how.many, 0], cut: how.cut, made: p.made, mean: p.mean };
   }
   paint(l: ColourNode[], q: Ask, w: number, h: number): boolean {
-    const s = sceneIn(l, q.step.id), { renderer: r } = this, g = this.card.g; s.scene.things.push(...this.worn(l, q, s.all, s.solids)); const was = r.version, live = q.how === 'live', traced = s.look === 'traced', o = r.paint(s.scene, { look: traced && live && !s.live ? 'real' : s.look, w, h, ...(traced ? (live ? { live: 1, clean: s.clean } : q.how === 'exact' ? { passes: s.passes, clean: s.clean } : { ms: 22, passes: s.passes, clean: s.clean }) : {}) });
+    const s = sceneIn(l, q.step.id), { renderer: r } = this, g = this.card.g; s.scene.things.push(...this.worn(l, q, s.all, s.solids)); const was = r.version, live = q.how === 'live', traced = s.look === 'traced', o = r.paint(s.scene, { look: traced && live && !s.live ? 'real' : s.look, w, h, drawing: Math.floor(q.t * 12 + 1e-6), loose: s.loose, relief: s.relief, ...(traced ? (live ? { live: 1, clean: s.clean } : q.how === 'exact' ? { passes: s.passes, clean: s.clean } : { ms: 22, passes: s.passes, clean: s.clean }) : {}) });
     this.open = traced && !live && !o.done; this.rough = traced && live; if (r.said) this.card.said ||= r.said; g.bindFramebuffer(g.FRAMEBUFFER, null); r.onto(o.tex, w, h); return was !== r.version;
   }
 }
