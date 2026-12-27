@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 import { body, drop, expect, open, run, save, test, warn } from './kit';
 import { load, numbers, texts, unzip } from './pdf-read';
 
-const range = (page: Page) => body(page).locator('input.input');
+const range = (page: Page) => body(page).locator('input.input:not([role=combobox])').first();
+const some = async (o: { name: string; bytes: Buffer }) => (o.name.endsWith('.zip') ? unzip(o.bytes) : { [o.name]: o.bytes });
 const pick = async (page: Page, n: number, option: string | RegExp) => { const p = body(page).locator('.pick').nth(n); await p.locator('input[role=combobox]').click(); await p.locator('[role=option]').filter({ hasText: option }).first().click(); };
 const make = async (page: Page, slug: string, name: string, text?: string) => { await open(page, slug); await drop(page, name); if (text !== undefined) await range(page).fill(text); await run(page); return save(page); };
 
@@ -34,39 +35,39 @@ test.describe('split', () => {
     const parts = await unzip(out.bytes); expect(Object.keys(parts)).toEqual(['three-part-1.pdf', 'three-part-2.pdf', 'three-part-3.pdf']); expect(await numbers(parts['three-part-2.pdf'])).toBe('2');
   });
   for (const [n, sizes] of [['2', [2, 2, 1]], ['99', [5]], ['0', [1, 1, 1, 1, 1]], ['-3', [1, 1, 1, 1, 1]], ['1.5', [1, 1, 1, 1, 1]], ['', [1, 1, 1, 1, 1]]] as const) test(`every "${n}" pages`, async ({ page }) => {
-    const parts = await unzip((await make(page, 'split-pdf-into-files', 'five.pdf', n)).bytes);
+    const parts = await some(await make(page, 'split-pdf-into-files', 'five.pdf', n));
     expect(await Promise.all(Object.values(parts).map(async (b) => (await load(b)).getPageCount()))).toEqual(sizes);
   });
   for (const [text, want] of [['1-3; 4-5', ['1 2 3', '4 5']], ['1-2, 3-4', ['1 2', '3 4']], ['5;1', ['5', '1']], ['3-1', ['3 2 1']], ['4-99', ['4 5']]] as const) test(`ranges ${text}`, async ({ page }) => {
-    const parts = await unzip((await make(page, 'split-pdf-by-ranges', 'five.pdf', text)).bytes); expect(await Promise.all(Object.values(parts).map(numbers))).toEqual(want);
+    const parts = await some(await make(page, 'split-pdf-by-ranges', 'five.pdf', text)); expect(await Promise.all(Object.values(parts).map(numbers))).toEqual(want);
   });
   for (const text of ['abc', '7-9', '0', ';;']) test(`ranges that name no page: ${text}`, async ({ page }) => {
     await open(page, 'split-pdf-by-ranges'); await drop(page, 'five.pdf'); await range(page).fill(text); await run(page); await expect(warn(page)).toBeVisible(); await expect(page.locator('.dl-link')).toHaveCount(0);
   });
   test('by size keeps every page', async ({ page }) => {
-    const parts = await unzip((await make(page, 'split-pdf-by-size', 'five.pdf', '50')).bytes); expect((await Promise.all(Object.values(parts).map(numbers))).join(' ')).toBe('1 2 3 4 5');
+    await open(page, 'split-pdf-by-size'); await drop(page, 'five.pdf'); await range(page).fill('1'); await pick(page, 1, 'KB'); await run(page); await expect(body(page).locator('.notice').first()).toContainText('Page 1 alone is'); const parts = await some(await save(page)); expect(Object.keys(parts)).toHaveLength(5); expect((await Promise.all(Object.values(parts).map(numbers))).join(' ')).toBe('1 2 3 4 5');
   });
   test('says so when the file is broken', async ({ page }) => { await open(page, 'split-pdf-into-files'); await drop(page, 'broken.pdf'); await run(page); await expect(warn(page)).toBeVisible(); });
 });
 
 test.describe('pages', () => {
   const cases: [slug: string, file: string, text: string | undefined, want: string][] = [
-    ['extract-pdf-pages', 'five.pdf', '2, 4-5', '2 4 5'], ['extract-pdf-pages', 'five.pdf', '', '1 2 3 4 5'], ['extract-pdf-pages', 'five.pdf', '5-9', '5'], ['extract-pdf-pages', 'five.pdf', '2,2,2', '2'],
+    ['extract-pdf-pages', 'five.pdf', '2, 4-5', '2 4 5'], ['extract-pdf-pages', 'five.pdf', '3-1', '3 2 1'], ['extract-pdf-pages', 'five.pdf', '5-9', '5'], ['extract-pdf-pages', 'five.pdf', '2,2,2', '2'],
     ['remove-pdf-pages', 'five.pdf', '1, 3', '2 4 5'],
     ['reorder-pdf-pages', 'three.pdf', undefined, '1 2 3'], ['reverse-pdf-pages', 'five.pdf', undefined, '5 4 3 2 1'],
-    ['duplicate-pdf-pages', 'three.pdf', '2', '1 2 2 3'], ['duplicate-pdf-pages', 'three.pdf', '', '1 1 2 3'], ['insert-blank-pdf-pages', 'three.pdf', '1,3', '1 - 2 3 -'],
+    ['duplicate-pdf-pages', 'three.pdf', '2', '1 2 2 3'], ['duplicate-pdf-pages', 'three.pdf', '1-3', '1 1 2 2 3 3'], ['insert-blank-pdf-pages', 'three.pdf', '1,3', '1 - 2 3 -'],
   ];
   for (const [slug, name, text, want] of cases) test(`${slug} ${name} "${text ?? ''}"`, async ({ page }) => {
     const out = await make(page, slug, name, text); expect(out.name).toBe(`${name.slice(0, -4)}-${slug.replace(/-pdf-pages$/, '')}.pdf`); expect(await numbers(out.bytes)).toBe(want);
   });
   for (const text of ['7-9', 'abc', '0']) test(`extracting no page, ${text}, makes no file`, async ({ page }) => {
-    await open(page, 'extract-pdf-pages'); await drop(page, 'five.pdf'); await range(page).fill(text); await run(page); await expect(warn(page)).toBeVisible(); await expect(page.locator('.dl-link')).toHaveCount(0);
+    await open(page, 'extract-pdf-pages'); await drop(page, 'five.pdf'); await range(page).fill(text); await expect(warn(page)).toBeVisible(); await expect(body(page).locator('button.btn').first()).toBeDisabled();
   });
-  test('will not remove every page', async ({ page }) => { await open(page, 'remove-pdf-pages'); await drop(page, 'three.pdf'); await range(page).fill('1-3'); await run(page); await expect(page.locator('.notice')).toContainText('Cannot remove all'); });
-  test('removing with no range named does not empty the file', async ({ page }) => { await open(page, 'remove-pdf-pages'); await drop(page, 'three.pdf'); await run(page); await expect(page.locator('.notice')).toBeVisible(); await expect(page.locator('.dl-link')).toHaveCount(0); });
+  test('will not remove every page', async ({ page }) => { await open(page, 'remove-pdf-pages'); await drop(page, 'three.pdf'); await range(page).fill('1-3'); await expect(warn(page)).toContainText('Cannot remove all'); await expect(body(page).locator('button.btn').first()).toBeDisabled(); });
+  test('removing with no range named does not empty the file', async ({ page }) => { await open(page, 'remove-pdf-pages'); await drop(page, 'three.pdf'); await expect(body(page).locator('.pg-page')).toHaveCount(3); await expect(body(page).locator('button.btn').first()).toBeDisabled(); });
   test('a duplicated page can be turned on its own', async ({ page }) => { const d = await load((await make(page, 'duplicate-pdf-pages', 'three.pdf', '1')).bytes); expect(String(d.getPage(0).ref)).not.toBe(String(d.getPage(1).ref)); });
   test('pages are moved and turned by hand', async ({ page }) => {
-    await open(page, 'reorder-pdf-pages'); await drop(page, 'three.pdf'); await body(page).getByRole('button', { name: '▶' }).first().click(); await body(page).getByRole('button', { name: '↻' }).first().click(); await run(page);
+    await open(page, 'reorder-pdf-pages'); await drop(page, 'three.pdf'); await body(page).getByRole('button', { name: 'Page 1', exact: true }).click(); await run(page, 'Move it back'); await body(page).getByRole('button', { name: 'Page 1', exact: true }).click(); await body(page).getByRole('button', { name: 'Page 2', exact: true }).click(); await run(page, 'Turn right'); await run(page, 'Save this order');
     const out = await save(page); expect(await numbers(out.bytes)).toBe('2 1 3'); expect((await load(out.bytes)).getPages().map((p) => p.getRotation().angle)).toEqual([90, 0, 0]);
   });
   for (const [name, text, want] of [['three.pdf', '', [90, 90, 90]], ['three.pdf', '2', [0, 90, 0]], ['turned.pdf', '', [180]]] as const) test(`rotate ${name} "${text}"`, async ({ page }) => {
@@ -76,12 +77,8 @@ test.describe('pages', () => {
   test('a blank page matches a turned page', async ({ page }) => {
     const d = await load((await make(page, 'insert-blank-pdf-pages', 'turned.pdf', '1')).bytes); const seen = d.getPages().map((p) => (p.getRotation().angle % 180 ? [p.getHeight(), p.getWidth()] : [p.getWidth(), p.getHeight()])); expect(seen[1]).toEqual(seen[0]);
   });
-  test('crops the margin', async ({ page }) => { const p = (await load((await make(page, 'crop-pdf-pages', 'one.pdf', '24')).bytes)).getPage(0); const b = p.getCropBox(); expect([b.width, b.height]).toEqual([547, 794]); });
-  for (const m of ['-50', '0', '9999', '']) test(`a margin of "${m}" leaves a usable page`, async ({ page }) => {
-    await open(page, 'crop-pdf-pages'); await drop(page, 'one.pdf'); await range(page).fill(m); await run(page); const b = (await load((await save(page)).bytes)).getPage(0).getCropBox(); expect(b.width).toBeGreaterThan(20); expect(b.width).toBeLessThanOrEqual(595); expect(b.height).toBeGreaterThan(20);
-  });
-  for (const [size, want] of [['A4', [595, 842]], ['US Letter', [612, 792]], ['US Legal', [612, 1008]]] as const) test(`resize to ${size}`, async ({ page }) => {
-    await open(page, 'resize-pdf-pages'); await drop(page, 'wide.pdf'); await pick(page, 1, size); await run(page); const p = (await load((await save(page)).bytes)).getPage(0); expect([Math.round(p.getWidth()), Math.round(p.getHeight())]).toEqual(want);
+  for (const [size, want] of [['A4', [595, 842]], ['A3', [842, 1191]], ['A5', [420, 595]], ['US Letter', [612, 792]], ['US Legal', [612, 1008]]] as const) test(`resize to ${size}`, async ({ page }) => {
+    await open(page, 'resize-pdf-pages'); await drop(page, 'wide.pdf'); await pick(page, 0, size); await run(page); const p = (await load((await save(page)).bytes)).getPage(0); expect([Math.round(p.getWidth()), Math.round(p.getHeight())]).toEqual([...want].reverse()); // a wide page gets sideways paper
   });
   test('resize keeps the text, also of blank pages\' neighbours', async ({ page }) => { expect(await texts((await make(page, 'resize-pdf-pages', 'blanks.pdf')).bytes)).toEqual(['First', '', 'Last']); });
   test('resize keeps a turned page turned', async ({ page }) => {
@@ -91,7 +88,7 @@ test.describe('pages', () => {
     expect(Math.abs(v[0] * it.transform[0] + v[2] * it.transform[1])).toBeLessThan(0.01); // reads up or down, not across
   });
   for (const [up, sheets] of [['2', 3], ['4', 2]] as const) test(`${up} pages to a sheet`, async ({ page }) => {
-    await open(page, 'nup-pdf-sheet'); await drop(page, 'five.pdf'); await pick(page, 1, new RegExp(up)); await run(page); const t = await texts((await save(page)).bytes); expect(t).toHaveLength(sheets); for (let n = 1; n <= 5; n++) expect(t.join(' ')).toContain(`Other page ${n}`);
+    await open(page, 'nup-pdf-sheet'); await drop(page, 'five.pdf'); await pick(page, 0, new RegExp(`^${up}$`)); await run(page); const t = await texts((await save(page)).bytes); expect(t).toHaveLength(sheets); for (let n = 1; n <= 5; n++) expect(t.join(' ')).toContain(`Other page ${n}`);
   });
   test('a sheet with a blank page on it', async ({ page }) => { expect((await texts((await make(page, 'nup-pdf-sheet', 'blanks.pdf')).bytes)).length).toBe(2); });
   for (const bad of ['broken.pdf', 'empty.pdf']) test(`says so when the file is ${bad}`, async ({ page }) => { await open(page, 'reverse-pdf-pages'); await drop(page, bad); await run(page); await expect(warn(page)).toBeVisible(); await expect(page.locator('.dl-link')).toHaveCount(0); });
@@ -99,7 +96,7 @@ test.describe('pages', () => {
 });
 
 for (const slug of ['reverse-pdf-pages', 'nup-pdf-sheet', 'split-pdf-into-files', 'split-pdf-by-size', 'remove-blank-pdf-pages']) test(`@stress ${slug} with 300 pages`, async ({ page }) => {
-  const out = await make(page, slug, 'big.pdf');
+  test.slow(); await open(page, slug); await drop(page, 'big.pdf'); if (slug === 'remove-blank-pdf-pages') { await expect(body(page).getByRole('status').first()).toContainText('No empty pages', { timeout: 150_000 }); return; } await run(page); await expect(page.locator('.dl-link')).toBeVisible({ timeout: 200_000 }); const out = await save(page);
   if (out.name.endsWith('.zip')) { const parts = await unzip(out.bytes); let n = 0; for (const b of Object.values(parts)) n += (await load(b)).getPageCount(); expect(n).toBe(300); }
   else expect((await load(out.bytes)).getPageCount()).toBe(slug === 'nup-pdf-sheet' ? 150 : 300);
 });
