@@ -100,7 +100,7 @@ export class Real {
     // Drawn glass shows the finished drawing of everything else, bent.
     if (shown.some(glassy)) {
       if (this.under?.w !== to.w || this.under.h !== to.h) { gpu.free(this.under); this.under = gpu.tex(to.w, to.h, 'rgba8'); } gpu.into([this.under]); g.bindFramebuffer(g.READ_FRAMEBUFFER, r.f); g.blitFramebuffer(0, 0, to.w, to.h, 0, 0, to.w, to.h, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.FRAMEBUFFER, r.f); g.viewport(0, 0, to.w, to.h);
-      const p = gpu.prog(VERT, CEL(false, true)); if (p) { gpu.use(p, { ...base, ...ways(at), UNDER: this.under }); g.enable(g.CULL_FACE); g.cullFace(g.BACK); for (const t of shown) if (glassy(t)) { gpu.set({ ...stuffed(t.stuff), zB: placed(t), THIN: 0, LARGE: large(t), BALL: t.ball ? 1 : 0, MIDDLE: placed(t).slice(12, 15) }); stage.draw(t); } g.disable(g.CULL_FACE); }
+      const p = gpu.prog(VERT, CEL(false, true)); if (p) { gpu.use(p, { ...base, ...ways(at), UNDER: this.under }); g.enable(g.CULL_FACE); g.cullFace(g.BACK); for (const t of shown) if (glassy(t)) { gpu.set({ ...stuffed(t.stuff), zB: placed(t), THIN: 0, LARGE: large(t), BALL: t.ball ? 1 : 0, LIQUID: t.liquid ? 1 : 0, MIDDLE: placed(t).slice(12, 15) }); stage.draw(t); } g.disable(g.CULL_FACE); }
     }
     gpu.into([to]); g.bindFramebuffer(g.READ_FRAMEBUFFER, r.f); g.blitFramebuffer(0, 0, to.w, to.h, 0, 0, to.w, to.h, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); if (toon && s.toon.ink > 0) this.ink(s, at, shown, to); gpu.tidy();
   }
