@@ -19,6 +19,8 @@ const TYPED: Record<string, [box: number, text: string][]> = {
 const PRE = process.env.PRE ?? 'phone';
 for (const [slug, ...files] of list) test(slug, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 }); await open(page, slug); if (files.length) { await drop(page, ...files).catch(() => {}); await page.waitForTimeout(1200); }
-  const boxes = body(page).locator('textarea:not([readonly]), input.input:not([role=combobox]), input[inputmode]:not([role=combobox])'); for (const [n, text] of TYPED[slug] ?? []) if ((await boxes.count()) > n) await boxes.nth(n).fill(text);
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await expect(body(page)).toBeVisible(); await page.waitForTimeout(2200); await fs.mkdir('shots', { recursive: true }); await page.screenshot({ path: `shots/${PRE}-${slug}.png` });
+  const boxes = body(page).locator('textarea:not([readonly]), input.input:not([role=combobox]), input[inputmode]:not([role=combobox])'); if (TYPED[slug]) await boxes.first().waitFor(); for (const [n, text] of TYPED[slug] ?? []) if ((await boxes.count()) > n) await boxes.nth(n).fill(text);
+  // The older ones show nothing until their button is pressed.
+  if (['json-formatter', 'json-and-csv-converter', 'base64-encode-and-decode', 'url-encode-and-decode', 'compress-pdf', 'pdf-to-excel', 'compare-pdfs', 'passport-photo-sheet', 'exam-photo-and-signature', 'compress-image', 'resize-image'].includes(slug)) await body(page).locator('button.btn').first().click({ timeout: 3000 }).catch(() => {});
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await expect(body(page)).toBeVisible(); await page.waitForTimeout(3000); await fs.mkdir('shots', { recursive: true }); await page.screenshot({ path: `shots/${PRE}-${slug}.png` });
 });
