@@ -61,7 +61,7 @@ void main(){
   vec3 warp=${col('col', 'zCOL')},weft=${col('two', 'zTWO')};float rough=${num('rough', 'zROUGH')},sheer=${num('sheer', 'zSHEER')};if(!front){vec3 w=mix(warp,weft,zBACK);weft=mix(weft,warp,zBACK);warp=w;}
   /* Where it was creased the outermost threads are rubbed off, and no thread is dyed quite like the next one. */
   top=clamp(top-worn*zCREASE*1.4,0.,1.);float yarns=(texture(zWN,zU*vec2(9.7,.7)).a+texture(zWN,zU*vec2(.8,8.9)+.5).a-1.)*(zWEAVE>3?.25:zWEAVE==3?.4:.85)*min(zDEEP*1.5,1.);
-  vec3 base=mix(weft,warp,top)*(1.+yarns*.45);${print ? 'vec3 ink=pow(max(pic.rgb,0.),vec3(2.2));base=mix(base,ink*(1.+yarns*.12),pic.a*(front?1.:1.-zBACK*.75));' : ''}
+  vec3 base=mix(weft,warp,top)*(1.+yarns*.45);${print ? 'float inked=pic.a*(front?1.:1.-zBACK*.75);vec3 ink=pow(max(pic.rgb,0.),vec3(2.2));base=mix(base,ink*(1.+yarns*.12),inked);warp=mix(warp,ink,inked);' : ''}
   base=mix(base,zSTITCH,sew*.9);sheer*=1.-hem*.45;
   /* What has a pile is dark where you look into it, and bright along its edge. */
   float nv=max(dot(n,v),0.),pile=zFUZZ*zFUZZ;base*=mix(1.,.14+1.1*pow(1.-nv,1.7),pile);if(zSHOW==2)base=vec3(.8);
@@ -69,10 +69,13 @@ void main(){
   if(zSHOW==3){zOUT=vec4(vec3(clamp(zT,0.,1.))*see,see);return;}
   base*=1.-zSILK*.5;float r=clamp(sqrt(rough*rough+lost*zDEEP*zDEEP*.22),.12,1.),a=r*r,al=max(a*mix(1.,.4,zSILK),.012),ab=min(a*mix(1.,1.9,zSILK),1.);float lie=zWEAVE==2?smoothstep(.1,.7,top):1.,at=mix(al,ab,lie),bt=mix(ab,al,lie);
   vec3 hue=base/max(max(base.r,max(base.g,base.b)),.02);vec3 sum=vec3(0.),shine=vec3(0.),f0=mix(vec3(.04),.04+.36*mix(vec3(1.),hue,.94),zSILK),tint=vec3(1.-pile);
+  float round_=.4*min(zFUZZ+zTHRU,.8)*(1.-pile)*(1.-zSILK);
   for(int i=0;i<zLAMPS;i++){vec4 l=zLamp(i,zP);if(l.w<=0.)continue;float nl=dot(n,l.xyz),fl=dot(flat_,l.xyz);vec3 lc=zLC[i].rgb*l.w;
-    if(fl>0.||nl>0.){float s=zSeen(i,zP+flat_*(zTHICK*1.6+.004*(1.-abs(fl))),zSOFT)*smoothstep(-.02,.1,fl);if(s>0.){nl=max(nl,0.);vec3 h=normalize(v+l.xyz);float fh=pow(1.-max(dot(v,h),0.),5.);sum+=lc*s*nl;shine+=lc*s*3.14159*zGlint(n,t,b,v,l.xyz,at,bt)*mix(f0,vec3(1.),fh*(1.-r*.6)*.7)*tint*min(high,1.);
+    /* Threads are round and stand out, so on soft cloth the light goes on a little past the edge where the sheet itself turns away. */
+    float way=smoothstep(-round_-.02,round_+.02,fl),front_=fl>-round_-.02?zSeen(i,zP+flat_*(zTHICK*1.6+.004*(1.-abs(fl))),zSOFT):0.,behind=way<1.&&round_+zTHRU>0.?zSeen(i,zP-flat_*(zTHICK*3.+.012),zSOFT*1.5):0.;
+    if(fl>-round_-.02||nl>0.){float on=clamp((nl+round_)/(1.+round_),0.,1.),s=front_*smoothstep(-.02,.1,fl);sum+=lc*mix(behind,front_,way)*smoothstep(-round_-.02,.1-round_*.4,fl)*on*mix(1.,on,round_);if(s>0.){nl=max(nl,0.);vec3 h=normalize(v+l.xyz);float fh=pow(1.-max(dot(v,h),0.),5.);shine+=lc*s*3.14159*zGlint(n,t,b,v,l.xyz,at,bt)*mix(f0,vec3(1.),fh*(1.-r*.6)*.7)*tint*min(high,1.);
       if(zFUZZ>0.){float nh=dot(n,h),sn=sqrt(max(1.-nh*nh,0.)),ir=1./mix(.55,.28,zFUZZ);float d=(2.+ir)*pow(sn,ir)/6.2831853;shine+=lc*s*3.14159*d*nl/(4.*(nl+nv-nl*nv)+1e-3)*zFUZZ*mix(1.,1.3,pile)*mix(vec3(.5),clamp(sqrt(warp),0.,1.),.7+.2*pile);}}}
-    if(zTHRU>0.&&fl<0.){float s=zSeen(i,zP-flat_*(zTHICK*3.+.012),zSOFT*1.5);sum+=lc*s*-fl*zTHRU*mix(vec3(1.),base/max(max(base.r,max(base.g,base.b)),.05),.5);}}
+    if(zTHRU>0.&&fl<0.){sum+=lc*behind*-fl*zTHRU*mix(vec3(1.),base/max(max(base.r,max(base.g,base.b)),.05),.5);}}
   float mir,mi2;vec3 m=reflect(-v,n);vec4 sky=zHeaven(zP,normalize(mix(flat_,n,.35)),.02,m,mir);vec3 back=zTHRU>0.?zHeaven(zP,-flat_,0.,-n,mi2).rgb*zTHRU*.6:vec3(0.);
   /* A mean over sixteen sides knows nothing of small bumps. The light around leans with them all the same. */
   sky.rgb*=zAmong(sky.a*mix(.55,1.,sky.a),base)/max(sky.a,.02)*clamp(1.+dot(n-flat_,normalize(zRD[0].xyz+vec3(0.,.4,0.)))*.9,.35,1.7);sum*=min(high,1.15);sky.rgb*=min(high*high,1.1);
