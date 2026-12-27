@@ -34,17 +34,17 @@ const EMBER = `${FIRE}uniform sampler2D D;uniform Grid M,E;out vec4 o;void main(
 /** Spreads it a little further each time. */
 const SPREAD = `uniform sampler2D E0;uniform Grid E;uniform int W;out vec4 o;void main(){ivec3 c=cell(E);vec4 s=get(E0,c,E)*.4;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=W;ivec3 a=c-e,b=c+e;if(a[i]>=0)s+=get(E0,a,E)*.1;if(b[i]<E.n[i])s+=get(E0,b,E)*.1;}o=s;}`;
 const ADD = 'uniform sampler2D A,B;uniform float K;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy);o=texelFetch(A,p,0)+texelFetch(B,p,0)*K;}';
-/** One ray for each point. Smoke takes light away and throws the lamp, the sky and the flames back; flames add their own. */
+/** One ray for each point. Between two looks it counts with the middle of both, or thin flames would be grainy. Smoke takes light away and throws the lamp, the sky and the flames back; flames add their own. */
 const RAY = `${FIRE}uniform sampler2D D,LI,GL;uniform Grid M,L,E;uniform vec3 SZ,EYE,AX,AY,AZ,SUN,SUNC,SKYC,SMOKE;uniform float ASP,DENSE,H,STEP,THICK,BRIGHT,GLOW,G,SEED;uniform int SHOW;out vec4 o;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))+SEED);}
 float phase(float c,float g){float q=1.+g*g-2.*g*c;return (1.-g*g)/(q*sqrt(q));}
 void main(){vec2 q=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*q.x+AY*q.y),lo=vec3(-SZ.x*.5,0.,-SZ.z*.5),hi=vec3(SZ.x*.5,SZ.y,SZ.z*.5),v=1./(d+vec3(equal(d,vec3(0.)))*1e-6),a=(lo-EYE)*v,b=(hi-EYE)*v,mn=min(a,b),mx=max(a,b);
   float t0=max(max(mn.x,max(mn.y,mn.z)),0.),t1=min(mx.x,min(mx.y,mx.z));o=vec4(0.);if(t1<=t0)return;
-  float h=H/STEP,t=t0+h*ign(gl_FragCoord.xy),through=1.;vec3 sum=vec3(0.);float fl=0.,ht=0.,c=dot(d,SUN),ph=mix(phase(c,G),phase(c,-.25),.3);vec3 kl=vec3(L.n)/vec3(M.n),ke=vec3(E.n)/vec3(M.n);
-  for(int i=0;i<900;i++){if(t>t1||through<.004)break;vec3 p=(EYE+d*t-lo)/H;vec4 x=tri(D,p,M);if(x.x+x.w<.004){t+=h*1.6;continue;}
-    float e=x.x*DENSE,k=1.-exp(-e*h);if(SHOW==0){vec3 li=vec3(0.);if(e>.001){vec4 s=tri(LI,p*kl,L);li=SMOKE*(SUNC*s.x*ph+SKYC*s.y+tri(GL,p*ke,E).rgb*GLOW);}
-      sum+=through*(li*k+fire(hot(x))*x.w*BRIGHT*(1.-exp(-THICK*x.w*h)));}
-    fl+=through*x.w*THICK*h;ht=max(ht,x.y*min(1.,(x.w+x.x)*4.));through*=1.-k;t+=h;}
+  float h=H/STEP,gone=h*ign(gl_FragCoord.xy),t=t0+gone,through=1.;vec4 last=vec4(0.);vec3 sum=vec3(0.);float fl=0.,ht=0.,c=dot(d,SUN),ph=mix(phase(c,G),phase(c,-.25),.3);vec3 kl=vec3(L.n)/vec3(M.n),ke=vec3(E.n)/vec3(M.n);
+  for(int i=0;i<900;i++){if(t>t1||through<.004)break;vec3 p=(EYE+d*t-lo)/H;vec4 z=tri(D,p,M),x=(z+last)*.5;last=z;float w=gone;if(x.x+x.w<.004){gone=h*1.6;t+=gone;continue;}gone=h;
+    float e=x.x*DENSE,k=1.-exp(-e*w);if(SHOW==0){vec3 li=vec3(0.);if(e>.001){vec4 s=tri(LI,p*kl,L);li=SMOKE*(SUNC*s.x*ph+SKYC*s.y+tri(GL,p*ke,E).rgb*GLOW);}
+      sum+=through*(li*k+fire(hot(x))*x.w*BRIGHT*(1.-exp(-THICK*x.w*w)));}
+    fl+=through*x.w*THICK*w;ht=max(ht,x.y*min(1.,(x.w+x.x)*4.));through*=1.-k;t+=h;}
   if(SHOW==1){o=vec4(vec3(1.-exp(-fl*1.4)),1.);return;}if(SHOW==2){o=vec4(vec3(1.-through),1.);return;}if(SHOW==3){o=vec4(vec3(min(ht*.45,1.)),1.);return;}
   o=vec4(sum,1.-through);}`;
 const HALF = 'uniform sampler2D S;uniform vec2 PX;uniform float CUT;out vec4 o;void main(){vec4 s=vec4(0.);for(int i=0;i<4;i++)s+=min(texture(S,u+PX*(vec2(ivec2(i&1,i>>1))*2.-1.)),vec4(40.))*.25;if(CUT>0.)s.rgb*=smoothstep(CUT*.3,CUT*1.5,max(s.r,max(s.g,s.b)));o=vec4(s.rgb,1.);}';
