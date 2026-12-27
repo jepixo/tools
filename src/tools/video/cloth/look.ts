@@ -50,7 +50,7 @@ void main(){
   float turn=ux.x*uy.y-uy.x*ux.y;vec3 t=(px*uy.y-py*ux.y)*sign(turn+1e-20);t=normalize(t-n*dot(t,n)+1e-9);vec3 b=normalize(cross(n,t));b*=sign(dot(b,(py*ux.x-px*uy.x)*sign(turn+1e-20))+1e-20);
   float see=1.;vec2 q01=zU/zSIZE;vec3 flat_=n;${print ? 'vec2 pq=(q01-.5)*zFIT.xy;pq=zFIT.z>1.?fract(pq*zFIT.z+.5):pq+.5;vec4 pic=min(pq.x,pq.y)<0.||max(pq.x,pq.y)>1.?vec4(0.):textureGrad(zPIC,pq,ux/zSIZE*zFIT.xy*zFIT.z,uy/zSIZE*zFIT.xy*zFIT.z);if(zCUT>0){see=pic.a;pic.a=1.;}' : ''}
   /* The threads come from a picture with smaller copies of it, so they blur into their mean from afar. What they roughened there still makes the shine wider. */
-  vec2 c=zU/zSTEP,ct=c/${TILE}.;float wide=max(length(dFdx(c)),length(dFdy(c))),lost=smoothstep(.12,.9,wide);vec4 w4=texture(zWV,ct),w5=texture(zWN,zU*1.7),w6=texture(zWN,zU*.61+.37);
+  vec2 c=zU/zSTEP,ct=c/${TILE}.;float wide=max(length(dFdx(c)),length(dFdy(c))),lost=smoothstep(.1,.6,wide);vec4 w4=texture(zWV,ct,.9),w5=texture(zWN,zU*1.7),w6=texture(zWN,zU*.61+.37);
   float top=w4.a,high=mix(1.,w4.b/.72,min(zDEEP*1.6,1.)),worn=clamp((w5.b+w6.b)*.5/.72-.72,0.,1.);vec2 g=(w4.xy-.5)*6.*zDEEP;g+=((w5.xy-.5)*.55+(w6.xy-.5)*.75)*zCREASE*3.;
   float hem=0.,sew=0.;if(zHEM>0.){vec2 ed=min(zU,zSIZE-zU),es=vec2(zU.x<zSIZE.x*.5?1.:-1.,zU.y<zSIZE.y*.5?1.:-1.);bool sideways=ed.x<ed.y;float e=min(ed.x,ed.y),al=sideways?zU.y:zU.x,fw=max(length(vec2(dFdx(e),dFdy(e))),1e-6),fine=1.-smoothstep(zHEM*.1,zHEM*.45,fw);hem=1.-smoothstep(zHEM-fw,zHEM+fw,e);
     float edge=exp(-pow((e-zHEM)/(zHEM*.13+fw),2.)),lip=exp(-e/(zHEM*.16+fw)),d=(e-zHEM*.78)/(zHEM*.07+fw*.6),run=fract(al/(zHEM*.42)),dash=smoothstep(0.,.12,run)*smoothstep(.78,.66,run);sew=exp(-d*d)*mix(.6,dash,fine)*fine;vec2 pull=sideways?vec2(es.x,0.):vec2(0.,es.y);g+=pull*(-edge*.5+lip*.7+d*exp(-d*d)*-.6*dash)*fine;high*=1.-edge*.28*fine-.22*exp(-d*d*.35)*(1.-sew)*fine;}
@@ -58,7 +58,7 @@ void main(){
   ${dye ? 'Q=q01;KK=zSIZE/min(zSIZE.x,zSIZE.y);PO=vec3((q01*2.-1.)*KK,0.);GE=vec3(q01*KK,0.);AS=zSIZE.x/zSIZE.y;PX=.004;VW=v;N0=NT=n;DR=-v;TI=W.z;FI=vec4(zT);DRIVE();' : ''}
   vec3 warp=${col('col', 'zCOL')},weft=${col('two', 'zTWO')};float rough=${num('rough', 'zROUGH')},sheer=${num('sheer', 'zSHEER')};if(!front){vec3 w=mix(warp,weft,zBACK);weft=mix(weft,warp,zBACK);warp=w;}
   /* Where it was creased the outermost threads are rubbed off, and no thread is dyed quite like the next one. */
-  top=clamp(top-worn*zCREASE*1.4,0.,1.);float yarns=(texture(zWN,zU*vec2(9.7,.7)).a+texture(zWN,zU*vec2(.8,8.9)+.5).a-1.)*(zWEAVE>3?.25:1.)*min(zDEEP*1.5,1.);
+  top=clamp(top-worn*zCREASE*1.4,0.,1.);float yarns=(texture(zWN,zU*vec2(9.7,.7)).a+texture(zWN,zU*vec2(.8,8.9)+.5).a-1.)*(zWEAVE>3?.25:zWEAVE==3?.4:.85)*min(zDEEP*1.5,1.);
   vec3 base=mix(weft,warp,top)*(1.+yarns*.45);${print ? 'vec3 ink=pow(max(pic.rgb,0.),vec3(2.2));base=mix(base,ink*(1.+yarns*.12),pic.a*(front?1.:1.-zBACK*.75));' : ''}
   base=mix(base,zSTITCH,sew*.9);sheer*=1.-hem*.45;
   /* What has a pile is dark where you look into it, and bright along its edge. */
