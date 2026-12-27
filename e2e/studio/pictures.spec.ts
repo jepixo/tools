@@ -93,11 +93,11 @@ for (const m of NUMBERS) test(`the number node "${m.name}" drives a slider, and 
 
 test('the exported picture is the one in the player', async ({ vid: page }) => {
   test.slow(); await scene(page); const graphs: Node[][] = [[{ id: 'a', v: { sat: 1.6, 'lift.y': 0.1 }, from: ['in'], out: true }], [{ id: 'a', v: {}, fx: 'gauss', from: ['in'] }, { id: 'b', v: { 'gain.y': 1.4 }, from: ['in'], window: 'circle' }, { id: 'm', v: {}, kind: 'merge', how: 'screen', from: ['a', 'b'], out: true }], [{ id: 'k', v: { 'q.hue': 128, 'q.wide': 60, 'q.s0': 0.3 }, key: true, keyOut: true, from: ['in'], alpha: true, out: true }]];
-  // At full size and over black, as the film has no holes: browsers shrink a video and a canvas in different ways.
+  // At full size and over black, as the film has no holes: browsers shrink a video and a canvas in different ways. A seek can be over before its picture is there.
   for (const g of graphs) {
     await lay(page, g); await seek(page, 1); await page.waitForTimeout(500); const far = await page.evaluate(async () => {
       const at = (c: CanvasImageSource) => { const k = document.createElement('canvas'); k.width = 640; k.height = 360; const q = k.getContext('2d')!; q.fillRect(0, 0, 640, 360); q.drawImage(c, 0, 0, 640, 360); return q.getImageData(0, 0, 640, 360).data; }, a = at(window.S().engine.picture), blob: Blob = await window.S().engine.film({ what: 'video', ext: 'webm', short: 360, fps: 10, bits: 8e6, from: 0, to: 2 });
-      const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(blob); await new Promise((r) => { v.onloadeddata = r; }); v.currentTime = 1; await new Promise((r) => { v.onseeked = r; }); const b = at(v); let sum = 0; for (let i = 0; i < a.length; i++) if (i % 4 < 3) sum += Math.abs(a[i] - b[i]); return sum / (a.length * 0.75);
+      const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(blob); await new Promise((r) => { v.onloadeddata = r; }); await new Promise<void>((r) => { const see: VideoFrameRequestCallback = (_, f) => { if (Math.abs(f.mediaTime - 1) < 0.06) r(); else v.requestVideoFrameCallback(see); }; v.requestVideoFrameCallback(see); v.currentTime = 1; }); const b = at(v); let sum = 0; for (let i = 0; i < a.length; i++) if (i % 4 < 3) sum += Math.abs(a[i] - b[i]); return sum / (a.length * 0.75);
     }); expect(far, 'the difference, of 255').toBeLessThan(8);
   }
 });
