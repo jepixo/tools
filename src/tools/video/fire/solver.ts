@@ -102,7 +102,8 @@ const THINGS = `uniform Grid N;${BODY}${LIST('SD', MOST_SOLIDS, ROWS + 1)}out ve
 /** What is left over after solving, for tests. */
 export const LEFT = `uniform sampler2D V;uniform Grid N;uniform vec3 HI;${SOLIDS}out vec4 o;void main(){ivec3 c=cell(N);vec3 a=get(V,c,N).xyz;float s=0.;for(int i=0;i<3;i++){ivec3 e=c;e[i]++;s+=(e[i]==N.n[i]?a[i]*HI[i]:get(V,e,N)[i])-a[i];}o=vec4(shut(c,N)?0.:s,0.,0.,1.);}`;
 
-const turned = (d: V3): number[][] => { const [a, b, c] = d.map((x) => (x * Math.PI) / 180), [sa, ca, sb, cb, sc, cc] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(c), Math.cos(c)]; return [[cb * cc, cb * sc, -sb], [sa * sb * cc - ca * sc, sa * sb * sc + ca * cc, sa * cb], [ca * sb * cc + sa * sc, ca * sb * sc - sa * cc, ca * cb]]; };
+/** Degrees round x, y and z as three rows. */
+export const turned = (d: V3): number[][] => { const [a, b, c] = d.map((x) => (x * Math.PI) / 180), [sa, ca, sb, cb, sc, cc] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(c), Math.cos(c)]; return [[cb * cc, cb * sc, -sb], [sa * sb * cc - ca * sc, sa * sb * sc + ca * cc, sa * cb], [ca * sb * cc + sa * sc, ca * sb * sc - sa * cc, ca * cb]]; };
 const rows = (s: Shape): number[] => { const r = turned(s.turn); return [SHAPE_KINDS.indexOf(s.kind), s.soft, s.rough, s.grain, ...s.pos, s.pace, ...r[0], 0, ...r[1], 0, ...r[2], 0, ...s.size, 0]; };
 const list = (most: number, each: number, l: number[][]) => { const d = new Float32Array(most * each * 4); l.slice(0, most).forEach((x, i) => d.set(x, i * each * 4)); return d; };
 /** Cubes in the air, for a box and how fine it is. Always a multiple of 8, so the coarser boxes fit. */

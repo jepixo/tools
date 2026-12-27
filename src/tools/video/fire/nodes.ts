@@ -45,12 +45,12 @@ export interface FireStep { /** The Fire Picture node. */ id: string; show: Show
 /** The program that colours a fire, and which inputs of its Fire Colours it is for. */
 export interface Skinned { ids: string[]; nodes: ColourNode[]; built: Built; plain: () => Built; base?: string }
 const bare = (ref: string) => ref.split(':')[0];
-const opt = (n: ColourNode, id: string) => { const d = DEFS.get(n.op!)!.opts.find((x) => x.id === id)!; return Math.min(d.names.length - 1, Math.max(0, Math.round(n.v[`s.${n.op}.${id}`] ?? d.reset))); };
+export const opt = (n: ColourNode, id: string) => { const d = DEFS.get(n.op!)!.opts.find((x) => x.id === id)!; return Math.min(d.names.length - 1, Math.max(0, Math.round(n.v[`s.${n.op}.${id}`] ?? d.reset))); };
 const num = (n: ColourNode, id: string) => n.v[`s.${n.op}.${id}`] ?? DEFS.get(n.op!)!.ins.find((x) => x.id === id)!.def[0];
 /** What a node gives where a wire brings a number, a vector or a colour. Only nodes that are the same everywhere can do that here. */
 const given = (by: Map<string, ColourNode>, n: ColourNode, id: string): number[] | undefined => { const r = n.ins?.[id], m = r ? by.get(bare(r)) : undefined; if (!m || m.kind !== 'shade' || m.off) return undefined; const q = (k: string, d: number) => m.v[`s.${m.op}.${k}`] ?? d; if (m.op === 'value') return [q('v', 0.5)]; if (m.op === 'integer') return [Math.round(q('v', 0))]; if (m.op === 'vector') return ['x', 'y', 'z'].map((k) => q(`v.${k}`, 0)); if (m.op === 'color') return ['r', 'g', 'b'].map((k) => q(`v.${k}`, 0.5)); return undefined; };
 const light = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
-const reader = (by: Map<string, ColourNode>) => ({
+export const reader = (by: Map<string, ColourNode>) => ({
   f: (n: ColourNode, id: string) => given(by, n, id)?.[0] ?? num(n, id),
   v: (n: ColourNode, id: string) => { const d = DEFS.get(n.op!)!.ins.find((x) => x.id === id)!.def, g = given(by, n, id); return (g ? [g[0], g[1] ?? g[0], g[2] ?? g[0]] : ['x', 'y', 'z'].map((k, i) => n.v[`s.${n.op}.${id}.${k}`] ?? d[i])) as V3; },
   c: (n: ColourNode, id: string) => { const d = DEFS.get(n.op!)!.ins.find((x) => x.id === id)!.def, g = given(by, n, id); return (g ? [g[0], g[1] ?? g[0], g[2] ?? g[0]] : ['r', 'g', 'b'].map((k, i) => n.v[`s.${n.op}.${id}.${k}`] ?? d[i])).map(light) as V3; },
@@ -59,7 +59,7 @@ const reader = (by: Map<string, ColourNode>) => ({
 /** The Fire Colours behind a Fire Picture, and those of its inputs that nodes decide at every place. */
 export const skinned = (l: ColourNode[], id: string): { dye: ColourNode; ids: string[] } | undefined => { const by = new Map(l.map((n) => [n.id, n])), n = by.get(id), d = n && reader(by).at(n, 'dye', 'firedye'); if (!d) return undefined; const q = Object.fromEntries(DEFS.get('firedye')!.opts.map((x) => [x.id, opt(d, x.id)])), ids = DEFS.get('firedye')!.ins.filter((i) => ['flame', 'kelvin', 'core', 'middle', 'edge', 'bright', 'thick', 'smoke', 'dense'].includes(i.id) && (!i.when || i.when(q)) && d.ins?.[i.id] && (bare(d.ins[i.id]) === 'in' || by.has(bare(d.ins[i.id]))) && !given(by, d, i.id)).map((i) => i.id); return ids.length ? { dye: d, ids } : undefined; };
 /** A node with all its settings where they rest, for what is not wired. */
-const plain = (op: string): ColourNode => ({ id: `~${op}`, kind: 'shade', op, v: {} });
+export const plain = (op: string): ColourNode => ({ id: `~${op}`, kind: 'shade', op, v: {} });
 const LAMP_KINDS = ['sun', 'lamp', 'spot'] as const;
 export const cameraOf = (l: ColourNode[], id: string): Look['eye'] => { const by = new Map(l.map((n) => [n.id, n])), r = reader(by), n = by.get(id), e = (n && r.at(n, 'eye', 'firecam')) ?? plain('firecam'); return { round: r.f(e, 'round'), up: r.f(e, 'up'), far: r.f(e, 'far'), wide: r.f(e, 'wide'), aim: r.v(e, 'aim') }; };
 export const lookOf = (l: ColourNode[], id: string): Look => {

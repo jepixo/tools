@@ -75,7 +75,11 @@ void main(){vec4 s=texture(S,u);if(SHOW>0){o=vec4(s.rgb,1.);return;}vec3 c=film(
   float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;c+=n/255.;o=vec4(clamp(c,0.,a),a);if(FLAT>0)o.rgb/=max(o.a,1e-4);}`;
 
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l) as V3; }, rad = Math.PI / 180;
-const towards = (round: number, up: number): V3 => [Math.sin(round * rad) * Math.cos(up * rad), Math.sin(up * rad), Math.cos(round * rad) * Math.cos(up * rad)];
+export const towards = (round: number, up: number): V3 => [Math.sin(round * rad) * Math.cos(up * rad), Math.sin(up * rad), Math.cos(round * rad) * Math.cos(up * rad)];
+
+/** Where the camera is, in metres, with its right, its up and the way it looks. `tall` is half of what it sees one metre away. */
+export interface View { eye: V3; x: V3; y: V3; z: V3; tall: number }
+export const viewOf = (e: Eye, size: V3): View => { const back = towards(e.round, e.up), tall = Math.tan((e.wide * rad) / 2), long = Math.max(size[1], Math.max(size[0], size[2]) * 0.8), at: V3 = [e.aim[0] * size[0], (0.5 + e.aim[1]) * size[1], e.aim[2] * size[2]], far = (e.far * long * 0.5) / tall, z = back.map((q) => -q) as V3, x = unit(cross(z, Math.abs(z[1]) > 0.999 ? [0, 0, 1] : [0, 1, 0])); return { eye: at.map((q, i) => q + back[i] * far) as V3, x, y: cross(x, z), z, tall }; };
 
 export class Painter {
   private light?: Tex; private light2?: Tex; private thicker?: Tex; private codes = new Map<string, string>(); private l?: Grid; private e?: Grid; private glow: Tex[] = []; private raw: Tex[] = []; private chain: Tex[] = []; private size = ''; private lit = ''; private none: Tex;
@@ -100,7 +104,7 @@ export class Painter {
   /** Draws onto the canvas. `flat` leaves the colours of see-through parts as they are, for files. */
   paint(k: Look, w: number, h: number, show: Show = 'picture', flat = false) {
     this.room(w, h); const c = this.card, s = this.s, m = s.m, { skin } = k, RA = flames(skin?.ids.includes('kelvin') ? { ...k.colours, kelvin: 7000, contrast: 0 } : k.colours), step = s.h / s.box.fine, SHOW = { i: SHOWS.indexOf(show) };
-    const back = towards(k.eye.round, k.eye.up), tall = Math.tan((k.eye.wide * rad) / 2), long = Math.max(s.size[1], Math.max(s.size[0], s.size[2]) * 0.8), at: V3 = [k.eye.aim[0] * s.size[0], (0.5 + k.eye.aim[1]) * s.size[1], k.eye.aim[2] * s.size[2]], far = (k.eye.far * long * 0.5) / tall, eye = at.map((x, i) => x + back[i] * far) as V3, z = back.map((x) => -x) as V3, x = unit(cross(z, Math.abs(z[1]) > 0.999 ? [0, 0, 1] : [0, 1, 0])), y = cross(x, z);
+    const { eye, x, y, z, tall } = viewOf(k.eye, s.size);
     const mul = (v: V3, q: number): V3 => v.map((n) => n * q) as V3, o = k.colours, four = (fn: (l: Lamp) => number[]) => { const d = new Float32Array(16); k.lamps.slice(0, 4).forEach((l, i) => d.set(fn(l), i * 4)); return d; }, cubes = (p: V3) => [(p[0] + s.size[0] / 2) / step, p[1] / step, (p[2] + s.size[2] / 2) / step], cone = (deg: number) => Math.cos((Math.min(179, Math.max(1, deg)) * rad) / 2);
     const base: Record<string, Val> = { RA, D: s.smoke, M: m, E: this.e!, SZ: s.size, SMOKE: o.smoke, CORE: o.core, MIDDLE: o.middle, EDGE: o.edge, DENSE: o.dense, THICK: o.thick, BRIGHT: o.bright, BLUE: o.blue, CONTRAST: o.contrast, H: step, LP: four((l) => (l.kind === 'sun' ? [...towards(l.round, l.up), 0] : [...cubes(l.pos), l.kind === 'spot' ? 2 : 1])), LAMPS: { i: Math.min(4, k.lamps.length) }, ...skin?.vals };
     if (show === 'picture') this.shine(k, base); const many = k.lamps.length > 3, [first, raw] = this.raw, bloom = show === 'picture' && k.bloom > 0 && this.chain.length > 1;
