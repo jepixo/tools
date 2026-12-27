@@ -1,6 +1,6 @@
 import type { ToolDefinition } from '../types/tool';
 import { rank } from './search';
-import { suggest } from './suggest';
+import { opens, suggest } from './suggest';
 
 export type FileKind = 'pdf' | 'image' | 'audio' | 'video' | 'text' | 'other';
 
@@ -30,7 +30,6 @@ export function classifyFile(file: File): FileKind {
   return 'other';
 }
 
-export const opens = (t: ToolDefinition, f: File) => !!t.opens?.includes(f.name.split('.').pop()!.toLowerCase());
 /** Whether a tool can open a file. A browser calls every WebM a video, though many hold only sound, so sound tools take those as well. */
 export const takes = (t: ToolDefinition, f: File) => { const k = classifyFile(f); return opens(t, f) || !!t.accepts?.some((a) => a === k || (a === 'audio' && k === 'video' && /\.webm$/i.test(f.name))); };
 
@@ -85,7 +84,7 @@ export function detectContent(raw: string): ContentDetection | null {
 
   const lines = s.split(/\r?\n/);
   if (lines.length >= 2 && lines[0].includes(',') && lines[1].includes(',')) {
-    return { message: 'CSV data detected.', toolIds: ['jsoncsv', 'lines', 'clean'] };
+    return { message: 'CSV data detected.', toolIds: ['sheet-studio', 'jsoncsv', 'lines', 'clean'] };
   }
 
   if (s.length > 140 || lines.length >= 4) {
@@ -126,11 +125,11 @@ export function matchTools(
   const fileKinds = Array.from(new Set(attachedFiles.map(classifyFile))).filter((k) => k !== 'other');
   const byId = (ids: string[]) => ids.flatMap((id) => tools.find((t) => t.id === id) ?? []);
   // Any attached text gets text tools, even when it is too short to say more about.
-  const content = attachedText ? detectContent(attachedText) ?? { message: 'Text pasted. What would you like to do with it?', toolIds: ['wc', 'case', 'clean', 'qr', 'b64', 'url', 'hash'] } : detectContent(q);
+  const content = attachedText ? detectContent(attachedText) ?? { message: 'Text pasted. What would you like to do with it?', toolIds: ['wc', 'document-studio', 'case', 'clean', 'qr', 'b64', 'url', 'hash'] } : detectContent(q);
 
   if (attachedFiles.length > 0 || (content && !q)) {
     let pool = tools;
-    if (fileKinds.length > 0) {
+    if (fileKinds.length > 0 || attachedFiles.some((f) => tools.some((t) => opens(t, f)))) {
       pool = suggest(tools, attachedFiles);
     } else if (content) {
       pool = byId(content.toolIds);

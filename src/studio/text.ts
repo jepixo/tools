@@ -36,6 +36,8 @@ export function flow(text: string, s: TextStyle, width: number | null, list: Tex
   }
   return { lines, w: max, h: y - ((lh - s.size) / 2 + s.size * (ASCENT + 0.1)) };
 }
+/** The address of the words at a place in the layer, in its own space. */
+export function linkAt(n: TextNode, shown: string, x: number, y: number): string | undefined { if (n.along || !n.marks?.some((m) => m.link)) return undefined; const f = flow(shown, n, n.w, n.list), top = n.valign === 'middle' ? (n.h - f.h) / 2 : n.valign === 'bottom' ? n.h - f.h : 0; for (const l of f.lines) for (const [i, p] of (l.words ?? []).entries()) { const s = p.s; if (!s?.link) continue; const b = l.y + top - s.size * s.up, end = p.x + (p.w ?? ((l.words![i + 1]?.x ?? l.x + l.w) - p.x)); if (x >= p.x && x <= end && y >= b - s.size && y <= b + s.size * 0.35) return s.link; } return undefined; }
 /** How far the words of a list stand in from their sign. */
 /** What lies behind the words of a paragraph: a colour, and a line along its side. In the space of its layer. */
 export const behind = (n: TextNode) => { const b = n.block; return b?.bg || b?.bar ? [...(b.bg ? [{ x: -8, y: -5, w: n.w + 16, h: n.h + 10, fill: b.bg }] : []), ...(b.bar ? [{ x: -12, y: 0, w: 3, h: n.h, fill: b.bar }] : [])] : []; };

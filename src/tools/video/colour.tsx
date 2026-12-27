@@ -159,8 +159,8 @@ const CurveHead: React.FC<PaneProps> = () => {
 };
 /** Adds points around a place so that only that part bends. */
 export const pinch = (l: Pt[], x: number, y: number): Pt[] => { const at = (v: number) => (v + 1) % 1, near = (v: number) => l.some((p) => Math.abs(p[0] - v) < 0.05), sides = [at(x - 0.11), at(x + 0.11)].filter((v) => !near(v)).map((v): Pt => [v, 0.5]); return [...l.filter((p) => Math.abs(p[0] - x) > 0.02), ...sides, [x, y] as Pt].sort((a, b) => a[0] - b[0]); };
-export const CurveBody: React.FC<PaneProps> = ({ w, h }) => {
-  const g = useGrade(), { s, clip, node, at } = g, id = s.colour.curve, ref = useRef<HTMLCanvasElement>(null), hist = useRef(new Float32Array(64)), [pick, setPick] = useState(-1), held = useRef<{ i: number; l: Pt[]; gone: boolean } | null>(null), [, again] = useState(0);
+export const CurveBody: React.FC<PaneProps & { which?: CurveId }> = ({ w, h, which }) => {
+  const g = useGrade(), { s, clip, node, at } = g, id = which ?? s.colour.curve, ref = useRef<HTMLCanvasElement>(null), hist = useRef(new Float32Array(64)), [pick, setPick] = useState(-1), held = useRef<{ i: number; l: Pt[]; gone: boolean } | null>(null), [, again] = useState(0);
   useClock(s.engine.clock); const keyed = node?.shapes?.[id], points = keyed?.length ? shapeAt(keyed, momentOf(g), id) : node?.curves?.[id] ?? restOf(id), P = 14, iw = w - P * 2, ih = h - P * 2, put = (l: Pt[], tag?: string) => form(g, id, l, tag && `cv${id}`);
   useEffect(() => setPick(-1), [id, node?.id]);
   usePicture(() => {

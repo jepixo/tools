@@ -6,12 +6,13 @@ import type { Desk } from './vault';
 /* Who else is in the project: a dot for each at the projects button, their playheads in the timeline and a line around what they have picked. */
 
 /* Neither red nor green, which mean a fault and saved. */
-const HUES = ['#4aa8ff', '#a98bff', '#ff9d42', '#ffd34d', '#ff7ac0', '#35d0c0'], hue = (p: Peer) => HUES[p.n % HUES.length];
+const HUES = ['#4aa8ff', '#a98bff', '#ff9d42', '#ffd34d', '#ff7ac0', '#35d0c0'];
+export const hue = (p: Peer) => HUES[p.n % HUES.length];
 /** The others, and which timeline is open here. */
 export const CrowdContext = createContext<{ crowd: Crowd; place: string } | null>(null);
 const none: Peer[] = [], still = () => () => undefined, nobody = () => none;
-const usePeers = (crowd?: Crowd) => useSyncExternalStore(crowd?.sub ?? still, crowd?.get ?? nobody);
-const near = (l: Peer[], place: string) => l.filter((p) => (p.place ?? '') === place);
+export const usePeers = (crowd?: Crowd) => useSyncExternalStore(crowd?.sub ?? still, crowd?.get ?? nobody);
+export const near = (l: Peer[], place: string) => l.filter((p) => (p.place ?? '') === place);
 
 /** Tells the others where this one is. */
 export function useLook(desk: Desk, clock: Clock, picked: string, place: string) {

@@ -2,7 +2,9 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IconAdjustmentsHorizontal, IconArrowUp, IconCheck, IconChevronDown, IconSearch, IconX } from '@tabler/icons-react';
 import { useI18n } from '../i18n';
+import { TOOLS } from '../registry/tools';
 import { classifyFile } from '../utils/matcher';
+import { studioFor } from '../utils/suggest';
 import { extOf } from '../utils/suggest';
 import { fileHue } from './fileHue';
 import { addedAt } from './keep';
@@ -43,7 +45,7 @@ const Card: React.FC<{ file?: File; name: string; text?: string; order: number; 
   const [src, fail] = useThumb(file);
   const [i] = useState(Math.min(Math.max(order, 0), 9));
   const cut = Math.max(0, name.length - 6);
-  const view = src ? <img src={src} alt="" decoding="async" onError={fail} /> : text ? <p>{text.slice(0, 400)}</p> : <ToolIcon id={(file && READER[extOf(file)]) ?? GLYPH[file ? classifyFile(file) : 'text']} />;
+  const view = src ? <img src={src} alt="" decoding="async" onError={fail} /> : text ? <p>{text.slice(0, 400)}</p> : <ToolIcon id={file ? studioFor(TOOLS, file)?.id ?? READER[extOf(file)] ?? GLYPH[classifyFile(file)] : GLYPH.text} />;
   return (
     <li hidden={hidden} className={`file-card${on === false ? ' is-off' : ''}`} style={{ '--i': i, '--file': fileHue(name, file) } as React.CSSProperties}>
       <div className="file-name" title={name}><span>{name.slice(0, cut)}</span><b>{name.slice(cut)}</b>

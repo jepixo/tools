@@ -14,7 +14,7 @@ const NARROW = 760;
 interface Point { x: number; y: number; lean: number }
 interface Point2 { x: number; y: number }
 interface Lane { dir: 1 | -1; length: number; at: (d: number) => Point }
-interface Geometry { size: number; step: number; reach: number; edge: number; rest: { x: number; y: number }; lanes: Lane[] }
+interface Geometry { size: number; step: number; reach: number; hold: number; edge: number; rest: { x: number; y: number }; lanes: Lane[] }
 interface Slot { el: HTMLElement; lane: number; i: number; d: number; x: number; y: number; lean: number; lit: number; tool?: ToolDefinition; set: Record<string, string> }
 
 function slope(x0: number, y0: number, angle: number, end: number, dir: 1 | -1): Lane {
@@ -43,13 +43,15 @@ function measure(w: number, h: number): Geometry {
   if (w <= NARROW) {
     const angle = 37.5 * RAD, size = w * 0.115, y0 = w * 0.62 + Math.max(0, h - w * 1.78) * 0.4;
     const x0 = -size, len = (w + size * 2) / Math.cos(angle), up = size * Math.tan(angle);
-    return { size, step: size * 1.26, reach: w * 0.4, edge: w, rest: { x: w * 0.44, y: y0 + w * 0.37 }, lanes: [slope(x0, y0 - up, angle, len, 1), slope(x0, y0 - up + w * 0.177, angle, len, -1)] };
+    return { size, step: size * 1.26, reach: w * 0.4, hold: size * 2.4, edge: w, rest: { x: w * 0.44, y: y0 + w * 0.37 }, lanes: [slope(x0, y0 - up, angle, len, 1), slope(x0, y0 - up + w * 0.177, angle, len, -1)] };
   }
   const angle = 38.5 * RAD, tan = Math.tan(angle), size = Math.min(76, Math.max(36, w * 0.038)), gap = size * 1.75;
   const x = w * 0.031, elbow = Math.max(w * 0.1, h - (w * 0.42 - x) * tan), bottom = h + size;
   const left = -size, y1 = elbow - (x - left) * tan;
   const side = (k: number, dir: 1 | -1) => slope(left, y1 + gap * k, angle, Math.max(size, bottom - y1 - gap * k) / Math.sin(angle), dir);
-  return { size, step: size * 1.26, reach: w * 0.17, edge: w * 0.463, rest: { x: w * 0.2, y: h * 0.65 + w * 0.05 }, lanes: [bent(x, 0, elbow, w * 0.07, angle, bottom, 1), side(1, -1), side(2, 1)] };
+  // The light rests on the belts. In a tall window they run far below the middle, and a light resting off them lost its tool at once.
+  const on = elbow + (w * 0.2 - x) * tan, rest = { x: w * 0.2, y: Math.min(on + gap * 2, Math.max(on, h * 0.65 + w * 0.05)) };
+  return { size, step: size * 1.26, reach: w * 0.17, hold: Math.max(150, size * 2.4), edge: w * 0.463, rest, lanes: [bent(x, 0, elbow, w * 0.07, angle, bottom, 1), side(1, -1), side(2, 1)] };
 }
 
 /** A small tile of film grain: light and dark specks of random strength. */
@@ -165,6 +167,8 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
       const h = stage.clientHeight, m = geo.size * 0.6;
       return s.x > m && s.x < geo.edge - m && s.y > left.y + (geo.edge > stage.clientWidth * 0.9 ? geo.size * 1.2 : -left.r * 2.8) && s.y < (geo.edge > stage.clientWidth * 0.9 ? h * 0.8 : h) - m;
     };
+    /** The part of the first belt that comes straight down, higher than the lights. Only looked at when nothing alike is below. */
+    const above = (s: Slot) => stage.clientWidth > NARROW && !s.lane && !inView(s) && s.y > geo.size * 2.4 && s.y < left.y;
     const mateCount = () => (stage.clientWidth > NARROW ? 2 : 1);
     /** Would the hanging light's ray to this slot cut across the main ray? */
     const crosses = (s: Slot, to: Slot) => {
@@ -177,8 +181,8 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
       const most = mateCount();
       while (picked.length < most) {
         let best: Slot | undefined, top = -Infinity;
-        for (const s of slots) {
-          if (!s.tool || s.tool.id === tool.id || picked.some((p) => p.tool!.id === s.tool!.id) || !inView(s)) continue;
+        for (const where of [inView, above]) if (!best) for (const s of slots) {
+          if (!s.tool || s.tool.id === tool.id || picked.some((p) => p.tool!.id === s.tool!.id) || !where(s)) continue;
           const like = alike(tool, s.tool); if (like < 0.2) continue;
           const a = angleTo(main, s), side = Math.sign(between(a, a0)), crowd = Math.min(Math.abs(between(a, a0)), ...picked.map((p) => Math.abs(between(a, angleTo(main, p)))));
           const score = like + (s.lane !== from.lane ? 0.12 : 0) + (picked.every((p) => p.lane !== s.lane) ? 0.06 : 0) + (picked.some((p) => Math.sign(between(angleTo(main, p), a0)) !== side) ? 0.1 : 0) - (crowd < 9 ? 0.2 : 0) - (most === 1 && crosses(s, from) ? 1 : 0);
@@ -223,7 +227,7 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
       const { rest, reach } = geo, wide = geo.size * (1 + GROW);
       const follow = !match && pointer.x > -1e3 && (hover.d < geo.size * 1.6 || (pointer.x < geo.edge && pointer.y > rest.y - reach));
       if (matchId !== (match?.id ?? '')) { matchId = match?.id ?? ''; drop(); }
-      if (resting && Math.hypot(resting.x - rest.x, resting.y - rest.y) > geo.size * 2.4) drop();
+      if (resting && Math.hypot(resting.x - rest.x, resting.y - rest.y) > geo.hold) drop();
       if (!resting && p === 1) { resting = near(rest.x, rest.y).s; if (match && resting && resting.tool?.id !== match.id) { give(resting, match); lent = resting; lentId = match.id; } }
       const onIcon = hover.d < geo.size * 0.95 ? hover.s : undefined;
       const look = follow ? onIcon ?? pointer : resting ?? rest;
@@ -233,7 +237,7 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
       const best = follow ? onIcon : resting;
       if (best) aimed = best;
       if (aimed?.tool && aimed.tool.id !== wanted) { wanted = aimed.tool.id; since = now; }
-      if (on && aimed?.tool && now - since > 140 && (matesOf !== aimed.tool.id || (now - looked > 600 && (mates.length < mateCount() || mates.some((m) => m.slot.tool !== m.tool || !inView(m.slot) || (mateCount() === 1 && crosses(m.slot, aimed!))))))) { looked = now; pair(aimed); }
+      if (on && aimed?.tool && now - since > 140 && (matesOf !== aimed.tool.id || (now - looked > 600 && (mates.length < mateCount() || mates.some((m) => m.slot.tool !== m.tool || !(inView(m.slot) || above(m.slot)) || (mateCount() === 1 && crosses(m.slot, aimed!))))))) { looked = now; pair(aimed); }
       for (const b of [left, right]) {
         // With nothing alike in view a light switches off and idly sweeps, rather than point at something unrelated.
         const mate = mates.find((m) => m.head === b);

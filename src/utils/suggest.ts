@@ -1,5 +1,5 @@
 import type { ToolDefinition } from '../types/tool';
-import { classifyFile, opens, takes } from './matcher';
+import { classifyFile, takes } from './matcher';
 
 const TYPES: Record<string, string> = { jpeg: 'jpg', tif: 'tiff', heif: 'heic', 'svg+xml': 'svg', 'x-icon': 'ico', 'vnd.microsoft.icon': 'ico', 'vnd.adobe.photoshop': 'psd' };
 export const extOf = (f: File) => { const e = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] ?? f.type.split('/')[1] ?? '').toLowerCase(); return TYPES[e] ?? e; };
@@ -22,11 +22,21 @@ function likely(kinds: Set<string>, exts: Set<string>, count: number): string[] 
 
 /** Are there files of just these two kinds? */
 const kindsOf = (files: File[], ...two: string[]) => files.every((f) => two.includes(classifyFile(f)));
+const isStudio = (t: ToolDefinition) => (t.component as { studio?: boolean }).studio === true;
+/** Whether a tool names this file's ending as one it opens. */
+export const opens = (t: ToolDefinition, f: File) => !!t.opens?.includes(extOf(f));
+/** The studio made for a file from an office program: the one that opens the fewest other kinds. */
+export const studioFor = (tools: ToolDefinition[], f: File) => tools.filter((t) => isStudio(t) && opens(t, f)).sort((a, b) => a.opens!.length - b.opens!.length)[0];
 
 /** The tools that can open these files, the most fitting first. Goes by the real file type and by how many there are. */
 export function suggest(tools: ToolDefinition[], files: File[]): ToolDefinition[] {
   // Different kinds together: first what uses all of them, then the best for each kind in turn. A tool ticks the files it is meant for.
-  const groups = (['image', 'pdf', 'video', 'audio'] as const).map((k) => files.filter((f) => classifyFile(f) === k)).filter((g) => g.length);
+  const office = files.filter((f) => studioFor(tools, f) || (classifyFile(f) === 'other' && tools.some((t) => opens(t, f)))), groups = [...(['image', 'pdf', 'video', 'audio'] as const).map((k) => files.filter((f) => classifyFile(f) === k && !office.includes(f))), office].filter((g) => g.length);
+  if (groups.length === 1 && office.length) {
+    // Its own studio, then what people do with such a file, then everything else that opens it.
+    const own = new Set(office.map((f) => studioFor(tools, f)?.id)), rank = (t: ToolDefinition) => (own.has(t.id) ? 0 : isStudio(t) ? 3 : t.popular ? 1 : 2);
+    return tools.filter((t) => office.every((f) => opens(t, f))).sort((a, b) => rank(a) - rank(b) || (isStudio(a) && isStudio(b) ? a.opens!.length - b.opens!.length : 0));
+  }
   if (groups.length > 1) {
     const each = groups.map((g) => suggest(tools, g)), both = files.every((f) => ['image', 'pdf'].includes(classifyFile(f))) ? ['img2pdf', 'unified-studio'] : kindsOf(files, 'video', 'image') ? ['video-slideshow', 'video-logo', 'video-pip'] : kindsOf(files, 'video', 'audio') ? ['video-music'] : kindsOf(files, 'image', 'audio') ? ['video-still', 'video-slideshow'] : [];
     const turns = Array.from({ length: Math.max(...each.map((l) => l.length)) }, (_, i) => each.flatMap((l) => l[i] ?? [])).flat();
@@ -34,9 +44,7 @@ export function suggest(tools: ToolDefinition[], files: File[]): ToolDefinition[
   }
   const kinds = new Set(files.map(classifyFile).filter((k) => k !== 'other')), exts = new Set(files.map(extOf)), count = files.length;
   const all = (...e: string[]) => [...exts].every((x) => e.includes(x)), svg = all('svg');
-  // A kind of file that some tools open by its ending is for those alone.
-  const read = files.filter((f) => classifyFile(f) === 'other' && tools.some((t) => opens(t, f)));
-  const every = read.length ? tools.filter((t) => read.every((f) => opens(t, f))) : tools.filter((t) => (svg && t.id === 'vector-studio') || (t.id !== 'svg-editor' || svg) && files.every((f) => classifyFile(f) === 'other' || takes(t, f)));
+  const every = tools.filter((t) => (svg && t.id === 'vector-studio') || (t.id !== 'svg-editor' || svg) && files.every((f) => classifyFile(f) === 'other' || takes(t, f)));
   const pointless = new Set<string>([
     'unified-studio', // the more exact editor stands in for it
     ...(count > 1 ? [] : ['pdf-merge', 'pdf-interleave', 'pdf-compare', 'audio-merge', 'gif-maker', 'apng-maker', 'sprite-sheet']),

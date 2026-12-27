@@ -1,0 +1,61 @@
+import React, { useState, useSyncExternalStore } from 'react';
+import { IconArrowsLeftRight, IconArrowsHorizontal, IconChevronDown, IconMinus, IconPlus, IconRotateClockwise2 } from '@tabler/icons-react';
+import { cx } from '../../ui';
+import { menu, type Acts } from '../media/Ctx';
+import { clamp } from '../media/kit';
+import { Select } from '../media/Select';
+import { CurveBody, afresh, useGrade, usePicture } from './colour';
+import { scripts } from './grader';
+import { inside, valueOf, type Dial, type Layer, type Selection } from './model';
+import { named, type ColourNode, type CurveId } from './nodes';
+import { RAMP, dialId, shaderOf, type SockKind } from './shaders';
+import { OPEN, momentIn, type ShadeLine } from './sockets';
+import type { Studio } from './studio';
+
+/** What only shader nodes have on them. */
+const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text' };
+export const kindName = (t: SockKind) => KINDS[t];
+/** Several settings at the playhead, as one line of text so that nothing is drawn again without need. */
+const useValues = (s: Studio, sel: NonNullable<Selection>, ids: string[]) => { const its = inside(s.project, sel), all = ids.join(' '); return useSyncExternalStore(s.engine.clock.sub, () => { if (!its) return ''; const now = momentIn(its.item, its.of(s.engine.clock.t), !(its.item as Layer).drives); return all.split(' ').map((id) => Math.round(valueOf(now, id) * 1e4) / 1e4).join(' '); }).split(' ').map(Number); };
+const hex = (c: number[]) => `#${c.map((x) => Math.round(clamp(x || 0, 0, 1) * 255).toString(16).padStart(2, '0')).join('')}`, rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+const Swatch: React.FC<{ s: Studio; sel: NonNullable<Selection>; name: string; ids: string[] }> = ({ s, sel, name, ids }) => { const c = useValues(s, sel, ids), h = hex(c); return <label className="nr-swatch" style={{ background: h }} title="Choose a colour" onClick={(e) => e.stopPropagation()}><input type="color" aria-label={name} value={h} onChange={(e) => { const x = rgb(e.target.value); s.turn(sel, Object.fromEntries(ids.map((id, i) => [id, Math.round(x[i] * 1e3) / 1e3])), ids[0]); }} /></label>; };
+/** The numbers of a vector, while they are folded away. */
+const Numbers: React.FC<{ s: Studio; sel: NonNullable<Selection>; ids: string[] }> = ({ s, sel, ids }) => <em>{useValues(s, sel, ids).map((x) => Math.round(x * 100) / 100).join('  ')}</em>;
+const Words: React.FC<{ n: ColourNode; name: string; say: [string, string]; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ n, name, say: [k, rest], flip }) => <input type="text" className="nr-words" aria-label={name} placeholder={name} spellCheck={false} autoComplete="off" value={n.say?.[k] ?? rest} onChange={(e) => flip({ say: { ...n.say, [k]: e.target.value } }, `say${n.id}${k}`)} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />;
+
+/** The code of a Script node. What is wrong with it stands below it. */
+const Code: React.FC<{ n: ColourNode; name: string; say: [string, string]; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ n, name, say: [k, rest], flip }) => {
+  const [bad, setBad] = useState(() => scripts.get(n.id) ?? ''), [mine, setMine] = useState<string>(), text = n.say?.[k] ?? rest; usePicture(() => setBad(scripts.get(n.id) ?? ''), [n.id]);
+  const done = () => { if (mine !== undefined && mine !== text) flip({ say: { ...n.say, [k]: mine } }); setMine(undefined); };
+  return <><textarea aria-label={name} spellCheck={false} value={mine ?? text} onChange={(e) => setMine(e.target.value)} onBlur={done} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); e.currentTarget.blur(); } }} /><p className={cx(bad && 'is-bad')} title={bad || undefined} role="status">{bad || 'Gives a vec3 from a, b, p, q and time'}</p></>;
+};
+
+/** The stops of a Colour Ramp. Drag them, press the strip to add one. */
+const Ramp: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; dials: Dial[]; at: number; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ s, sel, n, dials, at, flip }) => {
+  const own = (k: string) => named(n.id, dialId('ramp', k)), ids = dials.map((d) => named(n.id, d.id)), all = useValues(s, sel, ids), of = (k: string) => all[ids.indexOf(own(k))], count = clamp(Math.round(of('n')), 1, RAMP), mode = n.v[dialId('ramp', 'int')] ?? 0, stops = Array.from({ length: count }, (_, i) => ({ i, p: of(`p${i}`), c: ['r', 'g', 'b'].map((k) => of(k + i)), a: of(`a${i}`) })), line = [...stops].sort((a, b) => a.p - b.p);
+  const css = (x: { c: number[]; a: number }) => `rgb(${x.c.map((q) => Math.round(clamp(q, 0, 1) * 255)).join(' ')} / ${clamp(x.a, 0, 1)})`, grad = `linear-gradient(90deg, ${line.flatMap((x, j) => [`${css(x)} ${x.p * 100}%`, ...(Math.round(mode) === 4 && line[j + 1] ? [`${css(x)} ${line[j + 1].p * 100}%`] : [])]).join(', ')}${line.length < 2 ? `, ${css(line[0])} 100%` : ''})`;
+  const choose = (i: number, tag?: string) => flip({ tiles: [...(n.tiles ?? []).filter((x) => !x.startsWith('stop:')), `stop:${i}`] }, tag), write = (l: typeof stops, tag: string) => s.turn(sel, Object.fromEntries([[own('n'), l.length] as [string, number], ...l.flatMap((x, i) => [[own(`p${i}`), x.p], [own(`r${i}`), x.c[0]], [own(`g${i}`), x.c[1]], [own(`b${i}`), x.c[2]], [own(`a${i}`), x.a]] as [string, number][])]), tag);
+  const add = (p: number) => { if (count >= RAMP) return; const b = line.find((x) => x.p >= p), a = [...line].reverse().find((x) => x.p <= p), f = a && b && b.p > a.p ? (p - a.p) / (b.p - a.p) : 0, u = a ?? b!, v = b ?? a!, tag = `ra${Date.now()}`; write([...stops, { i: count, p, c: u.c.map((x, k) => x + (v.c[k] - x) * f), a: u.a + (v.a - u.a) * f }], tag); choose(count, tag); };
+  const widest = () => { let best = 0.5, far = 0; line.forEach((x, j) => { const next = line[j + 1]; if (next && next.p - x.p > far) { far = next.p - x.p; best = (x.p + next.p) / 2; } }); return far ? best : line[0].p < 0.5 ? 1 : 0; };
+  const hold = (e: React.PointerEvent<HTMLElement>, i: number) => { if (e.button) return; e.stopPropagation(); const el = e.currentTarget, box = el.parentElement!.getBoundingClientRect(), x0 = e.clientX, tag = `rs${Date.now()}`; let far = false; if (i !== at) choose(i); el.setPointerCapture(e.pointerId); el.onpointermove = (ev) => { if (!far && Math.abs(ev.clientX - x0) < 3) return; far = true; s.turn(sel, { [own(`p${i}`)]: Math.round(clamp((ev.clientX - box.left) / box.width, 0, 1) * 1e3) / 1e3 }, tag); }; el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; }; };
+  const act = (name: string, icon: React.ReactNode, run: () => void, off = false) => <button type="button" title={name} aria-label={name} disabled={off} onClick={run}>{icon}</button>;
+  return <><div className="nr-ramp" onPointerDown={(e) => { if (e.button) return; const r = e.currentTarget.getBoundingClientRect(); add(Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * 1e3) / 1e3); }}><s style={{ backgroundImage: grad }} />{stops.map((x) => <button key={x.i} type="button" className={cx(x.i === at && 'is-on')} aria-label={`Stop ${x.i + 1}`} aria-pressed={x.i === at} style={{ left: `${x.p * 100}%`, '--dye': css({ ...x, a: 1 }) } as React.CSSProperties} onPointerDown={(e) => hold(e, x.i)} onKeyDown={(e) => { const d = { ArrowLeft: -0.01, ArrowRight: 0.01 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); s.turn(sel, { [own(`p${x.i}`)]: clamp(x.p + d, 0, 1) }, `rk${x.i}`); } }} />)}</div>
+    <div className="nr-acts">{act('Add a stop', <IconPlus size={14} />, () => add(widest()), count >= RAMP)}{act('Remove this stop', <IconMinus size={14} />, () => { const tag = `rm${Date.now()}`; write(stops.filter((x) => x.i !== at), tag); choose(Math.max(0, at - 1), tag); }, count < 2)}{act('Turn round', <IconArrowsLeftRight size={14} />, () => write(stops.map((x) => ({ ...x, p: 1 - x.p })), `rf${Date.now()}`))}{act('Same distance', <IconArrowsHorizontal size={14} />, () => write(stops.map((x) => ({ ...x, p: count < 2 ? x.p : line.findIndex((y) => y.i === x.i) / (count - 1) })), `re${Date.now()}`))}<span>{`Stop ${at + 1} of ${count}`}</span></div></>;
+};
+const CHANNELS: Record<string, [CurveId, string][]> = { curves: [['y', 'All'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']], vcurves: [['r', 'X'], ['g', 'Y'], ['b', 'Z']], fcurve: [['y', 'Value']] };
+const Bend: React.FC<{ n: ColourNode; high: number }> = ({ n, high }) => { const l = CHANNELS[n.op!] ?? CHANNELS.curves, [which, setWhich] = useState<CurveId>(l[0][0]); return <>{l.length > 1 && <Select<string> label="Curve" value={which} items={l.map(([v, name]) => [v, `${name}${n.curves?.[v] ? ' •' : ''}`] as const)} onChange={(v) => setWhich(v as CurveId)} />}<CurveBody w={OPEN} h={high - (l.length > 1 ? 24 : 0)} opt={{}} set={() => {}} id="" which={which} /></>; };
+
+export const ShadeRow: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; line: ShadeLine; high: number; port?: React.ReactNode; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ s, sel, n, line: x, high, port, flip }) => {
+  const g = useGrade(), own = n.tiles ?? [], turn = () => flip({ tiles: x.open ? own.filter((k) => k !== x.id) : [...own, x.id] }), ids = (x.dials ?? []).map((d) => named(n.id, d.id)), style = { height: high };
+  const acts = (): Acts => [x.open !== undefined && { name: x.open ? 'Fold' : 'Unfold', run: turn }, !!ids.length && { name: 'Reset', icon: <IconRotateClockwise2 size={17} />, run: () => afresh({ ...g, node: n, at: g.nodes.findIndex((q) => q.id === n.id) }, x.dials!.map((d) => d.id), (q) => q) }];
+  if (x.shade === 'out') return <div className="nr nr-sock is-out" style={style}><span>{x.name}</span>{port}</div>;
+  if (x.shade === 'fold') return <button type="button" className={cx('nr-tile', x.used && 'is-used')} data-tile={x.id} aria-expanded={x.open} style={{ paddingLeft: 9 }} onPointerDown={(e) => e.stopPropagation()} onClick={turn} {...menu(acts, x.name)}><IconChevronDown size={13} /><span>{x.name}</span>{x.used && <i />}</button>;
+  if (x.shade === 'ramp') return <div className="nr-extra is-ramp" style={style} {...menu(acts, x.name)}><Ramp s={s} sel={sel} n={n} dials={x.dials!} at={Number(x.id)} flip={flip} /></div>;
+  if (x.shade === 'curve') return <div className="nr-extra is-curve" style={style}><Bend n={n} high={high} /></div>;
+  if (x.shade === 'code') return <div className="nr-extra is-code" style={style}><Code n={n} name={x.name} say={x.say!} flip={flip} /></div>;
+  if (x.shade === 'say') return <div className="nr nr-sock" style={style}><Words n={n} name={x.name} say={x.say!} flip={flip} /></div>;
+  const dye = x.shade === 'dye' || x.sock?.t === 'c', opens = x.open !== undefined && !x.fed;
+  return <div className={cx('nr nr-sock', x.fed && 'is-wired')} style={style} data-tile={opens ? x.id : undefined} {...menu(acts, x.name)}>{port}{x.say ? <Words n={n} name={x.name} say={x.say} flip={flip} /> : opens ? <button type="button" className="nr-open" aria-expanded={x.open} aria-label={x.name} onClick={turn}><IconChevronDown size={13} /><span>{x.name}</span>{!dye && !x.open && <Numbers s={s} sel={sel} ids={ids} />}</button> : <span>{x.name}</span>}{opens && dye && <Swatch s={s} sel={sel} name={x.name} ids={ids} />}</div>;
+};
+export const helpOf = (n: ColourNode) => shaderOf(n.op).help;

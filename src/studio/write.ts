@@ -1,5 +1,5 @@
 import { boardOf, loosePage } from './boards';
-import { find, make, mapNodes, uid, type Block, type Doc, type Mark, type Node, type Page, type TextNode } from './model';
+import { find, make, mapNodes, uid, type Block, type Board, type Doc, type Mark, type Node, type Page, type TextNode } from './model';
 import { show } from './sheet/formula';
 import { curPage, edit, get, selected, set, setNodes, type State } from './store';
 import { fit, markAt, shiftMarks, tidyMarks } from './text';
@@ -119,8 +119,10 @@ export function breakPage() {
 export function asTyped(n: Text, before: string): (() => void) | null {
   const one = new Set([n.id]); if (n.block.run || n.block.is === 'code' || listOf(n) !== 'none') return null; const h = /^(#{1,4})$/.exec(before); if (h) return () => setKind(`h${h[1].length}` as Block['is'], one); if (/^[-*+•]$/.test(before)) return () => setList('bullet', one); if (/^1[.)]$/.test(before)) return () => setList('number', one); if (/^\[[ x]?\]$/i.test(before)) return () => setList('todo', one); if (before === '>') return () => setKind('quote', one); if (before === '```') return () => setKind('code', one); return null;
 }
+/** An empty written document: its canvas, its first page and the room around it. */
+export function writingOf(name = 'Document', size = { w: 595.28, h: 841.89 }): { board: Board; pages: Page[] } { const id = uid('b'); return { board: { id, name, flow: 'column', kind: 'text' }, pages: [make.page(size.w, size.h, 'Page 1', { board: id, margin: 72, nodes: [para('p', '')] }), loosePage(id)] }; }
 /** A written document of its own, empty, with the caret on it. */
-export function newWriting(size = { w: 595.28, h: 841.89 }) { const id = uid('b'), no = (get().doc.boards ?? []).filter((b) => b.kind === 'text').length + 1, n = para('p', ''), p = make.page(size.w, size.h, 'Page 1', { board: id, margin: 72, nodes: [n] }); edit((d) => ({ ...d, boards: [...(d.boards ?? []), { id, name: `Document${no > 1 ? ` ${no}` : ''}`, flow: 'column', kind: 'text' }], pages: [...d.pages, p, loosePage(id)] }), '', { page: p.id, sel: [n.id], editing: n.id, range: { a: 0, b: 0 }, mask: null, tool: 'select' }); return id; }
+export function newWriting(size = { w: 595.28, h: 841.89 }) { const no = (get().doc.boards ?? []).filter((b) => b.kind === 'text').length + 1, { board, pages } = writingOf(`Document${no > 1 ? ` ${no}` : ''}`, size), id = board.id, p = pages[0], n = p.nodes[0]; edit((d) => ({ ...d, boards: [...(d.boards ?? []), board], pages: [...d.pages, ...pages] }), '', { page: p.id, sel: [n.id], editing: n.id, range: { a: 0, b: 0 }, mask: null, tool: 'select' }); return id; }
 /** Changes how paragraphs, tables and pictures of the text stand. */
 export const setBlock = (p: Partial<Block>, key = '') => { const ids = heads(); edit((d) => ({ ...d, pages: d.pages.map((g) => (g.nodes.some((n) => isBlock(n) && ids.has(n.id)) ? { ...g, nodes: g.nodes.map((n) => (isBlock(n) && ids.has(n.id) ? ({ ...n, block: { ...n.block, ...p } } as Node) : n)) } : g)) }), key, { range: get().range }); };
 /** A new page of a document, behind the one in view, with the caret on it. */

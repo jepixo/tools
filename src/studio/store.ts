@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 import { assets } from './assets';
 import { follow, type Names } from '../tools/media/names';
 import { assetsOf, find, make, mapNodes, uid, walk, type Doc, type Mark, type Mode, type Node, type Page, type Rect, type Span } from './model';
+import { lively } from './alive';
+import { clipped } from './clips';
 import { keyed, moment, poseDoc } from './time';
 import { relay, whereNow } from './written';
 import { merged } from '../tools/video/model';
@@ -74,7 +76,7 @@ function followed(doc: Doc, was: Doc, extra: Partial<State>): Partial<State> {
 }
 /** Apply an edit. Calls sharing a `key` within a second (or one gesture) fold into one undo step. */
 export function edit(fn: (d: Doc) => Doc, key = '', extra: Partial<State> = {}) {
-  const made = fn(s.doc), doc = made === s.doc ? made : poseDoc(relay(keyed(calledAnew(made, s.doc), s.doc), s.doc)); if (doc === s.doc) { if (Object.keys(extra).length) set(extra); return; }
+  const made = fn(s.doc), doc = made === s.doc ? made : poseDoc(relay(clipped(keyed(lively(calledAnew(made, s.doc), s.doc), s.doc), s.doc), s.doc)); if (doc === s.doc) { if (Object.keys(extra).length) set(extra); return; }
   const now = performance.now(); const fold = key && key === lastKey && (now - lastAt < 1000 || key.startsWith('g:'));
   if (!fold) { past.push({ doc: s.doc, sel: s.sel, page: s.page }); future = []; if (past.length % 10 === 0 || !key) queueMicrotask(trim); }
   lastKey = key; lastAt = now; set({ doc, saved: false, past: past.length, future: 0, ...extra, ...followed(doc, s.doc, extra) });
@@ -94,7 +96,7 @@ export const timeline = () => ({ docs: [...past.map((p) => p.doc), s.doc, ...fut
 export function goTo(i: number) { while (past.length > i) undo(); while (past.length < i && future.length) redo(); }
 /** Older files kept two graphs on a layer. */
 const oneGraph = (d: Doc): Doc => { let any = false; d.pages.forEach((p) => walk(p.nodes, (n) => { any ||= !!n.comp; })); return any ? { ...d, pages: d.pages.map((p) => ({ ...p, nodes: mapNodes(p.nodes, merged) })) } : d; };
-export function open(doc: Doc, mode: Mode = s.mode, extra: Partial<State> = {}) { past = []; future = []; lastKey = ''; moment.t = moment.live = 0; moment.playing = false; set({ doc: poseDoc(oneGraph(doc)), mode, page: doc.pages[0].id, sel: [], editing: null, cell: null, mask: null, area: null, quick: false, tool: 'select', past: 0, future: 0, saved: true, ...extra }); trim(); }
+export function open(doc: Doc, mode: Mode = s.mode, extra: Partial<State> = {}) { past = []; future = []; lastKey = ''; moment.t = moment.live = 0; moment.playing = false; set({ doc: poseDoc(clipped(oneGraph(doc))), mode, page: doc.pages[0].id, sel: [], editing: null, cell: null, mask: null, area: null, quick: false, tool: 'select', past: 0, future: 0, saved: true, ...extra }); trim(); }
 
 /** Makes a change that came from somewhere else to every step of undo as well, so that undoing leaves it alone. */
 export function rebase(fn: (d: Doc) => Doc) {

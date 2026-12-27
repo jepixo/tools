@@ -63,7 +63,7 @@ export const shelf: { ids: string[] } = { ids: [] };
 const lay = (id: string, fn: (n: Node) => Node, tag?: string) => edit((d) => setNodes(d, get().page, (l) => mapNodes(l, (n) => (n.id === id ? fn(n) : n))), tag ? `${id}${tag}` : '');
 const back = (n: Node, c: Item): Node => { const x = c as Clip; return { ...n, nodes: x.nodes, comp: undefined, nums: x.nums, drives: x.drives }; };
 /** Points set in one of the shared panels. The page starts to have a time with the first one. */
-const keep = (id: string, all: Record<string, { keys?: Key[]; last?: number }>, tag?: string) => { const any = Object.values(all).some((w) => w.keys?.length); if (any && !begin()) { toast('Things can only move on a page. Move the layer onto one.'); return; }
+const keep = (id: string, all: Record<string, { keys?: Key[]; last?: number }>, tag?: string) => { const any = Object.values(all).some((w) => w.keys?.length); if (any && !begin(true)) { toast('Things can only move on a page. Move the layer onto one.'); return; }
   rekey([id], (n) => { const c = clipOf(n), o = back(n, Object.entries(all).reduce<Item>((x, [k, w]) => base(x, k, w.last ?? valueOf(c, k)), c)), keys = { ...n.keys }; for (const [k, w] of Object.entries(all)) if (isNamed(k)) { if (w.keys?.length) keys[k] = w.keys; else delete keys[k]; } return { ...o, keys: Object.keys(keys).length ? keys : undefined }; }, tag ? `${id}${tag}` : ''); };
 const base = (x: Item, id: string, v: number): Item => (isNamed(id) ? withNode(x, id, v) : x);
 
