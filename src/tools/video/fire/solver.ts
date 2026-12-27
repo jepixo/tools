@@ -1,4 +1,5 @@
 import { turned } from './look';
+import { Particles, type Swarm } from './particles';
 import { Card, gridOf, type Grid, type Pair, type Tex, type V3, type Val } from './grid';
 
 /** Fire and smoke in a box of air. Each step carries everything along with the air, burns fuel, pushes the air around, and then takes
@@ -15,7 +16,7 @@ export interface Force { kind: ForceKind; pos: V3; dir: V3; power: number; radiu
 export interface Solid { shape: Shape; /** How fast it moves. */ vel: V3 }
 export interface Box { size: V3; /** Cubes along the longest side. */ detail: number; /** The smoke has this many times finer cubes than the air. */ fine: 1 | 2; floor: boolean; sides: boolean; top: boolean }
 export interface Physics { lift: number; weight: number; /** How fast heat is lost. */ cool: number; /** Share of the smoke that fades each second. */ fade: number; burn: number; ignite: number; warm: number; soot: number; /** How much burning blows the air up. */ gas: number; /** Seconds a flame lives on. */ life: number; swirl: number; /** Swirls that are smaller than the cubes of the air. */ curls: number; shred: number; drag: number; sharp: number; /** How often the pressure is solved a step. */ rounds: number }
-export interface Scene { box: Box; physics: Physics; emitters: Emitter[]; forces: Force[]; solids: Solid[]; /** Picture for shapes made from one: how much is in it, in its alpha. */ picture?: Tex; seed: number }
+export interface Scene { box: Box; physics: Physics; emitters: Emitter[]; forces: Force[]; solids: Solid[]; sparks: Swarm[]; /** Picture for shapes made from one: how much is in it, in its alpha. */ picture?: Tex; seed: number }
 
 export const MOST_EMITTERS = 6, MOST_FORCES = 6, MOST_SOLIDS = 4;
 const ROWS = 6;
@@ -110,7 +111,7 @@ export const cubesOf = (b: Box): V3 => { const long = Math.max(...b.size), eight
 
 type Level = { g: Grid; p: Pair; solid?: Tex };
 export class Solver {
-  readonly n: Grid; readonly m: Grid; readonly h: number; readonly size: V3; private v: Pair; private d: Pair; private carried: Tex; private mid: Tex; private f: Tex; private curl: Tex; private levels: Level[] = []; private blank: Tex; private whirls: Tex; private wg = gridOf([CURLS + 1, CURLS + 1, CURLS + 1]); /** Steps made since the start. */ steps = 0; time = 0;
+  readonly n: Grid; readonly m: Grid; readonly h: number; readonly size: V3; private v: Pair; private d: Pair; private carried: Tex; private mid: Tex; private f: Tex; private curl: Tex; private levels: Level[] = []; private blank: Tex; private whirls: Tex; private wg = gridOf([CURLS + 1, CURLS + 1, CURLS + 1]); /** Sparks by the node they come from. */ readonly sparks = new Map<string, { its: Particles; glow: Swarm['glow'] }>(); /** Whether there has been anything in the box. */ private full = false; /** Steps made since the start. */ steps = 0; time = 0;
   constructor(readonly card: Card, readonly box: Box) {
     const n = cubesOf(box); this.n = gridOf(n); this.m = gridOf(n.map((x) => x * box.fine) as V3); this.h = Math.max(...box.size) / Math.max(...n); this.size = n.map((x) => x * this.h) as V3;
     const { w, h } = this.n, m = this.m; this.v = card.pair(w, h); this.d = card.pair(m.w, m.h); this.carried = card.tex(m.w, m.h); this.mid = card.tex(w, h); this.f = card.tex(w, h); this.curl = card.tex(w, h); this.blank = card.tex(1, 1); this.whirls = card.tex(this.wg.w, this.wg.h); card.run(WHIRLS, [this.whirls], { N: this.wg });
@@ -120,11 +121,14 @@ export class Solver {
   get smoke() { return this.d.a; } get flow() { return this.v.a; }
   /** Bytes it takes up on the graphics card. */
   get bytes() { return (this.n.w * this.n.h * 5 + this.m.w * this.m.h * 3) * 8 + this.levels.reduce((a, l) => a + l.g.w * l.g.h * 16, 0); }
-  reset() { this.card.clear(this.curl, this.v.a, this.v.b, this.d.a, this.d.b, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.steps = 0; this.time = 0; }
-  drop() { this.card.free(this.v, this.d, this.carried, this.mid, this.f, this.curl, this.blank, this.whirls, ...this.levels.flatMap((l) => [l.p, l.solid])); }
+  reset() { this.card.clear(this.curl, this.mid, this.v.a, this.v.b, this.d.a, this.d.b, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.steps = 0; this.time = 0; this.full = false; this.sparks.forEach((x) => x.its.reset()); }
+  drop() { this.sparks.forEach((x) => x.its.drop()); this.sparks.clear(); this.card.free(this.v, this.d, this.carried, this.mid, this.f, this.curl, this.blank, this.whirls, ...this.levels.flatMap((l) => [l.p, l.solid])); }
 
   step(s: Scene, dt: number) {
-    const c = this.card, { n, m, h } = this, ph = s.physics, b = s.box, on = Number, LO = [on(!b.sides), on(!b.floor), on(!b.sides)], HI = [on(!b.sides), on(!b.top), on(!b.sides)], UP = b.fine, solid = s.solids.length > 0, D = solid ? '#define SOLID\n' : '';
+    const c = this.card, { n, m, h } = this, ph = s.physics, b = s.box, fly = () => { this.fly(s, dt); this.steps++; this.time += dt; };
+    // Sparks alone need no work on the air, and neither does a fire that has not started.
+    this.full ||= s.emitters.some((e) => e.on > 0) || s.forces.length > 0; if (!this.full) { fly(); return; }
+    const on = Number, LO = [on(!b.sides), on(!b.floor), on(!b.sides)], HI = [on(!b.sides), on(!b.top), on(!b.sides)], UP = b.fine, solid = s.solids.length > 0, D = solid ? '#define SOLID\n' : '';
     const base = { N: n, M: m, H: h, DT: dt, UP, SZ: this.size, TI: this.time, SEED: { i: Math.round(s.seed) }, PIC: s.picture ?? this.blank, LO, HI }, use = (...k: (keyof typeof base)[]) => Object.fromEntries(k.map((x) => [x, base[x]])) as Record<string, Val>;
     const EM = { EM: list(MOST_EMITTERS, ROWS + 2, s.emitters.map((e) => [...rows(e.shape), e.smoke, e.fuel, e.heat, e.on, ...e.push, e.blast])), EMN: { i: Math.min(MOST_EMITTERS, s.emitters.length) } }, body = use('SZ', 'TI', 'H', 'SEED', 'PIC'), WH = { WH: this.whirls, WG: this.wg, CU: this.curl, CURLS: ph.curls }, B1 = [ph.burn, ph.ignite, ph.warm, ph.soot], B2 = [ph.cool, Math.exp(-ph.fade * dt), Math.max(0.01, ph.life), 0];
     if (solid) this.things(s, body); const so: Record<string, Val> = solid ? { SO: this.levels[0].solid! } : {};
@@ -137,7 +141,11 @@ export class Solver {
     c.turn(D + APPLY, this.v, 'V', { ...use('N', 'DT', 'H', 'LO'), ...so, F: this.f });
     const top = this.levels[0]; c.turn(D + PILE, top.p, 'P', { ...body, ...use('N', 'M', 'UP', 'DT', 'HI'), ...EM, ...so, V: this.v.a, D: this.d.a, GAS: ph.gas, B1 });
     for (let i = 0; i < Math.max(1, Math.round(ph.rounds)); i++) this.round(0, D, LO, HI);
-    c.turn(D + FREE, this.v, 'V', { ...use('N', 'LO'), ...so, P: top.p.a }); this.steps++; this.time += dt;
+    c.turn(D + FREE, this.v, 'V', { ...use('N', 'LO'), ...so, P: top.p.a }); fly();
+  }
+  private fly(s: Scene, dt: number) {
+    for (const [id, x] of this.sparks) if (!s.sparks.some((w) => w.id === id)) { x.its.drop(); this.sparks.delete(id); }
+    s.sparks.forEach((w, i) => { let x = this.sparks.get(w.id); if (!x || (x.its.cap < Particles.room(w) * 0.7 && !this.steps)) { x?.its.drop(); this.sparks.set(w.id, (x = { its: new Particles(this.card, Particles.room(w)), glow: w.glow })); } x.glow = w.glow; x.its.step(w, { MID: this.mid, N: this.n, H: this.h, SZ: this.size, PIC: s.picture ?? this.blank, floor: s.box.floor }, dt, Math.round(s.seed) + i * 101); });
   }
   private things(s: Scene, body: Record<string, Val>) {
     const c = this.card; this.levels.forEach((l, i) => { l.solid ??= c.tex(l.g.w, l.g.h, 'rgba16', false); if (!i) c.run(THINGS, [l.solid], { ...body, N: l.g, SD: list(MOST_SOLIDS, ROWS + 1, s.solids.map((x) => [...rows(x.shape), ...x.vel, 0])), SDN: { i: Math.min(MOST_SOLIDS, s.solids.length) } }); else { const up = this.levels[i - 1]; c.run(COARSE, [l.solid], { SO: up.solid!, N: up.g, C: l.g }); } });

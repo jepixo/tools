@@ -6,7 +6,7 @@ export const gridOf = (n: V3): Grid => { let across = 1; while (across * n[0] < 
 export interface Tex { t: WebGLTexture; w: number; h: number; form: Form }
 /** Two textures that take turns: one is read while the other is written. */
 export interface Pair { a: Tex; b: Tex }
-export type Form = 'rgba16' | 'rg32' | 'rgba8';
+export type Form = 'rgba16' | 'rgba32' | 'rg32' | 'rgba8';
 type Prog = { p: WebGLProgram; at: Map<string, WebGLUniformLocation | null> };
 export type Val = number | number[] | Tex | Grid | Float32Array | { i: number | number[] };
 
@@ -25,6 +25,8 @@ float h13(ivec3 c,int s){return float(hash(uvec3(c+ivec3(4096))+uvec3(uint(s)*79
 float noise(vec3 p,int s){vec3 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);ivec3 c=ivec3(i);vec4 a=vec4(h13(c,s),h13(c+ivec3(0,1,0),s),h13(c+ivec3(0,0,1),s),h13(c+ivec3(0,1,1),s)),b=vec4(h13(c+ivec3(1,0,0),s),h13(c+ivec3(1,1,0),s),h13(c+ivec3(1,0,1),s),h13(c+ivec3(1,1,1),s));a=mix(a,b,f.x);a.xy=mix(a.xz,a.yw,f.y);return mix(a.x,a.y,f.z)*2.-1.;}
 `;
 
+/** The same for programs that say where things are, and what stands before the code that only gives them colour. */
+const BEFORE = HEAD.replace('in vec2 u;', '').replace(/^ivec3 cell.*$/m, ''), PLAIN = '#version 300 es\nprecision highp float;precision highp int;';
 /** Draws into flat textures. Everything the simulation and its picture need from WebGL2. */
 export class Card {
   readonly ok: boolean; readonly fine: boolean; /** What does not compile here is only tried once. */ private progs = new Map<string, Prog | undefined>(); private frames = new Map<string, WebGLFramebuffer>(); private all = new Set<Tex>(); /** What went wrong, for the person at the screen. */ said = '';
@@ -34,9 +36,9 @@ export class Card {
   }
   /** The widest texture there is. */
   get most() { return this.g.getParameter(this.g.MAX_TEXTURE_SIZE) as number; }
-  tex(w: number, h: number, form: Form = 'rgba16', soft = form !== 'rg32'): Tex {
+  tex(w: number, h: number, form: Form = 'rgba16', soft = form !== 'rg32' && form !== 'rgba32'): Tex {
     const g = this.g, t = g.createTexture()!, x: Tex = { t, w, h, form }; g.bindTexture(g.TEXTURE_2D, t); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, soft ? g.LINEAR : g.NEAREST);
-    if (form === 'rgba8') g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); else if (form === 'rg32') g.texImage2D(g.TEXTURE_2D, 0, this.fine ? g.RG32F : g.RG16F, w, h, 0, g.RG, this.fine ? g.FLOAT : g.HALF_FLOAT, null); else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, w, h, 0, g.RGBA, g.HALF_FLOAT, null);
+    if (form === 'rgba8') g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); else if (form === 'rg32') g.texImage2D(g.TEXTURE_2D, 0, this.fine ? g.RG32F : g.RG16F, w, h, 0, g.RG, this.fine ? g.FLOAT : g.HALF_FLOAT, null); else if (form === 'rgba32' && this.fine) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, w, h, 0, g.RGBA, g.FLOAT, null); else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, w, h, 0, g.RGBA, g.HALF_FLOAT, null);
     this.all.add(x); this.clear(x); return x;
   }
   pair(w: number, h: number, form: Form = 'rgba16'): Pair { return { a: this.tex(w, h, form), b: this.tex(w, h, form) }; }
@@ -47,15 +49,20 @@ export class Card {
     const g = this.g, k = l.map((x) => this.name(x)).join(); let f = this.frames.get(k); if (f) { g.bindFramebuffer(g.FRAMEBUFFER, f); return; }
     f = g.createFramebuffer()!; g.bindFramebuffer(g.FRAMEBUFFER, f); l.forEach((x, i) => g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0 + i, g.TEXTURE_2D, x.t, 0)); g.drawBuffers(l.map((_, i) => g.COLOR_ATTACHMENT0 + i)); this.frames.set(k, f); this.uses.set(k, l);
   }
-  clear(...l: Tex[]) { const g = this.g; for (const x of l) { this.frame([x]); g.viewport(0, 0, x.w, x.h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } }
-  private prog(code: string): Prog | undefined {
-    let p = this.progs.get(code); if (p || this.progs.has(code)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
-    g.bindAttribLocation(x, 0, 'p'); g.linkProgram(x); if (!g.getProgramParameter(x, g.LINK_STATUS)) { if (!g.isContextLost()) this.said ||= g.getProgramInfoLog(x) ?? 'link'; this.progs.set(code, undefined); return undefined; } p = { p: x, at: new Map() }; this.progs.set(code, p); return p;
+  clear(...l: (Tex | number[])[]) { const g = this.g, [r, q, b, a] = (l.find(Array.isArray) as number[] | undefined) ?? [0, 0, 0, 0]; for (const x of l) { if (Array.isArray(x)) continue; this.frame([x]); g.viewport(0, 0, x.w, x.h); g.clearColor(r, q, b, a); g.clear(g.COLOR_BUFFER_BIT); } }
+  private prog(code: string, vert?: string): Prog | undefined {
+    const key = vert ? `${vert}\n//\n${code}` : code; let p = this.progs.get(key); if (p || this.progs.has(key)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert ? PLAIN + code : HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
+    g.bindAttribLocation(x, 0, 'p'); g.linkProgram(x); if (!g.getProgramParameter(x, g.LINK_STATUS)) { if (!g.isContextLost()) this.said ||= g.getProgramInfoLog(x) ?? 'link'; this.progs.set(key, undefined); return undefined; } p = { p: x, at: new Map() }; this.progs.set(key, p); return p;
   }
   /** Runs a program over whole textures, or over the canvas. */
   run(code: string, to: Tex[] | null, vals: Record<string, Val>, size?: [number, number]) {
     const g = this.g, p = this.prog(code); if (!p) return; if (to) { this.frame(to); g.viewport(0, 0, to[0].w, to[0].h); } else { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, size![0], size![1]); }
-    g.useProgram(p.p); const at = (n: string) => { let l = p.at.get(n); if (l === undefined) p.at.set(n, (l = g.getUniformLocation(p.p, n))); return l; }; let unit = 0;
+    this.fill(p, vals); g.drawArrays(g.TRIANGLES, 0, 3); g.activeTexture(g.TEXTURE0);
+  }
+  /** Draws many small squares into a texture and adds their light to it. `vert` says where each one is. */
+  dots(vert: string, code: string, many: number, to: Tex, vals: Record<string, Val>) { const g = this.g, p = this.prog(code, vert); if (!p) return; this.frame([to]); g.viewport(0, 0, to.w, to.h); this.fill(p, vals); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, many); g.disable(g.BLEND); g.activeTexture(g.TEXTURE0); }
+  private fill(p: Prog, vals: Record<string, Val>) {
+    const g = this.g; g.useProgram(p.p); const at = (n: string) => { let l = p.at.get(n); if (l === undefined) p.at.set(n, (l = g.getUniformLocation(p.p, n))); return l; }; let unit = 0;
     for (const [k, v] of Object.entries(vals)) {
       if (typeof v === 'number') g.uniform1f(at(k), v);
       else if (v instanceof Float32Array) g.uniform4fv(at(`${k}[0]`), v);
@@ -64,7 +71,6 @@ export class Card {
       else if ('n' in v) { g.uniform3i(at(`${k}.n`), ...v.n); g.uniform2i(at(`${k}.t`), ...v.t); }
       else { g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, v.t); g.uniform1i(at(k), unit++); }
     }
-    g.drawArrays(g.TRIANGLES, 0, 3); g.activeTexture(g.TEXTURE0);
   }
   /** Runs a program from one half of a pair into the other, and swaps them. */
   turn(code: string, x: Pair, name: string, vals: Record<string, Val>, also: Tex[] = []) { this.run(code, [x.b, ...also], { ...vals, [name]: x.a }); [x.a, x.b] = [x.b, x.a]; }
