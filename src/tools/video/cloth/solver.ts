@@ -32,7 +32,7 @@ export interface Scene {
 }
 /** Steps a second. */
 export const RATE = 60;
-const HEAVY = 1.225, LEAN = 10, FAR = 8, CELLS = 150000, TOUCH = 14, ROWS = 16, /** How much of the strength is left where it is torn already. */ ONWARD = 0.45;
+const HEAVY = 1.225, LEAN = 10, FAR = 8, CELLS = 150000, TOUCH = 14, ROWS = 16, /** How much of the strength is left where it is torn already. */ ONWARD = 0.45, /** How strong rolls of air are, as a share of the wind. */ ROLL = 1.4;
 
 /** What `core/cloth.c` has in its Net, in the same order. */
 const NUMBERS = ['n', 'count', 'threads', 'straight', 'bends', 'longs', 'sewn', 'touches', 'room', 'solids', 'fine', 'self', 'floor', 'looks'] as const, REALS = ['h', 'gravity', 'drag', 'slow', 'cap', 'spacing', 'thick', 'margin', 'floorRough', 'rough', 'fold', 'coat'] as const;
@@ -49,7 +49,7 @@ export class Solver {
   /** How taut it is at each point, from 0 to 1 where it tears, or where it is a fifth too long. */ readonly taut: Float32Array;
   private mem: WebAssembly.Memory; private run: () => void; private top: number; private I!: Int32Array; private F!: Float32Array; private net: number; private lists: number;
   private p: Float32Array; private wind: Float32Array; private air: Float32Array; private from: Float32Array; private seen: Float32Array; /** One over the mass. 0 is held. */ private w: Float32Array; /** The same for pulling threads right. */ private ws: Float32Array; private free: Float32Array; private mate: Int32Array; private quads: Int32Array; private of: Int32Array; private uv: Float32Array;
-  private ta!: Int32Array; private tb!: Int32Array; private tl!: Float32Array; private ti!: Float32Array; /** How much too long each thread is, as a share. */ private pulled!: Float32Array; private tk!: Float32Array; private ts!: Float32Array; private straight = 0; private ba!: Int32Array; private bm!: Int32Array; private bb!: Int32Array; private bi!: Float32Array; private bk!: Float32Array; private bt!: Float32Array; private bc!: Float32Array;
+  private ta!: Int32Array; private tb!: Int32Array; private tl!: Float32Array; private ti!: Float32Array; /** How much too long each thread is, as a share. */ private pulled!: Float32Array; private tk!: Float32Array; private ts!: Float32Array; private straight = 0; private across = 0; private ba!: Int32Array; private bm!: Int32Array; private bb!: Int32Array; private bi!: Float32Array; private bk!: Float32Array; private bt!: Float32Array; private bc!: Float32Array;
   private sa!: Int32Array; private sb!: Int32Array; private sg!: Float32Array; private ss!: Float32Array; private sp!: Float32Array; private seamOf: number[] = [];
   private threadAt = 0; private held = new Map<string, { i: number; at: V3 }[]>(); private last: Shape[] = []; private built = -1; private spacing: number;
 
@@ -77,7 +77,9 @@ export class Solver {
     const A: number[] = [], B: number[] = [], had = new Set<number>(); let set: [number, number][] = []; const flush = () => { let l = set; set = []; while (l.length) { const now: [number, number][] = [], on = new Set<number>(), later: [number, number][] = []; for (const t of l) { if (now.length < 4 && !on.has(t[0]) && !on.has(t[1])) { now.push(t); on.add(t[0]); on.add(t[1]); } else later.push(t); if (now.length === 4 && later.length > 12) { later.push(...l.slice(l.indexOf(t) + 1)); break; } } while (now.length < 4) now.push([room, room + 1]); for (const [a, b] of now) { A.push(a); B.push(b); } l = later; } }, add = (a: number, b: number) => { const k = a < b ? a * room + b : b * room + a; if (had.has(k)) return; had.add(k); set.push([a, b]); };
     // Row by row from the top to the bottom, so that what hangs is pulled right from where it hangs.
     const row = (i: number) => m.at[q[i * 4] * 2 + 1], col = (i: number) => m.at[q[i * 4] * 2], order = Array.from({ length: m.count }, (_, i) => i).sort((a, b) => of[q[a * 4]] - of[q[b * 4]] || row(b) - row(a) || col(a) - col(b)), rows: number[][] = []; order.forEach((i, k) => { const l = order[k - 1]; if (l === undefined || row(l) !== row(i) || of[q[l * 4]] !== of[q[i * 4]]) rows.push([]); rows[rows.length - 1].push(i); });
-    for (const r of rows) { for (const e of [0, 1]) { for (const i of r) if ((col(i) & 1) === e) add(q[i * 4 + 3], q[i * 4 + 2]); flush(); } for (const i of r) add(q[i * 4 + 3], q[i * 4]); for (const i of r) add(q[i * 4 + 2], q[i * 4 + 1]); flush(); for (const e of [0, 1]) { for (const i of r) if ((col(i) & 1) === e) add(q[i * 4], q[i * 4 + 1]); flush(); } } this.straight = A.length;
+    for (const r of rows) { for (const i of r) add(q[i * 4 + 3], q[i * 4]); for (const i of r) add(q[i * 4 + 2], q[i * 4 + 1]); flush(); } this.across = A.length;
+    // And column by column, for what hangs on a side.
+    const cols = new Map<number, number[]>(); for (const i of order) { const k = of[q[i * 4]] * 65536 + col(i), l = cols.get(k); if (l) l.push(i); else cols.set(k, [i]); } for (const [, r] of [...cols].sort((a, b) => a[0] - b[0])) { for (const i of r) { add(q[i * 4 + 3], q[i * 4 + 2]); add(q[i * 4], q[i * 4 + 1]); } flush(); } this.straight = A.length;
     for (const r of rows) { for (const i of r) add(q[i * 4], q[i * 4 + 2]); flush(); for (const i of r) add(q[i * 4 + 1], q[i * 4 + 3]); flush(); }
     const t = A.length, real = (name: Name, k: number) => this.list(name, k) as Float32Array, whole = (name: Name, k: number) => this.list(name, k) as Int32Array; this.ta = whole('ta', t); this.tb = whole('tb', t); this.ta.set(A); this.tb.set(B); this.tl = real('tl', t); this.ti = real('ti', t); const tm = real('tm', t); this.pulled = real('pulled', t); this.pulled.fill(0); this.tk = new Float32Array(t); this.ts = new Float32Array(t).fill(Infinity); this.tl.fill(1); tm.fill(1);
     for (let i = 0; i < t; i++) {
@@ -88,11 +90,11 @@ export class Solver {
     const L: number[][] = [], C: number[][] = [];
     for (let i = 0; i < n; i++) for (const [back, on] of [[0, 1], [2, 3]]) {
       const a = nb[i * 4 + back], b = nb[i * 4 + on]; if (a >= 0 && b >= 0) C.push([a, i, b]);
-      // Long threads start at every few points and go eight and thirty-two points far.
-      for (const far of [FAR, FAR * 4]) { if (m.at[i * 2 + (on === 1 ? 0 : 1)] % (far / 2)) continue; let e = i, k = 0; while (k < far && nb[e * 4 + on] >= 0) { e = nb[e * 4 + on]; k++; } if (k > far / 4) L.push([i, e, k]); }
+      // Long threads go eight and thirty-two points far. They start at every point, or lines would show where they end.
+      for (const far of [FAR, FAR * 4]) { let e = i, k = 0; while (k < far && nb[e * 4 + on] >= 0) { e = nb[e * 4 + on]; k++; } if (k > far / 4) L.push([i, e, k]); }
     }
     const line = (c: number[]) => (m.at[c[1] * 2 + 1] !== m.at[c[0] * 2 + 1] ? 3 : m.at[c[1] * 2] % 3); C.sort((a, b) => of[a[1]] - of[b[1]] || m.at[b[1] * 2 + 1] - m.at[a[1] * 2 + 1] || line(a) - line(b) || m.at[a[1] * 2] - m.at[b[1] * 2]); L.sort((a, b) => b[2] - a[2]);
-    whole('la', L.length).set(L.map((x) => x[0])); whole('lb', L.length).set(L.map((x) => x[1])); real('ll', L.length).set(L.map(([a, b]) => { const dx = uv[a * 2] - uv[b * 2], dy = uv[a * 2 + 1] - uv[b * 2 + 1]; return Math.sqrt(dx * dx + dy * dy) * (1 + fab[of[a]].give); }));
+    whole('la', L.length).set(L.map((x) => x[0])); whole('lb', L.length).set(L.map((x) => x[1])); real('ll', L.length).set(L.map(([a, b]) => { const dx = uv[a * 2] - uv[b * 2], dy = uv[a * 2 + 1] - uv[b * 2 + 1]; return Math.sqrt(dx * dx + dy * dy) * (1 + fab[of[a]].give + 0.05); }));
     // Patches of eight by eight squares, to find out quickly where nothing can touch.
     const ids = new Map<string, number>(), where: number[] = [], patch = (i: number) => { const a = m.at[i * 2] >> 3, b = m.at[i * 2 + 1] >> 3, k = `${of[i]}/${a}/${b}`; let p = ids.get(k); if (p === undefined) { ids.set(k, (p = ids.size)); where.push(a, b, of[i], 0); } return p; }, op = whole('ofPoint', n), oq = whole('ofQuad', m.count); for (let i = 0; i < n; i++) op[i] = patch(i); for (let i = 0; i < m.count; i++) oq[i] = patch(q[i * 4]); const P = ids.size; whole('where', P * 4).set(where); real('low', P * 4); real('high', P * 4); real('way', P * 4); real('from2', P * 4); real('to2', P * 4); real('wide', P); whole('busy', P); this.set({ patches: P, whole: m.version === 1 ? 1 : 0 });
     const c = C.length; this.ba = whole('ba', c); this.bm = whole('bm', c); this.bb = whole('bb', c); this.bi = real('bi', c); this.bt = real('bt', c); this.bk = new Float32Array(c); this.bc = new Float32Array(c); C.forEach(([a, i, b], k) => { const f = fab[of[i]], g = m.gap[of[i]]; this.ba[k] = a; this.bm[k] = i; this.bb[k] = b; this.bk[k] = (g * g) / Math.max(1e-9, f.stiff); this.bc[k] = f.calm; });
@@ -143,7 +145,9 @@ export class Solver {
         const k = i * 4, a = x[k] - cx, b = x[k + 1] - cy, c = x[k + 2] - cz; let near = 1; if (R > 0) { const far = Math.sqrt(a * a + b * b + c * c), q = Math.min(1, far / R); near = 1 - q * q * (3 - 2 * q); if (near <= 0) continue; }
         if (f.kind === 'wind') {
           // Gusts travel with the wind. They are what makes a flag wave.
-          const g = 0.45, q = 1.1, y0 = (x[k] - u[0] * P * t) * q, y1 = (x[k + 1] - u[1] * P * t) * q, y2 = (x[k + 2] - u[2] * P * t) * q, amp = P * g * near, e = s.seed * 17.3; wind[k] += u[0] * P * near + lattice(y0 + e, y1, y2 + t * 0.7) * amp; wind[k + 1] += u[1] * P * near + lattice(y0 + 31.7, y1 + e, y2 - t * 0.6) * amp; wind[k + 2] += u[2] * P * near + lattice(y0 - 17.1, y1 + t * 0.5, y2 + e) * amp;
+          const g = 0.3, q = 1.4, y0 = (x[k] - u[0] * P * t) * q, y1 = (x[k + 1] - u[1] * P * t) * q, y2 = (x[k + 2] - u[2] * P * t) * q, amp = P * g * near, e = s.seed * 17.3; wind[k] += u[0] * P * near + lattice(y0 + e, y1, y2 + t * 0.7) * amp; wind[k + 1] += u[1] * P * near + lattice(y0 + 31.7, y1 + e, y2 - t * 0.6) * amp; wind[k + 2] += u[2] * P * near + lattice(y0 - 17.1, y1 + t * 0.5, y2 + e) * amp;
+          // Rolls of air that come off whatever holds the cloth, first to one side and then to the other. They run along with the wind and lean a little.
+          const w = Math.hypot(u[0], u[2]) || 1, along = x[k] * u[0] + x[k + 1] * u[1] + x[k + 2] * u[2] - 0.7 * P * t, roll = lattice(along * 1.5 + e, x[k + 1] * 0.7 + t * 0.3, 5.5 + s.seed) * P * near * ROLL; wind[k] += (-u[2] / w) * roll; wind[k + 2] += (u[0] / w) * roll;
         } else if (f.kind === 'point') { const far = Math.sqrt(a * a + b * b + c * c) + 1e-3, p = (P * near) / far; wind[k] += a * p; wind[k + 1] += b * p; wind[k + 2] += c * p; }
         else if (f.kind === 'twist') { const d = a * u[0] + b * u[1] + c * u[2], q0 = a - u[0] * d, q1 = b - u[1] * d, q2 = c - u[2] * d, far = Math.sqrt(q0 * q0 + q1 * q1 + q2 * q2) + 1e-3, p = (P * near) / far; wind[k] += (u[1] * q2 - u[2] * q1) * p; wind[k + 1] += (u[2] * q0 - u[0] * q2) * p; wind[k + 2] += (u[0] * q1 - u[1] * q0) * p; }
         else if (f.kind === 'noise') { const y0 = x[k] * f.grain, y1 = x[k + 1] * f.grain, y2 = x[k + 2] * f.grain, z = t * f.pace, p = P * near; wind[k] += lattice(y0, y1, y2 + z) * p * 1.6; wind[k + 1] += lattice(y0 + 31.7, y1, y2 + z) * p * 1.6; wind[k + 2] += lattice(y0, y1 + 17.1, y2 - z) * p * 1.6; }
@@ -158,7 +162,7 @@ export class Solver {
     // Bending comes to rest at most by a fifth in each small step. More would shake it up instead, because each bend only knows its own three points.
     for (let i = 0; i < this.bi.length; i++) { const sum = w[this.ba[i]] + 4 * w[this.bm[i]] + w[this.bb[i]]; if (!sum) { this.bi[i] = 0; continue; } const give = this.bk[i] * soft, rub = (this.bc[i] / h) * sum, calm = Math.min(0.2, rub / (rub + sum + give)); this.bt[i] = calm / sum; this.bi[i] = (1 - calm) / (sum + give) + calm / sum; } this.seamOf.forEach((k, i) => { this.ss[i] = s.seams[k]?.on ? Math.max(1e-3, s.seams[k].speed) : -1; });
     this.set({ h, fine, gravity: s.gravity, drag: s.air * HEAVY * 0.5, slow: 1 - Math.min(0.5, 0.06 * h * s.air), cap: (this.spacing * 0.9) / h, floorRough: s.floorRough, self: s.self ? 1 : 0, floor: s.floor ? 1 : 0, back: this.steps & 1 }); this.run();
-    this.steps++; this.time += 1 / RATE; const ripped = this.rip(s); if (this.unpick(s) || ripped) this.thread(s); this.feel(s);
+    this.steps++; this.time += 1 / RATE; const ripped = (this.steps & 1) === 0 && this.rip(s); if (this.unpick(s) || ripped) this.thread(s); this.feel(s);
   }
   /** Where each thing is at every small step. */
   private shapes(s: Scene, fine: number) {

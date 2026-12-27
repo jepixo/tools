@@ -55,7 +55,7 @@ void main(){
   float turn=ux.x*uy.y-uy.x*ux.y;vec3 t=(px*uy.y-py*ux.y)*sign(turn+1e-20);t=normalize(t-n*dot(t,n)+1e-9);vec3 b=normalize(cross(n,t));b*=sign(dot(b,(py*ux.x-px*uy.x)*sign(turn+1e-20))+1e-20);
   float see=1.;vec2 q01=zU/zSIZE;vec3 flat_=n;${print ? 'vec2 pq=(q01-.5)*zFIT.xy;pq=zFIT.z>1.?fract(pq*zFIT.z+.5):pq+.5;vec4 pic=min(pq.x,pq.y)<0.||max(pq.x,pq.y)>1.?vec4(0.):textureGrad(zPIC,pq,ux/zSIZE*zFIT.xy*zFIT.z,uy/zSIZE*zFIT.xy*zFIT.z);if(zCUT>0){see=pic.a;pic.a=1.;}' : ''}
   /* Threads get lost when they are smaller than a point of the picture. What stays is their mean. */
-  vec2 c=zU/zSTEP;float wide=max(length(dFdx(c)),length(dFdy(c))),near=zWEAVE==5?0.:1.-smoothstep(.2,.62,wide),top=zWEAVE==1||zWEAVE==2?.77:zWEAVE==0?.5:1.,high=.75;vec2 g=vec2(0.);
+  vec2 c=zU/zSTEP;float wide=max(length(dFdx(c)),length(dFdy(c))),near=zWEAVE==5?0.:1.-smoothstep(.16,.42,wide),top=zWEAVE==1||zWEAVE==2?.77:zWEAVE==0?.5:1.,high=.75;vec2 g=vec2(0.);
   if(near>.003){vec2 h=zThread(c,zWEAVE);float e=.12;g=vec2(zThread(c+vec2(e,0.),zWEAVE).x-h.x,zThread(c+vec2(0.,e),zWEAVE).x-h.x)/e*zDEEP*near;g=clamp(g,-1.6,1.6);top=mix(top,h.y,near);high=mix(high,.62+.3*h.x,near);}
   if(zCREASE>0.){vec2 k=zU*7.;float e=.05,h=zFold(k);g+=vec2(zFold(k+vec2(e,0.))-h,zFold(k+vec2(0.,e))-h)/e*zCREASE*.55;}
   n=normalize(n-side*(t*g.x*side+b*g.y)*vec3(1.));if(dot(n,v)<.02)n=normalize(n+v*(.04-dot(n,v)));t=normalize(t-n*dot(t,n));b=cross(n,t);
@@ -80,7 +80,7 @@ void main(){
   vec3 o=(base*(sum*(1.-zTHRU*.35)+sky.rgb+back)+shine+env)*zEXPO;zOUT=vec4(min(zSrgb(zFilm(o)),1.)*see,see);
 }`; };
 /** The floor shows only its shadow, and things only cut a hole into the picture, or stand there in plaster. */
-const GROUND = `${HEAD}in vec3 zP,zN;in vec2 zU;in float zT;out vec4 zOUT;${LIGHTS}uniform int zWHAT;uniform float zDARK,zEXPO,zFAR;void main(){vec3 n=normalize(zN);if(zWHAT==1){zOUT=vec4(0.);return;}vec3 full=vec3(0.),lit=vec3(0.);for(int i=0;i<zLAMPS;i++){vec4 l=zLamp(i,zP);float c=max(dot(n,l.xyz),0.)*l.w;full+=zLC[i].rgb*c;if(c>0.)lit+=zLC[i].rgb*c*zSeen(i,zP+n*.006,zSOFT*(zWHAT==0?2.5:1.));}vec4 sky=zHeaven(zP,n,zWHAT==0?.13:0.);
+const GROUND = `${HEAD}in vec3 zP,zN;in vec2 zU;in float zT;out vec4 zOUT;${LIGHTS}uniform int zWHAT;uniform float zDARK,zEXPO,zFAR;void main(){vec3 n=normalize(zN);if(zWHAT==1){zOUT=vec4(0.);return;}vec3 full=vec3(0.),lit=vec3(0.);for(int i=0;i<zLAMPS;i++){vec4 l=zLamp(i,zP);float c=max(dot(n,l.xyz),0.)*l.w;full+=zLC[i].rgb*c;if(c>0.)lit+=zLC[i].rgb*c*zSeen(i,zP+n*.006,zSOFT*(zWHAT==0?2.5:1.));}vec4 sky=zHeaven(zP,n,zWHAT==0?.13:.06);
 if(zWHAT==2){zOUT=vec4(zSrgb(zFilm(vec3(.62,.6,.58)*(lit+sky.rgb)*zEXPO)),1.);return;}full+=zSKY*.9;lit+=zSKY*.9*sky.a;float k=dot(lit,vec3(.333))/max(dot(full,vec3(.333)),1e-4);float far=1.-smoothstep(zFAR*.5,zFAR,length(zP.xz));zOUT=vec4(0.,0.,0.,clamp((1.-k)*zDARK,0.,1.)*far);}`;
 /** Out of what four looks at each point gave, into the picture that the graph goes on with. */
 const LAST = `${HEAD}precision highp sampler2D;in vec2 u;uniform sampler2D s;uniform int zGREY;out vec4 o;void main(){o=texture(s,u);if(zGREY>0){o=vec4(o.aaa,1.);return;}o.rgb/=max(o.a,1e-4);}`, FLAT = '#version 300 es\nlayout(location=0) in vec2 p;out vec2 u;void main(){u=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
