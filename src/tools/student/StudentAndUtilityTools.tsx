@@ -57,31 +57,6 @@ export const QrCodeTool: React.FC<ToolContextProps> = ({ preset, initialQuery })
   );
 };
 
-/* 6. Password Generator */
-export const PasswordGenTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [len, setLen] = useState(16);
-  const [symbols, setSymbols] = useState(true);
-  const gen = (length = len, symbolsToo = symbols) => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789' + (symbolsToo ? '!@#$%^&*_-+=' : '');
-    const arr = new Uint32Array(length);
-    crypto.getRandomValues(arr);
-    return Array.from(arr, (n) => chars[n % chars.length]).join('');
-  };
-  const [pw, setPw] = useState(() => gen());
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <div className="row">
-        <label className="row" style={{ gap: 6 }}><span>{t('student.length', { count: len })}</span><input type="range" min={8} max={48} value={len} onChange={(e) => { const n = Number(e.target.value); setLen(n); setPw(gen(n)); }} /></label>
-        <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={symbols} onChange={(e) => { setSymbols(e.target.checked); setPw(gen(len, e.target.checked)); }} /><span>{t('student.symbols')}</span></label>
-        <button type="button" className="btn" onClick={() => setPw(gen())}>{t('student.regenerate')}</button>
-        <button type="button" className="btn-ye" onClick={() => copyToClipboard(pw)}>{t('common.copy')}</button>
-      </div>
-      <div className="stat-card"><Drum each style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{pw}</Drum></div>
-    </div>
-  );
-};
-
 /* 9. Random Picker & Teams */
 export const RandomPickerTool: React.FC<ToolContextProps> = () => {
   const { t, intlLocale } = useI18n();

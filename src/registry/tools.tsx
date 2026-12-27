@@ -15,7 +15,6 @@ const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
 const loadVideoStudio = () => import('../tools/video/VideoStudioTool');
 const loadImageStudio = () => import('../tools/image/studio/ImageStudio');
 const loadAudioGranular = () => import('../tools/audio/AudioGranularTools');
-const loadText = () => import('../tools/text/TextTools');
 const loadDev = () => import('../tools/dev/DevTools');
 const loadCalc = () => import('../tools/calc/CalcTools');
 const loadStudent = () => import('../tools/student/StudentAndUtilityTools');
@@ -47,19 +46,19 @@ const FaviconPackTool = lazyTool(loadImgQuick, 'FaviconPackTool');
 const PassportSheetTool = lazyTool(() => import('../tools/image/passport/PassportSheet'), 'PassportSheetTool');
 const WordCounterTool = lazyTool(() => import('../tools/text/WordCounter'), 'WordCounterTool');
 const CaseConverterTool = lazyTool(() => import('../tools/text/CaseConverter'), 'CaseConverterTool');
-const CleanTextTool = lazyTool(loadText, 'CleanTextTool');
-const LineToolsTool = lazyTool(loadText, 'LineToolsTool');
+const CleanTextTool = lazyTool(() => import('../tools/text/CleanText'), 'CleanTextTool');
+const LineToolsTool = lazyTool(() => import('../tools/text/LineTools'), 'LineToolsTool');
 const JsonFormatterTool = lazyTool(() => import('../tools/dev/JsonTools'), 'JsonFormatterTool');
-const Base64Tool = lazyTool(loadText, 'Base64Tool');
-const UrlEncodeTool = lazyTool(loadText, 'UrlEncodeTool');
-const HashGeneratorTool = lazyTool(loadDev, 'HashGeneratorTool');
+const Base64Tool = lazyTool(() => import('../tools/dev/Encoders'), 'Base64Tool');
+const UrlEncodeTool = lazyTool(() => import('../tools/dev/Encoders'), 'UrlEncodeTool');
+const HashGeneratorTool = lazyTool(() => import('../tools/dev/Hashes'), 'HashGeneratorTool');
 const UuidGeneratorTool = lazyTool(loadDev, 'UuidGeneratorTool');
-const JwtDecoderTool = lazyTool(loadDev, 'JwtDecoderTool');
-const TimestampConverterTool = lazyTool(loadDev, 'TimestampConverterTool');
-const RegexTesterTool = lazyTool(loadDev, 'RegexTesterTool');
+const JwtDecoderTool = lazyTool(() => import('../tools/dev/Jwt'), 'JwtDecoderTool');
+const TimestampConverterTool = lazyTool(() => import('../tools/dev/When'), 'TimestampConverterTool');
+const RegexTesterTool = lazyTool(() => import('../tools/dev/Regex'), 'RegexTesterTool');
 const TextDiffTool = lazyTool(() => import('../tools/text/TextDiff'), 'TextDiffTool');
 const JsonCsvTool = lazyTool(() => import('../tools/dev/JsonTools'), 'JsonCsvTool');
-const ColorContrastTool = lazyTool(loadDev, 'ColorContrastTool');
+const ColorContrastTool = lazyTool(() => import('../tools/color/Contrast'), 'ColorContrastTool');
 const PercentageCalcTool = lazyTool(() => import('../tools/calc/Percent'), 'PercentageCalcTool');
 const EmiCalcTool = lazyTool(() => import('../tools/calc/Loans'), 'EmiCalcTool');
 const GstCalcTool = lazyTool(() => import('../tools/calc/Gst'), 'GstCalcTool');
@@ -77,7 +76,7 @@ const AttendanceTool = lazyTool(loadStudent, 'AttendanceTool');
 const CitationTool = lazyTool(() => import('../tools/student/Citation'), 'CitationTool');
 const PomodoroTool = lazyTool(() => import('../tools/time/Pomodoro'), 'PomodoroTool');
 const QrCodeTool = lazyTool(loadStudent, 'QrCodeTool');
-const PasswordGenTool = lazyTool(loadStudent, 'PasswordGenTool');
+const PasswordGenTool = lazyTool(() => import('../tools/dev/Password'), 'PasswordGenTool');
 const ColorConverterTool = lazyTool(() => import('../tools/color/ColorConverter'), 'ColorConverterTool');
 const TimeZoneTool = lazyTool(() => import('../tools/time/TimeZones'), 'TimeZoneTool');
 const RandomPickerTool = lazyTool(loadStudent, 'RandomPickerTool');
@@ -3038,8 +3037,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'clean-text',
     name: 'Clean Text',
     category: 'Text',
-    description: 'Strip extra spaces, line breaks, HTML tags & non-ASCII characters',
-    keywords: ['clean text', 'strip html', 'remove spaces', 'remove line breaks', 'remove extra spaces', 'paste as plain text', 'remove formatting', 'fix pdf copy'],
+    description: 'Take extra spaces, hidden characters, HTML, emoji and curly quotes out of a pasted text',
+    keywords: ['clean text', 'strip html', 'html to text', 'remove spaces', 'remove line breaks', 'remove extra spaces', 'paste as plain text', 'remove formatting', 'fix pdf copy', 'remove emoji', 'zero width space', 'hidden characters', 'invisible characters', 'straight quotes', 'remove accents', 'remove links from text'],
     phrases: ['clean messy text'],
     accepts: ['text'],
     component: CleanTextTool,
@@ -3049,8 +3048,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'line-tools',
     name: 'Line Tools',
     category: 'Text',
-    description: 'Deduplicate, sort, reverse, number & remove empty lines',
-    keywords: ['sort lines', 'deduplicate', 'unique lines', 'reverse lines', 'remove duplicates from list', 'alphabetical order', 'sort list', 'a to z', 'number lines'],
+    description: 'Sort, shuffle, number and dedupe lines, add text to each, or join and split them',
+    keywords: ['sort lines', 'deduplicate', 'unique lines', 'reverse lines', 'remove duplicates from list', 'alphabetical order', 'sort list', 'a to z', 'number lines', 'shuffle list', 'count duplicates', 'add text to each line', 'lines to comma separated', 'comma separated to lines', 'join lines', 'split text into lines', 'sort numbers'],
     phrases: ['remove duplicate lines'],
     accepts: ['text'],
     component: LineToolsTool,
@@ -3072,8 +3071,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'base64-encode-and-decode',
     name: 'Base64 Encode & Decode',
     category: 'Text',
-    description: 'Encode UTF-8 text to Base64 or decode Base64 strings',
-    keywords: ['base64', 'encode', 'decode', 'base64 decoder', 'base64 to text'],
+    description: 'Text, pictures and files to Base64 and back',
+    keywords: ['base64', 'base64 decode', 'base64 encode', 'image to base64', 'base64 to image', 'file to base64', 'base64 to pdf', 'base64 to file', 'data uri', 'data url', 'base64url'],
     phrases: ['decode base64 string'],
     accepts: ['text'],
     component: Base64Tool,
@@ -3083,8 +3082,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'url-encode-and-decode',
     name: 'URL Encode & Decode',
     category: 'Text',
-    description: 'Percent-encode or decode URLs and query parameters',
-    keywords: ['url encode', 'url decode', 'percent encode', 'url decoder', 'percent decode', '%20'],
+    description: 'Encode or decode a link, and take it apart into its parts',
+    keywords: ['url encode', 'url decode', 'percent encode', 'url decoder', 'percent decode', '%20', 'encode link', 'url parser', 'query string', 'url parameters', 'utm parameters', 'split url'],
     phrases: ['decode url string'],
     accepts: ['text'],
     component: UrlEncodeTool,
@@ -3096,8 +3095,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'hash-generator',
     name: 'Hash Generator',
     category: 'Developer',
-    description: 'Compute SHA-1, SHA-256, SHA-384 & SHA-512 hashes locally',
-    keywords: ['hash', 'sha256', 'sha512', 'checksum', 'sha1', 'hash calculator', 'file checksum', 'hash text'],
+    description: 'MD5, SHA-1, SHA-256 and SHA-512 of a text or a file of any size, checked against yours',
+    keywords: ['hash', 'md5', 'sha256', 'sha512', 'checksum', 'sha1', 'sha384', 'hmac', 'hash calculator', 'file checksum', 'verify download', 'md5 of a file', 'sha256 of a file', 'compare checksum', 'hash text'],
     phrases: ['generate sha256 hash'],
     accepts: ['text'],
     component: HashGeneratorTool,
@@ -3117,8 +3116,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'jwt-decoder',
     name: 'JWT Decoder',
     category: 'Developer',
-    description: 'Inspect JWT headers & payloads offline',
-    keywords: ['jwt', 'json web token', 'decode jwt', 'jwt parser', 'read token'],
+    description: 'What a JWT says, when it ends, and whether its signature is genuine',
+    keywords: ['jwt', 'json web token', 'decode jwt', 'jwt parser', 'read token', 'jwt expired', 'verify jwt', 'jwt signature', 'bearer token', 'access token'],
     phrases: ['decode a jwt token'],
     accepts: ['text'],
     popular: true,
@@ -3129,8 +3128,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'timestamp-converter',
     name: 'Timestamp Converter',
     category: 'Developer',
-    description: 'Convert Unix epoch seconds/ms to UTC & local dates',
-    keywords: ['unix', 'epoch', 'timestamp', 'epoch converter', 'unix time', 'unix to date', 'date to unix'],
+    description: 'Unix time to a date and a date to Unix time, in any time zone',
+    keywords: ['unix', 'epoch', 'timestamp', 'epoch converter', 'unix time', 'unix to date', 'date to unix', 'date to timestamp', 'milliseconds to date', 'iso 8601', 'epoch to ist'],
     phrases: ['convert unix timestamp'],
     component: TimestampConverterTool,
   },
@@ -3139,8 +3138,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'regex-tester',
     name: 'Regex Tester',
     category: 'Developer',
-    description: 'Test regular expressions and inspect matches live',
-    keywords: ['regex', 'regexp', 'regular expression', 'test regex', 'regex checker'],
+    description: 'See what a pattern matches in your text, with groups, replacing and ready-made patterns',
+    keywords: ['regex', 'regexp', 'regular expression', 'test regex', 'regex checker', 'regex replace', 'find and replace', 'extract emails', 'extract links from text', 'extract phone numbers', 'capture groups', 'pattern match'],
     phrases: ['test a regex pattern'],
     accepts: ['text'],
     component: RegexTesterTool,
@@ -3173,8 +3172,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'color-contrast-checker',
     name: 'Color Contrast Checker',
     category: 'Developer',
-    description: 'Check WCAG AA & AAA contrast ratios for foreground/background pairs',
-    keywords: ['contrast', 'wcag', 'accessibility', 'colour contrast', 'color accessibility', 'readable text colour'],
+    description: 'WCAG contrast of two colors for text, large text and icons, with the nearest color that passes',
+    keywords: ['contrast', 'wcag', 'accessibility', 'colour contrast', 'color accessibility', 'readable text colour', 'contrast ratio', 'aa aaa', 'accessible color', 'text on background color'],
     phrases: ['check color contrast'],
     component: ColorContrastTool,
   },
@@ -3384,8 +3383,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'password-generator',
     name: 'Password Generator',
     category: 'Utilities',
-    description: 'Cryptographically random passwords via Web Crypto',
-    keywords: ['password', 'random password', 'strong password', 'password maker', 'secure password'],
+    description: 'A strong random password, or words that are easy to remember',
+    keywords: ['password', 'random password', 'strong password', 'password maker', 'secure password', 'passphrase', 'memorable password', 'diceware', 'password strength', 'bulk passwords', 'random string'],
     phrases: ['generate a strong password'],
     component: PasswordGenTool,
   },

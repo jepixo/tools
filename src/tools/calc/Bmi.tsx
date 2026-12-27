@@ -20,7 +20,7 @@ export const BmiCalcTool: React.FC<ToolContextProps> = () => {
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-3">
-        <label className="field"><span className="field-label">{t('q.unit')}</span><Select label={t('q.unit')} value={unit} onChange={change}><option value="kg">{t('q.bmi.metric')}</option><option value="lb">{t('q.bmi.imperial')}</option></Select></label>
+        <label className="field"><span className="field-label">{t('q.bmi.units')}</span><Select label={t('q.bmi.units')} value={unit} onChange={change}><option value="kg">{t('q.bmi.metric')}</option><option value="lb">{t('q.bmi.imperial')}</option></Select></label>
         <Num label={`${t('q.weight')} (${unit})`} value={weight} onChange={setWeight} />
         {metric ? <Num label={`${t('q.height')} (cm)`} value={cm} onChange={setCm} /> : <div className="field quick-pair" style={{ gridTemplateColumns: '1fr 1fr' }}><Num label={`${t('q.height')} (ft)`} value={ft} onChange={setFt} /><Num label="in" value={inch} onChange={setInch} /></div>}
       </div>

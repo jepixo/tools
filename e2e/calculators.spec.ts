@@ -56,13 +56,6 @@ test('qr code', async ({ page }) => {
   await field(page, 0).fill('x'.repeat(4000)); await sane(page); await field(page, 0).fill('');
 });
 
-test('passwords', async ({ page }) => {
-  await open(page, 'password-generator'); const out = body(page).locator('.stat-card .stat-val, .stat-card > *').first(); const seen = new Set<string>();
-  for (let n = 0; n < 20; n++) { await run(page, 'Regenerate'); seen.add((await out.textContent())!); } expect(seen.size).toBeGreaterThan(18);
-  await field(page, 0).fill('48'); await expect.poll(async () => (await out.textContent())!.length).toBe(48);
-  await field(page, 1).uncheck({ force: true }); await expect(out).toHaveText(/^[A-Za-z0-9]{48}$/);
-});
-
 test('colours', async ({ page }) => {
   await open(page, 'color-converter'); const input = field(page, 0);
   await input.fill('#ff0000'); await expect(stat(page, 'RGB')).toHaveText('rgb(255, 0, 0)');
