@@ -654,7 +654,7 @@ export default {
   'q.oc.words': 'The words in it',
   'q.sc.drop': 'Drop photos of paper here, or click to choose',
   'q.sc.camera': 'Take a photo',
-  'q.sc.more': 'Next page',
+  'q.sc.more': 'Photo of another page',
   'q.sc.corners': 'Move the corners',
   'q.sc.done': 'Done',
   'q.sc.unsure': 'The edges of the paper don’t stand out here, so the whole photo is used. You can move the corners.',

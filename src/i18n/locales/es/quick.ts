@@ -654,7 +654,7 @@ const quick: Record<keyof typeof en, Message> = {
   'q.oc.words': 'Las palabras',
   'q.sc.drop': 'Suelta aquí fotos de papeles, o haz clic para elegir',
   'q.sc.camera': 'Hacer una foto',
-  'q.sc.more': 'Otra página',
+  'q.sc.more': 'Foto de otra página',
   'q.sc.corners': 'Mover las esquinas',
   'q.sc.done': 'Listo',
   'q.sc.unsure': 'Los bordes del papel no se distinguen, así que se usa toda la foto. Puedes mover las esquinas.',
