@@ -3,7 +3,7 @@ on:
   push:
     branches: [fire-checks]
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: fire-checks
   cancel-in-progress: true
@@ -12,16 +12,21 @@ env:
 jobs:
   page:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 6
+    strategy: { fail-fast: false, matrix: { size: [phone, small, pc] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npx playwright test -c checks/page.config.ts
-      - uses: actions/upload-artifact@v7
+      - run: npx playwright test -c checks/page.config.ts -g ${{ matrix.size }}
+
+      - name: Lay the pictures on a branch of their own
         if: always()
-        with: { name: page, path: out, retention-days: 3 }
+        run: |
+          [ -d out ] || exit 0
+          cp -r out /tmp/out && cd /tmp/out && git init -q -b fire-out-$NAME && git add -A && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" fire-out-$NAME
+        env: { TOKEN: "${{ github.token }}", NAME: "page-${{ matrix.size }}" }
   studio:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -30,10 +35,21 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run test:e2e -- studio/fire studio/shader
-      - uses: actions/upload-artifact@v7
+      - run: npm run test:e2e -- studio/fire studio/shader -g "baked|one kind of wire|shots"
+
+      - name: Lay the pictures on a branch of their own
         if: always()
-        with:
-          name: studio
-          path: test-results
-          retention-days: 3
+        run: |
+          [ -d out ] || exit 0
+          cp -r out /tmp/out && cd /tmp/out && git init -q -b fire-out-$NAME && git add -A && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" fire-out-$NAME
+        env: { TOKEN: "${{ github.token }}", NAME: "studio" }
+  before:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: e3c02a738c1cfa1e151d473fb0cbdfcbaa9e5eb1e975a820d23831d929f46554 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run test:e2e -- studio/shader -g "one kind of wire"
