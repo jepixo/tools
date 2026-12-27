@@ -28,7 +28,7 @@ export interface Cut { shape: Shape; on: boolean }
 export interface Hand { id: number; /** The point, and how far around it the grip reaches in metres. */ i: number; wide: number; to: V3 }
 export interface Scene {
   pieces: { piece: Piece; fabric: Fabric; pins: Pin[] }[]; seams: Seam[]; solids: Solid[]; cuts: Cut[]; forces: Force[]; hands?: Hand[];
-  gravity: number; /** How much the air holds on to it. */ air: number; floor: boolean; floorRough: number; /** Whether it feels itself. */ self: boolean; /** Small steps in one step. */ fine: number; seed: number; /** How long a step is, as a share of a sixtieth of a second. */ pace?: number;
+  gravity: number; /** How much the air holds on to it. */ air: number; /** Air that is blown into each piece and pushes out through its front, in newtons on a square metre. */ puff?: number[]; floor: boolean; floorRough: number; /** Whether it feels itself. */ self: boolean; /** Small steps in one step. */ fine: number; seed: number; /** How long a step is, as a share of a sixtieth of a second. */ pace?: number;
 }
 /** Steps a second. */
 export const RATE = 60;
@@ -154,6 +154,7 @@ export class Solver {
         else if (f.kind === 'noise') { const y0 = x[k] * f.grain, y1 = x[k + 1] * f.grain, y2 = x[k + 2] * f.grain, z = t * f.pace, p = P * near; wind[k] += lattice(y0, y1, y2 + z) * p * 1.6; wind[k + 1] += lattice(y0 + 31.7, y1, y2 + z) * p * 1.6; wind[k + 2] += lattice(y0, y1 + 17.1, y2 - z) * p * 1.6; }
         else { const p = -P * near; air[k] += v[k] * p; air[k + 1] += v[k + 1] * p; air[k + 2] += v[k + 2] * p; }
       } }
+    if (s.puff?.some((p) => p)) { const { w, quads: q, of } = this; for (let k = 0; k < m.count; k++) { const o = k * 4, p = s.puff[of[q[o]]] ?? 0; if (!p) continue; const [a, b, c, d] = [q[o] * 4, q[o + 1] * 4, q[o + 2] * 4, q[o + 3] * 4], e0 = x[c] - x[a], e1 = x[c + 1] - x[a + 1], e2 = x[c + 2] - x[a + 2], f0 = x[d] - x[b], f1 = x[d + 1] - x[b + 1], f2 = x[d + 2] - x[b + 2], z = p / 8, n0 = (e1 * f2 - e2 * f1) * z, n1 = (e2 * f0 - e0 * f2) * z, n2 = (e0 * f1 - e1 * f0) * z; for (const i of [a, b, c, d]) { const g = w[i / 4]; air[i] += n0 * g; air[i + 1] += n1 * g; air[i + 2] += n2 * g; } } }
   }
   step(s: Scene) {
     const { m, w, ws, ta, tb } = this, fine = Math.min(64, Math.max(4, Math.round((s.fine * Math.max(1, this.long_ / 60)) / 4) * 4)), long = Math.min(1.6, Math.max(0.01, s.pace ?? 1)), h = long / RATE / fine, soft = 1 / (h * h);

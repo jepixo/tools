@@ -22,9 +22,9 @@ const apart = (a: number[], b: number[]) => a.reduce((s, x, i) => s + Math.abs(x
 const black = async (page: Page) => { page.setDefaultTimeout(15_000); await still(page, '#000000'); };
 
 at(ALL, () => {
-  test('the Add menu has whole cloths in it: a flag comes as one node with its dials, and one step takes it back', async ({ vid: page }) => {
-    test.setTimeout(120_000); await black(page); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Cloth', 'Flag'); await expect.poll(async () => (await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Flag']); await shut(page);
-    const l = await nodes(page), g = l.find((n) => n.kind === 'group')!; expect(g.face.knobs.map((k: { id: string }) => k.id)).toEqual(['g.size', 'g.wind', 'g.soft', 'g.detail']); expect(red(await exact(page, 0.5))).toBeGreaterThan(60); await undo(page); await expect.poll(async () => (await nodes(page)).length).toBe(1);
+  test('the Add menu has whole cloths in it: a curtain comes as one node with its dials, and one step takes it back', async ({ vid: page }) => {
+    test.setTimeout(120_000); await black(page); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Cloth', 'Curtain'); await expect.poll(async () => (await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Curtain']); await shut(page);
+    const l = await nodes(page), g = l.find((n) => n.kind === 'group')!; expect(g.face.knobs.map((k: { id: string }) => k.id)).toEqual(['g.size', 'g.wind', 'g.soft', 'g.detail']); expect(mean(await exact(page, 0.5), 0.35, 0.3, 0.65, 0.5)[0]).toBeGreaterThan(50); await undo(page); await expect.poll(async () => (await nodes(page)).length).toBe(1);
   });
 });
 test('a sheet hangs from its pins, and falls when they let go', async ({ vid: page }) => {
@@ -38,13 +38,13 @@ test('what the layer shows is printed on it, and lies the right way up', async (
   test.setTimeout(120_000); page.setDefaultTimeout(15_000); await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d')!; g.fillStyle = '#10c020'; g.fillRect(0, 0, 640, 180); g.fillStyle = '#1030e0'; g.fillRect(0, 180, 640, 180); await window.S().take([new File([await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!)))], 'half.png', { type: 'image/png' })], true); }); await expect.poll(() => page.evaluate(() => window.S().project.clips.length)).toBe(1);
   await lay(page, [...SHEET({}, { print: 'in' }), { id: 'z', v: {}, from: ['cloth'], out: true }]); const d = await exact(page, 0.6), up = mean(d, 0.46, 0.3, 0.54, 0.42), low = mean(d, 0.46, 0.6, 0.54, 0.72); expect(up[1]).toBeGreaterThan(up[2] * 2); expect(low[2]).toBeGreaterThan(low[1] * 2);
 });
-test('cloth that is pulled too hard tears, and tough cloth does not', async ({ vid: page }) => {
-  test.setTimeout(120_000); await black(page); const pulled = (tear: number) => [...SHEET({}, { i2: 'hand' }).map((n) => (n.id === 'fab' ? { ...n, v: { ...n.v, 's.clothfabric.tears': 1, 's.clothfabric.tear': tear } } : n)), sh('hand', 'clothpin', {}, { side: 2, 'move.y': -1.2 }), OVER];
-  await lay(page, pulled(0.3)); const torn = await exact(page, 1.2); await lay(page, pulled(3)); const whole = await exact(page, 1.2); expect(red(torn)).toBeLessThan(red(whole) * 0.85);
+test('cloth that is pulled too hard tears, and cloth that never tears does not', async ({ vid: page }) => {
+  test.setTimeout(120_000); await black(page); const pulled = (tears: number) => [...SHEET({}, { i2: 'hand' }).map((n) => (n.id === 'fab' ? { ...n, v: { ...n.v, 's.clothfabric.tears': tears, 's.clothfabric.tear': 0.3 } } : n)), sh('hand', 'clothpin', {}, { side: 2, 'move.y': -1.2 }), OVER], low = (d: number[]) => mean(d, 0.4, 0.78, 0.6, 0.9)[0];
+  await lay(page, pulled(1)); const torn = await exact(page, 1.2); await lay(page, pulled(0)); const whole = await exact(page, 1.2); expect(low(whole)).toBeGreaterThan(40); expect(low(torn)).toBeLessThan(low(whole) / 3); expect(mean(torn, 0.4, 0.3, 0.6, 0.6)[0]).toBeGreaterThan(40);
 });
 test('a seam pulls two pieces together', async ({ vid: page }) => {
   test.setTimeout(120_000); await black(page); const two = (speed: number) => [sh('fab', 'clothfabric', {}, RED), sh('pins', 'clothpin'), sh('l', 'clothpiece', { fabric: 'fab', i1: 'pins' }, { wide: 0.6, high: 1, detail: 14, 'pos.x': -0.55, 'pos.y': 1 }), sh('r', 'clothpiece', { fabric: 'fab', i1: 'pins' }, { wide: 0.6, high: 1, detail: 14, 'pos.x': 0.55, 'pos.y': 1 }), sh('seam', 'clothseam', { a: 'l', b: 'r' }, { sideA: 1, sideB: 3, speed, from: 0.5, till: 1 }), sh('sim', 'clothsim', { p1: 'l', p2: 'r', s1: 'seam' }, { fine: 4 }), sh('cloth', 'cloth', { sim: 'sim' }, { above: 0, back: 1, dark: 0 }), OVER];
-  await lay(page, two(0.01)); const open = mean(await exact(page, 1), 0.48, 0.62, 0.52, 0.7)[0]; await lay(page, two(2)); const shut_ = mean(await exact(page, 1), 0.48, 0.62, 0.52, 0.7)[0]; expect(open).toBeLessThan(8); expect(shut_).toBeGreaterThan(30);
+  await lay(page, two(0.01)); const open = mean(await exact(page, 1), 0.48, 0.32, 0.52, 0.42)[0]; await lay(page, two(2)); const shut_ = mean(await exact(page, 1), 0.48, 0.32, 0.52, 0.42)[0]; expect(open).toBeLessThan(8); expect(shut_).toBeGreaterThan(30);
 });
 test('a cloth is baked and plays from its pictures', async ({ vid: page }) => {
   test.setTimeout(180_000); await black(page); await page.evaluate(() => { const s = window.S(); s.onClip(s.project.clips[0].id, { to: 0.4 }); }); await lay(page, [...SHEET(), OVER]); const live = await exact(page, 0.3); await show(page); const b = box(page, 'cloth'), un = b.getByRole('button', { name: 'Unfold', exact: true }).first(); if (await un.count()) await un.evaluate((x) => (x as HTMLElement).click());
