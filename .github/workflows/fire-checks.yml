@@ -32,7 +32,7 @@ jobs:
     if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2'
     runs-on: ubuntu-latest
     timeout-minutes: 22
-    strategy: { fail-fast: false, matrix: { include: [{ name: fire8, what: studio/fire }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: fire9, what: studio/fire }, { name: groups1, what: 'studio/groups' }, { name: graph1, what: 'studio/graph studio/nodes studio/shader' }, { name: gshots1, what: 'studio/shots -g groups' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
