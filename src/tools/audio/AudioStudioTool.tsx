@@ -27,6 +27,7 @@ import { WorksContext } from '../media/formulas';
 import { audioBook, renamedSound, soundWorks } from './book';
 import { DeskContext, OUT, OWN, write, type Out } from './Output';
 import { EMPTY, MASTER, Player, pieceOf, totalOf, type Piece, type Project } from './mixer';
+import { listen } from './record';
 import { PhoneStage } from '../media/Phone';
 import { StudioContext, showIn, type Sound, type Studio } from './studio';
 import { useDaw } from './useDaw';
@@ -100,9 +101,8 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   const record = async () => {
     if (recorder.current) { recorder.current.stop(); return; }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true }), rec = new MediaRecorder(stream), parts: Blob[] = [], at = player.clock.t; recorder.current = rec;
-      rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
-      rec.onstop = async () => { stream.getTracks().forEach((x) => x.stop()); recorder.current = null; setRecording(false); player.open = false; player.stop(); try { lay([pieceOf(`${t('daw.record')} ${now.current.tracks.length + 1}`, await decodeAudioFile(new File(parts, 'voice')), at)]); } catch (e) { console.warn(e); } };
+      const { rec, parts } = await listen(), at = player.clock.t; recorder.current = rec;
+      void parts.then(async (l) => { recorder.current = null; setRecording(false); player.open = false; player.stop(); try { lay([pieceOf(`${t('daw.record')} ${now.current.tracks.length + 1}`, await decodeAudioFile(new File(l, 'voice')), at)]); } catch (e) { console.warn(e); } });
       rec.start(); setRecording(true); player.open = true; void player.play(at);
     } catch { recorder.current = null; toast(t('daw.noMic'), 'bad'); }
   };

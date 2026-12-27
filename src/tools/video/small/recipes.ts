@@ -1,7 +1,9 @@
-import type { Key } from '../../media/keys';
+import { toHsva } from '../../../ui/ColorPicker';
+import type { Key, Keys } from '../../media/keys';
 import { EFFECTS, effectOf } from '../effects';
 import { ASPECTS, BLANK, FILTERS, PLAIN, TEXT_STYLES, TRANSITIONS, newAudio, newClip, type Aspect, type Asset, type AudioItem, type Clip, type Dial, type Grade, type Project, type TextItem, type TransitionKind } from '../model';
-import { LOOKS, NODE_DIALS, type ColourNode, type Lut } from '../nodes';
+import { calmed, steadyKeys, type Shake } from '../steady';
+import { LOOKS, NODE_DIALS, named, type ColourNode, type Lut } from '../nodes';
 
 /** What every knob of a tool is set to. Those of an effect go by `f.effect.knob`, those of the colour page by their name there, and those of the tool itself begin with `o.`. */
 export type Values = Record<string, number>;
@@ -9,14 +11,14 @@ export interface Knob extends Dial { /** Every doubling is the same step. */ log
 /** A line that is written on the film for a while. */
 export interface Said { from: number; to: number; text: string }
 /** What a tool works with besides its knobs. */
-export interface Stuff { files: Asset[]; /** The second file: music, a logo, a background. */ other?: Asset; lut?: Lut; text: string; colour: string; lines: Said[]; /** Which look of the letters. */ letters: string }
+export interface Stuff { files: Asset[]; /** The second file: music, a logo, a background. */ other?: Asset; lut?: Lut; text: string; colour: string; lines: Said[]; /** Which look of the letters. */ letters: string; /** How the film shakes. */ shake?: Shake | null; /** Where the marked part goes, by the names of the window it lies in. */ path?: Keys | null }
 export interface Made { v: Values; picked: string; it: Stuff }
 /** What comes out. `parts` are several films, `frame` is the picture that is on the screen. */
 export type Kind = 'film' | 'parts' | 'gif' | 'frames' | 'frame';
 /** A small tool: a project of the video studio with one film in it and a few knobs in front. Nothing here draws or encodes by itself. */
 export interface Recipe {
   /** Goes at the end of the file's name. */ tag: string;
-  /** Which files it works on. */ of?: 'film' | 'films' | 'gif' | 'photos' | 'photo-and-sound';
+  /** Which files it works on. */ of?: 'film' | 'films' | 'gif' | 'photos' | 'photo-and-sound' | 'slides';
   makes?: Kind;
   /** Effects or looks to pick one from. */ pick?: string[]; /** Shows them as small pictures. */ thumbs?: boolean;
   /** Effects that are always on, one after the other. */ chain?: string[];
@@ -28,7 +30,9 @@ export interface Recipe {
   /** The second file it can take, and whether it needs it. */ other?: 'sound' | 'picture' | 'film'; must?: boolean;
   /** Something else to hand it. */ asks?: 'lut' | 'lines' | 'text'; colour?: string | ((v: Values) => boolean);
   /** A stretch of the film is chosen. */ span?: number;
-  /** What a finger on the picture moves. */ drags?: [x: string, y: string] | 'crop' | 'hue';
+  /** What a finger on the picture moves. */ drags?: [x: string, y: string] | 'crop' | 'hue' | 'part';
+  /** Looks at the whole film first: how it shakes. */ watches?: boolean; /** Shows what is in the picture and writes no film. */ tells?: boolean;
+  /** When it makes a moving GIF instead of a film. */ gif?: (v: Values) => boolean;
   /** Whether the film as it was can be looked at. */ before?: boolean;
   /** Leaves out the sound. */ silent?: boolean; clear?: (m: Made) => boolean;
   /** The project. `last` is for the file: only cropping shows something else before. */ build: (m: Made, last: boolean) => Project;
@@ -194,6 +198,25 @@ export const RECIPES: Record<string, Recipe> = {
     },
   },
   still: { tag: 'video', of: 'photo-and-sound', other: 'sound', must: true, own: [shapeKnob('Like the picture'), pick('fit', 'What does not fit', FITS)], front: ['o.shape', 'o.fit'], hides: (id, v) => id === 'o.fit' && !v['o.shape'], build: ({ v, it: { files: [a], other } }) => { const { fill, back } = fitted(v['o.fit']), long = other?.duration ?? 4; return { ...BLANK, ...(v['o.shape'] ? shaped(SHAPES[v['o.shape'] - 1], 1080) : sized(a.w, a.h)), back, clips: [lone(a, { fill: v['o.shape'] ? fill : true, to: long })], audios: other ? [{ ...newAudio(other, 0), id: 'music0', volume: 1 }] : [] }; } },
+  scopes: { tag: 'scopes', tells: true, build: ({ it }) => like(it.files[0]) },
+  steady: {
+    tag: 'steady', watches: true, before: true, own: [pick('how', 'How steady', ['A little', 'Smooth', 'Still, as on a tripod'], 1)], front: ['o.how'],
+    build: ({ v, it: { files: [a], shake } }) => (shake ? like(a, { nodes: [{ id: 'steady', fx: 'xform', v: { 'f.xform.edge': 1 } }], keys: Object.fromEntries(steadyKeys(calmed(shake, Math.round(v['o.how']) + 1).l).map(([k, l]) => [named('steady', `f.xform.${k}`), l])) }) : like(a)),
+  },
+  hide: {
+    tag: 'blurred', drags: 'part', before: true, colour: (v) => Math.round(v['o.how']) === 2, names: { 'o.l': 'Left', 'o.t': 'Top' },
+    own: [pick('how', 'Hide it with', ['Blur', 'Mosaic', 'One colour']), own('much', 'Strength', 0, 1, 0.5, pct), pick('form', 'Shape', ['Oval', 'Box']), pick('where', 'What is hidden', ['What is marked', 'Everything else']), own('soft', 'Soft edge', 0, 1, 0.1, pct), own('l', 'Left', 0, 0.98, 0.35, pct), own('t', 'Top', 0, 0.98, 0.3, pct), own('w', 'Width', 0.02, 1, 0.3, pct), own('h', 'Height', 0.02, 1, 0.4, pct)],
+    front: ['o.how', 'o.much', 'o.form', 'o.where'], more: ['o.soft', 'o.l', 'o.t', 'o.w', 'o.h'], hides: (id, v) => id === 'o.much' && Math.round(v['o.how']) === 2,
+    build: ({ v, it: { files: [a], colour, path } }) => {
+      const how = Math.round(v['o.how']), much = v['o.much'], c = toHsva(colour), fx: Partial<ColourNode> = how === 2 ? { fx: 'solid', v: { 'f.solid.hue': c.h, 'f.solid.sat': c.s, 'f.solid.lit': c.v } } : how ? { fx: 'mosaic', v: { 'f.mosaic.size': 0.015 + much * 0.13 } } : { fx: 'gauss', v: { 'f.gauss.size': 0.12 + much * 0.88 } };
+      return like(a, { nodes: [{ id: 'hide', ...fx, window: Math.round(v['o.form']) ? 'box' : 'circle', windowOut: Math.round(v['o.where']) === 1, v: { ...fx.v, ...windowOf(v, a), 'w.soft': v['o.soft'] } }], ...(path && { keys: Object.fromEntries(Object.entries(path).map(([k, l]) => [named('hide', k), l])) }) });
+    },
+  },
+  slides: {
+    tag: 'video', of: 'slides', other: 'sound', writes: true, own: [own('each', 'Seconds for each', 0.5, 60, 5, { ...secs, step: 0.5 }), pick('cut', 'From one to the next', ['Straight cut', ...TRANSITIONS.map(([, n]) => n)], 1), pick('as', 'Make a', ['Video', 'GIF']), pick('gif', 'Size of the GIF', ['240p', '320p', '480p', '720p'], 2), own('long', 'How long it takes', 0.1, 3, 0.6, secs), own('mus', 'Music', 0, 2, 1, pct)],
+    front: ['o.as', 'o.each', 'o.cut', 'o.gif'], more: ['o.long', 'o.mus'], hides: (id, v) => (id === 'o.long' && !v['o.cut']) || (id === 'o.gif' ? !v['o.as'] : id === 'o.mus' && !!v['o.as']), gif: (v) => Math.round(v['o.as']) === 1,
+    build: ({ v, it: { files, other } }) => { const kind = TRANSITIONS[v['o.cut'] - 1]?.[0] as TransitionKind | undefined, long = Math.min(v['o.long'], v['o.each'] * 0.8), p: Project = { ...BLANK, ...sized(files[0].w, files[0].h), back: '#000000', clips: files.map((f, i) => lone(f, { fill: false, to: v['o.each'], ...(i && kind && { enter: { kind, duration: long } }) }, `part${i}`)) }; return other ? { ...p, audios: music(other, lengthIn(p), { from: 0, volume: v['o.mus'], again: true, out: 2 }) } : p; },
+  },
   fade: {
     tag: 'faded', own: [own('in', 'Fades in for', 0, 5, 1, secs), own('out', 'Fades out for', 0, 5, 1, secs), pick('to', 'From and to', ['Black', 'White']), pick('what', 'What fades', ['Picture and sound', 'Only the picture', 'Only the sound'])], front: ['o.in', 'o.out', 'o.to', 'o.what'],
     // A clip fades with its sound. To fade only one of them, the sound goes on a track of its own.
@@ -236,3 +259,7 @@ const at = (q: Knob, v: number) => (q.log ? Math.log(v / q.min) / Math.log(q.max
 /** Where a value sits on its slider, 0 to 1, and back. */
 export const toP = (q: Knob, v: number) => Math.min(1, Math.max(0, at(q, v)));
 export const fromP = (q: Knob, p: number) => { const v = q.log ? q.min * (q.max / q.min) ** p : q.min + (q.max - q.min) * p, s = q.log ? (q.digits === 0 ? 1 : 0) : q.step ?? 0; return s ? Math.min(q.max, Math.max(q.min, Number((Math.round(v / s) * s).toFixed(6)))) : v; };
+/** The marked part as the window of an effect. Its size is told in heights of the picture. */
+export const windowOf = (v: Values, a: { w: number; h: number }): Values => { const c = cropOf(v); return { 'w.x': c.l + c.w / 2 - 0.5, 'w.y': c.t + c.h / 2 - 0.5, 'w.w': Math.min(2, (c.w * a.w) / a.h), 'w.h': c.h, 'w.turn': 0 }; };
+/** The other way round: the box around a window, inside the picture. */
+export function boxOf(w: Values, a: { w: number; h: number }): Values { const wide = (w['w.w'] * a.h) / a.w, l = Math.min(0.98, Math.max(0, 0.5 + w['w.x'] - wide / 2)), t = Math.min(0.98, Math.max(0, 0.5 + w['w.y'] - w['w.h'] / 2)); return { 'o.l': l, 'o.t': t, 'o.w': Math.max(0.02, Math.min(1, 0.5 + w['w.x'] + wide / 2) - l), 'o.h': Math.max(0.02, Math.min(1, 0.5 + w['w.y'] + w['w.h'] / 2) - t) }; }
