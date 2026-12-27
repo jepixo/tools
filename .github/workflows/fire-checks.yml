@@ -31,8 +31,8 @@ jobs:
   studio:
     if: github.ref_name == 'fire-checks'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { include: [{ name: fire, what: studio/fire }, { name: shots, what: 'studio/shots --workers=1' }] } }
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { include: [{ name: fire, what: studio/fire }, { name: wide, what: 'studio/shots -g desktop' }, { name: phone, what: 'studio/shots -g "upright|sideways"' }, { name: film, what: 'studio/shots -g words' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
