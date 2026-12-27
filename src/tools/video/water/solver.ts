@@ -13,7 +13,7 @@ export interface Source { shape: Shape; kind: 'fill' | 'flow'; /** Metres a seco
 export interface Block { /** Stays the same while it moves, so its speed is known. */ id: string; shape: Shape }
 export interface Drain { shape: Shape }
 export interface Tank { size: V3; /** Cubes along the longest side. */ detail: number; floor: boolean; sides: boolean; top: boolean; /** The most particles there can be. */ most: number }
-export interface Flow { /** Metres a second every second, downwards. */ gravity: number; /** 1 keeps all splashes, 0 is calm and thick. */ lively: number; /** Thousands of times as thick as water moves. */ thick: number; /** How much the surface pulls itself together. */ tension: number; drag: number; rounds: number }
+export interface Flow { /** Metres a second every second, downwards. */ gravity: number; /** 1 keeps all splashes, 0 is calm and thick. */ lively: number; /** How thick it is, in square metres a second. Honey is about 0.01, but in a big box it needs more to look like it. */ thick: number; /** How much the surface pulls itself together. */ tension: number; drag: number; rounds: number }
 export interface Pool { tank: Tank; flow: Flow; sources: Source[]; forces: Force[]; blocks: Block[]; drains: Drain[]; seed: number; /** What a shape is made of: how much is in it, in its alpha. */ picture?: Tex; /** The share of that picture that is filled. */ filled?: number }
 
 export const MOST_BLOCKS = 4, MOST_FORCES = 6, MOST_DRAINS = 2, EACH = 8;
@@ -63,8 +63,9 @@ void main(){ivec3 c=cell(N);vec4 m=texelFetch(A,ivec2(gl_FragCoord.xy),0),w=texe
       if(t==0)a+=normalize(a1.xyz+1e-6)*a2.x*s;else if(t==1)a+=d/max(l,1e-3)*a2.x*s;else if(t==2)a+=cross(normalize(a1.xyz+1e-6),d)/max(l,.05)*a2.x*s;else if(t==3)a+=storm(x*a2.y+vec3(0.,TI*a2.z,0.),SEED+j*11)*a2.x*s;else a-=o.xyz*H*a2.x*s;}
     o2[i]=(o[i]+a[i]*DT/H)*exp(-DRAG*DT);}}`;
 const COPY = 'uniform sampler2D S;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);}';
-/** Thick water: each speed becomes more like those around it. */
-const THICKEN = `uniform sampler2D V,V0;uniform Grid N;uniform float K;${BITS}out vec4 o;void main(){ivec3 c=cell(N);vec4 v=get(V,c,N),z=get(V0,c,N);bvec3 k=bits(v.w);o=v;vec3 s=vec3(0.),n=vec3(0.);for(int i=0;i<6;i++){ivec3 e=ivec3(0);e[i>>1]=(i&1)*2-1;vec4 q=get(V,c+e,N);vec3 b=vec3(bits(q.w));s+=q.xyz*b;n+=b;}for(int i=0;i<3;i++)if(k[i])o[i]=(z[i]+K*s[i])/(1.+K*n[i]);}`;
+/** Thick water: each speed becomes more like those around it. It also sticks to the floor, the walls and to solids, which is what makes honey pile up. */
+const THICKEN = `${WALLS}uniform sampler2D V,V0,S;uniform float K,STICK;${BITS}out vec4 o;void main(){ivec3 c=cell(N);vec4 v=get(V,c,N),z=get(V0,c,N);bvec3 k=bits(v.w);o=v;if(v.w<.5)return;vec3 s=vec3(0.),n=vec3(0.);for(int i=0;i<6;i++){ivec3 e=ivec3(0);e[i>>1]=(i&1)*2-1;ivec3 q=c+e;if(any(lessThan(q,ivec3(0)))||any(greaterThanEqual(q,N.n)))continue;
+  vec3 b,x;if(wall(q)||get(W,q,N).w<-.5){b=vec3(STICK);b[i>>1]=0.;x=wall(q)?vec3(0.):get(S,q,N).xyz;}else{vec4 y=get(V,q,N);b=vec3(bits(y.w));x=y.xyz;}s+=x*b;n+=b;}for(int i=0;i<3;i++)if(k[i])o[i]=(z[i]+K*s[i])/(1.+K*n[i]);}`;
 
 /** The task on the finest box. `K`: how strongly a cube hangs together with the one below it in x, y and z, and all it hangs on to. A cube of air has 0. Water next to air hangs on to that too, which is what holds the surface at the pressure of air.
  *  Where the surface runs between two cubes is taken from how full they are, so that calm water lies flat. */
@@ -148,7 +149,7 @@ export class Water {
     this.pour(s, dt, body); this.things(s, dt, body, LO, HI);
     c.clear(this.sum, this.how); c.points(DROP, LAND, this.many * 3, [this.sum, this.how], { P: this.p.a, V: this.v.a, N, SIDE });
     c.run(PUSH, [this.was, this.u.a, this.rich], { ...body, ...walls, A: this.sum, B: this.how, REST: EACH, G: [0, -flow.gravity, 0], DT: dt, DRAG: flow.drag, FO: list(MOST_FORCES, 3, s.forces.map((f) => [...f.pos, FORCE_KINDS.indexOf(f.kind), ...f.dir, f.radius, f.power, f.grain, f.pace, 0])), FON: { i: Math.min(MOST_FORCES, s.forces.length) } });
-    if (flow.thick > 0) { const k = (flow.thick * 1e-3 * dt) / (this.h * this.h), rounds = Math.min(24, Math.ceil(4 + Math.sqrt(k) * 4)); this.thin ??= c.tex(N.w, N.h); c.run(COPY, [this.thin], { S: this.u.a }); for (let i = 0; i < rounds; i++) c.turn(THICKEN, this.u, 'V', { V0: this.thin, N, K: k }); }
+    if (flow.thick > 0) { const k = (flow.thick * dt) / (this.h * this.h), rounds = Math.min(32, Math.ceil(4 + Math.sqrt(k) * 5)); this.thin ??= c.tex(N.w, N.h); c.run(COPY, [this.thin], { S: this.u.a }); for (let i = 0; i < rounds; i++) c.turn(THICKEN, this.u, 'V', { ...walls, V0: this.thin, S: this.moves, K: k, STICK: Math.min(1, k * 2) }); }
     const top = this.levels[0]; c.run(TASK, [top.k], { ...walls, B: this.rich });
     for (let i = 1; i < this.levels.length; i++) c.run(JOIN, [this.levels[i].k], { K: this.levels[i - 1].k, N: this.levels[i - 1].g, C: this.levels[i].g });
     c.turn(TOLD, top.p, 'P', { ...walls, K: top.k, V: this.u.a, S: this.moves, B: this.rich, CROWD: 0.5 });
