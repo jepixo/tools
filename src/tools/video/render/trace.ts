@@ -1,0 +1,117 @@
+import { type Gpu, HEAD, type Tex, type Val } from './gpu';
+import { BOUNCE, FILM, GRAIN, LAMPS, POINT, ROOM } from './light';
+import { isCloth, SURFACE, ways } from './real';
+import { CELLS, type Around } from './room';
+import type { Scene } from './scene';
+import { placed, stuffed, VERT, type M4, type Sight, type Stage } from './stage';
+import { Forest, RAYS } from './tree';
+
+/** The ray traced look. Things are drawn once the usual way to find what each point shows, and from there on light is followed back as it bounces.
+ *  It works in passes, and each pass in tiles that are as large as the graphics card can take in the time there is. What was gathered stays, so it can stop and carry on at any moment. */
+const TURN = 'vec2 fold(vec3 n){n/=abs(n.x)+abs(n.y)+abs(n.z);vec2 q=n.xz;if(n.y<0.)q=(1.-abs(q.yx))*vec2(q.x<0.?-1.:1.,q.y<0.?-1.:1.);return q;}vec3 unfold(vec2 q){vec3 n=vec3(q.x,1.-abs(q.x)-abs(q.y),q.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);return normalize(n);}\n';
+/** Numbers that look like chance but fill a square evenly (Sobol, with Owen's scrambling done by a hash, after Burley 2020). */
+const DICE = `uint SEEDP,SEEDI,SEEDD;uint mix32(uint x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
+uint flip(uint x){x=((x>>1)&0x55555555u)|((x&0x55555555u)<<1);x=((x>>2)&0x33333333u)|((x&0x33333333u)<<2);x=((x>>4)&0x0f0f0f0fu)|((x&0x0f0f0f0fu)<<4);x=((x>>8)&0x00ff00ffu)|((x&0x00ff00ffu)<<8);return (x>>16)|(x<<16);}
+uint owen(uint x,uint s){x=flip(x);x+=s;x^=x*0x6c50b47cu;x^=x*0xb82f1e52u;x^=x*0xc7afe638u;x^=x*0x8d22f6e6u;return flip(x);}
+vec2 dice(){uint s=mix32(SEEDP+SEEDD*0x9e3779b9u);SEEDD++;uint i=owen(SEEDI,s),y=0u,v=0x80000000u,j=i;for(int k=0;k<32&&j!=0u;k++){if((j&1u)!=0u)y^=v;j>>=1;v^=v>>1;}return vec2(owen(flip(i),mix32(s^0xa511e9b3u))>>8,owen(y,mix32(s^0x63d83595u))>>8)/16777216.;}
+`;
+/** The first look: where each point is, which way it faces, and what it is made of. */
+const FIRST = (cloth: boolean) => `${HEAD}${POINT}${TURN}${SURFACE(cloth)}uniform float ID,PASS;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;
+void main(){Pt s=surface();if(s.sheer>0.){float f=abs(dot(s.g,s.v)),see=mix(1.-s.sheer,1.,pow(1.-f,2.5)),r=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy)+PASS*5.588238,vec2(.06711056,.00583715))));if(r>see)discard;}
+  vec3 x=spin(s.n),y=cross(s.n,x);float turn=fract(atan(dot(s.t,y),dot(s.t,x))/3.14159265+1.);o0=vec4(s.p,1.+ID+turn*.99);o1=vec4(fold(s.n),fold(s.g));o2=vec4(sqrt(clamp(s.base,0.,1.)),s.metal);o3=vec4(s.rough,s.fuzz,s.silk,s.through);}`;
+export const MOST = 32;
+/** What a ray finds out about things it meets later. Close up is not needed there. */
+const TABLE = `uniform vec4 T0[${MOST}],T1[${MOST}],T2[${MOST}],T3[${MOST}];uniform vec4 GR0,GR1;uniform float HIGH0,FADE;uniform vec3 MID;uniform int GROUND;
+Pt made(int i){Pt s;s.base=T0[i].rgb;s.warp=s.base;s.rough=T0[i].a;s.metal=T1[i].x;s.coat=T1[i].y;s.fuzz=T1[i].z;s.silk=T1[i].w;s.through=T2[i].x;s.sheer=0.;s.clear=T2[i].y;s.high=1.;return s;}
+Pt earth(){Pt s;s.base=GR0.rgb;s.warp=s.base;s.rough=GR0.a;s.metal=GR1.x;s.coat=GR1.y;s.fuzz=s.silk=s.through=s.sheer=s.clear=0.;s.high=1.;return s;}
+/** Where a ray meets the ground. */
+float below(vec3 o,vec3 d){if(GROUND==0||abs(d.y)<1e-5)return -1.;float t=(HIGH0-o.y)/d.y;return t>1e-4?t:-1.;}
+/** How much of the ground is still there so far out. */
+float fades(vec3 p){return 1.-smoothstep(FADE*.35,FADE,length(p.xz-MID.xz));}
+`;
+const WALK = `${HEAD}${GRAIN}${POINT}${TURN}${ROOM}uniform sampler2D ROOM0,PICKS;${BOUNCE}${LAMPS}${RAYS}${TABLE}${DICE}
+in vec2 u;uniform sampler2D G0,G1,G2,G3;uniform vec3 EYE,AX,AY,AZ;uniform vec2 JIT;uniform int PASS,TIMES,BEHIND,CATCH;uniform float DARK,SLIP;layout(location=0) out vec4 o;layout(location=1) out vec4 alb;layout(location=2) out vec4 gui;
+vec3 cone(vec3 z,float tan_,vec2 r){vec3 x=spin(z),y=cross(z,x);float a=r.x*6.2831853,q=sqrt(r.y)*tan_;return normalize(z+(x*cos(a)+y*sin(a))*q);}
+/** One side the surroundings mostly shine from, and how likely it was. */
+vec3 bright(vec2 r,vec2 q,out float p){int i=int(r.x*4096.);vec2 c=texelFetch(PICKS,ivec2(i&63,i>>6),0).xy;vec2 w=(c+vec2(fract(r.x*4096.)*.0+q.x,q.y))/vec2(${CELLS[0]}.,${CELLS[1]}.);float a=(w.x-.5)*6.2831853,b=(w.y-.5)*3.14159265;vec3 d=vec3(sin(a)*cos(b),sin(b),cos(a)*cos(b));p=textureLod(ROOM0,w,0.).a;return d;}
+vec4 around(vec3 d){return textureLod(ROOM0,turn2(d),0.);}
+/** Which way light may have come, off tiny bumps (after Heitz, 2018), and how likely that is. */
+vec3 bump(vec3 v,vec2 a,vec2 r){vec3 h=normalize(vec3(a*v.xy,v.z));float l=dot(h.xy,h.xy);vec3 x=l>1e-9?vec3(-h.y,h.x,0.)/sqrt(l):vec3(1.,0.,0.),y=cross(h,x);float q=sqrt(r.x),f=6.2831853*r.y,p=q*cos(f),w=q*sin(f),s=.5*(1.+h.z);w=(1.-s)*sqrt(max(1.-p*p,0.))+s*w;vec3 n=x*p+y*w+h*sqrt(max(1.-p*p-w*w,0.));return normalize(vec3(a*n.xy,max(n.z,1e-6)));}
+float likely(Pt s,vec3 l,vec3 odds){float nl=dot(s.n,l),p=0.;if(dot(s.g,l)<0.||nl<=0.)return s.through>0.?odds.z*max(-dot(s.g,l),0.)/PI:0.;vec3 h=normalize(s.v+l),b=cross(s.n,s.t);p=odds.y*nl/PI;
+  for(int k=0;k<2;k++){float w=k==0?odds.x*(1.-s.coat*.4):odds.x*s.coat*.4;if(w<=0.)continue;vec2 a=k==0?wide2(s,0.):vec2(.004);vec3 vv=vec3(dot(s.v,s.t),dot(s.v,b),max(dot(s.v,s.n),1e-3)),hh=vec3(dot(h,s.t),dot(h,b),dot(h,s.n));vec3 q=vec3(hh.xy/a,hh.z);float d=1./(PI*a.x*a.y*pow(dot(q,q),2.)),g=2.*vv.z/(vv.z+length(vec3(a*vv.xy,vv.z)));p+=w*d*g/(4.*vv.z);}return p;}
+/** What a surface throws towards the viewer of light that comes from a side. */
+vec3 thrown(Pt s,vec3 l){float side=dot(s.g,l);if(side<=0.){if(s.through<=0.)return vec3(0.);return -side*s.through*s.base*mix(vec3(1.),s.base/max(max(s.base.r,max(s.base.g,s.base.b)),.05),.5);}vec3 a,b;answer(s,l,0.,a,b);return a*(1.-s.through*.35)+b;}
+void main(){ivec2 px=ivec2(gl_FragCoord.xy);SEEDP=mix32(uint(px.x)+mix32(uint(px.y)*0x1f123bb5u));SEEDI=uint(PASS);SEEDD=0u;vec2 q=u*2.-1.+JIT;vec3 ray=normalize(AZ+AX*q.x+AY*q.y),from=EYE;alb=vec4(1.);gui=vec4(0.);
+  vec4 g0=texelFetch(G0,px,0);Pt s;int id=-1;bool hit=g0.w>.5;float t=hit?length(g0.xyz-EYE):1e9,e=below(EYE,ray);vec3 sum=vec3(0.),thr=vec3(1.);float cover=1.;bool floor_=false;
+  if(e>0.&&e<t){vec3 p=EYE+ray*e;if(CATCH>0||fades(p)>0.){hit=true;floor_=true;s=earth();s.p=p;s.n=s.g=vec3(0.,ray.y<0.?1.:-1.,0.);s.t=vec3(1.,0.,0.);t=e;}}
+  if(!hit){o=BEHIND>0?vec4(room(ray,.5),1.):vec4(0.);return;}
+  if(!floor_){vec4 g1=texelFetch(G1,px,0),g2=texelFetch(G2,px,0),g3=texelFetch(G3,px,0);id=int(g0.w)-1;s=made(id);s.p=g0.xyz;s.n=unfold(g1.xy);s.g=unfold(g1.zw);s.base=g2.rgb*g2.rgb;s.metal=g2.a;s.rough=g3.x;s.fuzz=g3.y;s.silk=g3.z;s.through=g3.w;vec3 x=spin(s.n);float a=(fract(g0.w)/.99-0.)*PI;s.t=x*cos(a)+cross(s.n,x)*sin(a);}
+  s.v=-ray;
+  if(floor_&&CATCH>0){vec3 full=sky(s.n),got=vec3(0.);for(int i=0;i<MANY;i++){float f;vec4 l=lamp(i,s.p,f);float c=max(dot(s.n,l.xyz),0.)*l.w;full+=LC[i].rgb*c;vec3 d=LP[i].w<.5?cone(l.xyz,LA[i].w,dice()):cone(l.xyz,(LP[i].w>1.5?.1:LA[i].w)/f,dice());if(c>0.)got+=LC[i].rgb*c*open(s.p+s.n*SLIP*.2,d,f,.5);}float p;vec3 d=bright(dice(),dice(),p);if(d.y>0.)got+=min(around(d).rgb*d.y/(PI*max(p,1e-4)),vec3(20.))*open(s.p+s.n*SLIP*.2,d,1e4,.5);float k=1.-dot(got,vec3(.333))/max(dot(full,vec3(.333)),1e-4);o=vec4(0.,0.,0.,k*DARK*fades(s.p));gui=vec4(s.n,t);return;}
+  float fog=1.;vec3 back=vec3(0.);if(floor_){fog=fades(s.p);back=room(vec3(ray.x,abs(ray.y)*.3+.02,ray.z),1.)*.9;}
+  bool clear_=s.clear>.5;alb=vec4(clear_?vec3(1.):max(s.base*(1.-s.metal)+gleam(f0Of(s),s.rough,max(dot(s.n,s.v),0.)),.02),1.);gui=vec4(s.n,t);bool soft=false;
+  for(int b=0;b<=TIMES;b++){if(id>=0)sum+=thr*T3[id].rgb;float slip=SLIP*(b==0?FIRSTSLIP:.05);
+    if(s.clear>.5){vec2 r=dice();float bend=T2[id].z,c=dot(s.n,s.v);bool in_=c<0.;vec3 n=in_?-s.n:s.n;c=abs(c);if(s.rough>.02){vec3 x=spin(n),y=cross(n,x),v=vec3(dot(s.v,x),dot(s.v,y),c),h=bump(v,vec2(s.rough*s.rough),dice());n=normalize(x*h.x+y*h.y+n*h.z);c=max(dot(n,s.v),1e-3);}float k0=(1.-bend)/(1.+bend);k0*=k0;float eta=in_?bend:1./bend,s2=eta*eta*(1.-c*c),ct=sqrt(max(1.-s2,0.)),k=s2>=1.?1.:k0+(1.-k0)*pow(1.-(in_?ct:c),5.);vec3 d;if(r.x<k)d=reflect(-s.v,n);else d=normalize(refract(-s.v,n,eta));
+      vec3 g=in_?-s.g:s.g;from=s.p+(dot(d,g)>0.?g:-g)*SLIP*.02;ray=d;if(b==TIMES){sum+=thr*room(d,.3);break;}}
+    else{
+      vec3 r=vec3(dice(),dice().x);float w=0.;
+      for(int i=0;i<MANY;i++){float f;vec4 l=lamp(i,s.p,f);if(l.w<=0.)continue;vec2 z=dice();vec3 d=LP[i].w<.5?cone(l.xyz,LA[i].w,z):cone(l.xyz,(LP[i].w>1.5?.1:LA[i].w)/f,z);float side=dot(s.g,d);if(side<=0.&&s.through<=0.)continue;vec3 a=thrown(s,d);float more=LP[i].w<.5?LA[i].w*.5:.5*min(.25,(LP[i].w>1.5?.1:LA[i].w)/f);if(side>0.){vec3 x,y;answer(s,l.xyz,more,x,y);a=x*(1.-s.through*.35)+y;}a*=LC[i].rgb*l.w;if(max(a.r,max(a.g,a.b))<1e-5)continue;vec3 c=thr*a*open(s.p+(side>0.?s.g:-s.g)*slip,d,f,z.x);sum+=b>0?min(c,vec3(6.)):c;}
+      // Of all that is around, one bright side is asked on purpose, and one is found by chance. Each counts as much as it is good at.
+      float nv=max(dot(s.n,s.v),1e-3);vec3 gl=gleam(f0Of(s),s.rough,nv);float ps=dot(gl,vec3(.333))+s.coat*(.04+.96*pow(1.-nv,5.)),pd=dot(s.base,vec3(.333))*(1.-s.metal)+s.fuzz*.15,pt=s.through*dot(s.base,vec3(.333))*.6;vec3 odds=vec3(ps,pd,pt)/max(ps+pd+pt,1e-4);odds.x=clamp(odds.x,.1,1.);odds/=odds.x+odds.y+odds.z;
+      float p;vec3 d=bright(dice(),dice(),p);vec3 a=thrown(s,d);if(p>0.&&max(a.r,max(a.g,a.b))>1e-5){float m=likely(s,d,odds);vec3 c=thr*a/PI*around(d).rgb*p/(p*p+m*m)*open(s.p+(dot(s.g,d)>0.?s.g:-s.g)*slip,d,1e4,r.z);sum+=min(c,vec3(b>0?6.:40.));}
+      vec3 bt=cross(s.n,s.t);if(r.z<odds.x){vec2 a2=wide2(s,0.);if(s.coat>0.&&dice().x<s.coat*.4)a2=vec2(.004);vec3 v=vec3(dot(s.v,s.t),dot(s.v,bt),max(dot(s.v,s.n),1e-3)),h=bump(v,a2,r.xy);h=s.t*h.x+bt*h.y+s.n*h.z;d=reflect(-s.v,h);}else{float c=sqrt(1.-r.x),k=sqrt(r.x),f=r.y*6.2831853;vec3 n=r.z<odds.x+odds.y?s.n:-s.g;vec3 x=spin(n);d=normalize((x*cos(f)+cross(n,x)*sin(f))*k+n*c);}
+      float m=likely(s,d,odds);if(m<=0.)break;thr*=thrown(s,d)/PI/m;if(!(max(thr.r,max(thr.g,thr.b))>1e-4))break;w=m;soft=true;ray=d;from=s.p+(dot(s.g,d)>0.?s.g:-s.g)*slip;
+      if(b==TIMES)break;
+      if(b>1){float k=min(max(thr.r,max(thr.g,thr.b)),.95);if(dice().x>k)break;thr/=k;}
+      // The next thing.
+      Hit h=meet(from,ray,1e4,dice().x);float e2=below(from,ray);vec3 hp=from+ray*h.t;if(e2>0.&&e2<h.t){vec3 p2=from+ray*e2;float k=CATCH>0?0.:fades(p2);if(k>.01){h.t=e2;id=-1;s=earth();s.p=p2;s.n=s.g=vec3(0.,ray.y<0.?1.:-1.,0.);s.t=vec3(1.,0.,0.);s.v=-ray;continue;}}
+      if(h.stuff<0){vec4 l=around(ray);sum+=thr*min(l.rgb,vec3(b>0?20.:60.))*w*w/(w*w+l.a*l.a);break;}
+      id=h.stuff;s=made(id);s.p=hp;s.v=-ray;s.n=h.n;s.g=h.g;if(s.clear<.5&&dot(s.g,ray)>0.){s.g=-s.g;s.n=-s.n;}if(s.clear<.5&&dot(s.n,s.v)<.01)s.n=normalize(s.n+s.v*(.02-dot(s.n,s.v)));s.t=spin(s.n);if(s.clear<.5)s.rough=max(s.rough,.12);continue;}
+    // Out of glass or into it.
+    Hit h=meet(from,ray,1e4,dice().x);float e2=below(from,ray);if(id>=0&&dot(ray,s.g)<0.&&h.stuff>=0)thr*=exp(-T2[id].w*(1.-T0[id].rgb)*h.t*3.);if(e2>0.&&e2<h.t&&fades(from+ray*e2)>.01&&CATCH==0){id=-1;s=earth();s.p=from+ray*e2;s.n=s.g=vec3(0.,ray.y<0.?1.:-1.,0.);s.t=vec3(1.,0.,0.);s.v=-ray;continue;}
+    if(h.stuff<0){sum+=thr*(b==0&&!soft&&BEHIND>0?room(ray,s.rough):min(around(ray).rgb,vec3(soft?6.:60.)));break;}id=h.stuff;s=made(id);s.p=from+ray*h.t;s.v=-ray;s.n=h.n;s.g=h.g;if(s.clear<.5&&dot(s.g,ray)>0.){s.g=-s.g;s.n=-s.n;}s.t=spin(s.n);}
+  if(!(sum.r+sum.g+sum.b<1e6))sum=vec3(0.);o=vec4(mix(back,sum,fog),cover);}`;
+/** Adds a finished pass to the mean of those before it. */
+const GATHER = `uniform sampler2D A0,A1,A2,N0,N1,N2;uniform float K;layout(location=0) out vec4 a;layout(location=1) out vec4 b;layout(location=2) out vec4 c;void main(){ivec2 p=ivec2(gl_FragCoord.xy);a=mix(texelFetch(A0,p,0),texelFetch(N0,p,0),K);b=mix(texelFetch(A1,p,0),texelFetch(N1,p,0),K);c=mix(texelFetch(A2,p,0),texelFetch(N2,p,0),K);}`;
+/** Takes grain out of the light. Each point becomes the mean of points around it that lie on the same surface and face the same way (Dammertz and others, 2010). The colours of things are taken out before and come back after, so prints and threads stay sharp. */
+const CALM = `uniform sampler2D S,G;uniform int W;uniform float SIG,ZED;out vec4 o;float lum(vec3 c){return dot(c,vec3(.3,.6,.1));}void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(S,0)-1;vec4 m=texelFetch(S,p,0),g=texelFetch(G,p,0);if(g.w<=0.){o=m;return;}
+  float mean=0.,k0=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec4 q=texelFetch(S,clamp(p+ivec2(x,y)*W,ivec2(0),z),0);mean+=lum(q.rgb);k0++;}mean/=k0;vec4 s=vec4(0.);float w=0.;
+  for(int y=-2;y<3;y++)for(int x=-2;x<3;x++){ivec2 e=p+ivec2(x,y)*W;if(any(lessThan(e,ivec2(0)))||any(greaterThan(e,z)))continue;vec4 q=texelFetch(S,e,0),h=texelFetch(G,e,0);if(h.w<=0.)continue;float a=(x==0?.375:abs(x)==1?.25:.0625)*(y==0?.375:abs(y)==1?.25:.0625),n=max(dot(normalize(g.xyz+1e-6),normalize(h.xyz+1e-6)),0.);n*=n;n*=n;n*=n;n*=n;n*=n;float d=abs(g.w-h.w)/(ZED*g.w*float(W)*length(vec2(x,y))+1e-5),l=abs(lum(m.rgb)-lum(q.rgb))/(SIG*(mean+.02));a*=n*exp(-d-l);s+=q*a;w+=a;}o=w>1e-5?s/w:m;}`;
+const APART = 'uniform sampler2D S,A;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(S,p,0);o=vec4(s.rgb/max(texelFetch(A,p,0).rgb,.02),s.a);}';
+const SHOW = `uniform sampler2D S,A,C;uniform float EXPO,K;out vec4 o;${FILM}void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(S,p,0);if(K>0.){vec4 c=texelFetch(C,p,0);s=mix(s,vec4(c.rgb*max(texelFetch(A,p,0).rgb,.02),c.a),K);}s.a=clamp(s.a,0.,1.);o=vec4(srgb(film(s.rgb*EXPO)),s.a);o.rgb=min(o.rgb,vec3(1.));}`;
+
+/** Where in a point the rays of a pass go through, spread evenly. */
+const nudge = (i: number): [number, number] => { let f = 1, a = 0, b = 0, k = i + 1; while (k) { f /= 2; a += f * (k % 2); k = Math.floor(k / 2); } f = 1; k = i + 1; while (k) { f /= 3; b += f * (k % 3); k = Math.floor(k / 3); } return [a - 0.5, b - 0.5]; };
+
+export class Traced {
+  readonly forest: Forest; private size = ''; private g: Tex[] = []; private depth?: Tex; private now: Tex[] = []; private a: Tex[] = []; private b: Tex[] = []; private c: Tex[] = []; /** Finished passes, and rows of the next one that are done. */ passes = 0; private row = 0; private sig = ''; private first = -1;
+  /** Rows in one go. It finds out by itself how many the graphics card can take. */ rows = 32; private fence?: WebGLSync; private since = 0; private gone = 0;
+  constructor(private gpu: Gpu, private stage: Stage) { this.forest = new Forest(gpu); }
+  drop() { this.forest.drop(); this.gpu.free(...this.g, this.depth, ...this.now, ...this.a, ...this.b, ...this.c); this.g = []; this.now = []; this.a = []; this.b = []; this.c = []; this.depth = undefined; this.size = this.sig = ''; this.passes = this.row = 0; }
+  private room(w: number, h: number) { const { gpu } = this, s = `${w}x${h}`; if (s === this.size) return; const f = this.forest; gpu.free(...this.g, this.depth, ...this.now, ...this.a, ...this.b, ...this.c); this.size = s; void f; const t = (form: Tex['form']) => gpu.tex(w, h, form, { soft: false }); this.g = [t('rgba32'), t('rgba16'), t('rgba8'), t('rgba8')]; this.depth = t('depth'); this.now = [t('rgba16'), t('rgba16'), t('rgba16')]; this.a = [t('rgba32'), t('rgba16'), t('rgba16')]; this.b = [t('rgba32'), t('rgba16'), t('rgba16')]; this.c = [t('rgba16'), t('rgba16')]; this.passes = this.row = 0; this.first = -1; }
+  /** Draws what each point shows. Every pass looks through another place in the points, which makes edges smooth. */
+  private look(s: Scene, at: Sight, w: number, h: number, J: [number, number]) {
+    const { gpu, stage } = this, g = gpu.g, V: M4 = Float32Array.from(at.V); for (let c = 0; c < 4; c++) { V[c * 4] -= J[0] * V[c * 4 + 3]; V[c * 4 + 1] -= J[1] * V[c * 4 + 3]; } void w; void h; gpu.into(this.g, this.depth); g.depthMask(true); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE);
+    s.things.slice(0, MOST).forEach((t, i) => { if (t.seen === false) return; const p = gpu.prog(VERT, FIRST(isCloth(t))); if (!p) return; gpu.use(p, { ...at.vals, ...stuffed(t.stuff), zV: V, zB: placed(t), THIN: t.thin ? 1 : 0, SEED: i, ID: i, PASS: this.passes }); stage.draw(t); }); g.disable(g.DEPTH_TEST);
+  }
+  private table(s: Scene, at: Sight, all: Around): Record<string, Val> {
+    const T = [0, 0, 0, 0].map(() => new Float32Array(MOST * 4)), SEE = new Float32Array(MOST).fill(1), TINT = new Float32Array(MOST * 3).fill(1); s.things.slice(0, MOST).forEach((t, i) => { const m = t.stuff, cloth = isCloth(t), c = cloth && m.second ? m.colour.map((x, k) => (x * 0.7 + m.second![k] * 0.3) * 0.95) : m.colour; T[0].set([...c, m.rough], i * 4); T[1].set([m.metal ?? 0, m.coat ?? 0, m.fuzz ?? 0, m.silk ?? 0], i * 4); T[2].set([m.through ?? 0, m.clear ?? 0, m.bend ?? 1.5, m.deep ?? 1], i * 4); T[3].set([...(m.glow ?? [0, 0, 0]), 0], i * 4); SEE[i] = (m.clear ?? 0) > 0.5 ? 0 : 1 - (m.sheer ?? 0) * 0.85; TINT.set(m.colour.map((x) => Math.sqrt(Math.max(x, 1e-3)) * 0.96), i * 3); });
+    const f = this.forest, e = s.ground.stuff; return { ...at.vals, ...ways(at), ROOM: all.blur, ROOM0: all.map, PICKS: all.picks, SOFT: all.soft, T0: T[0], T1: T[1], T2: T[2], T3: T[3], SEE, TINT, GR0: [...e.colour, e.rough], GR1: [e.metal ?? 0, e.coat ?? 0, 0, 0], HIGH0: s.ground.high, FADE: at.R * 9, MID: at.mid, GROUND: s.ground.kind === 'none' ? 0 : 1, CATCH: s.ground.kind === 'catch' ? 1 : 0, DARK: s.ground.shadow, BEHIND: s.behind ? 1 : 0, TIMES: s.bounces, BOXES: f.boxes, WAYS: f.ways, CORNERS: f.corners, BOXED: s.things.length ? 1 : 0 };
+  }
+  /** Whether the graphics card is done with the last piece. Learns how large the next one may be, to take about \`ms\`. */
+  private idle(ms: number): boolean { const g = this.gpu.g; if (!this.fence) return true; const r = g.clientWaitSync(this.fence, 0, 0); if (r === g.TIMEOUT_EXPIRED) return false; g.deleteSync(this.fence); this.fence = undefined; const took = Math.max(1, performance.now() - this.since); this.rows = Math.max(4, Math.min(4096, Math.round(this.rows * Math.min(2, Math.max(0.35, ms / took))))); return true; }
+  /** Goes on for one piece. \`ms\` is how long the graphics card may be busy with it; 0 finishes the pass. Says whether there is something new to show. */
+  go(s: Scene, at: Sight, all: Around, w: number, h: number, sig: string, ms = 0): boolean {
+    const { gpu } = this, g = gpu.g; this.room(w, h); const moved = this.forest.follow(s); if (moved || sig !== this.sig) { this.sig = sig; this.passes = this.row = 0; this.first = -1; } if (ms && !this.idle(ms)) return false;
+    const J = nudge(this.passes).map((x, i) => (x * 2) / (i ? h : w)) as [number, number], low = s.things.some((t) => t.low), code = WALK.replace('FIRSTSLIP', low ? '.6' : '.06'); if (this.first !== this.passes) { this.first = this.passes; this.look(s, at, w, h, J); this.row = 0; }
+    const p = gpu.prog(PLAINV, code); if (!p) return false; const many = ms ? Math.min(h - this.row, this.rows) : h - this.row; gpu.into(this.now); g.disable(g.DEPTH_TEST); g.enable(g.SCISSOR_TEST); g.scissor(0, this.row, w, many); gpu.use(p, { ...this.table(s, at, all), G0: this.g[0], G1: this.g[1], G2: this.g[2], G3: this.g[3], JIT: J, PASS: this.passes }); gpu.cover(); g.disable(g.SCISSOR_TEST); this.row += many; let anew = false;
+    if (this.row >= h) { const [A, B, N] = [this.a, this.b, this.now]; gpu.run(GATHER, B, { A0: A[0], A1: A[1], A2: A[2], N0: N[0], N1: N[1], N2: N[2], K: 1 / (this.passes + 1) }); this.a = B; this.b = A; this.passes++; this.row = 0; anew = true; }
+    if (ms) { this.fence = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined; this.since = performance.now(); g.flush(); } gpu.tidy(); this.gone++; return anew;
+  }
+  /** Makes a picture of what was gathered. \`clean\` from 0 to 1 is how much grain is taken out at the start; it fades as passes add up. */
+  show(s: Scene, to: Tex, clean = 1) {
+    const { gpu } = this, K = this.passes ? clean * Math.min(1, Math.max(0, 1.15 - this.passes / 220)) : 0; let [x, y] = this.c; if (K > 0) { gpu.run(APART, [x], { S: this.a[0], A: this.a[1] }); const n = this.passes < 40 ? 5 : 4; for (let i = 0; i < n; i++) { gpu.run(CALM, [y], { S: x, G: this.a[2], W: 1 << i, SIG: Math.min(1.5, 4 / Math.sqrt(this.passes)) * 0.55 ** i + 0.02, ZED: 0.004 }); [x, y] = [y, x]; } }
+    gpu.run(SHOW, [to], { S: this.a[0], A: this.a[1], C: x, EXPO: s.exposure, K }); gpu.tidy();
+  }
+}
+const PLAINV = '#version 300 es\nlayout(location=0) in vec2 p;out vec2 u;void main(){u=p*.5+.5;gl_Position=vec4(p,1.,1.);}';
