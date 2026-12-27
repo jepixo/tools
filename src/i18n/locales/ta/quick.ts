@@ -709,5 +709,6 @@ const quick: Record<keyof typeof en, Message> = {
   'q.txt.more': 'மற்றொரு உரை',
   'q.txt.drop': 'இந்த உரையை நீக்கு',
   'q.txt.all': 'எல்லா உரைகளும்',
+  'q.off.files': { one: '{count} கோப்பு', other: '{count} கோப்புகள்' },
 };
 export default quick;

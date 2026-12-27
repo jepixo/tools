@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useContext, useMemo, useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import { DropZone } from '../../../components/DropZone';
+import { IntakeContext } from '../../../components/intake';
 import { useI18n, type MessageKey } from '../../../i18n';
 import { docBook } from '../../../studio/book';
 import { baseName } from '../../../utils/format';
@@ -20,7 +21,7 @@ export const Slides: React.FC<{ each: number; onEach: (n: number) => void }> = (
 
 /** Word, PowerPoint or Excel files made into a PDF each, or all into one. */
 export const ManyToPdf: React.FC<{ files: File[]; opens: string; drop: string }> = ({ files, opens, drop }) => {
-  const { t } = useI18n(), [list, setList] = useFiles(files), [one, setOne] = useState(false), [each, setEach] = useState(1), [sideways, setSideways] = useState(false), state = useMemo(() => ({}), [list.map((f) => `${f.name}${f.size}${f.lastModified}`).join('|'), one, each, sideways]), many = useMany(list, state), slides = drop === 'slides', book = drop === 'excel';
+  const { t } = useI18n(), intake = useContext(IntakeContext), [list, setList] = useFiles(files), [one, setOne] = useState(false), [each, setEach] = useState(1), [sideways, setSideways] = useState(false), state = useMemo(() => ({}), [list.map((f) => `${f.name}${f.size}${f.lastModified}`).join('|'), one, each, sideways]), many = useMany(list, state), slides = drop === 'slides', book = drop === 'excel';
   const run = () => {
     let all: PDFDocument | null = null, gone = false; const names: string[] = [];
     return many.run(async (f, tell, i): Promise<Out[]> => {
@@ -35,7 +36,7 @@ export const ManyToPdf: React.FC<{ files: File[]; opens: string; drop: string }>
   };
   return (
     <div className="field pap" style={{ gap: 12 }}>
-      <DropZone accept={opens} multiple label={t(`sm.drop-${drop}` as MessageKey)} />
+      <IntakeContext value={intake && one ? { ...intake, note: t('shell.uses.toPdf', { files: t('q.off.files', { count: list.length }) }) } : intake}><DropZone accept={opens} multiple label={t(`sm.drop-${drop}` as MessageKey)} /></IntakeContext>
       <FileOrder files={list} onOrder={setList} />
       {(slides || book) && <div className="grid-3">{slides ? <Slides each={each} onEach={setEach} /> : <div className="field"><span className="field-label">{t('sm.paper')}</span><Select label={t('sm.paper')} value={sideways ? 1 : 0} onChange={(v) => setSideways(!!v)}><option value={0}>{t('sm.upright')}</option><option value={1}>{t('sm.sideways')}</option></Select></div>}</div>}
       <label className="row quick-tick"><input type="checkbox" checked={one} onChange={(e) => setOne(e.target.checked)} /><span>{t('q.off.one')}</span></label>

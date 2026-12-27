@@ -709,4 +709,5 @@ export default {
   'q.txt.more': 'Another text',
   'q.txt.drop': 'Delete this text',
   'q.txt.all': 'The texts',
+  'q.off.files': { one: '{count} file', other: '{count} files' },
 } satisfies Record<string, Message>;

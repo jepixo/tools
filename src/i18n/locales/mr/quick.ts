@@ -709,5 +709,6 @@ const quick: Record<keyof typeof en, Message> = {
   'q.txt.more': 'आणखी मजकूर',
   'q.txt.drop': 'हा मजकूर काढा',
   'q.txt.all': 'सर्व मजकूर',
+  'q.off.files': { one: '{count} फाइल', other: '{count} फाइल्स' },
 };
 export default quick;

@@ -709,5 +709,6 @@ const quick: Record<keyof typeof en, Message> = {
   'q.txt.more': 'Weiterer Text',
   'q.txt.drop': 'Diesen Text löschen',
   'q.txt.all': 'Die Texte',
+  'q.off.files': { one: '{count} Datei', other: '{count} Dateien' },
 };
 export default quick;
