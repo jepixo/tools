@@ -72,15 +72,21 @@ export class Solver {
   /** Numbers about the last step, to look into it. */
   get said() { return { looks: this.I[this.place('looks')], touches: this.I[this.place('touches')] }; }
 
+  private had!: Int32Array; private on4!: Int32Array; /** How thin the cloth is at each point. It never changes. */ private thin = new Float64Array(0); private thins = 0;
   /** Works out threads, bends and weights from the squares that are there. */
   private thread(s: Scene) {
-    const m = this.m, { n, nb, uv, of, room } = m, q = m.quads, fab = s.pieces.map((x) => x.fabric), mass = new Float32Array(n), was = new Map<number, number>(); if (this.built >= 0) for (let i = 0; i < this.straight; i++) if (this.pulled[i] > 0) was.set(this.ta[i] * room + this.tb[i], this.pulled[i]);
+    const m = this.m, { n, nb, uv, of, room } = m, q = m.quads, fab = s.pieces.map((x) => x.fabric), mass = new Float32Array(n), was = new Map<number, number>(); this.had ??= new Int32Array(room * 8); this.on4 ??= new Int32Array(room + 2); for (let i = 0; this.built >= 0 && i < this.straight; i++) if (this.pulled[i] > 0) was.set(this.ta[i] * room + this.tb[i], this.pulled[i]);
     this.top = this.threadAt; this.quads.set(q.subarray(0, m.count * 4)); this.uv.set(uv.subarray(0, n * 2)); for (let i = 0; i < n; i++) this.of[i] = of[i];
     for (let i = 0; i < m.count * 4; i += 4) { const a = q[i], c = q[i + 2], area = Math.abs((uv[c * 2] - uv[a * 2]) * (uv[c * 2 + 1] - uv[a * 2 + 1])); for (let k = 0; k < 4; k++) mass[q[i + k]] += (area * fab[of[a]].weight) / 4; } for (let i = 0; i < n; i++) this.free[i] = mass[i] > 0 ? 1 / mass[i] : 0;
     // Four threads that stand together in the list share no point, because the core works on four at once. A thread from nowhere to nowhere fills the gaps.
-    const A: number[] = [], B: number[] = [], had = new Set<number>(); let set: [number, number][] = []; const flush = () => { let l = set; set = []; while (l.length) { const now: [number, number][] = [], on = new Set<number>(), later: [number, number][] = []; for (const t of l) { if (now.length < 4 && !on.has(t[0]) && !on.has(t[1])) { now.push(t); on.add(t[0]); on.add(t[1]); } else later.push(t); if (now.length === 4 && later.length > 12) { later.push(...l.slice(l.indexOf(t) + 1)); break; } } while (now.length < 4) now.push([room, room + 1]); for (const [a, b] of now) { A.push(a); B.push(b); } l = later; } }, add = (a: number, b: number) => { const k = a < b ? a * room + b : b * room + a; if (had.has(k)) return; had.add(k); set.push([a, b]); };
+    const A: number[] = [], B: number[] = [], had = this.had.fill(-1, 0, room * 8), on = this.on4.fill(0), sa: number[] = [], sb: number[] = [], after: number[] = []; let group = 0;
+    const flush = () => {
+      const many = sa.length; if (!many) return; for (let i = 0; i < many; i++) after[i] = i + 1; let first = 0;
+      while (first < many) { group++; let got = 0; for (let i = first, last = -1; i < many && got < 4; i = after[i]) { const a = sa[i], b = sb[i]; if (on[a] === group || on[b] === group) { last = i; continue; } on[a] = on[b] = group; A.push(a); B.push(b); got++; if (last < 0) first = after[i]; else after[last] = after[i]; } for (; got < 4; got++) { A.push(room); B.push(room + 1); } }
+      sa.length = sb.length = 0;
+    }, add = (a: number, b: number) => { const [lo, hi] = a < b ? [a, b] : [b, a]; let k = lo * 8; const end = k + 8; for (; k < end && had[k] >= 0; k++) if (had[k] === hi) return; if (k < end) had[k] = hi; sa.push(a); sb.push(b); };
     // Row by row from the top to the bottom, so that what hangs is pulled right from where it hangs.
-    const row = (i: number) => m.at[q[i * 4] * 2 + 1], col = (i: number) => m.at[q[i * 4] * 2], order = Array.from({ length: m.count }, (_, i) => i).sort((a, b) => of[q[a * 4]] - of[q[b * 4]] || row(b) - row(a) || col(a) - col(b)), rows: number[][] = []; order.forEach((i, k) => { const l = order[k - 1]; if (l === undefined || row(l) !== row(i) || of[q[l * 4]] !== of[q[i * 4]]) rows.push([]); rows[rows.length - 1].push(i); });
+    const row = (i: number) => m.at[q[i * 4] * 2 + 1], col = (i: number) => m.at[q[i * 4] * 2], order = sorted(m.count, (i) => (of[q[i * 4]] * 512 + 511 - row(i)) * 512 + col(i)), rows: number[][] = []; order.forEach((i, k) => { const l = order[k - 1]; if (l === undefined || row(l) !== row(i) || of[q[l * 4]] !== of[q[i * 4]]) rows.push([]); rows[rows.length - 1].push(i); });
     for (const r of rows) { for (const i of r) add(q[i * 4 + 3], q[i * 4]); for (const i of r) add(q[i * 4 + 2], q[i * 4 + 1]); flush(); } this.across = A.length;
     // And column by column, for what hangs on a side.
     const cols = new Map<number, number[]>(); for (const i of order) { const k = of[q[i * 4]] * 65536 + col(i), l = cols.get(k); if (l) l.push(i); else cols.set(k, [i]); } for (const [, r] of [...cols].sort((a, b) => a[0] - b[0])) { for (const i of r) { add(q[i * 4 + 3], q[i * 4 + 2]); add(q[i * 4], q[i * 4 + 1]); } flush(); } this.straight = A.length;
@@ -90,18 +96,18 @@ export class Solver {
       const a = A[i], b = B[i]; if (a >= room) continue; const f = fab[of[a]], dx = uv[a * 2] - uv[b * 2], dy = uv[a * 2 + 1] - uv[b * 2 + 1], l = Math.sqrt(dx * dx + dy * dy), side = i < this.straight; this.tl[i] = l; this.tk[i] = 1 / Math.max(1e-3, side ? f.pull : f.pull * f.slant * 0.5); tm[i] = l * (1 + (side ? f.give : Math.max(f.give, 0.06 + 0.25 * (1 - f.slant)))); this.pulled[i] = was.get(a * room + b) ?? 0;
     }
     this.strength(s);
-    const L: number[][] = [], C: number[][] = [];
-    for (let i = 0; i < n; i++) for (const [back, on] of [[0, 1], [2, 3]]) {
-      const a = nb[i * 4 + back], b = nb[i * 4 + on]; if (a >= 0 && b >= 0) C.push([a, i, b]);
+    const L: number[] = [], C: number[] = [];
+    for (let i = 0; i < n; i++) for (let back = 0; back < 4; back += 2) {
+      const a = nb[i * 4 + back], b = nb[i * 4 + back + 1]; if (a >= 0 && b >= 0) C.push(a, i, b);
       // Long threads go eight and thirty-two points far. They start at every point, or lines would show where they end.
-      for (const far of [FAR, FAR * 4]) { let e = i, k = 0; while (k < far && nb[e * 4 + on] >= 0) { e = nb[e * 4 + on]; k++; } if (k > far / 4) L.push([i, e, k]); }
+      let e = i, k = 0; for (let far = FAR; far <= FAR * 4; far *= 4) { while (k < far && nb[e * 4 + back + 1] >= 0) { e = nb[e * 4 + back + 1]; k++; } if (k > far / 4) L.push(i, e, k); }
     }
-    const line = (c: number[]) => (m.at[c[1] * 2 + 1] !== m.at[c[0] * 2 + 1] ? 3 : m.at[c[1] * 2] % 3); C.sort((a, b) => of[a[1]] - of[b[1]] || m.at[b[1] * 2 + 1] - m.at[a[1] * 2 + 1] || line(a) - line(b) || m.at[a[1] * 2] - m.at[b[1] * 2]); L.sort((a, b) => b[2] - a[2]);
-    whole('la', L.length).set(L.map((x) => x[0])); whole('lb', L.length).set(L.map((x) => x[1])); real('ll', L.length).set(L.map(([a, b]) => { const dx = uv[a * 2] - uv[b * 2], dy = uv[a * 2 + 1] - uv[b * 2 + 1]; return Math.sqrt(dx * dx + dy * dy) * (1 + fab[of[a]].give + 0.03); }));
+    const line = (k: number) => { const a = C[k * 3], i = C[k * 3 + 1]; return m.at[i * 2 + 1] !== m.at[a * 2 + 1] ? 3 : m.at[i * 2] % 3; }, turn = sorted(C.length / 3, (k) => { const i = C[k * 3 + 1]; return ((of[i] * 512 + 511 - m.at[i * 2 + 1]) * 4 + line(k)) * 512 + m.at[i * 2]; }), long = sorted(L.length / 3, (k) => 64 - L[k * 3 + 2]);
+    whole('la', long.length).set(long.map((k) => L[k * 3])); whole('lb', long.length).set(long.map((k) => L[k * 3 + 1])); real('ll', long.length).set(Float32Array.from(long, (k) => { const a = L[k * 3], b = L[k * 3 + 1], dx = uv[a * 2] - uv[b * 2], dy = uv[a * 2 + 1] - uv[b * 2 + 1]; return Math.sqrt(dx * dx + dy * dy) * (1 + fab[of[a]].give + 0.03); }));
     // Patches of eight by eight squares, to find out quickly where nothing can touch.
-    const ids = new Map<string, number>(), where: number[] = [], patch = (i: number) => { const a = m.at[i * 2] >> 3, b = m.at[i * 2 + 1] >> 3, k = `${of[i]}/${a}/${b}`; let p = ids.get(k); if (p === undefined) { ids.set(k, (p = ids.size)); where.push(a, b, of[i], 0); } return p; }, op = whole('ofPoint', n), oq = whole('ofQuad', m.count); for (let i = 0; i < n; i++) op[i] = patch(i); for (let i = 0; i < m.count; i++) oq[i] = patch(q[i * 4]); const P = ids.size; whole('where', P * 4).set(where); real('low', P * 4); real('high', P * 4); real('way', P * 4); real('from2', P * 4); real('to2', P * 4); real('wide', P); whole('busy', P); this.set({ patches: P, whole: untouched(m) ? 1 : 0 });
-    const c = C.length; this.ba = whole('ba', c); this.bm = whole('bm', c); this.bb = whole('bb', c); this.bi = real('bi', c); this.bt = real('bt', c); this.bk = new Float32Array(c); this.bc = new Float32Array(c); C.forEach(([a, i, b], k) => { const f = fab[of[i]], g = m.gap[of[i]]; this.ba[k] = a; this.bm[k] = i; this.bb[k] = b; this.bk[k] = (g * g) / Math.max(1e-9, f.stiff); this.bc[k] = f.calm; });
-    this.mate.fill(-1); for (let i = 0; i < this.seamOf.length; i++) { this.mate[this.sa[i]] = this.sb[i]; this.mate[this.sb[i]] = this.sa[i]; } this.set({ n, count: m.count, threads: t, straight: this.straight, bends: c, longs: L.length, stale: 1 }); this.built = m.version;
+    const ids = new Map<number, number>(), where: number[] = [], patch = (i: number) => { const a = m.at[i * 2] >> 3, b = m.at[i * 2 + 1] >> 3, k = (of[i] * 256 + a) * 256 + b; let p = ids.get(k); if (p === undefined) { ids.set(k, (p = ids.size)); where.push(a, b, of[i], 0); } return p; }, op = whole('ofPoint', n), oq = whole('ofQuad', m.count); for (let i = 0; i < n; i++) op[i] = patch(i); for (let i = 0; i < m.count; i++) oq[i] = patch(q[i * 4]); const P = ids.size; whole('where', P * 4).set(where); real('low', P * 4); real('high', P * 4); real('way', P * 4); real('from2', P * 4); real('to2', P * 4); real('wide', P); whole('busy', P); this.set({ patches: P, whole: untouched(m) ? 1 : 0 });
+    const c = turn.length; this.ba = whole('ba', c); this.bm = whole('bm', c); this.bb = whole('bb', c); this.bi = real('bi', c); this.bt = real('bt', c); this.bk = new Float32Array(c); this.bc = new Float32Array(c); turn.forEach((j, k) => { const a = C[j * 3], i = C[j * 3 + 1], b = C[j * 3 + 2], f = fab[of[i]], g = m.gap[of[i]]; this.ba[k] = a; this.bm[k] = i; this.bb[k] = b; this.bk[k] = (g * g) / Math.max(1e-9, f.stiff); this.bc[k] = f.calm; });
+    this.mate.fill(-1); for (let i = 0; i < this.seamOf.length; i++) { this.mate[this.sa[i]] = this.sb[i]; this.mate[this.sb[i]] = this.sa[i]; } this.set({ n, count: m.count, threads: t, straight: this.straight, bends: c, longs: long.length, stale: 1 }); this.built = m.version;
   }
   /** What is sewn together around something: its pieces, and the room there is inside when it is as full as it gets. */
   private sacks: { of: number[]; most: number; has: number }[] = []; private bagAim!: Float32Array; private bagHas!: Float32Array;
@@ -122,9 +128,9 @@ export class Solver {
   }
   /** How much each thread can take. Each has its own strength and some places are worn thinner than others, so tears run crooked. */
   private strength(s: Scene) {
-    const { m, ta, tb, ts, on } = this, { of, uv, lot, room } = m; on.clear(); const lines = (s.lines ?? []).map((l) => ({ l, at: this.astray(l) }));
+    const { m, ta, tb, ts, on } = this, { of, uv, lot, room } = m; on.clear(); const lines = (s.lines ?? []).map((l) => ({ l, at: this.astray(l) })); if (this.thin.length < room) this.thin = new Float64Array(room); for (; this.thins < m.n; this.thins++) { const a = this.thins, k = of[a], g = m.gap[k] * 5; this.thin[a] = 0.5 + 0.5 * lattice(uv[a * 2] / g + 3.7, uv[a * 2 + 1] / g + 1.3, 5 + k * 9.1); }
     for (let i = 0; i < this.straight; i++) {
-      const a = ta[i], b = tb[i]; if (a >= room) continue; const k = of[a], f = s.pieces[k].fabric, g = m.gap[k] * 5, thin = f.uneven > 0 ? 0.5 + 0.5 * lattice(uv[a * 2] / g + 3.7, uv[a * 2 + 1] / g + 1.3, 5 + k * 9.1) : 0, by = 1 - f.uneven * (0.225 * (lot[a] + lot[b]) + 0.75 * thin); let most = f.tear > 0 ? f.tear * by : Infinity;
+      const a = ta[i], b = tb[i]; if (a >= room) continue; const k = of[a], f = s.pieces[k].fabric, thin = f.uneven > 0 ? this.thin[a] : 0, by = 1 - f.uneven * (0.225 * (lot[a] + lot[b]) + 0.75 * thin); let most = f.tear > 0 ? f.tear * by : Infinity;
       for (const { l, at } of lines) { if (l.piece !== k) continue; const [p, d] = at(uv[a * 2], uv[a * 2 + 1]), [q, e] = at(uv[b * 2], uv[b * 2 + 1]), t = (p + q) / 2; if (t < 0 || t > 1) continue; if (l.holds) { if (Math.min(Math.abs(d), Math.abs(e)) < l.wide) { most = Infinity; break; } } else if (l.weak > 0 && d > 0 !== e > 0) { on.add(i); most = Math.min(most, (f.tear > 0 ? f.tear : 0.5) * by * (1 - 0.97 * l.weak)); } }
       ts[i] = most;
     }
@@ -266,3 +272,5 @@ export const lattice = (x: number, y: number, z: number): number => {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = x - i, g = y - j, e = z - k, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), w = e * e * (3 - 2 * e), mix = (a: number, b: number, t: number) => a + (b - a) * t;
   return mix(mix(mix(spin(i, j, k), spin(i + 1, j, k), u), mix(spin(i, j + 1, k), spin(i + 1, j + 1, k), u), v), mix(mix(spin(i, j, k + 1), spin(i + 1, j, k + 1), u), mix(spin(i, j + 1, k + 1), spin(i + 1, j + 1, k + 1), u), v), w);
 };
+/** The numbers from 0 up in the order of their keys, which are whole. What has the same key stays as it was. */
+const sorted = (n: number, key: (i: number) => number): number[] => { const l = new Float64Array(n); for (let i = 0; i < n; i++) l[i] = key(i) * 1048576 + i; l.sort(); return Array.from(l, (x) => x % 1048576); };
