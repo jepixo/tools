@@ -4,7 +4,7 @@ import { spool } from '../media/spool';
 export interface Packet { data: Uint8Array; /** Seconds. */ at: number; key: boolean; /** The see-through part of a picture, encoded on its own. */ clear?: Uint8Array }
 /** Encoded sound, all of it. */
 export interface Heard { packets: Packet[]; /** What the decoder needs to know first. */ setup: Uint8Array; codec: 'aac' | 'opus'; rate: number; /** Samples in a packet, and how many at the start are only the encoder warming up. */ size: number; skip: number }
-export interface Film { w: number; h: number; fps: number; /** Whether pictures will come. */ video?: boolean; /** With see-through parts. */ clear?: boolean; audio?: Heard }
+export interface Film { w: number; h: number; fps: number; /** Whether pictures will come. */ video?: boolean; /** With see-through parts. */ clear?: boolean; /** Whether the brightness goes from 0 to 255, not from 16 to 235. The encoder decides. */ full?: boolean; audio?: Heard }
 /** Takes pictures as they come and makes the file at the end. */
 export interface Writer { add: (p: Packet) => void; end: (seconds: number, setup?: Uint8Array) => Promise<Blob>; /** Waits for the disk. */ ready: () => Promise<void>; /** Throws away what is not finished. */ stop: () => void }
 
@@ -31,7 +31,7 @@ export function mp4(f: Film): Writer {
     const tell = (tag: number, ...parts: Bit[]) => { const b = join(parts); return join([[tag, 0x80, 0x80, 0x80, b.length], b]); };
     const entry = a ? box(a.codec === 'aac' ? 'mp4a' : 'Opus', [0, 0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 0, 0], u16(2), u16(16), u32(0), u32(a.rate * 65536),
       a.codec === 'aac' ? full('esds', 0, tell(3, u16(1), [0], tell(4, [0x40, 0x15, 0, 0, 0], u32(192_000), u32(192_000), tell(5, setup)), tell(6, [2]))) : box('dOps', [0, 2], u16(a.skip), u32(a.rate), [0, 0, 0]))
-      : box('avc1', [0, 0, 0, 0, 0, 0, 0, 1], new Uint8Array(16), u16(f.w), u16(f.h), u32(0x480000), u32(0x480000), u32(0), u16(1), new Uint8Array(32), u16(24), u16(0xffff), box('avcC', setup), box('colr', 'nclx', u16(1), u16(1), u16(1), [0]));
+      : box('avc1', [0, 0, 0, 0, 0, 0, 0, 1], new Uint8Array(16), u16(f.w), u16(f.h), u32(0x480000), u32(0x480000), u32(0), u16(1), new Uint8Array(32), u16(24), u16(0xffff), box('avcC', setup), box('colr', 'nclx', u16(1), u16(1), u16(1), [f.full ? 0x80 : 0]));
     return box('trak',
       full('tkhd', 3, u32(0), u32(0), u32(i + 1), u32(0), u32(length), u32(0), u32(0), u16(0), u16(0), u16(a ? 256 : 0), u16(0), TURN, u32(a ? 0 : f.w * 65536), u32(a ? 0 : f.h * 65536)),
       box('edts', full('elst', 0, u32(1), u32(length), u32(tr.skip), u32(65536))),
@@ -72,7 +72,7 @@ export function webm(f: Film): Writer {
       const most = a ? Math.min(a.packets.length, Math.ceil((seconds * a.rate + a.skip) / a.size)) : 0; while (heard < most) put(a!.packets[heard], 2, when(heard++)); close();
       const info = el([0x15, 0x49, 0xa9, 0x66], num([0x2a, 0xd7, 0xb1], 1_000_000), float([0x44, 0x89], seconds * 1000), el([0x4d, 0x80], 'JPXO Tools'), el([0x57, 0x41], 'JPXO Tools'));
       const tracks = el([0x16, 0x54, 0xae, 0x6b],
-        el([0xae], num([0xd7], 1), num([0x73, 0xc5], 1), num([0x83], 1), num([0x9c], 0), num([0x23, 0xe3, 0x83], Math.round(1e9 / f.fps)), el([0x86], 'V_VP9'), clear ? num([0x55, 0xee], 1) : [], el([0xe0], clear ? num([0x53, 0xc0], 1) : [], num([0xb0], f.w), num([0xba], f.h), el([0x55, 0xb0], num([0x55, 0xb1], 1), num([0x55, 0xb9], 1), num([0x55, 0xba], 1), num([0x55, 0xbb], 1)))),
+        el([0xae], num([0xd7], 1), num([0x73, 0xc5], 1), num([0x83], 1), num([0x9c], 0), num([0x23, 0xe3, 0x83], Math.round(1e9 / f.fps)), el([0x86], 'V_VP9'), clear ? num([0x55, 0xee], 1) : [], el([0xe0], clear ? num([0x53, 0xc0], 1) : [], num([0xb0], f.w), num([0xba], f.h), el([0x55, 0xb0], num([0x55, 0xb1], 1), num([0x55, 0xb9], f.full ? 2 : 1), num([0x55, 0xba], 1), num([0x55, 0xbb], 1)))),
         a ? el([0xae], num([0xd7], 2), num([0x73, 0xc5], 2), num([0x83], 2), num([0x9c], 0), el([0x86], 'A_OPUS'), num([0x56, 0xaa], Math.round((a.skip / 48000) * 1e9)), num([0x56, 0xbb], 80_000_000), el([0xe1], float([0xb5], a.rate), num([0x9f], 2)), el([0x63, 0xa2], a.setup)) : []);
       // The list of places to jump to stands before the pictures, so its own length matters: it always writes places in five bytes.
       const cues = (base: number) => { let at = base; return el([0x1c, 0x53, 0xbb, 0x6b], ...groups.map((g) => { const here = at; at += g.size; return el([0xbb], num([0xb3], g.at), el([0xb7], num([0xf7], 1), el([0xf1], be(here, 5)))); })); };
