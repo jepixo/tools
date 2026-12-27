@@ -165,7 +165,7 @@ export class Solver {
   }
   private fly(s: Scene, dt: number) {
     for (const [id, x] of this.sparks) if (!s.sparks.some((w) => w.id === id)) { x.its.drop(); this.sparks.delete(id); }
-    s.sparks.forEach((w, i) => { let x = this.sparks.get(w.id); if (!x || (x.its.cap < Particles.room(w) * 0.7 && !this.steps)) { x?.its.drop(); this.sparks.set(w.id, (x = { its: new Particles(this.card, Particles.room(w)), glow: w.glow })); } x.glow = w.glow; x.its.step(w, { MID: this.mid, N: this.n, H: this.h, SZ: this.size, PIC: s.picture ?? this.blank, floor: s.box.floor }, dt, Math.round(s.seed) + i * 101); });
+    s.sparks.forEach((w, i) => { let x = this.sparks.get(w.id); if (!x || (x.its.cap < Particles.room(w) * 0.7 && !this.steps)) { x?.its.drop(); this.sparks.set(w.id, (x = { its: new Particles(this.card, Particles.room(w)), glow: w.glow })); } x.glow = w.glow; x.its.step(w, { MID: this.mid, N: this.n, D: this.d.a, M: this.m, H: this.h, SZ: this.size, PIC: s.picture ?? this.blank, floor: s.box.floor }, dt, Math.round(s.seed) + i * 101); });
   }
   private things(s: Scene, body: Record<string, Val>) {
     const c = this.card; this.levels.forEach((l, i) => { l.solid ??= c.tex(l.g.w, l.g.h, 'rgba16', false); if (!i) c.run(THINGS, [l.solid], { ...body, N: l.g, SD: list(MOST_SOLIDS, ROWS + 1, s.solids.map((x) => [...rows(x.shape), ...x.vel, 0])), SDN: { i: Math.min(MOST_SOLIDS, s.solids.length) } }); else { const up = this.levels[i - 1]; c.run(COARSE, [l.solid], { SO: up.solid!, N: up.g, C: l.g }); } });

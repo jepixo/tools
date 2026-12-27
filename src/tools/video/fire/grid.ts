@@ -62,7 +62,7 @@ export class Card {
     this.fill(p, vals); g.drawArrays(g.TRIANGLES, 0, 3); g.activeTexture(g.TEXTURE0);
   }
   /** Draws many small squares into a texture and adds their light to it. `vert` says where each one is. */
-  dots(vert: string, code: string, many: number, to: Tex, vals: Record<string, Val>) { const g = this.g, p = this.prog(code, vert); if (!p) return; this.frame([to]); g.viewport(0, 0, to.w, to.h); this.fill(p, vals); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, many); g.disable(g.BLEND); g.activeTexture(g.TEXTURE0); }
+  dots(vert: string, code: string, many: number, to: Tex, vals: Record<string, Val>, corners = 4) { const g = this.g, p = this.prog(code, vert); if (!p) return; this.frame([to]); g.viewport(0, 0, to.w, to.h); this.fill(p, vals); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, corners, many); g.disable(g.BLEND); g.activeTexture(g.TEXTURE0); }
   private fill(p: Prog, vals: Record<string, Val>) {
     const g = this.g; g.useProgram(p.p); const at = (n: string) => { let l = p.at.get(n); if (l === undefined) p.at.set(n, (l = g.getUniformLocation(p.p, n))); return l; }; let unit = 0;
     for (const [k, v] of Object.entries(vals)) {
