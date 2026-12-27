@@ -30,7 +30,7 @@ struct Net {
   I *c4; F *cs; I *o4; F *os;
   I *cell, *list, *key; F *flat; I cells;
   F *shapes; I stale; I back;
-  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close;
+  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain;
 };
 struct Net net;
 struct Net *at(void) { return &net; }
@@ -76,9 +76,10 @@ static void bends(struct Net *s) {
   }
 }
 /* Seams pull two points together: a gap that gets smaller, and how fast. */
-static void sews(struct Net *s, F h) {
+/* Once before the threads and once after them, because what is sewn must not come apart however hard they pull. */
+static void sews(struct Net *s, F h, I first) {
   V *x = s->x; F *w = s->w, soft = 1 / (h * h * s->spacing);
-  for (I i = 0; i < s->sewn; i++) { I a = s->sa[i], b = s->sb[i]; V d = SUB(x[a], x[b]); F l = root(dot(d, d)); if (s->ss[i] < 0) { s->sg[i] = l; continue; } F g = s->sg[i] = most(0, s->sg[i] - s->ss[i] * h), sum = w[a] + w[b]; if (l <= g || l < 1e-9f || sum == 0) continue; F k = (l - g) / sum, e = k / l; x[a] = SUB(x[a], MUL(d, ALL(e * w[a]))); x[b] = ADD(x[b], MUL(d, ALL(e * w[b]))); if (g == 0) s->sp[i] += (k * soft - s->sp[i]) * .05f; }
+  for (I i = 0; i < s->sewn; i++) { I a = s->sa[i], b = s->sb[i]; V d = SUB(x[a], x[b]); F l = root(dot(d, d)); if (s->ss[i] < 0) { s->sg[i] = l; continue; } F g = s->sg[i] = first ? most(0, s->sg[i] - s->ss[i] * h) : s->sg[i], sum = w[a] + w[b]; if (l <= g || l < 1e-9f || sum == 0) continue; F k = (l - g) / sum, e = k / l; x[a] = SUB(x[a], MUL(d, ALL(e * w[a]))); x[b] = ADD(x[b], MUL(d, ALL(e * w[b]))); if (g == 0 && !first) s->sp[i] += (k * soft - s->sp[i]) * .05f; }
 }
 
 /* Where it touches itself */
@@ -170,7 +171,7 @@ static void hits(struct Net *s, I k) {
       for (; j + 4 <= s->n; j += 4) { V p0 = wasm_i32x4_shuffle(x[j], x[j + 1], 0, 4, 1, 5), p1 = wasm_i32x4_shuffle(x[j + 2], x[j + 3], 0, 4, 1, 5), q0 = wasm_i32x4_shuffle(x[j], x[j + 1], 2, 6, 3, 7), q1 = wasm_i32x4_shuffle(x[j + 2], x[j + 3], 2, 6, 3, 7), X = SUB(wasm_i64x2_shuffle(p0, p1, 0, 2), a0), Y = SUB(wasm_i64x2_shuffle(p0, p1, 1, 3), a1), Z = SUB(wasm_i64x2_shuffle(q0, q1, 0, 2), a2); I on = wasm_i32x4_bitmask(wasm_f32x4_lt(ADD(ADD(MUL(X, X), MUL(Y, Y)), MUL(Z, Z)), F2)); while (on) { l[++c] = j + __builtin_ctz(on); on &= on - 1; } } for (; j < s->n; j++) l[++c] = j; l[0] = c; } many = l[0];
     for (I e = 1; e <= many; e++) {
       I j = l[e]; if (w[j] == 0) continue; V r = SUB(x[j], mid); if (dot(r, r) > R * R) continue; F rx = GET(r, 0), ry = GET(r, 1), rz = GET(r, 2), d = dent(kind, a, b, c, o[3] * rx + o[4] * ry + o[5] * rz, o[6] * rx + o[7] * ry + o[8] * rz, o[9] * rx + o[10] * ry + o[11] * rz, n) - gap; if (d >= 0) continue;
-      V m = wasm_f32x4_make(o[3] * n[0] + o[6] * n[1] + o[9] * n[2], o[4] * n[0] + o[7] * n[1] + o[10] * n[2], o[5] * n[0] + o[8] * n[1] + o[11] * n[2], 0); x[j] = SUB(x[j], MUL(m, ALL(d))); V go = SUB(x[j], p[j]);
+      V m = wasm_f32x4_make(o[3] * n[0] + o[6] * n[1] + o[9] * n[2], o[4] * n[0] + o[7] * n[1] + o[10] * n[2], o[5] * n[0] + o[8] * n[1] + o[11] * n[2], 0); x[j] = SUB(x[j], MUL(m, ALL(d))); if (k == s->fine) s->lain[j] = 1; V go = SUB(x[j], p[j]);
       /* The thing takes along what lies on it. */
       if (moved) { r = SUB(x[j], mid); rx = GET(r, 0); ry = GET(r, 1); rz = GET(r, 2); F u = (o[3] * rx + o[4] * ry + o[5] * rz) * was[12] / a, v = (o[6] * rx + o[7] * ry + o[8] * rz) * was[13] / b, z = (o[9] * rx + o[10] * ry + o[11] * rz) * was[14] / c; go = SUB(go, SUB(x[j], wasm_f32x4_make(was[0] + was[3] * u + was[6] * v + was[9] * z, was[1] + was[4] * u + was[7] * v + was[10] * z, was[2] + was[5] * u + was[8] * v + was[11] * z, 0))); }
       V t = SUB(go, MUL(m, ALL(dot(go, m)))); F tl = root(dot(t, t)); if (tl > 1e-12f) x[j] = SUB(x[j], MUL(t, ALL(least(rough * -d / tl, 1))));
@@ -184,7 +185,7 @@ void run(void) {
   for (I k = 1; k <= N; k++) {
     push(s, h, k & 1 ? 2 : 0); F part = (F)k / (F)N;
     for (I i = 0; i < s->n; i++) { p[i] = x[i]; x[i] = w[i] > 0 ? ADD(x[i], MUL(v[i], hh)) : ADD(x[i], MUL(SUB(aim[i], x[i]), ALL(1 / (F)(N - k + 1)))); } (void)part;
-    sews(s, h); longs(s); threads(s, k > N - 4); bends(s); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor) hits(s, k);
+    sews(s, h, 1); longs(s); threads(s, k > N - 4); bends(s); sews(s, h, 0); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor) hits(s, k);
     for (I i = 0; i < s->n; i++) v[i] = MUL(SUB(x[i], p[i]), e);
   }
 }
