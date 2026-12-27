@@ -4,10 +4,13 @@ Fire that burns inside the node graph of the Video Studio, after what EmberGen c
 First step: fire and smoke. Liquids and solid things that fall come later, as nodes of their own beside these.
 
 ## Nodes
-Shape → Emitter → Simulation → Fire Picture. Forces and Solids go into the Simulation; Colours, Camera and Light into the Fire Picture.
+Shape → Emitter → Simulation → Fire Picture. Forces, Solids and Sparks go into the Simulation; Colours, Camera and up to four Lights into the Fire Picture.
 - The box ("domain") belongs to the Simulation: Size in metres, Detail is the number of cubes on its longest side.
 - The Fire Picture has four outputs: the finished picture, and Flames, Smoke and Heat in grey, to colour with any other node.
 - A Shape can be a picture: what is wired in, or the layer itself, burns where it is not see-through.
+- Every input of Fire Colours takes other nodes. They are worked out at each place in the fire (`Maker.drive` in `shade.ts` writes the code, `Skin` in `fire/look.ts` takes it). Fire Info, Volume Info and the texture coordinates tell what is there.
+- Looks (`FIRE_LOOKS`) are Fire Colours that are already set. They are added from the menu, and the fire that is chosen takes them.
+- A Light is a Sun, a Lamp or a Spot. The sky belongs to the Sun.
 - `fire/nodes.ts` holds the list and turns the nodes of a moment into a scene. `fire/presets.ts` holds whole fires.
 
 ## The solver (`fire/solver.ts`)
@@ -21,11 +24,27 @@ Shape → Emitter → Simulation → Fire Picture. Forces and Solids go into the
 One ray for each point. The lamp and the sky reach each place through a small box of light worked out before; the flames light the smoke through another.
 Colours of flames come from their heat (blackbody). Result is premultiplied, so it lies over anything.
 
+Where one point looks is moved inside its cube by a pattern of sixteen, and the sixteen are averaged. That takes the cubes out of the picture and costs a few hundredths more.
+Fine swirls (Kim and others, 2008) add detail that only the finer cubes hold.
+The box of light is kept near 48 cubes, or it would cost more than the picture on big boxes.
+
+## Sparks (`fire/particles.ts`)
+Places and speeds live in two float textures, one point a spark. The oldest one makes room for the next. They go with the air of the box and fall on their own outside of it.
+They are drawn as short lines onto the picture before it glows, and each one looks through the smoke between it and the camera. Drops of water can use the same.
+A Simulation without an emitter works out no air, so sparks alone cost next to nothing.
+
+## In the player (`fire/FireOver.tsx`, `fire/handles.ts`)
+Only while a node of a fire is chosen: move, turn and scale the whole fire, and pull its lights, shapes and forces. Every handle moves sliders of a node, so keyframes and undo are the usual ones.
+The fire is turned as a finished thing: the air is not worked out again, and its up turns along. The camera has no handle, because the canvas is the camera.
+
 ## Time
 A fire has no picture for a moment by itself: it burns up to there. `fire/fires.ts` keeps up to four alive.
 - While the film plays it goes on from step to step; when the device cannot keep up it leaves steps out.
 - After a jump back it starts anew and catches up bit by bit. Exports and photos wait for the true picture, so they are the same every time.
 - Baking keeps every picture in the node (WebP) until something about the fire changes.
+
+## Devices
+Phones start with a box of 48, others with 80. Measured on a Mali-G610 at 360 x 399: 48 gives 38 pictures a second, 64 gives 27, 80 gives 19.
 
 ## Look out
 - Check shaders in Chrome, not only on a desktop driver: WebGL refuses `o[i] = …` on what a shader gives.

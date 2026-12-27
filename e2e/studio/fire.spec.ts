@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test';
 import { save } from './files';
 import { ALL, at, choose, dropOn, expect, menu, seek, shut, still, test, undo } from './kit';
 
-/* Fire and smoke in the node editor: they burn, they are the same every time, they can be made ahead, and they take the colours they are given.
+/* Fire and smoke in the node editor: they burn, they are the same every time, they can be made ahead, they take the colours and lights they are given, sparks fly out of them, and they can be pulled around in the player.
    A machine for tests has no graphics card, so these fires are small. */
 type Node = { id: string; [k: string]: any };
 const sh = (id: string, op: string, ins: Record<string, string> = {}, v: Record<string, number> = {}, more: object = {}): Node => ({ id, kind: 'shade', op, ins, from: [], v: Object.fromEntries(Object.entries(v).map(([k, x]) => [`s.${op}.${k}`, x])), ...more });
