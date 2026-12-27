@@ -1,7 +1,7 @@
 name: Colour check (scratch branch, never merged)
 on:
   push:
-    branches: [colour-check]
+    branches: [colour-check, colour-fix]
 permissions:
   contents: read
 concurrency:
@@ -20,4 +20,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run test:e2e -- studio/colour-probe
+        shell: bash
+      - run: npm run test:e2e -- studio/pictures -g "the exported picture is the one"
+        if: always()
         shell: bash
