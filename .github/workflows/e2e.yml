@@ -97,8 +97,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: git show origin/improve-tools:e2e/before.spec.ts > e2e/before.spec.ts
+      - run: git show origin/improve-tools:e2e/shots.spec.ts > e2e/shots.spec.ts
       - run: npm ci
-      - run: npx playwright test --project=e2e before.spec --retries=0 --reporter=list
+      - run: npx playwright test --project=e2e shots.spec --retries=0 --reporter=list
+        env: { PRE: before }
       - if: always()
         run: for f in shots/*.png; do [ -f "$f" ] || continue; echo "PIC-START $f"; base64 -w 8000 "$f"; echo PIC-END; done
