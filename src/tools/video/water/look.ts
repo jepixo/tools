@@ -109,7 +109,7 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
       float air=0.;if(AIRY>.5&&!edge){air=airy(p-n*.8);
         // Bubbles burst through the surface of white water, so it is rough and mirrors nothing clearly.
         if(air>.02){vec3 w=p*mix(vec3(1.5,.22,1.5),vec3(1.1),clamp(n.y,0.,1.))+vec3(0.,NOW*37.,0.);face=normalize(face+(vec3(noise(w,31),noise(w,32),noise(w,33))+vec3(noise(w*2.3,34),0.,noise(w*2.3,35))*.6)*.42*min(air*1.6,1.));if(dot(face,d)>-.05)face=normalize(face-d*(dot(face,d)+.05));c=-dot(face,d);}}
-      if(FOAMY>.5&&n.y>.12&&!edge){vec2 f=foam(p);if(f.x>.003){if(!hit){hit=true;cover=1.;first_=where;hitp=p;}float a=f.x*smoothstep(.12,.4,n.y)*(1.-.35*exp(-f.y*2.));sum+=through*white(p,normalize(n+vec3(0.,.4,0.)))*(.86+.2*min(f.y,1.))*a;through*=1.-a;}}
+      if(FOAMY>.5&&n.y>.12&&!edge){vec2 f=foam(p);if(f.x>.003){if(!hit){hit=true;cover=1.;first_=where;hitp=p;}float a=f.x*smoothstep(.12,.4,n.y)*(1.-.35*exp(-f.y*2.));sum+=through*white(p,normalize(n+vec3(0.,.4,0.)))*(.68+.38*smoothstep(.15,1.25,f.y))*a;through*=1.-a;}}
       float k=mirror(c,BEND)*(1.-.6*min(air*1.5,1.));vec3 r=reflect(d,face);if(!hit){hit=true;cover=1.;first_=where;hitp=p;}
       vec3 light=round_(r,max(ROUGH,min(air,.5)));if(METAL>0.){vec3 m=MILK+(1.-MILK)*pow(1.-c,5.);sum+=through*light*m*METAL;through*=1.-METAL;}
       sum+=through*light*k*SHINE;through*=1.-k;

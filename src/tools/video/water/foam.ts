@@ -31,7 +31,7 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(F,f,0),v=texelFetch
   if(full<.2){v.y-=GRAV/H*DT;v.xyz*=exp(-DT*(.15+.75/big));p.w-=DT*.35;if(!fly)v.w+=2.;}
   // A drop that falls in is water again. It leaves a ring of waves, and now and then a bubble.
   else if(fly){v.w=fract(v.w)+4.;v.xyz=u;if(h13(id,49)<exp(-LIFE*.45))p.w=min(p.w,DT*1.5);}
-  else if(full<.75){if(p.y<2.2&&LO.y>.5&&full<.4)p.w-=DT*2.5;vec3 to=u;to.y+=(.42-full)*-3.;v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
+  else if(full<.75){if((p.y<2.2&&LO.y>.5||tri(W,p.xyz,N).w<1.2)&&full<.45)p.w-=DT*2.5;vec3 to=u;to.y+=(.42-full)*-3.;v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
   else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.3+.7*big),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
   p.xyz+=v.xyz*DT;float d=tri(W,p.xyz,N).w;if(d<0.){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}p.xyz+=normalize(g+1e-5)*-d;v.xyz*=.5;if(full<.3)p.w-=DT*5.;}
   vec3 lo=vec3(1.02),hi=vec3(N.n)-1.02;for(int i=0;i<3;i++){if(p[i]<lo[i]){if(LO[i]>.5){p[i]=lo[i];v[i]=max(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}if(p[i]>hi[i]){if(HI[i]>.5){p[i]=hi[i];v[i]=min(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}}
@@ -57,7 +57,7 @@ void main(){int i=gl_VertexID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(F,f
   if(!fly&&w<(on?1.5:.9))return;
   vec3 x=(p.xyz-1.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),d=x-EYE,g=v.xyz*H;float z=dot(d,AZ);if(z<.02)return;vec2 T=vec2(TALL*TALL*ASP,TALL*TALL),q=vec2(dot(d,AX),dot(d,AY))/T/z,go=vec2(dot(g,AX),dot(g,AY))/(TALL*TALL)/z*.5*TALLPX*OPEN;
   float px=SIZE*(fly?.5:on?1.3:.7)*w/(z*TALL)*TALLPX,wide=max(px,1.),a=min(1.,px*px)*smoothstep(0.,.06,p.w);vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-max(0.,far-at_-(on?SIZE*8.:0.))*MURK);
-  a*=smoothstep(TRIM,TRIM+max(FADE,.25),(p.x-1.)*H+(TRIM>0.||FADE>0.?0.:9.));if(FADE>0.){vec3 e=min(p.xyz-1.,vec3(N.n)-1.-p.xyz)*H;a*=smoothstep(0.,FADE,min(e.x,e.z));}if(!fly)a*=smoothstep(3.,8.,px);if(a<.004)return;
+  a*=smoothstep(TRIM,TRIM+max(FADE,.25),(p.x-1.)*H+(TRIM>0.||FADE>0.?0.:9.));if(FADE>0.){vec3 e=min(p.xyz-1.,vec3(N.n)-1.-p.xyz)*H;a*=smoothstep(0.,FADE,min(e.x,e.z));}if(!fly)a*=smoothstep(6.,14.,px);if(a<.004)return;
   float run=fly?length(go):0.,size=wide+run;sort=fly?1.:on?2.:3.;way=vec4(run>.01?go/run:vec2(1.,0.),run/size,wide/size);sun=vec4(dot(SUN,normalize(AX)),dot(SUN,normalize(AY)),-dot(SUN,normalize(AZ)),size);if(on)way=vec4(0.,0.,max(.45,abs(normalize(d).y)),1.);
   float dark=0.;for(int k=1;k<6;k++)dark+=clamp(.6-tri(FI,p.xyz*2.+SUN*float(k)*1.6,M).x,0.,1.);
   // The share of the time that a fast drop is at each place of its streak.
