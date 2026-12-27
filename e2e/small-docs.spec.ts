@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import * as X from 'xlsx';
 import type { Page } from '@playwright/test';
-import { test as base, body, drop, expect, open, save, stat, warn } from './kit';
+import { test as base, body, drop, expect, open, save, stat, warn, still } from './kit';
 import { clear, feed, look, near } from './media-read';
 import { load, texts, unzip } from './pdf-read';
 import { CSV, HTML, MD, RTF, SVG, ai, book, deck, psd, word, type Made } from './make-docs';
@@ -75,7 +75,7 @@ test.describe('drawings and designs', () => {
     await mix('Undo'); await shapes.first().click({ position: { x: 5, y: 5 } }); await expect(body(page).getByRole('button', { name: 'Join', exact: true })).toBeDisabled();
   });
   test('shapes that do not touch have nothing in common', async ({ page }) => { await open(page, 'combine-svg-shapes'); await give(page, { name: 'apart.svg', bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="20" height="20" fill="red"/><rect x="60" width="20" height="20" fill="blue"/></svg>') }); await body(page).getByRole('button', { name: 'Overlap' }).click(); await expect(warn(page)).toContainText('Nothing would be left'); await expect(page.locator('.pap-shapes path')).toHaveCount(2); });
-  test('the pen is in hand and draws', async ({ page }) => { await open(page, 'draw-with-the-pen-tool'); await expect(page.locator('.vec-tools [aria-pressed=true]')).toHaveCount(1); const c = (await page.locator('.vec-wrap').boundingBox())!; const at = (x: number, y: number) => page.mouse.click(c.x + c.width * x, c.y + c.height * y); await at(0.4, 0.4); await at(0.6, 0.4); await at(0.5, 0.6); await at(0.4, 0.4); await expect(page.locator('.vec-wrap svg path[fill]').first()).toBeAttached(); });
+  test('the pen is in hand and draws', async ({ page }) => { await open(page, 'draw-with-the-pen-tool'); await expect(page.locator('.vec-tools [aria-pressed=true]')).toHaveCount(1); const c = await still(page.locator('.vec-wrap')); const at = (x: number, y: number) => page.mouse.click(c.x + c.width * x, c.y + c.height * y); await at(0.4, 0.4); await at(0.6, 0.4); await at(0.5, 0.6); await at(0.4, 0.4); await expect(page.locator('.vec-wrap svg path[fill]').first()).toBeAttached(); });
 });
 
 test('without a connection the letters are other ones, and the file is still made', async ({ page }) => { await page.unroute(FONTS); await page.route(FONTS, (r) => r.abort()); await open(page, 'word-to-pdf'); await give(page, await word()); await shown(page); expect((await load((await out(page)).bytes)).getPageCount()).toBe(2); });

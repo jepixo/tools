@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { degrees, PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { body, drop, expect, file, open, run, save, test, warn } from './kit';
+import { body, drop, expect, file, open, run, save, test, warn, still } from './kit';
 import { clear, feed, look } from './media-read';
 import { load, numbers, texts, unzip } from './pdf-read';
 import { pdf } from './fixtures';
@@ -91,7 +91,7 @@ test.describe('scan', () => {
 });
 
 test.describe('sign', () => {
-  const scribble = async (page: Page) => { const p = body(page).locator('.sig-pad canvas'); await page.waitForTimeout(700); await p.scrollIntoViewIfNeeded(); const b = (await p.boundingBox())!; await page.mouse.move(b.x + 40, b.y + 90); await page.mouse.down(); for (let i = 1; i < 20; i++) await page.mouse.move(b.x + 40 + i * 9, b.y + 80 + Math.sin(i) * 35); await page.mouse.up(); };
+  const scribble = async (page: Page) => { const p = body(page).locator('.sig-pad canvas'); const b = await still(p); await page.mouse.move(b.x + 40, b.y + 90); await page.mouse.down(); for (let i = 1; i < 20; i++) await page.mouse.move(b.x + 40 + i * 9, b.y + 80 + Math.sin(i) * 35); await page.mouse.up(); };
   test('drawn, dragged to its place, and kept for next time', async ({ page }) => {
     await open(page, 'sign-pdf'); await drop(page, 'three.pdf'); await expect(body(page).getByRole('button', { name: 'Use this signature' })).toBeDisabled(); await scribble(page); await run(page, 'Use this signature'); const on = body(page).locator('.sig-on'); await expect(on).toBeVisible(); await page.waitForTimeout(600); const b = (await on.boundingBox())!, pg = (await body(page).locator('.sig-page canvas').boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(pg.x + pg.width * 0.3, pg.y + pg.height * 0.3, { steps: 6 }); await page.mouse.up(); await run(page, 'Sign the PDF'); const f = await save(page); expect(f.name).toBe('three-signed.pdf');
     const { getDocument, OPS } = await import('pdfjs-dist/legacy/build/pdf.mjs'), d = await getDocument({ data: new Uint8Array(f.bytes), verbosity: 0 }).promise, pics = async (n: number) => { const o = await (await d.getPage(n)).getOperatorList(); let m: number[] = []; const out: number[][] = []; o.fnArray.forEach((fn, i) => { if (fn === OPS.transform) m = [...o.argsArray[i]] as number[]; if (fn === OPS.paintImageXObject) out.push(m); }); return out; }; expect(await pics(1)).toHaveLength(1); expect(await pics(2)).toHaveLength(0);
