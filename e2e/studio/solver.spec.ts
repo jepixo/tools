@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { project, solve, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
+import { cleared, held, project, solve, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
 
 /* The camera is found again from made-up scenes where the right answer is known. */
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
@@ -13,4 +13,22 @@ for (const [name, f, cam, make, movers, turns] of SCENES) test(`camera: ${name}`
   pts.forEach((p, i) => { let cur: Path | null = null; for (let k = 0; k < n; k++) { const [u, v, z] = project(cam(k / (n - 1)), i < movers ? [p[0] + k * 0.006, p[1] + Math.sin(k * 0.2) * 0.1, p[2]] : p, f); if (!(z > 0.1 && Math.abs(u) < 0.48 && Math.abs(v) < 0.27)) { cur = null; continue; } if (!cur) paths.push((cur = { from: k, at: [] })); cur.at.push(u + noise() * 0.0003, v + noise() * 0.0003); } });
   const r = (await solve(paths, n, () => true))!; expect(r).not.toBeNull(); expect(r.shots).toHaveLength(n); expect(!!r.turns).toBe(turns); expect(r.error).toBeLessThan(2);
   const first = cam(0).r; let worst = 0; for (let k = 0; k < n; k += 6) { const now = cam(k / (n - 1)).r, q = r.shots[k].r; let tr = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) tr += (now[i * 3] * first[j * 3] + now[i * 3 + 1] * first[j * 3 + 1] + now[i * 3 + 2] * first[j * 3 + 2]) * q[i * 3 + j]; worst = Math.max(worst, Math.acos(Math.min(1, (tr - 1) / 2)) * 57.3); } expect(worst).toBeLessThan(3);
+});
+
+/* A drive: road, trees and hills go by, the bonnet of the car that films stays in the picture, and another car overtakes. */
+const road = (): V3 => { const q = rnd(); return q < 0.3 ? [(rnd() - 0.5) * 14, 1.4, 3 + rnd() * 60] : q < 0.75 ? [(rnd() < 0.5 ? -1 : 1) * (5 + rnd() * 5), 1.4 - rnd() * 4, 5 + rnd() * 70] : [(rnd() - 0.5) * 160, -rnd() * 14, 150 + rnd() * 100]; };
+const drive = (k: number) => shot(spin(0.12 * k * k), [2 * k * k, 0, 30 * k]), pan = (k: number) => shot(spin(0.6 * k), [0, 0, 0]);
+const fixed = (x: number, y: number, w: number, h: number) => (): ((k: number) => V3) => { const u = x + rnd() * w, v = y + rnd() * h; return () => [u, v, 1]; };
+const HARD: [string, number, (k: number) => Shot, () => V3, boolean, [number, () => (k: number) => V3][]][] = [
+  ['a drive with a bonnet and a car that overtakes', 0.9, drive, road, false, [[14, fixed(-0.45, 0.24, 0.9, 0.03)], [45, () => { const a = 3.4 + rnd() * 1.8, b = 1.2 - rnd() * 1.2, c = rnd() * 0.3; return (k) => project(drive(k), [a + 2 * k * k, b, 7 + 39 * k + c], 0.9); }]]],
+  ['a turn with a logo and somebody who walks', 1.2, pan, box, true, [[10, fixed(0.36, -0.24, 0.08, 0.04)], [50, () => { const a = (rnd() - 0.5) * 1.2, b = (rnd() - 0.5) * 2; return (k) => project(pan(k), [a - 1 + k * 4, b + 0.05 * Math.sin(k * 37), 8], 1.2); }]]],
+];
+for (const [name, f, cam, make, turns, extra] of HARD) test(`camera: ${name}`, async () => {
+  test.setTimeout(90_000); seed = 3; const n = 75, paths: Path[] = [], run = (at: (k: number) => V3) => { let cur: Path | null = null; for (let k = 0; k < n; k++) { const [u, v, z] = at(k / (n - 1)); if (!(z > 0.1 && Math.abs(u) < 0.48 && Math.abs(v) < 0.275)) { cur = null; continue; } if (!cur) paths.push((cur = { from: k, at: [] })); cur.at.push(u + noise() * 0.0003, v + noise() * 0.0003); } };
+  Array.from({ length: 330 }, make).forEach((p) => run((k) => project(cam(k), p, f))); const scene = paths.length; for (const [count, one] of extra) for (let i = 0; i < count; i++) run(one()); const stay = held(paths, n); expect(stay.size).toBeGreaterThan(5);
+  const r = (await solve(paths, n, () => true))!; expect(r).not.toBeNull(); expect(r.shots).toHaveLength(n); expect(!!r.turns).toBe(turns); expect(r.error).toBeLessThan(1); expect(Math.abs(Math.log(r.focal / f))).toBeLessThan(0.15); expect(r.points.filter((q) => q.id >= scene).length).toBeLessThan(r.points.length * 0.1);
+  const first = cam(0).r; let worst = 0; for (let k = 0; k < n; k += 6) { const now = cam(k / (n - 1)).r, q = r.shots[k].r; let tr = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) tr += (now[i * 3] * first[j * 3] + now[i * 3 + 1] * first[j * 3 + 1] + now[i * 3 + 2] * first[j * 3 + 2]) * q[i * 3 + j]; worst = Math.max(worst, Math.acos(Math.min(1, (tr - 1) / 2)) * 57.3); } expect(worst).toBeLessThan(1);
+});
+test('camera: an area that is left out cuts the paths that go through it', () => {
+  const p: Path = { from: 3, at: [-0.4, 0, -0.2, 0, 0, 0, 0.2, 0, 0.4, 0] }, q: Path = { from: 0, at: [0.3, 0.2, 0.3, 0.2] }; expect(cleared([p, q], [], 0.5)).toEqual([p, q]); expect(cleared([p, q], [[0.45, 0.2, 0.1, 0.6]], 0.5)).toEqual([{ from: 3, at: [-0.4, 0, -0.2, 0] }, { from: 6, at: [0.2, 0, 0.4, 0] }, q]); expect(cleared([p, q], [[0, 0, 1, 1]], 0.5)).toEqual([]);
 });
