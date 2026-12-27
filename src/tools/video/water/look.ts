@@ -94,22 +94,30 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
   if(t1<=t0){// Below the floor lies as much ground as makes it a slab.
     if(SEEN>1.5&&FLOOR>.5){vec3 g=vec3(lo.x,lo.y-n3.x*.035,lo.z),h=vec3(hi.x,lo.y,hi.z);a=(g-org)*v;b=(h-org)*v;mn=min(a,b);mx=max(a,b);t0=max(mn.x,max(mn.y,mn.z));t1=min(mx.x,min(mx.y,mx.z));if(t1>t0&&t0>0.){vec3 q=org+d*t0;cover=1.;first_=t0;hitp=q;sum=earth(q,-sign(d)*step(vec3(t0-1e-4),mn),d)*mix(.7,1.,smoothstep(0.,n3.x*.035,q.y-g.y));through=vec3(0.);ended=true;}}return;}
   vec3 p=org+d*t0,wall=t0>0.?-sign(d)*step(vec3(t0-1e-4),mn):vec3(0.);float f=tri(F,p,M).x,way=0.,near=1e3,where=t0;bool in_=false,hit=false;int turns=0;
-  for(int i=0;i<260;i++){
-    // Outside, how far the surface is says how far it can go at once.
-    bool wet=f<0.;vec3 n=vec3(0.);bool edge=false;
+  // Going from one surface to the next is kept apart from what happens there: the first is short and done a hundred times, the second long and done a few times.
+  int left=260;for(int turn=0;turn<9;turn++){int what=0;float w=0.,g=0.,rock=1e3;vec3 e=vec3(0.),n=vec3(0.);float out_=0.;bool edge=false;
+    for(;left>0;left--){
+      // Outside, how far the surface is says how far it can go at once.
 #ifdef SOLID
-    float rock=stone(p);if(rock<.05&&(in_||SEEN>1.5)){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,side(p),d);through=vec3(0.);ended=true;break;}
+      rock=stone(p);if(rock<.05&&(in_||SEEN>1.5)){what=1;break;}
 #endif
-    if(wet==in_){if(!in_&&!hit&&f<.6){float e=f/(max(length(tri(F,p,M).yzw),.25)*PXR*(where+1.));near=min(near,e);}float w=clamp(abs(f)*.8,in_?.8:.35,in_?1.2:1.6);
+      if((f<0.)!=in_){what=2;break;}
+      if(!in_&&!hit&&f<.6){float z=f/(max(length(tri(F,p,M).yzw),.25)*PXR*(where+1.));near=min(near,z);}w=clamp(abs(f)*.8,in_?.8:.35,in_?1.2:1.6);
 #ifdef SOLID
       if(rock<2.5)w=min(w,max(rock*.8,.1));
 #endif
-      vec3 e=((step(0.,d)*(hi-lo)+lo)-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float out_=min(e.x,min(e.y,e.z));
-      {float b=get(BK,ivec3(p)/4,K).x;if(b!=0.&&(b<0.)==in_){vec3 g=((floor(p/4.)+step(0.,d))*4.-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float far=min(g.x,min(g.y,g.z))-.01;if(far>w&&far<out_){p+=d*far;where+=far;if(in_)way+=far;f=tri(F,p,M).x;near=in_?near:min(near,1e3);continue;}}}
-      if(w>=out_){p+=d*out_;where+=out_;if(in_)way+=out_;if(SEEN>.5&&e.y<=out_+1e-4&&d.y<0.&&(in_||SEEN>1.5)&&FLOOR>.5){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,vec3(0.,1.,0.),d);through=vec3(0.);ended=true;break;}if(!in_)break;edge=true;n=sign(d)*step(e,vec3(out_+1e-4));if(SIDES>.5&&SEEN>.5&&abs(n.y)<.5){soak(way);sum+=through*earth(p,-n,d);through=vec3(0.);ended=true;break;}}
-      else{vec3 q=p+d*w;float g=tri(F,q,M).x;if((g<0.)==in_){p=q;where+=w;if(in_)way+=w;f=g;continue;}
-        float x=0.,y=w,fx=f,fy=g;for(int k=0;k<4;k++){float m=x+(y-x)*clamp(fx/(fx-fy),.08,.92),z=tri(F,p+d*m,M).x;if((z<0.)==in_){x=m;fx=z;}else{y=m;fy=z;}}w=mix(x,y,clamp(fx/(fx-fy),0.,1.));p+=d*w;where+=w;if(in_)way+=w;}}
-    else edge=!in_;
+      vec3 by=d+vec3(equal(d,vec3(0.)))*1e-6;e=((step(0.,d)*(hi-lo)+lo)-p)/by;out_=min(e.x,min(e.y,e.z));
+      float b=get(BK,ivec3(p)/4,K).x;if(b!=0.&&(b<0.)==in_){vec3 z=((floor(p/4.)+step(0.,d))*4.-p)/by;float far=min(z.x,min(z.y,z.z))-.01;if(far>w&&far<out_){p+=d*far;where+=far;if(in_)way+=far;f=tri(F,p,M).x;continue;}}
+      if(w>=out_){what=3;break;}
+      g=tri(F,p+d*w,M).x;if((g<0.)!=in_){what=4;break;}p+=d*w;where+=w;if(in_)way+=w;f=g;}
+    if(what==0)break;
+#ifdef SOLID
+    if(what==1){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,side(p),d);through=vec3(0.);ended=true;break;}
+#endif
+    if(what==2)edge=!in_;
+    else if(what==3){p+=d*out_;where+=out_;if(in_)way+=out_;bool low=SEEN>.5&&e.y<=out_+1e-4&&d.y<0.&&(in_||SEEN>1.5)&&FLOOR>.5;n=sign(d)*step(e,vec3(out_+1e-4));
+      if(low||(in_&&SIDES>.5&&SEEN>.5&&abs(n.y)<.5)){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,low?vec3(0.,1.,0.):-n,d);through=vec3(0.);ended=true;break;}if(!in_)break;edge=true;}
+    else{float x=0.,y=w,fx=f,fy=g;for(int k=0;k<4;k++){float m=x+(y-x)*clamp(fx/(fx-fy),.08,.92),z=tri(F,p+d*m,M).x;if((z<0.)==in_){x=m;fx=z;}else{y=m;fy=z;}}w=mix(x,y,clamp(fx/(fx-fy),0.,1.));p+=d*w;where+=w;if(in_)way+=w;}
     if(!edge){n=normalize(cubic(p).yzw+1e-6);}else if(!in_)n=dot(wall,wall)>0.?normalize(wall):normalize(cubic(p).yzw+1e-6);
     if(!edge)n=rippled(n,p);
     vec3 face=in_?-n:n;if(dot(face,d)>-.02)face=normalize(face-d*(dot(face,d)+.02));float c=-dot(face,d);
