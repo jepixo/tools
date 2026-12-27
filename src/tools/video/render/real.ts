@@ -1,7 +1,7 @@
 import { type Gpu, HEAD, type Tex, type Val } from './gpu';
 import { BOUNCE, DRESS, FILM, GRAIN, LAMPS, POINT, ROOM, STUFF } from './light';
 import type { Around } from './room';
-import type { Scene, Thing } from './scene';
+import type { Scene, Thing, V3 } from './scene';
 import { placed, SAME, SHADOWS, stuffed, VERT, type Sight, type Stage } from './stage';
 
 /** The realistic look, drawn the usual way: every thing once, with four looks a point at its edges. It keeps up with a film. */
@@ -35,11 +35,14 @@ void main(){Pt s=surface();float see=1.;if(s.sheer>0.){float f=abs(dot(s.g,s.v))
 /** The ground: a surface that fades into what is around, or only the shadows on it. */
 const FLOOR = `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(false)}${LIT}uniform float EXPO,DARK,FADE;uniform vec3 MID;uniform int CATCH;out vec4 o;
 void main(){Pt s=surface();s.t=vec3(1.,0.,0.);float far=smoothstep(FADE*.35,FADE,length(s.p.xz-MID.xz));if(CATCH>0){vec3 full=vec3(0.),got=vec3(0.);for(int i=0;i<MANY;i++){float q;vec4 l=lamp(i,s.p,q);float c=max(dot(s.n,l.xyz),0.)*l.w;full+=LC[i].rgb*c;if(c>0.)got+=LC[i].rgb*c*seen(i,s.p+s.n*SLIP);}float x;vec4 h=heaven(s.p,s.n,s.n,.08,x);full+=sky(s.n);got+=sky(s.n)*h.rgb;float k=dot(got,vec3(.333))/max(dot(full,vec3(.333)),1e-4);o=vec4(0.,0.,0.,clamp((1.-k)*DARK,0.,1.)*(1.-far));return;}
-  o=vec4(srgb(film(mix(lit(s,.05),room(vec3(-s.v.x,abs(s.v.y)*.3+.02,-s.v.z),1.)*.9,far)*EXPO)),1.);}`;
-const BEHIND = `in vec2 u;${ROOM}${FILM}uniform vec3 AX,AY,AZ;uniform float EXPO,BLUR;out vec4 o;void main(){vec2 q=u*2.-1.;o=vec4(srgb(film(room(normalize(AZ+AX*q.x+AY*q.y),BLUR)*EXPO)),1.);}`;
+  o=vec4(srgb(film(mix(lit(s,.05),backdrop(-s.v),far)*EXPO)),1.);}`;
+const BEHIND = `in vec2 u;${ROOM}${FILM}uniform vec3 AX,AY,AZ;uniform float EXPO;out vec4 o;void main(){vec2 q=u*2.-1.;o=vec4(srgb(film(backdrop(normalize(AZ+AX*q.x+AY*q.y))*EXPO)),1.);}`;
 export const SHEET: Thing = { id: 'ground', net: { x: Float32Array.from([-1, 0, -1, 1, 1, 0, -1, 1, 1, 0, 1, 1, -1, 0, 1, 1]), face: Float32Array.from([0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0]), uv: Float32Array.from([0, 0, 1, 0, 1, 1, 0, 1]), tris: Uint32Array.from([0, 2, 1, 0, 3, 2]), moved: 0, made: 0 }, stuff: { colour: [0.5, 0.5, 0.5], rough: 0.8 } };
 export const groundAt = (s: Scene, at: Sight): Thing => { const far = at.R * 40; return { ...SHEET, stuff: s.ground.stuff, at: Float32Array.from([far, 0, 0, 0, 1, 0, 0, 0, far, at.mid[0], s.ground.high, at.mid[2]]) }; };
 export const ways = (at: Sight): Record<string, Val> => { const { x, y, z, tall } = at.view; return { AX: x.map((q) => q * tall * at.wide), AY: y.map((q) => q * tall), AZ: z }; };
+
+/** What the ground throws back up of the light that falls on it. */
+export const earthOf = (s: Scene) => (light: (d: V3) => V3): V3 | undefined => { if (s.ground.kind !== 'solid') return undefined; const c = s.ground.stuff.colour, sides = [[0, 1, 0], [0.7, 0.6, 0.4], [-0.7, 0.6, 0.4], [0, 0.6, -0.8]].map((d) => light(d as V3)); return [0, 1, 2].map((i) => c[i] * (sides.reduce((a, x) => a + x[i], 0) / 4 + s.lamps.reduce((a, l) => a + (l.kind === 'sun' ? l.colour[i] * l.power * Math.max(0, Math.sin((l.up * Math.PI) / 180)) : 0), 0) * 0.85)) as V3; };
 
 export class Real {
   private room?: { w: number; h: number; many: number; f: WebGLFramebuffer; c: WebGLRenderbuffer; d: WebGLRenderbuffer }; private order = new Uint32Array(0);
@@ -52,7 +55,7 @@ export class Real {
   /** Draws a scene into a texture. */
   paint(s: Scene, at: Sight, all: Around, to: Tex) {
     const { gpu, stage } = this, g = gpu.g, r = this.space(to.w, to.h); g.bindFramebuffer(g.FRAMEBUFFER, r.f); g.viewport(0, 0, to.w, to.h); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.disable(g.BLEND); g.disable(g.CULL_FACE); g.disable(g.DEPTH_TEST); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
-    const base = { ...at.vals, ROOM: all.blur, SOFT: all.soft }; if (s.behind) gpu.pass(BEHIND, { ...base, ...ways(at), BLUR: 0.5 }); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL);
+    const base = { ...at.vals, ROOM: all.blur, SOFT: all.soft }; if (s.behind) gpu.pass(BEHIND, { ...base, ...ways(at) }); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL);
     const one = (t: Thing, seed: number) => { const p = gpu.prog(VERT, DRAW(isCloth(t))); if (!p) return; gpu.use(p, { ...base, ...stuffed(t.stuff), zB: placed(t), THIN: t.thin ? 1 : 0, SEED: seed }); stage.draw(t); }, veil = (t: Thing) => (t.stuff.sheer ?? 0) > 0, shown = s.things.filter((t) => t.seen !== false);
     shown.forEach((t, i) => { if (!veil(t)) one(t, i); });
     if (s.ground.kind !== 'none') { const p = gpu.prog(VERT, FLOOR), t = groundAt(s, at); if (p) { gpu.use(p, { ...base, ...stuffed(t.stuff), zB: t.at ? placed(t) : SAME, MID: at.mid, CATCH: s.ground.kind === 'catch' ? 1 : 0, DARK: s.ground.shadow, FADE: at.R * 9 }); if (s.ground.kind === 'catch') { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); } stage.draw(t); g.disable(g.BLEND); g.depthMask(true); } }

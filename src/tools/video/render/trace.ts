@@ -44,32 +44,32 @@ vec3 thrown(Pt s,vec3 l){float side=dot(s.g,l);if(side<=0.){if(s.through<=0.)ret
 void main(){ivec2 px=ivec2(gl_FragCoord.xy);SEEDP=mix32(uint(px.x)+mix32(uint(px.y)*0x1f123bb5u));SEEDI=uint(PASS);SEEDD=0u;vec2 q=u*2.-1.+JIT;vec3 ray=normalize(AZ+AX*q.x+AY*q.y),from=EYE;alb=vec4(1.);gui=vec4(0.);
   vec4 g0=texelFetch(G0,px,0);Pt s;int id=-1;bool hit=g0.w>.5;float t=hit?length(g0.xyz-EYE):1e9,e=below(EYE,ray);vec3 sum=vec3(0.),thr=vec3(1.);float cover=1.;bool floor_=false;
   if(e>0.&&e<t){vec3 p=EYE+ray*e;if(CATCH>0||fades(p)>0.){hit=true;floor_=true;s=earth();s.p=p;s.n=s.g=vec3(0.,ray.y<0.?1.:-1.,0.);s.t=vec3(1.,0.,0.);t=e;}}
-  if(!hit){o=BEHIND>0?vec4(room(ray,.5),1.):vec4(0.);return;}
+  if(!hit){o=BEHIND>0?vec4(backdrop(ray),1.):vec4(0.);return;}
   if(!floor_){vec4 g1=texelFetch(G1,px,0),g2=texelFetch(G2,px,0),g3=texelFetch(G3,px,0);id=int(g0.w)-1;s=made(id);s.p=g0.xyz;s.n=unfold(g1.xy);s.g=unfold(g1.zw);s.base=g2.rgb*g2.rgb;s.metal=g2.a;s.rough=g3.x;s.fuzz=g3.y;s.silk=g3.z;s.through=g3.w;vec3 x=spin(s.n);float a=(fract(g0.w)/.99-0.)*PI;s.t=x*cos(a)+cross(s.n,x)*sin(a);}
   s.v=-ray;
   if(floor_&&CATCH>0){vec3 full=sky(s.n),got=vec3(0.);for(int i=0;i<MANY;i++){float f;vec4 l=lamp(i,s.p,f);float c=max(dot(s.n,l.xyz),0.)*l.w;full+=LC[i].rgb*c;vec3 d=LP[i].w<.5?cone(l.xyz,LA[i].w,dice()):cone(l.xyz,(LP[i].w>1.5?.1:LA[i].w)/f,dice());if(c>0.)got+=LC[i].rgb*c*open(s.p+s.n*SLIP*.2,d,f,.5);}float p;vec3 d=bright(dice(),dice(),p);if(d.y>0.)got+=min(around(d).rgb*d.y/(PI*max(p,1e-4)),vec3(20.))*open(s.p+s.n*SLIP*.2,d,1e4,.5);float k=1.-dot(got,vec3(.333))/max(dot(full,vec3(.333)),1e-4);o=vec4(0.,0.,0.,k*DARK*fades(s.p));gui=vec4(s.n,t);return;}
-  float fog=1.;vec3 back=vec3(0.);if(floor_){fog=fades(s.p);back=room(vec3(ray.x,abs(ray.y)*.3+.02,ray.z),1.)*.9;}
-  bool clear_=s.clear>.5;alb=vec4(clear_?vec3(1.):max(s.base*(1.-s.metal)+gleam(f0Of(s),s.rough,max(dot(s.n,s.v),0.)),.02),1.);gui=vec4(s.n,t);bool soft=false;
+  float fog=1.;vec3 back=vec3(0.);if(floor_){fog=fades(s.p);back=backdrop(ray);}
+  bool clear_=s.clear>.5;alb=vec4(clear_?vec3(1.):max(s.base*(1.-s.metal)+gleam(f0Of(s),s.rough,max(dot(s.n,s.v),0.)),.02),1.);gui=vec4(s.n,t);bool soft=false,soft_=false;
   for(int b=0;b<=TIMES;b++){if(id>=0)sum+=thr*T3[id].rgb;float slip=SLIP*(b==0?FIRSTSLIP:.05);
     if(s.clear>.5){vec2 r=dice();float bend=T2[id].z,c=dot(s.n,s.v);bool in_=c<0.;vec3 n=in_?-s.n:s.n;c=abs(c);if(s.rough>.02){vec3 x=spin(n),y=cross(n,x),v=vec3(dot(s.v,x),dot(s.v,y),c),h=bump(v,vec2(s.rough*s.rough),dice());n=normalize(x*h.x+y*h.y+n*h.z);c=max(dot(n,s.v),1e-3);}float k0=(1.-bend)/(1.+bend);k0*=k0;float eta=in_?bend:1./bend,s2=eta*eta*(1.-c*c),ct=sqrt(max(1.-s2,0.)),k=s2>=1.?1.:k0+(1.-k0)*pow(1.-(in_?ct:c),5.);vec3 d;if(r.x<k)d=reflect(-s.v,n);else d=normalize(refract(-s.v,n,eta));
       vec3 g=in_?-s.g:s.g;from=s.p+(dot(d,g)>0.?g:-g)*SLIP*.02;ray=d;if(b==TIMES){sum+=thr*room(d,.3);break;}}
     else{
       vec3 r=vec3(dice(),dice().x);float w=0.;
-      for(int i=0;i<MANY;i++){float f;vec4 l=lamp(i,s.p,f);if(l.w<=0.)continue;vec2 z=dice();vec3 d=LP[i].w<.5?cone(l.xyz,LA[i].w,z):cone(l.xyz,(LP[i].w>1.5?.1:LA[i].w)/f,z);float side=dot(s.g,d);if(side<=0.&&s.through<=0.)continue;vec3 a=thrown(s,d);float more=LP[i].w<.5?LA[i].w*.5:.5*min(.25,(LP[i].w>1.5?.1:LA[i].w)/f);if(side>0.){vec3 x,y;answer(s,l.xyz,more,x,y);a=x*(1.-s.through*.35)+y;}a*=LC[i].rgb*l.w;if(max(a.r,max(a.g,a.b))<1e-5)continue;vec3 c=thr*a*open(s.p+(side>0.?s.g:-s.g)*slip,d,f,z.x);sum+=b>0?min(c,vec3(6.)):c;}
+      for(int i=0;i<MANY;i++){float f;vec4 l=lamp(i,s.p,f);if(l.w<=0.)continue;vec2 z=dice();vec3 d=LP[i].w<.5?cone(l.xyz,LA[i].w,z):cone(l.xyz,(LP[i].w>1.5?.1:LA[i].w)/f,z);float side=dot(s.g,d);if(side<=0.&&s.through<=0.)continue;vec3 a=thrown(s,d);float more=LP[i].w<.5?LA[i].w*.5:.5*min(.25,(LP[i].w>1.5?.1:LA[i].w)/f);if(side>0.){vec3 x,y;answer(s,l.xyz,more,x,y);a=x*(1.-s.through*.35)+y;}a*=LC[i].rgb*l.w;if(max(a.r,max(a.g,a.b))<1e-5)continue;vec3 c=thr*a*open(s.p+(side>0.?s.g:-s.g)*slip,d,f,z.x);sum+=b>0?min(c,vec3(3.)):c;}
       // Of all that is around, one bright side is asked on purpose, and one is found by chance. Each counts as much as it is good at.
       float nv=max(dot(s.n,s.v),1e-3);vec3 gl=gleam(f0Of(s),s.rough,nv);float ps=dot(gl,vec3(.333))+s.coat*(.04+.96*pow(1.-nv,5.)),pd=dot(s.base,vec3(.333))*(1.-s.metal)+s.fuzz*.15,pt=s.through*dot(s.base,vec3(.333))*.6;vec3 odds=vec3(ps,pd,pt)/max(ps+pd+pt,1e-4);odds.x=clamp(odds.x,.1,1.);odds/=odds.x+odds.y+odds.z;
-      float p;vec3 d=bright(dice(),dice(),p);vec3 a=thrown(s,d);if(p>0.&&max(a.r,max(a.g,a.b))>1e-5){float m=likely(s,d,odds);vec3 c=thr*a/PI*around(d).rgb*p/(p*p+m*m)*open(s.p+(dot(s.g,d)>0.?s.g:-s.g)*slip,d,1e4,r.z);sum+=min(c,vec3(b>0?6.:40.));}
+      float p;vec3 d=bright(dice(),dice(),p);vec3 a=thrown(s,d);if(p>0.&&max(a.r,max(a.g,a.b))>1e-5){float m=likely(s,d,odds);vec3 c=thr*a/PI*around(d).rgb*p/(p*p+m*m)*open(s.p+(dot(s.g,d)>0.?s.g:-s.g)*slip,d,1e4,r.z);sum+=min(c,vec3(b>0?3.:40.));}
       vec3 bt=cross(s.n,s.t);if(r.z<odds.x){vec2 a2=wide2(s,0.);if(s.coat>0.&&dice().x<s.coat*.4)a2=vec2(.004);vec3 v=vec3(dot(s.v,s.t),dot(s.v,bt),max(dot(s.v,s.n),1e-3)),h=bump(v,a2,r.xy);h=s.t*h.x+bt*h.y+s.n*h.z;d=reflect(-s.v,h);}else{float c=sqrt(1.-r.x),k=sqrt(r.x),f=r.y*6.2831853;vec3 n=r.z<odds.x+odds.y?s.n:-s.g;vec3 x=spin(n);d=normalize((x*cos(f)+cross(n,x)*sin(f))*k+n*c);}
-      float m=likely(s,d,odds);if(m<=0.)break;thr*=thrown(s,d)/PI/m;if(!(max(thr.r,max(thr.g,thr.b))>1e-4))break;w=m;soft=true;ray=d;from=s.p+(dot(s.g,d)>0.?s.g:-s.g)*slip;
+      float m=likely(s,d,odds);if(m<=0.)break;thr*=thrown(s,d)/PI/m;if(!(max(thr.r,max(thr.g,thr.b))>1e-4))break;w=m;soft=true;soft_=soft_||r.z>=odds.x||s.rough>.35;ray=d;from=s.p+(dot(s.g,d)>0.?s.g:-s.g)*slip;
       if(b==TIMES)break;
       if(b>1){float k=min(max(thr.r,max(thr.g,thr.b)),.95);if(dice().x>k)break;thr/=k;}
       // The next thing.
       Hit h=meet(from,ray,1e4,dice().x);float e2=below(from,ray);vec3 hp=from+ray*h.t;if(e2>0.&&e2<h.t){vec3 p2=from+ray*e2;float k=CATCH>0?0.:fades(p2);if(k>.01){h.t=e2;id=-1;s=earth();s.p=p2;s.n=s.g=vec3(0.,ray.y<0.?1.:-1.,0.);s.t=vec3(1.,0.,0.);s.v=-ray;continue;}}
-      if(h.stuff<0){vec4 l=around(ray);sum+=thr*min(l.rgb,vec3(b>0?20.:60.))*w*w/(w*w+l.a*l.a);break;}
-      id=h.stuff;s=made(id);s.p=hp;s.v=-ray;s.n=h.n;s.g=h.g;if(s.clear<.5&&dot(s.g,ray)>0.){s.g=-s.g;s.n=-s.n;}if(s.clear<.5&&dot(s.n,s.v)<.01)s.n=normalize(s.n+s.v*(.02-dot(s.n,s.v)));s.t=spin(s.n);if(s.clear<.5)s.rough=max(s.rough,.12);continue;}
+      if(h.stuff<0){vec4 l=around(ray);sum+=min(thr*l.rgb*w*w/(w*w+l.a*l.a),vec3(b>0?3.:40.));break;}
+      id=h.stuff;s=made(id);s.p=hp;s.v=-ray;s.n=h.n;s.g=h.g;if(s.clear<.5&&dot(s.g,ray)>0.){s.g=-s.g;s.n=-s.n;}if(s.clear<.5&&dot(s.n,s.v)<.01)s.n=normalize(s.n+s.v*(.02-dot(s.n,s.v)));s.t=spin(s.n);if(s.clear<.5)s.rough=max(s.rough,b>0||soft_?.35:.1);continue;}
     // Out of glass or into it.
     Hit h=meet(from,ray,1e4,dice().x);float e2=below(from,ray);if(id>=0&&dot(ray,s.g)<0.&&h.stuff>=0)thr*=exp(-T2[id].w*(1.-T0[id].rgb)*h.t*3.);if(e2>0.&&e2<h.t&&fades(from+ray*e2)>.01&&CATCH==0){id=-1;s=earth();s.p=from+ray*e2;s.n=s.g=vec3(0.,ray.y<0.?1.:-1.,0.);s.t=vec3(1.,0.,0.);s.v=-ray;continue;}
-    if(h.stuff<0){sum+=thr*(b==0&&!soft&&BEHIND>0?room(ray,s.rough):min(around(ray).rgb,vec3(soft?6.:60.)));break;}id=h.stuff;s=made(id);s.p=from+ray*h.t;s.v=-ray;s.n=h.n;s.g=h.g;if(s.clear<.5&&dot(s.g,ray)>0.){s.g=-s.g;s.n=-s.n;}s.t=spin(s.n);}
+    if(h.stuff<0){sum+=thr*(b==0&&!soft&&BEHIND>0?backdrop(ray):min(around(ray).rgb,vec3(soft?6.:60.)));break;}id=h.stuff;s=made(id);s.p=from+ray*h.t;s.v=-ray;s.n=h.n;s.g=h.g;if(s.clear<.5&&dot(s.g,ray)>0.){s.g=-s.g;s.n=-s.n;}s.t=spin(s.n);}
   if(!(sum.r+sum.g+sum.b<1e6))sum=vec3(0.);o=vec4(mix(back,sum,fog),cover);}`;
 /** Adds a finished pass to the mean of those before it. */
 const GATHER = `uniform sampler2D A0,A1,A2,N0,N1,N2;uniform float K;layout(location=0) out vec4 a;layout(location=1) out vec4 b;layout(location=2) out vec4 c;void main(){ivec2 p=ivec2(gl_FragCoord.xy);a=mix(texelFetch(A0,p,0),texelFetch(N0,p,0),K);b=mix(texelFetch(A1,p,0),texelFetch(N1,p,0),K);c=mix(texelFetch(A2,p,0),texelFetch(N2,p,0),K);}`;
@@ -77,7 +77,8 @@ const GATHER = `uniform sampler2D A0,A1,A2,N0,N1,N2;uniform float K;layout(locat
 const CALM = `uniform sampler2D S,G;uniform int W;uniform float SIG,ZED;out vec4 o;float lum(vec3 c){return dot(c,vec3(.3,.6,.1));}void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(S,0)-1;vec4 m=texelFetch(S,p,0),g=texelFetch(G,p,0);if(g.w<=0.){o=m;return;}
   float mean=0.,k0=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec4 q=texelFetch(S,clamp(p+ivec2(x,y)*W,ivec2(0),z),0);mean+=lum(q.rgb);k0++;}mean/=k0;vec4 s=vec4(0.);float w=0.;
   for(int y=-2;y<3;y++)for(int x=-2;x<3;x++){ivec2 e=p+ivec2(x,y)*W;if(any(lessThan(e,ivec2(0)))||any(greaterThan(e,z)))continue;vec4 q=texelFetch(S,e,0),h=texelFetch(G,e,0);if(h.w<=0.)continue;float a=(x==0?.375:abs(x)==1?.25:.0625)*(y==0?.375:abs(y)==1?.25:.0625),n=max(dot(normalize(g.xyz+1e-6),normalize(h.xyz+1e-6)),0.);n*=n;n*=n;n*=n;n*=n;n*=n;float d=abs(g.w-h.w)/(ZED*g.w*float(W)*length(vec2(x,y))+1e-5),l=abs(lum(m.rgb)-lum(q.rgb))/(SIG*(mean+.02));a*=n*exp(-d-l);s+=q*a;w+=a;}o=w>1e-5?s/w:m;}`;
-const APART = 'uniform sampler2D S,A;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(S,p,0);o=vec4(s.rgb/max(texelFetch(A,p,0).rgb,.02),s.a);}';
+/** Takes the colours of things out of the light. A point that is far brighter than all around it was hit by a rare ray: it only counts as much as its neighbours. */
+const APART = 'uniform sampler2D S,A;uniform int FEW;out vec4 o;vec4 at(ivec2 p){vec4 s=texelFetch(S,p,0);return vec4(s.rgb/max(texelFetch(A,p,0).rgb,.02),s.a);}void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(S,0)-1;o=at(p);if(FEW>0){float m=0.,n=0.,l=dot(o.rgb,vec3(.3,.6,.1));for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){if(x==0&&y==0)continue;float k=dot(at(clamp(p+ivec2(x,y),ivec2(0),z)).rgb,vec3(.3,.6,.1));if(k>m){n=m;m=k;}else n=max(n,k);}if(l>n&&l>1e-4)o.rgb*=n/l;}}';
 const SHOW = `uniform sampler2D S,A,C;uniform float EXPO,K;out vec4 o;${FILM}void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(S,p,0);if(K>0.){vec4 c=texelFetch(C,p,0);s=mix(s,vec4(c.rgb*max(texelFetch(A,p,0).rgb,.02),c.a),K);}s.a=clamp(s.a,0.,1.);o=vec4(srgb(film(s.rgb*EXPO)),s.a);o.rgb=min(o.rgb,vec3(1.));}`;
 
 /** Where in a point the rays of a pass go through, spread evenly. */
@@ -110,7 +111,7 @@ export class Traced {
   }
   /** Makes a picture of what was gathered. \`clean\` from 0 to 1 is how much grain is taken out at the start; it fades as passes add up. */
   show(s: Scene, to: Tex, clean = 1) {
-    const { gpu } = this, K = this.passes ? clean * Math.min(1, Math.max(0, 1.15 - this.passes / 220)) : 0; let [x, y] = this.c; if (K > 0) { gpu.run(APART, [x], { S: this.a[0], A: this.a[1] }); const n = this.passes < 40 ? 5 : 4; for (let i = 0; i < n; i++) { gpu.run(CALM, [y], { S: x, G: this.a[2], W: 1 << i, SIG: Math.min(1.5, 4 / Math.sqrt(this.passes)) * 0.55 ** i + 0.02, ZED: 0.004 }); [x, y] = [y, x]; } }
+    const { gpu } = this, K = this.passes ? clean * Math.min(1, Math.max(0, 1.15 - this.passes / 220)) : 0; let [x, y] = this.c; if (K > 0) { gpu.run(APART, [x], { S: this.a[0], A: this.a[1], FEW: this.passes < 64 ? 1 : 0 }); const n = this.passes < 40 ? 5 : 4; for (let i = 0; i < n; i++) { gpu.run(CALM, [y], { S: x, G: this.a[2], W: 1 << i, SIG: Math.min(1.5, 4 / Math.sqrt(this.passes)) * 0.55 ** i + 0.02, ZED: 0.004 }); [x, y] = [y, x]; } }
     gpu.run(SHOW, [to], { S: this.a[0], A: this.a[1], C: x, EXPO: s.exposure, K }); gpu.tidy();
   }
 }

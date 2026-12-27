@@ -22,13 +22,13 @@ const DARK = `${HEAD}uniform float SHEER;void main(){if(SHEER>fract(52.9829189*f
 const LESS = 'uniform sampler2D S;void main(){gl_FragDepth=texelFetch(S,ivec2(gl_FragCoord.xy)*4+2,0).r;}';
 /** How much light reaches a place: from a lamp, with an edge that gets softer the farther away the thing is that stands in the way, and from all around. */
 export const SHADOWS = `uniform sampler2DShadow SH,SHS,AO;uniform sampler2D SHR;uniform mat4 LM[4];uniform vec4 LW[4];uniform vec4 SK[${SKIES}],SC[${SKIES}];uniform mat4 SM[${SKIES}];uniform float SLIP;uniform vec2 SOFTER;
-float seen(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;vec2 lo=vec2(ivec2(i&1,i>>1))*.5;if(min(q.x,q.y)<.002||max(q.x,q.y)>.998||q.z>1.||c.w<=0.)return 1.;float turn=grain(gl_FragCoord.xy)*6.2831853*.35,n=0.,z=0.,big=LW[i].x;
-  vec2 at=q.xy*.5+lo;for(int k=0;k<8;k++){float a=float(k)*2.3999632+turn,d=sqrt((float(k)+.5)/8.)*big*.5;float r=textureLod(SHR,clamp(at+vec2(cos(a),sin(a))*d,lo+.001,lo+.499),0.).r;if(r<q.z-LW[i].w){z+=r;n++;}}
+float seen(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;vec2 lo=vec2(ivec2(i&1,i>>1))*.5;if(min(q.x,q.y)<.002||max(q.x,q.y)>.998||q.z>1.||c.w<=0.)return 1.;float turn=float(i)*1.3,n=0.,z=0.,big=LW[i].x;
+  vec2 at=q.xy*.5+lo;for(int k=0;k<12;k++){float a=float(k)*2.3999632+turn,d=sqrt((float(k)+.5)/12.)*big*.5;float r=textureLod(SHR,clamp(at+vec2(cos(a),sin(a))*d,lo+.001,lo+.499),0.).r;if(r<q.z-LW[i].w){z+=r;n++;}}
   if(n<.5)return 1.;z/=n;float r=clamp((q.z-z)*LW[i].y,SOFTER.x,big)*.5,s=0.;
   bool far=r>SOFTER.x*4.;float soft=q.z-(far?LW[i].w*2.:0.);
   for(int k=0;k<16;k++){float a=float(k)*2.3999632+turn,d=sqrt((float(k)+.5)/16.)*r;vec3 e=vec3(clamp(at+vec2(cos(a),sin(a))*d,lo+.002,lo+.498),soft);s+=far?texture(SHS,e):texture(SH,e);}return s/16.;}
 /** Light from all sides that are free. Gives it, and how free the place is. With \`r\` also how free the side is that is mirrored. */
-vec4 heaven(vec3 p,vec3 n,vec3 r,float blur,out float clear_){vec3 s=vec3(0.),all=vec3(1e-4);float w=1e-3,o=0.,mw=1e-3,mo=0.,turn=grain(gl_FragCoord.xy)*6.2831853;for(int i=0;i<${SKIES};i++){float c=dot(n,SK[i].xyz),m=max(dot(r,SK[i].xyz),0.);m*=m;m*=m;if(c<=0.&&m<.05)continue;vec4 q=SM[i]*vec4(p+n*SLIP,1.);vec3 z=q.xyz*.5+.5;vec2 lo=vec2(ivec2(i&3,i>>2))*.25,e=min(z.xy,1.-z.xy);float v=1.;
+vec4 heaven(vec3 p,vec3 n,vec3 r,float blur,out float clear_){vec3 s=vec3(0.),all=vec3(1e-4);float w=1e-3,o=0.,mw=1e-3,mo=0.,turn=.6;for(int i=0;i<${SKIES};i++){float c=dot(n,SK[i].xyz),m=max(dot(r,SK[i].xyz),0.);m*=m;m*=m;if(c<=0.&&m<.05)continue;vec4 q=SM[i]*vec4(p+n*SLIP,1.);vec3 z=q.xyz*.5+.5;vec2 lo=vec2(ivec2(i&3,i>>2))*.25,e=min(z.xy,1.-z.xy);float v=1.;
   if(min(e.x,e.y)>.01){if(SOFTER.y>1.5){v=0.;for(int k=0;k<4;k++){float a=turn+float(k)*1.5708+float(i)*.7;v+=texture(AO,vec3(clamp(z.xy+vec2(cos(a),sin(a))*blur*(.35+.2*float(k)),.004,.996)*.25+lo,z.z))*.25;}}else v=texture(AO,vec3(z.xy*.25+lo,z.z));v=mix(1.,v,smoothstep(.01,.2,min(e.x,e.y)));}
   mo+=m*v;mw+=m;c=max(c,0.);vec3 l=SC[i].rgb*c;s+=l*v;all+=l;o+=c*v;w+=c;}clear_=mo/mw;return vec4(s/all,o/w);}
 `;
@@ -75,8 +75,7 @@ export class Stage {
         const cast = (V: M4, low: boolean) => { gpu.set({ zV: V }); for (const t of s.things) { if ((t.stuff.clear ?? 0) > 0.5) continue; gpu.set({ zB: placed(t), SHEER: (t.stuff.sheer ?? 0) * 0.85 }); this.draw(t, low); } }, half = side / 2, part = this.skyMap.w / 4;
         gpu.into([], this.lampMap); g.clear(g.DEPTH_BUFFER_BIT); g.polygonOffset(1.5, 2); lamps.forEach((_, i) => { g.viewport((i & 1) * half, (i >> 1) * half, half, half); cast(LM[i], false); }); gpu.into([], this.skyMap); g.clear(g.DEPTH_BUFFER_BIT); g.polygonOffset(2, 4); SM.forEach((V, i) => { g.viewport((i & 3) * part, (i >> 2) * part, part, part); cast(V, true); }); g.disable(g.POLYGON_OFFSET_FILL); g.depthFunc(g.ALWAYS); gpu.into([], this.lessMap); gpu.pass(LESS, { S: { raw: this.lampMap } }); g.depthFunc(g.LEQUAL); }
     }
-    // What the ground throws back up counts as light from below.
-    const E = s.ground.kind === 'solid' ? s.ground.stuff.colour : undefined, up = E ? light([0.2, 0.9, 0.2]).map((x, i) => (x * 0.5 + lamps.reduce((a, l) => a + (l.kind === 'sun' ? l.colour[i] * l.power * Math.max(0, Math.sin((l.up * Math.PI) / 180)) : 0), 0) * 0.7) * E[i]) : undefined, SC = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => { const c = d[1] < -0.05 && up ? up : light(d); SC.set(c, i * 4); });
+    const SC = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => SC.set(light(d), i * 4));
     const dist = Math.hypot(...view.eye.map((x, i) => x - mid[i])), near = Math.max(0.02, dist - R * 3), V = mul(lens(view.tall, w / h, near, dist + Math.max(40, R * 30)), seat(view.eye, view.x, view.y, view.z)), sk = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => sk.set(d, i * 4));
     return { view, V, mid, R, near, wide: w / h, vals: { SH: this.lampMap, SHS: this.lessMap, SHR: { raw: this.lampMap }, AO: this.skyMap, LM: flat(LM), LW, LP, LC, LA, MANY: lamps.length, SK: sk, SC, SM: flat(SM), SLIP: R * 0.012, SOFTER: [1.2 / (side / 2), small ? 1 : 4], EYE: view.eye, zV: V, EXPO: s.exposure } };
   }

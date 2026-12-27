@@ -28,10 +28,12 @@ for(int i=0;i<64;i++){float x=(float(i)+.5)/64.,f=float(i)*2.3999632,c2=(1.-x)/(
 /** Steps of blur in the smaller versions of the map: sharp, and then as rough as 1/4, 1/2, 3/4 and 1. */
 const LEVELS = 4;
 
-export const roomOf = (gpu: Gpu, r: Room, had?: Around): Around => {
-  const sig = JSON.stringify([r.kind, r.turn, r.bright, r.colour, r.picture && [r.picture.w, r.picture.h, r.picture.d.length]]) + (r.picture ? `/${stamp(r.picture.d)}` : ''); if (had?.sig === sig) return had;
+/** `under` is what the ground throws back up: it takes the place of everything below. */
+export const roomOf = (gpu: Gpu, r: Room, had?: Around, under?: (light: (d: V3) => V3) => V3 | undefined): Around => {
+  const sig = (under ? JSON.stringify(under((d) => [d[1], 0.5, 0.25])) : '') + JSON.stringify([r.kind, r.turn, r.bright, r.colour, r.picture && [r.picture.w, r.picture.h, r.picture.d.length]]) + (r.picture ? `/${stamp(r.picture.d)}` : ''); if (had?.sig === sig) return had;
   const turn = (r.turn * Math.PI) / 180, [s, c] = [Math.sin(turn), Math.cos(turn)], pic = r.kind === 'picture' ? r.picture : undefined, look = VIEWS[r.kind === 'picture' ? 'studio' : r.kind];
-  const from = (d: V3): V3 => { const e: V3 = [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c]; let l: V3; if (pic) { const x = Math.min(pic.w - 1, Math.floor((Math.atan2(e[0], e[2]) / (Math.PI * 2) + 0.5) * pic.w)), y = Math.min(pic.h - 1, Math.floor((Math.asin(Math.max(-1, Math.min(1, e[1]))) / Math.PI + 0.5) * pic.h)), i = (y * pic.w + x) * 3; l = [pic.d[i], pic.d[i + 1], pic.d[i + 2]]; } else l = look(e); return [l[0] * r.colour[0] * r.bright, l[1] * r.colour[1] * r.bright, l[2] * r.colour[2] * r.bright]; };
+  const above = (d: V3): V3 => { const e: V3 = [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c]; let l: V3; if (pic) { const x = Math.min(pic.w - 1, Math.floor((Math.atan2(e[0], e[2]) / (Math.PI * 2) + 0.5) * pic.w)), y = Math.min(pic.h - 1, Math.floor((Math.asin(Math.max(-1, Math.min(1, e[1]))) / Math.PI + 0.5) * pic.h)), i = (y * pic.w + x) * 3; l = [pic.d[i], pic.d[i + 1], pic.d[i + 2]]; } else l = look(e); return [l[0] * r.colour[0] * r.bright, l[1] * r.colour[1] * r.bright, l[2] * r.colour[2] * r.bright]; };
+  const earth = under?.(above), from = (v: V3): V3 => { if (!earth || v[1] > 0.02) return above(v); const l = above([v[0], Math.max(0.02, v[1]), v[2]]); return mix(l, earth, soft(0.02, -0.1, v[1])); };
   const d = new Float32Array(WIDE * HIGH * 4), nine = new Float64Array(27), [cw, ch] = CELLS, cell = new Float64Array(cw * ch), kx = WIDE / cw, ky = HIGH / ch;
   for (let y = 0; y < HIGH; y++) { const area = Math.cos(((y + 0.5) / HIGH - 0.5) * Math.PI) * (Math.PI / HIGH) * ((2 * Math.PI) / WIDE); for (let x = 0; x < WIDE; x++) { const v = aim(x, y, WIDE, HIGH), l = from(v), b = NINE(v); d.set(l, (y * WIDE + x) * 4); for (let k = 0; k < 9; k++) for (let i = 0; i < 3; i++) nine[k * 3 + i] += l[i] * b[k] * area; cell[Math.floor(y / ky) * cw + Math.floor(x / kx)] += (l[0] * 0.3 + l[1] * 0.6 + l[2] * 0.1) * area; } }
   // A little of the choice goes to every side, so that no light is ever missed.
@@ -48,5 +50,7 @@ const stamp = (d: Float32Array) => { let h = 0; for (let i = 0; i < d.length; i 
 export const ROOM = `uniform sampler2D ROOM;uniform vec4 SOFT[9];
 vec2 turn2(vec3 d){return vec2(atan(d.x,d.z)*.15915494+.5,asin(clamp(d.y,-1.,1.))*.31830989+.5);}
 vec3 room(vec3 d,float rough){return textureLod(ROOM,turn2(d),clamp(rough*${LEVELS}.,0.,${LEVELS}.)).rgb;}
+/** What stands behind everything: soft, and without a line where the ground ends. */
+vec3 backdrop(vec3 d){float k=smoothstep(-.05,.5,d.y);return mix(room(normalize(vec3(d.x,.12,d.z)),1.),room(vec3(d.x,max(d.y,.0),d.z),.6),k);}
 vec3 sky(vec3 n){return max(SOFT[0].rgb*.282095+SOFT[1].rgb*.488603*n.y+SOFT[2].rgb*.488603*n.z+SOFT[3].rgb*.488603*n.x+SOFT[4].rgb*1.092548*n.x*n.y+SOFT[5].rgb*1.092548*n.y*n.z+SOFT[6].rgb*.315392*(3.*n.z*n.z-1.)+SOFT[7].rgb*1.092548*n.x*n.z+SOFT[8].rgb*.546274*(n.x*n.x-n.y*n.y),0.);}
 `;
