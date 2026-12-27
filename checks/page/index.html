@@ -871,14 +871,14 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         fence = null;
       }
       fit();
-      const gone = last ? now - last : 16;
+      const first = !last, gone = first ? 16 : now - last;
       last = now;
       if (paused) {
         paint(run);
         fence = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
         return;
       }
-      if (gone < 1e3) {
+      if (!first) {
         frames.push(gone);
         if (frames.length > 60) frames.shift();
       }
@@ -911,7 +911,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         lost = true;
         return;
       }
-      if (count % 15 === 0) show();
+      if (count % 15 === 0 || gone > 200) show();
       if (count === 45 || gone > 700 && count > 2) {
         slow = 1e3 / mid(frames);
         const i = SIZES.indexOf(st.size);
@@ -925,7 +925,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
     };
     const show = () => {
       const f2 = 1e3 / Math.max(1, frames.reduce((a, b) => a + b, 0) / Math.max(1, frames.length));
-      $("fps").textContent = f2.toFixed(0);
+      $("fps").textContent = !frames.length ? "0" : f2 < 10 ? f2.toFixed(1) : f2.toFixed(0);
       $("sim").textContent = sims.length ? `${ms(mid(sims))} ms` : "measuring";
       $("draw").textContent = draws.length ? `${ms(mid(draws))} ms` : "measuring";
       $("pace").textContent = speed > 0.97 ? "Real speed" : `${Math.round(speed * 100)}% of real speed`;
