@@ -13,6 +13,8 @@ const ask = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = 
 const keys = new Map<File, number>(); let last = 0, savedText = '';
 /** When a file was put into the workspace. */
 export const addedAt = (f: File) => (keys.has(f) ? keys.get(f)! / 1000 : Date.now());
+/** What a file is known by for as long as it stays in the workspace, also after a refresh or a new name. The same file added again is another one. */
+export const keyOf = (f: File) => keys.get(f);
 const nextKey = () => (last = Math.max(last + 1, Date.now() * 1000));
 
 async function read(isLate: () => boolean): Promise<Kept> {
