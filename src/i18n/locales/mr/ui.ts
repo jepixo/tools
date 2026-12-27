@@ -156,7 +156,7 @@ const ui: Record<keyof typeof en, Message> = {
   'pdf.splitMode': 'विभाजन पद्धत',
   'pdf.everyN': 'दर N पाने',
   'pdf.byRanges': 'पान श्रेणीने (वेगळ्या फाइलसाठी ;)',
-  'pdf.bySize': 'कमाल फाइल आकाराने (KB)',
+  'pdf.bySize': 'कमाल फाइल आकाराने',
   'pdf.pagesPerFile': 'प्रति फाइल पाने',
   'pdf.rangesLabel': 'श्रेणी (उदा. 1-3; 4-6)',
   'pdf.split': 'PDF विभागा',

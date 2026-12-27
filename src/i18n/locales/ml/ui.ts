@@ -156,7 +156,7 @@ const ui: Record<keyof typeof en, Message> = {
   'pdf.splitMode': 'വിഭജന രീതി',
   'pdf.everyN': 'ഓരോ N പേജ്',
   'pdf.byRanges': 'പേജ് പരിധി പ്രകാരം (വേറെ ഫയലിന് ;)',
-  'pdf.bySize': 'പരമാവധി വലുപ്പം പ്രകാരം (KB)',
+  'pdf.bySize': 'പരമാവധി വലുപ്പം പ്രകാരം',
   'pdf.pagesPerFile': 'ഒരു ഫയലിലെ പേജുകൾ',
   'pdf.rangesLabel': 'പരിധികൾ (ഉദാ. 1-3; 4-6)',
   'pdf.split': 'PDF വിഭജിക്കുക',

@@ -156,7 +156,7 @@ export default {
   'pdf.splitMode': 'Split Mode',
   'pdf.everyN': 'Every N pages',
   'pdf.byRanges': 'By page ranges (use ; for separate files)',
-  'pdf.bySize': 'By max file size (KB)',
+  'pdf.bySize': 'By max file size',
   'pdf.pagesPerFile': 'Pages per file',
   'pdf.rangesLabel': 'Ranges (e.g. 1-3; 4-6)',
   'pdf.split': 'Split PDF',

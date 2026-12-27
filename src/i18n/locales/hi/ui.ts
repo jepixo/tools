@@ -156,7 +156,7 @@ const ui: Record<keyof typeof en, Message> = {
   'pdf.splitMode': 'बाँटने का तरीका',
   'pdf.everyN': 'हर N पेज',
   'pdf.byRanges': 'पेज रेंज से (अलग फ़ाइल के लिए ;)',
-  'pdf.bySize': 'अधिकतम फ़ाइल साइज़ से (KB)',
+  'pdf.bySize': 'अधिकतम फ़ाइल साइज़ से',
   'pdf.pagesPerFile': 'प्रति फ़ाइल पेज',
   'pdf.rangesLabel': 'रेंज (जैसे 1-3; 4-6)',
   'pdf.split': 'PDF बाँटें',

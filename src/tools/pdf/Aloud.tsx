@@ -4,10 +4,10 @@ import { DropZone } from '../../components/DropZone';
 import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
 import { useResult } from '../parts/files';
-import { pageText, pdfTrouble } from '../parts/pdfPages';
+import { pdfTrouble } from '../parts/pdfPages';
 import { Select } from '../parts/Select';
 import { usePdf } from './Grid';
-import { sentences, tongue } from './say';
+import { blocks, sentences, tongue } from './say';
 import './pages.css';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -16,7 +16,7 @@ export const ReadAloudTool: React.FC<ToolContextProps> = ({ attachedFiles, onOpe
   const { t, locale } = useI18n(), file = attachedFiles[0] ?? null, { doc, err } = usePdf(file), [pages, setPages] = useResult<string[][] | null>(file, null), [bad, setBad] = useResult(file, ''), lines = useMemo(() => pages?.flat() ?? [], [pages]), able = typeof speechSynthesis !== 'undefined';
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]), [voice, setVoice] = useState(''), [speed, setSpeed] = useState(1), [at, setAt] = useResult(file, 0), [on, setOn] = useState(false), turn = useRef(0), box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!able) return; const get = () => setVoices(speechSynthesis.getVoices()); get(); speechSynthesis.addEventListener('voiceschanged', get); return () => { speechSynthesis.removeEventListener('voiceschanged', get); turn.current++; speechSynthesis.cancel(); }; }, []);
-  useEffect(() => { turn.current++; if (able) speechSynthesis.cancel(); setOn(false); if (!doc) return; let off = false; void (async () => { try { const l: string[][] = []; for (let i = 1; i <= doc.numPages && !off; i++) { l.push(sentences(await pageText(doc, i))); if (i === 1 || i % 10 === 0) setPages([...l]); } if (!off) setPages(l); } catch (e) { if (!off) setBad(pdfTrouble(e, t, t('pdf.opFailed'))); } })(); return () => { off = true; }; }, [doc]);
+  useEffect(() => { turn.current++; if (able) speechSynthesis.cancel(); setOn(false); if (!doc) return; let off = false; void (async () => { try { const l: string[][] = []; for (let i = 1; i <= doc.numPages && !off; i++) { l.push(sentences(blocks((await (await doc.getPage(i)).getTextContent()).items.filter((x) => 'str' in x)))); if (i === 1 || i % 10 === 0) setPages([...l]); } if (!off) setPages(l); } catch (e) { if (!off) setBad(pdfTrouble(e, t, t('pdf.opFailed'))); } })(); return () => { off = true; }; }, [doc]);
   const lang = useMemo(() => tongue(lines.slice(0, 80).join(' '), locale), [lines.length > 0, file, locale]), fits = useMemo(() => voices.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang)), [voices, lang]), shown = fits.length ? fits : voices, now = shown.find((v) => v.voiceURI === voice) ?? shown.find((v) => v.default) ?? shown[0];
   const read = (i: number, how: { v?: SpeechSynthesisVoice; r?: number } = {}) => {
     const id = ++turn.current; speechSynthesis.cancel(); if (i >= lines.length) { setOn(false); setAt(0); return; } setAt(i); setOn(true); const u = new SpeechSynthesisUtterance(lines[i]), v = how.v ?? now; if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang; u.rate = how.r ?? speed;

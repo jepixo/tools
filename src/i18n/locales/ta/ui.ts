@@ -156,7 +156,7 @@ const ui: Record<keyof typeof en, Message> = {
   'pdf.splitMode': 'பிரிக்கும் முறை',
   'pdf.everyN': 'ஒவ்வொரு N பக்கம்',
   'pdf.byRanges': 'பக்க வரம்புப்படி (தனிக் கோப்புக்கு ;)',
-  'pdf.bySize': 'அதிகபட்ச அளவுப்படி (KB)',
+  'pdf.bySize': 'அதிகபட்ச அளவுப்படி',
   'pdf.pagesPerFile': 'ஒரு கோப்பில் பக்கங்கள்',
   'pdf.rangesLabel': 'வரம்புகள் (எ.கா. 1-3; 4-6)',
   'pdf.split': 'PDF பிரி',

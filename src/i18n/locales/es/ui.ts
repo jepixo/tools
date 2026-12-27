@@ -156,7 +156,7 @@ const ui: Record<keyof typeof en, Message> = {
   'pdf.splitMode': 'Modo de división',
   'pdf.everyN': 'Cada N páginas',
   'pdf.byRanges': 'Por rangos (; separa archivos)',
-  'pdf.bySize': 'Por tamaño máximo (KB)',
+  'pdf.bySize': 'Por tamaño máximo',
   'pdf.pagesPerFile': 'Páginas por archivo',
   'pdf.rangesLabel': 'Rangos (p. ej. 1-3; 4-6)',
   'pdf.split': 'Dividir PDF',

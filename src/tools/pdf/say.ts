@@ -1,5 +1,11 @@
+/** The text of a page with an empty line where a new heading or paragraph begins, so that a voice stops there. */
+export function blocks(items: { str: string; hasEOL?: boolean; transform: number[]; height?: number }[]): string {
+  let out = '', y = NaN, h = 0; for (const it of items) { if (it.str.trim()) { const size = Math.hypot(it.transform[2], it.transform[3]) || it.height || 10, gap = Math.abs(y - it.transform[5]); if (out && gap > 1 && (gap > Math.max(size, h) * 1.75 || (gap > Math.max(size, h) * 0.9 && Math.abs(size - h) > h * 0.15))) out = `${out.trimEnd()}\n\n`; y = it.transform[5]; h = size; } out += it.str + (it.hasEOL ? '\n' : ''); }
+  return out.trim();
+}
 /** What is read aloud, sentence by sentence, and in which language. */
-export function sentences(text: string): string[] {
+export const sentences = (text: string): string[] => text.split(/\n\s*\n/).flatMap(inOne);
+function inOne(text: string): string[] {
   const flat = text.replace(/(\p{Ll})-\n(?=\p{Ll})/gu, '$1').replace(/\s+/g, ' ').trim(); if (!flat) return [];
   const Cut = (Intl as unknown as { Segmenter?: new (l?: string, o?: object) => { segment(s: string): Iterable<{ segment: string }> } }).Segmenter, l = Cut ? [...new Cut(undefined, { granularity: 'sentence' }).segment(flat)].map((s) => s.segment) : flat.match(/[^.!?।॥]+[.!?।॥]*\s*/g) ?? [flat], out: string[] = [];
   // Voices stop in the middle of very long ones, so those are cut at a comma or a space.

@@ -156,7 +156,7 @@ const ui: Record<keyof typeof en, Message> = {
   'pdf.splitMode': 'Teilungsart',
   'pdf.everyN': 'Alle N Seiten',
   'pdf.byRanges': 'Nach Bereichen (; trennt Dateien)',
-  'pdf.bySize': 'Nach maximaler Größe (KB)',
+  'pdf.bySize': 'Nach maximaler Größe',
   'pdf.pagesPerFile': 'Seiten pro Datei',
   'pdf.rangesLabel': 'Bereiche (z. B. 1-3; 4-6)',
   'pdf.split': 'PDF teilen',
