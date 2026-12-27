@@ -31,7 +31,7 @@ const NET = `uniform sampler2D A,B;uniform vec3 EYE,AX,AY,AZ;uniform float SA,SB
 vec4 deep(sampler2D s,vec2 q,float l){return textureLod(s,q,l);}
 void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${ROWS}.,x=(float(v>>1)/${ALONG}.*2.-1.)*mix(1.12,1.7,smoothstep(.3,1.,row));row=row*row*.35+row*.65;float y=mix(HOR-.002,LOW,row);vec3 d=normalize(AZ+(AX*x*ASP+AY*y));float t=d.y<-1e-4?min(-EYE.y/d.y,FAR):FAR;vec2 q=EYE.xz+d.xz*t;
   // Far away many waves fall between two points, and only their average counts.
-  float gap=t*2.5*ASP*TALL/${ALONG}.;float la=log2(max(gap*float(textureSize(A,0).x)/SA,1.)),lb=log2(max(gap*float(textureSize(B,0).x)/SB,1.));vec4 a=deep(A,q/SA,la),b=deep(B,q/SB,lb);vec3 p=vec3(q.x+(a.y+b.y)*CHOP,a.x+b.x,q.y+(a.z+b.z)*CHOP);
+  float calm_=1.-smoothstep(FAR*.25,FAR*.8,t),gap=t*2.5*ASP*TALL/${ALONG}.;float la=log2(max(gap*float(textureSize(A,0).x)/SA,1.)),lb=log2(max(gap*float(textureSize(B,0).x)/SB,1.));vec4 a=deep(A,q/SA,la),b=deep(B,q/SB,lb);a*=calm_;b*=calm_;vec3 p=vec3(q.x+(a.y+b.y)*CHOP,a.x+b.x,q.y+(a.z+b.z)*CHOP);
   at_=p;flat_=q;dist=t;vec3 e=p-EYE;float z=dot(e,AZ);gl_Position=vec4(dot(e,AX)/(TALL*TALL*ASP),dot(e,AY)/(TALL*TALL),0.,z);if(z<.05)gl_Position=vec4(9.,9.,9.,1.);}`;
 const SKIN = `precision highp sampler2D;in vec3 at_;in vec2 flat_;in float dist;uniform sampler2D GA,GB,PIC,LOW_;uniform vec3 EYE,TINT,BODY,SKYC,AX,AY,AZ;uniform float CLOUD,SA,SB,SHINE,ROUGH,HAS,UNDER,TI,FAR,ASP,TALL,EXPO,SHOW;uniform vec4 LP[4],LC[4];uniform int LAMPS;out vec4 o;
 float h2(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -43,15 +43,17 @@ vec4 back(vec2 q,float l){vec4 c=HAS>.5?textureLod(PIC,q,l):vec4(0.);return UNDE
 vec3 sky(vec3 d,float blur){float up=max(d.y,0.);vec3 s=mix(SKYC*vec3(.95,.97,1.),SKYC*vec3(.36,.55,.9),pow(up,.45));float z=dot(d,AZ);if(HAS+UNDER>.5&&z>.05){vec2 q=vec2(dot(d,AX)/(TALL*TALL*ASP),dot(d,AY)/(TALL*TALL))/z*.5+.5;q=1.-abs(1.-mod(q,2.));vec4 c=back(q,2.+blur*4.);s=mix(s,lin(c.a>0.?c.rgb/max(c.a,1e-3):vec3(0.)),c.a*.8);}return s;}
 void main(){float la=max(0.,log2(max(length(dFdx(flat_)),length(dFdy(flat_)))*float(textureSize(GA,0).x)/SA)),lb=max(0.,log2(max(length(dFdx(flat_)),length(dFdy(flat_)))*float(textureSize(GB,0).x)/SB));vec4 a=textureLod(GA,flat_/SA,la),b=textureLod(GB,flat_/SB,lb);
   vec3 to=at_-EYE,v=normalize(-to);float far=length(to);vec2 g=a.xy+b.xy;vec3 n=normalize(vec3(-g.x,1.,-g.y));float c=max(dot(n,v),.02);
+  // Far out each point stands for many waves, and one sees the sides that face the eye. They mirror less than a flat sea would, and higher sky. So a sea keeps its own colour up to the horizon.
+  float many=smoothstep(.5,4.,la+lb*.5);c=mix(c,sqrt(c*c+.045),many);
   // Seen flat, a rough sea mirrors less than a still one would.
-  float blur=clamp(ROUGH+min(la,6.)*.06,0.,1.),k=mix(.02+.98*pow(1.-c,5.*exp(-1.2*blur)),.02+.98*pow(1.-c,5.)/(1.+blur*6.),.35);vec3 r=reflect(-v,n);r.y=abs(r.y);
+  float blur=clamp(ROUGH+min(la,6.)*.06,0.,1.),k=mix(.02+.98*pow(1.-c,5.*exp(-1.2*blur)),.02+.98*pow(1.-c,5.)/(1.+blur*6.),.35);vec3 r=reflect(-v,n);r.y=mix(abs(r.y),sqrt(r.y*r.y+.12),many);
   vec3 col=sky(normalize(r),blur)*k*SHINE;float hi=a.z+b.z;vec3 sun=LAMPS>0?LP[0].xyz:vec3(0.,1.,0.);
   // Light that went into the water comes out again in its colour, most of all through thin crests with the sun behind them.
   vec3 deep=BODY*(SKYC*.42+(LAMPS>0?LC[0].rgb*max(sun.y,0.)*.35:vec3(0.)));float thin=max(0.,hi)*pow(max(dot(v,-normalize(sun*vec3(1.,.2,1.)-n*.35)),0.),3.);if(LAMPS>0)deep+=mix(TINT*TINT,BODY*2.5,min(CLOUD/9.,.85))*LC[0].rgb*min(thin*.2,.4);deep+=BODY*SKYC*clamp(hi*.22,-.2,.6);col+=deep*(1.-k);
   for(int i=0;i<LAMPS;i++){vec3 h=normalize(LP[i].xyz+v);float s=max(dot(n,h),0.),e=mix(500.,50.,blur);col+=LC[i].rgb*pow(s,e)*(e+8.)*.012*mix(.04,1.,pow(1.-max(dot(h,v),0.),5.))*SHINE;}
   // Foam is a net of bubbles that opens up as it gets old.
   float fo=a.w*1.05+b.w*.55;if(fo>.02){vec2 q=flat_+g*.6;float w=clamp(1.-far/260.,0.,1.),t=mix(.5,.5*net(q*1.9+cloud(q*.7)*1.5)*1.5+.5*net(q*6.3+cloud(q*2.)*1.2)*1.3,w),m=smoothstep(.02,.5,fo*1.25-t*.62*(1.-smoothstep(.35,.95,fo)));vec3 l=SKYC*.62;for(int i=0;i<LAMPS;i++)l+=LC[i].rgb*max(dot(n,LP[i].xyz),0.)*.5;col=mix(col,l*(.82+.18*cloud(q*9.)),clamp(m,0.,1.)*.94);}
-  float haze=1.-exp(-far/FAR*2.2);haze*=haze;vec3 s=sky(normalize(vec3(to.x,.02*far,to.z)),.6);col=mix(col,s,haze*.85);o=vec4(col*EXPO,1.);if(SHOW>.5)o=vec4(vec3(SHOW>1.5?clamp(.5+hi*.2,0.,1.):1.),1.);}`;
+  float haze=1.-exp(-far/FAR*2.2);haze*=haze;vec3 s=sky(normalize(vec3(to.x,.02*far,to.z)),.6);col=mix(col,s,haze*.6);o=vec4(col*EXPO,1.);if(SHOW>.5)o=vec4(vec3(SHOW>1.5?clamp(.5+hi*.2,0.,1.):1.),1.);}`;
 const FILM = `uniform sampler2D S;uniform int MANY,SHOW;out vec4 o;vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c));}
 void main(){ivec2 a=ivec2(gl_FragCoord.xy)*MANY;o=vec4(0.);for(int y=0;y<MANY;y++)for(int x=0;x<MANY;x++){vec4 s=texelFetch(S,a+ivec2(x,y),0);vec3 c=s.rgb;float m=max(c.r,max(c.g,c.b));if(m>.7){float k=.7+.3*(1.-exp(-(m-.7)/.3));c=mix(c/m*k,vec3(k),smoothstep(1.,6.,m)*.8);}o+=vec4((SHOW>0?c:clamp(srgb(c),0.,1.))*s.a,s.a);}o/=float(MANY*MANY);}`;
 

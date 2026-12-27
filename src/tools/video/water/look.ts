@@ -59,6 +59,12 @@ vec3 shot(vec2 q,float l){q=1.-abs(1.-mod(q,2.));return lin(both(q,l).rgb);}
 /** What is all around: a sky over a darker ground, in the colours of the picture behind, with soft lamps. */
 vec3 round_(vec3 d,float blur){float up=d.y;vec3 s=mix(SKYC*.16,SKYC*mix(1.02,.72,smoothstep(.05,.6,up)),smoothstep(-.25,.12,up));s+=SKYC*(1.-blur*.6)*(1.7*smoothstep(.55,.95,up)+1.3*smoothstep(.12,.05,abs(dot(d,BX)-.72))*smoothstep(-.25,.2,up)+.8*smoothstep(.2,.1,abs(dot(d,BX)+.8))*smoothstep(-.1,.3,up));if(HAS+UNDER>.5)s=mix(s,shot(vec2(dot(d,BX),dot(d,BY))*.45+.5,5.)*1.2,.45*FILL);
   for(int i=0;i<LAMPS;i++){vec3 l=LP[i].xyz;float k=max(dot(d,l),0.),e=mix(900.,30.,blur);s+=LC[i].rgb*(pow(k,e)*mix(22.,1.6,blur)+pow(k,14.)*.22);}return s;}
+/** A lit panel, so far round and up, so wide and high. Blurred mirrors blur its edge. */
+vec3 panel(vec3 d,vec3 z,vec2 s,vec3 c,float e){float k=dot(d,z);if(k<=.05)return vec3(0.);vec3 x=normalize(vec3(z.z,0.,-z.x)),y=cross(z,x);vec2 p=abs(vec2(dot(d,x),dot(d,y)))/k/s;vec2 q=smoothstep(vec2(1.+e),vec2(1.-e),p);return c*q.x*q.y*(1.15-.3*dot(p,p))/(1.+e);}
+/** Metal shows nothing but what is around it, so it stands in a dark studio with four panels. They are where the renderer has them. */
+vec3 studio(vec3 w,float blur){vec3 d=vec3(dot(w,BX),dot(w,BY),-dot(w,BZ));float e=.06+blur*1.6;vec3 s=mix(vec3(.05),vec3(.3,.305,.32),smoothstep(-.5,.9,d.y));
+  s+=panel(d,vec3(-.586,.669,.458),vec2(.62,.5),vec3(4.6,4.5,4.3),e)+panel(d,vec3(.821,.407,.4),vec2(.3,.75),vec3(1.9,2.,2.2),e)+panel(d,vec3(.324,.5,-.803),vec2(.16,.8),vec3(3.2,3.4,3.7),e)+panel(d,vec3(-.481,.276,-.832),vec2(.12,.7),vec3(1.9,1.8,1.7),e)+panel(d,vec3(-.985,.05,.17),vec2(.1,1.2),vec3(1.5,1.5,1.6),e);
+  if(HAS+UNDER>.5)s+=shot(vec2(d.x,d.y)*.45+.5,5.)*.3*FILL;return s*(.45+SKYC*1.6);}
 /** Where a ray lands: on the picture behind, or around it. The third number says how much of it is the picture. */
 vec3 land(vec3 p,vec3 d){float z=dot(d,BZ);if(HAS+UNDER<.5||z<=.02)return vec3(.5,.5,0.);vec3 x=p+d*(FARB-dot(p-BO,BZ))/z-BO;float far=dot(x,BZ);vec2 q=vec2(dot(x,BX)/ASP,dot(x,BY))/(far*TALL)*.5+.5,e=max(abs(q-.5)-.5,0.);return vec3(q,(1.-smoothstep(0.,.9,length(e))*.85)*smoothstep(.02,.25,z));}
 /** How much light still reaches a place from a side, past the rest of the water. */
@@ -113,12 +119,12 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
         if(air>.02){vec3 w=p*mix(vec3(1.5,.22,1.5),vec3(1.1),clamp(n.y,0.,1.))+vec3(0.,NOW*37.,0.);face=normalize(face+(vec3(noise(w,31),noise(w,32),noise(w,33))+vec3(noise(w*2.3,34),0.,noise(w*2.3,35))*.6)*.42*min(air*1.6,1.));if(dot(face,d)>-.05)face=normalize(face-d*(dot(face,d)+.05));c=-dot(face,d);}}
       if(FOAMY>.5&&n.y>.12&&!edge){vec2 f=foam(p);if(f.x>.003){if(!hit){hit=true;cover=1.;first_=where;hitp=p;}float a=f.x*smoothstep(.12,.4,n.y)*(1.-.35*exp(-f.y*2.));sum+=through*white(p,normalize(n+vec3(0.,.4,0.)))*(.68+.38*smoothstep(.15,1.25,f.y))*a;through*=1.-a;}}
       float k=mirror(c,BEND)*(1.-.6*min(air*1.5,1.));vec3 r=reflect(d,face);if(!hit){hit=true;cover=1.;first_=where;hitp=p;}
-      vec3 light=round_(r,max(ROUGH,min(air,.5)));if(METAL>0.){vec3 m=MILK+(1.-MILK)*pow(1.-c,5.);sum+=through*light*m*METAL;through*=1.-METAL;}
+      vec3 light=METAL>.5?studio(r,max(ROUGH,min(air,.5))):round_(r,max(ROUGH,min(air,.5)));if(METAL>0.){vec3 m=MILK+(1.-MILK)*pow(1.-c,5.);sum+=through*light*m*METAL;through*=1.-METAL;}
       sum+=through*light*k*SHINE;through*=1.-k;
       if(MURK>0.){vec3 g=SKYC*(.35+.3*face.y)*shade(p,normalize(face+vec3(0.,.6,0.)));for(int j=0;j<LAMPS;j++)g+=LC[j].rgb*max(0.,(dot(face,LP[j].xyz)+.25)/1.25)*.42*shade(p+face,LP[j].xyz);float th=0.;for(int j=1;j<9;j++)th+=clamp(.5-tri(F,p+d*float(j)*1.4,M).x,0.,1.)*1.4;float m=1.-exp(-MURK*th*H);sum+=through*MILK*g*m;through*=1.-m;}
       sum+=through*GLOWS;d=refract(d,face,1./BEND);in_=true;way=0.;
       // White water: along the ray more and more of the light that comes back is from bubbles. A hand of water with a fifth of air in it lets next to nothing through.
-      if(AIRY>.5){float T=1.,s=1.3,far=0.,shake=h13(ivec3(gl_FragCoord.xy,7),1);vec3 L=vec3(0.),lit=vec3(-1.);for(int j=0;j<11;j++){vec3 q=p+d*(far+s*(.41+.18*shake));if(tri(F,q,M).x>.3)break;far+=s;float a=airy(q);if(a>.004){if(lit.x<0.)lit=white(p,normalize(face+vec3(0.,.35,0.)));float e=exp(-a*FIZZ*s*H);L+=T*(1.-e)*lit*exp(-DEEP*far*H*(1.-TINT)*5.);T*=e;if(T<.02)break;}s*=1.28;}sum+=through*L*.96;through*=T;}
+      if(AIRY>.5){float T=1.,s=1.3,far=0.,shake=h13(ivec3(gl_FragCoord.xy,7),1);vec3 L=vec3(0.),lit=vec3(-1.),end=((step(0.,d)*(hi-lo)+lo)-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float room=min(end.x,min(end.y,end.z));for(int j=0;j<12&&far<room;j++){s=min(s,room-far+.01);vec3 q=p+d*(far+s*(.41+.18*shake));if(tri(F,q,M).x>.3)break;far+=s;float a=airy(q);if(a>.004){if(lit.x<0.)lit=white(p,normalize(face+vec3(0.,.35,0.)));float e=exp(-a*FIZZ*s*H);L+=T*(1.-e)*lit*exp(-DEEP*far*H*(1.-TINT)*5.);T*=e;if(T<.02)break;}s=min(s*1.28,5.);}sum+=through*L*.96;through*=T;}
     }else{
       soak(way);deep+=way;way=0.;vec3 e=refract(d,face,BEND);turns++;
       if(dot(e,e)<.01){d=reflect(d,face);if(turns>4){sum+=through*round_(d,.6)*.5;through=vec3(0.);break;}}
