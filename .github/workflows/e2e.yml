@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-${{ github.event_name }}-${{ github.ref }}
+  group: e2e-${{ github.event_name }}-${{ github.ref }}-${{ inputs.tests }}
   cancel-in-progress: true
 
 env:
@@ -67,7 +67,7 @@ jobs:
           retention-days: 7
 
   some:
-    if: inputs.tests
+    if: inputs.tests && inputs.tests != 'before'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -83,6 +83,22 @@ jobs:
       - run: npm ci
       - run: npx playwright test ${{ inputs.tests }} --shard=${{ matrix.part }}/6 --retries=0 --reporter=list
         env: { SHOTS: '1' }
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: 'some-${{ matrix.part }}', path: "shots\ntest-results", retention-days: 3 }
+      - if: always()
+        run: for f in shots/*.png; do [ -f "$f" ] || continue; echo "PIC-START $f"; base64 -w 8000 "$f"; echo PIC-END; done
+
+  before:
+    if: github.event_name == 'workflow_dispatch' && inputs.tests == 'before'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: 0a9b7d4, fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: git show origin/improve-tools:e2e/before.spec.ts > e2e/before.spec.ts
+      - run: npm ci
+      - run: npx playwright test --project=e2e before.spec --retries=0 --reporter=list
+      - if: always()
+        run: for f in shots/*.png; do [ -f "$f" ] || continue; echo "PIC-START $f"; base64 -w 8000 "$f"; echo PIC-END; done

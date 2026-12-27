@@ -106,7 +106,7 @@ test.describe('world time zones', () => {
     await body(page).locator('input[type=time]').fill(''); await sane(page); await run(page, 'Now'); await expect(body(page).getByRole('button', { name: 'Now' })).toHaveCount(0); await sane(page);
   });
   test('cities come, go and stay after a reload; the hours that suit everyone', async ({ page }) => {
-    await open(page, 'time-zone-converter'); const all = body(page).locator('.zone-card'); while ((await all.count()) > 1) await body(page).locator('.zone-off').first().click(); await expect(body(page).locator('.notice')).toHaveCount(0);
+    await open(page, 'time-zone-converter'); const all = body(page).locator('.zone-card'); await expect(all).toHaveCount(8); while ((await all.count()) > 1) await body(page).locator('.zone-off').first().click(); await expect(body(page).locator('.notice')).toHaveCount(0);
     const add = async (q: string, city: string) => { const f = body(page).getByRole('combobox', { name: 'Add a city' }); await f.click(); await f.fill(q); await body(page).locator('.pick[data-open] [role=option]', { hasText: city }).first().click(); await expect(card(page, city)).toBeVisible(); };
     await add('limerick', 'Limerick'); await body(page).locator('input[type=date]').fill('2026-01-15'); await expect(body(page).locator('.notice')).toContainText(/2:30\sPM – 6:00\sPM \(Kolkata time\)/); await add('pst', 'Los Angeles'); await expect(body(page).locator('.notice')).toContainText('No office hour suits everyone'); await add('auckland', 'Auckland'); await expect(body(page).locator('.notice')).toContainText('No hour is between 7 AM and 11 PM');
     await page.reload(); await expect(all).toHaveCount(4); await expect(card(page, 'Limerick')).toBeVisible();
@@ -143,7 +143,7 @@ export const wide: Record<string, (page: Page) => Promise<void>> = {
   'pomodoro-timer': async (page) => { await body(page).locator('.quick-more > button').click(); },
 };
 for (const l of ['en', 'hi', 'mr', 'ta', 'de', 'es', 'ml']) test(`on a phone in ${l}, nothing sticks out and no word is missing`, async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 }); await page.addInitScript((v) => localStorage.setItem('jpxo_locale', v), l);
+  await page.setViewportSize({ width: 360, height: 780 }); await page.addInitScript((v) => { if (location.protocol.startsWith('http')) localStorage.setItem('jpxo_locale', v); }, l);
   for (const slug of SLUGS) {
     await open(page, slug); await wide[slug]?.(page); await expect(body(page)).not.toContainText(/\bq\.[a-z]/);
     expect(await body(page).evaluate((b) => [...b.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && !e.closest('.diff, pre, .hide, .pick-fold') && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => `${e.tagName}.${e.className}`)), slug).toEqual([]);

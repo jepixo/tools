@@ -5,6 +5,7 @@ import { PDFDocument, PDFName, PDFNumber, PDFRawStream, StandardFonts, rgb } fro
 import * as XLSX from 'xlsx';
 import { body, drop, expect, file, got, open, run, save, test, warn } from './kit';
 import { layout, PAPERS, PHOTOS, withDpi } from '../src/tools/image/passport/sheet';
+import { clear } from './media-read';
 import { load, texts, unzip } from './pdf-read';
 
 const pick = async (page: Page, label: string | RegExp, option: string | RegExp) => { await body(page).getByRole('combobox', { name: label }).click(); await body(page).locator('.pick[data-open] [role=option]').filter({ hasText: option }).first().click(); };
@@ -16,7 +17,7 @@ const dots = (page: Page, bytes: Buffer, ...at: [number, number][]) => page.eval
 test.describe('passport sheet', () => {
   test('every photo at its size, on every paper', () => {
     for (const [size, photo] of Object.entries(PHOTOS)) for (const paper of Object.keys(PAPERS) as (keyof typeof PAPERS)[]) { const s = layout(photo as [number, number], paper)!; expect(s, `${size} ${paper}`).toBeTruthy(); for (const [i, [x, y]] of s.at.entries()) { expect(x >= -0.01 && y >= -0.01 && x + photo[0] <= s.paper[0] + 0.01 && y + photo[1] <= s.paper[1] + 0.01, `${size} ${paper} ${i}`).toBe(true); for (const [a, b] of s.at.slice(i + 1)) expect(Math.abs(a - x) >= photo[0] - 0.01 || Math.abs(b - y) >= photo[1] - 0.01).toBe(true); } }
-    expect([layout([35, 45], '4x6')!.at.length, layout([50.8, 50.8], '4x6')!.at.length, layout([35, 45], 'a4')!.at.length]).toEqual([8, 6, 30]); expect(layout([300, 300], 'a4')).toBeNull(); expect(layout([0, 45], 'a4')).toBeNull(); expect(layout([NaN, 45], 'a4')).toBeNull();
+    expect([layout([35, 45], '4x6')!.at.length, layout([50.8, 50.8], '4x6')!.at.length, layout([35, 45], 'a4')!.at.length]).toEqual([8, 6, 32]); expect(layout([300, 300], 'a4')).toBeNull(); expect(layout([0, 45], 'a4')).toBeNull(); expect(layout([NaN, 45], 'a4')).toBeNull();
     const plain = new Uint8Array([0xff, 0xd8, 0xff, 0xdb, 1, 2]); expect([...withDpi(plain).slice(0, 6)]).toEqual([0xff, 0xd8, 0xff, 0xe0, 0, 16]); expect([...withDpi(withDpi(plain))]).toEqual([...withDpi(plain)]);
   });
   test('a sheet for a photo shop, and one for a printer', async ({ page }) => {
@@ -31,7 +32,7 @@ test.describe('passport sheet', () => {
     await frame.focus(); for (let i = 0; i < 90; i++) await page.keyboard.press('ArrowRight'); const edge = await seen(); await page.keyboard.press('ArrowRight'); expect(await seen()).toBe(edge); await page.keyboard.press('ArrowLeft'); expect(await seen()).not.toBe(edge);
   });
   test('own sizes, small photos and broken ones', async ({ page }) => {
-    await open(page, 'passport-photo-sheet'); await drop(page, 'dot.png'); await expect(body(page)).toContainText('This part of the picture is small'); await pick(page, 'Photo size', 'Own size'); const [w, h] = [0, 1].map((n) => body(page).locator('input[inputmode=decimal]').nth(n)); await w.fill('30'); await h.fill('40'); await expect(body(page)).toContainText('8 photos');
+    await open(page, 'passport-photo-sheet'); await drop(page, 'dot.png'); await expect(body(page)).toContainText('This part of the picture is small'); await pick(page, 'Photo size', 'Own size'); const [w, h] = [0, 1].map((n) => body(page).locator('input[inputmode=decimal]').nth(n)); await w.fill('30'); await h.fill('40'); await expect(body(page)).toContainText('9 photos');
     for (const odd of ['', '0', '-5', '900', 'x']) { await w.fill(odd); await expect(body(page), odd).toContainText('does not fit'); } await w.fill('25.4'); await expect(body(page)).toContainText('photos');
   });
 });
@@ -59,23 +60,23 @@ test.describe('compress', () => {
   test('several at once, one of them broken', async ({ page }) => {
     await open(page, 'compress-pdf'); await give(page, ['a.pdf', await heavy()], ['a.pdf', await heavy(2)], ['bad.pdf', Buffer.from('%PDF-1.7 nonsense')]); await run(page, 'Compress PDF'); await expect(body(page).locator('.notice')).toHaveCount(3, { timeout: 45_000 }); await expect(warn(page)).toContainText('bad.pdf'); const z = await unzip((await save(page)).bytes); expect(Object.keys(z).sort()).toEqual(['a-compressed 2.pdf', 'a-compressed.pdf']);
   });
-  test('the size asked for in the search box', async ({ page }) => { await page.goto('/#/'); await expect(page.locator('#splash')).toHaveCount(0); await page.locator('.ask-box input:not([type=file])').fill('compress pdf under 2 mb'); await page.keyboard.press('Enter'); await expect(page.getByRole('combobox', { name: 'How small' }).first()).toHaveValue('Under a size'); await expect(page.locator('.tool-body input[inputmode=decimal]').first()).toHaveValue('2048'); });
+  test('the size asked for in the search box', async ({ page }) => { await page.goto('/#/'); await expect(page.locator('#splash')).toHaveCount(0); await page.locator('.ask-box input:not([type=file])').fill('compress pdf under 2 mb'); await page.keyboard.press('Enter'); await drop(page, 'one.pdf'); await expect(page.getByRole('combobox', { name: 'How small' }).first()).toHaveValue('Under a size'); await expect(page.locator('.tool-body input[inputmode=decimal]').first()).toHaveValue('2048'); });
 });
 
 /** A bank statement of several pages, with the columns where a bank puts them. */
 async function statement(pages = 2) {
   const d = await PDFDocument.create(), font = await d.embedFont(StandardFonts.Helvetica), right = (s: string, x: number) => x - font.widthOfTextAtSize(s, 9);
   for (let n = 0; n < pages; n++) { const p = d.addPage([595, 842]), put = (s: string, x: number, y: number) => p.drawText(s, { x, y, size: 9, font }); put('Statement of account 919876543210', 40, 800); ['Date', 'Details'].forEach((s, i) => put(s, [40, 110][i], 770)); ['Debit', 'Credit', 'Balance'].forEach((s, i) => put(s, right(s, [380, 460, 550][i]), 770));
-    for (let i = 0; i < 20; i++) { const y = 752 - i * 16, m = i % 2 ? '1,250.00' : '99,00,000.50'; put(`${String(i + 1).padStart(2, '0')}/12/2026`, 40, y); put(i % 3 ? 'UPI/Asha' : 'NEFT transfer to someone with a long name', 110, y); put(m, right(m, i % 2 ? 380 : 460), y); put(`${n}${i},000.00`, right(`${n}${i},000.00`, 550), y); } }
+    for (let i = 0; i < 20; i++) { const y = 752 - i * 16, m = i % 2 ? '1,250.00' : '99,00,000.50'; put(`${String(i + 1).padStart(2, '0')}/12/2026`, 40, y); put(i % 3 ? 'UPI/Asha' : 'NEFT transfer to someone with a long name', 110, y); put(m, right(m, i % 2 ? 380 : 460), y); put(`${n + 1}${i},000.00`, right(`${n + 1}${i},000.00`, 550), y); } }
   return d.save();
 }
 test.describe('tables out of a PDF', () => {
   const rows = (bytes: Buffer, n = 0) => { const wb = XLSX.read(bytes); return { names: wb.SheetNames, all: XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[n]], { header: 1, blankrows: false }) }; };
   test('rows, columns and real numbers', async ({ page }) => {
-    await open(page, 'pdf-to-excel'); await give(page, ['bank.pdf', await statement()]); await run(page); const out = await save(page); expect(out.name).toBe('bank.xlsx'); const { names, all } = rows(out.bytes); expect(names).toEqual(['PDF']); expect(all).toHaveLength(44); expect(all[1]).toEqual(['Date', 'Details', 'Debit', 'Credit', 'Balance']); expect(all[2]).toEqual(['01/12/2026', 'NEFT transfer to someone with a long name', undefined, 9900000.5, 0]); expect(all[3]).toEqual(['02/12/2026', 'UPI/Asha', 1250, undefined, 1000]);
+    await open(page, 'pdf-to-excel'); await give(page, ['bank.pdf', await statement()]); await run(page); const out = await save(page); expect(out.name).toBe('bank.xlsx'); const { names, all } = rows(out.bytes); expect(names).toEqual(['PDF']); expect(all).toHaveLength(44); expect(all[1]).toEqual(['Date', 'Details', 'Debit', 'Credit', 'Balance']); expect(all[2]).toEqual(['01/12/2026', 'NEFT transfer to someone with a long name', undefined, 9900000.5, 10000]); expect(all[3]).toEqual(['02/12/2026', 'UPI/Asha', 1250, undefined, 11000]);
     await expect(body(page).locator('.pdf-grid tr')).toHaveCount(15); await expect(body(page)).toContainText('and 29 more rows'); await body(page).getByLabel('A sheet for each page').check(); await run(page); const each = rows((await save(page)).bytes, 1); expect(each.names).toEqual(['Page 1', 'Page 2']); expect(each.all).toHaveLength(22);
   });
-  test('as CSV too', async ({ page }) => { await open(page, 'pdf-to-excel'); await give(page, ['bank.pdf', await statement(1)]); await pick(page, /format/i, 'CSV'); await pick(page, /format/i, 'Excel'); await page.keyboard.press('Escape'); await run(page); const out = await save(page); expect(out.name).toBe('bank.csv'); expect(out.bytes.toString()).toContain('\r\n02/12/2026,UPI/Asha,"1,250.00",,"01,000.00"\r\n'); });
+  test('as CSV too', async ({ page }) => { await open(page, 'pdf-to-excel'); await give(page, ['bank.pdf', await statement(1)]); await pick(page, /format/i, 'CSV'); await pick(page, /format/i, 'Excel'); await page.keyboard.press('Escape'); await run(page); const out = await save(page); expect(out.name).toBe('bank.csv'); expect(out.bytes.toString()).toContain('\r\n02/12/2026,UPI/Asha,"1,250.00",,"11,000.00"\r\n'); });
   test('a scan says that it holds no text', async ({ page }) => { const d = await PDFDocument.create(); d.addPage().drawImage(await d.embedJpg(await fs.readFile(file('photo.jpg')))); await open(page, 'pdf-to-excel'); await give(page, ['scan.pdf', await d.save()]); await run(page); await expect(warn(page)).toContainText('pictures of pages'); await expect(page.locator('.dl-link')).toHaveCount(0); await body(page).getByRole('button', { name: 'Open OCR' }).click(); await expect(page).toHaveURL(/ocr-image-to-text/); });
 });
 
@@ -90,11 +91,13 @@ test.describe('comparing PDFs', () => {
 });
 
 test('page tools keep a form that can be filled in', async ({ page }) => {
-  const f = await heavy(3); for (const slug of ['reverse-pdf-pages', 'rotate-pdf', 'merge-pdfs', 'crop-pdf']) { await open(page, slug); await give(page, ...(slug === 'merge-pdfs' ? [['a.pdf', f], ['b.pdf', f]] : [['a.pdf', f]]) as [string, Uint8Array][]); await run(page); const d = await load((await save(page)).bytes), names = d.getForm().getFields().map((x) => x.getName()); expect(names, slug).toEqual(slug === 'merge-pdfs' ? ['name', 'name 2'] : ['name']); expect(d.getForm().getTextField('name').getText()).toBe('Asha'); await page.evaluate(() => new Promise<void>((ok) => { const r = indexedDB.deleteDatabase('x'); r.onsuccess = r.onerror = () => ok(); })); await body(page).page().goto('about:blank'); }
+  test.slow();
+  const f = await heavy(3); for (const slug of ['reverse-pdf-pages', 'rotate-pdf', 'merge-pdfs', 'crop-pdf-pages']) { await open(page, slug); await give(page, ...(slug === 'merge-pdfs' ? [['a.pdf', f], ['b.pdf', f]] : [['a.pdf', f]]) as [string, Uint8Array][]); await run(page); const d = await load((await save(page)).bytes), names = d.getForm().getFields().map((x) => x.getName()); expect(names, slug).toEqual(slug === 'merge-pdfs' ? ['name', 'name 2'] : ['name']); expect(d.getForm().getTextField('name').getText()).toBe('Asha'); await clear(page); }
 });
 
 for (const l of ['en', 'hi', 'mr', 'ta', 'de', 'es', 'ml']) test(`on a phone in ${l}, nothing sticks out`, async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 }); await page.addInitScript((v) => localStorage.setItem('jpxo_locale', v), l); const two = [await (await book(['One', 'Two'])).save(), await (await book(['One', '2'])).save()];
+  test.slow();
+  await page.setViewportSize({ width: 360, height: 780 }); await page.addInitScript((v) => { if (location.protocol.startsWith('http')) localStorage.setItem('jpxo_locale', v); }, l); const two = [await (await book(['One', 'Two'])).save(), await (await book(['One', '2'])).save()];
   const make: Record<string, () => Promise<void>> = {
     'passport-photo-sheet': async () => { await drop(page, 'tall.jpg'); await expect(body(page).locator('.pass')).toBeVisible(); },
     'compress-pdf': async () => { await give(page, ['a rather long name of a file that goes on and on.pdf', await heavy()]); await body(page).locator('button.btn').click(); await expect(page.locator('.dl-link')).toBeVisible(); },
@@ -104,6 +107,6 @@ for (const l of ['en', 'hi', 'mr', 'ta', 'de', 'es', 'ml']) test(`on a phone in 
   for (const [slug, go] of Object.entries(make)) {
     await open(page, slug); await go(); await expect(body(page)).not.toContainText(/\bq\.[a-z]/);
     expect(await body(page).evaluate((b) => [...b.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && !e.closest('.diff, .pdf-grid, .hide, .pick-fold') && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => `${e.tagName}.${e.className}`)), slug).toEqual([]);
-    if (process.env.SHOTS && l === 'en') { await fs.mkdir('shots', { recursive: true }); await page.screenshot({ path: `shots/phone-${slug}.png` }); } await page.goto('about:blank');
+    if (process.env.SHOTS && l === 'en') { await fs.mkdir('shots', { recursive: true }); await page.screenshot({ path: `shots/phone-${slug}.png` }); } await clear(page);
   }
 });

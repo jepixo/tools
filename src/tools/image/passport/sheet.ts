@@ -12,11 +12,11 @@ export interface Sheet { paper: Size; photo: Size; across: number; down: number;
 /** As many photos of exactly this size as fit. They stand apart for easy cutting, unless side by side far more of them fit: six of 2×2 inch cover a 4×6 print without a gap. */
 export function layout(photo: Size, paper: Paper): Sheet | null {
   const [w, h] = photo; if (!(w >= 5 && h >= 5)) return null;
-  const ways = ([PAPERS[paper], [...PAPERS[paper]].reverse()] as Size[]).flatMap((p) => [[4, 2], [0, 0]].map(([edge, gap]) => {
+  const ways = ([PAPERS[paper], [...PAPERS[paper]].reverse()] as Size[]).flatMap((p) => [[4, 2], [3, 1.5], [0, 0]].map(([edge, gap]) => {
     const fit = (room: number, one: number) => Math.max(0, Math.floor((room - edge * 2 + gap + 0.01) / (one + gap))), across = fit(p[0], w), down = fit(p[1], h); return { p, gap, across, down, n: across * down };
   }));
   const most = Math.max(...ways.map((x) => x.n)); if (!most) return null;
-  const best = ways.filter((x) => x.gap && x.n >= most * 0.6).sort((a, b) => b.n - a.n)[0] ?? ways.find((x) => x.n === most)!;
+  const best = ways.filter((x) => x.gap && x.n >= most * 0.8).sort((a, b) => b.n - a.n)[0] ?? ways.find((x) => x.n === most)!;
   const { p, gap, across, down } = best, left = (p[0] - across * w - (across - 1) * gap) / 2, top = (p[1] - down * h - (down - 1) * gap) / 2;
   return { paper: p, photo, across, down, gap, at: Array.from({ length: across * down }, (_, i) => [left + (i % across) * (w + gap), top + Math.floor(i / across) * (h + gap)]) };
 }
