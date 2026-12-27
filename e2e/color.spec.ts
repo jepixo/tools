@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { NARROW, readColor, writeColor, type Format } from '../src/tools/color/spaces';
 import { body, expect, open, test, warn } from './kit';
 
-const box = (page: Page) => body(page).locator('.colr-in input.input'), card = (page: Page, f: Format) => body(page).locator(`.colr-card[data-format=${f}]`), says = (page: Page, f: Format) => card(page, f).locator('.stat-val');
+const box = (page: Page) => body(page).locator('.colr-in input.mono'), card = (page: Page, f: Format) => body(page).locator(`.colr-card[data-format=${f}]`), says = (page: Page, f: Format) => card(page, f).locator('.stat-val');
 const type = async (page: Page, s: string) => { await box(page).fill(s); }, all = async (page: Page, want: Partial<Record<Format, string>>) => { for (const [f, v] of Object.entries(want)) await expect(says(page, f as Format), f).toHaveText(v); };
 
 /* What others say these colours are: the examples of the CSS Color 4 standard and its tests, and the sRGB standard itself for XYZ. */
@@ -45,7 +45,7 @@ test('opacity and the picker, without a step lost', async ({ page }) => {
   await open(page, 'color-converter'); const fade = body(page).locator('input[type=range]').first(); await type(page, 'oklch(61.234% 0.12345 123.45)'); const was = await says(page, 'xyz').textContent(); for (const v of ['50', '10', '73', '100']) await fade.fill(v); await expect(says(page, 'xyz')).toHaveText(was!); await expect(box(page)).toHaveValue(/^oklch\(/);
   await type(page, 'rgb(10, 20, 30)'); await fade.fill('50'); await expect(box(page)).toHaveValue('rgba(10, 20, 30, 0.5)'); await body(page).locator('.colr-in .tint').click(); await page.locator('.tint-pop').getByRole('button', { name: '#3fc557' }).click(); await expect(box(page)).toHaveValue('#3FC55780'); await all(page, { rgb: 'rgba(63, 197, 87, 0.5)' });
 });
-test('a colour typed on the home page comes along', async ({ page }) => { for (const s of ['#ff8800', 'cmyk(0%, 47%, 100%, 0%)']) { await page.goto('/#/'); await expect(page.locator('#splash')).toHaveCount(0); await page.locator('.ask-box input:not([type=file])').fill(s); await page.keyboard.press('Enter'); await expect(box(page).or(page.locator('.colr-in input.input')).first()).toHaveValue(s); await page.goto('about:blank'); } });
+test('a colour typed on the home page comes along', async ({ page }) => { for (const s of ['#ff8800', 'cmyk(0%, 47%, 100%, 0%)']) { await page.goto('/#/'); await expect(page.locator('#splash')).toHaveCount(0); await page.locator('.ask-box input:not([type=file])').fill(s); await page.keyboard.press('Enter'); await expect(box(page).or(page.locator('.colr-in input.mono')).first()).toHaveValue(s); await page.goto('about:blank'); } });
 test('on a phone, in seven languages, nothing sticks out', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   for (const l of ['en', 'hi', 'mr', 'ta', 'de', 'es', 'ml']) { await page.goto('/#/'); await page.evaluate((l) => localStorage.setItem('jpxo_locale', l), l); await page.reload(); await open(page, 'color-converter'); await type(page, 'oklch(70.12% 0.39999 150.33 / 0.333)'); await expect(says(page, 'hex')).toBeVisible(); await expect(body(page)).not.toContainText('col.'); expect(await page.evaluate(() => [...document.querySelectorAll('.colr *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && (r.right > innerWidth + 1 || r.left < -1); }).length), l).toBe(0); }
