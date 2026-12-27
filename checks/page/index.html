@@ -12,7 +12,7 @@ body{margin:0;background:var(--ash);color:var(--ink);font:16px/1.5 "Familjen Gro
 #big{position:absolute;left:16px;top:10px;color:#fff;pointer-events:none;line-height:1}
 #fps{font-size:64px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 #big span{font-size:16px}#pace{margin:4px 0 0;font-size:15px;color:#e9dcd4}
-#say{position:absolute;left:12px;right:12px;bottom:12px;margin:0;padding:10px 14px;border-radius:10px;background:var(--ash);color:var(--ink);font-size:15px}
+#say{padding:12px 14px;border-radius:10px;background:#fff}
 #say.bad{background:#fff;outline:3px solid var(--ember)}
 main{padding:18px 16px 40px;display:grid;gap:18px}
 h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em}
@@ -30,8 +30,9 @@ pre{margin:12px 0;padding:12px;border-radius:10px;background:#fff;font:14px/1.5 
 .quiet{color:var(--dim);font-size:15px}[hidden]{display:none!important}
 @media(min-width:900px){body{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100vh}#stage{height:100vh}main{overflow-y:auto;align-content:start;padding:24px}#fps{font-size:96px}}
 </style></head><body>
-<div id="stage"><canvas id="fire" aria-label="A fire that burns live"></canvas><div id="big"><b id="fps">0</b> <span>frames a second</span><p id="pace">Starting</p></div><p id="say" role="status" hidden></p></div>
+<div id="stage"><canvas id="fire" aria-label="A fire that burns live"></canvas><div id="big"><b id="fps">0</b> <span>frames a second</span><p id="pace">Starting</p></div></div>
 <main>
+<p id="say" role="status" hidden></p>
 <div><h1>Fire speed check</h1><p class="quiet">It burns on your own chip, right now. Drag the picture to turn it.</p></div>
 <button type="button" id="test">Run the speed test</button>
 <section id="result" hidden><h2>Speed test, campfire</h2><table><thead><tr><th>Box</th><th>Simulation ms</th><th>Picture ms</th><th>Fps possible</th></tr></thead><tbody id="rows"></tbody></table><pre id="text"></pre><div class="row"><button type="button" id="copy">Copy the numbers</button><button type="button" id="send" hidden>Send to Claude</button></div><p id="note" class="quiet" role="status"></p></section>
@@ -736,7 +737,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   var FIRE_SETS = [
     { id: "camp", name: "Campfire", words: "camp bonfire flames", nodes: rest({ op: "firesim", ins: { e1: "emit" } }, { shape: { op: "fireshape" }, emit: { op: "fireemit", ins: { shape: "shape" } } }) },
     { id: "torch", name: "Torch in the wind", words: "torch candle wind", nodes: rest({ op: "firesim", ins: { e1: "emit", o1: "wind" }, v: { ...v3("size", [2, 2, 1]), lift: 13, shred: 12, life: 0.16 } }, { shape: { op: "fireshape", v: { ...v3("pos", [-0.45, 0.35, 0]), ...v3("size", [0.12, 0.05, 0.12]), kind: 2 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 1 } }, wind: { op: "fireforce", v: { ...v3("dir", [1, 0, 0]), power: 2.2 } } }, { eye: { far: 1.1 } }) },
-    { id: "blast", name: "Explosion", words: "explosion blast bomb fireball", nodes: rest({ op: "firesim", ins: { e1: "emit" }, v: { ...v3("size", [4, 4, 4]), burn: 3, warm: 1.5, soot: 1.6, gas: 2.5, cool: 1.1, life: 0.22, lift: 9, weight: 0.2, fade: 0.15, swirl: 0.8, shred: 14, drag: 0.6 } }, { shape: { op: "fireshape", v: { kind: 0, ...v3("pos", [0, 0.7, 0]), ...v3("size", [0.42, 0.38, 0.42]), rough: 1.4, grain: 4 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { time: 2, long: 0.12, fuel: 1.6, heat: 1.3, blast: 14 } } }, { dye: { dense: 4, bright: 3, "smoke.r": 0.5, "smoke.g": 0.48, "smoke.b": 0.46 }, lamp: { power: 2.2 }, eye: { up: 8 } }) },
+    { id: "blast", name: "Explosion", words: "explosion blast bomb fireball", nodes: rest({ op: "firesim", ins: { e1: "emit" }, v: { ...v3("size", [5, 5, 5]), burn: 3, warm: 1.5, soot: 2.5, gas: 2.5, cool: 2.2, life: 0.12, lift: 9, weight: 0.2, fade: 0.15, swirl: 0.8, shred: 14, drag: 0.6 } }, { shape: { op: "fireshape", v: { kind: 0, ...v3("pos", [0, 0.7, 0]), ...v3("size", [0.42, 0.38, 0.42]), rough: 1.4, grain: 4 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { time: 2, long: 0.12, fuel: 1.6, heat: 1.3, blast: 14 } } }, { dye: { kelvin: 3e3, dense: 8, bright: 14, thick: 5, "smoke.r": 0.2, "smoke.g": 0.19, "smoke.b": 0.18 }, lamp: { power: 3, glow: 0.12 }, eye: { up: 8 } }) },
     { id: "smoke", name: "Smoke column", words: "smoke plume chimney steam", nodes: rest({ op: "firesim", ins: { e1: "emit" }, v: { ...v3("size", [1.8, 2.8, 1.8]), lift: 7, weight: -0.4, fade: 0.12, swirl: 0.9, shred: 0, cool: 0.6 } }, { shape: { op: "fireshape", v: { kind: 2, ...v3("size", [0.2, 0.07, 0.2]), rough: 0.9, grain: 7 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 0, heat: 0.55, smoke: 1.1, ...v3("push", [0, 1.4, 0]) } } }, { dye: { dense: 9, "smoke.r": 0.9, "smoke.g": 0.9, "smoke.b": 0.92 }, lamp: { power: 2.6, up: 50, round: 60 }, pic: { bloom: 0 } }) },
     { id: "burn", name: "Set this layer on fire", words: "burning text logo picture letters", picture: true, nodes: rest({ op: "firesim", ins: { e1: "emit" }, v: { ...v3("size", [3.2, 1.8, 0.7]), detail: 128, lift: 11, burn: 2.6, life: 0.16, shred: 14, soot: 0.06, before: 0.5 } }, { shape: { op: "fireshape", ins: { pic: "in" }, v: { kind: 5, deep: 0.04, soft: 0.02, rough: 0.6, grain: 14 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 0.7 } } }, { eye: { up: 0, far: 1 }, dye: { bright: 3, thick: 3 } }) }
   ];
@@ -756,7 +757,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   var st = { fire: "camp", size: touch ? 48 : 64, fine: 1, short: touch ? 360 : 540, round: 0, up: 4, results: "" };
   var canvas = $("fire");
   var stage = $("stage");
-  var gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
+  var gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
   var say = (t, bad = false) => {
     $("say").textContent = t;
     $("say").hidden = !t;

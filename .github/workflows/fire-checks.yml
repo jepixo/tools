@@ -1,19 +1,20 @@
 name: Fire checks (scratch branch, never merged)
 on:
   push:
-    branches: [fire-checks]
+    branches: [fire-checks, fire-checks-page]
 permissions:
   contents: write
 concurrency:
-  group: fire-checks
+  group: ${{ github.ref }}
   cancel-in-progress: true
 env:
   E2E_CHANNEL: chrome
 jobs:
   page:
+    if: github.ref_name == 'fire-checks-page'
     runs-on: ubuntu-latest
     timeout-minutes: 6
-    strategy: { fail-fast: false, matrix: { size: [phone, small, pc] } }
+    strategy: { fail-fast: false, matrix: { size: [phone, small] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -28,6 +29,7 @@ jobs:
           git checkout -q --orphan fire-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/fire-out-$NAME
         env: { NAME: "page-${{ matrix.size }}" }
   studio:
+    if: github.ref_name == 'fire-checks'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy: { fail-fast: false, matrix: { include: [{ name: fire, what: studio/fire }, { name: shots, what: 'studio/shots --workers=1' }] } }
