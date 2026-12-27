@@ -40,12 +40,14 @@ export const FIRE_NODES: Shader[] = [
 /** What a texture or a ramp can go by, at every place of a fire. It is part of the program and no fire node of its own. */
 export const FIRE_INFO: Shader = { id: 'fireinfo', name: 'Fire Info', group: FIRE_GROUP, keys: 'fire smoke flame heat temperature density height shader material', ins: [], outs: [f('heat', 'Heat', 0, 0, 1), f('flame', 'Flame', 0, 0, 1), f('smoke', 'Smoke', 0, 0, 1), f('fuel', 'Fuel', 0, 0, 1), f('high', 'Height', 0, 0, 1), v('pos', 'Position', [0, 0, 0], -10, 10)], opts: [], help: 'What the fire is like at the place that is being coloured. Wire Heat into a Colour Ramp and that into the Flame colour of Fire Colours. Outside a fire it is all 0.', code: () => ({ heat: 'FI.x', flame: 'FI.y', smoke: 'FI.z', fuel: 'FI.w', high: 'Q.y', pos: 'PO' }) };
 const DEFS = new Map(FIRE_NODES.map((x) => [x.id, x]));
+/** Lets nodes of other simulations, like water, be read in the same way. */
+export const learn = (l: Shader[]) => l.forEach((x) => DEFS.set(x.id, x));
 export const isFire = (n?: ColourNode) => n?.kind === 'shade' && DEFS.has(n.op ?? '');
 /** The node that turns a simulation into pictures. */
 export const isFirePicture = (n?: ColourNode) => n?.kind === 'shade' && n.op === 'fire';
 
 /** One picture of a fire that a graph asks for. */
-export interface FireStep { /** The Fire Picture node. */ id: string; show: Show; /** The wires whose pictures it takes. */ pics: string[]; /** The one that a shape is made of. */ shape?: string; /** The nodes that colour it. */ skin?: Skinned }
+export interface FireStep { /** The Fire Picture node. */ id: string; show: Show; /** The wires whose pictures it takes. */ pics: string[]; /** The one that a shape is made of. */ shape?: string; /** The nodes that colour it. */ skin?: Skinned; /** The wire of what is seen through it. */ behind?: string }
 /** The program that colours a fire, and which inputs of its Fire Colours it is for. */
 export interface Skinned { ids: string[]; nodes: ColourNode[]; built: Built; plain: () => Built; base?: string }
 const bare = (ref: string) => ref.split(':')[0];
@@ -97,6 +99,6 @@ export const sceneOf = (l: ColourNode[], sim: ColourNode, time: number, view: { 
 export const kinOf = (l: ColourNode[], id: string): ColourNode[] => { const by = new Map(l.map((n) => [n.id, n])), out: ColourNode[] = [], had = new Set<string>(), go = [id]; while (go.length) { const n = by.get(bare(go.pop()!)); if (!n || had.has(n.id)) continue; had.add(n.id); out.push(n); for (const [k, x] of Object.entries(n.ins ?? {})) if (!(n.op === 'fireshape' && k === 'pic')) go.push(x); if (!isFire(n)) go.push(...(n.from ?? []), ...(n.mask ? [n.mask] : [])); } return out; };
 /** The shape whose picture counts. There is room for one. */
 export const pictured = (l: ColourNode[], id: string): { ref: string; by: number } | undefined => { for (const n of kinOf(l, id)) if (n.op === 'fireshape' && !n.off && opt(n, 'kind') === 5) return { ref: n.ins?.pic ?? 'in', by: opt(n, 'by') }; return undefined; };
-export const showOf = (port: string): Show => SHOWS[Math.max(0, ['pic', 'flame', 'smoke', 'heat', 'spark'].indexOf(port))];
+export const showOf = (port: string): Show => SHOWS[Math.max(0, ['pic', 'flame', 'smoke', 'heat', 'spark', 'cover', 'depth'].indexOf(port))];
 /** Which pictures of a fire the graph makes use of. */
 export const showsUsed = (l: ColourNode[], id: string): Show[] => { const refs = l.flatMap((n) => [...(n.from ?? []), ...Object.values(n.ins ?? {}), n.mask ?? '', n.out ? `${n.id}:${n.port ?? ''}` : '']); return [...new Set(refs.filter((r) => bare(r) === id).map((r) => showOf(r.split(':')[1] ?? '')))]; };

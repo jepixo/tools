@@ -16,11 +16,11 @@ import { OPEN, momentIn, type ShadeLine } from './sockets';
 import type { Studio } from './studio';
 
 /** What only shader nodes have on them. */
-const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text', h: 'Shape', e: 'Emitter', o: 'Force', x: 'Solid', m: 'Simulation', d: 'Colours of fire', y: 'Camera', u: 'Light of fire', r: 'Sparks' };
+const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text', h: 'Shape', e: 'Emitter', o: 'Force', x: 'Solid', m: 'Simulation', d: 'Colours of fire', y: 'Camera', u: 'Light of fire', r: 'Sparks', W: 'Emitter of water', a: 'Simulation of water', g: 'Look of water' };
 export const kindName = (t: SockKind) => KINDS[t];
 /** The shape of a socket says which family it is of: what is round turns into anything else that is round, the rest only fits its own shape and colour. Squares are masks. */
 export type Form = 'round' | 'gem' | 'word' | 'part' | 'look';
-export const formOf = (t: SockKind): Form => ('fvcp'.includes(t) ? 'round' : 'slwkb'.includes(t) ? 'gem' : t === 't' ? 'word' : 'heoxr'.includes(t) ? 'part' : 'look');
+export const formOf = (t: SockKind): Form => ('fvcp'.includes(t) ? 'round' : 'slwkb'.includes(t) ? 'gem' : t === 't' ? 'word' : 'heoxrW'.includes(t) ? 'part' : 'look');
 const FORMS: Record<Form, string> = { round: '', gem: 'M0-5.6L5.6 0L0 5.6L-5.6 0Z', word: 'M-5.4-3H5.4V3H-5.4Z', part: 'M-4.4-5.2L5.2 0L-4.4 5.2Z', look: 'M-1.8-5.4H1.8V-1.8H5.4V1.8H1.8V5.4H-1.8V1.8H-5.4V-1.8H-1.8Z' };
 /** What is drawn in a socket that is not round. */
 export const Mark: React.FC<{ t: SockKind }> = ({ t }) => { const d = FORMS[formOf(t)]; return d ? <svg viewBox="-7 -7 14 14" aria-hidden><path d={d} /></svg> : null; };
@@ -59,7 +59,7 @@ const Bend: React.FC<{ n: ColourNode; high: number }> = ({ n, high }) => { const
 
 /** Makes the pictures of a fire ahead, says how far that is, and takes them off again. */
 const Bake: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ s, sel, n, flip }) => {
-  const e = s.engine, at = useSyncExternalStore(e.clock.sub, () => (e.baking ? (e.baking.node === n.id ? Math.floor(e.baking.share * 100) : -2) : -1)), [bad, setBad] = useState(''); usePicture(() => setBad(fires().trouble), [n.id]);
+  const e = s.engine, at = useSyncExternalStore(e.clock.sub, () => (e.baking ? (e.baking.node === n.id ? Math.floor(e.baking.share * 100) : -2) : -1)), [bad, setBad] = useState(''); usePicture(() => setBad(fires().troubleOf(n)), [n.id]);
   const go = async () => { const b = await e.bake(sel, n.id).catch((x) => { console.warn(x); return undefined; }); if (b) s.onNodes(sel.id, (l) => l.map((q) => (q.id === n.id ? { ...q, baked: b } : q))); else if (!stopped.current) toast('There is no picture to bake. Wire this node to the end of the graph first.', 'bad'); }, stopped = useRef(false);
   if (at >= 0) return <button type="button" className="nr-bake is-on" style={{ '--p': `${at}%` } as React.CSSProperties} onClick={() => { stopped.current = true; e.cancel(); }}><span>{`Baking ${at}%`}</span><em>Stop</em></button>; if (bad) return <p className="nr-bake is-bad" role="status" title={bad}>{bad}</p>;
   const fits = !!n.baked && e.bakedFits(sel, n);
