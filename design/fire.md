@@ -13,11 +13,24 @@ Shape → Emitter → Simulation → Fire Picture. Forces, Solids and Sparks go 
 - A Light is a Sun, a Lamp or a Spot. The sky belongs to the Sun.
 - `fire/nodes.ts` holds the list and turns the nodes of a moment into a scene. `fire/presets.ts` holds whole fires.
 
+## Groups (`group.ts`)
+A ready-made fire is one node with four to seven dials. It opens into the whole graph.
+- The project keeps one flat list. What is in a group carries `within`; the group node carries a `face`: its dials, sockets, single settings and a list of looks. Any nodes of a graph can be grouped, not only fires.
+- A dial moves several settings along lines, so every position of it is a fire that could be real. `settled` works the dials in before anything is drawn, so the engine never sees a group.
+
+## Going along with something (`fire/ride.ts`, `tracker.tsx`)
+- The tracker puts a fire on a flat surface or on a place in the solved scene. It writes keyframes of the Fire Picture's In space sliders. The fire keeps its distance from the eye and grows instead, which looks the same.
+- Feels movement (Simulation, Air) gives the fire the wind of its own ride, from how it and its layer move (`streamOf`). It is 0 for fires made before it was there.
+
 ## The solver (`fire/solver.ts`)
 - WebGL2 has no compute, so a box is one flat texture with its layers side by side, and one draw call works out all of it.
 - Air: speeds on the sides of the cubes, carried by themselves (semi-Lagrangian, second order).
 - Pressure: multigrid, one round a step. It leaves 7.5% of the error, two rounds 0.8%. This is where most programs lose their time.
 - Smoke, heat, fuel and flame live in cubes twice as fine as the air, and are carried with a correction that undoes most of the blur (MacCormack). Where the correction overshoots, the plain value stays.
+- Blocks of 8 cubes without anything in them are left out, with a ring of one block around what is there. The result is the same as without.
+- The smallest swirls go along with the flow and are renewed in two overlapping turns. Standing still they cut gaps into the edge of a flame.
+- An emitter is looked up along the way the air came, or a fast wind leaves gaps.
+- A tornado is a force: air is taken along by a whirl that widens as it climbs, sways and leans.
 - Fuel burns where it is hot and where there is air: thick fuel burns at its edges only, so flames are sheets.
 
 ## The picture (`fire/look.ts`)
