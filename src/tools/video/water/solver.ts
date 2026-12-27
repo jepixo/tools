@@ -12,7 +12,7 @@ import { FORCE_KINDS, SHAPE_KINDS, type Force, type Shape } from '../fire/solver
  *  Metres and seconds outside. Inside a place counts in cubes, with one row of cubes around the box as its walls: the floor is at y = 1. */
 /** Lets a pass write to a part of its result by number. WebGL wants such numbers to be known beforehand, so it works on copies, which are handed on at the end. */
 const byName = (code: string) => { const l: string[] = []; return code.replace(/((?:layout\(location=\d\) )?out vec4 )(\w+);/g, (_, a: string, n: string) => { l.push(n); return `${a}${n}_;vec4 ${n};`; }).replace('void main(){', 'void work_(){') + `void main(){work_();${l.map((n) => `${n}_=${n};`).join('')}}`; };
-export interface Source { shape: Shape; /** A wave does not bring water, it pushes what is there back and forth, as a paddle would. */ kind: 'fill' | 'flow' | 'wave' | 'pool'; /** Metres a second: how the water sets off, how it flows out, or how fast it is pushed at the most. */ push: V3; /** Seconds from wave to wave. */ beat?: number; /** Whether it works in this step. A fill does so once. */ on: boolean; /** How much of its water comes out, 1 is a full stream. */ much: number; /** How much air is mixed into it, 0 to 1. A tap at home gives nearly 1: white, rough water that falls apart. */ air?: number }
+export interface Source { shape: Shape; /** A wave does not bring water, it pushes what is there back and forth, as a paddle would. */ kind: 'fill' | 'flow' | 'wave' | 'pool'; /** Metres a second: how the water sets off, how it flows out, or how fast it is pushed at the most. */ push: V3; /** Seconds from wave to wave. */ beat?: number; /** Whether it works in this step. A fill does so once. */ on: boolean; /** How much of its water comes out, 1 is a full stream. */ much: number; /** How much air is mixed into it, 0 to 1. A tap at home gives nearly 1: white, rough water that falls apart. */ air?: number; /** Seconds in which a fill comes loose, from its lower edge up. Until then it stands still. */ melt?: number }
 export interface Block { /** Stays the same while it moves, so its speed is known. */ id: string; shape: Shape }
 export interface Drain { shape: Shape }
 export interface Tank { size: V3; /** Cubes along the longest side. */ detail: number; /** How much its floor rises from left to right, in degrees, as a beach does. */ slope?: number; floor: boolean; sides: boolean; top: boolean; /** The most particles there can be, and flakes of foam. */ most: number; flakes?: number }
@@ -54,7 +54,7 @@ const LAND = `flat in vec3 r;flat in vec3 vel;flat in ivec3 b;layout(location=0)
 void main(){ivec2 e=ivec2(gl_FragCoord.xy)-b.xy;vec3 d=vec3(e,b.z)-r,s=max(1.-abs(d),0.),m=max(1.-abs(d+.5),0.);w=vec4(s.x*m.y*m.z,m.x*s.y*m.z,m.x*m.y*s.z,m.x*m.y*m.z);o=vec4(w.xyz*vel,e==ivec2(0)&&b.z==0?1.:0.);}`;
 
 /** How much air the water in each cube carries: the sum over its particles, and how many there are. */
-const HOLD = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out float a;void main(){ivec2 f=ivec2(gl_VertexID%SIDE,gl_VertexID/SIDE);vec4 p=texelFetch(P,f,0);a=texelFetch(V,f,0).w;gl_PointSize=1.;ivec3 c=ivec3(p.xyz);gl_Position=p.w<0.||any(lessThan(c,ivec3(0)))||any(greaterThanEqual(c,N.n))?vec4(9.,9.,9.,1.):vec4((vec2(at(c,N))+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`;
+const HOLD = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out float a;void main(){ivec2 f=ivec2(gl_VertexID%SIDE,gl_VertexID/SIDE);vec4 p=texelFetch(P,f,0);a=max(texelFetch(V,f,0).w,0.);gl_PointSize=1.;ivec3 c=ivec3(p.xyz);gl_Position=p.w<0.||any(lessThan(c,ivec3(0)))||any(greaterThanEqual(c,N.n))?vec4(9.,9.,9.,1.):vec4((vec2(at(c,N))+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`;
 const HELD = 'flat in float a;out vec4 o;void main(){o=vec4(a,1.,0.,0.);}';
 /** Which sides have a known speed is kept in the last number, one bit for each. */
 const BITS = 'bvec3 bits(float w){int b=int(w+.5);return bvec3(b&1,b&2,b&4);}float pack(bvec3 k){return float(int(k.x)|(int(k.y)<<1)|(int(k.z)<<2));}';
@@ -88,7 +88,7 @@ void main(){ivec3 c=cell(N);vec4 v=get(V,c,N),z=get(V0,c,N),old=get(VB,c,N);bvec
     o[i]=v[i]+ON*(v[i]-old[i])+AS*((own*z[i]+K*s)/(own+K*n)-v[i]);}}`);
 
 /** How strongly the surface is bent, for surface tension. First how full the cubes are is smoothed; a wall counts as fuller or emptier than the water beside it, which sets the angle at which the edge of a puddle meets it. */
-const ROUND = `${WALLS}uniform sampler2D B;uniform float WETS;out vec4 o;float fill_(ivec3 c){ivec3 q=clamp(c,ivec3(LO),N.n-1-ivec3(HI));float a=clamp(get(B,q,N).x,0.,1.);if(q!=c||get(W,c,N).w<-.5)a=clamp(a+WETS*2.*a*(1.-a),0.,1.);return a;}
+const ROUND = `${WALLS}uniform sampler2D B;uniform float WETS,LAST;out vec4 o;float fill_(ivec3 c){ivec3 q=clamp(c,ivec3(LO),N.n-1-ivec3(HI));float a=clamp(get(B,q,N).x,0.,1.);if(LAST>.5)return a;if(q!=c||get(W,c,N).w<-.5)a=clamp(a+WETS*2.*a*(1.-a),0.,1.);return a;}
 void main(){ivec3 c=cell(N);float s=0.;for(int z=-1;z<2;z++)for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)s+=fill_(c+ivec3(x,y,z))*float((2-abs(x))*(2-abs(y))*(2-abs(z)));o=vec4(s/64.);}`;
 const BENT = `uniform sampler2D F;uniform Grid N;uniform float PULL;out vec4 o;float f(ivec3 c){return get(F,clamp(c,ivec3(0),N.n-1),N).x;}
 vec3 n(ivec3 c){const ivec2 e=ivec2(1,0);vec3 g=vec3(f(c+e.xyy)-f(c-e.xyy),f(c+e.yxy)-f(c-e.yxy),f(c+e.yyx)-f(c-e.yyx));return g/max(length(g),.02);}
@@ -104,7 +104,7 @@ const TOLD = `${WALLS}uniform sampler2D K,V,S,B,P,CU;uniform float CROWD,PULL;
 float gap(ivec3 c,ivec3 d){float a=get(B,c,N).x,b=get(B,d,N).x;return clamp((a-.5)/max(a-b,1e-3),.25,1.);}
 out vec4 o;void main(){ivec3 c=cell(N);o=vec4(0.);if(get(K,c,N).w<=0.)return;vec4 v=get(V,c,N),w=get(W,c,N),s=get(S,c,N);float d=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;float up=get(W,c+e,N)[i],b=wall(c-e)?0.:s[i],t=wall(c+e)?0.:s[i];d+=up*get(V,c+e,N)[i]+(1.-up)*t-w[i]*v[i]-(1.-w[i])*b;
     // The pull of a bent surface presses on the water from outside.
-    if(PULL>0.){float h=get(CU,c,N).x;if(up>0.&&get(K,c+e,N).w<=0.)d-=up*.5*(h+get(CU,c+e,N).x)/gap(c,c+e);if(w[i]>0.&&get(K,c-e,N).w<=0.)d-=w[i]*.5*(h+get(CU,c-e,N).x)/gap(c,c-e);}}
+    if(PULL>0.){float h=get(CU,c,N).x;if(up>0.&&get(K,c+e,N).w<=0.)d-=up*.5*(h+get(CU,c+e,N).x)/max(gap(c,c+e),.6);if(w[i]>0.&&get(K,c-e,N).w<=0.)d-=w[i]*.5*(h+get(CU,c-e,N).x)/max(gap(c,c-e),.6);}}
   float full=get(B,c,N).x;d-=CROWD*clamp(full-1.,0.,1.5);o=vec4(get(P,c,N).x,-d,0.,0.);}`;
 /** Everything a cube hangs on to, times its pressure. */
 const NEXT = 'uniform sampler2D P,K;uniform Grid N;float next(ivec3 c,vec4 k){float s=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(k[i]>0.)s+=k[i]*get(P,c-e,N).x;if(c[i]<N.n[i]-1){float u=get(K,c+e,N)[i];if(u>0.)s+=u*get(P,c+e,N).x;}}return s;}';
@@ -118,7 +118,7 @@ const MORE = `uniform sampler2D P,K,Q,L;uniform Grid N,C;uniform float OVER;out 
 /** Takes the pressure out of the flow. What lies deep in a wall gets its speed from the water beside it later, so walls hold nothing back. */
 const FREE = byName(`${WALLS}uniform float PULL;uniform sampler2D V,P,K,S,B,CU;${BITS}out vec4 o;
 float gap(ivec3 c,ivec3 d){float a=get(B,c,N).x,b=get(B,d,N).x;return clamp((a-.5)/max(a-b,1e-3),.25,1.);}
-void main(){ivec3 c=cell(N);vec4 v=get(V,c,N),w=get(W,c,N),s=get(S,c,N);bvec3 k=bits(v.w);float p=get(P,c,N).x;bool a=get(K,c,N).w>0.;o=vec4(0.);for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;bool b=get(K,c-e,N).w>0.;if(w[i]<=0.){bool x=wall(c),y=wall(c-e);k[i]=!(x&&y)&&(x||y||max(w.w,get(W,c-e,N).w)>0.);o[i]=x||y||!k[i]?0.:s[i];continue;}if(!a&&!b){k[i]=false;continue;}float q=get(P,c-e,N).x,h=PULL>0.&&!(a&&b)?.5*(get(CU,c,N).x+get(CU,c-e,N).x):0.,g=a&&b?p-q:a?(p-h)/gap(c,c-e):(h-q)/gap(c-e,c);o[i]=v[i]-g;k[i]=true;}o.w=pack(k);}`);
+void main(){ivec3 c=cell(N);vec4 v=get(V,c,N),w=get(W,c,N),s=get(S,c,N);bvec3 k=bits(v.w);float p=get(P,c,N).x;bool a=get(K,c,N).w>0.;o=vec4(0.);for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;bool b=get(K,c-e,N).w>0.;if(w[i]<=0.){bool x=wall(c),y=wall(c-e);k[i]=!(x&&y)&&(x||y||max(w.w,get(W,c-e,N).w)>0.);o[i]=x||y||!k[i]?0.:s[i];continue;}if(!a&&!b){k[i]=false;continue;}float q=get(P,c-e,N).x,h=PULL>0.&&!(a&&b)?.5*(get(CU,c,N).x+get(CU,c-e,N).x):0.,g=a&&b?p-q:a?p/gap(c,c-e)-h/max(gap(c,c-e),.6):h/max(gap(c-e,c),.6)-q/gap(c-e,c);o[i]=v[i]-g;k[i]=true;}o.w=pack(k);}`);
 /** Lets the flow go on a little into the air, so that what leaves the surface knows its way. */
 const REACH = byName(`uniform sampler2D V;uniform Grid N;${BITS}out vec4 o;void main(){ivec3 c=cell(N);o=get(V,c,N);bvec3 k=bits(o.w);if(all(k))return;vec3 s=vec3(0.),n=vec3(0.);for(int i=0;i<6;i++){ivec3 e=ivec3(0);e[i>>1]=(i&1)*2-1;ivec3 q=c+e;if(any(lessThan(q,ivec3(0)))||any(greaterThanEqual(q,N.n)))continue;vec4 v=get(V,q,N);vec3 b=vec3(bits(v.w));s+=v.xyz*b;n+=b;}for(int i=0;i<3;i++)if(!k[i]&&n[i]>0.){o[i]=s[i]/n[i];k[i]=true;}o.w=pack(k);}`);
 
@@ -127,12 +127,16 @@ const FLOW = 'vec3 flow(sampler2D s,vec3 p){return vec3(tri(s,p+vec3(.5,0.,0.),N
 /** Moves the particles. They keep their own speed and add what the grid changed (FLIP), with a little of the grid's own speed for calm (PIC). */
 const MOVE = `uniform sampler2D P,V,V1,V0,S,B,AE;${WALLS}uniform float AIRY;uniform float DT,LIVELY,SOLID,SPREAD;uniform vec3 G;${BODY}${LIST('DR', MOST_DRAINS, ROWS)}${FLOW}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;
 void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(P,f,0),v=texelFetch(V,f,0);o=p;o2=v;if(p.w<0.)return;
+  // What has not melted yet waits where it is. Below 0 its air says for how long.
+  if(v.w<0.){o.w+=DT;o2=vec4(0.,0.,0.,min(v.w+DT,0.));return;}
   vec3 a=flow(V1,p.xyz),b=flow(V0,p.xyz),n=vec3(N.n),own=v.xyz;v.xyz=mix(a,v.xyz+a-b,LIVELY);
   // Halfway there it looks again which way the water goes.
   vec3 m=clamp(p.xyz+a*DT*.5,vec3(1.),n-1.),go=flow(V1,m);
   float full=tri(B,p.xyz,N).x;if(full<.35)go=mix(v.xyz,go,smoothstep(.1,.35,full));vec3 q=p.xyz+go*DT;
   // A film of water that is thinner than a cube runs down a slope by itself. The grid would see steps there and hold it back.
   if(SOLID>.5){float d=tri(W,p.xyz,N).w,thin=full*clamp(.5+d,.4,1.);if(d<1.&&thin<.8){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}g=normalize(g+1e-5);vec3 s=(own+G*DT/H)*exp(-DT*.8);s-=g*min(dot(s,g),0.);float k=smoothstep(.8,.5,thin)*smoothstep(1.,.6,d);v.xyz=mix(v.xyz,s,k);q=mix(q,p.xyz+s*DT,k);}}
+  // The ground holds back a film on it, and the more so the thinner it is. This only shows where cubes are as small as millimetres.
+  if(LO.y>.5&&p.y<2.6){float e=clamp(tri(B,vec3(p.x,1.5,p.z),N).x,.15,3.)*H,k=exp(-DT*3e-6/(e*e));v.xz*=k;q.xz=mix(p.xz,q.xz,k);}
   if(SPREAD>0.&&full>1.05){vec3 g=vec3(0.);const vec2 e=vec2(1.,-1.);g+=e.xyy*tri(B,p.xyz+e.xyy*.5,N).x+e.yyx*tri(B,p.xyz+e.yyx*.5,N).x+e.yxy*tri(B,p.xyz+e.yxy*.5,N).x+e.xxx*tri(B,p.xyz+e.xxx*.5,N).x;q-=clamp(g*SPREAD,-.1,.1);}
   if(SOLID>.5){float d=tri(W,q,N).w;if(d<.3){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,q+e,N).w-tri(W,q-e,N).w;}float l=length(g);if(l>1e-3){g/=l;q+=g*(.3-d);vec3 s=tri(S,q,N).xyz;float k=dot(v.xyz-s,g);if(k<0.)v.xyz-=g*k;}}}
   vec3 lo=vec3(1.02),hi=n-1.02;for(int i=0;i<3;i++){if(q[i]<lo[i]){if(LO[i]>.5){q[i]=lo[i]+h13(ivec3(f,i),SEED)*.25;v[i]=max(v[i],0.);}else p.w=-1.;}if(q[i]>hi[i]){if(HI[i]>.5){q[i]=hi[i]-h13(ivec3(f,i),SEED)*.25;v[i]=min(v[i],0.);}else p.w=-1.;}}
@@ -141,14 +145,15 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(P,f,0),v=texelFetch
   // Air is stirred in where the water breaks, mixes with what is around, and gets out again as the bubbles rise.
   if(AIRY>.5){vec4 k=tri(B,q,N);if(k.w>.01)v.w=mix(v.w,k.z/k.w,1.-exp(-DT*5.));v.w+=(1.-v.w)*(1.-exp(-DT*7.*tri(AE,q,N).x));v.w*=exp(-DT*1.1*smoothstep(.55,.95,k.x)*smoothstep(3.,1.,length(v.xyz)*H));}o=vec4(q,p.w+DT);o2=v;}`;
 /** Lets new particles in. They are spread evenly by a sequence that never clumps (Roberts, 2018), so fresh water has no lumps. */
-const BIRTH = `uniform int SIDE,CAP,FROM;uniform int FIRST;uniform vec4 LEVEL;uniform float FRESH,AIR;uniform vec3 GO;uniform vec4 SO[${ROWS}];uniform Grid N;${BODY}flat out vec4 a;flat out vec4 b;
+const BIRTH = `uniform int SIDE,CAP,FROM;uniform int FIRST;uniform vec4 LEVEL;uniform float FRESH,AIR,MELT;uniform vec3 GO;uniform vec4 SO[${ROWS}];uniform Grid N;${BODY}flat out vec4 a;flat out vec4 b;
 vec3 even(uint i,uint k){return vec3(uvec3(i)*uvec3(3518319155u,2882110345u,2360945575u)+uvec3(k*2654435769u))/4294967296.;}
 void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_PointSize=1.;gl_Position=vec4((vec2(slot%SIDE,slot/SIDE)+.5)/float(SIDE)*2.-1.,0.,1.);int k=int(SO[0].x);vec3 r=SO[5].xyz,e=even(id,uint(SEED)),q=e*2.-1.;float t=6.2831853*e.x;bool ok=true;
   if(k==0){q=vec3(vec2(cos(t),sin(t))*sqrt(max(0.,1.-q.z*q.z)),q.z)*pow(e.y,.33333)*r;}else if(k==2)q=vec3(cos(t)*sqrt(e.y),q.z,sin(t)*sqrt(e.y))*r;
   else if(k==3){float s=6.2831853*e.z,w=sqrt(e.y)*r.y;q=vec3(cos(t)*(r.x+cos(s)*w),sin(s)*w,sin(t)*(r.z+cos(s)*w));}else if(k==4){float w=pow(e.z,.33333);q=vec3(cos(t)*sqrt(e.y)*w,1.-2.*w,sin(t)*sqrt(e.y)*w)*r;}
   else if(k==5){ok=false;for(uint j=0u;j<24u;j++){vec2 c=even(id*24u+j,uint(SEED)).xy;if(textureLod(PIC,c,0.).a>.5){q=vec3(c*2.-1.,q.z)*r;ok=true;break;}}}else q*=r;
   vec3 x=SO[1].xyz+SO[2].xyz*q.x+SO[3].xyz*q.y+SO[4].xyz*q.z,p=(x+vec3(SZ.x*.5,0.,SZ.z*.5))/H+1.;p+=GO*FRESH*(float(id*3242174889u)/4294967296.);
-  if(dot(x,LEVEL.xyz)>LEVEL.w)ok=false;if(any(lessThan(p,vec3(1.01)))||any(greaterThan(p,vec3(N.n)-1.01)))ok=false;b=vec4(GO,AIR);
+  if(dot(x,LEVEL.xyz)>LEVEL.w)ok=false;if(any(lessThan(p,vec3(1.01)))||any(greaterThan(p,vec3(N.n)-1.01)))ok=false;b=vec4(GO,AIR);vec3 up=q/r;
+  if(MELT>0.){b=vec4(0.,0.,0.,-MELT*clamp(.1+.42*(up.y*.5+.5)+.55*(.5+.9*noise(vec3(x.x*9.,x.y*2.,x.z*4.),25)),.01,1.));}
   // Water from a tap with air in it has holes, and no two parts of it are equally fast. Both move along with it.
   if(AIR>0.){vec3 m=p-GO*TI;/* A stream only a few cubes wide would be torn apart by it. */float A=AIR*clamp(min(r.x,min(r.y,r.z))/H*.6-.7,.15,1.);if(noise(m*.8,21)<A*.62-1.)ok=false;float l=length(GO);vec3 u=GO/max(l,1e-3),w=vec3(noise(m*.4,22),noise(m*.4,23),noise(m*.4,24));b.xyz+=(w-u*dot(w,u)*.7)*l*A*.2;}
   a=ok?vec4(p,0.):vec4(0.,0.,0.,-1.);}`;
@@ -198,7 +203,7 @@ export class Water {
       for (let i = 1; i < rounds; i++) { const q = 1 / ((2 * mid) / half - r); c.run(THICKEN, [spare], { ...walls, V: now, VB: was, V0: this.thin, S: this.moves, E: this.edges, K: k, AS: (2 * q) / half, ON: q * r }); r = q; [was, now, spare] = [now, spare, was]; }
       [this.u.a, this.u.b, this.third] = [now, was, spare]; }
     // Surface tension, never more than what is still calm with steps this long.
-    const PULL = flow.tension > 0 ? (Math.min(flow.tension, this.h ** 3 / (6 * Math.PI * dt * dt)) * dt) / this.h ** 3 : 0; if (PULL) { this.bent ??= c.pair(N.w, N.h); c.run(ROUND, [this.bent.a], { ...walls, B: this.rich, WETS: Math.cos(((flow.angle ?? 60) * Math.PI) / 180) }); c.turn(BENT, this.bent, 'F', { N, PULL }); } const CU = this.bent?.a ?? this.blank;
+    const PULL = flow.tension > 0 ? (Math.min(flow.tension, this.h ** 3 / (10 * Math.PI * dt * dt)) * dt) / this.h ** 3 : 0; if (PULL) { this.bent ??= c.pair(N.w, N.h); c.run(ROUND, [this.bent.a], { ...walls, B: this.rich, LAST: 0, WETS: Math.cos(((flow.angle ?? 60) * Math.PI) / 180) }); c.turn(ROUND, this.bent, 'B', { ...walls, LAST: 1, WETS: 0 }); c.turn(BENT, this.bent, 'F', { N, PULL }); } const CU = this.bent?.a ?? this.blank;
     const top = this.levels[0]; c.run(TASK, [top.k], { ...walls, B: this.rich });
     for (let i = 1; i < this.levels.length; i++) c.run(JOIN, [this.levels[i].k], { K: this.levels[i - 1].k, N: this.levels[i - 1].g, C: this.levels[i].g });
     c.turn(TOLD, top.p, 'P', { ...walls, K: top.k, V: this.u.a, S: this.moves, B: this.rich, CROWD: 0.5, CU, PULL });
@@ -214,7 +219,7 @@ export class Water {
     const tank = s.tank, lean = ((tank.slope ?? 0) * Math.PI) / 180, up = [Math.sin(lean), Math.cos(lean)];
     s.sources.forEach((q, i) => {
       if (!q.on || q.kind === 'wave') return; const pool = q.kind === 'pool', shape = pool ? this.still(tank, q.much) : q.kind === 'flow' ? this.stout(q.shape) : q.shape, filled = pool ? 1 : (s.filled ?? 1), room = (roomOf(shape, filled) / this.h ** 3) * EACH, quick = Math.hypot(...q.push), many = pool ? room : q.kind === 'fill' ? room * Math.min(1, q.much) : (room * quick * dt * q.much) / Math.max(this.h, longOf(shape, q.push, filled)); this.owed[i] = (this.owed[i] ?? 0) + many; const now = Math.min(this.cap, Math.floor(this.owed[i])); this.owed[i] -= Math.floor(this.owed[i]); if (now < 1) return;
-      this.card.points(BIRTH, BORN, now, [this.p.a, this.v.a], { ...body, SIDE: { i: this.side }, CAP: { i: this.cap }, FROM: { i: this.born % this.cap }, FIRST: { i: this.born }, SEED: { i: Math.round(s.seed) + i * 7 }, FRESH: q.kind === 'flow' ? dt : 0, AIR: q.air ?? 0, GO: q.push.map((x) => x / this.h), SO: list(1, ROWS, [rows(shape)]), N: this.n, LEVEL: pool ? [up[0], up[1], 0, up[1] * q.much - (up[0] * this.size[0]) / 2] : [0, 0, 0, 1] }, false); this.born += now;
+      this.card.points(BIRTH, BORN, now, [this.p.a, this.v.a], { ...body, SIDE: { i: this.side }, CAP: { i: this.cap }, FROM: { i: this.born % this.cap }, FIRST: { i: this.born }, SEED: { i: Math.round(s.seed) + i * 7 }, FRESH: q.kind === 'flow' ? dt : 0, AIR: q.air ?? 0, MELT: q.kind === 'fill' ? (q.melt ?? 0) : 0, GO: q.push.map((x) => x / this.h), SO: list(1, ROWS, [rows(shape)]), N: this.n, LEVEL: pool ? [up[0], up[1], 0, up[1] * q.much - (up[0] * this.size[0]) / 2] : [0, 0, 0, 1] }, false); this.born += now;
     });
   }
   /** A stream thinner than about four cubes would fall apart, so it is never let in thinner than that. */
