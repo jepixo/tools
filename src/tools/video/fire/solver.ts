@@ -57,7 +57,7 @@ void main(){ivec3 c=cell(M);vec3 p=vec3(c)+.5,q=trace(p/UP,-1.)*UP;vec4 x=get(A,
   vec3 rim=min(mix(vec3(9.),p/UP,LO),mix(vec3(9.),(n-p)/UP,HI));x*=smoothstep(0.,3.,min(rim.x,min(rim.y,rim.z)));
   if(shut(ivec3(p/UP),N))x=vec4(0.);o=max(x,vec4(0.));}`;
 /** The air carries itself along. Each side of a cube has its own speed, so each is followed from its own place. */
-const FLOW = `${TRACE}uniform sampler2D V;out vec4 o;void main(){vec3 c=vec3(cell(N));o=vec4(0.);for(int i=0;i<3;i++){vec3 f=vec3(.5);f[i]=0.;vec3 q=trace(c+f,-1.);f=vec3(0.);f[i]=.5;o[i]=tri(V,q+f,N)[i];}}`;
+const FLOW = `${TRACE}uniform sampler2D V;out vec4 o;void main(){vec3 c=vec3(cell(N)),r=vec3(0.);for(int i=0;i<3;i++){vec3 f=vec3(.5);f[i]=0.;vec3 q=trace(c+f,-1.);f=vec3(0.);f[i]=.5;r[i]=tri(V,q+f,N)[i];}o=vec4(r,0.);}`;
 const CURL = `uniform sampler2D MID;uniform Grid N;out vec4 o;void main(){ivec3 c=cell(N);const ivec2 e=ivec2(1,0);vec3 x=get(MID,c+e.xyy,N).xyz-get(MID,c-e.xyy,N).xyz,y=get(MID,c+e.yxy,N).xyz-get(MID,c-e.yxy,N).xyz,z=get(MID,c+e.yyx,N).xyz-get(MID,c-e.yyx,N).xyz;vec3 w=vec3(y.z-z.y,z.x-x.z,x.y-y.x)*.5;o=vec4(w,length(w));}`;
 /** Everything that pushes the air, in the middle of each cube. */
 const PUSH = `uniform sampler2D MID,D,CU;uniform Grid N,M;uniform float UP,SWIRL,SHRED,LIFT,WEIGHT,DRAG;${BODY}${LIST('EM', MOST_EMITTERS, ROWS + 2)}${LIST('FO', MOST_FORCES, 3)}out vec4 o;

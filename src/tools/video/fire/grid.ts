@@ -27,7 +27,7 @@ float noise(vec3 p,int s){vec3 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);ivec3
 
 /** Draws into flat textures. Everything the simulation and its picture need from WebGL2. */
 export class Card {
-  readonly ok: boolean; readonly fine: boolean; private progs = new Map<string, Prog>(); private frames = new Map<string, WebGLFramebuffer>(); private all = new Set<Tex>(); /** What went wrong, for the person at the screen. */ said = '';
+  readonly ok: boolean; readonly fine: boolean; /** What does not compile here is only tried once. */ private progs = new Map<string, Prog | undefined>(); private frames = new Map<string, WebGLFramebuffer>(); private all = new Set<Tex>(); /** What went wrong, for the person at the screen. */ said = '';
   constructor(readonly g: WebGL2RenderingContext) {
     this.fine = !!g.getExtension('EXT_color_buffer_float'); this.ok = this.fine || !!g.getExtension('EXT_color_buffer_half_float'); g.getExtension('OES_texture_float_linear');
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.disable(g.DEPTH_TEST); g.disable(g.BLEND);
@@ -49,8 +49,8 @@ export class Card {
   }
   clear(...l: Tex[]) { const g = this.g; for (const x of l) { this.frame([x]); g.viewport(0, 0, x.w, x.h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } }
   private prog(code: string): Prog | undefined {
-    let p = this.progs.get(code); if (p) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
-    g.bindAttribLocation(x, 0, 'p'); g.linkProgram(x); if (!g.getProgramParameter(x, g.LINK_STATUS)) { if (!g.isContextLost()) this.said ||= g.getProgramInfoLog(x) ?? 'link'; return undefined; } p = { p: x, at: new Map() }; this.progs.set(code, p); return p;
+    let p = this.progs.get(code); if (p || this.progs.has(code)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
+    g.bindAttribLocation(x, 0, 'p'); g.linkProgram(x); if (!g.getProgramParameter(x, g.LINK_STATUS)) { if (!g.isContextLost()) this.said ||= g.getProgramInfoLog(x) ?? 'link'; this.progs.set(code, undefined); return undefined; } p = { p: x, at: new Map() }; this.progs.set(code, p); return p;
   }
   /** Runs a program over whole textures, or over the canvas. */
   run(code: string, to: Tex[] | null, vals: Record<string, Val>, size?: [number, number]) {
@@ -69,5 +69,5 @@ export class Card {
   /** Runs a program from one half of a pair into the other, and swaps them. */
   turn(code: string, x: Pair, name: string, vals: Record<string, Val>, also: Tex[] = []) { this.run(code, [x.b, ...also], { ...vals, [name]: x.a }); [x.a, x.b] = [x.b, x.a]; }
   /** Forgets everything, after the graphics card was lost or the studio is left. */
-  drop() { this.free(...this.all); for (const p of this.progs.values()) this.g.deleteProgram(p.p); this.progs.clear(); }
+  drop() { this.free(...this.all); for (const p of this.progs.values()) if (p) this.g.deleteProgram(p.p); this.progs.clear(); }
 }
