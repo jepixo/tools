@@ -1,4 +1,5 @@
 import type { ToolDefinition } from '../types/tool';
+import { rank } from './search';
 import { suggest } from './suggest';
 
 export type FileKind = 'pdf' | 'image' | 'audio' | 'video' | 'text' | 'other';
@@ -119,7 +120,6 @@ export function matchTools(
   preset: Record<string, unknown>;
 } {
   const q = query.trim();
-  const qLow = q.toLowerCase();
   const preset = extractPreset(q);
 
   const fileKinds = Array.from(new Set(attachedFiles.map(classifyFile))).filter((k) => k !== 'other');
@@ -136,7 +136,7 @@ export function matchTools(
     }
 
     // A search fits the files first; words that fit none of their tools search everything.
-    const scored = q && (!content || attachedText) ? scoreTools(pool, qLow).filter((s) => s.score > 0) : [];
+    const scored = q && (!content || attachedText) ? rank(pool, query) : [];
     if (scored.length) {
       return {
         message: `Best matches for “${q}” with your ${attachedFiles.length} file(s):`,
@@ -162,7 +162,7 @@ export function matchTools(
   }
 
   if (q) {
-    const scored = scoreTools(tools, qLow).filter((s) => s.score > 0);
+    const scored = rank(tools, query);
     if (scored.length > 0) {
       return {
         message: `Best matches for “${q}”:`,
@@ -186,39 +186,4 @@ export function matchTools(
     strong: false,
     preset,
   };
-}
-
-function scoreTools(tools: ToolDefinition[], qLow: string): { tool: ToolDefinition; score: number }[] {
-  const tokens = qLow.split(/\s+/).filter(Boolean);
-  return tools
-    .map((tool) => {
-      let score = 0;
-      const nameLow = tool.name.toLowerCase();
-      const descLow = tool.description.toLowerCase();
-      const idLow = tool.id.toLowerCase();
-
-      if (nameLow === qLow || idLow === qLow) score += 100;
-      else if (nameLow.includes(qLow)) score += 45;
-
-      for (const kw of tool.keywords) {
-        if (qLow === kw) score += 60;
-        else if (qLow.includes(kw)) score += 28;
-        else if (kw.includes(qLow) && qLow.length >= 3) score += 16;
-      }
-
-      for (const ph of tool.phrases) {
-        if (ph.includes(qLow) && qLow.length >= 3) score += 18;
-      }
-
-      for (const tok of tokens) {
-        if (tok.length < 2) continue;
-        if (nameLow.includes(tok)) score += 10;
-        if (descLow.includes(tok)) score += 4;
-        if (tool.keywords.some((k) => k.includes(tok))) score += 8;
-        if (tool.phrases.some((p) => p.includes(tok))) score += 5;
-      }
-
-      return { tool, score };
-    })
-    .sort((a, b) => b.score - a.score);
 }
