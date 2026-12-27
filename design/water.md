@@ -20,6 +20,9 @@ Shape → Water Emitter → Water Simulation → Water Picture. Shapes, Forces, 
 
 ## The picture (`water/look.ts`)
 A surface on cubes half as wide goes over the particles. One ray a point enters it, bends, is thrown back where it is flat to it, loses colour on its way and lands on the floor, a solid or the picture behind.
+Foam on the water is drawn as scraps of a net of bubbles that lie flat and open up as they get old. Spray and bubbles are dots.
+Ground that water has just left stays dark and shiny and dries in a few seconds.
+`surface` hands the box of distances to other ways of drawing it.
 Waves gather light on the floor: light goes down through every column of the surface and is added up where it lands.
 
 ## The sea (`water/sea.ts`)
@@ -29,4 +32,4 @@ Waves of every length, as strong as the wind makes them, added up by a Fourier t
 `Runs` does what `Fires` does for fire: play, pause, jump back, export, bake. It knows nothing about water, so other simulations can use it.
 
 ## Missing
-Pulling the water around in the player, surface tension, water that pushes solids, water that wets what it runs over, 3D objects from files.
+Surface tension, water that pushes solids, water that wets what it runs over, 3D objects from files.

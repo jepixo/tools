@@ -124,10 +124,12 @@ export class WaterPainter {
   drop() { this.card.free(this.sum, this.f, this.raw, this.far, this.white, this.tops, this.web, this.wet, this.none); }
   get bytes() { return this.m.w * this.m.h * 24; }
   /** Only worked out again when the water has moved. */
-  private skin(k: View) {
+  private skin(k: Pick<View, 'smooth' | 'drop'>) {
     const sig = `${this.s.steps}/${k.smooth}/${k.drop}`; if (sig === this.made) return; this.made = sig; const c = this.card, M = this.m;
     c.clear(this.sum); c.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, M, SIDE: { i: this.s.side } }); c.run(FAR, [this.f.a], { S: this.sum, M, R: k.drop, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 }); [0.5, 1.5, 1, 0.5, 1, 0.5].slice(0, Math.round(k.smooth) + 1).forEach((WIDE, i) => c.turn(SOFT, this.f, 'F', { M, WIDE, ALL: i ? 0 : 1 })); c.turn(FACE, this.f, 'F', { M });
   }
+  /** The surface for others that draw it: in `far` how far each fine cube is from it, below 0 in the water, and which way it faces. A place in cubes is a place in the box divided by `h`, plus 2. */
+  surface(k: Pick<View, 'smooth' | 'drop'>) { this.skin(k); return { far: this.f.a, grid: this.m, h: this.s.h / FINER, size: this.s.size }; }
   /** Draws onto the canvas. What is behind is as large as the canvas. */
   paint(k: View, w: number, h: number, { pic, under }: { /** What is wired behind it. */ pic?: Tex; /** What the film shows under its layer. */ under?: Tex } = {}, show: WaterShow = 'picture', rays = 1) {
     this.skin(k); const W = Math.round(w * rays), T = Math.round(h * rays); const c = this.card, s = this.s, o = k.stuff, see = viewOf(k.eye, s.size), space = spaceOf(k.body, s.size), eye = space.into(see.eye), [x, y, z] = [see.x, see.y, see.z].map(space.back), mul = (v: V3, q: number) => v.map((n) => n * q) as V3, four = (fn: (l: Lamp) => number[]) => { const d = new Float32Array(16); k.lamps.slice(0, 4).forEach((l, i) => d.set(fn(l), i * 4)); return d; };
