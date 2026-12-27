@@ -1,0 +1,76 @@
+# Renderer
+
+One renderer for everything that has a shape in the Video Studio: cloth, water, fire, smoke and 3D objects. They stand in one scene, are lit by the same lamps, throw shadows on each other and show up in each other's reflections.
+The goal: it looks good as soon as it is added, it is fast on a phone, and every detail can be opened later.
+
+## The three looks
+- **Toon**: light in steps, coloured shadows, a rim of light, ink lines. The lightest to draw. It makes the drawing cheaper, not the physics: a heavy simulation is as heavy as before and still needs baking.
+- **Realistic**: real materials, soft shadows, light from all around, reflections. Live, while the film plays.
+- **Ray traced**: follows light as it bounces. Also on a phone. It starts from the Realistic picture and gets cleaner for as long as nothing changes. An export takes as many passes as were asked for.
+
+All three read the same scene. Changing the look changes no other setting.
+
+## How they share work
+1. **The first look.** All things are drawn the usual way into a few textures: which way each point faces, how far it is, its colour, its material, which thing it is. All three looks start here. Ray tracing saves its first and most expensive ray like this, and sees threads and creases as fine as the live picture.
+2. **Light.** Realistic and Toon ask shadow maps. Ray traced follows rays. Lamps, surroundings and materials are the same code (`render/light.ts`).
+3. **The finish.** The same step from light to screen for all, so that a thing keeps its colours when the look is changed.
+
+## What makes ray tracing work on a phone
+- **Tiles with a clock.** A pass is cut into tiles. After each one we ask the graphics card how long it took, and the next one is made larger or smaller, so that no step holds the phone for longer than about 12 ms while a finger is on it, or 30 ms at rest. That also keeps the browser from stopping the graphics card. (Blender had tiles for memory, here they are for time.)
+- **Pause and carry on.** What was gathered stays in a texture. A new camera, lamp or moment starts anew, a pause does not.
+- **Few rays, spread well.** Each point takes its rays from a sequence that fills all directions evenly (Sobol with Owen's scrambling, in the form of Burley 2020), and starts it at another place than its neighbours.
+- **Cleaning.** Light is cleaned apart from colour, over points that lie on the same surface (edge-avoiding à-trous, Dammertz and others 2010). The more passes there are, the less it does, and in the end nothing.
+- **Only where it is needed.** Points that have settled are left out of later passes.
+- **Light looked for on purpose.** Every bounce asks one lamp and the bright parts of the surroundings, instead of hoping to hit them.
+- **Half the numbers.** The boxes of the tree are kept in half floats, rounded outward. That is a quarter of what the graphics card has to fetch compared to a tree in full floats with room to spare.
+- **No stack.** Each box knows where to go on when the ray hits it and when it misses, for six directions. Shaders on phones are slow with arrays that they index themselves.
+- **Shapes that move.** Cloth keeps its net, so its tree is built once and only its boxes are made to fit each frame. It is built anew when cloth tears or when the boxes have grown too much.
+
+Playing the film with ray tracing on shows the Realistic picture, with traced shadows and reflections where the device has time for them. Standing still, or exporting, traces everything.
+
+## WebGL2 or WebGPU
+WebGL2, for all of it, first.
+- The studio's node graph writes GLSL, and so do fire, water and cloth. WebGPU has a language of its own, so all of them would need a second copy, and every picture would have to go from one to the other.
+- WebGPU has compute shaders, which suit rays. It has no access to ray tracing hardware. Chrome on Android has it since version 121 for ARM and Qualcomm graphics (Android 12 and up), Safari since iOS 26, Firefox on Android not yet (WebGPU's own status page, read December 2026).
+- So the tree and the rays live in files of their own (`tree.ts`, `trace.ts`). If numbers from real phones say that WebGPU is worth it, only those two get a second version.
+
+## How the others plug in
+A thing gives the renderer up to three answers. Names and shapes of the data: `render/scene.ts`.
+| | first look | rays that hit it | light that passes or comes from it |
+|---|---|---|---|
+| Object | its net | tree | |
+| Cloth | its fine net | tree over the coarser net, fitted each frame | through and sheer |
+| Water | one ray a point through its cubes | the same steps with fewer looks | bends it, takes colour |
+| Fire, smoke | its own rays, which stop at the depth of the first look | a short walk through its cubes | the box of light darkens what lies behind smoke; the flames are gathered into eight lamps |
+
+Everything in a scene has to live in one graphics context, because textures cannot go from one to another. The solvers of fire, water and cloth already take the `Card` they work on, so a scene makes them on its own. Fire, Water and Cloth Picture keep working without a scene, as they do now.
+
+## Nodes
+- **Scene**: takes things (simulations and objects), lamps, surroundings and the camera, and gives the picture. Look is a choice on it.
+- **Object**: ball, box, tube, ring, cone, cloth stand, or a file (glTF, OBJ). It is also a Solid, so the same ball can catch cloth and be seen.
+- **Material**: what it is made of. Ready-made: clay, plastic, car paint, steel, gold, glass, rubber, skin, wood, fabric. Every input takes other nodes, as Fire Colours do.
+- **Surroundings**: photo studio, daylight, evening, night city, or made from the clip under it, so that things match the footage.
+- Lamps and the camera are those of fire. A lamp gets a size, which decides how soft its shadow is.
+
+Ready-made scenes are one group with these dials: **Look**, **Light** (how bright), **Softness** (of shadows), **Turn** (where the light comes from), **Surroundings**. With Toon, Softness and Surroundings make room for **Steps** and **Ink**. Under Details: passes, bounces, cleaning.
+
+## Order
+1. Scene, materials, lamps, surroundings, first look.
+2. Realistic with cloth and objects.
+3. Toon.
+4. Tree and rays, tiles, cleaning.
+5. A page that shows and measures all three on a phone. What it says decides what comes next.
+6. Fire, smoke and water in the same scene.
+7. Nodes in the studio.
+
+## Where the ideas come from
+Read, not copied. No code of Blender is in here: Eevee and Blender are under the GPL. Cycles is under the Apache License 2.0, but nothing was taken from it either.
+- What Eevee does since 4.2 (release notes): rays through what is on the screen, with probes where that ends; soft shadows by looking several times into a shadow map.
+- What Cycles does (manual): a sequence that spreads rays, passes until noise is low enough, cleaning with colour and direction as a guide.
+- Papers: Dammertz and others 2010 (cleaning); Burley 2020 (sequence); Heitz 2018 (rays off rough surfaces); Estevez and Kulla 2017 (cloth's soft shine); Veach 1997 (weighing lamps against bounces).
+- Left out on purpose, because there are patents on them: reusing light samples between neighbours (ReSTIR) and cleaning steered by variance over time.
+
+## Look out
+- Chrome draws nothing when a sampler finds no picture of its own kind. Always bind one.
+- Sixteen textures is all a shader may read. A scene only puts in the code of what is in it.
+- Speeds are only true when measured on a real device. The machines that build this have no graphics chip.
