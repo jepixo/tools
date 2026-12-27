@@ -3,6 +3,7 @@ import { expect, test } from './kit';
 
 /* What people type, and the tool that has to come first. */
 const WANTS: Record<string, string[]> = {
+  'Rotate & Flip Image': ['mirror image', 'flip a photo', 'rotate or flip an image'],
   'Merge PDFs': ['merge pdf', 'combine pdf', 'join pdf files', 'put pdfs together', 'mege pdf', 'add pages to pdf'],
   'Compress PDF': ['reduce pdf size', 'make pdf smaller', 'pdf under 100kb', 'pdf too large to email', 'comprss pdf'],
   'Delete PDF Pages': ['remove page from pdf'],
