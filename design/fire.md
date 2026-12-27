@@ -49,3 +49,7 @@ Phones start with a box of 48, others with 80. Measured on a Mali-G610 at 360 x 
 ## Look out
 - Check shaders in Chrome, not only on a desktop driver: WebGL refuses `o[i] = …` on what a shader gives.
 - Only a film can burn. The Image Studio shares the Add menu and leaves fire out.
+
+## Later
+
+- A big storm tornado: very fine detail for its size, debris carried round it, and rain. The Tornado force is there already; debris would be particles with a picture or a small shape each, rain a particle shower of its own.
