@@ -6,7 +6,8 @@ import type { Timing } from '../fire/nodes';
 
 /** Keeps simulations of one kind going. A simulation has no picture for a moment by itself: it has to run up to there. So each one remembers how far it is, goes on from there while the film plays, and starts anew when
  *  someone jumps back. What is simulated is not known here: a `Kind` says how to make one, how to step it, and how to draw it. */
-export interface Work { /** Steps since its start. */ readonly steps: number; reset(): void; drop(): void; /** One step. `time` counts from when it starts, also before the film does. */ step(l: ColourNode[], q: Ask, time: number, dt: number): void; /** Draws onto the canvas of the card. */ paint(l: ColourNode[], q: Ask, w: number, h: number): void }
+export interface Work { /** Steps since its start. */ readonly steps: number; reset(): void; drop(): void; /** One step. `time` counts from when it starts, also before the film does. */ step(l: ColourNode[], q: Ask, time: number, dt: number): void; /** Draws onto the canvas of the card. */ paint(l: ColourNode[], q: Ask, w: number, h: number): void;
+  /** For what runs beside the page: whether it does so now, how many steps have not come back yet, and whether it has enough to do. */ readonly away?: boolean; readonly due?: number; readonly full?: boolean }
 export interface Kind { /** It is worked out on the processor, so it gets only so many milliseconds for each picture. */ slow?: number; /** Said when the device cannot do it. */ sorry: string; sim(l: ColourNode[], id: string): ColourNode | undefined; timing(l: ColourNode[], sim: ColourNode): Timing;
   /** What decides how it runs, and what only decides how it looks. */ words(q: Pick<Ask, 'at' | 'moving' | 'from' | 'step' | 'stuff'>, now: ColourNode[]): { run: string; look: string; /** What it is made of. */ stuff: string }; /** What it cannot change while it runs. */ frame(l: ColourNode[], sim: ColourNode, card: Card): string; make(card: Card, l: ColourNode[], sim: ColourNode, q: Ask): Work | undefined; /** What it has to fetch before it can start. Nothing once that is there. */ wait?(l: ColourNode[], sim: ColourNode): Promise<unknown> | undefined }
 interface Out { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; stamp: string }
@@ -40,17 +41,17 @@ export class Runs {
     const step = () => { const i = work.steps + run.skip - pre, m = q.at(q.from + Math.max(0, i) / time.rate), s = kind.sim(m, q.step.id); if (s) work.step(m, q, i / time.rate + time.before, kind.timing(m, s).speed / time.rate); };
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else over(); }
     let left = want - work.steps - b.skip;
-    if (q.how === 'exact') { if (left < 0 || !b.clean) { over(); left = want; } for (let i = 0; i < left; i++) { step(); if (i % 6 === 5) card.g.finish(); } left = 0; }
+    if (q.how === 'exact') { if (left < 0 || !b.clean || work.away) { over(); left = want; } for (let i = 0; i < left; i++) { step(); if (i % 6 === 5) card.g.finish(); } left = 0; }
     else if (live) {
       if (left < 0) { if (left < -time.rate / 2) { over(); left = want; } else { b.skip += left; left = 0; b.clean = false; } }
       // What is owed is made up only while the card keeps pace. A film that waits for its water is worse than water that runs a little slow.
-      if (left > MOST_LIVE) { const most = this.idle() ? MOST_LIVE : 0; b.skip += left - most; left = most; b.clean = false; } const t0 = performance.now(); for (let i = 0; i < left; i++) { if (i && kind.slow && performance.now() - t0 > kind.slow) { b.skip += left - i; b.clean = false; break; } step(); } this.mark(); left = 0;
+      if (left > MOST_LIVE) { const most = this.idle() ? MOST_LIVE : 0; b.skip += left - most; left = most; b.clean = false; } const t0 = performance.now(); for (let i = 0; i < left; i++) { if (work.full || (i && kind.slow && performance.now() - t0 > kind.slow)) { b.skip += left - i; b.clean = false; break; } step(); } this.mark(); left = 0;
     } else {
       if ((left < 0 || !b.clean) && !time.idle) { over(); left = want; } if (time.idle && left <= 0) { if (this.idle()) { step(); b.skip--; b.clean = false; this.mark(); } this.later(q.again); left = 0; }
-      if (left > 0 && this.idle()) { const n = Math.min(left, kind.slow ? 32 : this.batch), t0 = performance.now(); let i = 0; for (; i < n && (!i || !kind.slow || performance.now() - t0 < kind.slow * 2); i++) step(); left -= i; this.mark(); }
+      if (left > 0 && this.idle()) { const n = Math.min(left, kind.slow ? 32 : this.batch), t0 = performance.now(); let i = 0; for (; i < n && !work.full && (!i || !kind.slow || performance.now() - t0 < kind.slow * 2); i++) step(); left -= i; this.mark(); }
       if (left > 0) this.later(q.again);
     }
-    return this.draw(b, q, now, name, left > 0);
+    return this.draw(b, q, now, name, left > 0 || !!work.due);
   }
   private draw(b: Run, q: Ask, now: ColourNode[], name: string, busy: boolean): HTMLCanvasElement {
     const k = Math.min(1, (q.how === 'exact' ? 4096 : 1280) / Math.max(q.w, q.h)), w = Math.max(2, Math.round(q.w * k)), h = Math.max(2, Math.round(q.h * k)), stamp = q.under ? `${++this.pics}` : `${b.sig}#${b.work.steps}/${w}x${h}/${this.kind.words(q, now).look}/${[q.behind, ...(q.prints ?? [])].map((s) => this.nameOf(s))}`; let o = b.outs.get(name);

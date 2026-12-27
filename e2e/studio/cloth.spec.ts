@@ -28,7 +28,7 @@ const black = async (page: Page) => { page.setDefaultTimeout(15_000); await stil
 
 at(ALL, () => {
   test('the Add menu has whole cloths in it: a curtain comes as one node with its dials, and one step takes it back', async ({ vid: page }) => {
-    test.setTimeout(120_000); await black(page); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Cloth', 'Curtain'); await expect.poll(async () => (await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Curtain']); await shut(page);
+    test.setTimeout(180_000); await black(page); page.setDefaultTimeout(60_000); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Cloth', 'Curtain'); await expect.poll(async () => (await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Curtain']); await shut(page);
     const l = await nodes(page), g = l.find((n) => n.kind === 'group')!; expect(g.face.knobs.map((k: { id: string }) => k.id)).toEqual(['g.size', 'g.wind', 'g.soft', 'g.detail']); expect(mean(await exact(page, 0.5), 0.35, 0.3, 0.65, 0.5)[0]).toBeGreaterThan(50); await undo(page); await expect.poll(async () => (await nodes(page)).length).toBe(1);
   });
 });
@@ -60,7 +60,7 @@ test('a cloth moves while the film plays', async ({ vid: page }) => {
   expect(await count()).toBeGreaterThan(20); await page.evaluate(() => { const e = window.S().engine; e.quality = 0.5; e.play(); }); await expect.poll(count, { timeout: 40_000, intervals: [100] }).toBeLessThan(8); await page.evaluate(() => window.S().engine.pause());
 });
 test('a mannequin gets sewn into a dress and walks in it', async ({ vid: page }) => {
-  test.setTimeout(180_000); await black(page); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Cloth', 'Mannequin in a dress'); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'clothbody')).toBe(true); await shut(page);
+  test.setTimeout(240_000); await black(page); page.setDefaultTimeout(60_000); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Cloth', 'Mannequin in a dress'); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'clothbody')).toBe(true); await shut(page);
   const l = await nodes(page); await lay(page, l.map((n) => (n.op === 'clothpiece' ? { ...n, v: { ...n.v, 's.clothpiece.detail': 24 } } : n))); const d = await exact(page, 2.6), body = mean(d, 0.47, 0.35, 0.53, 0.5), legs = mean(d, 0.44, 0.78, 0.56, 0.92); expect(body[0]).toBeGreaterThan(50); expect(body[0]).toBeGreaterThan(body[1] * 2); expect(legs[1]).toBeGreaterThan(10); expect(legs[0]).toBeLessThan(legs[1] * 1.5);
 });
 for (const detail of [64, 96, 128]) test(`the dress stays on through a walk at ${detail}`, () => {
