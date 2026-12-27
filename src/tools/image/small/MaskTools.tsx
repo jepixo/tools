@@ -17,13 +17,15 @@ type Way = 'smart-in' | 'smart-out' | 'exact-in' | 'exact-out' | 'colour' | 'box
 const WAYS: Record<Job, [Way, MessageKey][]> = { cut: [['smart-in', 'ph.keep-this'], ['smart-out', 'ph.take-away'], ['colour', 'ph.press-ground'], ['exact-in', 'ph.paint-back'], ['exact-out', 'ph.rub-out']], mend: [['exact-in', 'ph.brush'], ['box', 'ph.box'], ['oval', 'ph.oval']], part: [['box', 'ph.box'], ['oval', 'ph.oval'], ['exact-in', 'ph.brush'], ['exact-out', 'ph.rub-out']] };
 const HINT: Record<Way, MessageKey> = { 'smart-in': 'ph.hint-keep', 'smart-out': 'ph.hint-away', colour: 'ph.hint-ground', 'exact-in': 'ph.hint-paint', 'exact-out': 'ph.hint-rub', box: 'ph.hint-drag', oval: 'ph.hint-drag' };
 const TAG: Record<Job, string> = { cut: 'cutout', mend: 'cleaned', part: 'blurred' }, KINDS: OutputFormat[] = ['png', 'webp', 'jpeg'];
+/** The same empty lists every time: a new one would look like a change and throw away the file that was just made. */
+const UNTOUCHED: Move[] = [], UNMENDED: HTMLCanvasElement[] = [];
 /** How finely what stays is found when the photo is saved. */
 const FINE = 2600;
 
 /** Works on a part of a photo: takes the background out, an object off, or blurs what nobody should see. */
 export const MaskTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
   const { t } = useI18n(), job = preset!.job as Job, file = attachedFiles[0] ?? null;
-  const [photo, setPhoto] = useResult<{ full: HTMLCanvasElement; small: HTMLCanvasElement } | null>(file, null), [err, setErr] = useResult(file, ''), [moves, setMoves] = useResult<Move[]>(file, []), [mends, setMends] = useResult<HTMLCanvasElement[]>(file, []);
+  const [photo, setPhoto] = useResult<{ full: HTMLCanvasElement; small: HTMLCanvasElement } | null>(file, null), [err, setErr] = useResult(file, ''), [moves, setMoves] = useResult(file, UNTOUCHED), [mends, setMends] = useResult(file, UNMENDED);
   const [whole, setWhole] = useState(false), [way, setWay] = useState<Way>(WAYS[job][0][0]), [size, setSize] = useState(job === 'cut' ? 4 : 6), [soft, setSoft] = useState(job === 'cut' ? 0 : 15), [wide, setWide] = useState(0), [reach, setReach] = useState(28);
   const [how, setHow] = useState<'blur' | 'blocks' | 'black'>('blur'), [much, setMuch] = useState(60), [back, setBack] = useState('none'), [scene, setScene] = useState<{ name: string; c: HTMLCanvasElement } | null>(null), [fmt, setFmt] = useState<OutputFormat>(job === 'cut' ? 'png' : 'jpeg'), [quality, setQuality] = useState(92);
   const [plain, setPlain] = useState(false), [busy, setBusy] = useState(false), [stroke, setStroke] = useState<Spot[] | null>(null), view = useRef<HTMLCanvasElement>(null), over = useRef<HTMLCanvasElement>(null), made = useRef<HTMLCanvasElement | null>(null);
