@@ -1,6 +1,5 @@
 import { degrees, PDFDocument, PDFFont, PDFPage, rgb } from 'pdf-lib';
 import type { pdfjsLib } from '../../utils/pdfCore';
-import { canvasToBlob } from '../../utils/imageCodecs';
 
 type Say = (key: any, params?: any) => string;
 
@@ -54,20 +53,20 @@ export async function embedShown(out: PDFDocument, pages: PDFPage[]) {
 }
 
 /** A line of text to stamp on pages. The PDF's own font covers Latin letters; anything else goes in as a picture. */
-export async function stampText(doc: PDFDocument, font: PDFFont, text: string, shade: number) {
+export async function stampText(doc: PDFDocument, font: PDFFont, text: string, ink: [number, number, number]) {
   try {
     font.encodeText(text);
     return {
       width: (size: number) => font.widthOfTextAtSize(text, size),
-      draw: (page: PDFPage, at: { x: number; y: number }, size: number, angle: number, opacity: number) => page.drawText(text, { ...at, size, font, color: rgb(shade, shade, shade), opacity, rotate: degrees(angle) }),
+      draw: (page: PDFPage, at: { x: number; y: number }, size: number, angle: number, opacity: number) => page.drawText(text, { ...at, size, font, color: rgb(...ink), opacity, rotate: degrees(angle) }),
     };
   } catch {
     const px = 96, face = `bold ${px}px Lexend, sans-serif`, canvas = document.createElement('canvas'), g = canvas.getContext('2d')!;
     g.font = face;
     const m = g.measureText(text), up = Math.ceil(m.actualBoundingBoxAscent) + 4, down = Math.ceil(m.actualBoundingBoxDescent) + 4;
     canvas.width = Math.min(8000, Math.max(1, Math.ceil(m.width) + 8)); canvas.height = up + down;
-    g.font = face; g.fillStyle = `rgb(${shade * 255} ${shade * 255} ${shade * 255})`; g.fillText(text, 4, up, canvas.width - 8);
-    const img = await doc.embedPng(await (await canvasToBlob(canvas, 'image/png')).arrayBuffer());
+    g.font = face; g.fillStyle = `rgb(${ink.map((v) => v * 255).join(' ')})`; g.fillText(text, 4, up, canvas.width - 8);
+    const img = await doc.embedPng(await (await new Promise<Blob | null>((ok) => canvas.toBlob(ok)))!.arrayBuffer());
     return {
       width: (size: number) => (canvas.width / px) * size,
       draw: (page: PDFPage, at: { x: number; y: number }, size: number, angle: number, opacity: number) => {

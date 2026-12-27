@@ -7,9 +7,6 @@ const lazyTool = <T extends Record<string, unknown>>(
 ): React.LazyExoticComponent<React.ComponentType<ToolContextProps>> =>
   React.lazy(() => loader().then((m) => ({ default: m[key] as React.ComponentType<ToolContextProps> })));
 
-const loadPdfOrg = () => import('../tools/pdf/PdfOrganizeTools');
-const loadPdfStamp = () => import('../tools/pdf/PdfStampTool');
-const loadPdfSec = () => import('../tools/pdf/PdfSecurityAndConvertTools');
 const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
 const loadVideoStudio = () => import('../tools/video/VideoStudioTool');
 const loadImageStudio = () => import('../tools/image/studio/ImageStudio');
@@ -17,16 +14,19 @@ const loadDev = () => import('../tools/dev/DevTools');
 const loadCalc = () => import('../tools/calc/CalcTools');
 const loadStudent = () => import('../tools/student/StudentAndUtilityTools');
 
-const PdfMergeTool = lazyTool(loadPdfOrg, 'PdfMergeTool');
-const PdfSplitTool = lazyTool(loadPdfOrg, 'PdfSplitTool');
-const PdfPageWorkshopTool = lazyTool(loadPdfOrg, 'PdfPageWorkshopTool');
-const PdfStampTool = lazyTool(loadPdfStamp, 'PdfStampTool');
-const PdfSecurityTool = lazyTool(loadPdfSec, 'PdfSecurityTool');
+const PdfMergeTool = lazyTool(() => import('../tools/pdf/Merge'), 'PdfMergeTool');
+const PdfSplitTool = lazyTool(() => import('../tools/pdf/Split'), 'PdfSplitTool');
+const PdfPagesTool = lazyTool(() => import('../tools/pdf/Pages'), 'PdfPagesTool');
+const PdfStampTool = lazyTool(() => import('../tools/pdf/Stamp'), 'PdfStampTool');
+const PdfSecurityTool = lazyTool(() => import('../tools/pdf/Lock'), 'PdfSecurityTool');
 const PdfCompressTool = lazyTool(() => import('../tools/pdf/Compress'), 'PdfCompressTool');
-const PdfToImagesTool = lazyTool(loadPdfSec, 'PdfToImagesTool');
-const ImagesToPdfTool = lazyTool(loadPdfSec, 'ImagesToPdfTool');
-const PdfExportTool = lazyTool(loadPdfSec, 'PdfExportTool');
-const PdfOcrTool = lazyTool(loadPdfSec, 'PdfOcrTool');
+const PdfToImagesTool = lazyTool(() => import('../tools/pdf/Shots'), 'PdfToImagesTool');
+const ImagesToPdfTool = lazyTool(() => import('../tools/pdf/Pictures'), 'ImagesToPdfTool');
+const PdfExportTool = lazyTool(() => import('../tools/pdf/Export'), 'PdfExportTool');
+const PdfOcrTool = lazyTool(() => import('../tools/pdf/Ocr'), 'PdfOcrTool');
+const ScanTool = lazyTool(() => import('../tools/pdf/Scan'), 'ScanTool');
+const SignTool = lazyTool(() => import('../tools/pdf/Sign'), 'SignTool');
+const ReadAloudTool = lazyTool(() => import('../tools/pdf/Aloud'), 'ReadAloudTool');
 const PdfCompareTool = lazyTool(() => import('../tools/pdf/Compare'), 'PdfCompareTool');
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
@@ -1291,7 +1291,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['extract pages', 'keep pages', 'take pages', 'save one page of pdf', 'pull pages', 'copy pages from pdf', 'pages out of pdf'],
     phrases: ['extract pages from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'extract' }),
+    component: withPreset(PdfPagesTool, { action: 'extract' }),
   },
   {
     id: 'pdf-remove',
@@ -1302,7 +1302,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['delete pages', 'remove pages', 'drop pages', 'remove page from pdf', 'cut pages out', 'take out page'],
     phrases: ['delete pages from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'remove' }),
+    component: withPreset(PdfPagesTool, { action: 'remove' }),
   },
   {
     id: 'pdf-reorder',
@@ -1313,7 +1313,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['reorder pages', 'rearrange pages', 'move pages', 'swap pages', 'arrange pdf', 'organise pdf', 'organize pdf', 'sort pdf pages'],
     phrases: ['reorder pages in a pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'reorder' }),
+    component: withPreset(PdfPagesTool, { action: 'reorder' }),
   },
   {
     id: 'pdf-rotate',
@@ -1324,7 +1324,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['rotate pdf', 'turn pdf', 'upside down pdf', 'sideways pdf', 'pdf sideways', 'flip pdf', 'landscape to portrait'],
     phrases: ['rotate pdf pages'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'rotate' }),
+    component: withPreset(PdfPagesTool, { action: 'rotate' }),
   },
   {
     id: 'pdf-reverse',
@@ -1335,7 +1335,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['reverse pdf', 'reverse pages', 'flip order', 'last page first', 'pages in wrong order'],
     phrases: ['reverse pdf page order'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'reverse' }),
+    component: withPreset(PdfPagesTool, { action: 'reverse' }),
   },
   {
     id: 'pdf-duplicate',
@@ -1346,7 +1346,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['duplicate pages', 'clone page', 'repeat page', 'copy a page', 'same page twice'],
     phrases: ['duplicate pages in pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'duplicate' }),
+    component: withPreset(PdfPagesTool, { action: 'duplicate' }),
   },
   {
     id: 'pdf-insert-blank',
@@ -1357,7 +1357,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['insert blank', 'add blank page', 'empty page', 'add empty page', 'extra page'],
     phrases: ['insert blank page into pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'insert-blank' }),
+    component: withPreset(PdfPagesTool, { action: 'insert-blank' }),
   },
   {
     id: 'pdf-remove-blank',
@@ -1368,7 +1368,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['remove blank', 'delete empty pages', 'blank page detector', 'delete white pages', 'empty scan pages'],
     phrases: ['auto remove blank pages from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'remove-blank' }),
+    component: withPreset(PdfPagesTool, { action: 'remove-blank' }),
   },
   {
     id: 'pdf-crop',
@@ -1379,7 +1379,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['crop pdf', 'trim margins', 'cropbox', 'remove white border pdf', 'cut pdf margins'],
     phrases: ['crop margins from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'crop' }),
+    component: withPreset(PdfPagesTool, { action: 'crop' }),
   },
   {
     id: 'pdf-resize',
@@ -1390,7 +1390,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['resize pdf', 'a4', 'letter', 'scale pdf pages', 'change pdf page size', 'a3 to a4', 'letter to a4'],
     phrases: ['resize pdf pages to a4'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'resize' }),
+    component: withPreset(PdfPagesTool, { action: 'resize' }),
   },
   {
     id: 'pdf-nup',
@@ -1401,7 +1401,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['n-up', '2-up', '4-up', 'booklet', 'imposition', 'two pages on one sheet', 'multiple pages per sheet', 'handout', '4 slides per page'],
     phrases: ['put 2 pages per sheet pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'nup' }),
+    component: withPreset(PdfPagesTool, { action: 'nup' }),
   },
 
   // ================= PDF: EDIT, ANNOTATE, FORMS & SECURITY =================
@@ -1425,7 +1425,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['read aloud', 'text to speech pdf', 'tts pdf', 'speak pdf', 'text to speech', 'listen to pdf', 'pdf voice reader'],
     phrases: ['read pdf aloud'],
     accepts: ['pdf'],
-    component: studio('pdf', 'read'),
+    component: ReadAloudTool,
   },
   {
     id: 'pdf-annotate',
@@ -1471,7 +1471,7 @@ export const TOOLS: ToolDefinition[] = [
     phrases: ['sign a pdf document'],
     accepts: ['pdf'],
     popular: true,
-    component: studio('pdf', 'sign'),
+    component: SignTool,
   },
   {
     id: 'pdf-form',
@@ -1632,7 +1632,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['scan to pdf', 'document scan', 'document scanner', 'scan documents', 'photo of document'],
     phrases: ['turn scanned photos into pdf'],
     accepts: ['image'],
-    component: ImagesToPdfTool,
+    component: ScanTool,
   },
   {
     id: 'pdf2txt',
