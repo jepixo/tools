@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HashRouter, useLocation, useNavigate } from 'react-router-dom';
 import { IconLayoutGrid, IconMovie, IconVector, IconWaveSine } from '@tabler/icons-react';
 import { TOOLS, findToolByIdOrSlug } from './registry/tools';
-import { classifyFile, matchTools } from './utils/matcher';
+import { classifyFile, matchTools, opens } from './utils/matcher';
 import type { ToolDefinition, ToolContextProps } from './types/tool';
 import { Home } from './app/Home';
 import { loadHistory, record, saveHistory } from './app/history';
@@ -86,10 +86,11 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
 
   /** Takes in files from anywhere on the page, or `given` to a tool in its own drop area. */
   const add = async (list: FileList | File[], given?: ToolDefinition) => {
-    const every = [...list]; const fresh: File[] = [], bad: string[] = []; let studio = '';
+    const every = [...list], to = given ?? live.current.tool; const fresh: File[] = [], bad: string[] = []; let studio = '';
     for (const f of every) {
       const kind = classifyFile(f);
-      if (PROJECT.test(f.name)) { const made = await import('./tools/media/jpxo').then((m) => m.kindOfJpxo(f)).then(async (k) => (k === 'image' ? (await import('./studio/io/files')).modeOf(f) : k)).catch((e) => { console.warn(e); return null; }); if (made) { studio ||= `${made}-studio`; fresh.push(f); } else toast(`${f.name} is damaged or not a project`, 'bad', 5000); }
+      if (to && opens(to, f)) fresh.push(f);
+      else if (PROJECT.test(f.name)) { const made = await import('./tools/media/jpxo').then((m) => m.kindOfJpxo(f)).then(async (k) => (k === 'image' ? (await import('./studio/io/files')).modeOf(f) : k)).catch((e) => { console.warn(e); return null; }); if (made) { studio ||= `${made}-studio`; fresh.push(f); } else toast(`${f.name} is damaged or not a project`, 'bad', 5000); }
       else if (DESIGN.test(f.name)) fresh.push(f);
       else if (kind === 'text') { setText((await f.text()).slice(0, 500_000)); setTextName(f.name); setFed((n) => n + 1); }
       else if (kind === 'other') bad.push(f.name);
@@ -102,7 +103,7 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
     }
     if (bad.length) toast(`${S.unsupported} ${bad.slice(0, 4).join(', ')}${bad.length > 4 ? ` … (${bad.length})` : ''}`, 'bad', 5000);
     if (studio) openId(studio);
-    else if (fresh.some((f) => DESIGN.test(f.name))) openId('image-studio');
+    else if (fresh.some((f) => DESIGN.test(f.name) && !(to && opens(to, f)))) openId('image-studio');
     else if ((fresh.length || every.some((f) => classifyFile(f) === 'text')) && !live.current.slug) navigate('/files');
   };
   const live = useRef({ add, isStudio, slug, tool, files, ticks }); live.current = { add, isStudio, slug, tool, files, ticks };

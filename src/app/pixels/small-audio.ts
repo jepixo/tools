@@ -1,15 +1,9 @@
 import { back, C, clamp, dither, H, hue, letterAt, mix, NONE, rnd, W, WORD, type Act, type Grid, type Ink } from './grid';
-import { frameOf, mid, over, stay, tag, TAU, text } from './kit';
+import { frameOf, mid, over, stay, tag, text } from './kit';
+import { actsAbout, bent, hit, over_, page, sin } from './small';
 
 /** One for every small sound tool: the word is the sound, and the tool does to it what it does to a sound. */
-type Look = [u: number, v: number, c?: Ink] | null;
-/** Every pixel asks where in the word it comes from. With `k` at 0 that is the word itself. */
-const bent = (g: Grid, look: (x: number, y: number) => Look) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const at = look(x, y); if (at && letterAt(Math.round(at[0]), Math.round(at[1])) >= 0) g.dot(x, y, at[2] ?? g.ink); } };
-const over_ = (g: Grid, dx: number, dy: number, c: Ink, p = 1) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (letterAt(x - Math.round(dx), y - Math.round(dy)) >= 0 && (p >= 1 || dither(x, y, p))) g.dot(x, y, c); };
-const SECONDS = 6;
-/** `k` rises from 0 to 1 and falls again, so that each begins and ends as the plain word. */
-const act = (id: string, title: string, tool: string, best: number, paint: (g: Grid, t: number, k: number, seed: number) => void): Act => ({ id, title, tier: 'common', tools: [tool], about: ['audio'], seconds: SECONDS, best, start: (seed) => (g, t) => { const k = stay(t, .3, 5.7, .8); if (k <= 0) g.word(); else paint(g, t, k, seed); } });
-const page = (g: Grid): Ink => (g.dark ? 0x252525 : 0xffffff), hit = (t: number, n = 1.6) => (1 - ((t * n) % 1)) ** 1.8, sin = Math.sin;
+const act = actsAbout('audio');
 const third = (i: number) => (i < 42 ? 0 : i < 80 ? 1 : 2);
 
 export const SMALL_AUDIO: Act[] = [

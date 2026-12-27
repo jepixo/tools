@@ -30,6 +30,8 @@ export interface ToolDefinition {
   keywords: string[];
   phrases: string[];
   accepts?: ('pdf' | 'image' | 'audio' | 'video' | 'text')[];
+  /** Kinds of file it opens by their ending, such as docx. It gets them as files, also those that are text. */
+  opens?: string[];
   popular?: boolean;
   badge?: string;
   component: ComponentType<ToolContextProps>;

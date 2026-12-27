@@ -30,8 +30,9 @@ export function classifyFile(file: File): FileKind {
   return 'other';
 }
 
+export const opens = (t: ToolDefinition, f: File) => !!t.opens?.includes(f.name.split('.').pop()!.toLowerCase());
 /** Whether a tool can open a file. A browser calls every WebM a video, though many hold only sound, so sound tools take those as well. */
-export const takes = (t: ToolDefinition, f: File) => { const k = classifyFile(f); return !!t.accepts?.some((a) => a === k || (a === 'audio' && k === 'video' && /\.webm$/i.test(f.name))); };
+export const takes = (t: ToolDefinition, f: File) => { const k = classifyFile(f); return opens(t, f) || !!t.accepts?.some((a) => a === k || (a === 'audio' && k === 'video' && /\.webm$/i.test(f.name))); };
 
 export interface ContentDetection {
   message: string;

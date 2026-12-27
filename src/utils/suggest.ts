@@ -1,5 +1,5 @@
 import type { ToolDefinition } from '../types/tool';
-import { classifyFile, takes } from './matcher';
+import { classifyFile, opens, takes } from './matcher';
 
 const TYPES: Record<string, string> = { jpeg: 'jpg', tif: 'tiff', heif: 'heic', 'svg+xml': 'svg', 'x-icon': 'ico', 'vnd.microsoft.icon': 'ico', 'vnd.adobe.photoshop': 'psd' };
 export const extOf = (f: File) => { const e = (f.name.match(/\.([a-z0-9]+)$/i)?.[1] ?? f.type.split('/')[1] ?? '').toLowerCase(); return TYPES[e] ?? e; };
@@ -31,7 +31,9 @@ export function suggest(tools: ToolDefinition[], files: File[]): ToolDefinition[
   }
   const kinds = new Set(files.map(classifyFile).filter((k) => k !== 'other')), exts = new Set(files.map(extOf)), count = files.length;
   const all = (...e: string[]) => [...exts].every((x) => e.includes(x)), svg = all('svg');
-  const every = tools.filter((t) => (svg && t.id === 'vector-studio') || (t.id !== 'svg-editor' || svg) && files.every((f) => classifyFile(f) === 'other' || takes(t, f)));
+  // A kind of file that some tools open by its ending is for those alone.
+  const read = files.filter((f) => classifyFile(f) === 'other' && tools.some((t) => opens(t, f)));
+  const every = read.length ? tools.filter((t) => read.every((f) => opens(t, f))) : tools.filter((t) => (svg && t.id === 'vector-studio') || (t.id !== 'svg-editor' || svg) && files.every((f) => classifyFile(f) === 'other' || takes(t, f)));
   const pointless = new Set<string>([
     'unified-studio', // the more exact editor stands in for it
     ...(count > 1 ? [] : ['pdf-merge', 'pdf-interleave', 'pdf-compare', 'audio-merge', 'gif-maker', 'apng-maker', 'sprite-sheet']),
