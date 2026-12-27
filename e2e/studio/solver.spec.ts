@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cleared, held, project, solve, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
+import { moved, warped, cleared, held, project, solve, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
 
 /* The camera is found again from made-up scenes where the right answer is known. */
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
@@ -31,4 +31,11 @@ for (const [name, f, cam, make, turns, extra] of HARD) test(`camera: ${name}`, a
 });
 test('camera: an area that is left out cuts the paths that go through it', () => {
   const p: Path = { from: 3, at: [-0.4, 0, -0.2, 0, 0, 0, 0.2, 0, 0.4, 0] }, q: Path = { from: 0, at: [0.3, 0.2, 0.3, 0.2] }; expect(cleared([p, q], [], 0.5)).toEqual([p, q]); expect(cleared([p, q], [[0.45, 0.2, 0.1, 0.6]], 0.5)).toEqual([{ from: 3, at: [-0.4, 0, -0.2, 0] }, { from: 6, at: [0.2, 0, 0.4, 0] }, q]); expect(cleared([p, q], [[0, 0, 1, 1]], 0.5)).toEqual([]);
+});
+
+/** Spots in the middle of a flat thing, a little off as they are in a film. */
+for (const [name, m, most] of [['a plain one keeps its shape', [0.9, -0.1, 0.05, 0.1, 0.9, 0.02, 0, 0, 1], 3], ['one that leans away leans', [0.8, 0.05, 0.05, -0.03, 0.95, 0.02, -0.6, 0.4, 1], 9]] as [string, number[], number][]) test(`surface: with only fourteen spots, ${name}`, () => {
+  let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => (r() + r() + r() + r() - 2) * 0.001, c: [number, number][] = [[-0.1, -0.08], [0.1, -0.08], [0.1, 0.08], [-0.1, 0.08]]; let all = 0;
+  for (let k = 0; k < 20; k++) { const l = Array.from({ length: 14 }, (): [number, number, number, number] => { const x = (r() - 0.5) * 0.17, y = (r() - 0.5) * 0.13, [u, v] = warped(m, x, y); return [x, y, u + g(), v + g()]; }), q = moved(l, c)!; all += Math.max(...c.map(([x, y]) => { const a = warped(m, x, y), b = warped(q, x, y); return Math.hypot(a[0] - b[0], a[1] - b[1]) * 1920; })) / 20; }
+  expect(all).toBeLessThan(most);
 });

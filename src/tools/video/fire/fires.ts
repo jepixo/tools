@@ -79,11 +79,11 @@ export class Fires {
     return { code: built.code, ids: k.ids, vals, sig: `${U.join()}/${b.looked}/${built.moves ? q.t : ''}/${built.code}` };
   }
   private draw(b: Burn, q: Ask, now: ColourNode[], name: string, busy: boolean): HTMLCanvasElement {
-    const k = Math.min(1, (q.how === 'exact' ? 4096 : 1280) / Math.max(q.w, q.h)), w = Math.max(2, Math.round(q.w * k)), h = Math.max(2, Math.round(q.h * k)), skin = this.skin(b, q, this.card!, w, h), sim = simOf(now, q.step.id), glows = sim ? glowsOf(now, sim) : [], look = { ...lookOf(now, q.step.id), skin }, stamp = `${b.sig}#${b.solver.steps}/${w}x${h}/${JSON.stringify([{ ...look, skin: skin?.sig }, glows])}`; let o = b.outs.get(name);
+    const k = Math.min(1, (q.how === 'exact' ? 4096 : 1280) / Math.max(q.w, q.h)), w = Math.max(2, Math.round(q.w * k)), h = Math.max(2, Math.round(q.h * k)), skin = this.skin(b, q, this.card!, w, h), sim = simOf(now, q.step.id), glows = sim ? glowsOf(now, sim) : [], look = { ...lookOf(now, q.step.id), skin }, stamp = `${b.sig}#${b.solver.steps}/${w}x${h}${q.how === 'live' ? '' : '+'}/${JSON.stringify([{ ...look, skin: skin?.sig }, glows])}`; let o = b.outs.get(name);
     if (o && (o.stamp === stamp || (busy && o.stamp))) return o.canvas; if (!o) { const canvas = document.createElement('canvas'); o = { canvas, g: canvas.getContext('2d')!, stamp: '' }; b.outs.set(name, o); }
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } if (o.canvas.width !== w || o.canvas.height !== h) { o.canvas.width = w; o.canvas.height = h; }
     for (const [id, glow] of glows) { const x = b.solver.sparks.get(id); if (x) x.glow = glow; }
-    b.painter.paint(look, w, h, q.step.show); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = busy ? '' : stamp; this.touch(o.canvas); return o.canvas;
+    b.painter.paint(look, w, h, q.step.show, false, q.how === 'live'); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = busy ? '' : stamp; this.touch(o.canvas); return o.canvas;
   }
   private drop(key: string) { const b = this.burns.get(key); if (!b) return; b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex)); this.burns.delete(key); }
   private few() { if (this.burns.size <= MOST_FIRES) return; const [k] = [...this.burns].sort((a, b) => a[1].used - b[1].used)[0]; this.drop(k); }
