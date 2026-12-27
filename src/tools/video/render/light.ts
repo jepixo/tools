@@ -47,13 +47,13 @@ export const PRINTED = `uniform sampler2D PIC;uniform vec4 FIT;uniform vec2 WIDE
  *  `q` is the place on the sheet in metres, `dx` and `dy` how it changes from point to point, `front` which side is seen. */
 export const DRESS = `${PRINTED}uniform sampler2D WV,WN;uniform float HEM;uniform vec3 STITCH;
 void dress(inout Pt s,vec2 q,vec2 dx,vec2 dy,bool front){float side=front?1.:-1.;vec3 b=cross(s.n,s.t);vec2 c=q/THREAD,ct=c/${TILE}.;float wide=max(length(dx),length(dy))/THREAD,lost=smoothstep(.1,.6,wide);
-  vec4 pic=printed(q,dx,dy);if(PRINT>1){if(pic.a<.5)discard;pic.a=1.;}vec4 w4=textureGrad(WV,ct,dx/THREAD/${TILE}.*1.8,dy/THREAD/${TILE}.*1.8),w5=textureGrad(WN,q*1.7,dx*1.7,dy*1.7),w6=textureGrad(WN,q*.61+.37,dx*.61,dy*.61);
+  vec4 pic=printed(q,dx,dy);if(PRINT>1){if(pic.a<.5)discard;pic.a=1.;}vec4 w4=texture(WV,ct,.85),w5=texture(WN,q*1.7),w6=texture(WN,q*.61+.37);
   float top=w4.a,high=mix(1.,w4.b/.72,min(HIGH*1.6,1.)),worn=clamp((w5.b+w6.b)*.5/.72-.72,0.,1.);vec2 g=(w4.xy-.5)*6.*HIGH;g+=((w5.xy-.5)*.55+(w6.xy-.5)*.75)*CREASE*3.;
   float hem=0.,sew=0.;if(HEM>0.){vec2 ed=min(q,WIDE-q),es=vec2(q.x<WIDE.x*.5?1.:-1.,q.y<WIDE.y*.5?1.:-1.);bool aside=ed.x<ed.y;float e=min(ed.x,ed.y),al=aside?q.y:q.x,fw=max(length(aside?vec2(dx.x,dy.x):vec2(dx.y,dy.y)),1e-6),fine=1.-smoothstep(HEM*.1,HEM*.45,fw);hem=1.-smoothstep(HEM-fw,HEM+fw,e);
     float edge=exp(-pow((e-HEM)/(HEM*.13+fw),2.)),lip=exp(-e/(HEM*.16+fw)),d=(e-HEM*.78)/(HEM*.07+fw*.6),run=fract(al/(HEM*.42)),dash=smoothstep(0.,.12,run)*smoothstep(.78,.66,run);sew=exp(-d*d)*mix(.6,dash,fine)*fine;vec2 pull=aside?vec2(es.x,0.):vec2(0.,es.y);g+=pull*(-edge*.5+lip*.7+d*exp(-d*d)*-.6*dash)*fine;high*=1.-edge*.28*fine-.22*exp(-d*d*.35)*(1.-sew)*fine;}
   s.n=normalize(s.n-side*(s.t*g.x*side+b*g.y));if(dot(s.n,s.v)<.02)s.n=normalize(s.n+s.v*(.04-dot(s.n,s.v)));s.t=normalize(s.t-s.n*dot(s.t,s.n));
   vec3 warp=s.base,weft=TWO;if(!front){vec3 w=mix(warp,weft,BACK);weft=mix(weft,warp,BACK);warp=w;}s.warp=warp;top=clamp(top-worn*CREASE*1.4,0.,1.);
-  float yarns=(textureGrad(WN,q*vec2(9.7,.7),dx*vec2(9.7,.7),dy*vec2(9.7,.7)).a+textureGrad(WN,q*vec2(.8,8.9)+.5,dx*vec2(.8,8.9),dy*vec2(.8,8.9)).a-1.)*(WEAVE>3?.25:WEAVE==3?.4:.85)*min(HIGH*1.5,1.);
+  float yarns=(texture(WN,q*vec2(9.7,.7)).a+texture(WN,q*vec2(.8,8.9)+.5).a-1.)*(WEAVE>3?.25:WEAVE==3?.4:.85)*min(HIGH*1.5,1.);
   s.base=mix(weft,warp,top)*(1.+yarns*.45);s.base=mix(s.base,pic.rgb*(1.+yarns*.12),pic.a*(front?1.:1.-BACK*.75));s.base=mix(s.base,STITCH,sew*.9);s.sheer*=1.-hem*.45;
   float pile=s.fuzz*s.fuzz;s.base*=mix(1.,.25+1.1*pow(1.-max(dot(s.n,s.v),0.),1.5),pile);s.rough=clamp(sqrt(s.rough*s.rough+lost*HIGH*HIGH*.22),.04,1.);s.high=clamp(high,0.,1.);if(WEAVE==2&&top<.4)s.t=cross(s.n,s.t);}
 `;
