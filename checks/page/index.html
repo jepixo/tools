@@ -3556,6 +3556,12 @@ vec3 shot(vec2 q,float l){q=1.-abs(1.-mod(q,2.));return lin(both(q,l).rgb);}
 /** What is all around: a sky over a darker ground, in the colours of the picture behind, with soft lamps. */
 vec3 round_(vec3 d,float blur){float up=d.y;vec3 s=mix(SKYC*.16,SKYC*mix(1.02,.72,smoothstep(.05,.6,up)),smoothstep(-.25,.12,up));s+=SKYC*(1.-blur*.6)*(1.7*smoothstep(.55,.95,up)+1.3*smoothstep(.12,.05,abs(dot(d,BX)-.72))*smoothstep(-.25,.2,up)+.8*smoothstep(.2,.1,abs(dot(d,BX)+.8))*smoothstep(-.1,.3,up));if(HAS+UNDER>.5)s=mix(s,shot(vec2(dot(d,BX),dot(d,BY))*.45+.5,5.)*1.2,.45*FILL);
   for(int i=0;i<LAMPS;i++){vec3 l=LP[i].xyz;float k=max(dot(d,l),0.),e=mix(900.,30.,blur);s+=LC[i].rgb*(pow(k,e)*mix(22.,1.6,blur)+pow(k,14.)*.22);}return s;}
+/** A lit panel, so far round and up, so wide and high. Blurred mirrors blur its edge. */
+vec3 panel(vec3 d,vec3 z,vec2 s,vec3 c,float e){float k=dot(d,z);if(k<=.05)return vec3(0.);vec3 x=normalize(vec3(z.z,0.,-z.x)),y=cross(z,x);vec2 p=abs(vec2(dot(d,x),dot(d,y)))/k/s;vec2 q=smoothstep(vec2(1.+e),vec2(1.-e),p);return c*q.x*q.y*(1.15-.3*dot(p,p))/(1.+e);}
+/** Metal shows nothing but what is around it, so it stands in a dark studio with four panels. They are where the renderer has them. */
+vec3 studio(vec3 w,float blur){vec3 d=vec3(dot(w,BX),dot(w,BY),-dot(w,BZ));float e=.06+blur*1.6;vec3 s=mix(vec3(.05),vec3(.3,.305,.32),smoothstep(-.5,.9,d.y));
+  s+=panel(d,vec3(-.586,.669,.458),vec2(.62,.5),vec3(4.6,4.5,4.3),e)+panel(d,vec3(.821,.407,.4),vec2(.3,.75),vec3(1.9,2.,2.2),e)+panel(d,vec3(.324,.5,-.803),vec2(.16,.8),vec3(3.2,3.4,3.7),e)+panel(d,vec3(-.481,.276,-.832),vec2(.12,.7),vec3(1.9,1.8,1.7),e)+panel(d,vec3(-.985,.05,.17),vec2(.1,1.2),vec3(1.5,1.5,1.6),e);
+  if(HAS+UNDER>.5)s+=shot(vec2(d.x,d.y)*.45+.5,5.)*.3*FILL;return s*(.45+SKYC*1.6);}
 /** Where a ray lands: on the picture behind, or around it. The third number says how much of it is the picture. */
 vec3 land(vec3 p,vec3 d){float z=dot(d,BZ);if(HAS+UNDER<.5||z<=.02)return vec3(.5,.5,0.);vec3 x=p+d*(FARB-dot(p-BO,BZ))/z-BO;float far=dot(x,BZ);vec2 q=vec2(dot(x,BX)/ASP,dot(x,BY))/(far*TALL)*.5+.5,e=max(abs(q-.5)-.5,0.);return vec3(q,(1.-smoothstep(0.,.9,length(e))*.85)*smoothstep(.02,.25,z));}
 /** How much light still reaches a place from a side, past the rest of the water. */
@@ -3585,22 +3591,30 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
   if(t1<=t0){// Below the floor lies as much ground as makes it a slab.
     if(SEEN>1.5&&FLOOR>.5){vec3 g=vec3(lo.x,lo.y-n3.x*.035,lo.z),h=vec3(hi.x,lo.y,hi.z);a=(g-org)*v;b=(h-org)*v;mn=min(a,b);mx=max(a,b);t0=max(mn.x,max(mn.y,mn.z));t1=min(mx.x,min(mx.y,mx.z));if(t1>t0&&t0>0.){vec3 q=org+d*t0;cover=1.;first_=t0;hitp=q;sum=earth(q,-sign(d)*step(vec3(t0-1e-4),mn),d)*mix(.7,1.,smoothstep(0.,n3.x*.035,q.y-g.y));through=vec3(0.);ended=true;}}return;}
   vec3 p=org+d*t0,wall=t0>0.?-sign(d)*step(vec3(t0-1e-4),mn):vec3(0.);float f=tri(F,p,M).x,way=0.,near=1e3,where=t0;bool in_=false,hit=false;int turns=0;
-  for(int i=0;i<260;i++){
-    // Outside, how far the surface is says how far it can go at once.
-    bool wet=f<0.;vec3 n=vec3(0.);bool edge=false;
+  // Going from one surface to the next is kept apart from what happens there: the first is short and done a hundred times, the second long and done a few times.
+  int left=260;for(int turn=0;turn<9;turn++){int what=0;float w=0.,g=0.,rock=1e3;vec3 e=vec3(0.),n=vec3(0.);float out_=0.;bool edge=false;
+    for(;left>0;left--){
+      // Outside, how far the surface is says how far it can go at once.
 #ifdef SOLID
-    float rock=stone(p);if(rock<.05&&(in_||SEEN>1.5)){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,side(p),d);through=vec3(0.);ended=true;break;}
+      rock=stone(p);if(rock<.05&&(in_||SEEN>1.5)){what=1;break;}
 #endif
-    if(wet==in_){if(!in_&&!hit&&f<.6){float e=f/(max(length(tri(F,p,M).yzw),.25)*PXR*(where+1.));near=min(near,e);}float w=clamp(abs(f)*.8,in_?.8:.35,in_?1.2:1.6);
+      if((f<0.)!=in_){what=2;break;}
+      if(!in_&&!hit&&f<.6){float z=f/(max(length(tri(F,p,M).yzw),.25)*PXR*(where+1.));near=min(near,z);}w=clamp(abs(f)*.8,in_?.8:.35,in_?1.2:1.6);
 #ifdef SOLID
       if(rock<2.5)w=min(w,max(rock*.8,.1));
 #endif
-      vec3 e=((step(0.,d)*(hi-lo)+lo)-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float out_=min(e.x,min(e.y,e.z));
-      {float b=get(BK,ivec3(p)/4,K).x;if(b!=0.&&(b<0.)==in_){vec3 g=((floor(p/4.)+step(0.,d))*4.-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float far=min(g.x,min(g.y,g.z))-.01;if(far>w&&far<out_){p+=d*far;where+=far;if(in_)way+=far;f=tri(F,p,M).x;near=in_?near:min(near,1e3);continue;}}}
-      if(w>=out_){p+=d*out_;where+=out_;if(in_)way+=out_;if(SEEN>.5&&e.y<=out_+1e-4&&d.y<0.&&(in_||SEEN>1.5)&&FLOOR>.5){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,vec3(0.,1.,0.),d);through=vec3(0.);ended=true;break;}if(!in_)break;edge=true;n=sign(d)*step(e,vec3(out_+1e-4));if(SIDES>.5&&SEEN>.5&&abs(n.y)<.5){soak(way);sum+=through*earth(p,-n,d);through=vec3(0.);ended=true;break;}}
-      else{vec3 q=p+d*w;float g=tri(F,q,M).x;if((g<0.)==in_){p=q;where+=w;if(in_)way+=w;f=g;continue;}
-        float x=0.,y=w,fx=f,fy=g;for(int k=0;k<4;k++){float m=x+(y-x)*clamp(fx/(fx-fy),.08,.92),z=tri(F,p+d*m,M).x;if((z<0.)==in_){x=m;fx=z;}else{y=m;fy=z;}}w=mix(x,y,clamp(fx/(fx-fy),0.,1.));p+=d*w;where+=w;if(in_)way+=w;}}
-    else edge=!in_;
+      vec3 by=d+vec3(equal(d,vec3(0.)))*1e-6;e=((step(0.,d)*(hi-lo)+lo)-p)/by;out_=min(e.x,min(e.y,e.z));
+      float b=get(BK,ivec3(p)/4,K).x;if(b!=0.&&(b<0.)==in_){vec3 z=((floor(p/4.)+step(0.,d))*4.-p)/by;float far=min(z.x,min(z.y,z.z))-.01;if(far>w&&far<out_){p+=d*far;where+=far;if(in_)way+=far;f=tri(F,p,M).x;continue;}}
+      if(w>=out_){what=3;break;}
+      g=tri(F,p+d*w,M).x;if((g<0.)!=in_){what=4;break;}p+=d*w;where+=w;if(in_)way+=w;f=g;}
+    if(what==0)break;
+#ifdef SOLID
+    if(what==1){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,side(p),d);through=vec3(0.);ended=true;break;}
+#endif
+    if(what==2)edge=!in_;
+    else if(what==3){p+=d*out_;where+=out_;if(in_)way+=out_;bool low=SEEN>.5&&e.y<=out_+1e-4&&d.y<0.&&(in_||SEEN>1.5)&&FLOOR>.5;n=sign(d)*step(e,vec3(out_+1e-4));
+      if(low||(in_&&SIDES>.5&&SEEN>.5&&abs(n.y)<.5)){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,low?vec3(0.,1.,0.):-n,d);through=vec3(0.);ended=true;break;}if(!in_)break;edge=true;}
+    else{float x=0.,y=w,fx=f,fy=g;for(int k=0;k<4;k++){float m=x+(y-x)*clamp(fx/(fx-fy),.08,.92),z=tri(F,p+d*m,M).x;if((z<0.)==in_){x=m;fx=z;}else{y=m;fy=z;}}w=mix(x,y,clamp(fx/(fx-fy),0.,1.));p+=d*w;where+=w;if(in_)way+=w;}
     if(!edge){n=normalize(cubic(p).yzw+1e-6);}else if(!in_)n=dot(wall,wall)>0.?normalize(wall):normalize(cubic(p).yzw+1e-6);
     if(!edge)n=rippled(n,p);
     vec3 face=in_?-n:n;if(dot(face,d)>-.02)face=normalize(face-d*(dot(face,d)+.02));float c=-dot(face,d);
@@ -3610,12 +3624,12 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
         if(air>.02){vec3 w=p*mix(vec3(1.5,.22,1.5),vec3(1.1),clamp(n.y,0.,1.))+vec3(0.,NOW*37.,0.);face=normalize(face+(vec3(noise(w,31),noise(w,32),noise(w,33))+vec3(noise(w*2.3,34),0.,noise(w*2.3,35))*.6)*.42*min(air*1.6,1.));if(dot(face,d)>-.05)face=normalize(face-d*(dot(face,d)+.05));c=-dot(face,d);}}
       if(FOAMY>.5&&n.y>.12&&!edge){vec2 f=foam(p);if(f.x>.003){if(!hit){hit=true;cover=1.;first_=where;hitp=p;}float a=f.x*smoothstep(.12,.4,n.y)*(1.-.35*exp(-f.y*2.));sum+=through*white(p,normalize(n+vec3(0.,.4,0.)))*(.68+.38*smoothstep(.15,1.25,f.y))*a;through*=1.-a;}}
       float k=mirror(c,BEND)*(1.-.6*min(air*1.5,1.));vec3 r=reflect(d,face);if(!hit){hit=true;cover=1.;first_=where;hitp=p;}
-      vec3 light=round_(r,max(ROUGH,min(air,.5)));if(METAL>0.){vec3 m=MILK+(1.-MILK)*pow(1.-c,5.);sum+=through*light*m*METAL;through*=1.-METAL;}
+      vec3 light=METAL>.5?studio(r,max(ROUGH,min(air,.5))):round_(r,max(ROUGH,min(air,.5)));if(METAL>0.){vec3 m=MILK+(1.-MILK)*pow(1.-c,5.);sum+=through*light*m*METAL;through*=1.-METAL;}
       sum+=through*light*k*SHINE;through*=1.-k;
       if(MURK>0.){vec3 g=SKYC*(.35+.3*face.y)*shade(p,normalize(face+vec3(0.,.6,0.)));for(int j=0;j<LAMPS;j++)g+=LC[j].rgb*max(0.,(dot(face,LP[j].xyz)+.25)/1.25)*.42*shade(p+face,LP[j].xyz);float th=0.;for(int j=1;j<9;j++)th+=clamp(.5-tri(F,p+d*float(j)*1.4,M).x,0.,1.)*1.4;float m=1.-exp(-MURK*th*H);sum+=through*MILK*g*m;through*=1.-m;}
       sum+=through*GLOWS;d=refract(d,face,1./BEND);in_=true;way=0.;
       // White water: along the ray more and more of the light that comes back is from bubbles. A hand of water with a fifth of air in it lets next to nothing through.
-      if(AIRY>.5){float T=1.,s=1.3,far=0.,shake=h13(ivec3(gl_FragCoord.xy,7),1);vec3 L=vec3(0.),lit=vec3(-1.);for(int j=0;j<11;j++){vec3 q=p+d*(far+s*(.41+.18*shake));if(tri(F,q,M).x>.3)break;far+=s;float a=airy(q);if(a>.004){if(lit.x<0.)lit=white(p,normalize(face+vec3(0.,.35,0.)));float e=exp(-a*FIZZ*s*H);L+=T*(1.-e)*lit*exp(-DEEP*far*H*(1.-TINT)*5.);T*=e;if(T<.02)break;}s*=1.28;}sum+=through*L*.96;through*=T;}
+      if(AIRY>.5){float T=1.,s=1.3,far=0.,shake=h13(ivec3(gl_FragCoord.xy,7),1);vec3 L=vec3(0.),lit=vec3(-1.),end=((step(0.,d)*(hi-lo)+lo)-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float room=min(end.x,min(end.y,end.z));for(int j=0;j<12&&far<room;j++){s=min(s,room-far+.01);vec3 q=p+d*(far+s*(.41+.18*shake));if(tri(F,q,M).x>.3)break;far+=s;float a=airy(q);if(a>.004){if(lit.x<0.)lit=white(p,normalize(face+vec3(0.,.35,0.)));float e=exp(-a*FIZZ*s*H);L+=T*(1.-e)*lit*exp(-DEEP*far*H*(1.-TINT)*5.);T*=e;if(T<.02)break;}s=min(s*1.28,5.);}sum+=through*L*.96;through*=T;}
     }else{
       soak(way);deep+=way;way=0.;vec3 e=refract(d,face,BEND);turns++;
       if(dot(e,e)<.01){d=reflect(d,face);if(turns>4){sum+=through*round_(d,.6)*.5;through=vec3(0.);break;}}
@@ -3747,13 +3761,13 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
     { id: "clear", name: "Clear water look", words: "fresh clean drink glass", v: { ...tint2("tint", [0.8, 0.92, 0.95]), deep: 0.7 } },
     { id: "pool", name: "Pool look", words: "blue swimming turquoise", v: { ...tint2("tint", [0.76, 0.92, 0.95]), deep: 0.6 } },
     { id: "sea", name: "Sea look", words: "ocean green blue salt", v: { ...tint2("tint", [0.63, 0.9, 0.89]), deep: 1.4, cloud: 0.6, ...tint2("body", [0.105, 0.3, 0.355]) } },
-    // How much of each colour these take and throw back follows what is measured in kinds of sea water, from the clearest ocean to a harbour (Jerlov's types), as if the box were some metres deep.
+    // How much of each colour these take and throw back follows the order that is measured from clear ocean to harbour, as if the box were some metres deep.
     { id: "tropic", name: "Tropical shallows look", words: "lagoon turquoise caribbean clear island maldives", v: { ...tint2("tint", [0.425, 0.93, 0.98]), deep: 1.5, cloud: 0.4, ...tint2("body", [0.2, 0.62, 0.7]) } },
     { id: "ocean", name: "Deep ocean look", words: "open sea navy dark blue atlantic", v: { ...tint2("tint", [0.46, 0.935, 0.987]), deep: 1.6, cloud: 2.2, ...tint2("body", [0.03, 0.15, 0.34]) } },
     { id: "coast", name: "Green coast look", words: "north sea shore plankton algae murky", v: { ...tint2("tint", [0.6, 0.86, 0.72]), deep: 1.4, cloud: 4, ...tint2("body", [0.13, 0.27, 0.2]) } },
     { id: "river", name: "River look", words: "murky lake pond brown green estuary", v: { ...tint2("tint", [0.89, 0.86, 0.31]), deep: 2.2, cloud: 11, ...tint2("body", [0.36, 0.345, 0.2]) } },
     { id: "mud", name: "Flood look", words: "brown muddy dirty river mud storm", v: { ...tint2("tint", [0.8, 0.66, 0.47]), deep: 5, cloud: 45, murk: 9, ...tint2("body", [0.52, 0.41, 0.28]), rough: 0.15 } },
-    { id: "honey", name: "Honey look", words: "syrup amber gold thick", v: { ...tint2("tint", [0.995, 0.89, 0.34]), deep: 6, bend: 1.48 } },
+    { id: "honey", name: "Honey look", words: "syrup amber gold thick", v: { ...tint2("tint", [0.995, 0.9, 0.42]), deep: 5, cloud: 7, ...tint2("body", [0.93, 0.62, 0.17]), bend: 1.48 } },
     { id: "milk", name: "Milk look", words: "cream white paint", v: { ...tint2("tint", [1, 0.98, 0.94]), murk: 60, ...tint2("body", [0.98, 0.97, 0.94]), rough: 0.1, bend: 1.35 } },
     { id: "chocolate", name: "Chocolate look", words: "brown cocoa sauce sweet", v: { ...tint2("tint", [0.6, 0.35, 0.2]), murk: 90, deep: 12, ...tint2("body", [0.4, 0.23, 0.14]), rough: 0.12, bend: 1.45 } },
     { id: "cola", name: "Cola look", words: "drink coffee tea dark soda", v: { ...tint2("tint", [0.8, 0.42, 0.2]), deep: 14 } },
@@ -3777,7 +3791,7 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
     { id: "beach", name: "Waves on a beach", words: "beach shore sand sea ocean surf coast waves", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "waves" }, v: { ...v33("size", [4, 0.85, 2.2]), slope: 6, rate: 0, detail: 80, foam: 3, foamlife: 3, flake: 32e-4, flakes: 131, before: 2.2 } }, { still: pool(0.36), shape: { op: "fireshape", v: { kind: 1, ...v33("pos", [-1.65, 0.3, 0]), ...v33("size", [0.35, 0.5, 3]) } }, waves: { op: "wateremit", name: "Wave maker", ins: { shape: "shape" }, v: { kind: 2, ...v33("push", [0.5, 0.6, 0]), beat: 2.2 } } }, is2("sea"), { ground: 2, web: 0.8, smooth: 4, trim: 1, ripple: 0.8, fade: 0.5, above: 12, back: 0.4, "turn.y": -64, "place.x": -0.35, "place.z": -0.72, "earth.r": 0.735, "earth.g": 0.655, "earth.b": 0.537 }, { round: -4, up: 42, power: 1.7, "col.r": 1, "col.g": 0.97, "col.b": 0.92 }), knobs: [["g.waves", [["waves", "push.x", less2(0.3, 1.4)], ["waves", "push.y", less2(0.3, 1.4)]]], SPEED2, FOAMS, CLEAR, FINE3] },
     { id: "sea", name: "Open sea", words: "ocean storm swell horizon wind boat", look: LOOK, nodes: rest2({ op: "watersea" }, {}, is2("sea"), { smooth: 0 }, { round: 200, up: 28, "col.r": 1, "col.g": 0.94, "col.b": 0.85, skypow: 0.4 }), knobs: [["g.gale", [["sim", "wind", [[0, 0.3], [1, 1], [2, 2]]], ["sim", "chop", less2(0.7, 1.15)]]], ["g.waves", [["sim", "high", less2(0.25, 1.8)]]], ["g.speed", [["sim", "speed", [[0, 0.2], [1, 1], [2, 1.8]]]]], ["g.foam", [["sim", "foam", [[0, 0], [1, 1], [2, 1.8]]]]], ["g.detail", [["sim", "fine", [[0, 0.75], [1, 0.875], [2, 1], [3, 1.125]]]]]] },
     { id: "drop", name: "Splash", words: "drop splash crown fall ball impact", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "drop" }, v: { ...v33("size", [1.4, 0.95, 1.4]), detail: 72, foam: 0.3, foamlife: 0.7, flake: 3e-3 } }, { still: pool(0.26), shape: { op: "fireshape", v: { kind: 0, ...v33("pos", [0, 0.68, 0]), ...v33("size", [0.12, 0.12, 0.12]) } }, drop: { op: "wateremit", name: "Drop", ins: { shape: "shape" }, v: { kind: 0, ...v33("push", [0, -3, 0]) } } }, is2("clear"), { ground: 0, smooth: 4, above: 14, back: 0.98 }), knobs: [["g.amount", [["shape", "size.x", less2(0.6, 1.5)], ["shape", "size.y", less2(0.6, 1.5)], ["shape", "size.z", less2(0.6, 1.5)]]], ["g.strength", [["drop", "push.y", less2(0.2, 2)]]], SPEED2, THICK, FOAMS, FINE3] },
-    { id: "honey", name: "Pouring honey", words: "syrup sauce thick pour slow sweet", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "pours" }, v: { ...v33("size", [0.14, 0.11, 0.14]), thick: 0.3, foam: 0, detail: 72, walls: 0, rate: 2, before: 0.4 } }, { shape: { op: "fireshape", v: { kind: 2, ...v33("pos", [0, 0.109, 0]), ...v33("size", [38e-4, 4e-3, 38e-4]) } }, pours: { op: "wateremit", name: "Pours", ins: { shape: "shape" }, v: { kind: 1, ...v33("push", [0, -0.3, 0]) } } }, { ...is2("honey"), v: { ...is2("honey").v, deep: 55 } }, { ground: 0, smooth: 4, above: 14, scale: 0.86, "place.y": 0.012 }), knobs: [["g.amount", [["shape", "size.x", less2(0.55, 1.6)], ["shape", "size.z", less2(0.55, 1.6)]]], ["g.thick", [["sim", "thick", [[0, 0], [1, 0.4]], true]]], SPEED2, FINE3] },
+    { id: "honey", name: "Pouring honey", words: "syrup sauce thick pour slow sweet", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "pours" }, v: { ...v33("size", [0.14, 0.11, 0.14]), thick: 0.3, foam: 0, detail: 72, walls: 0, rate: 2, before: 0.4 } }, { shape: { op: "fireshape", v: { kind: 2, ...v33("pos", [0, 0.109, 0]), ...v33("size", [38e-4, 4e-3, 38e-4]) } }, pours: { op: "wateremit", name: "Pours", ins: { shape: "shape" }, v: { kind: 1, ...v33("push", [0, -0.3, 0]) } } }, { ...is2("honey"), v: { ...is2("honey").v, deep: 32, cloud: 75 } }, { ground: 0, smooth: 4, above: 14, scale: 0.86, "place.y": 0.012 }), knobs: [["g.amount", [["shape", "size.x", less2(0.55, 1.6)], ["shape", "size.z", less2(0.55, 1.6)]]], ["g.thick", [["sim", "thick", [[0, 0], [1, 0.4]], true]]], SPEED2, FINE3] },
     { id: "spill", name: "Spilled water", words: "puddle table drop drops edge surface tension wet macro close up", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "pours" }, v: { ...v33("size", [0.1, 0.035, 0.08]), tension: 1, angle: 80, lively: 0.4, foam: 0, detail: 80, walls: 0, rate: 3, speed: 0.3, before: 0.05 } }, { shape: { op: "fireshape", v: { kind: 2, ...v33("pos", [0, 0.031, 0]), ...v33("size", [3e-3, 2e-3, 3e-3]) } }, pours: { op: "wateremit", name: "Pours", ins: { shape: "shape" }, v: { kind: 1, time: 2, long: 0.6, ...v33("push", [0, -0.25, 0]) } } }, is2("clear"), { ground: 0, smooth: 4, above: 14 }), knobs: [["g.amount", [["shape", "size.x", less2(0.9, 2)], ["shape", "size.z", less2(0.9, 2)]]], THICK, SPEED2, FINE3] },
     { id: "fall", name: "Turn this layer to liquid", words: "melt melting splash fall collapse text logo picture letters liquid", picture: true, look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "fills" }, v: { ...v33("size", [3.36, 1.92, 0.5]), detail: 144, walls: 0, foam: 0.4, flake: 5e-3 } }, { shape: { op: "fireshape", ins: { pic: "in" }, v: { kind: 5, deep: 0.08, soft: 0.02 } }, fills: { op: "wateremit", name: "Becomes water", ins: { shape: "shape" }, v: { kind: 0, late: 0.5, melt: 2.2 } } }, is2("mercury"), { ground: 0, smooth: 3, above: 0, back: 1.8 / (3.36 * 0.8) }), knobs: [["g.thick", [["sim", "thick", [[0, 0], [1, 0.7]], true]]], SPEED2, FOAMS, FINE3] }
   ];
@@ -3828,7 +3842,7 @@ void main(){ivec2 c=ivec2(gl_FragCoord.xy);const ivec2 e=ivec2(1,0);float d=CHOP
 vec4 deep(sampler2D s,vec2 q,float l){return textureLod(s,q,l);}
 void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${ROWS2}.,x=(float(v>>1)/${ALONG}.*2.-1.)*mix(1.12,1.7,smoothstep(.3,1.,row));row=row*row*.35+row*.65;float y=mix(HOR-.002,LOW,row);vec3 d=normalize(AZ+(AX*x*ASP+AY*y));float t=d.y<-1e-4?min(-EYE.y/d.y,FAR):FAR;vec2 q=EYE.xz+d.xz*t;
   // Far away many waves fall between two points, and only their average counts.
-  float gap=t*2.5*ASP*TALL/${ALONG}.;float la=log2(max(gap*float(textureSize(A,0).x)/SA,1.)),lb=log2(max(gap*float(textureSize(B,0).x)/SB,1.));vec4 a=deep(A,q/SA,la),b=deep(B,q/SB,lb);vec3 p=vec3(q.x+(a.y+b.y)*CHOP,a.x+b.x,q.y+(a.z+b.z)*CHOP);
+  float calm_=1.-smoothstep(FAR*.25,FAR*.8,t),gap=t*2.5*ASP*TALL/${ALONG}.;float la=log2(max(gap*float(textureSize(A,0).x)/SA,1.)),lb=log2(max(gap*float(textureSize(B,0).x)/SB,1.));vec4 a=deep(A,q/SA,la),b=deep(B,q/SB,lb);a*=calm_;b*=calm_;vec3 p=vec3(q.x+(a.y+b.y)*CHOP,a.x+b.x,q.y+(a.z+b.z)*CHOP);
   at_=p;flat_=q;dist=t;vec3 e=p-EYE;float z=dot(e,AZ);gl_Position=vec4(dot(e,AX)/(TALL*TALL*ASP),dot(e,AY)/(TALL*TALL),0.,z);if(z<.05)gl_Position=vec4(9.,9.,9.,1.);}`;
   var SKIN = `precision highp sampler2D;in vec3 at_;in vec2 flat_;in float dist;uniform sampler2D GA,GB,PIC,LOW_;uniform vec3 EYE,TINT,BODY,SKYC,AX,AY,AZ;uniform float CLOUD,SA,SB,SHINE,ROUGH,HAS,UNDER,TI,FAR,ASP,TALL,EXPO,SHOW;uniform vec4 LP[4],LC[4];uniform int LAMPS;out vec4 o;
 float h2(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -3840,15 +3854,17 @@ vec4 back(vec2 q,float l){vec4 c=HAS>.5?textureLod(PIC,q,l):vec4(0.);return UNDE
 vec3 sky(vec3 d,float blur){float up=max(d.y,0.);vec3 s=mix(SKYC*vec3(.95,.97,1.),SKYC*vec3(.36,.55,.9),pow(up,.45));float z=dot(d,AZ);if(HAS+UNDER>.5&&z>.05){vec2 q=vec2(dot(d,AX)/(TALL*TALL*ASP),dot(d,AY)/(TALL*TALL))/z*.5+.5;q=1.-abs(1.-mod(q,2.));vec4 c=back(q,2.+blur*4.);s=mix(s,lin(c.a>0.?c.rgb/max(c.a,1e-3):vec3(0.)),c.a*.8);}return s;}
 void main(){float la=max(0.,log2(max(length(dFdx(flat_)),length(dFdy(flat_)))*float(textureSize(GA,0).x)/SA)),lb=max(0.,log2(max(length(dFdx(flat_)),length(dFdy(flat_)))*float(textureSize(GB,0).x)/SB));vec4 a=textureLod(GA,flat_/SA,la),b=textureLod(GB,flat_/SB,lb);
   vec3 to=at_-EYE,v=normalize(-to);float far=length(to);vec2 g=a.xy+b.xy;vec3 n=normalize(vec3(-g.x,1.,-g.y));float c=max(dot(n,v),.02);
+  // Far out each point stands for many waves, and one sees the sides that face the eye. They mirror less than a flat sea would, and higher sky. So a sea keeps its own colour up to the horizon.
+  float many=smoothstep(.5,4.,la+lb*.5);c=mix(c,sqrt(c*c+.045),many);
   // Seen flat, a rough sea mirrors less than a still one would.
-  float blur=clamp(ROUGH+min(la,6.)*.06,0.,1.),k=mix(.02+.98*pow(1.-c,5.*exp(-1.2*blur)),.02+.98*pow(1.-c,5.)/(1.+blur*6.),.35);vec3 r=reflect(-v,n);r.y=abs(r.y);
+  float blur=clamp(ROUGH+min(la,6.)*.06,0.,1.),k=mix(.02+.98*pow(1.-c,5.*exp(-1.2*blur)),.02+.98*pow(1.-c,5.)/(1.+blur*6.),.35);vec3 r=reflect(-v,n);r.y=mix(abs(r.y),sqrt(r.y*r.y+.12),many);
   vec3 col=sky(normalize(r),blur)*k*SHINE;float hi=a.z+b.z;vec3 sun=LAMPS>0?LP[0].xyz:vec3(0.,1.,0.);
   // Light that went into the water comes out again in its colour, most of all through thin crests with the sun behind them.
   vec3 deep=BODY*(SKYC*.42+(LAMPS>0?LC[0].rgb*max(sun.y,0.)*.35:vec3(0.)));float thin=max(0.,hi)*pow(max(dot(v,-normalize(sun*vec3(1.,.2,1.)-n*.35)),0.),3.);if(LAMPS>0)deep+=mix(TINT*TINT,BODY*2.5,min(CLOUD/9.,.85))*LC[0].rgb*min(thin*.2,.4);deep+=BODY*SKYC*clamp(hi*.22,-.2,.6);col+=deep*(1.-k);
   for(int i=0;i<LAMPS;i++){vec3 h=normalize(LP[i].xyz+v);float s=max(dot(n,h),0.),e=mix(500.,50.,blur);col+=LC[i].rgb*pow(s,e)*(e+8.)*.012*mix(.04,1.,pow(1.-max(dot(h,v),0.),5.))*SHINE;}
   // Foam is a net of bubbles that opens up as it gets old.
   float fo=a.w*1.05+b.w*.55;if(fo>.02){vec2 q=flat_+g*.6;float w=clamp(1.-far/260.,0.,1.),t=mix(.5,.5*net(q*1.9+cloud(q*.7)*1.5)*1.5+.5*net(q*6.3+cloud(q*2.)*1.2)*1.3,w),m=smoothstep(.02,.5,fo*1.25-t*.62*(1.-smoothstep(.35,.95,fo)));vec3 l=SKYC*.62;for(int i=0;i<LAMPS;i++)l+=LC[i].rgb*max(dot(n,LP[i].xyz),0.)*.5;col=mix(col,l*(.82+.18*cloud(q*9.)),clamp(m,0.,1.)*.94);}
-  float haze=1.-exp(-far/FAR*2.2);haze*=haze;vec3 s=sky(normalize(vec3(to.x,.02*far,to.z)),.6);col=mix(col,s,haze*.85);o=vec4(col*EXPO,1.);if(SHOW>.5)o=vec4(vec3(SHOW>1.5?clamp(.5+hi*.2,0.,1.):1.),1.);}`;
+  float haze=1.-exp(-far/FAR*2.2);haze*=haze;vec3 s=sky(normalize(vec3(to.x,.02*far,to.z)),.6);col=mix(col,s,haze*.6);o=vec4(col*EXPO,1.);if(SHOW>.5)o=vec4(vec3(SHOW>1.5?clamp(.5+hi*.2,0.,1.):1.),1.);}`;
   var FILM3 = `uniform sampler2D S;uniform int MANY,SHOW;out vec4 o;vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c));}
 void main(){ivec2 a=ivec2(gl_FragCoord.xy)*MANY;o=vec4(0.);for(int y=0;y<MANY;y++)for(int x=0;x<MANY;x++){vec4 s=texelFetch(S,a+ivec2(x,y),0);vec3 c=s.rgb;float m=max(c.r,max(c.g,c.b));if(m>.7){float k=.7+.3*(1.-exp(-(m-.7)/.3));c=mix(c/m*k,vec3(k),smoothstep(1.,6.,m)*.8);}o+=vec4((SHOW>0?c:clamp(srgb(c),0.,1.))*s.a,s.a);}o/=float(MANY*MANY);}`;
   var Sea = class {
@@ -3966,7 +3982,7 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(F,f,0),v=texelFetch
     float best=0.;ivec2 at_=ivec2(0);for(int i=0;i<3;i++){int k=int(h13(id,31+i)*MANY);ivec2 q=ivec2(k%SIDE,k/SIDE);vec4 w=texelFetch(P,q,0);if(w.w<0.||(all(greaterThan(w.xyz,QA))&&all(lessThan(w.xyz,QB))))continue;float a=tri(A,w.xyz,N).x;if(a>best){best=a;at_=q;}}
     if(h13(id,40)>=1.-exp(-best*MUCH*DT*14.))return;vec4 w=texelFetch(P,at_,0);vec3 r=vec3(h13(id,41),h13(id,42),h13(id,43))-.5,go=texelFetch(V,at_,0).xyz;float h=min(h13(id,46),.999);o=vec4(w.xyz+r,LIFE*(.35+1.3*h13(id,44)*h13(id,45)));
     // Close to the surface about half of them are thrown out of it as drops. What hits the water bounces off it, a few fly far and most do not.
-    float full=tri(B,w.xyz,N).x;if(full<.95&&h13(id,47)<.6){const vec2 e=vec2(1.,0.);vec3 up=-vec3(tri(B,w.xyz+e.xyy,N).x-tri(B,w.xyz-e.xyy,N).x,tri(B,w.xyz+e.yxy,N).x-tri(B,w.xyz-e.yxy,N).x,tri(B,w.xyz+e.yyx,N).x-tri(B,w.xyz-e.yyx,N).x);up=normalize(up+vec3(0.,.35,0.));float s=length(go),far=h13(id,48);go-=up*min(dot(go,up),0.);go=go*.75+normalize(up+r*2.2)*s*(.06+.6*far*far*far);o.xyz+=up*(1.2-full);h+=2.;}
+    float full=tri(B,w.xyz,N).x;if(full<.95&&h13(id,47)<.72){const vec2 e=vec2(1.,0.);vec3 up=-vec3(tri(B,w.xyz+e.xyy,N).x-tri(B,w.xyz-e.xyy,N).x,tri(B,w.xyz+e.yxy,N).x-tri(B,w.xyz-e.yxy,N).x,tri(B,w.xyz+e.yyx,N).x-tri(B,w.xyz-e.yyx,N).x);up=normalize(up+vec3(0.,.35,0.));float s=length(go),far=h13(id,48);go-=up*min(dot(go,up),0.);go=go*.75+normalize(up+r*2.2)*s*(.08+.62*far*far*far*far);o.xyz+=up*(1.2-full);h+=2.;}
     else go+=r*.12*length(go);o2=vec4(go,h);return;}
   float full=tri(B,p.xyz,N).x,big=wide_(v.w);if(v.w>=4.){v.w=fract(v.w);}vec3 u=flow(U,p.xyz);bool fly=v.w>=2.;
   if(full<.2){v.y-=GRAV/H*DT;v.xyz*=exp(-DT*(.15+.75/big));p.w-=DT*.35;if(!fly)v.w+=2.;}
@@ -3993,13 +4009,13 @@ void main(){int i=gl_VertexID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(F,f
   vec3 x=(p.xyz-1.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),d=x-EYE,g=v.xyz*H;float z=dot(d,AZ);if(z<.02)return;vec2 T=vec2(TALL*TALL*ASP,TALL*TALL),q=vec2(dot(d,AX),dot(d,AY))/T/z,go=vec2(dot(g,AX),dot(g,AY))/(TALL*TALL)/z*.5*TALLPX*OPEN;
   float px=SIZE*(fly?.5:on?1.3:.7)*w/(z*TALL)*TALLPX,wide=max(px,1.),a=min(1.,px*px)*smoothstep(0.,.06,p.w);vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-max(0.,far-at_-(on?SIZE*8.:0.))*MURK);
   a*=smoothstep(TRIM,TRIM+max(FADE,.25),(p.x-1.)*H+(TRIM>0.||FADE>0.?0.:9.));if(FADE>0.){vec3 e=min(p.xyz-1.,vec3(N.n)-1.-p.xyz)*H;a*=smoothstep(0.,FADE,min(e.x,e.z));}if(!fly)a*=smoothstep(6.,14.,px);if(a<.004)return;
-  float run=fly?length(go):0.,size=wide+run;sort=fly?1.:on?2.:3.;way=vec4(run>.01?go/run:vec2(1.,0.),run/size,wide/size);sun=vec4(dot(SUN,normalize(AX)),dot(SUN,normalize(AY)),-dot(SUN,normalize(AZ)),size);if(on)way=vec4(0.,0.,max(.45,abs(normalize(d).y)),1.);
+  float run=fly?min(length(go),wide*1.4+1.5):0.,size=wide+run;sort=fly?1.:on?2.:3.;way=vec4(run>.01?go/run:vec2(1.,0.),run/size,wide/size);sun=vec4(dot(SUN,normalize(AX)),dot(SUN,normalize(AY)),-dot(SUN,normalize(AZ)),size);if(on)way=vec4(0.,0.,max(.45,abs(normalize(d).y)),1.);
   float dark=0.;for(int k=1;k<6;k++)dark+=clamp(.6-tri(FI,p.xyz*2.+SUN*float(k)*1.6,M).x,0.,1.);
   // The share of the time that a fast drop is at each place of its streak.
   col=vec4(SKY*.62+SUNC*.5*exp(-dark*.22),fly?a*wide/(wide+run*.8):a);gl_PointSize=min(size,64.);gl_Position=vec4(q,0.,1.);}`;
   var SOFT2 = `flat in vec4 col;flat in vec4 way;flat in vec4 sun;flat in float sort;uniform sampler2D RAW;uniform vec3 SKY,SUNC;uniform vec2 RES;out vec4 o;void main(){vec2 q=vec2(gl_PointCoord.x,1.-gl_PointCoord.y)*2.-1.;float a=col.a;
   if(sort<1.5){float l=clamp(dot(q,way.xy),-way.z,way.z);vec2 c=(q-way.xy*l)/way.w;float r=dot(c,c);if(r>1.)discard;float wide=sun.w*way.w;if(wide<2.5){o=vec4(col.rgb,1.)*a*(1.-r)*1.5;return;}
-    float z=sqrt(1.-r);vec3 n=vec3(c,z);vec4 b=textureLod(RAW,gl_FragCoord.xy/RES-c*(.5+r)*(6.+wide)/RES,1.);vec3 s=mix(SKY*mix(.95,.3,smoothstep(-.6,.6,c.y)),b.rgb,min(b.a,1.));s*=mix(.45,1.05,smoothstep(0.,.55,z));s+=SUNC*(pow(max(dot(n,normalize(sun.xyz+vec3(0.,0.,1.))),0.),50.)*5.+pow(max(dot(n,normalize(vec3(-sun.xy,.6))),0.),8.)*.55);o=vec4(s,1.)*a*3.*smoothstep(1.,.8,r);return;}
+    float z=sqrt(1.-r);vec3 n=vec3(c,z);vec4 b=textureLod(RAW,gl_FragCoord.xy/RES-c*(.5+r)*(6.+wide)/RES,1.);vec3 s=mix(SKY*mix(.95,.3,smoothstep(-.6,.6,c.y)),b.rgb,min(b.a,1.));s*=mix(.45,1.05,smoothstep(0.,.55,z));s+=SUNC*(pow(max(dot(n,normalize(sun.xyz+vec3(0.,0.,1.))),0.),50.)*5.+pow(max(dot(n,normalize(vec3(-sun.xy,.6))),0.),8.)*.55);o=vec4(s,1.)*a*3.*smoothstep(1.,.75,r)*mix(1.,smoothstep(1.,.35,abs(l)/max(way.z,.01)),min(way.z*1.6,1.));return;}
   float flat_=sort<2.5?way.z:1.;q.y/=flat_;float r=dot(q,q);if(r>1.)discard;float z=sqrt(1.-r),rim=pow(1.-z,2.2),edge=smoothstep(1.,.9,r);vec3 n=vec3(q,z);float hot=pow(max(dot(n,normalize(sun.xyz+vec3(0.,0.,1.))),0.),70.)+.35*pow(max(dot(n,normalize(vec3(-sun.xy,1.2))),0.),40.);float k=(sort<2.5?.06+.75*rim:.02+.4*rim)*edge;o=(vec4(col.rgb*1.15,1.)*k+vec4(SUNC*2.,1.)*hot*.8)*a;}`;
   var NETS = `out vec4 o;vec2 at2(ivec2 c,int m,int s){c=(c%m+m)%m;return vec2(h13(ivec3(c,s),3),h13(ivec3(c,s),4));}
 float net(vec2 p,int m,int s){vec2 i=floor(p),f=p-i;float a=9.,b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),r=g+at2(ivec2(i+g),m,s)-f;float d=length(r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return b-a;}
@@ -4075,7 +4091,7 @@ void main(){vec2 q=u;float a=net(q*16.,16,1),b=net(q*40.,40,2),c=net(q*96.,96,5)
     /** Adds the drops and bubbles up into a picture: their light, and how much they cover. */
     draw(to, k, eye) {
       this.card.clear(to);
-      this.card.points(FLAKE, SOFT2, this.side ** 2, [to], { ...eye, LIFE: k.life, F: this.p.a, G: this.v.a, SIDE: { i: this.side }, SIZE: k.size, OPEN: 1 / 400, RES: [to.w, to.h] });
+      this.card.points(FLAKE, SOFT2, this.side ** 2, [to], { ...eye, LIFE: k.life, F: this.p.a, G: this.v.a, SIDE: { i: this.side }, SIZE: k.size, OPEN: 1 / 700, RES: [to.w, to.h] });
     }
   };
 
@@ -4111,19 +4127,17 @@ bool wall(ivec3 c){return any(lessThan(vec3(c),LO))||any(greaterThan(vec3(c),vec
 bool wall(ivec3 c){return any(lessThan(vec3(c),LO))||any(greaterThan(vec3(c),vec3(N.n-1)-HI));}
 vec4 near(vec3 p){vec4 r=vec4(0.,0.,0.,1e3);vec3 x=world(p);for(int i=0;i<BLN;i++){${SHAPE_OF2("BL", "i", ROWS3 + 1)}float e=body(s,x)/H;if(e<r.w)r=vec4(BL[i*${ROWS3 + 1}+${ROWS3}].xyz,e);}return r;}
 void main(){ivec3 c=cell(N);vec3 p=vec3(c);vec4 m=near(p+.5);o=vec4(1.,1.,1.,m.w);v=vec4(m.xyz,0.);for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(wall(c)||wall(c-e)){o[i]=0.;continue;}vec3 f=vec3(.5);f[i]=0.;if(m.w<3.)o[i]=clamp(near(p+f).w+.5,0.,1.);if(o[i]<.02)o[i]=0.;}}`);
-  var DROP2 = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out vec3 r;flat out vec3 vel;flat out ivec3 b;
-void main(){int i=gl_VertexID/3,k=gl_VertexID-i*3-1;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(P,f,0);gl_PointSize=3.;gl_Position=vec4(9.,9.,9.,1.);r=vel=vec3(0.);b=ivec3(0);if(p.w<0.)return;
-  ivec3 c=ivec3(floor(p.xyz)),l=c+ivec3(0,0,k);if(l.z<0||l.z>=N.n.z||any(lessThan(c.xy,ivec2(1)))||any(greaterThan(c.xy,N.n.xy-2)))return;ivec2 q=at(l,N);r=p.xyz-vec3(c);vel=texelFetch(V,f,0).xyz;b=ivec3(q,k);gl_Position=vec4((vec2(q)+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`;
-  var LAND2 = `flat in vec3 r;flat in vec3 vel;flat in ivec3 b;layout(location=0) out vec4 o;layout(location=1) out vec4 w;
-void main(){ivec2 e=ivec2(gl_FragCoord.xy)-b.xy;vec3 d=vec3(e,b.z)-r,s=max(1.-abs(d),0.),m=max(1.-abs(d+.5),0.);w=vec4(s.x*m.y*m.z,m.x*s.y*m.z,m.x*m.y*s.z,m.x*m.y*m.z);o=vec4(w.xyz*vel,e==ivec2(0)&&b.z==0?1.:0.);}`;
-  var HOLD = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out float a;void main(){ivec2 f=ivec2(gl_VertexID%SIDE,gl_VertexID/SIDE);vec4 p=texelFetch(P,f,0);a=max(texelFetch(V,f,0).w,0.);gl_PointSize=1.;ivec3 c=ivec3(p.xyz);gl_Position=p.w<0.||any(lessThan(c,ivec3(0)))||any(greaterThanEqual(c,N.n))?vec4(9.,9.,9.,1.):vec4((vec2(at(c,N))+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`;
-  var HELD = "flat in float a;out vec4 o;void main(){o=vec4(a,1.,0.,0.);}";
+  var DROP2 = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out vec3 r;flat out vec4 vel;flat out ivec3 b;
+void main(){int i=gl_VertexID/3,k=gl_VertexID-i*3-1;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(P,f,0);gl_PointSize=3.;gl_Position=vec4(9.,9.,9.,1.);r=vec3(0.);vel=vec4(0.);b=ivec3(0);if(p.w<0.)return;
+  ivec3 c=ivec3(floor(p.xyz)),l=c+ivec3(0,0,k);if(l.z<0||l.z>=N.n.z||any(lessThan(c.xy,ivec2(1)))||any(greaterThan(c.xy,N.n.xy-2)))return;ivec2 q=at(l,N);r=p.xyz-vec3(c);vel=texelFetch(V,f,0);b=ivec3(q,k);gl_Position=vec4((vec2(q)+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`;
+  var LAND2 = `flat in vec3 r;flat in vec4 vel;flat in ivec3 b;layout(location=0) out vec4 o;layout(location=1) out vec4 w;
+void main(){ivec2 e=ivec2(gl_FragCoord.xy)-b.xy;vec3 d=vec3(e,b.z)-r,s=max(1.-abs(d),0.),m=max(1.-abs(d+.5),0.);w=vec4(s.x*m.y*m.z,m.x*s.y*m.z,m.x*m.y*s.z,m.x*m.y*m.z);o=vec4(w.xyz*vel.xyz,e==ivec2(0)&&b.z==0?1.+clamp(vel.w,0.,.98)*.03125:0.);}`;
   var BITS = "bvec3 bits(float w){int b=int(w+.5);return bvec3(b&1,b&2,b&4);}float pack(bvec3 k){return float(int(k.x)|(int(k.y)<<1)|(int(k.z)<<2));}";
-  var PUSH2 = byName2(`uniform sampler2D A,B,AR;${WALLS}uniform vec3 G;uniform float DT,DRAG,REST;${BODY2}${LIST2("FO", MOST_FORCES2, 3)}${LIST2("WA", MOST_WAVES, ROWS3 + 1)}${BITS}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;layout(location=2) out vec4 o3;
+  var PUSH2 = byName2(`uniform sampler2D A,B;${WALLS}uniform vec3 G;uniform float DT,DRAG,REST;${BODY2}${LIST2("FO", MOST_FORCES2, 3)}${LIST2("WA", MOST_WAVES, ROWS3 + 1)}${BITS}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;layout(location=2) out vec4 o3;
 vec3 storm(vec3 p,int s){return vec3(noise(p,s),noise(p+vec3(31.4,0.,0.),s+3),noise(p+vec3(0.,17.7,0.),s+5));}
 /** How full a cube is, 1 is just right. What fell onto the wall beside it counts too, or water would gather there unseen. A wall is as full as what is next to it. */
 float full(ivec3 c){ivec3 q=clamp(c,ivec3(LO),N.n-1-ivec3(HI));float s=get(B,q,N).w;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(q[i]==1&&LO[i]>.5)s+=get(B,q-e,N).w;if(q[i]==N.n[i]-2&&HI[i]>.5)s+=get(B,q+e,N).w;}return s/(REST*clamp(.5+get(W,q,N).w,.4,1.));}
-void main(){ivec3 c=cell(N);vec4 m=texelFetch(A,ivec2(gl_FragCoord.xy),0),w=texelFetch(B,ivec2(gl_FragCoord.xy),0);vec4 ar=texelFetch(AR,min(ivec2(gl_FragCoord.xy),textureSize(AR,0)-1),0)*.125;o3=vec4(full(c),m.w,ar.xy);bvec3 k=greaterThan(w.xyz,vec3(1e-4));o=vec4(0.);for(int i=0;i<3;i++)if(k[i])o[i]=m[i]/w[i];o.w=pack(k);o2=o;if(o.w<.5)return;
+void main(){ivec3 c=cell(N);vec4 m=texelFetch(A,ivec2(gl_FragCoord.xy),0),w=texelFetch(B,ivec2(gl_FragCoord.xy),0);vec2 ar=vec2(max(fract(m.w+.0005)-.001,0.)*4.,floor(m.w+.0005)*.125);o3=vec4(full(c),m.w,ar);bvec3 k=greaterThan(w.xyz,vec3(1e-4));o=vec4(0.);for(int i=0;i<3;i++)if(k[i])o[i]=m[i]/w[i];o.w=pack(k);o2=o;if(o.w<.5)return;
   // Water full of bubbles is lighter, and rises where it is under water.
   float lift=ar.y>0.?ar.x/ar.y*.25*smoothstep(1.5,.5,abs(o.y)*H)*smoothstep(.7,1.,o3.x):0.;
   for(int i=0;i<3;i++){if(!k[i])continue;vec3 f=vec3(.5);f[i]=0.;vec3 x=world(vec3(c)+f),a=G*(1.-lift*2.);
@@ -4260,7 +4274,6 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     v;
     sum;
     how;
-    held;
     rich;
     u;
     was;
@@ -4320,7 +4333,7 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     }
     drop() {
       this.foam?.drop();
-      this.card.free(this.p, this.v, this.sum, this.how, this.rich, this.u, this.was, this.walls, this.moves, this.thin, this.edges, this.third, this.bent, this.held, this.blank, ...this.levels.flatMap((l) => [l.k, l.p]));
+      this.card.free(this.p, this.v, this.sum, this.how, this.rich, this.u, this.was, this.walls, this.moves, this.thin, this.edges, this.third, this.bent, this.blank, ...this.levels.flatMap((l) => [l.k, l.p]));
     }
     step(s2, dt) {
       const c4 = this.card, N2 = this.n, { flow, tank } = s2, on = Number, LO = [on(tank.sides), on(tank.floor), on(tank.sides)], HI = [on(tank.sides), on(tank.top), on(tank.sides)], body = { SZ: this.size, TI: this.time, H: this.h, SEED: { i: Math.round(s2.seed) }, PIC: s2.picture ?? this.blank }, walls = { W: this.walls, N: N2, LO, HI }, SIDE = { i: this.side };
@@ -4330,13 +4343,8 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
       c4.clear(this.sum, this.how);
       c4.points(DROP2, LAND2, this.many * 3, [this.sum, this.how], { P: this.p.a, V: this.v.a, N: N2, SIDE });
       const airy = !!s2.froth?.much || s2.sources.some((q) => q.air);
-      if (airy) {
-        this.held ??= c4.tex(N2.w, N2.h);
-        c4.clear(this.held);
-        c4.points(HOLD, HELD, this.many, [this.held], { P: this.p.a, V: this.v.a, N: N2, SIDE });
-      }
       this.airy = airy;
-      c4.run(PUSH2, [this.was, this.u.a, this.rich], { ...body, ...walls, AR: airy ? this.held : this.blank, A: this.sum, B: this.how, REST: EACH2, G: down, DT: dt, DRAG: flow.drag, FO: list2(MOST_FORCES2, 3, s2.forces.map((f4) => [...f4.pos, FORCE_KINDS.indexOf(f4.kind), ...f4.dir, f4.radius, f4.power, f4.grain, f4.pace, 0])), FON: { i: Math.min(MOST_FORCES2, s2.forces.length) }, ...this.waves(s2) });
+      c4.run(PUSH2, [this.was, this.u.a, this.rich], { ...body, ...walls, A: this.sum, B: this.how, REST: EACH2, G: down, DT: dt, DRAG: flow.drag, FO: list2(MOST_FORCES2, 3, s2.forces.map((f4) => [...f4.pos, FORCE_KINDS.indexOf(f4.kind), ...f4.dir, f4.radius, f4.power, f4.grain, f4.pace, 0])), FON: { i: Math.min(MOST_FORCES2, s2.forces.length) }, ...this.waves(s2) });
       if (flow.thick > 0) {
         const k = flow.thick * dt / (this.h * this.h), rounds = Math.min(48, Math.ceil(6 + Math.sqrt(k) * 3.2));
         this.thin ??= c4.tex(N2.w, N2.h);
