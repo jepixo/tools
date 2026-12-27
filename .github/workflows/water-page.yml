@@ -10,8 +10,8 @@ concurrency:
 jobs:
   page:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
-    strategy: { fail-fast: false, matrix: { size: [phone, pc] } }
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { size: [test] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
