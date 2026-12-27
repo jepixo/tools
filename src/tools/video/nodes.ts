@@ -4,6 +4,7 @@ import { FX_DIALS, effectOf } from './effects';
 import type { Dial } from './model';
 import { SHADERS, shadeDials, shaderOf } from './shaders';
 import type { Group } from './shade';
+import type { Baked } from './fire/fires';
 
 /** Colour corrections one after the other, as on a colourist's page. Each one works on what the one before it made. */
 export type Pt = [number, number];
@@ -29,7 +30,7 @@ export interface ColourNode {
 }
 /** What only shader nodes have. */
 export interface ColourNode {
-  /** A shader node shows its picture. */ seen?: boolean; /** Which shader node it is. */ op?: string; /** What is wired into its inputs: `node` or `node:output`. */ ins?: Record<string, string>; /** Its own words: names, texts, code. */ say?: Record<string, string>; /** The output the finished picture leaves from, and the one that cuts it. */ port?: string; cutPort?: string; /** Shader nodes that were put together to be worked out at once. Never saved. */ group?: Group;
+  /** A shader node shows its picture. */ seen?: boolean; /** Which shader node it is. */ op?: string; /** What is wired into its inputs: `node` or `node:output`. */ ins?: Record<string, string>; /** Its own words: names, texts, code. */ say?: Record<string, string>; /** The output the finished picture leaves from, and the one that cuts it. */ port?: string; cutPort?: string; /** Shader nodes that were put together to be worked out at once. Never saved. */ group?: Group; /** The pictures of a fire that were made ahead. */ baked?: Baked;
 }
 export interface Shape { t: number; p: Pt[] }
 /** What can change its form over time: curves, the simple outline, and shapes of a drawn mask. */

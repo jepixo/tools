@@ -1,6 +1,7 @@
 import { AXES, dialId, inputsOf, moreDials, optsOf, outputsOf, scriptOf, shaderOf, sockDials, type Bundle, type Ctx, type Shader, type Sock, type SockKind } from './shaders';
 import { SURFACE, partsFor } from './shadelib';
 import type { ColourNode } from './nodes';
+import { isFire, isFirePicture, pictured, showOf, type FireStep } from './fire/nodes';
 
 /** Turns shader nodes that are wired together into one program for the graphics card. Wires are written as `node` or `node:output`. */
 const IN = 'in';
@@ -41,7 +42,7 @@ type Slot = { n: number; at: number; keys: string[]; rest: number[]; light?: boo
 export type Pic = { ref: string } | { curve: number };
 export interface Built { code: string; slots: Slot[]; room: number; pics: Pic[]; /** Changes by itself. */ moves: boolean; scripts: number }
 /** Shader nodes that one program does the work of. */
-export interface Group { key: string; nodes: ColourNode[]; built: Built; plain: () => Built; /** What takes the place of the clip, in graphs that were joined. */ base?: string }
+export interface Group { key: string; nodes: ColourNode[]; built: Built; plain: () => Built; /** What takes the place of the clip, in graphs that were joined. */ base?: string; /** It is no program but a picture of a fire. */ fire?: FireStep & { /** What of the picture counts: how see-through it is, how bright or how dark. */ by: number } }
 interface Piece { gives: string[]; code: string }
 interface Scope { lines: string[]; memo: Map<string, Record<string, unknown>>; kept: Map<string, string>; world: boolean; sunk: boolean; n: number }
 
@@ -84,7 +85,7 @@ const ROOM = 'vec3 b=normalize(d+1e-6);float up=b.y*.5+.5;vec3 s=mix(vec3(.05),v
 
 const MOST_PICS = 14, MOST_ROOM = 180;
 /** What all nodes above some wires are, a node only once. */
-const above = (by: Map<string, ColourNode>, refs: string[], skip?: (s: Sock) => boolean): ColourNode[] => { const out: ColourNode[] = [], seen = new Set<string>(), go = [...refs]; while (go.length) { const n = by.get(bare(go.shift()!)); if (!n || n.kind !== 'shade' || seen.has(n.id)) continue; seen.add(n.id); out.push(n); for (const i of inputsOf(n)) { const w = wireOf(n, i.id); if (w && !skip?.(i)) go.push(w); } } return out; };
+const above = (by: Map<string, ColourNode>, refs: string[], skip?: (s: Sock) => boolean): ColourNode[] => { const out: ColourNode[] = [], seen = new Set<string>(), go = [...refs]; while (go.length) { const n = by.get(bare(go.shift()!)); if (!n || n.kind !== 'shade' || isFire(n) || seen.has(n.id)) continue; seen.add(n.id); out.push(n); for (const i of inputsOf(n)) { const w = wireOf(n, i.id); if (w && !skip?.(i)) go.push(w); } } return out; };
 
 class Maker {
   private levels: Piece[][] = [[], [], [], []]; private made = new Map<string, string>(); private globals = new Set<string>(); private slots: Slot[] = []; private floats: [number, number] | null = null; private room = 0; private pics: Pic[] = []; private scripts = 0; private n = 0;
@@ -109,7 +110,7 @@ class Maker {
   /** The code of what comes out of a wire, as another kind of value. */
   wire(s: Scope, ref: string, want: SockKind): string {
     const n = this.by.get(bare(ref));
-    if (bare(ref) === IN || (n && n.kind !== 'shade')) { if (!GL[want]) return ZERO[want] ?? ''; const x = `${bare(ref) === IN ? 'CLIP(Q)' : `tap(${this.picture(bare(ref))},Q)`}.rgb`; return want === 'f' ? `lu(${x})` : want === 'v' ? x : want === 'c' ? `tolin(${x})` : `lit(tolin(${x}))`; }
+    if (bare(ref) === IN || (n && (n.kind !== 'shade' || isFire(n)))) { if (!GL[want] || (isFire(n) && !isFirePicture(n))) return ZERO[want] ?? ''; const x = `${bare(ref) === IN ? 'CLIP(Q)' : `tap(${this.picture(isFire(n) ? tidy(n!, portOf(ref)) : bare(ref))},Q)`}.rgb`; return want === 'f' ? `lu(${x})` : want === 'v' ? x : want === 'c' ? `tolin(${x})` : `lit(tolin(${x}))`; }
     const o = n && outletOf(n, portOf(ref)); if (!n || !o) return ZERO[want] ?? ''; return turn(this.out(s, n, o), o.t, want);
   }
   private out(s: Scope, n: ColourNode, o: Sock): string {
@@ -197,6 +198,8 @@ const spread = (id: string) => { let h = 2166136261; for (let i = 0; i < id.leng
 /** Where the sliders stand now. */
 export const valuesOf = (g: { nodes: ColourNode[]; built: Built }): Float32Array => { const d = new Float32Array(g.built.room * 4); for (const s of g.built.slots) { const n = g.nodes[s.n]; s.keys.forEach((k, i) => { d[s.at + i] = s.ran ? spread(n.id) : toLight(n.v[k] ?? s.rest[i], s.light); }); } return d; };
 
+/** A fire has no program of its own here. */
+const EMPTY: Built = { code: '', slots: [], room: 1, pics: [], moves: false, scripts: 0 };
 const cache = new Map<string, Built>();
 /** Whether what a node does cannot be told by sliders alone. */
 const wordy = (x: Shader) => x.group === 'Shader text' || x.ins.some((i) => i.t === 't');
@@ -211,9 +214,9 @@ const group = (whole: ColourNode[], ref: string, out: boolean, mat?: ColourNode)
 export const collapse = (whole: Node[], end?: string, cut?: string, peek = false): { list: Node[]; end?: string; cut?: string } => {
   if (!whole.some((n) => n.kind === 'shade')) return { list: whole, end, cut }; const by = new Map(whole.map((n) => [n.id, n])), roots = new Map<string, Group>(), mats = peek ? whole.filter((m) => m.op === 'material' && !m.off) : [];
   const clean = (r: string) => { const n = by.get(bare(r)); return n?.kind === 'shade' ? tidy(n, portOf(r)) : bare(r); };
-  const root = (r: string, out = false): string => { const c = clean(r), n = by.get(bare(c)); if (n?.kind !== 'shade') return c; const id = c; if (!roots.has(id)) { const mat = peek && out && n.op !== 'material' ? mats.find((m) => above(by, [m.id]).includes(n)) : undefined, g = group(whole, c, out, mat); roots.set(id, g); g.built.pics.forEach((p) => { if ('ref' in p && p.ref !== IN) root(p.ref); }); if (g.base) g.base = root(g.base); } return id; };
+  const root = (r: string, out = false): string => { const c = clean(r), n = by.get(bare(c)); if (n?.kind !== 'shade') return c; const id = c; if (!roots.has(id) && isFire(n)) { const p = isFirePicture(n) ? pictured(whole, n.id) : undefined, fire = { id: n.id, show: showOf(portOf(c)), pics: [] as string[], by: p?.by ?? 0 }; roots.set(id, { key: 'fire', nodes: [n], built: EMPTY, plain: () => EMPTY, fire }); if (p && (bare(p.ref) === IN || by.has(bare(p.ref)))) fire.pics = [bare(p.ref) === IN ? IN : root(p.ref)]; } if (!roots.has(id)) { const mat = peek && out && n.op !== 'material' ? mats.find((m) => above(by, [m.id]).includes(n)) : undefined, g = group(whole, c, out, mat); roots.set(id, g); g.built.pics.forEach((p) => { if ('ref' in p && p.ref !== IN) root(p.ref); }); if (g.base) g.base = root(g.base); } return id; };
   const e = end ? root(end, true) : end, k = cut ? root(cut) : cut; const plain = whole.map((n) => (n.kind === 'shade' ? n : { ...n, from: n.from.map((r) => root(r)), mask: n.mask ? root(n.mask) : n.mask }));
-  const list = plain.flatMap((n): Node[] => (n.kind !== 'shade' ? [n] : [...roots].filter(([id]) => bare(id) === n.id).map(([id, g]) => ({ id, v: {}, kind: 'shade' as const, group: g, ...(id === k ? { alpha: true, alphaOut: n.alphaOut } : {}), from: [...new Set(g.built.pics.flatMap((p) => ('ref' in p ? [p.ref === IN ? g.base ?? IN : p.ref] : [])))] }))));
+  const list = plain.flatMap((n): Node[] => (n.kind !== 'shade' ? [n] : [...roots].filter(([id]) => bare(id) === n.id).map(([id, g]) => ({ id, v: {}, kind: 'shade' as const, group: g, ...(id === k ? { alpha: true, alphaOut: n.alphaOut } : {}), from: g.fire ? g.fire.pics : [...new Set(g.built.pics.flatMap((p) => ('ref' in p ? [p.ref === IN ? g.base ?? IN : p.ref] : [])))] }))));
   return { list, end: e, cut: k };
 };
 /** Whether a shader node changes by itself. */
