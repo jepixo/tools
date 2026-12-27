@@ -32,7 +32,7 @@ jobs:
     if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2'
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    strategy: { fail-fast: false, matrix: { include: [{ name: car5-look, what: 'studio/shots -g car --retries=0' }, { name: car5-0, what: 'studio/shots -g car --retries=0' }, { name: car5-1, what: 'studio/shots -g car --retries=0' }, { name: car5-2, what: 'studio/shots -g car --retries=0' }, { name: car5-3, what: 'studio/shots -g car --retries=0' }, { name: car5-4, what: 'studio/shots -g car --retries=0' }, { name: car5-5, what: 'studio/shots -g car --retries=0' }, { name: track4, what: 'studio/tracker studio/solver studio/ride' }, { name: fire12, what: 'studio/fire' }] } }
+    strategy: { fail-fast: false, max-parallel: 4, matrix: { include: [{ name: car5-look, what: 'studio/shots -g car --retries=0' }, { name: car5-0, what: 'studio/shots -g car --retries=0' }, { name: car5-1, what: 'studio/shots -g car --retries=0' }, { name: car5-2, what: 'studio/shots -g car --retries=0' }, { name: car5-3, what: 'studio/shots -g car --retries=0' }, { name: car5-4, what: 'studio/shots -g car --retries=0' }, { name: car5-5, what: 'studio/shots -g car --retries=0' }, { name: track4, what: 'studio/tracker studio/solver studio/ride' }, { name: fire12, what: 'studio/fire' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
