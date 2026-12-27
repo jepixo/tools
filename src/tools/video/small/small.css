@@ -12,5 +12,3 @@
 .vid-wait { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 6px 14px; overflow: hidden; border-radius: 12px; background: var(--box); } .vid-wait > :is(span, button) { position: relative; z-index: 1; } .vid-wait > i { position: absolute; inset: 0 auto 0 0; background: var(--soft-hue); transition: width 150ms linear; }
 .vid-note { margin: 0; font-size: 13.5px; color: var(--quiet); } .landing .tool-body .vid-hand { cursor: pointer; } .vid-hand small { overflow: hidden; max-width: 22ch; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet); } .vid-ends { align-self: end; }
 .vid-files { display: flex; flex-wrap: wrap; gap: 8px; }
-/* Play and Export stay in view while the knobs are scrolled. On a phone tool.css does that for every tool. */
-@media (min-width: 761px) { .landing .tool-body .vid > .row:last-child { position: sticky; z-index: 3; bottom: -28px; margin: 0 -6px; padding: 14px 6px 10px; background: linear-gradient(transparent, var(--ground) 14px); } }
