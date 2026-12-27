@@ -71,7 +71,9 @@ void main(){ivec3 c=cell(M);if(none(c)){o=vec4(0.);return;}vec3 p=vec3(c)+.5,wh=
   if(B2.w>0.){float g=B2.w*(1.-smoothstep(.3,.9,x.w));if(g>0.){vec4 a=vec4(0.);for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;a+=get(A,min(c+e,M.n-1),M)+get(A,max(c-e,ivec3(0)),M);}x=mix(x,a/6.,min(1.,(x.w+a.w)*4.)*g*vec4(.2,1.,0.,1.));}}
   vec3 n=vec3(M.n),lo=q/UP,hi=(n-q)/UP;if(any(lessThan(mix(vec3(1.),lo,LO),vec3(0.)))||any(lessThan(mix(vec3(1.),hi,HI),vec3(0.))))x=vec4(0.);
   vec3 w=(p/UP)*H-vec3(SZ.x*.5,0.,SZ.z*.5);float k=1.-exp(-14.*DT);
-  for(int i=0;i<EMN;i++){vec4 e=EM[i*${ROWS + 2}+${ROWS}];if(e.w<=0.)continue;${SHAPE_OF('EM', 'i', ROWS + 2)}float m=body(s,w)*e.w;if(m<=0.)continue;x.xzy=max(x.xzy,mix(x.xzy,vec3(e.x,e.y,e.z),m*k));}
+  // In a fast wind the air crosses a small emitter in less than a step. What passed through it on the way burns too, or there would be gaps.
+  vec3 way=(p-q)/UP*H;int far=int(min(4.,length(way)/(H*2.)));
+  for(int i=0;i<EMN;i++){vec4 e=EM[i*${ROWS + 2}+${ROWS}];if(e.w<=0.)continue;${SHAPE_OF('EM', 'i', ROWS + 2)}float m=body(s,w);for(int j=1;j<=far&&m<1.;j++)m=max(m,body(s,w-way*float(j)/float(far)));m*=e.w;if(m<=0.)continue;x.xzy=max(x.xzy,mix(x.xzy,vec3(e.x,e.y,e.z),m*k));}
   float b=burns(x.y,x.z);x.z-=b;x.y=min(x.y+b*B1.z,3.);x.x+=b*B1.w;x.w=min(x.w*exp(-DT/B2.z)+b*7.,1.6);
   x.y=x.y/pow(1.+3.*B2.x*DT*x.y*x.y*x.y,1./3.)*exp(-B2.x*.12*DT);x.x*=B2.y;x.z*=exp(-DT*.15);
   vec3 rim=min(mix(vec3(9.),p/UP,LO),mix(vec3(9.),(n-p)/UP,HI));x*=smoothstep(0.,3.,min(rim.x,min(rim.y,rim.z)));
