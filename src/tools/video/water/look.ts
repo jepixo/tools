@@ -118,7 +118,7 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
       if(MURK>0.){vec3 g=SKYC*(.35+.3*face.y)*shade(p,normalize(face+vec3(0.,.6,0.)));for(int j=0;j<LAMPS;j++)g+=LC[j].rgb*max(0.,(dot(face,LP[j].xyz)+.25)/1.25)*.42*shade(p+face,LP[j].xyz);float th=0.;for(int j=1;j<9;j++)th+=clamp(.5-tri(F,p+d*float(j)*1.4,M).x,0.,1.)*1.4;float m=1.-exp(-MURK*th*H);sum+=through*MILK*g*m;through*=1.-m;}
       sum+=through*GLOWS;d=refract(d,face,1./BEND);in_=true;way=0.;
       // White water: along the ray more and more of the light that comes back is from bubbles. A hand of water with a fifth of air in it lets next to nothing through.
-      if(AIRY>.5){float T=1.,s=1.3,far=0.,shake=h13(ivec3(gl_FragCoord.xy,7),1);vec3 L=vec3(0.),lit=vec3(-1.);for(int j=0;j<11;j++){vec3 q=p+d*(far+s*(.32+.36*shake));if(tri(F,q,M).x>.3)break;far+=s;float a=airy(q);if(a>.004){if(lit.x<0.)lit=white(p,normalize(face+vec3(0.,.35,0.)));float e=exp(-a*FIZZ*s*H);L+=T*(1.-e)*lit*exp(-DEEP*far*H*(1.-TINT)*5.);T*=e;if(T<.02)break;}s*=1.28;}sum+=through*L*.96;through*=T;}
+      if(AIRY>.5){float T=1.,s=1.3,far=0.,shake=h13(ivec3(gl_FragCoord.xy,7),1);vec3 L=vec3(0.),lit=vec3(-1.);for(int j=0;j<11;j++){vec3 q=p+d*(far+s*(.41+.18*shake));if(tri(F,q,M).x>.3)break;far+=s;float a=airy(q);if(a>.004){if(lit.x<0.)lit=white(p,normalize(face+vec3(0.,.35,0.)));float e=exp(-a*FIZZ*s*H);L+=T*(1.-e)*lit*exp(-DEEP*far*H*(1.-TINT)*5.);T*=e;if(T<.02)break;}s*=1.28;}sum+=through*L*.96;through*=T;}
     }else{
       soak(way);deep+=way;way=0.;vec3 e=refract(d,face,BEND);turns++;
       if(dot(e,e)<.01){d=reflect(d,face);if(turns>4){sum+=through*round_(d,.6)*.5;through=vec3(0.);break;}}
