@@ -1194,7 +1194,7 @@ export const TOOLS: ToolDefinition[] = [
     category: 'Audio',
     categories: ['Audio', 'File Conversion'],
     description: 'Turn sounds and films into MP3, WAV, M4A or Opus, one or many at once',
-    keywords: ['audio converter', 'convert audio', 'mp3 to wav', 'wav to m4a', 'wav to opus', 'flac to wav', 'ogg to wav', '24 bit wav', 'change sample rate', '44.1 khz', '48 khz', 'compress audio', 'reduce audio size', 'mp3 converter', 'wav to mp3', 'm4a to mp3', 'mp4 to mp3', 'ogg to mp3', 'flac to mp3', 'opus to mp3', 'convert to mp3', 'aac to mp3', 'whatsapp audio to mp3', '320 kbps', 'mp3 to m4a', 'webm to mp3', 'voice note to mp3'],
+    keywords: ['audio converter', 'convert audio', 'wav to m4a', 'wav to opus', 'flac to wav', 'ogg to wav', '24 bit wav', 'change sample rate', '44.1 khz', '48 khz', 'compress audio', 'reduce audio size', 'mp3 converter', 'wav to mp3', 'm4a to mp3', 'ogg to mp3', 'flac to mp3', 'opus to mp3', 'convert to mp3', 'aac to mp3', 'whatsapp audio to mp3', '320 kbps', 'mp3 to m4a', 'webm to mp3', 'voice note to mp3'],
     phrases: ['convert audio to another format', 'make an audio file smaller'],
     accepts: ['audio', 'video'],
     popular: true,
