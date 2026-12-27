@@ -9,22 +9,6 @@ import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
 import { Select } from '../parts/Select';
 
-/* 1. CGPA to Percentage */
-export const CgpaTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [cgpa, setCgpa] = useState(8.5);
-  const [scale, setScale] = useState(9.5);
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <div className="grid-2">
-        <label className="field"><span className="field-label">{t('student.cgpa')}</span><input className="input" type="number" step={0.01} value={cgpa} onChange={(e) => setCgpa(Number(e.target.value))} /></label>
-        <label className="field"><span className="field-label">{t('student.multiplier')}</span><input className="input" type="number" step={0.1} value={scale} onChange={(e) => setScale(Number(e.target.value))} /></label>
-      </div>
-      <div className="stat-card"><div className="stat-label">{t('student.equivalent')}</div><Drum>{(cgpa * scale).toFixed(2)}%</Drum></div>
-    </div>
-  );
-};
-
 /* 2. Attendance Calculator */
 export const AttendanceTool: React.FC<ToolContextProps> = () => {
   const { t, intlLocale } = useI18n();
@@ -45,39 +29,6 @@ export const AttendanceTool: React.FC<ToolContextProps> = () => {
         <div className="stat-card"><div className="stat-label">{t('student.current')}</div><Drum>{current.toFixed(1)}%</Drum></div>
         <div className="stat-card"><div className="stat-label">{t(current < target ? 'student.mustAttend' : 'student.canSkip')}</div><Drum>{Number.isFinite(need) && Number.isFinite(canSkip) ? t('student.classes', { count: current < target ? need : canSkip }) : '—'}</Drum></div>
       </div>
-    </div>
-  );
-};
-
-/* 3. Citation Generator */
-export const CitationTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [author, setAuthor] = useState('Doe, J.');
-  const [year, setYear] = useState('2025');
-  const [title, setTitle] = useState('Modern Offline Web Tools');
-  const [source, setSource] = useState('Journal of Web Engineering');
-  const [style, setStyle] = useState<'APA' | 'MLA' | 'Chicago'>('APA');
-  const out =
-    style === 'APA'
-      ? `${author} (${year}). ${title}. ${source}.`
-      : style === 'MLA'
-        ? `${author} "${title}." ${source}, ${year}.`
-        : `${author} "${title}." ${source} (${year}).`;
-  return (
-    <div className="field" style={{ gap: 10 }}>
-      <div className="grid-2">
-        <input className="input" placeholder={t('student.author')} value={author} onChange={(e) => setAuthor(e.target.value)} />
-        <input className="input" placeholder={t('student.year')} value={year} onChange={(e) => setYear(e.target.value)} />
-        <input className="input" placeholder={t('student.title')} value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input className="input" placeholder={t('student.source')} value={source} onChange={(e) => setSource(e.target.value)} />
-      </div>
-      <div className="row">
-        <Select style={{ maxWidth: 160 }} value={style} onChange={(v) => setStyle(v)}>
-          <option value="APA">APA</option><option value="MLA">MLA</option><option value="Chicago">Chicago</option>
-        </Select>
-        <button type="button" className="btn" onClick={() => copyToClipboard(out)}>{t('student.copyCitation')}</button>
-      </div>
-      <div className="notice">{out}</div>
     </div>
   );
 };

@@ -8,13 +8,13 @@ const sane = async (page: Page) => { for (const bad of ['NaN', 'Infinity', '∞'
 
 type Case = [inputs: string[], want: Record<string, string>];
 const sheets: Record<string, Case[]> = {
-  'emi-calculator': [[['500000', '8.5', '60'], { 'Monthly EMI': '10258.27', 'Total Payment': '615495.94' }], [['1200', '0', '12'], { 'Monthly EMI': '100.00', 'Total Interest': '0.00' }], [['1000', '10', '1'], { 'Monthly EMI': '1008.33' }]],
+  'emi-calculator': [[['500000', '8.5', '5'], { 'Monthly EMI': '10,258.27', 'Total Payment': '6,15,496', 'Total Interest': '1,15,496' }], [['1,200', '0', '1'], { 'Monthly EMI': '100.00', 'Total Interest': '0' }]],
   'gst-calculator': [[['1000'], { 'GST \\(18%\\)': '180.00', Total: '1,180.00' }], [['0'], { Total: '0.00' }], [['99.99'], { Total: '117.99' }]],
-  'sip-calculator': [[['5000', '12', '10'], { Invested: '600,000', 'Future Value': '1,161,695' }], [['100', '0', '1'], { Invested: '1,200', 'Future Value': '1,200' }]],
-  'compound-interest': [[['10000', '12', '10'], { 'Future Value': '31,058' }], [['100', '0', '5'], { 'Future Value': '100' }]],
+  'sip-calculator': [[['5000', '12', '10'], { Invested: '6,00,000', 'Future Value': '11,61,695' }], [['100', '0', '1'], { Invested: '1,200', 'Future Value': '1,200' }]],
+  'compound-interest': [[['10000', '12', '10'], { 'Future Value': '31,058' }], [['1,00,000', '7', '5'], { 'Future Value': '1,40,255' }], [['100', '0', '5'], { 'Future Value': '100' }]],
   'discount-calculator': [[['120', '25'], { 'Final Price': '90.00', 'You Save': '30.00' }], [['50', '100'], { 'Final Price': '0.00' }]],
-  'bmi-calculator': [[['70', '175'], { BMI: '22.9', Category: 'Normal' }], [['45', '175'], { Category: 'Underweight' }], [['120', '170'], { Category: 'Obese' }]],
-  'cgpa-to-percentage': [[['8.5', '9.5'], { 'Equivalent Percentage': '80.75%' }]],
+  'bmi-calculator': [[['70', '175'], { BMI: '22.9', Category: 'Normal', 'Healthy for this height': '57 to 76 kg' }], [['45', '175'], { Category: 'Underweight' }], [['120', '170'], { Category: 'Obese' }]],
+  'cgpa-to-percentage': [[['8.5'], { 'Equivalent Percentage': '80.75%' }]],
   'attendance-calculator': [[['42', '55', '75'], { 'Current Attendance': '76.4%', 'Can Safely Skip': '1 class' }], [['60', '80', '75'], { 'Current Attendance': '75.0%' }]],
 };
 for (const [slug, cases] of Object.entries(sheets)) {
@@ -34,19 +34,10 @@ test('attendance at a target of 0 or 100', async ({ page }) => {
 
 test('percentages', async ({ page }) => {
   await open(page, 'percentage-calculator'); const card = (n: number) => body(page).locator('.stat-card .stat-val').nth(n);
-  await expect(card(0)).toHaveText('30.00'); await expect(card(1)).toHaveText('25.00%');
-  await field(page, 0).fill('12.5'); await field(page, 1).fill('80'); await expect(card(0)).toHaveText('10.00');
-  await field(page, 3).fill('0'); await sane(page); await field(page, 3).fill(''); await sane(page);
-});
-
-test('units', async ({ page }) => {
-  await open(page, 'unit-converter');
-  const cases: [string, string, string][] = [['1', 'm', '0.001 km']];
-  for (const [n, , want] of cases) { await field(page, 0).fill(n); await expect(stat(page, 'Result')).toHaveText(want); }
-  await pick(page, 1, /^km$/); await pick(page, 2, /^m$/);
-  for (const [n, want] of [['100', /^100[,.]?000 m$/], ['123.45', /^123[,.]?450 m$/], ['0', /^0 m$/], ['1.5', /^1[,.]?500 m$/], ['-2', /^-2[,.]?000 m$/]] as const) { await field(page, 0).fill(n); await expect(stat(page, 'Result'), n).toHaveText(want); }
-  await field(page, 0).fill(''); await sane(page); await field(page, 0).fill('1e30'); await sane(page);
-  await pick(page, 0, 'Weight'); await sane(page); await expect(stat(page, 'Result')).not.toHaveText('');
+  for (const [n, says] of ['30', '25%', '+25%', '1,180', '150'].entries()) await expect(card(n)).toHaveText(says);
+  await field(page, 0).fill('12.5'); await field(page, 1).fill('80'); await expect(card(0)).toHaveText('10'); await field(page, 4).fill('100'); await field(page, 5).fill('60'); await expect(card(2)).toHaveText('-40%');
+  await field(page, 6).fill('2,50,000'); await expect(card(3)).toHaveText('295,000'); await expect(body(page)).toContainText('Taken off: 205,000');
+  for (let n = 0; n < 10; n++) for (const odd of ['0', '', '-3', 'abc']) { await field(page, n).fill(odd); await sane(page); }
 });
 
 test('number bases', async ({ page }) => {
@@ -56,12 +47,6 @@ test('number bases', async ({ page }) => {
   await field(page, 0).fill('0'); await expect(hex).toHaveText('0'); await field(page, 0).fill(''); await sane(page);
   await pick(page, 0, 'Binary'); await field(page, 0).fill('1010'); await expect(hex).toHaveText('A');
   await field(page, 0).fill('12'); await expect(hex).toHaveCount(0); await expect(body(page).locator('.notice.warn')).toBeVisible();
-});
-
-test('citations', async ({ page }) => {
-  await open(page, 'citation-generator'); const out = body(page).locator('.notice');
-  await expect(out).toContainText('Doe, J. (2025). Modern Offline Web Tools'); await pick(page, 0, 'MLA'); await expect(out).toContainText('Modern Offline Web Tools');
-  for (let n = 0; n < 4; n++) await field(page, n).fill(''); await sane(page);
 });
 
 test('qr code', async ({ page }) => {

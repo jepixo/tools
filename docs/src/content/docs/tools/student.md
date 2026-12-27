@@ -15,8 +15,8 @@ title: "Student"
 | Play Slides Full Screen | Present a PowerPoint or a PDF on the whole screen, with keys, clicks, swipes and a timer |
 | Flip Rows & Columns | Turn the rows of a sheet into columns and the columns into rows, with formulas and formatting kept |
 | Excel Formula Tester | Try a spreadsheet formula on a small table, see what it comes to and what is wrong with it |
-| CGPA to Percentage | Convert CGPA to percentage with customizable multiplier |
+| CGPA to Percentage | CGPA to percentage and back by your university's rule, or worked out from your grades |
 | Attendance Calculator | See how many classes you must attend or can safely skip |
-| Citation Generator | Format APA, MLA, and Chicago citations |
+| Citation Generator | APA, MLA, Chicago, Harvard and IEEE for websites, books, journals and videos, with your own list |
 | Pomodoro Timer | Focus and break timer that rings on time, with your own lengths |
 | Exam Photo & Signature | Resize and compress exam photos/signatures to exact KB & width |

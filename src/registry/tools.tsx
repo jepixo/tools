@@ -60,20 +60,21 @@ const RegexTesterTool = lazyTool(loadDev, 'RegexTesterTool');
 const TextDiffTool = lazyTool(() => import('../tools/text/TextDiff'), 'TextDiffTool');
 const JsonCsvTool = lazyTool(() => import('../tools/dev/JsonTools'), 'JsonCsvTool');
 const ColorContrastTool = lazyTool(loadDev, 'ColorContrastTool');
-const PercentageCalcTool = lazyTool(loadCalc, 'PercentageCalcTool');
-const EmiCalcTool = lazyTool(loadCalc, 'EmiCalcTool');
+const PercentageCalcTool = lazyTool(() => import('../tools/calc/Percent'), 'PercentageCalcTool');
+const EmiCalcTool = lazyTool(() => import('../tools/calc/Loans'), 'EmiCalcTool');
 const GstCalcTool = lazyTool(() => import('../tools/calc/Gst'), 'GstCalcTool');
 const AgeDiffTool = lazyTool(() => import('../tools/calc/Dates'), 'AgeDiffTool');
-const UnitConverterTool = lazyTool(loadCalc, 'UnitConverterTool');
+const UnitConverterTool = lazyTool(() => import('../tools/calc/Units'), 'UnitConverterTool');
 const NumberToWordsTool = lazyTool(() => import('../tools/calc/NumberWords'), 'NumberToWordsTool');
-const SipCompoundTool = lazyTool(loadCalc, 'SipCompoundTool');
+const SipTool = lazyTool(() => import('../tools/calc/Growth'), 'SipTool');
+const CompoundTool = lazyTool(() => import('../tools/calc/Growth'), 'CompoundTool');
 const DiscountCalcTool = lazyTool(loadCalc, 'DiscountCalcTool');
-const BmiCalcTool = lazyTool(loadCalc, 'BmiCalcTool');
+const BmiCalcTool = lazyTool(() => import('../tools/calc/Bmi'), 'BmiCalcTool');
 const DateAdderTool = lazyTool(() => import('../tools/calc/Dates'), 'DateAdderTool');
 const NumberBaseTool = lazyTool(loadCalc, 'NumberBaseTool');
-const CgpaTool = lazyTool(loadStudent, 'CgpaTool');
+const CgpaTool = lazyTool(() => import('../tools/student/Marks'), 'CgpaTool');
 const AttendanceTool = lazyTool(loadStudent, 'AttendanceTool');
-const CitationTool = lazyTool(loadStudent, 'CitationTool');
+const CitationTool = lazyTool(() => import('../tools/student/Citation'), 'CitationTool');
 const PomodoroTool = lazyTool(() => import('../tools/time/Pomodoro'), 'PomodoroTool');
 const QrCodeTool = lazyTool(loadStudent, 'QrCodeTool');
 const PasswordGenTool = lazyTool(loadStudent, 'PasswordGenTool');
@@ -3184,8 +3185,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'percentage-calculator',
     name: 'Percentage Calculator',
     category: 'Calculators',
-    description: 'Calculate X% of Y and percentage ratios',
-    keywords: ['percentage', 'percent', '%', 'percentage increase', 'percentage change', 'marks percentage', 'percent calculator'],
+    description: 'A share, an increase or decrease, a percentage added or taken off, or the whole from a part',
+    keywords: ['percentage', 'percent', '%', 'percentage increase', 'percentage decrease', 'percentage change', 'percent difference', 'marks percentage', 'percent calculator', 'add percent', 'percent off', 'reverse percentage', 'what percent is'],
     phrases: ['what is 15% of 200'],
     component: PercentageCalcTool,
   },
@@ -3206,8 +3207,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'emi-calculator',
     name: 'EMI Calculator',
     category: 'Calculators',
-    description: 'Monthly loan EMI, total interest & total payment',
-    keywords: ['emi', 'loan', 'mortgage', 'loan calculator', 'car loan', 'home loan', 'monthly payment', 'instalment'],
+    description: 'Monthly EMI of a loan, its total interest, and what paying extra saves',
+    keywords: ['emi', 'loan', 'mortgage', 'loan calculator', 'car loan', 'home loan', 'personal loan', 'monthly payment', 'instalment', 'loan prepayment', 'part payment', 'amortization schedule', 'loan table', 'interest on loan'],
     phrases: ['calculate loan emi'],
     component: EmiCalcTool,
   },
@@ -3236,8 +3237,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'unit-converter',
     name: 'Unit Converter',
     category: 'Calculators',
-    description: 'Convert Length, Weight & Data Storage units',
-    keywords: ['unit converter', 'km to miles', 'kg to lb', 'mb to gb', 'cm to inches', 'inches to cm', 'feet to cm', 'metres to feet', 'kg to pounds', 'length converter', 'weight converter'],
+    description: 'Length, weight, temperature, area and land, volume, speed, time, data, energy and pressure',
+    keywords: ['unit converter', 'km to miles', 'kg to lb', 'mb to gb', 'cm to inches', 'inches to cm', 'feet to cm', 'metres to feet', 'kg to pounds', 'celsius to fahrenheit', 'fahrenheit to celsius', 'temperature converter', 'acre to square feet', 'acre to gunta', 'cent to square feet', 'hectare to acre', 'gaj to square feet', 'cups to ml', 'litres to gallons', 'kmph to mph', 'kwh to joules', 'calories to kj', 'psi to bar', 'mbps to mb', 'tola to gram', 'quintal to kg', 'length converter', 'weight converter', 'area converter', 'speed converter'],
     phrases: ['convert units'],
     component: UnitConverterTool,
   },
@@ -3256,20 +3257,20 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'sip-calculator',
     name: 'SIP Calculator',
     category: 'Calculators',
-    description: 'Estimate mutual fund SIP returns over time',
-    keywords: ['sip', 'mutual fund', 'investment', 'mutual fund calculator', 'sip return', 'monthly investment'],
+    description: 'What a monthly SIP grows to, with a yearly raise, or what you need for a goal',
+    keywords: ['sip', 'mutual fund', 'investment', 'mutual fund calculator', 'sip return', 'monthly investment', 'step up sip', 'goal sip', 'how much to invest', 'retirement savings', 'lumpsum and sip'],
     phrases: ['calculate sip returns'],
-    component: withPreset(SipCompoundTool, { mode: 'sip' }),
+    component: SipTool,
   },
   {
     id: 'ci',
     slug: 'compound-interest',
     name: 'Compound Interest',
     category: 'Calculators',
-    description: 'Calculate compound interest growth on a lump sum',
-    keywords: ['compound interest', 'interest', 'fd calculator', 'fixed deposit', 'savings interest'],
+    description: 'What a fixed or recurring deposit grows to, with interest added yearly to monthly',
+    keywords: ['compound interest', 'interest', 'fd calculator', 'fixed deposit', 'rd calculator', 'recurring deposit', 'savings interest', 'fd maturity', 'quarterly compounding', 'bank deposit', 'post office deposit'],
     phrases: ['calculate compound interest'],
-    component: withPreset(SipCompoundTool, { mode: 'ci' }),
+    component: CompoundTool,
   },
   {
     id: 'discount',
@@ -3286,8 +3287,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'bmi-calculator',
     name: 'BMI Calculator',
     category: 'Calculators',
-    description: 'Body Mass Index from weight (kg) & height (cm)',
-    keywords: ['bmi', 'body mass index', 'weight check', 'healthy weight'],
+    description: 'Your BMI in kg or pounds, and the healthy weight for your height',
+    keywords: ['bmi', 'body mass index', 'weight check', 'healthy weight', 'ideal weight', 'bmi in pounds', 'bmi feet inches', 'bmi for indians', 'overweight'],
     phrases: ['calculate bmi'],
     component: BmiCalcTool,
   },
@@ -3318,8 +3319,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'cgpa-to-percentage',
     name: 'CGPA to Percentage',
     category: 'Student',
-    description: 'Convert CGPA to percentage with customizable multiplier',
-    keywords: ['cgpa', 'gpa', 'percentage', 'sgpa to percentage', 'gpa to percentage'],
+    description: 'CGPA to percentage and back by your university\'s rule, or worked out from your grades',
+    keywords: ['cgpa', 'gpa', 'percentage', 'sgpa to percentage', 'gpa to percentage', 'percentage to cgpa', 'cgpa calculator', 'sppu cgpa', 'mumbai university cgpa', 'vtu cgpa', 'cbse cgpa', 'credits and grade points'],
     phrases: ['convert cgpa to percentage'],
     component: CgpaTool,
   },
@@ -3338,8 +3339,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'citation-generator',
     name: 'Citation Generator',
     category: 'Student',
-    description: 'Format APA, MLA, and Chicago citations',
-    keywords: ['citation', 'apa', 'mla', 'chicago', 'bibliography', 'reference generator', 'bibliography maker', 'cite a website', 'works cited', 'references'],
+    description: 'APA, MLA, Chicago, Harvard and IEEE for websites, books, journals and videos, with your own list',
+    keywords: ['citation', 'apa', 'mla', 'chicago', 'harvard', 'ieee', 'bibliography', 'reference generator', 'bibliography maker', 'cite a website', 'cite a book', 'cite a journal', 'cite a youtube video', 'works cited', 'references', 'in text citation', 'apa 7'],
     phrases: ['generate apa citation'],
     component: CitationTool,
   },

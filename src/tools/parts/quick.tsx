@@ -33,3 +33,10 @@ export const OpenText: React.FC<{ accept: string; onText: (text: string, name: s
 
 /** What someone typed as a number: spaces, commas between digits and a sign for money do not matter. NaN when it is none. */
 export const numberIn = (s: string) => { const m = /^[^\d+\-.]*([+-]?(?:\d[\d,\s]*)?(?:\.\d*)?)\s*(?:\/-)?$/.exec(s.trim())?.[1].replace(/[,\s]/g, ''); return m && /\d/.test(m) ? Number(m) : NaN; };
+
+/** A box for a number. It keeps what was typed as it was typed; read it with `numberIn`. */
+export const Num: React.FC<{ label: React.ReactNode; value: string; onChange: (typed: string) => void; decimal?: boolean }> = ({ label, value, onChange, decimal = true }) => (
+  <label className="field"><span className="field-label">{label}</span><input className="input" inputMode={decimal ? 'decimal' : 'numeric'} value={value} onChange={(e) => onChange(e.target.value)} /></label>
+);
+/** What was typed, kept between two ends. Nothing typed counts as the lower one. */
+export const within = (typed: string, from: number, to: number) => Math.min(to, Math.max(from, numberIn(typed) || 0));
