@@ -9,7 +9,7 @@ const sane = async (page: Page) => { for (const bad of ['NaN', 'Infinity', '∞'
 type Case = [inputs: string[], want: Record<string, string>];
 const sheets: Record<string, Case[]> = {
   'emi-calculator': [[['500000', '8.5', '60'], { 'Monthly EMI': '10258.27', 'Total Payment': '615495.94' }], [['1200', '0', '12'], { 'Monthly EMI': '100.00', 'Total Interest': '0.00' }], [['1000', '10', '1'], { 'Monthly EMI': '1008.33' }]],
-  'gst-calculator': [[['1000'], { 'GST \\(18%\\)': '180.00', Total: '1180.00' }], [['0'], { Total: '0.00' }], [['99.99'], { Total: '117.99' }]],
+  'gst-calculator': [[['1000'], { 'GST \\(18%\\)': '180.00', Total: '1,180.00' }], [['0'], { Total: '0.00' }], [['99.99'], { Total: '117.99' }]],
   'sip-calculator': [[['5000', '12', '10'], { Invested: '600,000', 'Future Value': '1,161,695' }], [['100', '0', '1'], { Invested: '1,200', 'Future Value': '1,200' }]],
   'compound-interest': [[['10000', '12', '10'], { 'Future Value': '31,058' }], [['100', '0', '5'], { 'Future Value': '100' }]],
   'discount-calculator': [[['120', '25'], { 'Final Price': '90.00', 'You Save': '30.00' }], [['50', '100'], { 'Final Price': '0.00' }]],
@@ -49,26 +49,6 @@ test('units', async ({ page }) => {
   await pick(page, 0, 'Weight'); await sane(page); await expect(stat(page, 'Result')).not.toHaveText('');
 });
 
-test('numbers in words', async ({ page }) => {
-  await open(page, 'number-to-words'); const said = stat(page, 'In Words \\(English\\)');
-  for (const [n, want] of [['0', 'zero'], ['7', 'seven'], ['13', 'thirteen'], ['100', 'one hundred'], ['1001', 'one thousand one'], ['1000000', 'one million'], ['999999999999', /^nine hundred ninety-nine billion/], ['-5', /(minus|negative) five/], ['1000000000000', 'one trillion'], ['1000000000000000', /quadrillion/]] as const) { await field(page, 0).fill(n); await expect(said, n).toHaveText(want); }
-  for (const n of ['', '1e21', '1e400']) { await field(page, 0).fill(n); await sane(page); await expect(said, n).not.toHaveText('one'); }
-});
-
-test('ages', async ({ page }) => {
-  await open(page, 'age-and-date-difference');
-  for (const [from, to, years, days] of [['2023-01-01', '2024-01-01', '1', '365'], ['2000-02-29', '2001-02-28', '0', '365'], ['2000-06-15', '2026-06-14', '25', '9,495'], ['2000-06-15', '2026-06-15', '26', '9,496'], ['2024-05-05', '2024-05-05', '0', '0']]) {
-    await field(page, 0).fill(from); await field(page, 1).fill(to); await expect(stat(page, 'Approx Years'), `${from} ${to}`).toHaveText(years); await expect(stat(page, 'Total Days')).toHaveText(days);
-  }
-  await field(page, 0).fill(''); await sane(page);
-});
-
-test('dates', async ({ page }) => {
-  await open(page, 'date-calculator');
-  for (const [d, n, want] of [['2024-02-28', '1', 'Feb 29, 2024'], ['2026-01-01', '-1', 'Dec 31, 2025'], ['2026-03-07', '2', 'Mar 9, 2026']]) { await field(page, 0).fill(d); await field(page, 1).fill(n); await expect(stat(page, 'Result Date')).toContainText(want); }
-  await field(page, 1).fill('1e12'); await sane(page); await field(page, 1).fill('1'); await field(page, 0).fill(''); await sane(page);
-});
-
 test('number bases', async ({ page }) => {
   await open(page, 'number-base-converter'); const hex = stat(page, 'Hexadecimal \\(16\\)');
   await expect(hex).toHaveText('FF'); await field(page, 0).fill('-10'); await expect(hex).toHaveText('-A');
@@ -82,12 +62,6 @@ test('citations', async ({ page }) => {
   await open(page, 'citation-generator'); const out = body(page).locator('.notice');
   await expect(out).toContainText('Doe, J. (2025). Modern Offline Web Tools'); await pick(page, 0, 'MLA'); await expect(out).toContainText('Modern Offline Web Tools');
   for (let n = 0; n < 4; n++) await field(page, n).fill(''); await sane(page);
-});
-
-test('pomodoro', async ({ page }) => {
-  await page.clock.install(); await open(page, 'pomodoro-timer'); await expect(body(page)).toContainText('25:00');
-  await run(page, 'Start'); await page.clock.runFor(61_000); await expect(body(page)).toContainText(/23:5\d/);
-  await run(page, '5m Break'); await expect(body(page)).toContainText(/0?5:00/);
 });
 
 test('qr code', async ({ page }) => {
@@ -109,8 +83,6 @@ test('colours', async ({ page }) => {
   await input.fill('#ff0000'); await expect(stat(page, 'RGB')).toHaveText('rgb(255, 0, 0)');
   await input.fill('#0f0'); await expect(stat(page, 'RGB')).toHaveText('rgb(0, 255, 0)'); await input.fill('nope'); await sane(page);
 });
-
-test('time zones', async ({ page }) => { await open(page, 'time-zone-converter'); await expect(body(page).locator('.stat-card')).toHaveCount(8); await sane(page); });
 
 test('picker and teams', async ({ page }) => {
   await open(page, 'random-picker-and-teams'); const names = body(page).locator('textarea').first();

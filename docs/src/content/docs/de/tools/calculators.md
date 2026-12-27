@@ -12,13 +12,13 @@ title: "Rechner"
 | Prozentrechner | X % von Y und Prozentverhältnisse berechnen |
 | Excel-Formeln testen | Eine Formel an einer kleinen Tabelle ausprobieren und sehen, was herauskommt und was daran falsch ist |
 | Ratenrechner (EMI) | Monatsrate, Gesamtzinsen und Gesamtbetrag eines Kredits |
-| GST-Rechner | GST aufschlagen oder herausrechnen (5 %, 12 %, 18 %, 28 %) |
-| Alter und Datumsdifferenz | Tage, Wochen und Jahre zwischen zwei Daten berechnen |
+| GST-Rechner | GST mit 5 %, 18 %, 40 % oder eigenem Satz aufschlagen oder herausrechnen, mit CGST, SGST und IGST |
+| Alter und Datumsdifferenz | Dein genaues Alter in Jahren, Monaten und Tagen oder die Zeit zwischen zwei Daten |
 | Einheitenrechner | Länge, Gewicht und Datenmengen umrechnen |
-| Zahl in Worten | Ganze Zahl in englischen Worten ausschreiben |
+| Zahl in Worten | Beträge auf Englisch ausschreiben, für Schecks, in Lakh und Crore oder in Millionen |
 | SIP-Sparplanrechner | Erträge eines Fondssparplans schätzen |
 | Zinseszinsrechner | Wachstum eines Betrags mit Zinseszins berechnen |
 | Rabattrechner | Endpreis und Ersparnis bei Prozentrabatt |
 | BMI-Rechner | Body-Mass-Index aus Gewicht (kg) und Größe (cm) |
-| Datumsrechner | Tage zu einem Datum addieren oder abziehen |
+| Datumsrechner | Tage, Wochen, Monate, Jahre oder Arbeitstage addieren oder abziehen |
 | Zahlensystem-Umrechner | Zwischen Binär, Oktal, Dezimal und Hexadezimal umrechnen |

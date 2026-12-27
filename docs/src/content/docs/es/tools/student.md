@@ -18,5 +18,5 @@ title: "Estudiantes"
 | CGPA a porcentaje | Convierte CGPA con un multiplicador a tu medida |
 | Calculadora de asistencia | Clases que debes asistir o puedes faltar |
 | Generador de citas | Formatea citas APA, MLA y Chicago |
-| Temporizador Pomodoro | 25 minutos de concentración y 5 de descanso |
+| Temporizador Pomodoro | Temporizador de concentración y descanso que suena a tiempo, con tus duraciones |
 | Foto y firma para exámenes | Ajusta fotos y firmas a un tamaño en KB y ancho exactos |

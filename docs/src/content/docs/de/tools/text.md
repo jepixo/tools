@@ -14,10 +14,10 @@ title: "Text"
 | Text in SVG | Text in Umrisse als SVG wandeln, das überall gleich aussieht und keine Schrift braucht |
 | OCR: Bild zu Text | Text aus Fotos oder Scans lokal mit Tesseract erkennen |
 | Texteffekte | Deinen Text in Neon, Gold, 3D, Comic oder über hundert anderen Looks als durchsichtiges PNG speichern |
-| Wörter zählen | Wörter, Zeichen, Sätze, Zeilen und Lesezeit zählen |
-| Groß-/Kleinschreibung | UPPER, lower, Title, Sentence, camelCase, snake_case und kebab-case |
+| Wörter zählen | Wörter, Zeichen, Sätze und Absätze zählen, mit Lese- und Sprechzeit |
+| Groß-/Kleinschreibung | UPPER, lower, Title, Sentence oder camelCase, snake_case und andere Code-Namen, Zeile für Zeile |
 | Text bereinigen | Überflüssige Leerzeichen, Umbrüche, HTML-Tags und Nicht-ASCII entfernen |
 | Zeilenwerkzeuge | Duplikate entfernen, sortieren, umkehren, nummerieren, Leerzeilen löschen |
-| JSON-Formatierer | JSON schön formatieren, prüfen und minimieren |
+| JSON-Formatierer | JSON formatieren, prüfen und minimieren, ohne lange Zahlen zu ändern, mit Stelle des Fehlers |
 | Base64 kodieren/dekodieren | UTF-8-Text in Base64 umwandeln oder zurück |
 | URL kodieren/dekodieren | URLs und Parameter prozentkodieren oder dekodieren |

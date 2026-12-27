@@ -1,7 +1,5 @@
 import { Color } from '../parts/Color';
 import React, { useEffect, useState } from 'react';
-import { diffLines } from 'diff';
-import * as XLSX from 'xlsx';
 import { copyToClipboard } from '../../utils/format';
 import { Drum } from '../parts/Drum';
 import type { ToolContextProps } from '../../types/tool';
@@ -138,75 +136,6 @@ export const RegexTesterTool: React.FC<ToolContextProps> = ({ attachedText }) =>
       </div>
       <textarea className="textarea mono" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
       {err ? <div className="notice warn">{err}</div> : <div className="notice">{t('dev.matches', { count: matches.length, list: matches.join(', ') || t('dev.noMatches') })}</div>}
-    </div>
-  );
-};
-
-/* 6. Text Diff */
-export const TextDiffTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [a, setA] = useState('Line 1\nLine 2\nLine 3');
-  const [b, setB] = useState('Line 1\nLine 2 edited\nLine 3\nLine 4');
-  const parts = diffLines(a, b);
-  return (
-    <div className="field" style={{ gap: 10 }}>
-      <div className="grid-2">
-        <textarea className="textarea mono" rows={6} aria-label={t('dev.original')} value={a} onChange={(e) => setA(e.target.value)} />
-        <textarea className="textarea mono" rows={6} aria-label={t('dev.changed')} value={b} onChange={(e) => setB(e.target.value)} />
-      </div>
-      <div style={{ borderRadius: 14, padding: 10, fontFamily: 'var(--mono)', fontSize: 12, background: 'var(--well)' }}>
-        {parts.map((p, i) => (
-          <div key={i} style={{ background: p.added ? 'var(--added)' : p.removed ? 'var(--removed)' : 'transparent', whiteSpace: 'pre-wrap' }}>
-            {p.added ? '+ ' : p.removed ? '- ' : '  '}{p.value}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-/* 7. JSON <-> CSV Converter */
-/** A list or object inside a row stays in its cell, as JSON. */
-const flat = (row: unknown) => (row && typeof row === 'object' ? Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v])) : { value: row });
-/** A CSV cell as a number or true/false, when it reads back exactly the same. */
-const typed = (v: unknown) => {
-  const s = String(v);
-  if (/^(true|false)$/i.test(s)) return s.toLowerCase() === 'true';
-  return /^-?\d+(\.\d+)?$/.test(s) && String(Number(s)) === s ? Number(s) : v;
-};
-
-export const JsonCsvTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
-  const { t, intlLocale } = useI18n();
-  const [input, setInput] = useState((preset?.text as string) || attachedText || '[{"name":"Alice","age":30},{"name":"Bob","age":25}]');
-  const [output, setOutput] = useState('');
-  const [err, setErr] = useState('');
-  const jsonToCsv = () => {
-    try {
-      const data = JSON.parse(input);
-      const ws = XLSX.utils.json_to_sheet((Array.isArray(data) ? data : [data]).map(flat));
-      setOutput(XLSX.utils.sheet_to_csv(ws));
-      setErr('');
-    } catch (e: any) { setErr(e.message); }
-  };
-  const csvToJson = () => {
-    try {
-      // Read as plain text: otherwise 0123 loses its zero and a date becomes a day count.
-      const wb = XLSX.read(input, { type: 'string', raw: true });
-      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]]).map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typed(v)])));
-      setOutput(JSON.stringify(rows, null, 2));
-      setErr('');
-    } catch (e: any) { setErr(e.message); }
-  };
-  return (
-    <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea mono" rows={6} aria-label={t('dev.input')} value={input} onChange={(e) => setInput(e.target.value)} />
-      <div className="row">
-        <button type="button" className="btn" onClick={jsonToCsv}>JSON → CSV</button>
-        <button type="button" className="btn-ye" onClick={csvToJson}>CSV → JSON</button>
-        {output && <button type="button" className="btn-ghost" onClick={() => copyToClipboard(output)}>{t('common.copy')}</button>}
-      </div>
-      {err && <div className="notice warn">{err}</div>}
-      {output && <textarea className="textarea mono" rows={6} readOnly value={output} />}
     </div>
   );
 };

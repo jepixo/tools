@@ -18,5 +18,5 @@ title: "Studium"
 | CGPA in Prozent | CGPA mit eigenem Faktor in Prozent umrechnen |
 | Anwesenheitsrechner | Wie viele Stunden Pflicht sind oder ausfallen dürfen |
 | Zitatgenerator | Quellen nach APA, MLA und Chicago formatieren |
-| Pomodoro-Timer | Lerntimer: 25 Minuten Fokus, 5 Minuten Pause |
+| Pomodoro-Timer | Timer für Fokus und Pause, der pünktlich klingelt, mit eigenen Längen |
 | Prüfungsfoto und Unterschrift | Fotos/Unterschriften auf exakte KB und Breite bringen |

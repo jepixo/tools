@@ -54,7 +54,7 @@ title: "Conversión de archivos"
 | Dibujar con la pluma | Dibuja curvas y formas limpias con la pluma y guárdalas como SVG |
 | Aplanar PDF | Fija los campos rellenados en la página para que nadie pueda cambiarlos |
 | Crear un PDF rellenable | Pon campos de texto, casillas y listas en un PDF para que otros lo rellenen |
-| PDF a Excel (.xlsx) | Exporta el texto de cada página a un libro de Excel |
+| PDF a Excel (.xlsx) | Tablas de un PDF como filas y columnas reales en Excel o CSV |
 | PDF a PowerPoint (.pptx) | Convierte páginas en diapositivas |
 | PDF a HTML | Exporta el contenido como página web independiente |
 | PDF a JSON | Extrae el texto por página en JSON estructurado |
@@ -76,4 +76,4 @@ title: "Conversión de archivos"
 | Imagen a SVG | Envuelve la imagen en un contenedor SVG escalable |
 | Imagen a Base64 | Convierte una imagen en una URL de datos Base64 |
 | HEIC a JPG | Convierte fotos .heic / .heif de iPhone a JPG sin conexión |
-| Conversor JSON y CSV | Convierte entre arreglos JSON y tablas CSV |
+| Conversor JSON y CSV | Convierte JSON en tabla CSV o CSV en JSON, sin perder ninguna cifra |

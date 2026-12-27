@@ -38,11 +38,11 @@ title: "PDF"
 | Seitenzahlen hinzufügen | Seitenzahlen oder Kopf-/Fußzeilen auf jede Seite setzen |
 | Bates-Nummerierung | Fortlaufende juristische Bates-Nummern stempeln |
 | PDF-Wasserzeichen | Diagonales Textwasserzeichen auf alle Seiten setzen |
-| PDF komprimieren | Gescannte oder bildreiche PDFs mit Qualitäts- und DPI-Wahl verkleinern |
+| PDF komprimieren | PDFs verkleinern, Text bleibt Text, oder unter eine Größe wie 200 KB bringen |
 | PDF schützen (AES-256) | PDF per QPDF WASM mit AES-256-Passwort verschlüsseln |
 | PDF entsperren | Bekannte Passwörter oder Druck-/Bearbeitungssperren entfernen |
 | PDF reparieren | xref-Tabellen mit QPDF neu aufbauen und Schäden beheben |
-| PDFs vergleichen (Text und Bild) | Zwei PDFs zeilenweise und pixelgenau vergleichen |
+| PDFs vergleichen (Text und Bild) | Jede Seite zweier PDFs vergleichen, Änderungen auf der Seite und im Text markiert |
 | PDF zu Bildern | Jede Seite als PNG, JPEG oder WebP in einer ZIP |
 | Bilder zu PDF | Fotos in gewünschter Reihenfolge zu einem PDF verbinden |
 | Scan zu PDF | Gescannte Bilder zu einem sauberen A4-PDF zusammenfügen |
@@ -50,7 +50,7 @@ title: "PDF"
 | PDF zu Word (.docx) | PDF-Text in ein bearbeitbares Word-Dokument exportieren |
 | PDF reduzieren | Ausgefüllte Formularfelder fest in die Seite drucken, damit sie niemand mehr ändert |
 | Ausfüllbares PDF erstellen | Textfelder, Kästchen und Auswahllisten auf ein PDF setzen, zum Ausfüllen für andere |
-| PDF zu Excel (.xlsx) | Seitentext in eine Excel-Arbeitsmappe exportieren |
+| PDF zu Excel (.xlsx) | Tabellen aus einer PDF als echte Zeilen und Spalten in Excel oder CSV |
 | PDF zu PowerPoint (.pptx) | PDF-Seiten in PowerPoint-Folien umwandeln |
 | PDF zu HTML | Inhalt als eigenständige Webseite exportieren |
 | PDF zu JSON | Text seitenweise als strukturiertes JSON extrahieren |

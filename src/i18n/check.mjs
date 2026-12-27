@@ -10,7 +10,7 @@ const load = async (contents) => {
   return import(`data:text/javascript;base64,${Buffer.from(res.outputFiles[0].contents).toString('base64')}`);
 };
 
-const en = await load("import ui from './locales/en/ui'; import shell from './locales/en/shell'; import studio from './locales/en/studio'; import small from './locales/en/small'; import film from './locales/en/film'; import apart from './locales/en/apart'; export default { ...ui, ...shell, ...studio, ...small, ...film, ...apart };");
+const en = await load("import ui from './locales/en/ui'; import shell from './locales/en/shell'; import studio from './locales/en/studio'; import small from './locales/en/small'; import film from './locales/en/film'; import apart from './locales/en/apart'; import quick from './locales/en/quick'; export default { ...ui, ...shell, ...studio, ...small, ...film, ...apart, ...quick };");
 const toolIds = [...readFileSync(new URL('../registry/tools.tsx', import.meta.url), 'utf8').matchAll(/^\s+id: '([^']+)'/gm)].map((m) => m[1]);
 if (!toolIds.length) throw new Error('No tool ids found in the registry');
 

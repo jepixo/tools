@@ -104,5 +104,5 @@ title: "Imágenes"
 | Extraer fotogramas GIF | Divide un GIF animado en PNG sueltos (ZIP) |
 | Paleta de colores de imagen | Extrae los colores hex dominantes |
 | Generador de favicons | PNG en varios tamaños, favicon.ico y site.webmanifest en ZIP |
-| Hoja de fotos de pasaporte | Repite tu foto en una hoja imprimible de 6×4" |
+| Hoja de fotos de pasaporte | Fotos de pasaporte y visado a su tamaño exacto de impresión, en papel de 10 × 15 cm o A4 |
 | Foto y firma para exámenes | Ajusta fotos y firmas a un tamaño en KB y ancho exactos |

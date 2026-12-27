@@ -104,5 +104,5 @@ title: "Images"
 | Extract GIF Frames | Split an animated GIF into individual PNG frames (ZIP) |
 | Color Palette from Image | Extract dominant hex colors from any image |
 | Favicon Pack Generator | Generate multi-size PNGs, favicon.ico & site.webmanifest in a ZIP |
-| Passport Photo Sheet | Tile a passport photo onto a printable 6×4" sheet |
+| Passport Photo Sheet | Passport and visa photos at their exact print size, on 4×6 inch paper or A4 |
 | Exam Photo & Signature | Resize and compress exam photos/signatures to exact KB & width |

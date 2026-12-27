@@ -18,5 +18,5 @@ title: "Student"
 | CGPA to Percentage | Convert CGPA to percentage with customizable multiplier |
 | Attendance Calculator | See how many classes you must attend or can safely skip |
 | Citation Generator | Format APA, MLA, and Chicago citations |
-| Pomodoro Timer | 25-minute focus and 5-minute break study timer |
+| Pomodoro Timer | Focus and break timer that rings on time, with your own lengths |
 | Exam Photo & Signature | Resize and compress exam photos/signatures to exact KB & width |

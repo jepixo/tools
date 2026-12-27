@@ -12,13 +12,13 @@ title: "Calculadoras"
 | Calculadora de porcentajes | Calcula el X % de Y y proporciones |
 | Probador de fórmulas de Excel | Prueba una fórmula en una tabla pequeña y mira qué resultado da y qué falla |
 | Calculadora de cuotas (EMI) | Cuota mensual, interés total y pago total de un préstamo |
-| Calculadora de GST | Añade o quita GST (5 %, 12 %, 18 %, 28 %) |
-| Edad y diferencia de fechas | Días, semanas y años entre dos fechas |
+| Calculadora de GST | Suma o quita el GST al 5 %, 18 %, 40 % o tu propia tasa, con CGST, SGST e IGST |
+| Edad y diferencia de fechas | Tu edad exacta en años, meses y días, o el tiempo entre dos fechas |
 | Conversor de unidades | Longitud, peso y almacenamiento de datos |
-| Número a palabras | Escribe un entero en palabras en inglés |
+| Número a palabras | Escribe un importe en palabras (inglés) para un cheque, en lakh y crore o en millones |
 | Calculadora SIP | Estima el rendimiento de inversiones periódicas |
 | Interés compuesto | Crecimiento de un capital con interés compuesto |
 | Calculadora de descuentos | Precio final y ahorro con un porcentaje |
 | Calculadora de IMC | Índice de masa corporal con peso (kg) y altura (cm) |
-| Calculadora de fechas | Suma o resta días a una fecha |
+| Calculadora de fechas | Suma o resta días, semanas, meses, años o días laborables |
 | Conversor de bases numéricas | Binario, octal, decimal y hexadecimal |

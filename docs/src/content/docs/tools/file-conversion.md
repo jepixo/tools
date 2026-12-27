@@ -54,7 +54,7 @@ title: "File Conversion"
 | Pen Tool Drawing | Draw clean curves and shapes with the pen and save them as SVG |
 | Flatten PDF | Press filled form fields into the page, so nobody can change them any more |
 | Make a Fillable PDF | Put text fields, tick boxes and dropdowns on a PDF for others to fill in |
-| PDF to Excel (.xlsx) | Export PDF page text into an Excel .xlsx workbook |
+| PDF to Excel (.xlsx) | Tables from a PDF as real rows and columns in Excel or CSV |
 | PDF to PowerPoint (.pptx) | Turn PDF pages into PowerPoint .pptx slides |
 | PDF to HTML | Export PDF content as a standalone HTML web page |
 | PDF to JSON | Extract page-by-page PDF text into structured JSON |
@@ -76,4 +76,4 @@ title: "File Conversion"
 | Image to SVG | Wrap an image cleanly inside a scalable SVG container |
 | Image to Base64 | Convert an image to a Base64 Data URL text string |
 | HEIC to JPG | Convert iPhone .heic / .heif photos to JPG offline |
-| JSON & CSV Converter | Convert between JSON arrays and CSV tables |
+| JSON & CSV Converter | Turn JSON into a CSV table or CSV into JSON, with every digit kept |

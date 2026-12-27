@@ -13,5 +13,5 @@ title: "Utilidades"
 | Generador de códigos QR | Descarga códigos QR en PNG para enlaces o texto |
 | Generador de contraseñas | Contraseñas aleatorias seguras con Web Crypto |
 | Conversor de colores | Pega un color en cualquier formato y obtén HEX, RGB, HSL, CMYK, OKLCH, LAB y más |
-| Zonas horarias del mundo | Hora actual en las principales zonas |
+| Zonas horarias del mundo | Relojes en marcha de cualquier ciudad, conversión de horas y las horas que les van a todos |
 | Sorteo y equipos | Elige un ganador al azar o reparte en equipos |
