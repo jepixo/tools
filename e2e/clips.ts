@@ -38,7 +38,7 @@ export async function clip(browser: Browser, name: string, c: Clip): Promise<str
     }, { w, h, fps, count, draw: c.draw, hz: c.hz ?? 0, bits: c.bits ?? 8e5, seconds: c.seconds });
     const read = (s: string): Packet => { const [at, kind, data] = s.split('|'); return { at: Number(at), key: kind === 'key', data: Buffer.from(data, 'base64') }; }, setup = new Uint8Array(Buffer.from(made.head, 'base64')), seconds = count / fps;
     const out = webm({ w, h, fps, video: true, ...(c.hz && { audio: { packets: made.sound.map(read), setup, codec: 'opus' as const, rate: 48000, size: 960, skip: new DataView(setup.buffer).getUint16(10, true) } }) }); made.film.map(read).forEach((p) => out.add(p));
-    const part = `${to}.${process.pid}`; fs.writeFileSync(part, Buffer.from(await out.end(seconds).arrayBuffer())); settle(part, to); return to;
+    const part = `${to}.${process.pid}`; fs.writeFileSync(part, Buffer.from(await (await out.end(seconds)).arrayBuffer())); settle(part, to); return to;
   } finally { await page.close(); }
 }
 
