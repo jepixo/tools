@@ -99,6 +99,14 @@ const paper = (kind: string) => withPreset(PaperTool, { paper: kind });
 /** One change to a photo, with only the knobs it needs. */
 const PhotoTool = lazyTool(() => import('../tools/image/small/PhotoTools'), 'PhotoTool');
 const photo = (recipe: string) => withPreset(PhotoTool, { photo: recipe });
+/** Works on a part of a photo: cuts out, paints over, or hides. */
+const MaskTool = lazyTool(() => import('../tools/image/small/MaskTools'), 'MaskTool');
+const mask = (job: string) => withPreset(MaskTool, { job });
+/** Words that become a picture or outlines. */
+const WordTool = lazyTool(() => import('../tools/image/small/WordTool'), 'WordTool');
+const wordy = (words: string) => withPreset(WordTool, { words });
+const VectorTool = lazyTool(() => import('../tools/vector/VectorTool'), 'VectorTool');
+const vector = (way: string) => withPreset(VectorTool, { vector: way });
 
 /** What Word, Excel and PowerPoint write, and their open cousins. */
 const WORD = ['docx', 'docm', 'dotx', 'dotm', 'rtf'], BOOK = ['xlsx', 'xlsm', 'xltx', 'xltm', 'xls', 'xlsb', 'ods'], DECK = ['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm'];
@@ -1748,6 +1756,19 @@ export const TOOLS: ToolDefinition[] = [
     component: paper('notes'),
   },
   {
+    id: 'ppt-play',
+    slug: 'play-slides-full-screen',
+    name: 'Play Slides Full Screen',
+    category: 'File Conversion',
+    categories: ['File Conversion', 'Student'],
+    description: 'Present a PowerPoint or a PDF on the whole screen, with keys, clicks, swipes and a timer',
+    keywords: ['play slideshow', 'present powerpoint', 'presentation mode', 'pptx player', 'full screen slides', 'present pdf', 'slideshow player', 'show slides without powerpoint', 'pdf presentation mode', 'ppsx player'],
+    phrases: ['present a powerpoint without powerpoint', 'play slides full screen', 'show a pdf as a presentation'],
+    accepts: ['pdf'],
+    opens: ['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm', 'ppt', 'odp'],
+    component: lazyTool(() => import('../tools/doc/small/PlayTool'), 'PlayTool'),
+  },
+  {
     id: 'excel-viewer',
     slug: 'excel-viewer',
     name: 'Excel Viewer',
@@ -1784,6 +1805,19 @@ export const TOOLS: ToolDefinition[] = [
     opens: ['csv', 'tsv', 'tab'],
     popular: true,
     component: paper('csv2excel'),
+  },
+  {
+    id: 'sheet-flip',
+    slug: 'flip-rows-and-columns',
+    name: 'Flip Rows & Columns',
+    category: 'File Conversion',
+    categories: ['File Conversion', 'Student', 'Utilities'],
+    description: 'Turn the rows of a sheet into columns and the columns into rows, with formulas and formatting kept',
+    keywords: ['transpose excel', 'transpose csv', 'flip rows and columns', 'swap rows and columns', 'rows to columns', 'columns to rows', 'transpose table', 'rotate table', 'switch rows and columns'],
+    phrases: ['swap rows and columns in excel', 'transpose a csv', 'turn columns into rows'],
+    accepts: ['text'],
+    opens: ['xlsx', 'xlsm', 'xltx', 'xltm', 'xls', 'xlsb', 'ods', 'csv', 'tsv', 'tab'],
+    component: paper('flip'),
   },
   {
     id: 'xlsx2csv',
@@ -1837,6 +1871,19 @@ export const TOOLS: ToolDefinition[] = [
     component: paper('svg2pdf'),
   },
   {
+    id: 'svg-clean',
+    slug: 'clean-up-svg',
+    name: 'Clean Up SVG',
+    category: 'File Conversion',
+    categories: ['File Conversion', 'Images', 'Developer'],
+    description: 'Make an SVG smaller by taking out what editors leave behind, without changing how it looks',
+    keywords: ['svg optimizer', 'svgo', 'minify svg', 'compress svg', 'clean svg', 'reduce svg size', 'svg cleaner', 'optimize svg', 'shrink svg'],
+    phrases: ['make an svg smaller', 'minify an svg', 'optimize svg code'],
+    accepts: ['text'],
+    opens: ['svg'],
+    component: vector('clean'),
+  },
+  {
     id: 'svg-viewer',
     slug: 'svg-viewer-and-svg-to-png',
     name: 'SVG Viewer & SVG to PNG',
@@ -1848,6 +1895,31 @@ export const TOOLS: ToolDefinition[] = [
     accepts: [],
     opens: ['svg'],
     component: paper('svg'),
+  },
+  {
+    id: 'picture2vector',
+    slug: 'picture-to-vector',
+    name: 'Picture to Vector (SVG)',
+    category: 'Images',
+    categories: ['Images', 'File Conversion'],
+    description: 'Redraw a logo, a scan or a drawing as shapes that stay sharp at any size',
+    keywords: ['image to vector', 'png to svg', 'jpg to svg', 'trace image', 'vectorize image', 'convert image to svg', 'vector converter', 'logo to vector', 'image tracer', 'photo to svg'],
+    phrases: ['turn a png into an svg', 'convert a logo to vector', 'trace an image', 'vectorize a picture'],
+    accepts: ['image'],
+    popular: true,
+    component: vector('trace'),
+  },
+  {
+    id: 'text2svg',
+    slug: 'text-to-svg',
+    name: 'Text to SVG',
+    category: 'Images',
+    categories: ['Images', 'Text'],
+    description: 'Turn words into outlines as an SVG that looks the same everywhere and needs no font',
+    keywords: ['text to svg', 'convert text to outlines', 'font to svg', 'text to path', 'svg text generator', 'letters to svg', 'text to vector', 'name cut file', 'cricut text', 'monogram svg'],
+    phrases: ['convert text to svg', 'turn text into outlines', 'make an svg of a name'],
+    accepts: ['text'],
+    component: wordy('outline'),
   },
   {
     id: 'ai2svg',
@@ -2261,6 +2333,18 @@ export const TOOLS: ToolDefinition[] = [
     component: photo('blur'),
   },
   {
+    id: 'blur-spot',
+    slug: 'blur-part-of-photo',
+    name: 'Blur Part of a Photo',
+    category: 'Images',
+    description: 'Hide a face, a number plate or a name in a photo with blur, blocks or black',
+    keywords: ['blur face', 'blur part of image', 'censor photo', 'hide face', 'blur number plate', 'pixelate face', 'blur background', 'hide information in photo', 'blur text in image', 'mosaic face', 'redact image', 'black bar'],
+    phrases: ['blur a face in a photo', 'hide a number plate in a picture', 'blur part of an image', 'censor something in a photo'],
+    accepts: ['image'],
+    popular: true,
+    component: mask('part'),
+  },
+  {
     id: 'photo-tilt',
     slug: 'tilt-shift-photo',
     name: 'Tilt-Shift Photo',
@@ -2440,6 +2524,41 @@ export const TOOLS: ToolDefinition[] = [
     component: photo('green'),
   },
   {
+    id: 'bg-remover',
+    slug: 'remove-image-background',
+    name: 'Remove Image Background',
+    category: 'Images',
+    description: 'Cut out the main thing in a photo and save it see-through, or put a colour or another picture behind it',
+    keywords: ['remove background', 'background remover', 'transparent background', 'remove bg', 'cut out image', 'make background transparent', 'white background', 'change photo background', 'background eraser', 'product photo'],
+    phrases: ['remove the background from a photo', 'make the background of an image transparent', 'cut a person out of a picture'],
+    accepts: ['image'],
+    popular: true,
+    component: mask('cut'),
+  },
+  {
+    id: 'object-remover',
+    slug: 'remove-object-from-photo',
+    name: 'Remove an Object from a Photo',
+    category: 'Images',
+    description: 'Paint over something you do not want in a photo and it is filled with what is around it',
+    keywords: ['remove object from photo', 'object remover', 'erase object', 'remove person from photo', 'magic eraser', 'cleanup picture', 'inpaint', 'remove text from image', 'remove unwanted object', 'photo cleaner'],
+    phrases: ['remove an object from a photo', 'erase a person from a picture', 'get rid of something in a photo'],
+    accepts: ['image'],
+    popular: true,
+    component: mask('mend'),
+  },
+  {
+    id: 'photo-frame',
+    slug: 'round-corners-border-and-shadow',
+    name: 'Round Corners, Border & Shadow',
+    category: 'Images',
+    description: 'Round the corners of photos, cut them to a circle, and add a border, a shadow or an instant photo frame',
+    keywords: ['round corners', 'rounded corners image', 'circle crop', 'add border to photo', 'photo frame', 'drop shadow', 'polaroid frame', 'white border', 'image border', 'round profile picture', 'crop image to circle'],
+    phrases: ['round the corners of an image', 'crop a picture to a circle', 'add a border to a photo', 'add a shadow to an image', 'put a white frame around a picture'],
+    accepts: ['image'],
+    component: lazyTool(() => import('../tools/image/small/FrameTool'), 'FrameTool'),
+  },
+  {
     id: 'raw2jpg',
     slug: 'raw-to-jpg',
     name: 'RAW to JPG',
@@ -2486,6 +2605,19 @@ export const TOOLS: ToolDefinition[] = [
     accepts: ['image'],
     popular: true,
     component: studio('image', 'text'),
+  },
+  {
+    id: 'text-maker',
+    slug: 'text-effect-maker',
+    name: 'Text Effect Maker',
+    category: 'Images',
+    categories: ['Images', 'Text'],
+    description: 'Put your words in neon, gold, 3D, comic or over a hundred other looks and save them as a see-through PNG',
+    keywords: ['text effects', 'text effect generator', 'neon text', '3d text', 'gold text', 'glitch text', 'word art', 'fancy text image', 'logo text', 'text to png', 'retro text', 'comic text', 'text logo maker'],
+    phrases: ['make neon text', 'create 3d text', 'make gold text as a png', 'turn text into an image', 'word art generator'],
+    accepts: ['text'],
+    popular: true,
+    component: wordy('look'),
   },
   {
     id: 'mandala',
@@ -2960,6 +3092,18 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['percentage', 'percent', '%', 'percentage increase', 'percentage change', 'marks percentage', 'percent calculator'],
     phrases: ['what is 15% of 200'],
     component: PercentageCalcTool,
+  },
+  {
+    id: 'formula-tester',
+    slug: 'excel-formula-tester',
+    name: 'Excel Formula Tester',
+    category: 'Calculators',
+    categories: ['Calculators', 'Student', 'Utilities'],
+    description: 'Try a spreadsheet formula on a small table, see what it comes to and what is wrong with it',
+    keywords: ['excel formula tester', 'formula checker', 'test excel formula', 'google sheets formula', 'vlookup tester', 'formula calculator', 'excel formula online', 'debug formula', 'xlookup', 'sumif', 'spreadsheet calculator'],
+    phrases: ['test an excel formula', 'check why a formula gives an error', 'try a vlookup online'],
+    accepts: ['text'],
+    component: lazyTool(() => import('../tools/doc/small/FormulaTool'), 'FormulaTool'),
   },
   {
     id: 'emi',
