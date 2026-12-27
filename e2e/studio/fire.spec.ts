@@ -56,3 +56,7 @@ test('a fire is baked, plays from its pictures, and says when it changed', async
 test('a slider of a fire takes keyframes', async ({ vid: page }) => {
   test.setTimeout(120_000); await black(page); await lay(page, [...FIRE(), OVER]); await page.evaluate(() => { const s = window.S(); s.setKeys({ kind: 'clip', id: s.project.clips[0].id }, 'n:emit:s.fireemit.fuel', [{ t: 0, v: 0, how: 'hold' }, { t: 0.5, v: 0.8, how: 'hold' }]); }); await exact(page, 0.4); const early = (await sum(page, 0.35, 0.4, 0.65, 1))[0]; await exact(page, 1.2); expect((await sum(page, 0.35, 0.4, 0.65, 1))[0]).toBeGreaterThan(early + 15);
 });
+test('a fire burns on while the film plays, and starts anew when it begins again', async ({ vid: page }) => {
+  test.setTimeout(120_000); await black(page); await lay(page, [...FIRE(), OVER]); await exact(page, 0); const cold = (await sum(page, 0.35, 0.4, 0.65, 1))[0]; await page.evaluate(() => { const e = window.S().engine; e.quality = 0.5; e.play(); }); await expect.poll(() => sum(page, 0.35, 0.4, 0.65, 1).then((x) => x[0]), { timeout: 30_000, intervals: [100] }).toBeGreaterThan(cold + 15);
+  await page.evaluate(() => window.S().engine.pause()); expect((await exact(page, 0)).length).toBe(64 * 36 * 4); expect((await sum(page, 0.35, 0.4, 0.65, 1))[0]).toBeLessThan(cold + 2);
+});
