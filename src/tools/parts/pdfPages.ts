@@ -7,7 +7,7 @@ type Say = (key: any, params?: any) => string;
 export function pdfTrouble(e: any, t: Say, otherwise: string): string {
   const said = String(e?.message ?? '');
   if (e?.name === 'PasswordException' || /encrypted/i.test(said)) return t('pdf.encryptedInput');
-  if (e?.name === 'InvalidPDFException' || /parse|invalid pdf|pdf header|file is empty|traverse/i.test(said)) return t('pdf.unreadable');
+  if (e?.name === 'InvalidPDFException' || e instanceof TypeError || /parse|invalid pdf|pdf header|file is empty|traverse/i.test(said)) return t('pdf.unreadable');
   return said || otherwise;
 }
 

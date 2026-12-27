@@ -20,6 +20,8 @@ type Action = 'extract' | 'remove' | 'reorder' | 'rotate' | 'reverse' | 'duplica
 const PICKS: Action[] = ['extract', 'remove', 'duplicate', 'insert-blank', 'remove-blank', 'rotate'];
 /** A page by itself, to see whether it is empty or where its print lies. */
 async function look(doc: Pdf, page: number) { const c = document.createElement('canvas'); await paintPage(doc, page + 1, c, 420, 600); return printed(c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data, c.width, c.height); }
+/** A lone page number is so little ink that only its text tells it from dust. */
+const words = async (doc: Pdf, page: number) => (await (await doc.getPage(page + 1)).getTextContent()).items.some((x) => 'str' in x && x.str.trim());
 
 /** Picks, turns, moves, cuts and arranges the pages of a PDF. Which of these it does is up to the tool it is opened as. */
 export const PdfPagesTool: React.FC<ToolContextProps> = ({ attachedFiles, preset, initialQuery }) => {
@@ -32,7 +34,7 @@ export const PdfPagesTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
   const state = useMemo(() => ({}), [file, text, order, turn, each, folded, paper, own, gap, margin, lines, edges]), [out, setOut] = useResult<{ blob: Blob; name: string; pages: number } | null>(state, null), [err, setErr] = useResult(state, ''), [busy, setBusy] = useState(false), first = useRef<HTMLCanvasElement>(null);
 
   // Empty pages are looked for as soon as the file is here, and shown before anything is removed.
-  useEffect(() => { if (action !== 'remove-blank' || !doc) return; let off = false; void (async () => { const found: number[] = []; for (let i = 0; i < doc.numPages && !off; i++) { const r = await soon(() => look(doc, i)); if (off) return; if (r && r.ink < BLANK) found.push(i); if (i % 5 === 4) setSeen(i + 1); } if (!off) { setBlank(found); setText(rangeOf(found)); } })(); return () => { off = true; }; }, [doc, action]);
+  useEffect(() => { if (action !== 'remove-blank' || !doc) return; let off = false; void (async () => { const found: number[] = []; for (let i = 0; i < doc.numPages && !off; i++) { const r = await soon(() => look(doc, i)); if (off) return; if (r && r.ink < BLANK && !(await words(doc, i))) found.push(i); if (i % 5 === 4) setSeen(i + 1); } if (!off) { setBlank(found); setText(rangeOf(found)); } })(); return () => { off = true; }; }, [doc, action]);
   // The frame begins at the print: the white edges all pages have in common can go.
   const findEdges = async (d: Pdf) => { const m: Edges = { t: Infinity, r: Infinity, b: Infinity, l: Infinity }, step = Math.max(1, Math.ceil(d.numPages / 40)); for (let i = 0; i < d.numPages; i += step) { const r = await soon(() => look(d, i)); if (!r || !r.box) continue; const v = (await d.getPage(i + 1)).getViewport({ scale: 1 }); m.l = Math.min(m.l, r.box.x * v.width); m.t = Math.min(m.t, r.box.y * v.height); m.r = Math.min(m.r, (1 - r.box.x - r.box.w) * v.width); m.b = Math.min(m.b, (1 - r.box.y - r.box.h) * v.height); } return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Number.isFinite(v) ? Math.max(0, v - 4 * MM) : 0])) as unknown as Edges; };
   useEffect(() => { if (action !== 'crop' || !doc) return; let off = false; void findEdges(doc).then((m) => { if (!off) setEdges(m); }).catch((e) => console.warn(e)); return () => { off = true; }; }, [doc, action]);
@@ -68,7 +70,7 @@ export const PdfPagesTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
   const cut: Cut | null = shot && edges ? (() => { const k = shot.pic.width / shot.w, w = Math.max(8, (shot.w - edges.l - edges.r) * k), h = Math.max(8, (shot.h - edges.t - edges.b) * k); return inside({ x: edges.l * k, y: edges.t * k, w, h }, shot.pic); })() : null;
   const frame = (c: Cut) => { if (!shot) return; const k = shot.w / shot.pic.width; setEdges({ l: c.x * k, t: c.y * k, r: Math.max(0, shot.w - (c.x + c.w) * k), b: Math.max(0, shot.h - (c.y + c.h) * k) }); };
   const go: Record<Action, string> = { extract: t('q.pg.extract', { count: picks.length }), remove: t('q.pg.remove', { count: picks.length }), 'remove-blank': t('q.pg.remove', { count: picks.length }), duplicate: t('q.pg.duplicate', { count: picks.length }), 'insert-blank': t('q.pg.blank', { count: picks.length }), rotate: t(picks.length ? 'q.pg.turn' : 'q.pg.turnAll', { count: picks.length }), reorder: t('q.pg.save'), reverse: t('q.pg.reverse'), crop: t('q.pg.crop'), resize: t('q.pg.resize'), nup: t(folded ? 'q.pg.booklet' : 'q.pg.sheets') };
-  const papers = <><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option><option value="Letter">US Letter</option><option value="Legal">US Legal</option></>;
+  const papers = ([['A4'], ['A3'], ['A5'], ['Letter', 'US Letter'], ['Legal', 'US Legal']] as const).map(([v, name]) => <option key={v} value={v}>{name ?? v}</option>);
 
   return (
     <div className="field" style={{ gap: 12 }}>

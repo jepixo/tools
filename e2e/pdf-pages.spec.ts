@@ -45,7 +45,7 @@ test.describe('split', () => {
     await open(page, 'split-pdf-by-ranges'); await drop(page, 'five.pdf'); await range(page).fill(text); await run(page); await expect(warn(page)).toBeVisible(); await expect(page.locator('.dl-link')).toHaveCount(0);
   });
   test('by size keeps every page', async ({ page }) => {
-    await open(page, 'split-pdf-by-size'); await drop(page, 'five.pdf'); await range(page).fill('1'); await pick(page, 1, 'KB'); await run(page); await expect(body(page).locator('.notice').first()).toContainText('Page 1 alone is'); const parts = await some(await save(page)); expect(Object.keys(parts)).toHaveLength(5); expect((await Promise.all(Object.values(parts).map(numbers))).join(' ')).toBe('1 2 3 4 5');
+    await open(page, 'split-pdf-by-size'); await drop(page, 'five.pdf'); await range(page).fill('0.5'); await pick(page, 1, 'KB'); await run(page); await expect(body(page).locator('.notice').first()).toContainText('Page 1 alone is'); const parts = await some(await save(page)); expect(Object.keys(parts)).toHaveLength(5); expect((await Promise.all(Object.values(parts).map(numbers))).join(' ')).toBe('1 2 3 4 5');
   });
   test('says so when the file is broken', async ({ page }) => { await open(page, 'split-pdf-into-files'); await drop(page, 'broken.pdf'); await run(page); await expect(warn(page)).toBeVisible(); });
 });
@@ -91,7 +91,7 @@ test.describe('pages', () => {
     await open(page, 'nup-pdf-sheet'); await drop(page, 'five.pdf'); await pick(page, 0, new RegExp(`^${up}$`)); await run(page); const t = await texts((await save(page)).bytes); expect(t).toHaveLength(sheets); for (let n = 1; n <= 5; n++) expect(t.join(' ')).toContain(`Other page ${n}`);
   });
   test('a sheet with a blank page on it', async ({ page }) => { expect((await texts((await make(page, 'nup-pdf-sheet', 'blanks.pdf')).bytes)).length).toBe(2); });
-  for (const bad of ['broken.pdf', 'empty.pdf']) test(`says so when the file is ${bad}`, async ({ page }) => { await open(page, 'reverse-pdf-pages'); await drop(page, bad); await run(page); await expect(warn(page)).toBeVisible(); await expect(page.locator('.dl-link')).toHaveCount(0); });
+  for (const bad of ['broken.pdf', 'empty.pdf']) test(`says so when the file is ${bad}`, async ({ page }) => { await open(page, 'reverse-pdf-pages'); await drop(page, bad); await expect(warn(page)).toBeVisible(); await expect(body(page).locator('button.btn')).toBeDisabled(); await expect(page.locator('.dl-link')).toHaveCount(0); });
   test('a name with accents, brackets and Hindi', async ({ page }) => { const out = await make(page, 'reverse-pdf-pages', 'Ünï cödé (1) हिन्दी.pdf'); expect(out.name).toBe('Ünï cödé (1) हिन्दी-reverse.pdf'); expect(await numbers(out.bytes)).toBe('2 1'); });
 });
 
