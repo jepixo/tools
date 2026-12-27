@@ -25,12 +25,12 @@ const PdfSplitTool = lazyTool(loadPdfOrg, 'PdfSplitTool');
 const PdfPageWorkshopTool = lazyTool(loadPdfOrg, 'PdfPageWorkshopTool');
 const PdfStampTool = lazyTool(loadPdfStamp, 'PdfStampTool');
 const PdfSecurityTool = lazyTool(loadPdfSec, 'PdfSecurityTool');
-const PdfCompressTool = lazyTool(loadPdfSec, 'PdfCompressTool');
+const PdfCompressTool = lazyTool(() => import('../tools/pdf/Compress'), 'PdfCompressTool');
 const PdfToImagesTool = lazyTool(loadPdfSec, 'PdfToImagesTool');
 const ImagesToPdfTool = lazyTool(loadPdfSec, 'ImagesToPdfTool');
 const PdfExportTool = lazyTool(loadPdfSec, 'PdfExportTool');
 const PdfOcrTool = lazyTool(loadPdfSec, 'PdfOcrTool');
-const PdfCompareTool = lazyTool(loadPdfSec, 'PdfCompareTool');
+const PdfCompareTool = lazyTool(() => import('../tools/pdf/Compare'), 'PdfCompareTool');
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
 const ImageStudio = lazyTool(loadImageStudio, 'ImageStudio');
@@ -44,7 +44,7 @@ const AnimationStudioTool = lazyTool(loadImgQuick, 'AnimationStudioTool');
 const CropImageTool = lazyTool(loadImgQuick, 'CropImageTool');
 const ColorPaletteTool = lazyTool(loadImgQuick, 'ColorPaletteTool');
 const FaviconPackTool = lazyTool(loadImgQuick, 'FaviconPackTool');
-const PassportSheetTool = lazyTool(loadImgQuick, 'PassportSheetTool');
+const PassportSheetTool = lazyTool(() => import('../tools/image/passport/PassportSheet'), 'PassportSheetTool');
 const WordCounterTool = lazyTool(() => import('../tools/text/WordCounter'), 'WordCounterTool');
 const CaseConverterTool = lazyTool(() => import('../tools/text/CaseConverter'), 'CaseConverterTool');
 const CleanTextTool = lazyTool(loadText, 'CleanTextTool');
@@ -1443,8 +1443,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'compress-pdf',
     name: 'Compress PDF',
     category: 'PDF',
-    description: 'Shrink scanned or image-heavy PDFs with quality & DPI control',
-    keywords: ['compress pdf', 'reduce pdf', 'shrink pdf', 'smaller pdf', 'reduce pdf size', 'pdf size reducer', 'make pdf smaller', 'pdf under 100kb', 'pdf under 200kb', 'pdf too large to email', 'pdf kb'],
+    description: 'Make PDFs smaller while the text stays text, or bring them under a size such as 200 KB',
+    keywords: ['compress pdf', 'reduce pdf', 'shrink pdf', 'smaller pdf', 'reduce pdf size', 'pdf size reducer', 'make pdf smaller', 'pdf under 100kb', 'pdf under 200kb', 'pdf under 1mb', 'pdf too large to email', 'pdf kb', 'compress several pdfs'],
     phrases: ['compress a pdf', 'reduce pdf file size'],
     accepts: ['pdf'],
     popular: true,
@@ -1488,8 +1488,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'compare-pdfs',
     name: 'Compare PDFs (Text & Visual)',
     category: 'PDF',
-    description: 'Compare two PDFs with line-by-line text diff and pixel visual diff',
-    keywords: ['compare pdf', 'pdf diff', 'visual diff', 'difference between two pdfs', 'contract changes', 'what changed'],
+    description: 'Compare every page of two PDFs, with the changes marked on the page and in the text',
+    keywords: ['compare pdf', 'pdf diff', 'visual diff', 'difference between two pdfs', 'contract changes', 'what changed', 'compare two pdfs', 'pdf changes', 'pdf versions'],
     phrases: ['compare two pdf files'],
     accepts: ['pdf'],
     component: PdfCompareTool,
@@ -1918,8 +1918,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'PDF to Excel (.xlsx)',
     category: 'File Conversion',
     categories: ['PDF', 'File Conversion'],
-    description: 'Export PDF page text into an Excel .xlsx workbook',
-    keywords: ['pdf to excel', 'pdf to xlsx', 'bank statement to excel', 'pdf table to excel', 'pdf to csv', 'extract table'],
+    description: 'Tables from a PDF as real rows and columns in Excel or CSV',
+    keywords: ['pdf to excel', 'pdf to xlsx', 'bank statement to excel', 'pdf table to excel', 'pdf to csv', 'extract table', 'extract table from pdf', 'statement to excel', 'pdf to spreadsheet'],
     phrases: ['convert pdf to excel'],
     accepts: ['pdf'],
     component: withPreset(PdfExportTool, { format: 'xlsx' }),
@@ -2773,8 +2773,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'passport-photo-sheet',
     name: 'Passport Photo Sheet',
     category: 'Images',
-    description: 'Tile a passport photo onto a printable 6×4" sheet',
-    keywords: ['passport photo', 'photo sheet', '4x6', 'passport size photo', 'visa photo', 'id photo', 'stamp size photo', 'print passport photos'],
+    description: 'Passport and visa photos at their exact print size, on 4×6 inch paper or A4',
+    keywords: ['passport photo', 'photo sheet', '4x6', 'passport size photo', 'visa photo', 'id photo', 'stamp size photo', 'print passport photos', '35x45', '2x2 photo', 'us visa photo', 'oci photo', 'passport photo a4', '8 passport photos'],
     phrases: ['make printable passport photo sheet'],
     accepts: ['image'],
     component: PassportSheetTool,

@@ -49,7 +49,7 @@ title: "File Conversion"
 | Pen Tool Drawing | Draw clean curves and shapes with the pen and save them as SVG |
 | Flatten PDF | Press filled form fields into the page, so nobody can change them any more |
 | Make a Fillable PDF | Put text fields, tick boxes and dropdowns on a PDF for others to fill in |
-| PDF to Excel (.xlsx) | Export PDF page text into an Excel .xlsx workbook |
+| PDF to Excel (.xlsx) | Tables from a PDF as real rows and columns in Excel or CSV |
 | PDF to PowerPoint (.pptx) | Turn PDF pages into PowerPoint .pptx slides |
 | PDF to HTML | Export PDF content as a standalone HTML web page |
 | PDF to JSON | Extract page-by-page PDF text into structured JSON |

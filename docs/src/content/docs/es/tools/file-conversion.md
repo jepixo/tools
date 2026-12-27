@@ -49,7 +49,7 @@ title: "Conversión de archivos"
 | Dibujar con la pluma | Dibuja curvas y formas limpias con la pluma y guárdalas como SVG |
 | Aplanar PDF | Fija los campos rellenados en la página para que nadie pueda cambiarlos |
 | Crear un PDF rellenable | Pon campos de texto, casillas y listas en un PDF para que otros lo rellenen |
-| PDF a Excel (.xlsx) | Exporta el texto de cada página a un libro de Excel |
+| PDF a Excel (.xlsx) | Tablas de un PDF como filas y columnas reales en Excel o CSV |
 | PDF a PowerPoint (.pptx) | Convierte páginas en diapositivas |
 | PDF a HTML | Exporta el contenido como página web independiente |
 | PDF a JSON | Extrae el texto por página en JSON estructurado |

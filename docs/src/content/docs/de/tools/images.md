@@ -95,5 +95,5 @@ title: "Bilder"
 | GIF-Einzelbilder extrahieren | Animiertes GIF in PNG-Einzelbilder zerlegen (ZIP) |
 | Farbpalette aus Bild | Dominante Hex-Farben eines Bildes ermitteln |
 | Favicon-Paket-Generator | PNGs in mehreren Größen, favicon.ico und site.webmanifest als ZIP |
-| Passfoto-Bogen | Passfotos auf einen druckbaren 6×4"-Bogen kacheln |
+| Passfoto-Bogen | Pass- und Visafotos in genauer Druckgröße, auf 10 × 15 cm oder A4 |
 | Prüfungsfoto und Unterschrift | Fotos/Unterschriften auf exakte KB und Breite bringen |

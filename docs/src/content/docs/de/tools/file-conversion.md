@@ -49,7 +49,7 @@ title: "Dateikonvertierung"
 | Mit der Zeichenfeder zeichnen | Saubere Kurven und Formen mit der Feder zeichnen und als SVG speichern |
 | PDF reduzieren | Ausgefüllte Formularfelder fest in die Seite drucken, damit sie niemand mehr ändert |
 | Ausfüllbares PDF erstellen | Textfelder, Kästchen und Auswahllisten auf ein PDF setzen, zum Ausfüllen für andere |
-| PDF zu Excel (.xlsx) | Seitentext in eine Excel-Arbeitsmappe exportieren |
+| PDF zu Excel (.xlsx) | Tabellen aus einer PDF als echte Zeilen und Spalten in Excel oder CSV |
 | PDF zu PowerPoint (.pptx) | PDF-Seiten in PowerPoint-Folien umwandeln |
 | PDF zu HTML | Inhalt als eigenständige Webseite exportieren |
 | PDF zu JSON | Text seitenweise als strukturiertes JSON extrahieren |
