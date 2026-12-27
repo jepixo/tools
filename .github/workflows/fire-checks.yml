@@ -25,8 +25,8 @@ jobs:
         if: always()
         run: |
           [ -d out ] || exit 0
-          cp -r out /tmp/out && cd /tmp/out && git init -q --object-format=sha1 -b fire-out-$NAME && git add -A && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" fire-out-$NAME
-        env: { TOKEN: "${{ github.token }}", NAME: "page-${{ matrix.size }}" }
+          git checkout -q --orphan fire-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/fire-out-$NAME
+        env: { NAME: "page-${{ matrix.size }}" }
   studio:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -43,5 +43,5 @@ jobs:
         if: always()
         run: |
           [ -d out ] || exit 0
-          cp -r out /tmp/out && cd /tmp/out && git init -q --object-format=sha1 -b fire-out-$NAME && git add -A && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" fire-out-$NAME
-        env: { TOKEN: "${{ github.token }}", NAME: "${{ matrix.name }}" }
+          git checkout -q --orphan fire-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/fire-out-$NAME
+        env: { NAME: "${{ matrix.name }}" }
