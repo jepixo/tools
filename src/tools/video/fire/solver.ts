@@ -63,17 +63,21 @@ const SOON = `${TRACE}uniform sampler2D BU,CU;uniform Grid K;uniform float UP,CU
 const EMPTY = `uniform sampler2D ON;uniform Grid K;bool none(ivec3 c){return texelFetch(ON,at(c/${BLOCK},K),0).x<=0.;}`;
 /** The first look back: where did what is here now come from? */
 const CARRY = `${TRACE}${FINE}uniform sampler2D D;uniform Grid M;uniform float UP;${EMPTY}out vec4 o;void main(){ivec3 c=cell(M);if(none(c)){o=vec4(0.);return;}vec3 p=vec3(c)+.5,q=(trace(p/UP,-1.)-fine(p/UP))*UP;o=tri(D,q,M);}`;
-/** Undoes most of the blur of looking between cubes: goes the same way back again, sees what is lost, and adds half of it. Then fuel, heat and smoke come in and burn. */
-const BURN = `${TRACE}${BODY}${FINE.replace(',TI,H;', ';')}${LIST('EM', MOST_EMITTERS, ROWS + 2)}${SOLIDS}uniform sampler2D D,A;uniform Grid M;uniform float UP,SHARP;uniform vec4 B1,B2;uniform vec3 LO,HI;${BURNS}${EMPTY}out vec4 o;
-void main(){ivec3 c=cell(M);if(none(c)){o=vec4(0.);return;}vec3 p=vec3(c)+.5,wh=fine(p/UP),q=(trace(p/UP,-1.)-wh)*UP;vec4 x=get(A,c,M);
-  if(SHARP>0.){vec4 w=tri(A,(trace(p/UP,1.)+wh)*UP,M);ivec3 b=ivec3(floor(q-.5));vec4 l=vec4(1e9),h=vec4(-1e9);for(int i=0;i<8;i++){vec4 v=get(D,b+ivec3(i&1,(i>>1)&1,i>>2),M);l=min(l,v);h=max(h,v);}vec4 e=x+.5*SHARP*(get(D,c,M)-w);x=mix(x,e,vec4(greaterThanEqual(e,l))*vec4(lessThanEqual(e,h)));}
+/** Undoes most of the blur of looking between cubes: goes the same way back again, sees what is lost, and adds half of it. Then fuel, heat and smoke come in and burn. Air with nothing in it or next to it, away from every emitter, stays empty, which is most of it, so that is found out first. */
+const BURN = `${TRACE}${BODY}${FINE.replace(',TI,H;', ';')}${LIST('EM', MOST_EMITTERS, ROWS + 2)}${SOLIDS}uniform sampler2D D,A;uniform Grid M;uniform float UP,SHARP;uniform vec4 B1,B2,EA[${MOST_EMITTERS}],EB[${MOST_EMITTERS}];uniform vec3 LO,HI;${BURNS}${EMPTY}out vec4 o;
+void main(){ivec3 c=cell(M);if(none(c)){o=vec4(0.);return;}vec3 p=vec3(c)+.5,v=tri(MID,p/UP,N).xyz*DT,q=p+tri(MID,p/UP-v*.5,N).xyz*-DT*UP;vec4 x=get(A,c,M),a=vec4(0.);bool some=any(greaterThan(x,vec4(0.))),melts=B2.w>0.&&x.w<1.2;
+  if(melts){for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;a+=get(A,min(c+e,M.n-1),M)+get(A,max(c-e,ivec3(0)),M);}}
+  int near=0;for(int i=0;i<EMN;i++)if(all(lessThan(min(p,q)-3.*UP,EB[i].xyz))&&all(greaterThan(max(p,q)+3.*UP,EA[i].xyz)))near|=1<<i;
+  if(!some&&near==0&&!any(greaterThan(a,vec4(0.)))){o=vec4(0.);return;}
+  vec3 wh=fine(p/UP);q-=wh*UP;
+  if(SHARP>0.&&some){vec4 w=tri(A,p+(tri(MID,p/UP+v*.5,N).xyz*DT+wh)*UP,M);ivec3 b=ivec3(floor(q-.5));vec4 l=vec4(1e9),h=vec4(-1e9);for(int i=0;i<8;i++){vec4 v=get(D,b+ivec3(i&1,(i>>1)&1,i>>2),M);l=min(l,v);h=max(h,v);}vec4 e=x+.5*SHARP*(get(D,c,M)-w);x=mix(x,e,vec4(greaterThanEqual(e,l))*vec4(lessThanEqual(e,h)));}
   // Flames that cool spread into the air next to them, so they melt away instead of breaking into strips. The hot middle stays sharp.
-  if(B2.w>0.){float g=B2.w*(1.-smoothstep(.3,.9,x.w));if(g>0.){vec4 a=vec4(0.);for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;a+=get(A,min(c+e,M.n-1),M)+get(A,max(c-e,ivec3(0)),M);}x=mix(x,a/6.,min(1.,(x.w+a.w)*4.)*g*vec4(.2,1.,0.,1.));}}
+  if(melts)x=mix(x,a/6.,min(1.,(x.w+a.w)*4.)*B2.w*(1.-smoothstep(.3,.9,x.w))*vec4(.2,1.,0.,1.));
   vec3 n=vec3(M.n),lo=q/UP,hi=(n-q)/UP;if(any(lessThan(mix(vec3(1.),lo,LO),vec3(0.)))||any(lessThan(mix(vec3(1.),hi,HI),vec3(0.))))x=vec4(0.);
   vec3 w=(p/UP)*H-vec3(SZ.x*.5,0.,SZ.z*.5);float k=1.-exp(-14.*DT);
   // In a fast wind the air crosses a small emitter in less than a step. What passed through it on the way burns too, or there would be gaps.
   vec3 way=(p-q)/UP*H;int far=int(min(4.,length(way)/(H*2.)));
-  for(int i=0;i<EMN;i++){vec4 e=EM[i*${ROWS + 2}+${ROWS}];if(e.w<=0.)continue;${SHAPE_OF('EM', 'i', ROWS + 2)}float m=body(s,w);for(int j=1;j<=far&&m<1.;j++)m=max(m,body(s,w-way*float(j)/float(far)));m*=e.w;if(m<=0.)continue;x.xzy=max(x.xzy,mix(x.xzy,vec3(e.x,e.y,e.z),m*k));}
+  for(int i=0;i<EMN;i++){vec4 e=EM[i*${ROWS + 2}+${ROWS}];if(e.w<=0.||(near>>i&1)==0)continue;${SHAPE_OF('EM', 'i', ROWS + 2)}float m=body(s,w);for(int j=1;j<=far&&m<1.;j++)m=max(m,body(s,w-way*float(j)/float(far)));m*=e.w;if(m<=0.)continue;x.xzy=max(x.xzy,mix(x.xzy,vec3(e.x,e.y,e.z),m*k));}
   float b=burns(x.y,x.z);x.z-=b;x.y=min(x.y+b*B1.z,3.);x.x+=b*B1.w;x.w=min(x.w*exp(-DT/B2.z)+b*7.,1.6);
   x.y=x.y/pow(1.+3.*B2.x*DT*x.y*x.y*x.y,1./3.)*exp(-B2.x*.12*DT);x.x*=B2.y;x.z*=exp(-DT*.15);
   vec3 rim=min(mix(vec3(9.),p/UP,LO),mix(vec3(9.),(n-p)/UP,HI));x*=smoothstep(0.,3.,min(rim.x,min(rim.y,rim.z)));
@@ -156,7 +160,7 @@ export class Solver {
     const box = s.emitters.slice(0, MOST_EMITTERS).map((e) => this.reach(e.shape)), all = (k: 0 | 1) => { const d = new Float32Array(MOST_EMITTERS * 4); box.forEach((q, i) => d.set(q[k], i * 4)); return d; };
     c.run(SOON, [this.soon], { ...use('N', 'UP', 'DT'), MID: this.mid, K: this.k, BU: this.busy, CU: this.curl, CURLS: ph.curls, EA: all(0), EB: all(1), EMN: EM.EMN });
     c.run(CARRY, [this.carried], { ON: this.soon, K: this.k, ...use('N', 'M', 'UP', 'DT', 'TI', 'H'), ...WH, MID: this.mid, D: this.d.a });
-    c.turn(D + BURN, this.d, 'D', { ...body, ON: this.soon, K: this.k, ...WH, ...use('N', 'M', 'UP', 'DT', 'LO', 'HI'), ...EM, ...so, MID: this.mid, A: this.carried, SHARP: ph.sharp, B1, B2 });
+    c.turn(D + BURN, this.d, 'D', { ...body, ON: this.soon, K: this.k, ...WH, ...use('N', 'M', 'UP', 'DT', 'LO', 'HI'), ...EM, ...so, MID: this.mid, A: this.carried, SHARP: ph.sharp, B1, B2, EA: all(0), EB: all(1) });
     c.turn(FLOW, this.v, 'V', { ...use('N', 'DT'), MID: this.mid });
     c.run(MIDDLE, [this.mid], { ...use('N', 'H', 'HI'), V: this.v.a }); if (ph.swirl > 0 || ph.curls > 0) c.run(CURL, [this.curl], { N: n, MID: this.mid });
     c.run(PUSH, [this.f], { ...body, ...use('N', 'M', 'UP'), ...EM, MID: this.mid, D: this.d.a, CU: this.curl, SWIRL: ph.swirl, SHRED: ph.shred, LIFT: ph.lift, WEIGHT: ph.weight, DRAG: ph.drag, FO: list(MOST_FORCES, 3, s.forces.map((f) => [...f.pos, FORCE_KINDS.indexOf(f.kind), ...f.dir, f.radius, f.power, f.grain, f.pace, 0])), FON: { i: Math.min(MOST_FORCES, s.forces.length) } });
