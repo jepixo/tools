@@ -81,7 +81,9 @@ const TOLD = `${WALLS}uniform sampler2D K,V,S,B,P;uniform float CROWD;out vec4 o
   float full=get(B,c,N).x;d-=CROWD*clamp(full-1.,0.,1.5);o=vec4(get(P,c,N).x,-d,0.,0.);}`;
 /** Everything a cube hangs on to, times its pressure. */
 const NEXT = 'uniform sampler2D P,K;uniform Grid N;float next(ivec3 c,vec4 k){float s=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(k[i]>0.)s+=k[i]*get(P,c-e,N).x;if(c[i]<N.n[i]-1){float u=get(K,c+e,N)[i];if(u>0.)s+=u*get(P,c+e,N).x;}}return s;}';
-const SMOOTH = `uniform int ODD;${NEXT}out vec4 o;void main(){ivec3 c=cell(N);vec4 k=get(K,c,N);if(k.w<=0.){o=vec4(0.);return;}o=get(P,c,N);if(((c.x+c.y+c.z)&1)!=ODD)return;o.x=(o.y+next(c,k))/k.w;}`;
+/** Two half sweeps in one pass: cubes of one colour first, and then the others from what those have become. A change of target costs a phone far more than reading a few numbers twice. */
+const SMOOTH = `uniform int ODD;${NEXT}float now(ivec3 c){vec4 k=get(K,c,N);return k.w<=0.?0.:(get(P,c,N).y+next(c,k))/k.w;}
+out vec4 o;void main(){ivec3 c=cell(N);vec4 k=get(K,c,N);if(k.w<=0.){o=vec4(0.);return;}o=get(P,c,N);if(((c.x+c.y+c.z)&1)==ODD){o.x=(o.y+next(c,k))/k.w;return;}float s=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(k[i]>0.)s+=k[i]*now(c-e);if(c[i]<N.n[i]-1){float u=get(K,c+e,N)[i];if(u>0.)s+=u*now(c+e);}}o.x=(o.y+s)/k.w;}`;
 /** Joins eight cubes into one, with all that they hang on to outside. */
 const JOIN = byName(`uniform sampler2D K;uniform Grid N,C;out vec4 o;void main(){ivec3 c=cell(C)*2;o=vec4(0.);for(int j=0;j<8;j++){ivec3 t=ivec3(j&1,(j>>1)&1,j>>2),q=c+t;if(any(greaterThanEqual(q,N.n)))continue;vec4 k=get(K,q,N);o.w+=k.w;for(int i=0;i<3;i++)if(t[i]==0)o[i]+=k[i];else o.w-=2.*k[i];}if(o.w<1e-3)o=vec4(0.);}`);
 const LESS = `uniform Grid C;${NEXT}out vec4 o;void main(){ivec3 c=cell(C)*2;float r=0.;for(int j=0;j<8;j++){ivec3 q=c+ivec3(j&1,(j>>1)&1,j>>2);if(any(greaterThanEqual(q,N.n)))continue;vec4 k=get(K,q,N);if(k.w<=0.)continue;vec2 p=get(P,q,N).xy;r+=p.y-(k.w*p.x-next(q,k));}o=vec4(0.,r,0.,0.);}`;
@@ -188,10 +190,10 @@ export class Water {
   }
   /** Once down to the coarsest box and up again. */
   private round(i: number) {
-    const c = this.card, l = this.levels[i], low = this.levels[i + 1], smooth = (k: number, first = 0) => { for (let j = 0; j < k * 2; j++) c.turn(SMOOTH, l.p, 'P', { K: l.k, N: l.g, ODD: { i: (j + first) & 1 } }); }; if (!low) { smooth(6); return; }
+    const c = this.card, l = this.levels[i], low = this.levels[i + 1], smooth = (k: number, first = 0) => { for (let j = 0; j < k; j++) c.turn(SMOOTH, l.p, 'P', { K: l.k, N: l.g, ODD: { i: first } }); }; if (!low) { smooth(this.last_); return; }
     smooth(i ? this.deep : this.pre); c.run(LESS, [low.p.a], { P: l.p.a, K: l.k, N: l.g, C: low.g }); for (let j = 0; j < (i < this.wide ? 1 : 2); j++) this.round(i + 1); c.turn(MORE, l.p, 'P', { K: l.k, Q: low.p.a, L: low.k, N: l.g, C: low.g, OVER: this.over }); smooth(i ? this.deep : this.post, 1);
   }
-  over = 1.7; pre = 2; post = 2; deep = 2; wide = 9;
+  over = 1.7; pre = 2; post = 2; deep = 2; wide = 9; last_ = 3;
   /** What still piles up, for tests. */
   left(s: Pool): Record<string, Val> { const o = Number, t = s.tank; return { W: this.walls, N: this.n, LO: [o(t.sides), o(t.floor), o(t.sides)], HI: [o(t.sides), o(t.top), o(t.sides)], K: this.levels[0].k, V: this.u.a, S: this.moves }; }
 }

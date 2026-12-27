@@ -16,13 +16,15 @@ export const WATER_SHOWS: WaterShow[] = ['picture', 'cover', 'depth'];
 export const FINER = 2;
 /** How far a particle reaches, in fine cubes, and how many layers that is. */
 const REACH = 2.45, LAYERS = 5;
-const DROP = `uniform sampler2D P;uniform Grid M;uniform int SIDE;flat out vec3 r;flat out ivec3 b;
-void main(){int i=gl_VertexID/${LAYERS},k=gl_VertexID-i*${LAYERS}-${(LAYERS - 1) / 2};vec4 p=texelFetch(P,ivec2(i%SIDE,i/SIDE),0);gl_PointSize=${LAYERS}.;gl_Position=vec4(9.,9.,9.,1.);r=vec3(0.);b=ivec3(0);if(p.w<0.)return;
+/** Where water is all around, so far that nothing there can be part of the surface: once for particles that need not be drawn, and once, less strict, for cubes that are simply full. */
+const DEEP = `uniform sampler2D B;uniform Grid N;out vec4 o;void main(){ivec3 c=cell(N);o=vec4(1.);for(int z=-3;z<4;z++)for(int y=-3;y<4;y++)for(int x=-3;x<4;x++){int d=x*x+y*y+z*z;if(d>11||get(B,c+ivec3(x,y,z),N).x>.6)continue;o.x=0.;if(d<4){o.y=0.;return;}}}`;
+const DROP = `uniform sampler2D P,DE;uniform Grid M,N;uniform int SIDE;flat out vec3 r;flat out ivec3 b;
+void main(){int i=gl_VertexID/${LAYERS},k=gl_VertexID-i*${LAYERS}-${(LAYERS - 1) / 2};vec4 p=texelFetch(P,ivec2(i%SIDE,i/SIDE),0);gl_PointSize=${LAYERS}.;gl_Position=vec4(9.,9.,9.,1.);r=vec3(0.);b=ivec3(0);if(p.w<0.||get(DE,ivec3(p.xyz),N).x>.5)return;
   vec3 q=p.xyz*${FINER}.;ivec3 c=ivec3(floor(q)),l=c+ivec3(0,0,k);if(l.z<0||l.z>=M.n.z||any(lessThan(c.xy,ivec2(${(LAYERS - 1) / 2})))||any(greaterThan(c.xy,M.n.xy-${1 + (LAYERS - 1) / 2})))return;ivec2 a=at(l,M);r=q-vec3(c)-.5;b=ivec3(a,k);gl_Position=vec4((vec2(a)+.5)/vec2(M.n.xy*M.t)*2.-1.,0.,1.);}`;
 /** Where the particles near each cube are on the average, seen from it. */
 const LAND = `flat in vec3 r;flat in ivec3 b;out vec4 o;void main(){vec3 d=r-vec3(ivec2(gl_FragCoord.xy)-b.xy,b.z);float k=max(0.,1.-dot(d,d)*${(1 / REACH ** 2).toFixed(5)});k*=k*k;o=vec4(d*k,k);}`;
 /** How far each cube is from the surface, in fine cubes: below 0 is water (Zhu and Bridson, 2005). */
-const FAR = `uniform sampler2D S,WS;uniform Grid M,N;uniform float R,SOLID;out vec4 o;void main(){ivec3 c=cell(M);
+const FAR = `uniform sampler2D S,WS,DE;uniform Grid M,N;uniform float R,SOLID;out vec4 o;void main(){ivec3 c=cell(M);if(get(DE,c/${FINER},N).y>.5){o=vec4(-1.,2.,0.,0.);return;}
   if(SOLID>.5){vec3 p=(vec3(c)+.5)/${FINER}.;float d=tri(WS,p,N).w;if(d<.8){if(d<-1.2){o=vec4(1.,0.,0.,0.);return;}vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(WS,p+e,N).w-tri(WS,p-e,N).w;}c+=ivec3(round(normalize(g+1e-5)*(.8-d)*${FINER}.));}}
   // Beside a wall or a solid it is as it is a little further in, so that water lies flat against it.
   vec4 s=get(S,clamp(c,ivec3(${FINER + 1}),M.n-${FINER + 2}),M);o=vec4(s.w>1e-4?min(length(s.xyz/s.w)-R*mix(1.4,.88,smoothstep(.4,2.6,s.w)),1.):1.,s.w,0.,0.);}`;
@@ -124,14 +126,14 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
 
 /** A surface over the particles, and the pictures of it. */
 export class WaterPainter {
-  private m: Grid; private sum: Tex; private f: Pair; private k: Grid; private blocks: Tex; private made = ''; private raw?: Tex; private far?: Tex; private white?: Tex; private tops?: Tex; private web?: Tex; private wet?: Pair; private wetAt = 0; private none: Tex;
+  private m: Grid; private sum: Tex; private f: Pair; private k: Grid; private blocks: Tex; private deep?: Tex; private made = ''; private raw?: Tex; private far?: Tex; private white?: Tex; private tops?: Tex; private web?: Tex; private wet?: Pair; private wetAt = 0; private none: Tex;
   constructor(private card: Card, private s: Water) { this.m = gridOf(s.n.n.map((x) => x * FINER) as V3); this.sum = card.tex(this.m.w, this.m.h); this.f = card.pair(this.m.w, this.m.h); this.k = gridOf(this.m.n.map((x) => Math.ceil(x / 4)) as V3); this.blocks = card.tex(this.k.w, this.k.h, 'rgba16', false); this.none = card.tex(1, 1); }
-  drop() { this.card.free(this.sum, this.f, this.blocks, this.raw, this.far, this.white, this.tops, this.web, this.wet, this.none); }
+  drop() { this.card.free(this.sum, this.f, this.blocks, this.deep, this.raw, this.far, this.white, this.tops, this.web, this.wet, this.none); }
   get bytes() { return this.m.w * this.m.h * 24; }
   /** Only worked out again when the water has moved. */
   private skin(k: Pick<View, 'smooth' | 'drop'>) {
     const sig = `${this.s.steps}/${k.smooth}/${k.drop}`; if (sig === this.made) return; this.made = sig; const c = this.card, M = this.m;
-    c.clear(this.sum); c.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, M, SIDE: { i: this.s.side } }); c.run(FAR, [this.f.a], { S: this.sum, M, R: k.drop, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 }); [0.5, 1.5, 1, 0.5, 1, 0.5].slice(0, Math.round(k.smooth) + 1).forEach((WIDE, i) => c.turn(SOFT, this.f, 'F', { M, WIDE, ALL: i ? 0 : 1 })); c.turn(FACE, this.f, 'F', { M }); c.run(BLOCK, [this.blocks], { F: this.f.a, M, K: this.k, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 });
+    this.deep ??= c.tex(this.s.n.w, this.s.n.h, 'rgba8', false); c.run(DEEP, [this.deep], { B: this.s.full, N: this.s.n }); c.clear(this.sum); c.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, DE: this.deep, N: this.s.n, M, SIDE: { i: this.s.side } }); c.run(FAR, [this.f.a], { S: this.sum, DE: this.deep, M, R: k.drop, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 }); [0.5, 1.5, 1, 0.5, 1, 0.5].slice(0, Math.round(k.smooth) + 1).forEach((WIDE, i) => c.turn(SOFT, this.f, 'F', { M, WIDE, ALL: i ? 0 : 1 })); c.turn(FACE, this.f, 'F', { M }); c.run(BLOCK, [this.blocks], { F: this.f.a, M, K: this.k, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 });
   }
   /** The surface for others that draw it: in `far` how far each fine cube is from it, below 0 in the water, and which way it faces. A place in cubes is a place in the box divided by `h`, plus 2. */
   surface(k: Pick<View, 'smooth' | 'drop'>) { this.skin(k); return { far: this.f.a, grid: this.m, h: this.s.h / FINER, size: this.s.size }; }
