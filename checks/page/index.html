@@ -15,8 +15,9 @@ h2{margin:0;font-size:22px;line-height:1.15;font-weight:800}p{margin:0}
 .fps{position:absolute;left:0;top:0;padding:6px 12px 8px;background:#04262e;color:#fff;font-size:15px;line-height:1;opacity:.55;pointer-events:none}.fps b{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}.live .fps{opacity:1}
 .on .fps{background:var(--buoy);color:var(--on)}
 .name{padding:10px 16px 0}.name p{color:var(--dim)}
+#tools{padding:0 16px 6px;display:grid;gap:12px}.slide{display:flex;gap:8px;overflow-x:auto;margin-inline:-16px;padding:2px 16px 8px}.slide button{flex:none}
 #desk{padding:26px 16px 48px;display:grid;gap:26px}
-#dials{display:grid;gap:4px 28px;margin-top:10px}label{display:grid;grid-template-columns:1fr auto;align-items:end}label span{font-weight:600}output{font-variant-numeric:tabular-nums;color:var(--dim)}
+#dials{display:grid;gap:2px 28px;margin-top:10px}label{display:grid;grid-template-columns:1fr auto;align-items:end}label span{font-weight:600}output{font-variant-numeric:tabular-nums;color:var(--dim)}
 input[type=range]{grid-column:1/-1;width:100%;height:44px;margin:0;accent-color:var(--buoy)}
 .row{display:flex;flex-wrap:wrap;gap:8px}button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:4px;background:none;color:var(--ink);font:600 16px Barlow,system-ui,sans-serif;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}button:focus-visible,input:focus-visible{outline:3px solid var(--buoy);outline-offset:2px}button:disabled{opacity:.6}
@@ -25,16 +26,15 @@ h3{margin:0 0 8px;font-size:17px;font-weight:600}.quiet{color:var(--dim);font-si
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}thead th{font-size:14px;color:var(--dim);font-weight:400}td:last-child{font-weight:800}.slow td:last-child{color:var(--buoy)}
 pre{margin:12px 0;padding:12px;background:light-dark(#eef4f4,#0a2a32);font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 #say{margin:0 16px 14px;padding:12px 14px;border:2px solid var(--buoy)}[hidden]{display:none!important}
-@media(min-width:800px){header,#desk{padding-inline:max(24px,calc(50vw - 640px))}#cases{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 4px}#dials{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}#test{width:auto;justify-self:start}}
+@media(min-width:800px){header,#desk{padding-inline:max(24px,calc(50vw - 640px))}#cases{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 4px;align-items:start}#dials{grid-template-columns:repeat(2,minmax(0,1fr))}#test{width:auto;justify-self:start}}
 @media(min-width:1300px){#cases{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style></head><body>
-<header><h1>Water, live</h1><p>All of it runs on your own chip, right now. Press one to change it below, drag it sideways to turn it.</p></header>
+<header><h1>Water, live</h1><p>All of it runs on your own chip, right now. Press a picture for its dials, drag it sideways to turn it.</p></header>
 <p id="say" role="status" hidden></p>
-<main><div id="cases"></div>
+<main><div id="tools"><div id="dials"></div><div id="looks-box"><h3>Liquid</h3><div class="slide" id="looks"></div></div><div class="row"><button type="button" id="again">Start it over</button><button type="button" id="back">Undo my changes</button></div><p class="quiet" id="says"></p></div>
+<div id="cases"></div>
 <section id="desk">
-<div><h2 id="who"></h2><p class="quiet" id="says"></p><div id="dials"></div></div>
-<div id="looks-box"><h3>Liquid</h3><div class="row" id="looks"></div></div>
-<div class="row"><button type="button" id="again">Start it over</button><button type="button" id="back">Undo my changes</button><button type="button" id="pause">Pause</button><button type="button" id="solo" aria-pressed="false">Run only this one</button></div>
+<div class="row"><button type="button" id="pause">Pause all</button><button type="button" id="solo" aria-pressed="false">Run only the open one</button></div>
 <div><button type="button" id="test">Run the speed test</button>
 <div id="result" hidden><h3 style="margin-top:18px">Speed test</h3><table><thead><tr><th>Water</th><th>Step, ms</th><th>Picture, ms</th><th>Fps possible</th></tr></thead><tbody id="rows"></tbody></table><pre id="text"></pre><div class="row"><button type="button" id="copy">Copy the numbers</button><button type="button" id="send" hidden>Send to Claude</button></div><p id="note" class="quiet" role="status"></p></div></div>
 <p class="quiet">Your graphics chip: <span id="chip"></span>. Only the ones on your screen run, and they share the chip.</p>
@@ -4048,7 +4048,7 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
   if(k==0){q=vec3(vec2(cos(t),sin(t))*sqrt(max(0.,1.-q.z*q.z)),q.z)*pow(e.y,.33333)*r;}else if(k==2)q=vec3(cos(t)*sqrt(e.y),q.z,sin(t)*sqrt(e.y))*r;
   else if(k==3){float s=6.2831853*e.z,w=sqrt(e.y)*r.y;q=vec3(cos(t)*(r.x+cos(s)*w),sin(s)*w,sin(t)*(r.z+cos(s)*w));}else if(k==4){float w=pow(e.z,.33333);q=vec3(cos(t)*sqrt(e.y)*w,1.-2.*w,sin(t)*sqrt(e.y)*w)*r;}
   else if(k==5){ok=false;for(uint j=0u;j<24u;j++){vec2 c=even(id*24u+j,uint(SEED)).xy;if(textureLod(PIC,c,0.).a>.5){q=vec3(c*2.-1.,q.z)*r;ok=true;break;}}}else q*=r;
-  vec3 x=SO[1].xyz+SO[2].xyz*q.x+SO[3].xyz*q.y+SO[4].xyz*q.z,p=(x+vec3(SZ.x*.5,0.,SZ.z*.5))/H+1.;p+=GO*FRESH*even(id,7u).z;
+  vec3 x=SO[1].xyz+SO[2].xyz*q.x+SO[3].xyz*q.y+SO[4].xyz*q.z,p=(x+vec3(SZ.x*.5,0.,SZ.z*.5))/H+1.;p+=GO*FRESH*(float(id*3242174889u)/4294967296.);
   if(dot(x,LEVEL.xyz)>LEVEL.w)ok=false;if(any(lessThan(p,vec3(1.01)))||any(greaterThan(p,vec3(N.n)-1.01)))ok=false;a=ok?vec4(p,0.):vec4(0.,0.,0.,-1.);b=vec4(GO,0.);}`;
   var BORN = "flat in vec4 a;flat in vec4 b;layout(location=0) out vec4 o;layout(location=1) out vec4 v;void main(){o=a;v=b;}";
   var LEFT2 = `${WALLS}uniform sampler2D K,V,S;out vec4 o;void main(){ivec3 c=cell(N);o=vec4(0.);if(get(K,c,N).w<=0.)return;vec4 v=get(V,c,N),w=get(W,c,N),s=get(S,c,N);float d=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;float up=get(W,c+e,N)[i],b=wall(c-e)?0.:s[i],t=wall(c+e)?0.:s[i];d+=up*get(V,c+e,N)[i]+(1.-up)*t-w[i]*v[i]-(1.-w[i])*b;}o=vec4(d,1.,0.,1.);}`;
@@ -4478,7 +4478,7 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     }
     get says() {
       const w3 = this.water;
-      return w3 ? `${w3.n.n.map((x) => x - 2).join(" \xD7 ")} cubes, ${Math.round(w3.many / 1e3)}k drops of water` : `${2 * 4 ** Math.round(this.sim.v["s.watersea.fine"] ?? 8) / 1e3 | 0}k waves`;
+      return w3 ? `${w3.n.n.map((x) => x - 2).join(" \xD7 ")} cubes, ${Math.round(w3.many / 1e3)}k drops of water` : !this.sea ? "" : `${2 * 4 ** Math.round(this.sim.v["s.watersea.fine"] ?? 8) / 1e3 | 0}k waves`;
     }
   };
   var scenes = CASES.map((c4) => new Scene(c4));
@@ -4524,7 +4524,7 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     if (s2 === chosen && dialBox.childElementCount) return;
     chosen = s2;
     scenes.forEach((x) => x.box.classList.toggle("on", x === s2));
-    $("who").textContent = s2.box.querySelector("h2").textContent;
+    s2.box.append($("tools"));
     dialBox.replaceChildren(...s2.set.knobs.map(([id]) => {
       const d2 = KNOBS.find((k) => k.id === id), row = document.createElement("label"), names = d2.names, top = names ? s2.set.knobs.find((k) => k[0] === id)[1][0][2].length - 1 : d2.max;
       row.innerHTML = '<span></span><output></output><input type="range">';
@@ -4567,7 +4567,7 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
   };
   $("pause").onclick = () => {
     paused = !paused;
-    $("pause").textContent = paused ? "Go on" : "Pause";
+    $("pause").textContent = paused ? "Go on" : "Pause all";
   };
   $("again").onclick = () => {
     chosen.again();
