@@ -63,6 +63,8 @@ export class Card {
   }
   /** Draws many small squares into a texture and adds their light to it. `vert` says where each one is. */
   dots(vert: string, code: string, many: number, to: Tex, vals: Record<string, Val>, corners = 4) { const g = this.g, p = this.prog(code, vert); if (!p) return; this.frame([to]); g.viewport(0, 0, to.w, to.h); this.fill(p, vals); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, corners, many); g.disable(g.BLEND); g.activeTexture(g.TEXTURE0); }
+  /** Draws points into flat textures. With `sum`, what falls onto the same place adds up. `vert` says where each one is and how wide. */
+  points(vert: string, code: string, many: number, to: Tex[], vals: Record<string, Val>, sum = true) { const g = this.g, p = many > 0 ? this.prog(code, vert) : undefined; if (!p) return; this.frame(to); g.viewport(0, 0, to[0].w, to[0].h); this.fill(p, vals); if (sum) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } g.drawArrays(g.POINTS, 0, many); g.disable(g.BLEND); g.activeTexture(g.TEXTURE0); }
   private fill(p: Prog, vals: Record<string, Val>) {
     const g = this.g; g.useProgram(p.p); const at = (n: string) => { let l = p.at.get(n); if (l === undefined) p.at.set(n, (l = g.getUniformLocation(p.p, n))); return l; }; let unit = 0;
     for (const [k, v] of Object.entries(vals)) {
