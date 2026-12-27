@@ -36,7 +36,7 @@ pre{margin:12px 0;padding:12px;background:light-dark(#eef4f4,#0a2a32);font:14px/
 <section id="desk">
 <div class="row"><button type="button" id="pause">Pause all</button><button type="button" id="solo" aria-pressed="false">Run only the open one</button></div>
 <div><button type="button" id="test">Run the speed test</button>
-<div id="result" hidden><h3 style="margin-top:18px">Speed test</h3><table><thead><tr><th>Water</th><th>Step, ms</th><th>Picture, ms</th><th>Fps possible</th></tr></thead><tbody id="rows"></tbody></table><pre id="text"></pre><div class="row"><button type="button" id="copy">Copy the numbers</button><button type="button" id="send" hidden>Send to Claude</button></div><p id="note" class="quiet" role="status"></p></div></div>
+<div id="result" hidden><h3 style="margin-top:18px">Speed test, all six</h3><table><thead><tr><th>Water</th><th>Step, ms</th><th>Picture, ms</th><th>Fps possible</th></tr></thead><tbody id="rows"></tbody></table><pre id="text"></pre><div class="row"><button type="button" id="copy">Copy this line</button><button type="button" id="send" hidden>Send to Claude</button></div><p id="note" class="quiet" role="status"></p></div></div>
 <p class="quiet">Your graphics chip: <span id="chip"></span>. Only the ones on your screen run, and they share the chip.</p>
 </section></main>
 <script>
@@ -2234,7 +2234,7 @@ float hot(vec4 d){return clamp(d.y*.42+d.w*.28,0.,1.);}`;
     return { eye: at.map((q, i) => q + back[i] * far), x, y: cross(x, z), z, tall };
   };
   var spaceOf = (b, size) => {
-    const m = turned(b.turn), mid = [0, size[1] / 2, 0], way = (d2) => [0, 1, 2].map((i) => m[0][i] * d2[0] + m[1][i] * d2[1] + m[2][i] * d2[2]), back = (d2) => m.map((r) => r[0] * d2[0] + r[1] * d2[1] + r[2] * d2[2]);
+    const m = turned(b.turn), mid = [0, b.foot ? 0 : size[1] / 2, 0], way = (d2) => [0, 1, 2].map((i) => m[0][i] * d2[0] + m[1][i] * d2[1] + m[2][i] * d2[2]), back = (d2) => m.map((r) => r[0] * d2[0] + r[1] * d2[1] + r[2] * d2[2]);
     return { way, back, out: (p) => {
       const q = way(p.map((x, i) => (x - mid[i]) * b.scale));
       return q.map((x, i) => x + mid[i] + b.place[i]);
@@ -2277,7 +2277,7 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);int i=f.y*SIDE+f.x,k=(i-FROM%CAP+CAP)
 
   // ../tools/src/tools/video/fire/solver.ts
   var SHAPE_KINDS = ["ball", "box", "tube", "ring", "cone", "picture"];
-  var FORCE_KINDS = ["wind", "point", "twist", "noise", "drag", "tornado"];
+  var FORCE_KINDS = ["wind", "point", "twist", "noise", "drag", "tornado", "stream"];
   var MOST_EMITTERS = 6;
   var MOST_FORCES = 6;
   var MOST_SOLIDS = 4;
@@ -2341,7 +2341,7 @@ void main(){ivec3 c=cell(N);vec3 p=vec3(c)+.5,x=p*H-vec3(SZ.x*.5,0.,SZ.z*.5),v=g
   for(int i=0;i<FON;i++){vec4 a=FO[i*3],b=FO[i*3+1],g=FO[i*3+2];int k=int(a.w);vec3 r=x-a.xyz;float far=length(r),w=b.w>0.?smoothstep(b.w,0.,far):1.;
     if(k==0)f+=(b.xyz*g.x-v)*2.*w*(b.w>0.?1.:max(here,.25));else if(k==1)f+=r/(far+1e-3)*g.x*w;
     else if(k==2){vec3 n=normalize(b.xyz+1e-6),q=r-n*dot(r,n);float l=length(q);w=b.w>0.?smoothstep(b.w,0.,l):1.;f+=(cross(n,q/(l+1e-3))*g.x-q/(l+1e-3)*abs(g.x)*.35)*w;}
-    else if(k==3)f+=storm(x*g.y+vec3(0.,-TI*g.z,TI*g.z*.3),SEED+23+i)*g.x*w*max(here,.05);else if(k==4)f-=v*g.x*w;else f+=(whirlwind(x-a.xyz,g.x,max(b.w,.02),g.y,g.z,b.xz)-v)*8.;}
+    else if(k==3)f+=storm(x*g.y+vec3(0.,-TI*g.z,TI*g.z*.3),SEED+23+i)*g.x*w*max(here,.05);else if(k==4)f-=v*g.x*w;else if(k==6)f+=b.xyz*(g.x-dot(v,b.xyz))*g.y;else f+=(whirlwind(x-a.xyz,g.x,max(b.w,.02),g.y,g.z,b.xz)-v)*8.;}
   o=vec4(f,0.);}`;
   var APPLY = `uniform sampler2D V,F;uniform Grid N;uniform float DT,H;uniform vec3 LO;${SOLIDS}out vec4 o;void main(){ivec3 c=cell(N);vec3 v=get(V,c,N).xyz,a=get(F,c,N).xyz;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;v[i]+=.5*(a[i]+get(F,c-e,N)[i])*DT;if(c[i]==0)v[i]*=LO[i];
 #ifdef SOLID
@@ -2383,7 +2383,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   var node = (id, name, ins, outs, opts, help, keys = "") => ({ id, name, group: FIRE_GROUP, keys: `fire smoke flame burn embergen pyro ${keys}`, ins, outs, opts, help, code: () => Object.fromEntries(outs.map((x) => [x.id, x.t === "c" ? "vec3(0.)" : "0."])) });
   var four = (fn) => [1, 2, 3, 4].map(fn);
   var FIRE_NODES = [
-    node("fire", "Fire Picture", [w("sim", "Simulation", SIM), w("dye", "Colours", DYE), w("eye", "Camera", EYE), w("lamp", "Light", LAMP), ...LAMPS.slice(1).map((id, i) => w(id, `Light ${i + 2}`, LAMP, { fold: "More lights" })), f("bloom", "Glow", 0.15, 0, 2), f("expo", "Exposure", 1, 0, 8), f("fine", "Fineness", 1, 0.5, 3, { step: 0.1 }), v("place", "Position", [0, 0, 0], -20, 20, { fold: "In space" }), v("turn", "Turn", [0, 0, 0], -360, 360, { fold: "In space", unit: "\xB0", step: 1 }), f("scale", "Scale", 1, 0.05, 20, { fold: "In space" }), f("above", "Seen from above", 4, -80, 85, { fold: "In space", unit: "\xB0", step: 1 }), f("back", "Seen from afar", 1.05, 0.1, 6, { fold: "In space" })], [c("pic", "Picture", []), f("flame", "Flames", 0, 0, 1), f("smoke", "Smoke", 0, 0, 1), f("heat", "Heat", 0, 0, 1), c("spark", "Sparks", [])], [], "Shows the simulation. Move, turn and scale the fire in the player, or with the sliders in In space: it burns on while you do. Flames, Smoke and Heat give one thing of it in grey: wire them into a Colour Ramp to colour it yourself. Sparks gives only them, to lay them over on their own.", "render explosion"),
+    node("fire", "Fire Picture", [w("sim", "Simulation", SIM), w("dye", "Colours", DYE), w("eye", "Camera", EYE), w("lamp", "Light", LAMP), ...LAMPS.slice(1).map((id, i) => w(id, `Light ${i + 2}`, LAMP, { fold: "More lights" })), f("bloom", "Glow", 0.15, 0, 2), f("expo", "Exposure", 1, 0, 8), f("fine", "Fineness", 1, 0.5, 3, { step: 0.1 }), v("place", "Position", [0, 0, 0], -20, 20, { fold: "In space" }), v("turn", "Turn", [0, 0, 0], -360, 360, { fold: "In space", unit: "\xB0", step: 1 }), f("scale", "Scale", 1, 0.05, 20, { fold: "In space" }), f("above", "Seen from above", 4, -80, 85, { fold: "In space", unit: "\xB0", step: 1 }), f("back", "Seen from afar", 1.05, 0.1, 6, { fold: "In space" })], [c("pic", "Picture", []), f("flame", "Flames", 0, 0, 1), f("smoke", "Smoke", 0, 0, 1), f("heat", "Heat", 0, 0, 1), c("spark", "Sparks", [])], [o("foot", "Scaled from", ["Its middle", "Its floor"])], "Shows the simulation. Move, turn and scale the fire in the player, or with the sliders in In space: it burns on while you do. Flames, Smoke and Heat give one thing of it in grey: wire them into a Colour Ramp to colour it yourself. Sparks gives only them, to lay them over on their own.", "render explosion"),
     node(
       "firesim",
       "Fire Simulation",
@@ -2404,6 +2404,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         f("lift", "Heat rises", 16, -30, 60, { fold: "Air", step: 0.1 }),
         f("weight", "Smoke sinks", 0.6, -10, 20, { fold: "Air" }),
         f("fade", "Smoke fades", 0.25, 0, 5, { fold: "Air" }),
+        f("feel", "Feels movement", 0, 0, 3, { fold: "Air" }),
         f("swirl", "Swirls", 0.5, 0, 3, { fold: "Air" }),
         f("curls", "Fine swirls", 0, 0, 3, { fold: "Air" }),
         f("shred", "Tears flames", 9, 0, 60, { fold: "Air", step: 0.1 }),
@@ -2497,7 +2498,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   };
   var bodyOf = (l, id) => {
     const by = new Map(l.map((n2) => [n2.id, n2])), r = reader(by), n = by.get(id) ?? plain3("fire");
-    return { place: r.v(n, "place"), turn: r.v(n, "turn"), scale: Math.max(0.01, r.f(n, "scale")) };
+    return { place: r.v(n, "place"), turn: r.v(n, "turn"), scale: Math.max(0.01, r.f(n, "scale")), foot: !!DEFS.get(n.op)?.opts.some((x) => x.id === "foot") && opt(n, "foot") === 1 };
   };
   var burning = (time, mode, late2, long, rest3) => {
     const t2 = time - late2;
@@ -2532,7 +2533,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
       "Water Picture",
       [w2("sim", "Simulation", SIM2), w2("look", "Look", STUFF), w2("behind", "Behind", "p"), w2("lamp", "Light", LAMP2), ...LAMPS.slice(1).map((id, i) => w2(id, `Light ${i + 2}`, LAMP2, { fold: "More lights" })), w2("eye", "Camera", EYE2), f2("smooth", "Smoothness", 3, 0, 5, { fold: "Surface", step: 1 }), f2("drop", "Size of drops", 1, 0.6, 1.6, { fold: "Surface" }), f2("expo", "Exposure", 1, 0, 8, { fold: "Surface" }), c2("earth", "Floor colour", [0.78, 0.7, 0.55], { fold: "Floor and solids", when: (q) => q.ground > 0 }), f2("web", "Light on the floor", 1, 0, 3, { fold: "Floor and solids", when: (q) => q.ground > 0 }), f2("tile", "Tiles", 0, 0, 5, { fold: "Floor and solids", unit: " m", step: 0.01, when: (q) => q.ground > 0 }), f2("ripple", "Ripples", 0, 0, 2, { fold: "Surface" }), f2("fade", "Fades at the sides", 0, 0, 5, { fold: "Surface", unit: " m", step: 0.05 }), f2("trim", "Cut off on the left", 0, 0, 10, { fold: "Surface", unit: " m", step: 0.05 }), f2("off", "Picture behind is away", 1, 0, 20, { fold: "In space", unit: " m", step: 0.05 }), v2("place", "Position", [0, 0, 0], -20, 20, { fold: "In space" }), v2("turn", "Turn", [0, 0, 0], -360, 360, { fold: "In space", unit: "\xB0", step: 1 }), f2("scale", "Scale", 1, 0.05, 20, { fold: "In space" }), f2("above", "Seen from above", 10, -80, 85, { fold: "In space", unit: "\xB0", step: 1 }), f2("back", "Seen from afar", 1.05, 0.1, 6, { fold: "In space" })],
       [c2("pic", "Picture", []), f2("cover", "Where it is", 0, 0, 1), f2("depth", "How deep", 0, 0, 1)],
-      [o2("ground", "Floor and solids", ["Not drawn", "Under the water", "Drawn"]), o2("sides", "Sides", ["Clear", "Walls like the floor"], 0, (q) => q.ground > 0)],
+      [o2("ground", "Floor and solids", ["Not drawn", "Under the water", "Drawn"]), o2("sides", "Sides", ["Clear", "Walls like the floor"], 0, (q) => q.ground > 0), o2("foot", "Scaled from", ["Its middle", "Its floor"], 1)],
       "Shows the water. What is wired into Behind is seen through it, bent and in its colour. Without that wire it takes what the layer shows. Where it is and How deep give those things in grey, to colour them with other nodes.",
       "render refraction glass"
     ),
@@ -2545,6 +2546,8 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         ...count(4, (i) => w2(`x${i}`, `Solid ${i}`, SOLID2, { fold: "Solids" })),
         ...count(2, (i) => w2(`d${i}`, `Drain ${i}`, SHAPE2, { fold: "Solids" })),
         f2("thick", "Thickness", 0, 0, 1),
+        f2("tension", "Surface tension", 0, 0, 10, { step: 0.05 }),
+        f2("angle", "Edge meets the ground", 60, 10, 170, { unit: "\xB0", step: 1, when: (q) => q.tension > 0 }),
         f2("gravity", "Gravity", 9.8, -30, 60, { step: 0.1 }),
         f2("lively", "Splashes", 0.95, 0, 1),
         f2("drag", "Drag", 0, 0, 5),
@@ -2553,7 +2556,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         f2("flake", "Size of flakes", 4e-3, 5e-4, 0.1, { fold: "Foam and bubbles", unit: " m", step: 5e-4 }),
         f2("rise", "Bubbles rise", 0.5, 0, 3, { fold: "Foam and bubbles", unit: " m/s" }),
         f2("flakes", "Most flakes", 96, 1, 256, { fold: "Foam and bubbles", unit: " k", step: 1 }),
-        v2("size", "Size", [1.6, 1.2, 1], 0.2, 20, { fold: "Box", step: 0.1 }),
+        v2("size", "Size", [1.6, 1.2, 1], 0.05, 20, { fold: "Box", step: 0.1 }),
         f2("detail", "Detail", 64, 24, 192, { fold: "Box", step: 8 }),
         f2("slope", "Floor rises", 0, -30, 30, { fold: "Box", unit: "\xB0", step: 0.5 }),
         f2("most", "Most particles", 500, 20, 2e3, { fold: "Box", step: 10, unit: " k" }),
@@ -2563,12 +2566,12 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         f2("seed", "Chance", 1, 1, 99, { fold: "Time", step: 1 })
       ],
       [w2("m", "Simulation", SIM2)],
-      [o2("floor", "Floor", ["Open", "Closed"], 1), o2("walls", "Walls", ["Open", "Closed"], 1), o2("top", "Top", ["Open", "Closed"]), o2("rate", "Steps a second", ["30", "60", "120"], 1), o2("idle", "While paused", ["Stands still", "Flows on"])],
-      "A box that water flows in. Detail is how many cubes the longest side has: twice as many take ten times the work or more. Thickness goes from water over oil and honey to something that hardly runs. Water that leaves through an open side is gone.",
+      [o2("floor", "Floor", ["Open", "Closed"], 1), o2("walls", "Walls", ["Open", "Closed"], 1), o2("top", "Top", ["Open", "Closed"]), o2("rate", "Steps a second", ["30", "60", "120", "240"], 1), o2("idle", "While paused", ["Stands still", "Flows on"])],
+      "A box that water flows in. Detail is how many cubes the longest side has: twice as many take ten times the work or more. Thickness goes from water over oil and honey to something that hardly runs. Surface tension shows in small boxes: 1 is water, and it rounds the edge of a puddle and pulls streams into drops. Water that leaves through an open side is gone.",
       "solver domain bounding box viscosity"
     ),
-    node2("wateremit", "Water Emitter", [w2("shape", "Shape", SHAPE2), f2("much", "Amount", 1, 0, 2), v2("push", "Push", [0, 0, 0], -20, 20, { step: 0.05 }), f2("late", "Starts after", 0, 0, 60, { unit: " s", step: 0.05 }), f2("long", "Each lasts", 0.3, 0.02, 20, { unit: " s", when: (q) => q.kind === 1 && q.time > 0 }), f2("rest", "Pause between", 1, 0, 60, { unit: " s", when: (q) => q.kind === 1 && q.time === 1 }), f2("beat", "Wave to wave", 2.4, 0.2, 20, { unit: " s", when: (q) => q.kind === 2 }), f2("high", "Water stands", 0.4, 0, 20, { unit: " m", when: (q) => q.kind === 3 })], [w2("e", "Emitter", POUR)], [o2("kind", "Water", ["Fills the shape once", "Flows out of it", "Makes waves", "Stands in the box"]), o2("time", "Flows", ["All the time", "In bursts", "Once"], 0, (q) => q.kind === 1)], "Where water comes in. It fills a shape once, or flows out of it as fast as Push says. Makes waves brings no water: it pushes what is in the shape back and forth, like a paddle. Stands in the box is calm water from wall to wall, as high as you say.", "source tap hose fountain pour stream pool"),
-    node2("waterlook", "Water Look", [c2("tint", "Colour", [0.62, 0.86, 0.92]), f2("deep", "Colour gets deep", 1, 0, 30, { step: 0.05 }), f2("murk", "Milkiness", 0, 0, 100, { step: 0.1 }), c2("body", "Milk colour", [1, 1, 1]), f2("metal", "Metal", 0, 0, 1), f2("rough", "Dull", 0, 0, 1), f2("bend", "Bends light", 1.33, 1, 2.4, { fold: "Light" }), f2("shine", "Reflections", 1, 0, 3, { fold: "Light" }), c2("glow", "Glow colour", [1, 0.35, 0.05], { fold: "Light" }), f2("hot", "Glows", 0, 0, 10, { fold: "Light" })], [w2("g", "Look", STUFF)], [], "What liquid it is. Clear ones take the colour more the deeper they are. Milkiness makes them throw light back, as milk or paint does, in the milk colour. Metal turns them into quicksilver or gold.", "material shading colour milk honey juice ink"),
+    node2("wateremit", "Water Emitter", [w2("shape", "Shape", SHAPE2), f2("much", "Amount", 1, 0, 2), f2("air", "Air in it", 0, 0, 1, { when: (q) => q.kind === 1 }), v2("push", "Push", [0, 0, 0], -20, 20, { step: 0.05 }), f2("late", "Starts after", 0, 0, 60, { unit: " s", step: 0.05 }), f2("melt", "Melts for", 0, 0, 20, { unit: " s", step: 0.05, when: (q) => q.kind === 0 }), f2("long", "Each lasts", 0.3, 0.02, 20, { unit: " s", when: (q) => q.kind === 1 && q.time > 0 }), f2("rest", "Pause between", 1, 0, 60, { unit: " s", when: (q) => q.kind === 1 && q.time === 1 }), f2("beat", "Wave to wave", 2.4, 0.2, 20, { unit: " s", when: (q) => q.kind === 2 }), f2("high", "Water stands", 0.4, 0, 20, { unit: " m", when: (q) => q.kind === 3 })], [w2("e", "Emitter", POUR)], [o2("kind", "Water", ["Fills the shape once", "Flows out of it", "Makes waves", "Stands in the box"]), o2("time", "Flows", ["All the time", "In bursts", "Once"], 0, (q) => q.kind === 1)], "Where water comes in. It fills a shape once, all at a time or melting from its lower edge up, or flows out of it as fast as Push says. With air in it, as a tap at home mixes in, it comes out white and rough and falls apart on its way; without, it is clear as glass. Makes waves brings no water: it pushes what is in the shape back and forth, like a paddle. Stands in the box is calm water from wall to wall, as high as you say.", "source tap hose fountain pour stream pool"),
+    node2("waterlook", "Water Look", [c2("tint", "Colour", [0.62, 0.86, 0.92]), f2("deep", "Colour gets deep", 1, 0, 30, { step: 0.05 }), f2("cloud", "Cloudy", 0, 0, 100, { step: 0.1 }), f2("murk", "Milkiness", 0, 0, 100, { step: 0.1 }), c2("body", "Milk colour", [1, 1, 1]), f2("metal", "Metal", 0, 0, 1), f2("rough", "Dull", 0, 0, 1), f2("bend", "Bends light", 1.33, 1, 2.4, { fold: "Light" }), f2("shine", "Reflections", 1, 0, 3, { fold: "Light" }), c2("glow", "Glow colour", [1, 0.35, 0.05], { fold: "Light" }), f2("hot", "Glows", 0, 0, 10, { fold: "Light" })], [w2("g", "Look", STUFF)], [], "What liquid it is. Clear ones take the colour more the deeper they are. Cloudy ones hide what is deep in them, as a river does. Milkiness makes them throw light back, as milk or paint does, in the milk colour. Metal turns them into quicksilver or gold.", "material shading colour milk honey juice ink"),
     node2(
       "watersea",
       "Open Sea",
@@ -2591,7 +2594,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   var waterTiming = (l, sim) => {
     const r = nodesOf(l);
     if (isSea(sim)) return { rate: 30, speed: r.f(sim, "speed"), before: r.f(sim, "before"), idle: false };
-    return { rate: [30, 60, 120][opt(sim, "rate")], speed: r.f(sim, "speed"), before: r.f(sim, "before"), idle: opt(sim, "idle") === 1 };
+    return { rate: [30, 60, 120, 240][opt(sim, "rate")], speed: r.f(sim, "speed"), before: r.f(sim, "before"), idle: opt(sim, "idle") === 1 };
   };
   var windOf = (l, sim) => {
     const r = nodesOf(l), g = (id) => r.f(sim, id);
@@ -2602,22 +2605,22 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   var viewIn = (l, id) => {
     const r = nodesOf(l), n = l.find((x) => x.id === id) ?? plain3("water"), k = r.at(n, "look", "waterlook") ?? plain3("waterlook"), hot = r.f(k, "hot");
     const wired = LAMPS.flatMap((x) => r.at(n, x, "firelamp") ?? []), all2 = wired.length || n.ins?.lamp ? wired : [plain3("firelamp")], suns = all2.filter((u) => !opt(u, "kind")), lamps = all2.map((u) => ({ kind: ["sun", "lamp", "spot"][opt(u, "kind")], round: r.f(u, "round"), up: r.f(u, "up"), pos: r.v(u, "pos"), aim: r.v(u, "aim"), cone: r.f(u, "cone"), edge: r.f(u, "soft"), colour: r.c(u, "col"), power: r.f(u, "power"), forward: 0 }));
-    const stuff = { tint: r.c(k, "tint"), deep: r.f(k, "deep"), bend: r.f(k, "bend"), murk: r.f(k, "murk"), body: r.c(k, "body"), rough: r.f(k, "rough"), metal: r.f(k, "metal"), glow: r.c(k, "glow").map((x) => x * hot), shine: r.f(k, "shine") };
+    const stuff = { tint: r.c(k, "tint"), deep: r.f(k, "deep"), bend: r.f(k, "bend"), murk: r.f(k, "murk"), cloud: r.f(k, "cloud"), body: r.c(k, "body"), rough: r.f(k, "rough"), metal: r.f(k, "metal"), glow: r.c(k, "glow").map((x) => x * hot), shine: r.f(k, "shine") };
     const ground = { colour: r.c(n, "earth"), seen: ["no", "under", "all"][opt(n, "ground")], web: r.f(n, "web"), walls: opt(n, "sides") === 1, tile: r.f(n, "tile") }, sim = poolOf(l, id), sea = sim && isSea(sim) ? sim : void 0, tank = sea ? void 0 : sim, body = bodyOf(l, id), eye = waterEye(l, id);
     return { stuff, ground, froth: tank && r.f(tank, "foam") > 0 ? frothOf(r, tank) : void 0, lamps, sky: suns.length ? suns.map((u) => r.c(u, "sky").map((x) => x * r.f(u, "skypow") * 2.2)).reduce((a, b) => a.map((x, i) => x + b[i])) : [0.1, 0.1, 0.1], eye: sea ? { ...eye, round: r.f(sea, "round"), up: r.f(sea, "down"), far: r.f(sea, "cam"), wide: r.f(sea, "lens") } : eye, body: tank ? { ...body, turn: [body.turn[0], body.turn[1], body.turn[2] + r.f(tank, "slope")] } : body, trim: r.f(n, "trim"), fade: r.f(n, "fade"), ripple: r.f(n, "ripple"), behind: r.f(n, "off"), smooth: r.f(n, "smooth"), drop: r.f(n, "drop"), exposure: r.f(n, "expo") };
   };
   var poolAt = (l, sim, time, first, dt, view) => {
-    const r = nodesOf(l), wires = (k, n, op) => count(n, (i) => r.at(sim, `${k}${i}`, op)).filter((x) => !!x), size = r.v(sim, "size").map((x) => Math.max(0.1, x));
+    const r = nodesOf(l), wires = (k, n, op) => count(n, (i) => r.at(sim, `${k}${i}`, op)).filter((x) => !!x), size = r.v(sim, "size").map((x) => Math.max(0.05, x));
     const shape = (s2) => {
       const k = SHAPE_KINDS[opt(s2, "kind")], fills = k === "picture" && opt(s2, "fit") === 1, p = r.v(s2, "pos");
       return { kind: k, pos: fills ? [view.at[0], view.at[1], p[2]] : p, turn: fills ? [0, 0, 0] : r.v(s2, "turn"), size: fills ? [view.half[0], view.half[1], r.f(s2, "deep")] : r.v(s2, "size").map((x) => Math.max(1e-3, Math.abs(x))), soft: r.f(s2, "soft"), rough: 0, grain: 1, pace: 0 };
     }, of = (n) => shape(r.at(n, "shape", "fireshape") ?? plain3("fireshape"));
     const sources = wires("e", 4, "wateremit").map((n) => {
       const late2 = r.f(n, "late"), kind = opt(n, "kind"), flows = kind === 1;
-      return { shape: of(n), kind: ["fill", "flow", "wave", "pool"][kind], beat: r.f(n, "beat"), push: r.v(n, "push"), much: r.f(n, kind === 3 ? "high" : "much"), on: kind === 2 ? time >= late2 : flows ? burning(time, opt(n, "time"), late2, r.f(n, "long"), r.f(n, "rest")) > 0 : late2 > 0 ? time - late2 >= -1e-6 && time - late2 < dt - 1e-6 : first };
+      return { shape: of(n), kind: ["fill", "flow", "wave", "pool"][kind], beat: r.f(n, "beat"), push: r.v(n, "push"), much: r.f(n, kind === 3 ? "high" : "much"), air: flows ? r.f(n, "air") : 0, melt: kind ? 0 : r.f(n, "melt"), on: kind === 2 ? time >= late2 : flows ? burning(time, opt(n, "time"), late2, r.f(n, "long"), r.f(n, "rest")) > 0 : late2 > 0 ? time - late2 >= -1e-6 && time - late2 < dt - 1e-6 : first };
     });
     const forces = wires("o", 4, "fireforce").map((n) => ({ kind: FORCE_KINDS[opt(n, "kind")], pos: r.v(n, "pos"), dir: r.v(n, "dir"), power: r.f(n, "power"), radius: r.f(n, "radius"), grain: r.f(n, "grain"), pace: r.f(n, "pace") })).filter((x) => x.kind !== "tornado");
-    return { tank: { size, detail: Math.round(r.f(sim, "detail") / 4) * 4, slope: r.f(sim, "slope"), floor: opt(sim, "floor") === 1, sides: opt(sim, "walls") === 1, top: opt(sim, "top") === 1, most: Math.round(r.f(sim, "most") * 1e3), flakes: Math.round(r.f(sim, "flakes") * 1e3) }, flow: { gravity: r.f(sim, "gravity"), lively: r.f(sim, "lively") * (1 - Math.min(1, r.f(sim, "thick") * 1.5)), thick: thickOf(r.f(sim, "thick")), tension: 0, drag: r.f(sim, "drag"), rounds: r.f(sim, "rounds") }, sources, forces, blocks: wires("x", 4, "firesolid").map((n) => ({ id: n.id, shape: of(n) })), drains: wires("d", 2, "fireshape").map((n) => ({ shape: shape(n) })), froth: frothOf(r, sim), seed: r.f(sim, "seed") };
+    return { tank: { size, detail: Math.round(r.f(sim, "detail") / 4) * 4, slope: r.f(sim, "slope"), floor: opt(sim, "floor") === 1, sides: opt(sim, "walls") === 1, top: opt(sim, "top") === 1, most: Math.round(r.f(sim, "most") * 1e3), flakes: Math.round(r.f(sim, "flakes") * 1e3) }, flow: { gravity: r.f(sim, "gravity"), lively: r.f(sim, "lively") * (1 - 0.85 * Math.min(1, r.f(sim, "thick") * 4)), thick: thickOf(r.f(sim, "thick")), tension: r.f(sim, "tension") * 72e-6, angle: r.f(sim, "angle"), drag: r.f(sim, "drag"), rounds: r.f(sim, "rounds") }, sources, forces, blocks: wires("x", 4, "firesolid").map((n) => ({ id: n.id, shape: of(n) })), drains: wires("d", 2, "fireshape").map((n) => ({ shape: shape(n) })), froth: frothOf(r, sim), seed: r.f(sim, "seed") };
   };
 
   // ../tools/src/tools/video/shaders.ts
@@ -3211,7 +3214,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   var amount = (id, name, max = 2) => d(`g.${id}`, name, 0, max, 1, { ...pct, step: 0.01 });
   var either = (id, name) => d(`g.${id}`, name, -1, 1, 0, { ...pct, step: 0.01 });
   var little = (id, name) => d(`g.${id}`, name, 0, 1, 0, { ...pct, step: 0.01 });
-  var KNOBS = [amount("size", "Size"), amount("strength", "Strength"), either("wind", "Wind"), little("gust", "Gusts"), amount("sparks", "Sparks"), amount("speed", "Speed"), amount("smoke", "Smoke"), amount("spread", "Spread"), amount("trails", "Trails"), amount("spin", "Spin"), amount("width", "Width"), amount("height", "Height"), amount("dust", "Dust"), amount("fire", "Fire"), amount("amount", "Amount"), amount("waves", "Waves"), amount("foam", "Foam"), little("thick", "Thickness"), amount("gale", "Wind"), d("g.detail", "Detail", 0, 4, 2, { step: 1, digits: 0, names: ["Quick", "Low", "Normal", "High", "Best"] })];
+  var KNOBS = [amount("size", "Size"), amount("strength", "Strength"), either("wind", "Wind"), little("gust", "Gusts"), amount("sparks", "Sparks"), amount("speed", "Speed"), amount("smoke", "Smoke"), amount("spread", "Spread"), amount("trails", "Trails"), amount("spin", "Spin"), amount("width", "Width"), amount("height", "Height"), amount("dust", "Dust"), amount("fire", "Fire"), amount("amount", "Amount"), amount("air", "Air"), amount("clear", "Clearness"), amount("waves", "Waves"), amount("foam", "Foam"), little("thick", "Thickness"), amount("gale", "Wind"), d("g.detail", "Detail", 0, 4, 2, { step: 1, digits: 0, names: ["Quick", "Low", "Normal", "High", "Best"] })];
   var ZONES = [["hz.all", "Global", 0, 0], ["hz.black", "Black", -4, -1], ["hz.dark", "Dark", -1.5, -1], ["hz.shade", "Shadow", 1, -1], ["hz.lit", "Light", -1, 1], ["hz.high", "Highlight", 1.2, 1], ["hz.spec", "Specular", 2, 1]];
   var HDR = ZONES.flatMap(([id, name, at]) => [...wheel(id, name, 0.5, 0, 5), d(`${id}.sat`, `${name} saturation`, 0, 2, 1, pct), ...id === "hz.all" ? [] : [d(`${id}.at`, `${name} edge`, -8, 4, at, { step: 0.05 }), d(`${id}.fall`, `${name} softness`, 0.05, 4, 1, { step: 0.05 })]]);
   var WARP_HUES = 12;
@@ -3465,10 +3468,10 @@ vec3 fog(int k,vec4 p){vec3 s=amb(N0);for(int i=0;i<LN;i++)s+=LC[i]*shade(i)*pha
   var v32 = (id, [x, y, z]) => ({ [`${id}.x`]: x, [`${id}.y`]: y, [`${id}.z`]: z });
   var rest = (sim, more2, look2 = {}) => ({
     ...more2,
-    sim,
+    sim: { ...sim, v: { feel: 0.4, ...sim.v } },
     dye: { op: "firedye", v: look2.dye },
     lamp: { op: "firelamp", v: look2.lamp },
-    pic: { op: "fire", v: look2.pic, ins: { sim: "sim", dye: "dye", lamp: "lamp" } }
+    pic: { op: "fire", v: { foot: 1, ...look2.pic }, ins: { sim: "sim", dye: "dye", lamp: "lamp" } }
   });
   var REAL = { kelvin: 2200, contrast: 2, bright: 8, blue: 0.25, "smoke.r": 0.55, "smoke.g": 0.54, "smoke.b": 0.54 };
   var stops = (l) => Object.assign({ n: l.length }, ...l.map(([p, r, g, b], i) => ({ [`p${i}`]: p, [`r${i}`]: r, [`g${i}`]: g, [`b${i}`]: b })));
@@ -3489,7 +3492,7 @@ vec3 fog(int k,vec4 p){vec3 s=amb(N0);for(int i=0;i<LN;i++)s+=LC[i]*shade(i)*pha
     { id: "violet", name: "Violet energy look", words: "magic purple plasma power fantasy", v: { by: 1, ...tint("core", [1, 0.85, 1]), ...tint("middle", [0.62, 0.2, 1]), ...tint("edge", [0.12, 0.02, 0.5]), bright: 7, contrast: 1.3, dense: 3, ...grey(0.35, 0.3, 0.45) } }
   ];
   var less = (a, b) => [[0, a], [1, 1], [2, b]];
-  var SIZED = (h) => ["g.size", [["pic", "scale", [[0, 0.2], [1, 1], [2, 2]]], ["pic", "place.y", [[0, -0.4 * h], [1, 0], [2, 0.5 * h]], true]]];
+  var SIZED = ["g.size", [["pic", "scale", [[0, 0.2], [1, 1], [2, 2]]]]];
   var BURNS2 = ["g.strength", [["emit", "fuel", less(0.6, 1.6)], ["sim", "lift", less(0.8, 1.3)], ["sim", "life", less(0.55, 1.6)], ["shape", "size.x", less(0.55, 1.4)], ["shape", "size.z", less(0.55, 1.4)]]];
   var BLOWS = (most) => ["g.wind", [["wind", "power", [[-1, -most], [0, 0], [1, most]], true]]];
   var SPARKS = ["g.sparks", [["sparks", "rate", less(0, 4)]]];
@@ -3498,19 +3501,19 @@ vec3 fog(int k,vec4 p){vec3 s=amb(N0);for(int i=0;i<LN;i++)s+=LC[i]*shade(i)*pha
   var PUFFS = ["g.strength", [["emit", "smoke", less(0.3, 1.8)], ["emit", "heat", less(0.6, 1.3)], ["emit", "push.y", less(0.6, 1.5)], ["shape", "size.x", less(0.6, 1.4)], ["shape", "size.z", less(0.6, 1.4)]]];
   var LEANS = (most) => ["g.wind", [...BLOWS(most)[1], ["twist", "lean", [[-1, -1], [0, 0], [1, 1]], true]]];
   var FIRE_SETS = [
-    { id: "camp", name: "Campfire", words: "camp bonfire flames", nodes: rest({ op: "firesim", ins: { o1: "wind", e1: "emit", k1: "sparks" }, v: { curls: 0.1 } }, { shape: { op: "fireshape" }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" } }, sparks: { op: "firespark", ins: { shape: "shape" }, v: { rate: 65, life: 1.7, speed: 2.2, spread: 42, vary: 1, pops: 0.8, fall: 0.9, follow: 5.5, wild: 1.4, size: 4e-3, streak: 0.045, bright: 70, cool: 0.7, blink: 0.6 } } }, { dye: REAL }), knobs: [SIZED(2.4), BURNS2, BLOWS(2.5), SPARKS, FINE2] },
-    { id: "torch", name: "Torch in the wind", words: "torch candle wind", nodes: rest({ op: "firesim", ins: { e1: "emit", o1: "wind" }, v: { ...v32("size", [2, 2, 1]), lift: 13, shred: 12, life: 0.16, fade: 0.9, curls: 0.1 } }, { shape: { op: "fireshape", v: { ...v32("pos", [-0.45, 0.35, 0]), ...v32("size", [0.12, 0.05, 0.12]), kind: 2 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 1 } }, wind: { op: "fireforce", v: { ...v32("dir", [1, 0, 0]), power: 2.2 } } }, { pic: { back: 1.1 }, dye: REAL }), knobs: [SIZED(2), BURNS2, BLOWS(2.5), FINE2] },
-    { id: "blast", name: "Explosion", words: "explosion blast bomb fireball sparks", nodes: rest({ op: "firesim", ins: { o1: "wind", e1: "emit", k1: "sparks" }, v: { ...v32("size", [5, 5, 5]), burn: 3, melt: 0, warm: 1.5, soot: 1, gas: 2.5, cool: 0.9, life: 0.42, lift: 9, weight: 0.2, fade: 0.2, swirl: 0.9, shred: 20, drag: 0.6, curls: 1 } }, { shape: { op: "fireshape", v: { kind: 0, ...v32("pos", [0, 0.7, 0]), ...v32("size", [0.42, 0.38, 0.42]), rough: 1.4, grain: 4 } }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" }, v: { time: 2, long: 0.12, fuel: 1.6, heat: 1.3, blast: 16 } }, sparks: { op: "firespark", ins: { shape: "shape" }, v: { time: 2, long: 0.1, rate: 6e3, speed: 9, spread: 100, life: 1.6, pops: 0, fall: 6, follow: 0.9, wild: 0.5, vary: 0.9, size: 0.012, streak: 0.035, bright: 80, cool: 0.8 } } }, { dye: { kelvin: 2250, contrast: 3.2, dense: 7, bright: 14, thick: 5, "smoke.r": 0.2, "smoke.g": 0.19, "smoke.b": 0.18 }, lamp: { power: 3, glow: 0.12 }, pic: { above: 8 } }), knobs: [SIZED(5), ["g.strength", [["emit", "fuel", less(0.6, 1.5)], ["emit", "blast", less(0.45, 1.7)], ["sim", "gas", less(0.6, 1.5)], ["sparks", "speed", less(0.6, 1.4)]]], BLOWS(6), SPARKS, FINE2] },
-    { id: "smoke", name: "Smoke column", words: "smoke plume chimney steam", nodes: rest({ op: "firesim", ins: { o2: "wind", e1: "emit", o1: "stir" }, v: { ...v32("size", [2.6, 2.8, 2.6]), lift: 8, weight: -0.4, fade: 0.12, swirl: 1.4, shred: 0, cool: 0.6, curls: 0.8 } }, { shape: { op: "fireshape", v: { kind: 2, ...v32("size", [0.2, 0.07, 0.2]), rough: 1.5, grain: 9 } }, stir: { op: "fireforce", v: { kind: 3, power: 4.5, grain: 4, pace: 0.8 } }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 0, heat: 0.55, smoke: 1.1, ...v32("push", [0, 1.4, 0]) } } }, { dye: { dense: 14, "smoke.r": 0.88, "smoke.g": 0.88, "smoke.b": 0.9 }, lamp: { power: 3, up: 40, round: 75, skypow: 0.25 }, pic: { bloom: 0 } }), knobs: [SIZED(2.8), PUFFS, BLOWS(1.8), FINE2] },
+    { id: "camp", name: "Campfire", words: "camp bonfire flames", nodes: rest({ op: "firesim", ins: { o1: "wind", e1: "emit", k1: "sparks" }, v: { curls: 0.1 } }, { shape: { op: "fireshape" }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" } }, sparks: { op: "firespark", ins: { shape: "shape" }, v: { rate: 65, life: 1.7, speed: 2.2, spread: 42, vary: 1, pops: 0.8, fall: 0.9, follow: 5.5, wild: 1.4, size: 4e-3, streak: 0.045, bright: 70, cool: 0.7, blink: 0.6 } } }, { dye: REAL }), knobs: [SIZED, BURNS2, BLOWS(2.5), SPARKS, FINE2] },
+    { id: "torch", name: "Torch in the wind", words: "torch candle wind", nodes: rest({ op: "firesim", ins: { e1: "emit", o1: "wind" }, v: { ...v32("size", [2, 2, 1]), lift: 13, shred: 12, life: 0.16, fade: 0.9, curls: 0.1 } }, { shape: { op: "fireshape", v: { ...v32("pos", [-0.45, 0.35, 0]), ...v32("size", [0.12, 0.05, 0.12]), kind: 2 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 1 } }, wind: { op: "fireforce", v: { ...v32("dir", [1, 0, 0]), power: 2.2 } } }, { pic: { back: 1.1 }, dye: REAL }), knobs: [SIZED, BURNS2, BLOWS(2.5), FINE2] },
+    { id: "blast", name: "Explosion", words: "explosion blast bomb fireball sparks", nodes: rest({ op: "firesim", ins: { o1: "wind", e1: "emit", k1: "sparks" }, v: { ...v32("size", [5, 5, 5]), burn: 3, melt: 0, warm: 1.5, soot: 1, gas: 2.5, cool: 0.9, life: 0.42, lift: 9, weight: 0.2, fade: 0.2, swirl: 0.9, shred: 20, drag: 0.6, curls: 1 } }, { shape: { op: "fireshape", v: { kind: 0, ...v32("pos", [0, 0.7, 0]), ...v32("size", [0.42, 0.38, 0.42]), rough: 1.4, grain: 4 } }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" }, v: { time: 2, long: 0.12, fuel: 1.6, heat: 1.3, blast: 16 } }, sparks: { op: "firespark", ins: { shape: "shape" }, v: { time: 2, long: 0.1, rate: 6e3, speed: 9, spread: 100, life: 1.6, pops: 0, fall: 6, follow: 0.9, wild: 0.5, vary: 0.9, size: 0.012, streak: 0.035, bright: 80, cool: 0.8 } } }, { dye: { kelvin: 2250, contrast: 3.2, dense: 7, bright: 14, thick: 5, "smoke.r": 0.2, "smoke.g": 0.19, "smoke.b": 0.18 }, lamp: { power: 3, glow: 0.12 }, pic: { above: 8 } }), knobs: [SIZED, ["g.strength", [["emit", "fuel", less(0.6, 1.5)], ["emit", "blast", less(0.45, 1.7)], ["sim", "gas", less(0.6, 1.5)], ["sparks", "speed", less(0.6, 1.4)]]], BLOWS(6), SPARKS, FINE2] },
+    { id: "smoke", name: "Smoke column", words: "smoke plume chimney steam", nodes: rest({ op: "firesim", ins: { o2: "wind", e1: "emit", o1: "stir" }, v: { ...v32("size", [2.6, 2.8, 2.6]), lift: 8, weight: -0.4, fade: 0.12, swirl: 1.4, shred: 0, cool: 0.6, curls: 0.8 } }, { shape: { op: "fireshape", v: { kind: 2, ...v32("size", [0.2, 0.07, 0.2]), rough: 1.5, grain: 9 } }, stir: { op: "fireforce", v: { kind: 3, power: 4.5, grain: 4, pace: 0.8 } }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 0, heat: 0.55, smoke: 1.1, ...v32("push", [0, 1.4, 0]) } } }, { dye: { dense: 14, "smoke.r": 0.88, "smoke.g": 0.88, "smoke.b": 0.9 }, lamp: { power: 3, up: 40, round: 75, skypow: 0.25 }, pic: { bloom: 0 } }), knobs: [SIZED, PUFFS, BLOWS(1.8), FINE2] },
     { id: "burn", name: "Set this layer on fire", words: "burning text logo picture letters", picture: true, nodes: rest({ op: "firesim", ins: { o1: "wind", e1: "emit" }, v: { ...v32("size", [3.36, 1.92, 0.72]), detail: 128, lift: 11, burn: 2.6, life: 0.16, shred: 14, soot: 0.06, before: 0.5, curls: 0.1 } }, { shape: { op: "fireshape", ins: { pic: "in" }, v: { kind: 5, deep: 0.04, soft: 0.02, rough: 0.6, grain: 14 } }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 0.7 } } }, { pic: { above: 0, back: 1.8 / (3.36 * 0.8) }, dye: { ...REAL, bright: 6, thick: 3 } }), knobs: [["g.strength", [["emit", "fuel", less(0.4, 1.7)], ["sim", "lift", less(0.7, 1.4)], ["sim", "life", less(0.6, 1.8)]]], BLOWS(3), FINE2] },
-    { id: "magic", name: "Fire coloured by nodes", words: "magic coloured shader ramp texture green purple", nodes: { ...rest({ op: "firesim", ins: { o1: "wind", e1: "emit" }, v: { curls: 0.1 } }, { info: { op: "fireinfo" }, ramp: { op: "ramp", ins: { fac: "info:heat" }, v: stops([[0, 0.1, 0, 0.35], [0.4, 0.3, 0.03, 0.8], [0.7, 0, 0.6, 0.7], [1, 0.8, 1, 0.85]]) }, shape: { op: "fireshape" }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" } } }), dye: { op: "firedye", v: { by: 2, bright: 2.2 }, ins: { flame: "ramp" } } }, knobs: [SIZED(2.4), BURNS2, BLOWS(2.5), FINE2] },
-    { id: "lights", name: "Smoke in coloured lights", words: "lamps lights stage concert spot", nodes: { ...rest({ op: "firesim", ins: { o2: "wind", e1: "emit", o1: "stir" }, v: { ...v32("size", [2.6, 2.8, 2.6]), lift: 8, weight: -0.4, fade: 0.12, swirl: 1.4, shred: 0, cool: 0.6, curls: 0.8 } }, { shape: { op: "fireshape", v: { kind: 2, ...v32("size", [0.2, 0.07, 0.2]), rough: 1.5, grain: 9 } }, stir: { op: "fireforce", v: { kind: 3, power: 4.5, grain: 4, pace: 0.8 } }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 0, heat: 0.55, smoke: 1.1, ...v32("push", [0, 1.4, 0]) } }, lamp2: { op: "firelamp", v: { kind: 1, ...v32("pos", [1.2, 1.5, 0.6]), power: 3, "col.r": 0.15, "col.g": 0.45, "col.b": 1 } }, lamp3: { op: "firelamp", v: { kind: 2, ...v32("pos", [0.2, 2.7, 1.4]), ...v32("aim", [0, 1, 0]), cone: 24, power: 10, "col.r": 1, "col.g": 0.8, "col.b": 0.5 } } }, { dye: { dense: 14, "smoke.r": 0.88, "smoke.g": 0.88, "smoke.b": 0.9 }, lamp: { kind: 1, ...v32("pos", [-1.2, 0.7, 0.8]), power: 3, "col.r": 1, "col.g": 0.25, "col.b": 0.12 } }), pic: { op: "fire", v: { bloom: 0 }, ins: { sim: "sim", dye: "dye", lamp: "lamp", lamp2: "lamp2", lamp3: "lamp3" } } }, knobs: [SIZED(2.8), PUFFS, BLOWS(1.8), FINE2] },
-    { id: "shower", name: "Shower of sparks", words: "sparks sparkles welding grinder firework glitter alone", nodes: rest({ op: "firesim", ins: { o1: "wind", k1: "sparks" }, v: { ...v32("size", [3, 2.4, 3]), detail: 48 } }, { shape: { op: "fireshape", v: { kind: 0, ...v32("pos", [-0.7, 1.3, 0]), ...v32("size", [0.03, 0.03, 0.03]) } }, wind: WIND, sparks: { op: "firespark", ins: { shape: "shape" }, v: { rate: 900, ...v32("dir", [0.6, 0.5, 0.2]), speed: 4.5, spread: 28, life: 1.3, fall: 9.8, follow: 0.6, pops: 0.15, wild: 0.2, bounce: 0.4, size: 6e-3, streak: 0.03, bright: 80, cool: 0.8 } } }), knobs: [SIZED(2.4), ["g.sparks", [["sparks", "rate", less(0, 3)]]], ["g.speed", [["sparks", "speed", less(0.3, 2)]]], ["g.spread", [["sparks", "spread", less(0.2, 3)]]], ["g.trails", [["sparks", "streak", less(0.2, 3)]]], BLOWS(8)] },
+    { id: "magic", name: "Fire coloured by nodes", words: "magic coloured shader ramp texture green purple", nodes: { ...rest({ op: "firesim", ins: { o1: "wind", e1: "emit" }, v: { curls: 0.1 } }, { info: { op: "fireinfo" }, ramp: { op: "ramp", ins: { fac: "info:heat" }, v: stops([[0, 0.1, 0, 0.35], [0.4, 0.3, 0.03, 0.8], [0.7, 0, 0.6, 0.7], [1, 0.8, 1, 0.85]]) }, shape: { op: "fireshape" }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" } } }), dye: { op: "firedye", v: { by: 2, bright: 2.2 }, ins: { flame: "ramp" } } }, knobs: [SIZED, BURNS2, BLOWS(2.5), FINE2] },
+    { id: "lights", name: "Smoke in coloured lights", words: "lamps lights stage concert spot", nodes: { ...rest({ op: "firesim", ins: { o2: "wind", e1: "emit", o1: "stir" }, v: { ...v32("size", [2.6, 2.8, 2.6]), lift: 8, weight: -0.4, fade: 0.12, swirl: 1.4, shred: 0, cool: 0.6, curls: 0.8 } }, { shape: { op: "fireshape", v: { kind: 2, ...v32("size", [0.2, 0.07, 0.2]), rough: 1.5, grain: 9 } }, stir: { op: "fireforce", v: { kind: 3, power: 4.5, grain: 4, pace: 0.8 } }, wind: WIND, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 0, heat: 0.55, smoke: 1.1, ...v32("push", [0, 1.4, 0]) } }, lamp2: { op: "firelamp", v: { kind: 1, ...v32("pos", [1.2, 1.5, 0.6]), power: 3, "col.r": 0.15, "col.g": 0.45, "col.b": 1 } }, lamp3: { op: "firelamp", v: { kind: 2, ...v32("pos", [0.2, 2.7, 1.4]), ...v32("aim", [0, 1, 0]), cone: 24, power: 10, "col.r": 1, "col.g": 0.8, "col.b": 0.5 } } }, { dye: { dense: 14, "smoke.r": 0.88, "smoke.g": 0.88, "smoke.b": 0.9 }, lamp: { kind: 1, ...v32("pos", [-1.2, 0.7, 0.8]), power: 3, "col.r": 1, "col.g": 0.25, "col.b": 0.12 } }), pic: { op: "fire", v: { bloom: 0 }, ins: { sim: "sim", dye: "dye", lamp: "lamp", lamp2: "lamp2", lamp3: "lamp3" } } }, knobs: [SIZED, PUFFS, BLOWS(1.8), FINE2] },
+    { id: "shower", name: "Shower of sparks", words: "sparks sparkles welding grinder firework glitter alone", nodes: rest({ op: "firesim", ins: { o1: "wind", k1: "sparks" }, v: { ...v32("size", [3, 2.4, 3]), detail: 48 } }, { shape: { op: "fireshape", v: { kind: 0, ...v32("pos", [-0.7, 1.3, 0]), ...v32("size", [0.03, 0.03, 0.03]) } }, wind: WIND, sparks: { op: "firespark", ins: { shape: "shape" }, v: { rate: 900, ...v32("dir", [0.6, 0.5, 0.2]), speed: 4.5, spread: 28, life: 1.3, fall: 9.8, follow: 0.6, pops: 0.15, wild: 0.2, bounce: 0.4, size: 6e-3, streak: 0.03, bright: 80, cool: 0.8 } } }), knobs: [SIZED, ["g.sparks", [["sparks", "rate", less(0, 3)]]], ["g.speed", [["sparks", "speed", less(0.3, 2)]]], ["g.spread", [["sparks", "spread", less(0.2, 3)]]], ["g.trails", [["sparks", "streak", less(0.2, 3)]]], BLOWS(8)] },
     { id: "tornado", name: "Tornado", words: "twister whirlwind storm dust devil funnel weather", nodes: rest({ op: "firesim", ins: { o2: "wind", e1: "emit", o1: "twist", o3: "rough" }, v: { ...v32("size", [4, 4.2, 4]), lift: 0, weight: 0.3, fade: 0.32, swirl: 1.2, shred: 0, cool: 0.4, curls: 1, melt: 0, before: 3 } }, { shape: { op: "fireshape", v: { kind: 2, ...v32("pos", [0, 0.07, 0]), ...v32("size", [0.75, 0.07, 0.75]), rough: 2.6, grain: 5, pace: 4 } }, wind: WIND, rough: { op: "fireforce", name: "Rough air", v: { kind: 3, power: 14, grain: 1.7, pace: 1.6 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 0, heat: 0, smoke: 0.9 } }, twist: { op: "fireforce", name: "Tornado", v: { kind: 5, ...v32("pos", [0, 0, 0]), power: 5, radius: 0.5, sway: 0.9 } } }, { dye: { dense: 9, bright: 0, ...grey(0.52, 0.45, 0.37) }, lamp: { power: 3.4, up: 30, round: 70, skypow: 0.3 }, pic: { bloom: 0, above: 2, back: 1.1 } }), knobs: [["g.spin", [["twist", "power", less(0.4, 1.8)]]], ["g.width", [["twist", "radius", less(0.4, 1.8)], ["shape", "size.x", less(0.5, 1.6)], ["shape", "size.z", less(0.5, 1.6)]]], ["g.height", [["sim", "fade", [[0, 10], [1, 1], [2, 0.1]]], ["twist", "rise", less(0.6, 1.3)]]], ["g.dust", [["emit", "smoke", less(0.2, 2)]]], LEANS(4), FINE2] },
     { id: "firenado", name: "Fire tornado", words: "firenado fire whirl twister whirlwind spin", nodes: rest({ op: "firesim", ins: { o2: "wind", e1: "emit", o1: "twist", o3: "rough", k1: "sparks" }, v: { ...v32("size", [3, 4, 3]), lift: 5, burn: 2.4, life: 0.42, soot: 0.06, shred: 26, swirl: 1.4, cool: 0.7, curls: 0.2, before: 2.5 } }, { shape: { op: "fireshape", v: { kind: 2, ...v32("pos", [0, 0.06, 0]), ...v32("size", [0.5, 0.06, 0.5]), rough: 1.8, grain: 6 } }, wind: WIND, rough: { op: "fireforce", name: "Rough air", v: { kind: 3, power: 16, grain: 2.2, pace: 1.6 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 1.5 } }, twist: { op: "fireforce", name: "Tornado", v: { kind: 5, ...v32("pos", [0, 0, 0]), power: 5.5, radius: 0.36, rise: 0.75, sway: 0.9 } }, sparks: { op: "firespark", ins: { shape: "shape" }, v: { rate: 220, life: 1.8, speed: 2.5, spread: 60, vary: 1, pops: 0.3, fall: 0.8, follow: 7, wild: 1, size: 6e-3, streak: 0.04, bright: 70, cool: 0.7, blink: 0.5 } } }, { dye: { ...REAL, bright: 6, thick: 2, contrast: 2.8 }, pic: { above: 2, back: 1.1 } }), knobs: [["g.spin", [["twist", "power", less(0.4, 1.7)]]], ["g.width", [["twist", "radius", less(0.45, 1.8)], ["shape", "size.x", less(0.55, 1.6)], ["shape", "size.z", less(0.55, 1.6)]]], ["g.height", [["sim", "life", less(0.3, 2)], ["twist", "rise", less(0.7, 1.25)]]], ["g.fire", [["emit", "fuel", less(0.45, 1.4)], ["dye", "bright", less(0.6, 1.4)]]], SPARKS, LEANS(1.5), FINE2] }
   ];
   function ignite(l, set, small2 = false) {
-    const w3 = firm(l), ids = new Map(Object.keys(set.nodes).map((k) => [k, uid()])), end = w3.find((n) => n.out), last2 = end ? end.kind === "shade" && end.port ? `${end.id}:${end.port}` : end.id : "in", of = (x) => ids.get(x) ?? last2, less3 = (p) => small2 && p.op === "firesim" ? { ...p.v, detail: Math.round((p.v?.detail ?? 80) * 0.6 / 8) * 8 } : small2 && p.op === "watersim" ? { ...p.v, detail: Math.round((p.v?.detail ?? 64) * 0.65 / 4) * 4, flakes: (p.v?.flakes ?? 96) / 3, flake: (p.v?.flake ?? 4e-3) * 1.7 } : p.v ?? {};
+    const w3 = firm(l), ids = new Map(Object.keys(set.nodes).map((k) => [k, uid()])), end = w3.find((n) => n.out), last2 = end ? end.kind === "shade" && end.port ? `${end.id}:${end.port}` : end.id : "in", of = (x) => ids.get(x) ?? last2, less3 = (p) => small2 && p.op === "firesim" ? { ...p.v, detail: Math.round((p.v?.detail ?? 80) * 0.6 / 8) * 8 } : small2 && p.op === "watersim" ? { ...p.v, detail: Math.round((p.v?.detail ?? 64) * 0.65 / 4) * 4, rate: Math.max(0, (p.v?.rate ?? 1) - 1), flakes: (p.v?.flakes ?? 96) / 3, flake: (p.v?.flake ?? 4e-3) * 1.7 } : p.v ?? {};
     const made = Object.entries(set.nodes).map(([k, p]) => ({ id: ids.get(k), kind: "shade", op: p.op, v: Object.fromEntries(Object.entries(less3(p)).map(([d2, x]) => [`s.${p.op}.${d2}`, x])), from: [], ins: Object.fromEntries(Object.entries(p.ins ?? {}).map(([i, x]) => [i, x.includes(":") ? `${of(x.split(":")[0])}:${x.split(":")[1]}` : of(x)])), ...k === "pic" ? { seen: true } : {} }));
     const over = { id: uid(), v: {}, kind: "merge", how: "over", from: [last2, ids.get("pic")], out: true }, dial = (piece, d2) => `s.${set.nodes[piece].op}.${d2}`, knobs = set.knobs.map(([id, to]) => ({ id, to: to.map(([piece, d2, at, plus]) => ({ node: ids.get(piece), dial: dial(piece, d2), at, ...plus && { plus } })) }));
     const [list4, dye] = set.look ?? ["fire", "dye"], look2 = made.find((n) => n.id === ids.get(dye)), group2 = { id: uid(), kind: "group", name: set.name, v: {}, from: [], face: { knobs, ins: [`${over.id}|from|0`], outs: [over.id], ...set.nodes[dye].v?.by ? {} : { pick: { list: list4, node: look2.id, own: look2.v } } } };
@@ -3522,11 +3525,12 @@ vec3 fog(int k,vec4 p){vec3 s=amb(N0);for(int i=0;i<LN;i++)s+=LC[i]*shade(i)*pha
   var FINER = 2;
   var REACH = 2.45;
   var LAYERS = 5;
-  var DROP = `uniform sampler2D P;uniform Grid M;uniform int SIDE;flat out vec3 r;flat out ivec3 b;
-void main(){int i=gl_VertexID/${LAYERS},k=gl_VertexID-i*${LAYERS}-${(LAYERS - 1) / 2};vec4 p=texelFetch(P,ivec2(i%SIDE,i/SIDE),0);gl_PointSize=${LAYERS}.;gl_Position=vec4(9.,9.,9.,1.);r=vec3(0.);b=ivec3(0);if(p.w<0.)return;
+  var DEEP = `uniform sampler2D B;uniform Grid N;out vec4 o;void main(){ivec3 c=cell(N);o=vec4(1.);for(int z=-3;z<4;z++)for(int y=-3;y<4;y++)for(int x=-3;x<4;x++){int d=x*x+y*y+z*z;if(d>11||get(B,c+ivec3(x,y,z),N).x>.6)continue;o.x=0.;if(d<4){o.y=0.;return;}}}`;
+  var DROP = `uniform sampler2D P,DE;uniform Grid M,N;uniform int SIDE;flat out vec3 r;flat out ivec3 b;
+void main(){int i=gl_VertexID/${LAYERS},k=gl_VertexID-i*${LAYERS}-${(LAYERS - 1) / 2};vec4 p=texelFetch(P,ivec2(i%SIDE,i/SIDE),0);gl_PointSize=${LAYERS}.;gl_Position=vec4(9.,9.,9.,1.);r=vec3(0.);b=ivec3(0);if(p.w<0.||get(DE,ivec3(p.xyz),N).x>.5)return;
   vec3 q=p.xyz*${FINER}.;ivec3 c=ivec3(floor(q)),l=c+ivec3(0,0,k);if(l.z<0||l.z>=M.n.z||any(lessThan(c.xy,ivec2(${(LAYERS - 1) / 2})))||any(greaterThan(c.xy,M.n.xy-${1 + (LAYERS - 1) / 2})))return;ivec2 a=at(l,M);r=q-vec3(c)-.5;b=ivec3(a,k);gl_Position=vec4((vec2(a)+.5)/vec2(M.n.xy*M.t)*2.-1.,0.,1.);}`;
   var LAND = `flat in vec3 r;flat in ivec3 b;out vec4 o;void main(){vec3 d=r-vec3(ivec2(gl_FragCoord.xy)-b.xy,b.z);float k=max(0.,1.-dot(d,d)*${(1 / REACH ** 2).toFixed(5)});k*=k*k;o=vec4(d*k,k);}`;
-  var FAR = `uniform sampler2D S,WS;uniform Grid M,N;uniform float R,SOLID;out vec4 o;void main(){ivec3 c=cell(M);
+  var FAR = `uniform sampler2D S,WS,DE;uniform Grid M,N;uniform float R,SOLID;out vec4 o;void main(){ivec3 c=cell(M);if(get(DE,c/${FINER},N).y>.5){o=vec4(-1.,2.,0.,0.);return;}
   if(SOLID>.5){vec3 p=(vec3(c)+.5)/${FINER}.;float d=tri(WS,p,N).w;if(d<.8){if(d<-1.2){o=vec4(1.,0.,0.,0.);return;}vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(WS,p+e,N).w-tri(WS,p-e,N).w;}c+=ivec3(round(normalize(g+1e-5)*(.8-d)*${FINER}.));}}
   // Beside a wall or a solid it is as it is a little further in, so that water lies flat against it.
   vec4 s=get(S,clamp(c,ivec3(${FINER + 1}),M.n-${FINER + 2}),M);o=vec4(s.w>1e-4?min(length(s.xyz/s.w)-R*mix(1.4,.88,smoothstep(.4,2.6,s.w)),1.):1.,s.w,0.,0.);}`;
@@ -3538,7 +3542,9 @@ void main(){int i=gl_VertexID/${LAYERS},k=gl_VertexID-i*${LAYERS}-${(LAYERS - 1)
   // As much light comes in from outside as goes out there.
   p=2.+mod(p-2.,vec2(z)-4.);gl_PointSize=3.;gl_Position=vec4(p/vec2(z)*2.-1.,0.,1.);}`;
   var SPOT = "in float k;out vec4 o;void main(){vec2 d=abs(gl_PointCoord-.5)*3.;vec2 w=max(1.-d*.6667,0.);o=vec4(k*w.x*w.y*.4444);}";
-  var RAY = `uniform sampler2D F,PIC,LOW,WB,WS,WT;uniform Grid M,N;uniform vec3 GROUND;uniform float SEEN;uniform vec3 EYE,AX,AY,AZ,SZ,TINT,MILK,GLOWS,SKYC,BZ,BX,BY,BO;uniform float TRIM,SIDES,TILE,FADE,RIP,NOW,ASP,H,DEEP,BEND,MURK,ROUGH,METAL,SHINE,FARB,TALL,HAS,UNDER,FLOOR,PXR,EXPO;uniform vec4 LP[4],LC[4];uniform int LAMPS,SHOW;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;
+  var BLOCK2 = `uniform sampler2D F,WS;uniform Grid M,K,N;uniform float SOLID;out vec4 o;void main(){ivec3 c=cell(K)*4;bool dry=true,wet=true;for(int z=-1;z<5;z++)for(int y=-1;y<5;y++)for(int x=-1;x<5;x++){float f=get(F,c+ivec3(x,y,z),M).x;if(f<.35)dry=false;if(f>-.35)wet=false;if(!dry&&!wet){o=vec4(0.);return;}}
+  if(SOLID>.5&&tri(WS,(vec3(c)+2.)/${FINER}.,N).w*${FINER}.<6.){o=vec4(0.);return;}o=vec4(dry?1.:-1.);}`;
+  var RAY = `uniform sampler2D BK;uniform Grid K;uniform sampler2D F,PIC,LOW,WB,WS,WT;uniform Grid M,N;uniform vec3 GROUND;uniform float SEEN;uniform vec3 EYE,AX,AY,AZ,SZ,TINT,MILK,GLOWS,SKYC,BZ,BX,BY,BO;uniform float TRIM,SIDES,TILE,FADE,RIP,NOW,ASP,H,DEEP,BEND,MURK,ROUGH,METAL,SHINE,FARB,TALL,HAS,UNDER,FLOOR,PXR,EXPO;uniform vec4 LP[4],LC[4];uniform int LAMPS,SHOW;uniform sampler2D BF,LAY,WAY,NET,RIN;uniform float CLOUD,FIZZ,FOAMY,NETM,TURNS,AIRY;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;
 /** A smooth curve through the sixty-four cubes around a place, made of eight looks between cubes. */
 vec4 cubic(vec3 p){vec3 q=p-.5,f=fract(q),i=q-f+.5,a=(1.-f)*(1.-f)*(1.-f)/6.,d=f*f*f/6.,b=2./3.-f*f*(1.-f*.5),c=1.-a-b-d,g=a+b,h=c+d,x=i-1.+b/g,y=i+1.+d/h;
   return ((tri(F,x,M)*g.x+tri(F,vec3(y.x,x.yz),M)*h.x)*g.y+(tri(F,vec3(x.x,y.y,x.z),M)*g.x+tri(F,vec3(y.xy,x.z),M)*h.x)*h.y)*g.z+((tri(F,vec3(x.xy,y.z),M)*g.x+tri(F,vec3(y.x,x.y,y.z),M)*h.x)*g.y+(tri(F,vec3(x.x,y.yz),M)*g.x+tri(F,y,M)*h.x)*h.y)*h.z;}
@@ -3555,16 +3561,25 @@ vec3 land(vec3 p,vec3 d){float z=dot(d,BZ);if(HAS+UNDER<.5||z<=.02)return vec3(.
 /** How much light still reaches a place from a side, past the rest of the water. */
 float shade(vec3 p,vec3 d){float s=0.;for(int i=1;i<9;i++){float t=float(i*i)*.35+.8;s+=clamp(.6-tri(F,p+d*t,M).x,0.,1.)*(.35*float(i)+.3);}return exp(-s*.35);}
 float mirror(float c,float n){float g=sqrt(max(0.,n*n-1.+c*c)),a=(g-c)/(g+c),b=(c*(g+c)-1.)/(c*(g-c)+1.);return clamp(.5*a*a*(1.+b*b),0.,1.);}
+/** How much air the water at a place carries. */
+float airy(vec3 p){vec2 a=tri(BF,p/${FINER}.,N).zw;return a.y>.01?a.x/a.y:0.;}
+/** Light that comes back out of white water. It has gone from bubble to bubble so often that it comes from everywhere. */
+vec3 white(vec3 p,vec3 n){vec3 g=SKYC*(.4+.22*n.y);for(int j=0;j<LAMPS;j++)g+=LC[j].rgb*max(0.,(dot(n,LP[j].xyz)+.5)/1.5)*.4*shade(p+n,LP[j].xyz);return g;}
+/** The layer of foam at a place seen from above: how much of the water it covers, and how thick it is. Where there is little of it only the walls between its bubbles are left. */
+vec2 foam(vec3 p){vec2 q=p.xz/vec2(M.n.xz);float c=texture(LAY,q).x;if(c<.02)return vec2(0.);vec4 w=texture(WAY,q)*H*${FINER}.;vec2 x=(p.xz-2.)*H;float a=0.;for(int i=0;i<2;i++){vec2 y=(x-(i==0?w.xy:w.zw))/NETM+float(i)*.37;float n=max(texture(NET,y*1.6).x*.8,texture(NET,y.yx*.45+.2).x);a+=n*(i==0?1.-TURNS:TURNS);}a=clamp((a-.25)*1.45,0.,1.);
+  float k=1.02-c*.95;return vec2(smoothstep(k,k+.3,a),c*(.35+.75*a));}
 /** The floor, or a solid thing, with the light that the waves gather on it. */
-vec3 earth(vec3 p,vec3 n,vec3 d){float web=texture(WB,p.xz/vec2(M.n.xz)).x;vec3 l=SKYC*(.5+.22*n.y);for(int i=0;i<LAMPS;i++)l+=LC[i].rgb*max(dot(n,LP[i].xyz),0.)*(i==0?web:1.)*.62;float g=noise(p*1.7,3)*.5+noise(p*.45,4)*.5;if(TILE>0.){vec3 w=(p-vec3(M.n)*.5)*H/TILE,a=abs(n);vec2 q=a.y>.5?w.xz:a.x>.5?w.zy:w.xy,e=min(fract(q),1.-fract(q))*TILE,id=floor(q);float line=smoothstep(.0,.004,min(e.x,e.y)-.002);return GROUND*l*mix(.62,.94+.12*h13(ivec3(id,a.y>.5?1:2),7),line)*(1.+g*.03);}float wet=1.-smoothstep(-.4,1.,tri(F,p+n*1.6,M).x),damp=n.y>.8?texture(WT,p.xz/vec2(M.n.xz)).x:0.;float dry=1.-max(wet,damp);vec3 c=GROUND*l*(1.+g*.09)*(1.-.42*(1.-dry));if(damp>wet){float k=mirror(clamp(-dot(n,d),.02,1.),1.33);vec3 m=normalize(n+vec3(noise(p*.35,8),0.,noise(p*.35,9))*.12);c+=round_(reflect(d,m),.25)*k*smoothstep(.35,.95,damp)*.8;}return c;}
+vec3 earth(vec3 p,vec3 n,vec3 d){float web=texture(WB,p.xz/vec2(M.n.xz)).x;if(FOAMY>.5)web*=1.-.55*min(texture(LAY,p.xz/vec2(M.n.xz)).x,1.);vec3 l=SKYC*(.5+.22*n.y);for(int i=0;i<LAMPS;i++)l+=LC[i].rgb*max(dot(n,LP[i].xyz),0.)*(i==0?web:1.)*.62;float g=0.;if(TILE<=0.)g=noise(p*1.7,3)*.5+noise(p*.45,4)*.5;else{vec3 w=(p-vec3(M.n)*.5)*H/TILE,a=abs(n);vec2 q=a.y>.5?w.xz:a.x>.5?w.zy:w.xy,e=min(fract(q),1.-fract(q))*TILE,id=floor(q);float line=smoothstep(.0,.004,min(e.x,e.y)-.002);return GROUND*l*mix(.62,.94+.12*h13(ivec3(id,a.y>.5?1:2),7),line);}float wet=1.-smoothstep(-.4,1.,tri(F,p+n*1.6,M).x),damp=n.y>.8?texture(WT,p.xz/vec2(M.n.xz)).x:0.;float dry=1.-max(wet,damp);vec3 c=GROUND*l*(1.+g*.09)*(1.-.42*(1.-dry));if(damp>wet){float k=mirror(clamp(-dot(n,d),.02,1.),1.33);vec3 m=normalize(n+vec3(noise(p*.35,8),0.,noise(p*.35,9))*.12);c+=round_(reflect(d,m),.25)*k*smoothstep(.35,.95,damp)*.8;}return c;}
 #ifdef SOLID
 float stone(vec3 p){return tri(WS,p/${FINER}.,N).w*${FINER}.;}
 vec3 side(vec3 p){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=1.2;g[i]=stone(p+e)-stone(p-e);}return normalize(g+1e-5);}
 #endif
 /** Ripples: short waves that run across each other. */
-vec3 rippled(vec3 n,vec3 p){if(RIP<=0.||n.y<.2)return n;vec2 q=p.xz*H,g=vec2(0.);float k=38.,a=.055;vec2 w=vec2(.8,.6);for(int i=0;i<6;i++){float s=dot(q,w)*k+NOW*sqrt(9.8*k)*.6+float(i)*2.1+1.3*sin(dot(q,w.yx*vec2(1.,-1.))*k*.23+float(i));g+=w*cos(s)*a;w=mat2(.6,.8,-.8,.6)*w;k*=1.37;a*=.86;}g*=.6+.8*noise(vec3(q*2.2,NOW*.25),12);return normalize(n-vec3(g.x,0.,g.y)*RIP*n.y);}
+vec3 rippled(vec3 n,vec3 p){if(n.y<.2)return n;if(FOAMY>.5){vec2 z=vec2(M.n.xz),q=p.xz/z,e=vec2(1.,0.);vec2 g=vec2(texture(RIN,q+e.xy/z).x-texture(RIN,q-e.xy/z).x,texture(RIN,q+e.yx/z).x-texture(RIN,q-e.yx/z).x)/(2.*H);n=normalize(n-vec3(g.x,0.,g.y)*n.y*n.y);}if(RIP<=0.)return n;vec2 q=p.xz*H,g=vec2(0.);float k=38.,a=.055;vec2 w=vec2(.8,.6);for(int i=0;i<6;i++){float s=dot(q,w)*k+NOW*sqrt(9.8*k)*.6+float(i)*2.1+1.3*sin(dot(q,w.yx*vec2(1.,-1.))*k*.23+float(i));g+=w*cos(s)*a;w=mat2(.6,.8,-.8,.6)*w;k*=1.37;a*=.86;}g*=.6+.8*noise(vec3(q*2.2,NOW*.25),12);return normalize(n-vec3(g.x,0.,g.y)*RIP*n.y);}
 float first_=0.;bool ended=false;vec3 hitp=vec3(1e4);
 vec3 sum=vec3(0.),through=vec3(1.),last=vec3(0.),to=vec3(0.);float cover=0.,deep=0.;
+/** What a way through the water does to light: some is swallowed, more of the red than of the blue in clear water, and some is thrown back by what floats in it. That gives a sea, a river and a pool their own colours. */
+void soak(float way){vec3 k=DEEP*(1.-TINT)*3.+CLOUD,t=exp(-k*way*H);if(CLOUD>0.)sum+=through*(1.-t)*MILK*(SKYC*.42+(LAMPS>0?LC[0].rgb*max(LP[0].y,0.)*.35:vec3(0.)));through*=t;}
 void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=vec3(M.n),lo=vec3(2.+TRIM/H,2.,2.),hi=n3-2.,org=(EYE+vec3(SZ.x*.5,0.,SZ.z*.5))/H+2.,v=1./(d+vec3(equal(d,vec3(0.)))*1e-6),a=(lo-org)*v,b=(hi-org)*v,mn=min(a,b),mx=max(a,b);
   float t0=max(max(mn.x,max(mn.y,mn.z)),0.),t1=min(mx.x,min(mx.y,mx.z));
   if(t1<=t0){// Below the floor lies as much ground as makes it a slab.
@@ -3574,14 +3589,15 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
     // Outside, how far the surface is says how far it can go at once.
     bool wet=f<0.;vec3 n=vec3(0.);bool edge=false;
 #ifdef SOLID
-    float rock=stone(p);if(rock<.05&&(in_||SEEN>1.5)){if(in_)through*=exp(-DEEP*way*H*(1.-TINT)*3.);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,side(p),d);through=vec3(0.);ended=true;break;}
+    float rock=stone(p);if(rock<.05&&(in_||SEEN>1.5)){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,side(p),d);through=vec3(0.);ended=true;break;}
 #endif
     if(wet==in_){if(!in_&&!hit&&f<.6){float e=f/(max(length(tri(F,p,M).yzw),.25)*PXR*(where+1.));near=min(near,e);}float w=clamp(abs(f)*.8,in_?.8:.35,in_?1.2:1.6);
 #ifdef SOLID
       if(rock<2.5)w=min(w,max(rock*.8,.1));
 #endif
       vec3 e=((step(0.,d)*(hi-lo)+lo)-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float out_=min(e.x,min(e.y,e.z));
-      if(w>=out_){p+=d*out_;where+=out_;if(in_)way+=out_;if(SEEN>.5&&e.y<=out_+1e-4&&d.y<0.&&(in_||SEEN>1.5)&&FLOOR>.5){if(in_)through*=exp(-DEEP*way*H*(1.-TINT)*3.);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,vec3(0.,1.,0.),d);through=vec3(0.);ended=true;break;}if(!in_)break;edge=true;n=sign(d)*step(e,vec3(out_+1e-4));if(SIDES>.5&&SEEN>.5&&abs(n.y)<.5){through*=exp(-DEEP*way*H*(1.-TINT)*3.);sum+=through*earth(p,-n,d);through=vec3(0.);ended=true;break;}}
+      {float b=get(BK,ivec3(p)/4,K).x;if(b!=0.&&(b<0.)==in_){vec3 g=((floor(p/4.)+step(0.,d))*4.-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float far=min(g.x,min(g.y,g.z))-.01;if(far>w&&far<out_){p+=d*far;where+=far;if(in_)way+=far;f=tri(F,p,M).x;near=in_?near:min(near,1e3);continue;}}}
+      if(w>=out_){p+=d*out_;where+=out_;if(in_)way+=out_;if(SEEN>.5&&e.y<=out_+1e-4&&d.y<0.&&(in_||SEEN>1.5)&&FLOOR>.5){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,vec3(0.,1.,0.),d);through=vec3(0.);ended=true;break;}if(!in_)break;edge=true;n=sign(d)*step(e,vec3(out_+1e-4));if(SIDES>.5&&SEEN>.5&&abs(n.y)<.5){soak(way);sum+=through*earth(p,-n,d);through=vec3(0.);ended=true;break;}}
       else{vec3 q=p+d*w;float g=tri(F,q,M).x;if((g<0.)==in_){p=q;where+=w;if(in_)way+=w;f=g;continue;}
         float x=0.,y=w,fx=f,fy=g;for(int k=0;k<4;k++){float m=x+(y-x)*clamp(fx/(fx-fy),.08,.92),z=tri(F,p+d*m,M).x;if((z<0.)==in_){x=m;fx=z;}else{y=m;fy=z;}}w=mix(x,y,clamp(fx/(fx-fy),0.,1.));p+=d*w;where+=w;if(in_)way+=w;}}
     else edge=!in_;
@@ -3589,13 +3605,19 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
     if(!edge)n=rippled(n,p);
     vec3 face=in_?-n:n;if(dot(face,d)>-.02)face=normalize(face-d*(dot(face,d)+.02));float c=-dot(face,d);
     if(!in_){
-      float k=mirror(c,BEND);vec3 r=reflect(d,face);if(!hit){hit=true;cover=1.;first_=where;hitp=p;}
-      vec3 light=round_(r,ROUGH);if(METAL>0.){vec3 m=MILK+(1.-MILK)*pow(1.-c,5.);sum+=through*light*m*METAL;through*=1.-METAL;}
+      float air=0.;if(AIRY>.5&&!edge){air=airy(p-n*.8);
+        // Bubbles burst through the surface of white water, so it is rough and mirrors nothing clearly.
+        if(air>.02){vec3 w=p*mix(vec3(1.5,.22,1.5),vec3(1.1),clamp(n.y,0.,1.))+vec3(0.,NOW*37.,0.);face=normalize(face+(vec3(noise(w,31),noise(w,32),noise(w,33))+vec3(noise(w*2.3,34),0.,noise(w*2.3,35))*.6)*.42*min(air*1.6,1.));if(dot(face,d)>-.05)face=normalize(face-d*(dot(face,d)+.05));c=-dot(face,d);}}
+      if(FOAMY>.5&&n.y>.12&&!edge){vec2 f=foam(p);if(f.x>.003){if(!hit){hit=true;cover=1.;first_=where;hitp=p;}float a=f.x*smoothstep(.12,.4,n.y)*(1.-.35*exp(-f.y*2.));sum+=through*white(p,normalize(n+vec3(0.,.4,0.)))*(.68+.38*smoothstep(.15,1.25,f.y))*a;through*=1.-a;}}
+      float k=mirror(c,BEND)*(1.-.6*min(air*1.5,1.));vec3 r=reflect(d,face);if(!hit){hit=true;cover=1.;first_=where;hitp=p;}
+      vec3 light=round_(r,max(ROUGH,min(air,.5)));if(METAL>0.){vec3 m=MILK+(1.-MILK)*pow(1.-c,5.);sum+=through*light*m*METAL;through*=1.-METAL;}
       sum+=through*light*k*SHINE;through*=1.-k;
       if(MURK>0.){vec3 g=SKYC*(.35+.3*face.y)*shade(p,normalize(face+vec3(0.,.6,0.)));for(int j=0;j<LAMPS;j++)g+=LC[j].rgb*max(0.,(dot(face,LP[j].xyz)+.25)/1.25)*.42*shade(p+face,LP[j].xyz);float th=0.;for(int j=1;j<9;j++)th+=clamp(.5-tri(F,p+d*float(j)*1.4,M).x,0.,1.)*1.4;float m=1.-exp(-MURK*th*H);sum+=through*MILK*g*m;through*=1.-m;}
       sum+=through*GLOWS;d=refract(d,face,1./BEND);in_=true;way=0.;
+      // White water: along the ray more and more of the light that comes back is from bubbles. A hand of water with a fifth of air in it lets next to nothing through.
+      if(AIRY>.5){float T=1.,s=1.3,far=0.,shake=h13(ivec3(gl_FragCoord.xy,7),1);vec3 L=vec3(0.),lit=vec3(-1.);for(int j=0;j<11;j++){vec3 q=p+d*(far+s*(.41+.18*shake));if(tri(F,q,M).x>.3)break;far+=s;float a=airy(q);if(a>.004){if(lit.x<0.)lit=white(p,normalize(face+vec3(0.,.35,0.)));float e=exp(-a*FIZZ*s*H);L+=T*(1.-e)*lit*exp(-DEEP*far*H*(1.-TINT)*5.);T*=e;if(T<.02)break;}s*=1.28;}sum+=through*L*.96;through*=T;}
     }else{
-      vec3 lost=exp(-DEEP*way*H*(1.-TINT)*3.);through*=lost;deep+=way;way=0.;vec3 e=refract(d,face,BEND);turns++;
+      soak(way);deep+=way;way=0.;vec3 e=refract(d,face,BEND);turns++;
       if(dot(e,e)<.01){d=reflect(d,face);if(turns>4){sum+=through*round_(d,.6)*.5;through=vec3(0.);break;}}
       else{float k=mirror(-dot(face,e)>0.?-dot(face,e):c,BEND);sum+=through*k*round_(reflect(d,face),.7)*.6;through*=1.-k;d=e;in_=false;if(edge)break;}
     }
@@ -3611,7 +3633,7 @@ void main(){o2=vec4(0.);FILL=both(vec2(.5),20.).a;go();o2=vec4(first_*H,0.,0.,1.
   var FILM2 = `uniform sampler2D S,WH;uniform float FOAM;uniform float EXPO;uniform int SHOW,MANY;out vec4 o;vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c));}
 vec4 one(vec4 s){vec3 c=s.a>0.?s.rgb/s.a*EXPO:vec3(0.);float m=max(c.r,max(c.g,c.b));if(m>.8){float k=.8+.2*(1.-exp(-(m-.8)/.2));c=mix(c/m*k,vec3(k),smoothstep(1.,6.,m)*.8);}return vec4(clamp(srgb(c),0.,1.)*s.a,s.a);}
 void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_FragCoord.xy)*MANY;o=vec4(0.);for(int y=0;y<MANY;y++)for(int x=0;x<MANY;x++)o+=one(texelFetch(S,a+ivec2(x,y),0));o/=float(MANY*MANY);
-  if(FOAM>.5){vec4 f=texture(WH,u);if(f.a>1e-4){float a=1.-exp(-f.a),h=min(f.a,4.);vec2 g=vec2(h-min(texture(WH,u-vec2(1.5,0.)/vec2(textureSize(WH,0))).a,4.),h-min(texture(WH,u-vec2(0.,1.5)/vec2(textureSize(WH,0))).a,4.));float lit=clamp(.86+(g.y-g.x)*.12+.04*h*.5,.78,1.02);vec4 c=one(vec4(f.rgb/f.a*lit,1.));o=vec4(mix(o.rgb,c.rgb,a),1.-(1.-o.a)*(1.-a));}}}`;
+  if(FOAM>.5){vec4 f=texture(WH,u);if(f.a>1e-4){float a=1.-exp(-f.a);vec4 c=one(vec4(f.rgb/f.a,1.));o=vec4(mix(o.rgb,c.rgb,a),1.-(1.-o.a)*(1.-a));}}}`;
   var WaterPainter = class {
     constructor(card2, s2) {
       this.card = card2;
@@ -3619,6 +3641,8 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
       this.m = gridOf(s2.n.n.map((x) => x * FINER));
       this.sum = card2.tex(this.m.w, this.m.h);
       this.f = card2.pair(this.m.w, this.m.h);
+      this.k = gridOf(this.m.n.map((x) => Math.ceil(x / 4)));
+      this.blocks = card2.tex(this.k.w, this.k.h, "rgba16", false);
       this.none = card2.tex(1, 1);
     }
     card;
@@ -3626,6 +3650,9 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
     m;
     sum;
     f;
+    k;
+    blocks;
+    deep;
     made = "";
     raw;
     far;
@@ -3636,7 +3663,7 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
     wetAt = 0;
     none;
     drop() {
-      this.card.free(this.sum, this.f, this.raw, this.far, this.white, this.tops, this.web, this.wet, this.none);
+      this.card.free(this.sum, this.f, this.blocks, this.deep, this.raw, this.far, this.white, this.tops, this.web, this.wet, this.none);
     }
     get bytes() {
       return this.m.w * this.m.h * 24;
@@ -3647,11 +3674,19 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
       if (sig === this.made) return;
       this.made = sig;
       const c4 = this.card, M2 = this.m;
+      this.deep ??= c4.tex(this.s.n.w, this.s.n.h, "rgba8", false);
+      c4.run(DEEP, [this.deep], { B: this.s.full, N: this.s.n });
       c4.clear(this.sum);
-      c4.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, M: M2, SIDE: { i: this.s.side } });
-      c4.run(FAR, [this.f.a], { S: this.sum, M: M2, R: k.drop, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 });
-      [0.5, 1.5, 1, 0.5, 1, 0.5].slice(0, Math.round(k.smooth) + 1).forEach((WIDE2, i) => c4.turn(SOFT, this.f, "F", { M: M2, WIDE: WIDE2, ALL: i ? 0 : 1 }));
+      c4.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, DE: this.deep, N: this.s.n, M: M2, SIDE: { i: this.s.side } });
+      c4.run(FAR, [this.f.a], { S: this.sum, DE: this.deep, M: M2, R: k.drop, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 });
+      [0.5, 1.5, 1, 0.5, 1, 0.5].slice(0, Math.round(k.smooth) + 1).forEach((WIDE3, i) => c4.turn(SOFT, this.f, "F", { M: M2, WIDE: WIDE3, ALL: i ? 0 : 1 }));
       c4.turn(FACE, this.f, "F", { M: M2 });
+      c4.run(BLOCK2, [this.blocks], { F: this.f.a, M: M2, K: this.k, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 });
+    }
+    /** The surface for others that draw it: in `far` how far each fine cube is from it, below 0 in the water, and which way it faces. A place in cubes is a place in the box divided by `h`, plus 2. */
+    surface(k) {
+      this.skin(k);
+      return { far: this.f.a, grid: this.m, h: this.s.h / FINER, size: this.s.size };
     }
     /** Draws onto the canvas. What is behind is as large as the canvas. */
     paint(k, w3, h, { pic, under } = {}, show = "picture", rays = 1) {
@@ -3686,15 +3721,15 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
           c4.points(LENS, SPOT, M2.n[0] * M2.n[2], [this.web], { T: this.tops, M: M2, SUN: SUN[1] > 0.1 ? SUN : [0, 1, 0], BEND: 1 + (Math.max(1.0001, o4.bend) - 1) * k.ground.web });
         } else c4.clear(this.web, [1, 1, 1, 1]);
       }
-      c4.run((solid ? "#define SOLID\n" : "") + RAY, [this.raw, this.far], { WB: this.web ?? this.none, WT: this.wet?.a ?? this.none, FADE: k.fade ?? 0, RIP: k.ripple ?? 0, NOW: s2.time, WS: s2.solids, N: s2.n, GROUND: k.ground.colour, SEEN, FLOOR: s2.tank.floor ? 1 : 0, F: this.f.a, M: this.m, PIC: pic ?? this.none, LOW: under ?? this.none, HAS: pic ? 1 : 0, UNDER: under ? 1 : 0, EYE: eye, AX: mul(x, see.tall), AY: mul(y, see.tall), AZ: z, BX: x, BY: y, BZ: z, BO: eye, TALL: see.tall, FARB: dist + k.behind / k.body.scale, SZ: s2.size, H, ASP: w3 / h, PXR: 2 * see.tall / T2, TINT: o4.tint, DEEP: o4.deep, BEND: Math.max(1.0001, o4.bend), MURK: o4.murk, MILK: o4.body, ROUGH: o4.rough, METAL: o4.metal, SHINE: o4.shine, GLOWS: o4.glow, SKYC: k.sky, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: L, LC: four2((l) => [...mul(l.colour, l.power), 0]), SHOW: { i: WATER_SHOWS.indexOf(show) }, EXPO: k.exposure, TRIM: k.trim ?? 0, SIDES: k.ground.walls || k.fade ? 1 : 0, TILE: k.ground.tile ?? 0 });
       const foam = show === "picture" && k.froth ? s2.foam : void 0;
+      c4.run((solid ? "#define SOLID\n" : "") + RAY, [this.raw, this.far], { LAY: this.none, WAY: this.none, NET: this.none, RIN: this.none, NETM: 1, TURNS: 0, FOAMY: 0, ...foam?.seen(k.froth), CLOUD: o4.cloud, BF: s2.full, AIRY: s2.airy ? 1 : 0, FIZZ: 95, BK: this.blocks, K: this.k, WB: this.web ?? this.none, WT: this.wet?.a ?? this.none, FADE: k.fade ?? 0, RIP: k.ripple ?? 0, NOW: s2.time, WS: s2.solids, N: s2.n, GROUND: k.ground.colour, SEEN, FLOOR: s2.tank.floor ? 1 : 0, F: this.f.a, M: this.m, PIC: pic ?? this.none, LOW: under ?? this.none, HAS: pic ? 1 : 0, UNDER: under ? 1 : 0, EYE: eye, AX: mul(x, see.tall), AY: mul(y, see.tall), AZ: z, BX: x, BY: y, BZ: z, BO: eye, TALL: see.tall, FARB: dist + k.behind / k.body.scale, SZ: s2.size, H, ASP: w3 / h, PXR: 2 * see.tall / T2, TINT: o4.tint, DEEP: o4.deep, BEND: Math.max(1.0001, o4.bend), MURK: o4.murk, MILK: o4.body, ROUGH: o4.rough, METAL: o4.metal, SHINE: o4.shine, GLOWS: o4.glow, SKYC: k.sky, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: L, LC: four2((l) => [...mul(l.colour, l.power), 0]), SHOW: { i: WATER_SHOWS.indexOf(show) }, EXPO: k.exposure, TRIM: k.trim ?? 0, SIDES: k.ground.walls || k.fade ? 1 : 0, TILE: k.ground.tile ?? 0 });
       if (foam) {
         if (this.white?.w !== w3 || this.white.h !== h) {
           c4.free(this.white);
           this.white = c4.tex(w3, h);
         }
         const lamp = k.lamps[0];
-        foam.draw(this.white, k.froth, { S: this.far, B: s2.full, FI: this.f.a, N: s2.n, M: M2, EYE: eye, AX: mul(x, see.tall), AY: mul(y, see.tall), AZ: z, SZ: s2.size, SUN, SUNC: lamp ? mul(lamp.colour, lamp.power) : [0, 0, 0], SKY: k.sky, H: s2.h, ASP: w3 / h, TALL: see.tall, TALLPX: h, TRIM: k.trim ?? 0, FADE: k.fade ?? 0, MURK: 5 + o4.deep * 2 });
+        foam.draw(this.white, k.froth, { RAW: this.raw, S: this.far, B: s2.full, FI: this.f.a, N: s2.n, M: M2, EYE: eye, AX: mul(x, see.tall), AY: mul(y, see.tall), AZ: z, SZ: s2.size, SUN, SUNC: lamp ? mul(lamp.colour, lamp.power) : [0, 0, 0], SKY: k.sky, H: s2.h, ASP: w3 / h, TALL: see.tall, TALLPX: h, TRIM: k.trim ?? 0, FADE: k.fade ?? 0, MURK: 5 + o4.deep * 2 });
       }
       c4.run(FILM2, null, { FOAM: foam ? 1 : 0, WH: this.white ?? this.none, S: this.raw, EXPO: k.exposure, MANY: { i: Math.max(1, Math.round(rays)) }, SHOW: { i: WATER_SHOWS.indexOf(show) } }, [w3, h]);
     }
@@ -3711,9 +3746,14 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
   var WATER_LOOKS = [
     { id: "clear", name: "Clear water look", words: "fresh clean drink glass", v: { ...tint2("tint", [0.8, 0.92, 0.95]), deep: 0.7 } },
     { id: "pool", name: "Pool look", words: "blue swimming turquoise", v: { ...tint2("tint", [0.76, 0.92, 0.95]), deep: 0.6 } },
-    { id: "sea", name: "Sea look", words: "ocean green deep salt", v: { ...tint2("tint", [0.63, 0.9, 0.89]), deep: 1.4, ...tint2("body", [0.105, 0.3, 0.355]) } },
-    { id: "mud", name: "Muddy river look", words: "brown flood dirty river", v: { ...tint2("tint", [0.8, 0.66, 0.47]), deep: 5, murk: 9, ...tint2("body", [0.6, 0.47, 0.33]), rough: 0.15 } },
-    { id: "honey", name: "Honey look", words: "syrup amber gold thick", v: { ...tint2("tint", [0.99, 0.86, 0.35]), deep: 6, bend: 1.48 } },
+    { id: "sea", name: "Sea look", words: "ocean green blue salt", v: { ...tint2("tint", [0.63, 0.9, 0.89]), deep: 1.4, cloud: 0.6, ...tint2("body", [0.105, 0.3, 0.355]) } },
+    // How much of each colour these take and throw back follows what is measured in kinds of sea water, from the clearest ocean to a harbour (Jerlov's types), as if the box were some metres deep.
+    { id: "tropic", name: "Tropical shallows look", words: "lagoon turquoise caribbean clear island maldives", v: { ...tint2("tint", [0.425, 0.93, 0.98]), deep: 1.5, cloud: 0.4, ...tint2("body", [0.2, 0.62, 0.7]) } },
+    { id: "ocean", name: "Deep ocean look", words: "open sea navy dark blue atlantic", v: { ...tint2("tint", [0.46, 0.935, 0.987]), deep: 1.6, cloud: 2.2, ...tint2("body", [0.03, 0.15, 0.34]) } },
+    { id: "coast", name: "Green coast look", words: "north sea shore plankton algae murky", v: { ...tint2("tint", [0.6, 0.86, 0.72]), deep: 1.4, cloud: 4, ...tint2("body", [0.13, 0.27, 0.2]) } },
+    { id: "river", name: "River look", words: "murky lake pond brown green estuary", v: { ...tint2("tint", [0.89, 0.86, 0.31]), deep: 2.2, cloud: 11, ...tint2("body", [0.36, 0.345, 0.2]) } },
+    { id: "mud", name: "Flood look", words: "brown muddy dirty river mud storm", v: { ...tint2("tint", [0.8, 0.66, 0.47]), deep: 5, cloud: 45, murk: 9, ...tint2("body", [0.52, 0.41, 0.28]), rough: 0.15 } },
+    { id: "honey", name: "Honey look", words: "syrup amber gold thick", v: { ...tint2("tint", [0.995, 0.89, 0.34]), deep: 6, bend: 1.48 } },
     { id: "milk", name: "Milk look", words: "cream white paint", v: { ...tint2("tint", [1, 0.98, 0.94]), murk: 60, ...tint2("body", [0.98, 0.97, 0.94]), rough: 0.1, bend: 1.35 } },
     { id: "chocolate", name: "Chocolate look", words: "brown cocoa sauce sweet", v: { ...tint2("tint", [0.6, 0.35, 0.2]), murk: 90, deep: 12, ...tint2("body", [0.4, 0.23, 0.14]), rough: 0.12, bend: 1.45 } },
     { id: "cola", name: "Cola look", words: "drink coffee tea dark soda", v: { ...tint2("tint", [0.8, 0.42, 0.2]), deep: 14 } },
@@ -3730,15 +3770,16 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
   var SPEED2 = ["g.speed", [["sim", "speed", [[0, 0.2], [1, 1], [2, 1.8]]]]];
   var THICK = ["g.thick", [["sim", "thick", [[0, 0], [1, 0.7]], true]]];
   var FOAMS = ["g.foam", [["sim", "foam", [[0, 0], [1, 1], [2, 3]]]]];
-  var SIZED2 = (h) => ["g.size", [["pic", "scale", [[0, 0.2], [1, 1], [2, 2]]], ["pic", "place.y", [[0, -0.4 * h], [1, 0], [2, 0.5 * h]], true]]];
+  var CLEAR = ["g.clear", [["look", "cloud", [[0, 12], [1, 1], [2, 0]]], ["look", "deep", less2(1.6, 0.35)]]];
   var LOOK = ["water", "look"];
   var WATER_SETS = [
-    { id: "tap", name: "Tap into a pool", words: "tap faucet running stream hose pour basin sink", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "tap", d1: "over" }, v: { ...v33("size", [1.2, 0.9, 0.9]), foam: 1, foamlife: 0.9, flake: 24e-4 } }, { still: pool(0.32), over: { op: "fireshape", name: "Runs off here", v: { kind: 1, ...v33("pos", [-0.6, 0.63, 0]), ...v33("size", [0.03, 0.28, 0.5]) } }, shape: { op: "fireshape", v: { kind: 2, ...v33("pos", [0, 0.84, 0]), ...v33("size", [0.045, 0.04, 0.045]) } }, tap: { op: "wateremit", name: "Tap", ins: { shape: "shape" }, v: { kind: 1, ...v33("push", [0, -3, 0]) } } }, is2("pool"), { ground: 2, sides: 1, tile: 0.15, web: 1, smooth: 5, ripple: 0.12, above: 34, back: 0.6, "turn.y": -20, "earth.r": 0.73, "earth.g": 0.81, "earth.b": 0.83 }, { round: 15, up: 55 }), knobs: [["g.amount", [["shape", "size.x", less2(0.55, 1.6)], ["shape", "size.z", less2(0.55, 1.6)]]], SPEED2, FOAMS, THICK, FINE3] },
-    { id: "beach", name: "Waves on a beach", words: "beach shore sand sea ocean surf coast waves", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "waves" }, v: { ...v33("size", [4, 0.85, 2.2]), slope: 6, detail: 80, foam: 3, foamlife: 3, flake: 32e-4, flakes: 131, before: 2.2 } }, { still: pool(0.36), shape: { op: "fireshape", v: { kind: 1, ...v33("pos", [-1.65, 0.3, 0]), ...v33("size", [0.35, 0.5, 3]) } }, waves: { op: "wateremit", name: "Wave maker", ins: { shape: "shape" }, v: { kind: 2, ...v33("push", [0.5, 0.6, 0]), beat: 2.2 } } }, is2("sea"), { ground: 2, web: 0.8, smooth: 4, trim: 1, ripple: 0.8, fade: 0.5, above: 12, back: 0.4, "turn.y": -64, "place.x": -0.35, "place.z": -0.72, "earth.r": 0.735, "earth.g": 0.655, "earth.b": 0.537 }, { round: -4, up: 42, power: 1.7, "col.r": 1, "col.g": 0.97, "col.b": 0.92 }), knobs: [["g.waves", [["waves", "push.x", less2(0.3, 1.4)], ["waves", "push.y", less2(0.3, 1.4)]]], SPEED2, FOAMS, SIZED2(0.85), FINE3] },
+    { id: "tap", name: "Tap into a pool", words: "tap faucet running stream hose pour basin sink", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "tap", d1: "over" }, v: { ...v33("size", [0.6, 0.45, 0.45]), foam: 0.5, foamlife: 0.6, flake: 16e-4 } }, { still: pool(0.13), over: { op: "fireshape", name: "Runs off here", v: { kind: 1, ...v33("pos", [-0.3, 0.3, 0]), ...v33("size", [0.015, 0.15, 0.25]) } }, shape: { op: "fireshape", v: { kind: 2, ...v33("pos", [0, 0.42, 0]), ...v33("size", [0.02, 0.02, 0.02]) } }, tap: { op: "wateremit", name: "Tap", ins: { shape: "shape" }, v: { kind: 1, air: 0.8, ...v33("push", [0, -1.7, 0]) } } }, is2("pool"), { ground: 2, sides: 1, tile: 0.075, web: 1, smooth: 5, ripple: 0.12, above: 34, back: 0.6, "turn.y": -20, "earth.r": 0.6, "earth.g": 0.7, "earth.b": 0.73 }, { round: 15, up: 48, power: 1.4, skypow: 0.28 }), knobs: [["g.amount", [["shape", "size.x", less2(0.55, 1.6)], ["shape", "size.z", less2(0.55, 1.6)]]], ["g.air", [["tap", "air", [[0, 0], [1, 1], [2, 1.25]]]]], FOAMS, SPEED2, FINE3] },
+    { id: "beach", name: "Waves on a beach", words: "beach shore sand sea ocean surf coast waves", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "waves" }, v: { ...v33("size", [4, 0.85, 2.2]), slope: 6, rate: 0, detail: 80, foam: 3, foamlife: 3, flake: 32e-4, flakes: 131, before: 2.2 } }, { still: pool(0.36), shape: { op: "fireshape", v: { kind: 1, ...v33("pos", [-1.65, 0.3, 0]), ...v33("size", [0.35, 0.5, 3]) } }, waves: { op: "wateremit", name: "Wave maker", ins: { shape: "shape" }, v: { kind: 2, ...v33("push", [0.5, 0.6, 0]), beat: 2.2 } } }, is2("sea"), { ground: 2, web: 0.8, smooth: 4, trim: 1, ripple: 0.8, fade: 0.5, above: 12, back: 0.4, "turn.y": -64, "place.x": -0.35, "place.z": -0.72, "earth.r": 0.735, "earth.g": 0.655, "earth.b": 0.537 }, { round: -4, up: 42, power: 1.7, "col.r": 1, "col.g": 0.97, "col.b": 0.92 }), knobs: [["g.waves", [["waves", "push.x", less2(0.3, 1.4)], ["waves", "push.y", less2(0.3, 1.4)]]], SPEED2, FOAMS, CLEAR, FINE3] },
     { id: "sea", name: "Open sea", words: "ocean storm swell horizon wind boat", look: LOOK, nodes: rest2({ op: "watersea" }, {}, is2("sea"), { smooth: 0 }, { round: 200, up: 28, "col.r": 1, "col.g": 0.94, "col.b": 0.85, skypow: 0.4 }), knobs: [["g.gale", [["sim", "wind", [[0, 0.3], [1, 1], [2, 2]]], ["sim", "chop", less2(0.7, 1.15)]]], ["g.waves", [["sim", "high", less2(0.25, 1.8)]]], ["g.speed", [["sim", "speed", [[0, 0.2], [1, 1], [2, 1.8]]]]], ["g.foam", [["sim", "foam", [[0, 0], [1, 1], [2, 1.8]]]]], ["g.detail", [["sim", "fine", [[0, 0.75], [1, 0.875], [2, 1], [3, 1.125]]]]]] },
     { id: "drop", name: "Splash", words: "drop splash crown fall ball impact", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "drop" }, v: { ...v33("size", [1.4, 0.95, 1.4]), detail: 72, foam: 0.3, foamlife: 0.7, flake: 3e-3 } }, { still: pool(0.26), shape: { op: "fireshape", v: { kind: 0, ...v33("pos", [0, 0.68, 0]), ...v33("size", [0.12, 0.12, 0.12]) } }, drop: { op: "wateremit", name: "Drop", ins: { shape: "shape" }, v: { kind: 0, ...v33("push", [0, -3, 0]) } } }, is2("clear"), { ground: 0, smooth: 4, above: 14, back: 0.98 }), knobs: [["g.amount", [["shape", "size.x", less2(0.6, 1.5)], ["shape", "size.y", less2(0.6, 1.5)], ["shape", "size.z", less2(0.6, 1.5)]]], ["g.strength", [["drop", "push.y", less2(0.2, 2)]]], SPEED2, THICK, FOAMS, FINE3] },
-    { id: "honey", name: "Pouring honey", words: "syrup sauce thick pour slow sweet", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "pours" }, v: { ...v33("size", [1, 1.1, 1]), thick: 0.45, foam: 0, detail: 56, walls: 0 } }, { shape: { op: "fireshape", v: { kind: 2, ...v33("pos", [0, 1.03, 0]), ...v33("size", [0.07, 0.04, 0.07]) } }, pours: { op: "wateremit", name: "Pours", ins: { shape: "shape" }, v: { kind: 1, ...v33("push", [0, -1, 0]) } } }, is2("honey"), { ground: 0, smooth: 4, above: 18 }), knobs: [["g.amount", [["shape", "size.x", less2(0.55, 1.6)], ["shape", "size.z", less2(0.55, 1.6)]]], ["g.thick", [["sim", "thick", [[0, 0], [1, 0.45]], true]]], SPEED2, FINE3] },
-    { id: "fall", name: "Turn this layer to liquid", words: "melt melting splash fall collapse text logo picture letters liquid", picture: true, look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "fills" }, v: { ...v33("size", [3.36, 1.92, 0.6]), detail: 112, foam: 0.4, flake: 5e-3 } }, { shape: { op: "fireshape", ins: { pic: "in" }, v: { kind: 5, deep: 0.08, soft: 0.02 } }, fills: { op: "wateremit", name: "Becomes water", ins: { shape: "shape" }, v: { kind: 0, late: 0.5 } } }, is2("mercury"), { ground: 0, smooth: 4, above: 0, back: 1.8 / (3.36 * 0.8) }), knobs: [["g.thick", [["sim", "thick", [[0, 0], [1, 0.7]], true]]], SPEED2, FOAMS, FINE3] }
+    { id: "honey", name: "Pouring honey", words: "syrup sauce thick pour slow sweet", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "pours" }, v: { ...v33("size", [0.14, 0.11, 0.14]), thick: 0.3, foam: 0, detail: 72, walls: 0, rate: 2, before: 0.4 } }, { shape: { op: "fireshape", v: { kind: 2, ...v33("pos", [0, 0.109, 0]), ...v33("size", [38e-4, 4e-3, 38e-4]) } }, pours: { op: "wateremit", name: "Pours", ins: { shape: "shape" }, v: { kind: 1, ...v33("push", [0, -0.3, 0]) } } }, { ...is2("honey"), v: { ...is2("honey").v, deep: 55 } }, { ground: 0, smooth: 4, above: 14, scale: 0.86, "place.y": 0.012 }), knobs: [["g.amount", [["shape", "size.x", less2(0.55, 1.6)], ["shape", "size.z", less2(0.55, 1.6)]]], ["g.thick", [["sim", "thick", [[0, 0], [1, 0.4]], true]]], SPEED2, FINE3] },
+    { id: "spill", name: "Spilled water", words: "puddle table drop drops edge surface tension wet macro close up", look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "pours" }, v: { ...v33("size", [0.1, 0.035, 0.08]), tension: 1, angle: 80, lively: 0.4, foam: 0, detail: 80, walls: 0, rate: 3, speed: 0.3, before: 0.05 } }, { shape: { op: "fireshape", v: { kind: 2, ...v33("pos", [0, 0.031, 0]), ...v33("size", [3e-3, 2e-3, 3e-3]) } }, pours: { op: "wateremit", name: "Pours", ins: { shape: "shape" }, v: { kind: 1, time: 2, long: 0.6, ...v33("push", [0, -0.25, 0]) } } }, is2("clear"), { ground: 0, smooth: 4, above: 14 }), knobs: [["g.amount", [["shape", "size.x", less2(0.9, 2)], ["shape", "size.z", less2(0.9, 2)]]], THICK, SPEED2, FINE3] },
+    { id: "fall", name: "Turn this layer to liquid", words: "melt melting splash fall collapse text logo picture letters liquid", picture: true, look: LOOK, nodes: rest2({ op: "watersim", ins: { e1: "fills" }, v: { ...v33("size", [3.36, 1.92, 0.5]), detail: 144, walls: 0, foam: 0.4, flake: 5e-3 } }, { shape: { op: "fireshape", ins: { pic: "in" }, v: { kind: 5, deep: 0.08, soft: 0.02 } }, fills: { op: "wateremit", name: "Becomes water", ins: { shape: "shape" }, v: { kind: 0, late: 0.5, melt: 2.2 } } }, is2("mercury"), { ground: 0, smooth: 3, above: 0, back: 1.8 / (3.36 * 0.8) }), knobs: [["g.thick", [["sim", "thick", [[0, 0], [1, 0.7]], true]]], SPEED2, FOAMS, FINE3] }
   ];
 
   // ../tools/src/tools/video/water/runs.ts
@@ -3789,7 +3830,7 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
   // Far away many waves fall between two points, and only their average counts.
   float gap=t*2.5*ASP*TALL/${ALONG}.;float la=log2(max(gap*float(textureSize(A,0).x)/SA,1.)),lb=log2(max(gap*float(textureSize(B,0).x)/SB,1.));vec4 a=deep(A,q/SA,la),b=deep(B,q/SB,lb);vec3 p=vec3(q.x+(a.y+b.y)*CHOP,a.x+b.x,q.y+(a.z+b.z)*CHOP);
   at_=p;flat_=q;dist=t;vec3 e=p-EYE;float z=dot(e,AZ);gl_Position=vec4(dot(e,AX)/(TALL*TALL*ASP),dot(e,AY)/(TALL*TALL),0.,z);if(z<.05)gl_Position=vec4(9.,9.,9.,1.);}`;
-  var SKIN = `precision highp sampler2D;in vec3 at_;in vec2 flat_;in float dist;uniform sampler2D GA,GB,PIC,LOW_;uniform vec3 EYE,TINT,BODY,SKYC,AX,AY,AZ;uniform float SA,SB,SHINE,ROUGH,HAS,UNDER,TI,FAR,ASP,TALL,EXPO,SHOW;uniform vec4 LP[4],LC[4];uniform int LAMPS;out vec4 o;
+  var SKIN = `precision highp sampler2D;in vec3 at_;in vec2 flat_;in float dist;uniform sampler2D GA,GB,PIC,LOW_;uniform vec3 EYE,TINT,BODY,SKYC,AX,AY,AZ;uniform float CLOUD,SA,SB,SHINE,ROUGH,HAS,UNDER,TI,FAR,ASP,TALL,EXPO,SHOW;uniform vec4 LP[4],LC[4];uniform int LAMPS;out vec4 o;
 float h2(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float net(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),r=g+vec2(h2(i+g),h2(i+g+17.3))-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return sqrt(b)-sqrt(a);}
 float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}
@@ -3803,7 +3844,7 @@ void main(){float la=max(0.,log2(max(length(dFdx(flat_)),length(dFdy(flat_)))*fl
   float blur=clamp(ROUGH+min(la,6.)*.06,0.,1.),k=mix(.02+.98*pow(1.-c,5.*exp(-1.2*blur)),.02+.98*pow(1.-c,5.)/(1.+blur*6.),.35);vec3 r=reflect(-v,n);r.y=abs(r.y);
   vec3 col=sky(normalize(r),blur)*k*SHINE;float hi=a.z+b.z;vec3 sun=LAMPS>0?LP[0].xyz:vec3(0.,1.,0.);
   // Light that went into the water comes out again in its colour, most of all through thin crests with the sun behind them.
-  vec3 deep=BODY*(SKYC*.42+(LAMPS>0?LC[0].rgb*max(sun.y,0.)*.35:vec3(0.)));float thin=max(0.,hi)*pow(max(dot(v,-normalize(sun*vec3(1.,.2,1.)-n*.35)),0.),3.);if(LAMPS>0)deep+=TINT*TINT*LC[0].rgb*min(thin*.2,.4);deep+=BODY*SKYC*clamp(hi*.22,-.2,.6);col+=deep*(1.-k);
+  vec3 deep=BODY*(SKYC*.42+(LAMPS>0?LC[0].rgb*max(sun.y,0.)*.35:vec3(0.)));float thin=max(0.,hi)*pow(max(dot(v,-normalize(sun*vec3(1.,.2,1.)-n*.35)),0.),3.);if(LAMPS>0)deep+=mix(TINT*TINT,BODY*2.5,min(CLOUD/9.,.85))*LC[0].rgb*min(thin*.2,.4);deep+=BODY*SKYC*clamp(hi*.22,-.2,.6);col+=deep*(1.-k);
   for(int i=0;i<LAMPS;i++){vec3 h=normalize(LP[i].xyz+v);float s=max(dot(n,h),0.),e=mix(500.,50.,blur);col+=LC[i].rgb*pow(s,e)*(e+8.)*.012*mix(.04,1.,pow(1.-max(dot(h,v),0.),5.))*SHINE;}
   // Foam is a net of bubbles that opens up as it gets old.
   float fo=a.w*1.05+b.w*.55;if(fo>.02){vec2 q=flat_+g*.6;float w=clamp(1.-far/260.,0.,1.),t=mix(.5,.5*net(q*1.9+cloud(q*.7)*1.5)*1.5+.5*net(q*6.3+cloud(q*2.)*1.2)*1.3,w),m=smoothstep(.02,.5,fo*1.25-t*.62*(1.-smoothstep(.35,.95,fo)));vec3 l=SKYC*.62;for(int i=0;i<LAMPS;i++)l+=LC[i].rgb*max(dot(n,LP[i].xyz),0.)*.5;col=mix(col,l*(.82+.18*cloud(q*9.)),clamp(m,0.,1.)*.94);}
@@ -3902,7 +3943,7 @@ void main(){ivec2 a=ivec2(gl_FragCoord.xy)*MANY;o=vec4(0.);for(int y=0;y<MANY;y+
         k.lamps.slice(0, 4).forEach((l, i) => d2.set(fn(l), i * 4));
         return d2;
       }, FAR2 = 900;
-      const base = { A: this.height[0], B: this.height[1], GA: this.l[0].grad.a, GB: this.l[1].grad.a, SA: this.l[0].size, SB: this.l[1].size, CHOP: s2.chop, EYE: EYE3, AX: mul(x, tall), AY: mul(y, tall), AZ: z, ASP: w3 / h, TALL: tall, HOR: Math.tan(up) / tall, LOW: -1.35, FAR: FAR2, PIC: pic ?? this.none, LOW_: under ?? this.none, HAS: pic ? 1 : 0, UNDER: under ? 1 : 0, TINT: k.stuff.tint, BODY: k.stuff.body, SKYC: k.sky, SHINE: k.stuff.shine, ROUGH: k.stuff.rough, TI: this.time, EXPO: k.exposure, SHOW: show, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: four2((l) => [...l.kind === "sun" ? towards(l.round, l.up) : towards(0, 60), 0]), LC: four2((l) => [...mul(l.colour, l.power), 0]) };
+      const base = { A: this.height[0], B: this.height[1], GA: this.l[0].grad.a, GB: this.l[1].grad.a, SA: this.l[0].size, SB: this.l[1].size, CHOP: s2.chop, EYE: EYE3, AX: mul(x, tall), AY: mul(y, tall), AZ: z, ASP: w3 / h, TALL: tall, HOR: Math.tan(up) / tall, LOW: -2.1, FAR: FAR2, PIC: pic ?? this.none, LOW_: under ?? this.none, HAS: pic ? 1 : 0, UNDER: under ? 1 : 0, CLOUD: k.stuff.cloud, TINT: k.stuff.tint, BODY: k.stuff.body, SKYC: k.sky, SHINE: k.stuff.shine, ROUGH: k.stuff.rough, TI: this.time, EXPO: k.exposure, SHOW: show, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: four2((l) => [...l.kind === "sun" ? towards(l.round, l.up) : towards(0, 60), 0]), LC: four2((l) => [...mul(l.colour, l.power), 0]) };
       c4.strips(NET, SKIN, (ALONG + 1) * 2, ROWS2, this.raw, base);
       c4.run(FILM3, null, { S: this.raw, MANY: { i: Math.max(1, Math.round(rays)) }, SHOW: { i: show } }, [w3, h]);
     }
@@ -3910,81 +3951,131 @@ void main(){ivec2 a=ivec2(gl_FragCoord.xy)*MANY;o=vec4(0.);for(int y=0;y<MANY;y+
   var COPY = "uniform sampler2D S;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);}";
 
   // ../tools/src/tools/video/water/foam.ts
+  var FINE4 = 4;
   var FLOW2 = "vec3 flow(sampler2D s,vec3 p){return vec3(tri(s,p+vec3(.5,0.,0.),N).x,tri(s,p+vec3(0.,.5,0.),N).y,tri(s,p+vec3(0.,0.,.5),N).z);}";
   var AIR = `uniform sampler2D U,B,T,W;uniform Grid N;uniform float H;out vec4 o;void main(){ivec3 c=cell(N);o=vec4(0.);vec4 b=get(B,c,N);if(b.x<.08)return;const ivec2 e=ivec2(1,0);
   // What had to be taken out of the flow in this step, and how much it turns.
   float hit=abs(get(T,c,N).y)*H,open=0.;for(int i=0;i<6;i++){ivec3 d=ivec3(0);d[i>>1]=(i&1)*2-1;open=max(open,1.-get(B,c+d,N).x);}
   vec3 x=get(U,c+e.xyy,N).xyz-get(U,c-e.xyy,N).xyz,y=get(U,c+e.yxy,N).xyz-get(U,c-e.yxy,N).xyz,z=get(U,c+e.yyx,N).xyz-get(U,c-e.yyx,N).xyz;vec3 v=(get(U,c,N).xyz+vec3(get(U,c+e.xyy,N).x,get(U,c+e.yxy,N).y,get(U,c+e.yyx,N).z))*.5*H;
-  float curl=length(vec3(y.z-z.y,z.x-x.z,x.y-y.x))*.5*H,fast=length(v);o=vec4((smoothstep(.12,1.1,hit)*1.5+smoothstep(.25,1.4,curl)*.7)*smoothstep(.35,1.6,fast)*(.25+.75*smoothstep(.15,.7,open))*smoothstep(.2,1.4,get(W,c,N).w),0.,0.,1.);}`;
-  var MOVE2 = `uniform sampler2D F,G,P,V,U,B,A,W;uniform Grid N;uniform vec3 LO,HI,QA,QB;uniform float DT,H,GRAV,MUCH,LIFE,RISE,MANY;uniform int SIDE,FROM,STEP;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;${FLOW2}
+  float curl=length(vec3(y.z-z.y,z.x-x.z,x.y-y.x))*.5*H,fast=length(v);o=vec4((smoothstep(.12,1.1,hit)*1.5+smoothstep(.25,1.4,curl)*.7+(b.w>.01?b.z/b.w:0.)*.35*open)*smoothstep(.35,1.6,fast)*(.25+.75*smoothstep(.15,.7,open))*smoothstep(.2,1.4,get(W,c,N).w),0.,0.,1.);}`;
+  var WIDE2 = "float wide_(float v){return .34*inversesqrt(1.-min(fract(v),.999)*.99);}";
+  var MOVE2 = `uniform sampler2D F,G,P,V,U,B,A,W;uniform Grid N;uniform vec3 LO,HI,QA,QB;uniform float DT,H,GRAV,MUCH,LIFE,RISE,MANY;uniform int SIDE,FROM,STEP;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;${WIDE2}${FLOW2}
 void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(F,f,0),v=texelFetch(G,f,0);o=p;o2=v;ivec3 id=ivec3(f,STEP);
   if(p.w<=0.){o=vec4(0.);o2=vec4(0.);
     // A free one looks at three particles of water, and comes to life where the most air is taken in.
     float best=0.;ivec2 at_=ivec2(0);for(int i=0;i<3;i++){int k=int(h13(id,31+i)*MANY);ivec2 q=ivec2(k%SIDE,k/SIDE);vec4 w=texelFetch(P,q,0);if(w.w<0.||(all(greaterThan(w.xyz,QA))&&all(lessThan(w.xyz,QB))))continue;float a=tri(A,w.xyz,N).x;if(a>best){best=a;at_=q;}}
-    if(h13(id,40)>=1.-exp(-best*MUCH*DT*14.))return;vec4 w=texelFetch(P,at_,0);vec3 r=vec3(h13(id,41),h13(id,42),h13(id,43))-.5;o=vec4(w.xyz+r,LIFE*(.35+1.3*h13(id,44)*h13(id,45)));o2=vec4(texelFetch(V,at_,0).xyz+r*.12*length(texelFetch(V,at_,0).xyz),h13(id,46));return;}
-  float full=tri(B,p.xyz,N).x;vec3 u=flow(U,p.xyz);
-  if(full<.2){v.y-=GRAV/H*DT;v.xyz*=exp(-DT*(.4+1.6*v.w));p.w-=DT*.5;}
-  else if(full<.75){if(p.y<2.2&&LO.y>.5&&full<.4)p.w-=DT*2.5;vec3 to=u;to.y+=(.42-full)*-3.;v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
-  else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.5+v.w),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
+    if(h13(id,40)>=1.-exp(-best*MUCH*DT*14.))return;vec4 w=texelFetch(P,at_,0);vec3 r=vec3(h13(id,41),h13(id,42),h13(id,43))-.5,go=texelFetch(V,at_,0).xyz;float h=min(h13(id,46),.999);o=vec4(w.xyz+r,LIFE*(.35+1.3*h13(id,44)*h13(id,45)));
+    // Close to the surface about half of them are thrown out of it as drops. What hits the water bounces off it, a few fly far and most do not.
+    float full=tri(B,w.xyz,N).x;if(full<.95&&h13(id,47)<.6){const vec2 e=vec2(1.,0.);vec3 up=-vec3(tri(B,w.xyz+e.xyy,N).x-tri(B,w.xyz-e.xyy,N).x,tri(B,w.xyz+e.yxy,N).x-tri(B,w.xyz-e.yxy,N).x,tri(B,w.xyz+e.yyx,N).x-tri(B,w.xyz-e.yyx,N).x);up=normalize(up+vec3(0.,.35,0.));float s=length(go),far=h13(id,48);go-=up*min(dot(go,up),0.);go=go*.75+normalize(up+r*2.2)*s*(.06+.6*far*far*far);o.xyz+=up*(1.2-full);h+=2.;}
+    else go+=r*.12*length(go);o2=vec4(go,h);return;}
+  float full=tri(B,p.xyz,N).x,big=wide_(v.w);if(v.w>=4.){v.w=fract(v.w);}vec3 u=flow(U,p.xyz);bool fly=v.w>=2.;
+  if(full<.2){v.y-=GRAV/H*DT;v.xyz*=exp(-DT*(.15+.75/big));p.w-=DT*.35;if(!fly)v.w+=2.;}
+  // A drop that falls in is water again. It leaves a ring of waves, and now and then a bubble.
+  else if(fly){v.w=fract(v.w)+4.;v.xyz=u;if(h13(id,49)<exp(-LIFE*.45))p.w=min(p.w,DT*1.5);}
+  else if(full<.75){if((p.y<2.2&&LO.y>.5||tri(W,p.xyz,N).w<1.2)&&full<.45)p.w-=DT*2.5;vec3 to=u;to.y+=(.42-full)*-3.;v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
+  else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.3+.7*big),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
   p.xyz+=v.xyz*DT;float d=tri(W,p.xyz,N).w;if(d<0.){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}p.xyz+=normalize(g+1e-5)*-d;v.xyz*=.5;if(full<.3)p.w-=DT*5.;}
   vec3 lo=vec3(1.02),hi=vec3(N.n)-1.02;for(int i=0;i<3;i++){if(p[i]<lo[i]){if(LO[i]>.5){p[i]=lo[i];v[i]=max(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}if(p[i]>hi[i]){if(HI[i]>.5){p[i]=hi[i];v[i]=min(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}}
   o=p;o2=v;}`;
-  var FLAKE = `uniform sampler2D F,G,S,B,FI;uniform Grid N,M;uniform vec3 EYE,AX,AY,AZ,SZ,SUN,SUNC,SKY;uniform float TRIM,FADE,LIFE,H,SIZE,ASP,TALL,TALLPX,MURK;uniform int SIDE;out vec4 col;out float kind;out float big;flat out vec4 lace;
-void main(){int i=gl_VertexID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(F,f,0),v=texelFetch(G,f,0);col=lace=vec4(0.);kind=big=0.;gl_PointSize=1.;gl_Position=vec4(9.,9.,9.,1.);if(p.w<=0.||(p.x-1.)*H<TRIM)return;
-  vec3 x=(p.xyz-1.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),d=x-EYE;float z=dot(d,AZ);if(z<.02)return;vec2 q=vec2(dot(d,AX)/(TALL*TALL*ASP),dot(d,AY)/(TALL*TALL))/z;float full=tri(B,p.xyz,N).x,air=1.-smoothstep(.1,.3,full),wet=smoothstep(.75,1.,full);
-  float wide=SIZE*mix(mix(1.,.8,wet),.3+.3*v.w,air)*(.6+.8*v.w),px=wide/(z*TALL)*TALLPX,size=max(px,1.);float a=min(1.,px*px)*mix(mix(.55,.22,wet),.8,air)*smoothstep(0.,.5,p.w);
-  vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-(far-at_)*MURK);
-  // On the water it is a scrap of a net of bubbles, flat on the surface. The net opens up as it gets old, and scraps that lie over each other close it.
-  float on=(1.-air)*(1.-wet),old=1.-clamp(p.w/LIFE,0.,1.);if(on>.5){px*=4.2*mix(.7,1.25,old);size=max(px,2.);a=min(1.,px*px*.25)*smoothstep(0.,.5,p.w)*mix(.75,.45,old);if(at_>0.&&far>at_+SIZE*6.)a*=exp(-(far-at_-SIZE*6.)*MURK);lace=vec4(v.w,fract(v.w*7.31),old,max(.22,abs(normalize(d).y)));}
-  a*=smoothstep(TRIM,TRIM+max(FADE,.25),(p.x-1.)*H+(TRIM>0.||FADE>0.?0.:9.));if(FADE>0.){vec3 e=min(p.xyz-1.,vec3(N.n)-1.-p.xyz)*H;a*=smoothstep(0.,FADE,min(e.x,e.z));}
-  // The rest of the water throws a little shade on it.
+  var LIE = `uniform sampler2D F,G,B;uniform Grid N;uniform float H,SIZE,LIFE,CELL;uniform int SIDE;flat out float k;${WIDE2}void main(){ivec2 f=ivec2(gl_VertexID%SIDE,gl_VertexID/SIDE),z=N.n.xz*${FINE4};vec4 p=texelFetch(F,f,0),v=texelFetch(G,f,0);gl_PointSize=1.;gl_Position=vec4(9.,9.,9.,1.);k=0.;if(p.w<=0.||v.w>=2.)return;float full=tri(B,p.xyz,N).x;if(full<.15||full>.93)return;
+  float r=SIZE*3.4*sqrt(wide_(v.w))/CELL,w=max(r,2.2);k=r*r/(w*w)*.6*smoothstep(0.,LIFE*.3,p.w)*smoothstep(.93,.7,full);gl_PointSize=2.*w;gl_Position=vec4(p.xz*float(${FINE4})/vec2(z)*2.-1.,0.,1.);}`;
+  var LAIN = "flat in float k;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float r=1.-dot(q,q);if(r<=0.)discard;o=vec4(k*r*r);}";
+  var CARRY2 = `uniform sampler2D D,U,B;uniform Grid N;uniform float DT,TI,TURN;out vec4 o;${FLOW2}void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec2 q=(vec2(f)+.5)/2.,go=vec2(0.);for(int y=N.n.y-2;y>0;y--)if(get(B,ivec3(ivec2(q),y).xzy,N).x>.4){go=flow(U,vec3(q.x,float(y)+.5,q.y)).xz;break;}
+  vec2 z=vec2(N.n.xz);o=texture(D,(q-go*DT)/z)+go.xyxy*DT;vec2 a=fract(vec2(TI,TI+TURN*.5)/TURN),b=fract(vec2(TI-DT,TI-DT+TURN*.5)/TURN);if(a.x<b.x)o.xy=vec2(0.);if(a.y<b.y)o.zw=vec2(0.);}`;
+  var RING = `uniform sampler2D R;uniform float C,KEEP;out vec4 o;void main(){ivec2 f=ivec2(gl_FragCoord.xy),z=textureSize(R,0)-1;vec2 h=texelFetch(R,f,0).xy;float s=0.;for(int i=0;i<4;i++){ivec2 e=ivec2(0);e[i>>1]=(i&1)*2-1;s+=texelFetch(R,clamp(f+e,ivec2(0),z),0).x;}for(int i=0;i<4;i++)s+=texelFetch(R,clamp(f+ivec2(i&1,i>>1)*2-1,ivec2(0),z),0).x*.5;o=vec4((2.*h.x-h.y+C*(s/6.-h.x)*1.5)*KEEP,h.x*KEEP,0.,0.);}`;
+  var DENT = `uniform sampler2D F,G;uniform Grid N;uniform float SIZE,CELL;uniform int SIDE;flat out float k;${WIDE2}void main(){ivec2 f=ivec2(gl_VertexID%SIDE,gl_VertexID/SIDE);vec4 p=texelFetch(F,f,0),v=texelFetch(G,f,0);gl_PointSize=1.;gl_Position=vec4(9.,9.,9.,1.);k=0.;if(p.w<=0.||v.w<4.)return;float r=SIZE*wide_(v.w)*2.2/CELL,w=clamp(r,1.6,4.);k=-min(r*CELL,CELL*3.)*min(1.,r/w)*.55;gl_PointSize=2.*w;gl_Position=vec4(p.xz/vec2(N.n.xz)*2.-1.,0.,1.);}`;
+  var DENTED = "flat in float k;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float r=1.-dot(q,q);if(r<=0.)discard;o=vec4(vec2(k*r*r),0.,0.);}";
+  var FLAKE = `uniform sampler2D F,G,S,B,FI;uniform Grid N,M;uniform vec3 EYE,AX,AY,AZ,SZ,SUN,SUNC,SKY;uniform float TRIM,FADE,LIFE,H,SIZE,ASP,TALL,TALLPX,MURK,OPEN;uniform int SIDE;flat out vec4 col;flat out vec4 way;flat out vec4 sun;flat out float sort;${WIDE2}
+void main(){int i=gl_VertexID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(F,f,0),v=texelFetch(G,f,0);col=way=sun=vec4(0.);sort=0.;gl_PointSize=1.;gl_Position=vec4(9.,9.,9.,1.);if(p.w<=0.||(p.x-1.)*H<TRIM)return;
+  float w=wide_(v.w),full=tri(B,p.xyz,N).x;bool fly=v.w>=2.&&v.w<4.,on=!fly&&full<.8;
+  // Small bubbles are not worth a point each: on the water they are part of the layer of foam, and under it they make the water white.
+  if(!fly&&w<(on?1.5:.9))return;
+  vec3 x=(p.xyz-1.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),d=x-EYE,g=v.xyz*H;float z=dot(d,AZ);if(z<.02)return;vec2 T=vec2(TALL*TALL*ASP,TALL*TALL),q=vec2(dot(d,AX),dot(d,AY))/T/z,go=vec2(dot(g,AX),dot(g,AY))/(TALL*TALL)/z*.5*TALLPX*OPEN;
+  float px=SIZE*(fly?.5:on?1.3:.7)*w/(z*TALL)*TALLPX,wide=max(px,1.),a=min(1.,px*px)*smoothstep(0.,.06,p.w);vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-max(0.,far-at_-(on?SIZE*8.:0.))*MURK);
+  a*=smoothstep(TRIM,TRIM+max(FADE,.25),(p.x-1.)*H+(TRIM>0.||FADE>0.?0.:9.));if(FADE>0.){vec3 e=min(p.xyz-1.,vec3(N.n)-1.-p.xyz)*H;a*=smoothstep(0.,FADE,min(e.x,e.z));}if(!fly)a*=smoothstep(6.,14.,px);if(a<.004)return;
+  float run=fly?length(go):0.,size=wide+run;sort=fly?1.:on?2.:3.;way=vec4(run>.01?go/run:vec2(1.,0.),run/size,wide/size);sun=vec4(dot(SUN,normalize(AX)),dot(SUN,normalize(AY)),-dot(SUN,normalize(AZ)),size);if(on)way=vec4(0.,0.,max(.45,abs(normalize(d).y)),1.);
   float dark=0.;for(int k=1;k<6;k++)dark+=clamp(.6-tri(FI,p.xyz*2.+SUN*float(k)*1.6,M).x,0.,1.);
-  col=vec4((SKY*.75+SUNC*.75*exp(-dark*.22))*a,a);kind=air;big=smoothstep(5.,14.,size);gl_PointSize=min(size,64.);gl_Position=vec4(q,0.,1.);}`;
-  var SOFT2 = "in vec4 col;in float kind;in float big;flat in vec4 lace;uniform sampler2D NET;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;if(lace.w>0.){q.y/=lace.w;float r=dot(q,q);if(r>1.)discard;float t=6.283*lace.x;vec2 c=mat2(cos(t),sin(t),-sin(t),cos(t))*q*.13+lace.xy*vec2(3.7,5.3);float n=textureLod(NET,c,0.).x,m=textureLod(NET,c*.31+.3,2.5).x;float k=smoothstep(.12+lace.z*.6,.5+lace.z*.6,n)*smoothstep(1.,.25,r+(.5-m)*1.6);if(k<=0.)discard;o=col*k;return;}float r=dot(q,q);if(r>1.)discard;float k=1.-r,ring=smoothstep(.15,.7,r)*smoothstep(1.,.8,r);o=col*mix(mix(k*1.1,.35*k+.95*ring,big),k*1.3,kind);}";
+  // The share of the time that a fast drop is at each place of its streak.
+  col=vec4(SKY*.62+SUNC*.5*exp(-dark*.22),fly?a*wide/(wide+run*.8):a);gl_PointSize=min(size,64.);gl_Position=vec4(q,0.,1.);}`;
+  var SOFT2 = `flat in vec4 col;flat in vec4 way;flat in vec4 sun;flat in float sort;uniform sampler2D RAW;uniform vec3 SKY,SUNC;uniform vec2 RES;out vec4 o;void main(){vec2 q=vec2(gl_PointCoord.x,1.-gl_PointCoord.y)*2.-1.;float a=col.a;
+  if(sort<1.5){float l=clamp(dot(q,way.xy),-way.z,way.z);vec2 c=(q-way.xy*l)/way.w;float r=dot(c,c);if(r>1.)discard;float wide=sun.w*way.w;if(wide<2.5){o=vec4(col.rgb,1.)*a*(1.-r)*1.5;return;}
+    float z=sqrt(1.-r);vec3 n=vec3(c,z);vec4 b=textureLod(RAW,gl_FragCoord.xy/RES-c*(.5+r)*(6.+wide)/RES,1.);vec3 s=mix(SKY*mix(.95,.3,smoothstep(-.6,.6,c.y)),b.rgb,min(b.a,1.));s*=mix(.45,1.05,smoothstep(0.,.55,z));s+=SUNC*(pow(max(dot(n,normalize(sun.xyz+vec3(0.,0.,1.))),0.),50.)*5.+pow(max(dot(n,normalize(vec3(-sun.xy,.6))),0.),8.)*.55);o=vec4(s,1.)*a*3.*smoothstep(1.,.8,r);return;}
+  float flat_=sort<2.5?way.z:1.;q.y/=flat_;float r=dot(q,q);if(r>1.)discard;float z=sqrt(1.-r),rim=pow(1.-z,2.2),edge=smoothstep(1.,.9,r);vec3 n=vec3(q,z);float hot=pow(max(dot(n,normalize(sun.xyz+vec3(0.,0.,1.))),0.),70.)+.35*pow(max(dot(n,normalize(vec3(-sun.xy,1.2))),0.),40.);float k=(sort<2.5?.06+.75*rim:.02+.4*rim)*edge;o=(vec4(col.rgb*1.15,1.)*k+vec4(SUNC*2.,1.)*hot*.8)*a;}`;
   var NETS = `out vec4 o;vec2 at2(ivec2 c,int m,int s){c=(c%m+m)%m;return vec2(h13(ivec3(c,s),3),h13(ivec3(c,s),4));}
 float net(vec2 p,int m,int s){vec2 i=floor(p),f=p-i;float a=9.,b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),r=g+at2(ivec2(i+g),m,s)-f;float d=length(r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return b-a;}
 void main(){vec2 q=u;float a=net(q*16.,16,1),b=net(q*40.,40,2),c=net(q*96.,96,5);float w=max(1.-smoothstep(.0,.55,a),(1.-smoothstep(0.,.5,b))*.8);o=vec4(clamp(w*.85+(1.-smoothstep(0.,.5,c))*.3,0.,1.));}`;
+  var TURN2 = 3;
   var Foam = class {
     constructor(card2, n, most) {
       this.card = card2;
+      this.n = n;
       this.side = Math.ceil(Math.sqrt(most));
       this.p = card2.pair(this.side, this.side, "rgba32");
       this.v = card2.pair(this.side, this.side);
       this.air = card2.tex(n.w, n.h);
+      this.at = 0;
+      const [x, , z] = n.n;
+      this.layer = card2.tex(x * FINE4, z * FINE4);
+      this.way = card2.pair(x * 2, z * 2);
+      this.rings = card2.pair(x * 2, z * 2);
       this.reset();
     }
     card;
+    n;
     p;
     v;
     air;
     net;
+    layer;
+    way;
+    rings;
+    at;
     side;
     reset() {
-      this.card.clear(this.p.a, this.p.b, this.v.a, this.v.b);
+      this.card.clear(this.p.a, this.p.b, this.v.a, this.v.b, this.air, this.layer, this.way.a, this.way.b, this.rings.a, this.rings.b);
     }
     drop() {
-      this.card.free(this.p, this.v, this.air, this.net);
+      this.card.free(this.p, this.v, this.air, this.net, this.layer, this.way, this.rings);
     }
     get places() {
       return this.p.a;
     }
+    /** Where the water takes in air. */
+    get stirred() {
+      return this.air;
+    }
     step(k, w3, dt, steps) {
-      const c4 = this.card, i = (x) => ({ i: x });
-      c4.run(AIR, [this.air], { U: w3.U, B: w3.B, T: w3.T, W: w3.W, N: w3.N, H: w3.H });
-      c4.run(MOVE2, [this.p.b, this.v.b], { F: this.p.a, G: this.v.a, P: w3.P, V: w3.V, U: w3.U, B: w3.B, A: this.air, W: w3.W, N: w3.N, LO: w3.LO, HI: w3.HI, QA: w3.calm?.[0] ?? [0, 0, 0], QB: w3.calm?.[1] ?? [0, 0, 0], DT: dt, H: w3.H, GRAV: w3.gravity, MUCH: k.much, LIFE: k.life, RISE: k.rise, MANY: w3.many, SIDE: i(w3.side), STEP: i(steps + w3.seed * 9973) });
+      const c4 = this.card, i = (x) => ({ i: x }), N2 = w3.N, SIDE = i(this.side), H = w3.H;
+      this.at = w3.time;
+      c4.run(AIR, [this.air], { U: w3.U, B: w3.B, T: w3.T, W: w3.W, N: N2, H });
+      c4.run(MOVE2, [this.p.b, this.v.b], { F: this.p.a, G: this.v.a, P: w3.P, V: w3.V, U: w3.U, B: w3.B, A: this.air, W: w3.W, N: N2, LO: w3.LO, HI: w3.HI, QA: w3.calm?.[0] ?? [0, 0, 0], QB: w3.calm?.[1] ?? [0, 0, 0], DT: dt, H, GRAV: w3.gravity, MUCH: k.much, LIFE: k.life, RISE: k.rise, MANY: w3.many, SIDE: i(w3.side), STEP: i(steps + w3.seed * 9973) });
       [this.p.a, this.p.b] = [this.p.b, this.p.a];
       [this.v.a, this.v.b] = [this.v.b, this.v.a];
+      c4.clear(this.layer);
+      c4.points(LIE, LAIN, this.side ** 2, [this.layer], { F: this.p.a, G: this.v.a, B: w3.B, N: N2, H, SIZE: k.size, LIFE: k.life, CELL: H / FINE4, SIDE });
+      c4.turn(CARRY2, this.way, "D", { U: w3.U, B: w3.B, N: N2, DT: dt, TI: w3.time, TURN: TURN2 });
+      const cell2 = H / 2, far = 0.32 * dt / cell2, goes = Math.min(3, Math.max(1, Math.ceil(far / 0.75))), C = Math.min(0.6, (far / goes) ** 2);
+      c4.points(DENT, DENTED, this.side ** 2, [this.rings.a], { F: this.p.a, G: this.v.a, N: N2, SIZE: k.size, CELL: cell2, SIDE });
+      for (let j = 0; j < goes; j++) c4.turn(RING, this.rings, "R", { C, KEEP: Math.exp(-dt / goes * 1.6) });
     }
-    /** Adds them up into a picture: their light, and how much they cover. */
-    draw(to, k, eye) {
+    /** What the water is drawn with: the layer of foam, how it has moved, its pattern, and rings on the water. */
+    seen(k) {
       if (!this.net) {
-        const g = this.card.g, t2 = this.net = this.card.tex(512, 512, "rgba8");
-        g.bindTexture(g.TEXTURE_2D, t2.t);
+        const g = this.card.g, t3 = this.net = this.card.tex(512, 512, "rgba8");
+        g.bindTexture(g.TEXTURE_2D, t3.t);
         for (const w3 of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, w3, g.REPEAT);
-        this.card.run(NETS, [t2], {});
+        this.card.run(NETS, [t3], {});
+        g.bindTexture(g.TEXTURE_2D, t3.t);
+        g.generateMipmap(g.TEXTURE_2D);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
       }
+      const t2 = this.at / TURN2 % 1;
+      return { LAY: this.layer, WAY: this.way.a, NET: this.net, RIN: this.rings.a, NETM: k.size * 32, TURNS: Math.abs(2 * t2 - 1), FOAMY: 1 };
+    }
+    /** Adds the drops and bubbles up into a picture: their light, and how much they cover. */
+    draw(to, k, eye) {
       this.card.clear(to);
-      this.card.points(FLAKE, SOFT2, this.side ** 2, [to], { ...eye, NET: this.net, LIFE: k.life, F: this.p.a, G: this.v.a, SIDE: { i: this.side }, SIZE: k.size });
+      this.card.points(FLAKE, SOFT2, this.side ** 2, [to], { ...eye, LIFE: k.life, F: this.p.a, G: this.v.a, SIDE: { i: this.side }, SIZE: k.size, OPEN: 1 / 400, RES: [to.w, to.h] });
     }
   };
 
@@ -4025,56 +4116,89 @@ void main(){int i=gl_VertexID/3,k=gl_VertexID-i*3-1;ivec2 f=ivec2(i%SIDE,i/SIDE)
   ivec3 c=ivec3(floor(p.xyz)),l=c+ivec3(0,0,k);if(l.z<0||l.z>=N.n.z||any(lessThan(c.xy,ivec2(1)))||any(greaterThan(c.xy,N.n.xy-2)))return;ivec2 q=at(l,N);r=p.xyz-vec3(c);vel=texelFetch(V,f,0).xyz;b=ivec3(q,k);gl_Position=vec4((vec2(q)+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`;
   var LAND2 = `flat in vec3 r;flat in vec3 vel;flat in ivec3 b;layout(location=0) out vec4 o;layout(location=1) out vec4 w;
 void main(){ivec2 e=ivec2(gl_FragCoord.xy)-b.xy;vec3 d=vec3(e,b.z)-r,s=max(1.-abs(d),0.),m=max(1.-abs(d+.5),0.);w=vec4(s.x*m.y*m.z,m.x*s.y*m.z,m.x*m.y*s.z,m.x*m.y*m.z);o=vec4(w.xyz*vel,e==ivec2(0)&&b.z==0?1.:0.);}`;
+  var HOLD = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out float a;void main(){ivec2 f=ivec2(gl_VertexID%SIDE,gl_VertexID/SIDE);vec4 p=texelFetch(P,f,0);a=max(texelFetch(V,f,0).w,0.);gl_PointSize=1.;ivec3 c=ivec3(p.xyz);gl_Position=p.w<0.||any(lessThan(c,ivec3(0)))||any(greaterThanEqual(c,N.n))?vec4(9.,9.,9.,1.):vec4((vec2(at(c,N))+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`;
+  var HELD = "flat in float a;out vec4 o;void main(){o=vec4(a,1.,0.,0.);}";
   var BITS = "bvec3 bits(float w){int b=int(w+.5);return bvec3(b&1,b&2,b&4);}float pack(bvec3 k){return float(int(k.x)|(int(k.y)<<1)|(int(k.z)<<2));}";
-  var PUSH2 = byName2(`uniform sampler2D A,B;${WALLS}uniform vec3 G;uniform float DT,DRAG,REST;${BODY2}${LIST2("FO", MOST_FORCES2, 3)}${LIST2("WA", MOST_WAVES, ROWS3 + 1)}${BITS}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;layout(location=2) out vec4 o3;
+  var PUSH2 = byName2(`uniform sampler2D A,B,AR;${WALLS}uniform vec3 G;uniform float DT,DRAG,REST;${BODY2}${LIST2("FO", MOST_FORCES2, 3)}${LIST2("WA", MOST_WAVES, ROWS3 + 1)}${BITS}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;layout(location=2) out vec4 o3;
 vec3 storm(vec3 p,int s){return vec3(noise(p,s),noise(p+vec3(31.4,0.,0.),s+3),noise(p+vec3(0.,17.7,0.),s+5));}
 /** How full a cube is, 1 is just right. What fell onto the wall beside it counts too, or water would gather there unseen. A wall is as full as what is next to it. */
 float full(ivec3 c){ivec3 q=clamp(c,ivec3(LO),N.n-1-ivec3(HI));float s=get(B,q,N).w;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(q[i]==1&&LO[i]>.5)s+=get(B,q-e,N).w;if(q[i]==N.n[i]-2&&HI[i]>.5)s+=get(B,q+e,N).w;}return s/(REST*clamp(.5+get(W,q,N).w,.4,1.));}
-void main(){ivec3 c=cell(N);vec4 m=texelFetch(A,ivec2(gl_FragCoord.xy),0),w=texelFetch(B,ivec2(gl_FragCoord.xy),0);o3=vec4(full(c),m.w,0.,0.);bvec3 k=greaterThan(w.xyz,vec3(1e-4));o=vec4(0.);for(int i=0;i<3;i++)if(k[i])o[i]=m[i]/w[i];o.w=pack(k);o2=o;if(o.w<.5)return;
-  for(int i=0;i<3;i++){if(!k[i])continue;vec3 f=vec3(.5);f[i]=0.;vec3 x=world(vec3(c)+f),a=G;
+void main(){ivec3 c=cell(N);vec4 m=texelFetch(A,ivec2(gl_FragCoord.xy),0),w=texelFetch(B,ivec2(gl_FragCoord.xy),0);vec4 ar=texelFetch(AR,min(ivec2(gl_FragCoord.xy),textureSize(AR,0)-1),0)*.125;o3=vec4(full(c),m.w,ar.xy);bvec3 k=greaterThan(w.xyz,vec3(1e-4));o=vec4(0.);for(int i=0;i<3;i++)if(k[i])o[i]=m[i]/w[i];o.w=pack(k);o2=o;if(o.w<.5)return;
+  // Water full of bubbles is lighter, and rises where it is under water.
+  float lift=ar.y>0.?ar.x/ar.y*.25*smoothstep(1.5,.5,abs(o.y)*H)*smoothstep(.7,1.,o3.x):0.;
+  for(int i=0;i<3;i++){if(!k[i])continue;vec3 f=vec3(.5);f[i]=0.;vec3 x=world(vec3(c)+f),a=G*(1.-lift*2.);
     for(int j=0;j<FON;j++){vec4 a0=FO[j*3],a1=FO[j*3+1],a2=FO[j*3+2];int t=int(a0.w);vec3 d=x-a0.xyz;float l=length(d),s=a1.w>0.?smoothstep(1.,.3,l/a1.w):1.;if(s<=0.)continue;
       if(t==0)a+=normalize(a1.xyz+1e-6)*a2.x*s;else if(t==1)a+=d/max(l,1e-3)*a2.x*s;else if(t==2)a+=cross(normalize(a1.xyz+1e-6),d)/max(l,.05)*a2.x*s;else if(t==3)a+=storm(x*a2.y+vec3(0.,TI*a2.z,0.),SEED+j*11)*a2.x*s;else if(t==4)a-=o.xyz*H*a2.x*s;}
     o2[i]=(o[i]+a[i]*DT/H)*exp(-DRAG*DT);
-    for(int j=0;j<WAN;j++){${SHAPE_OF2("WA", "j", ROWS3 + 1)}vec4 p=WA[j*${ROWS3 + 1}+${ROWS3}];float m=clamp(.5-body(s,x)/H*.5,0.,1.);if(m>0.&&abs(p[i])>0.)o2[i]=mix(o2[i],p[i]*p.w,m*.8);}}}`);
+    for(int j=0;j<WAN;j++){${SHAPE_OF2("WA", "j", ROWS3 + 1)}vec4 p=WA[j*${ROWS3 + 1}+${ROWS3}];float m=clamp(.5-body(s,x)/H*.5,0.,1.);if(m>0.&&(p.w>1.5||abs(p[i])>0.))o2[i]=mix(o2[i],p[i]*min(p.w,1.),p.w>1.5?m:m*.8);}}}`);
   var COPY2 = "uniform sampler2D S;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);}";
-  var THICKEN = byName2(`${WALLS}uniform sampler2D V,V0,S;uniform float K,STICK;${BITS}out vec4 o;void main(){ivec3 c=cell(N);vec4 v=get(V,c,N),z=get(V0,c,N);bvec3 k=bits(v.w);o=v;if(v.w<.5)return;vec3 s=vec3(0.),n=vec3(0.);for(int i=0;i<6;i++){ivec3 e=ivec3(0);e[i>>1]=(i&1)*2-1;ivec3 q=c+e;if(any(lessThan(q,ivec3(0)))||any(greaterThanEqual(q,N.n)))continue;
-  vec3 b,x;if(wall(q)||get(W,q,N).w<-.5){b=vec3(STICK);b[i>>1]=0.;x=wall(q)?vec3(0.):get(S,q,N).xyz;}else{vec4 y=get(V,q,N);b=vec3(bits(y.w));x=y.xyz;}s+=x*b;n+=b;}for(int i=0;i<3;i++)if(k[i])o[i]=(z[i]+K*s[i])/(1.+K*n[i]);}`);
+  var EDGES = `${WALLS}uniform sampler2D B;out vec4 o;float part(ivec3 c){return wall(c)||get(W,c,N).w<-.5?1.:clamp(get(B,c,N).x*1.15,0.,1.);}
+void main(){ivec3 c=cell(N);const ivec2 e=ivec2(1,0);float a=part(c),x=part(c-e.xyy),y=part(c-e.yxy),z=part(c-e.yyx);o=vec4((a+y+z+part(c-e.yxx))*.25,(a+x+z+part(c-e.xyx))*.25,(a+x+y+part(c-e.xxy))*.25,a);}`;
+  var THICKEN = byName2(`${WALLS}uniform sampler2D V,V0,VB,S,E;uniform float K,AS,ON;${BITS}out vec4 o;
+vec4 at_(ivec3 c){if(any(lessThan(c,ivec3(0)))||any(greaterThanEqual(c,N.n)))return vec4(0.);if(wall(c)||get(W,c,N).w<-.5){vec3 s=wall(c)?vec3(0.):get(S,c,N).xyz;return vec4(s,7.);}return get(V,c,N);}
+void main(){ivec3 c=cell(N);vec4 v=get(V,c,N),z=get(V0,c,N),old=get(VB,c,N);bvec3 k=bits(v.w);o=v;if(v.w<.5)return;vec4 up[3],dn[3];vec4 e0=get(E,c,N),eu[3];for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;up[i]=at_(c+e);dn[i]=at_(c-e);eu[i]=get(E,min(c+e,N.n-1),N);}
+  for(int i=0;i<3;i++){if(!k[i])continue;ivec3 a=ivec3(0);a[i]=1;float own=max(.5*(e0.w+get(E,c-a,N).w),.15),s=0.,n=0.,f=2.*e0.w;if(bits(up[i].w)[i]){s+=f*up[i][i];n+=f;}f=2.*get(E,c-a,N).w;if(bits(dn[i].w)[i]){s+=f*dn[i][i];n+=f;}
+    for(int j=0;j<3;j++){if(j==i)continue;ivec3 b=ivec3(0);b[j]=1;int q=3-i-j;
+      // Above and below it in the other two directions: how fast that side goes, and how the side across tilts.
+      f=eu[j][q];if(bits(up[j].w)[i]){vec4 x=up[j],y=at_(c+b-a);s+=f*x[i];n+=f;if(bits(x.w)[j]&&bits(y.w)[j])s+=f*(x[j]-y[j]);}
+      f=e0[q];if(bits(dn[j].w)[i]){vec4 x=at_(c),y=dn[i];s+=f*dn[j][i];n+=f;if(bits(x.w)[j]&&bits(y.w)[j])s-=f*(x[j]-y[j]);}}
+    o[i]=v[i]+ON*(v[i]-old[i])+AS*((own*z[i]+K*s)/(own+K*n)-v[i]);}}`);
+  var ROUND = `${WALLS}uniform sampler2D B;uniform float WETS,LAST;out vec4 o;float fill_(ivec3 c){ivec3 q=clamp(c,ivec3(LO),N.n-1-ivec3(HI));float a=clamp(get(B,q,N).x,0.,1.);if(LAST>.5)return a;if(q!=c||get(W,c,N).w<-.5)a=clamp(a+WETS*2.*a*(1.-a),0.,1.);return a;}
+void main(){ivec3 c=cell(N);float s=0.;for(int z=-1;z<2;z++)for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)s+=fill_(c+ivec3(x,y,z))*float((2-abs(x))*(2-abs(y))*(2-abs(z)));o=vec4(s/64.);}`;
+  var BENT = `uniform sampler2D F;uniform Grid N;uniform float PULL;out vec4 o;float f(ivec3 c){return get(F,clamp(c,ivec3(0),N.n-1),N).x;}
+vec3 n(ivec3 c){const ivec2 e=ivec2(1,0);vec3 g=vec3(f(c+e.xyy)-f(c-e.xyy),f(c+e.yxy)-f(c-e.yxy),f(c+e.yyx)-f(c-e.yyx));return g/max(length(g),.02);}
+void main(){ivec3 c=cell(N);const ivec2 e=ivec2(1,0);o=vec4(0.);float a=f(c);if(a<.02||a>.98)return;o.x=-PULL*clamp(.5*(n(c+e.xyy).x-n(c-e.xyy).x+n(c+e.yxy).y-n(c-e.yxy).y+n(c+e.yyx).z-n(c-e.yyx).z),-.9,.9);}`;
   var TASK = byName2(`${WALLS}uniform sampler2D B;out vec4 o;bool wet(ivec3 c){return !rim(c)&&get(B,c,N).y>0.&&get(W,c,N).w>-.5;}
 float gap(ivec3 c,ivec3 d){float a=get(B,c,N).x,b=get(B,d,N).x;return clamp((a-.5)/max(a-b,1e-3),.25,1.);}
 void main(){ivec3 c=cell(N);o=vec4(0.);if(!wet(c))return;vec3 w=get(W,c,N).xyz;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;float up=get(W,c+e,N)[i];if(wet(c-e)){o[i]=w[i];o.w+=w[i];}else if(w[i]>0.)o.w+=w[i]/gap(c,c-e);if(wet(c+e))o.w+=up;else if(up>0.)o.w+=up/gap(c,c+e);}if(o.w<.01)o=vec4(0.);}`);
-  var TOLD = `${WALLS}uniform sampler2D K,V,S,B,P;uniform float CROWD;out vec4 o;void main(){ivec3 c=cell(N);o=vec4(0.);if(get(K,c,N).w<=0.)return;vec4 v=get(V,c,N),w=get(W,c,N),s=get(S,c,N);float d=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;float up=get(W,c+e,N)[i],b=wall(c-e)?0.:s[i],t=wall(c+e)?0.:s[i];d+=up*get(V,c+e,N)[i]+(1.-up)*t-w[i]*v[i]-(1.-w[i])*b;}
+  var TOLD = `${WALLS}uniform sampler2D K,V,S,B,P,CU;uniform float CROWD,PULL;
+float gap(ivec3 c,ivec3 d){float a=get(B,c,N).x,b=get(B,d,N).x;return clamp((a-.5)/max(a-b,1e-3),.25,1.);}
+out vec4 o;void main(){ivec3 c=cell(N);o=vec4(0.);if(get(K,c,N).w<=0.)return;vec4 v=get(V,c,N),w=get(W,c,N),s=get(S,c,N);float d=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;float up=get(W,c+e,N)[i],b=wall(c-e)?0.:s[i],t=wall(c+e)?0.:s[i];d+=up*get(V,c+e,N)[i]+(1.-up)*t-w[i]*v[i]-(1.-w[i])*b;
+    // The pull of a bent surface presses on the water from outside.
+    if(PULL>0.){float h=get(CU,c,N).x;if(up>0.&&get(K,c+e,N).w<=0.)d-=up*.5*(h+get(CU,c+e,N).x)/max(gap(c,c+e),.6);if(w[i]>0.&&get(K,c-e,N).w<=0.)d-=w[i]*.5*(h+get(CU,c-e,N).x)/max(gap(c,c-e),.6);}}
   float full=get(B,c,N).x;d-=CROWD*clamp(full-1.,0.,1.5);o=vec4(get(P,c,N).x,-d,0.,0.);}`;
   var NEXT2 = "uniform sampler2D P,K;uniform Grid N;float next(ivec3 c,vec4 k){float s=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(k[i]>0.)s+=k[i]*get(P,c-e,N).x;if(c[i]<N.n[i]-1){float u=get(K,c+e,N)[i];if(u>0.)s+=u*get(P,c+e,N).x;}}return s;}";
-  var SMOOTH2 = `uniform int ODD;${NEXT2}out vec4 o;void main(){ivec3 c=cell(N);vec4 k=get(K,c,N);if(k.w<=0.){o=vec4(0.);return;}o=get(P,c,N);if(((c.x+c.y+c.z)&1)!=ODD)return;o.x=(o.y+next(c,k))/k.w;}`;
+  var SMOOTH2 = `uniform int ODD;${NEXT2}float now(ivec3 c){vec4 k=get(K,c,N);return k.w<=0.?0.:(get(P,c,N).y+next(c,k))/k.w;}
+out vec4 o;void main(){ivec3 c=cell(N);vec4 k=get(K,c,N);if(k.w<=0.){o=vec4(0.);return;}o=get(P,c,N);if(((c.x+c.y+c.z)&1)==ODD){o.x=(o.y+next(c,k))/k.w;return;}float s=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(k[i]>0.)s+=k[i]*now(c-e);if(c[i]<N.n[i]-1){float u=get(K,c+e,N)[i];if(u>0.)s+=u*now(c+e);}}o.x=(o.y+s)/k.w;}`;
   var JOIN = byName2(`uniform sampler2D K;uniform Grid N,C;out vec4 o;void main(){ivec3 c=cell(C)*2;o=vec4(0.);for(int j=0;j<8;j++){ivec3 t=ivec3(j&1,(j>>1)&1,j>>2),q=c+t;if(any(greaterThanEqual(q,N.n)))continue;vec4 k=get(K,q,N);o.w+=k.w;for(int i=0;i<3;i++)if(t[i]==0)o[i]+=k[i];else o.w-=2.*k[i];}if(o.w<1e-3)o=vec4(0.);}`);
   var LESS2 = `uniform Grid C;${NEXT2}out vec4 o;void main(){ivec3 c=cell(C)*2;float r=0.;for(int j=0;j<8;j++){ivec3 q=c+ivec3(j&1,(j>>1)&1,j>>2);if(any(greaterThanEqual(q,N.n)))continue;vec4 k=get(K,q,N);if(k.w<=0.)continue;vec2 p=get(P,q,N).xy;r+=p.y-(k.w*p.x-next(q,k));}o=vec4(0.,r,0.,0.);}`;
   var MORE2 = `uniform sampler2D P,K,Q,L;uniform Grid N,C;uniform float OVER;out vec4 o;void main(){ivec3 c=cell(N),b=c>>1,e=(c&1)*2-1;o=get(P,c,N);if(get(K,c,N).w<=0.){o=vec4(0.);return;}float s=0.,n=0.;for(int i=0;i<8;i++){ivec3 t=ivec3(i&1,(i>>1)&1,i>>2),q=b+t*e;vec3 w=mix(vec3(.75),vec3(.25),vec3(t));float k=w.x*w.y*w.z;if(any(lessThan(q,ivec3(0)))||any(greaterThanEqual(q,C.n))||get(L,q,C).w<=0.)continue;s+=k*get(Q,q,C).x;n+=k;}if(n>0.)o.x+=s/n*OVER;}`;
-  var FREE2 = byName2(`${WALLS}uniform sampler2D V,P,K,S,B;${BITS}out vec4 o;
+  var FREE2 = byName2(`${WALLS}uniform float PULL;uniform sampler2D V,P,K,S,B,CU;${BITS}out vec4 o;
 float gap(ivec3 c,ivec3 d){float a=get(B,c,N).x,b=get(B,d,N).x;return clamp((a-.5)/max(a-b,1e-3),.25,1.);}
-void main(){ivec3 c=cell(N);vec4 v=get(V,c,N),w=get(W,c,N),s=get(S,c,N);bvec3 k=bits(v.w);float p=get(P,c,N).x;bool a=get(K,c,N).w>0.;o=vec4(0.);for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;bool b=get(K,c-e,N).w>0.;if(w[i]<=0.){bool x=wall(c),y=wall(c-e);k[i]=!(x&&y)&&(x||y||max(w.w,get(W,c-e,N).w)>0.);o[i]=x||y||!k[i]?0.:s[i];continue;}if(!a&&!b){k[i]=false;continue;}float q=get(P,c-e,N).x,g=a&&b?p-q:a?p/gap(c,c-e):-q/gap(c-e,c);o[i]=v[i]-g;k[i]=true;}o.w=pack(k);}`);
+void main(){ivec3 c=cell(N);vec4 v=get(V,c,N),w=get(W,c,N),s=get(S,c,N);bvec3 k=bits(v.w);float p=get(P,c,N).x;bool a=get(K,c,N).w>0.;o=vec4(0.);for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;bool b=get(K,c-e,N).w>0.;if(w[i]<=0.){bool x=wall(c),y=wall(c-e);k[i]=!(x&&y)&&(x||y||max(w.w,get(W,c-e,N).w)>0.);o[i]=x||y||!k[i]?0.:s[i];continue;}if(!a&&!b){k[i]=false;continue;}float q=get(P,c-e,N).x,h=PULL>0.&&!(a&&b)?.5*(get(CU,c,N).x+get(CU,c-e,N).x):0.,g=a&&b?p-q:a?p/gap(c,c-e)-h/max(gap(c,c-e),.6):h/max(gap(c-e,c),.6)-q/gap(c-e,c);o[i]=v[i]-g;k[i]=true;}o.w=pack(k);}`);
   var REACH2 = byName2(`uniform sampler2D V;uniform Grid N;${BITS}out vec4 o;void main(){ivec3 c=cell(N);o=get(V,c,N);bvec3 k=bits(o.w);if(all(k))return;vec3 s=vec3(0.),n=vec3(0.);for(int i=0;i<6;i++){ivec3 e=ivec3(0);e[i>>1]=(i&1)*2-1;ivec3 q=c+e;if(any(lessThan(q,ivec3(0)))||any(greaterThanEqual(q,N.n)))continue;vec4 v=get(V,q,N);vec3 b=vec3(bits(v.w));s+=v.xyz*b;n+=b;}for(int i=0;i<3;i++)if(!k[i]&&n[i]>0.){o[i]=s[i]/n[i];k[i]=true;}o.w=pack(k);}`);
   var FLOW3 = "vec3 flow(sampler2D s,vec3 p){return vec3(tri(s,p+vec3(.5,0.,0.),N).x,tri(s,p+vec3(0.,.5,0.),N).y,tri(s,p+vec3(0.,0.,.5),N).z);}";
-  var MOVE3 = `uniform sampler2D P,V,V1,V0,S,B;${WALLS}uniform float DT,LIVELY,SOLID,SPREAD;uniform vec3 G;${BODY2}${LIST2("DR", MOST_DRAINS, ROWS3)}${FLOW3}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;
+  var MOVE3 = `uniform sampler2D P,V,V1,V0,S,B,AE;${WALLS}uniform float AIRY;uniform float DT,LIVELY,SOLID,SPREAD;uniform vec3 G;${BODY2}${LIST2("DR", MOST_DRAINS, ROWS3)}${FLOW3}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;
 void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(P,f,0),v=texelFetch(V,f,0);o=p;o2=v;if(p.w<0.)return;
+  // What has not melted yet waits where it is. Below 0 its air says for how long.
+  if(v.w<0.){o.w+=DT;o2=vec4(0.,0.,0.,min(v.w+DT,0.));return;}
   vec3 a=flow(V1,p.xyz),b=flow(V0,p.xyz),n=vec3(N.n),own=v.xyz;v.xyz=mix(a,v.xyz+a-b,LIVELY);
   // Halfway there it looks again which way the water goes.
   vec3 m=clamp(p.xyz+a*DT*.5,vec3(1.),n-1.),go=flow(V1,m);
   float full=tri(B,p.xyz,N).x;if(full<.35)go=mix(v.xyz,go,smoothstep(.1,.35,full));vec3 q=p.xyz+go*DT;
   // A film of water that is thinner than a cube runs down a slope by itself. The grid would see steps there and hold it back.
   if(SOLID>.5){float d=tri(W,p.xyz,N).w,thin=full*clamp(.5+d,.4,1.);if(d<1.&&thin<.8){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}g=normalize(g+1e-5);vec3 s=(own+G*DT/H)*exp(-DT*.8);s-=g*min(dot(s,g),0.);float k=smoothstep(.8,.5,thin)*smoothstep(1.,.6,d);v.xyz=mix(v.xyz,s,k);q=mix(q,p.xyz+s*DT,k);}}
+  // The ground holds back a film on it, and the more so the thinner it is. This only shows where cubes are as small as millimetres.
+  if(LO.y>.5&&p.y<2.6){float e=clamp(tri(B,vec3(p.x,1.5,p.z),N).x,.15,3.)*H,k=exp(-DT*3e-6/(e*e));v.xz*=k;q.xz=mix(p.xz,q.xz,k);}
   if(SPREAD>0.&&full>1.05){vec3 g=vec3(0.);const vec2 e=vec2(1.,-1.);g+=e.xyy*tri(B,p.xyz+e.xyy*.5,N).x+e.yyx*tri(B,p.xyz+e.yyx*.5,N).x+e.yxy*tri(B,p.xyz+e.yxy*.5,N).x+e.xxx*tri(B,p.xyz+e.xxx*.5,N).x;q-=clamp(g*SPREAD,-.1,.1);}
   if(SOLID>.5){float d=tri(W,q,N).w;if(d<.3){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,q+e,N).w-tri(W,q-e,N).w;}float l=length(g);if(l>1e-3){g/=l;q+=g*(.3-d);vec3 s=tri(S,q,N).xyz;float k=dot(v.xyz-s,g);if(k<0.)v.xyz-=g*k;}}}
   vec3 lo=vec3(1.02),hi=n-1.02;for(int i=0;i<3;i++){if(q[i]<lo[i]){if(LO[i]>.5){q[i]=lo[i]+h13(ivec3(f,i),SEED)*.25;v[i]=max(v[i],0.);}else p.w=-1.;}if(q[i]>hi[i]){if(HI[i]>.5){q[i]=hi[i]-h13(ivec3(f,i),SEED)*.25;v[i]=min(v[i],0.);}else p.w=-1.;}}
   if(p.w>=0.)for(int i=0;i<DRN;i++){${SHAPE_OF2("DR", "i", ROWS3)}if(body(s,world(q))<0.)p.w=-1.;}
-  if(p.w<0.){o=vec4(0.,0.,0.,-1.);o2=vec4(0.);return;}o=vec4(q,p.w+DT);o2=v;}`;
-  var BIRTH = `uniform int SIDE,CAP,FROM;uniform int FIRST;uniform vec4 LEVEL;uniform float FRESH;uniform vec3 GO;uniform vec4 SO[${ROWS3}];uniform Grid N;${BODY2}flat out vec4 a;flat out vec4 b;
+  if(p.w<0.){o=vec4(0.,0.,0.,-1.);o2=vec4(0.);return;}
+  // Air is stirred in where the water breaks, mixes with what is around, and gets out again as the bubbles rise.
+  if(AIRY>0.){vec4 k=tri(B,q,N);if(k.w>.01)v.w=mix(v.w,k.z/k.w,1.-exp(-DT*5.));v.w+=(1.-v.w)*(1.-exp(-DT*7.*AIRY*tri(AE,q,N).x));v.w*=exp(-DT*1.1*smoothstep(.55,.95,k.x)*smoothstep(3.,1.,length(v.xyz)*H));}o=vec4(q,p.w+DT);o2=v;}`;
+  var BIRTH = `uniform int SIDE,CAP,FROM;uniform int FIRST;uniform vec4 LEVEL;uniform float FRESH,AIR,MELT;uniform vec3 GO;uniform vec4 SO[${ROWS3}];uniform Grid N;${BODY2}flat out vec4 a;flat out vec4 b;
 vec3 even(uint i,uint k){return vec3(uvec3(i)*uvec3(3518319155u,2882110345u,2360945575u)+uvec3(k*2654435769u))/4294967296.;}
 void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_PointSize=1.;gl_Position=vec4((vec2(slot%SIDE,slot/SIDE)+.5)/float(SIDE)*2.-1.,0.,1.);int k=int(SO[0].x);vec3 r=SO[5].xyz,e=even(id,uint(SEED)),q=e*2.-1.;float t=6.2831853*e.x;bool ok=true;
   if(k==0){q=vec3(vec2(cos(t),sin(t))*sqrt(max(0.,1.-q.z*q.z)),q.z)*pow(e.y,.33333)*r;}else if(k==2)q=vec3(cos(t)*sqrt(e.y),q.z,sin(t)*sqrt(e.y))*r;
   else if(k==3){float s=6.2831853*e.z,w=sqrt(e.y)*r.y;q=vec3(cos(t)*(r.x+cos(s)*w),sin(s)*w,sin(t)*(r.z+cos(s)*w));}else if(k==4){float w=pow(e.z,.33333);q=vec3(cos(t)*sqrt(e.y)*w,1.-2.*w,sin(t)*sqrt(e.y)*w)*r;}
   else if(k==5){ok=false;for(uint j=0u;j<24u;j++){vec2 c=even(id*24u+j,uint(SEED)).xy;if(textureLod(PIC,c,0.).a>.5){q=vec3(c*2.-1.,q.z)*r;ok=true;break;}}}else q*=r;
   vec3 x=SO[1].xyz+SO[2].xyz*q.x+SO[3].xyz*q.y+SO[4].xyz*q.z,p=(x+vec3(SZ.x*.5,0.,SZ.z*.5))/H+1.;p+=GO*FRESH*(float(id*3242174889u)/4294967296.);
-  if(dot(x,LEVEL.xyz)>LEVEL.w)ok=false;if(any(lessThan(p,vec3(1.01)))||any(greaterThan(p,vec3(N.n)-1.01)))ok=false;a=ok?vec4(p,0.):vec4(0.,0.,0.,-1.);b=vec4(GO,0.);}`;
+  if(dot(x,LEVEL.xyz)>LEVEL.w)ok=false;if(any(lessThan(p,vec3(1.01)))||any(greaterThan(p,vec3(N.n)-1.01)))ok=false;b=vec4(GO,AIR);vec3 up=q/r;
+  if(MELT>0.){b=vec4(0.,0.,0.,-MELT*clamp(.1+.42*(up.y*.5+.5)+.55*(.5+.9*noise(vec3(x.x*9.,x.y*2.,x.z*4.),25)),.01,1.));}
+  // Water from a tap with air in it has holes, and no two parts of it are equally fast. Both move along with it.
+  if(AIR>0.){vec3 m=p-GO*TI;/* A stream only a few cubes wide would be torn apart by it. */float A=AIR*clamp(min(r.x,min(r.y,r.z))/H*.6-.7,.15,1.);if(noise(m*.8,21)<A*.62-1.)ok=false;float l=length(GO);vec3 u=GO/max(l,1e-3),w=vec3(noise(m*.4,22),noise(m*.4,23),noise(m*.4,24));b.xyz+=(w-u*dot(w,u)*.7)*l*A*.2;}
+  a=ok?vec4(p,0.):vec4(0.,0.,0.,-1.);}`;
   var BORN = "flat in vec4 a;flat in vec4 b;layout(location=0) out vec4 o;layout(location=1) out vec4 v;void main(){o=a;v=b;}";
   var LEFT2 = `${WALLS}uniform sampler2D K,V,S;out vec4 o;void main(){ivec3 c=cell(N);o=vec4(0.);if(get(K,c,N).w<=0.)return;vec4 v=get(V,c,N),w=get(W,c,N),s=get(S,c,N);float d=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;float up=get(W,c+e,N)[i],b=wall(c-e)?0.:s[i],t=wall(c+e)?0.:s[i];d+=up*get(V,c+e,N)[i]+(1.-up)*t-w[i]*v[i]-(1.-w[i])*b;}o=vec4(d,1.,0.,1.);}`;
   var rows = (s2) => {
@@ -4136,12 +4260,16 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     v;
     sum;
     how;
+    held;
     rich;
     u;
     was;
     walls;
     moves;
     thin;
+    edges;
+    third;
+    bent;
     levels = [];
     foam;
     blank;
@@ -4152,6 +4280,8 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     solid = "";
     steps = 0;
     time = 0;
+    /** Whether there may be air in the water. */
+    airy = false;
     /** Particles that were born, as many as there is room for. */
     get many() {
       return Math.min(this.cap, this.born);
@@ -4190,7 +4320,7 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     }
     drop() {
       this.foam?.drop();
-      this.card.free(this.p, this.v, this.sum, this.how, this.rich, this.u, this.was, this.walls, this.moves, this.thin, this.blank, ...this.levels.flatMap((l) => [l.k, l.p]));
+      this.card.free(this.p, this.v, this.sum, this.how, this.rich, this.u, this.was, this.walls, this.moves, this.thin, this.edges, this.third, this.bent, this.held, this.blank, ...this.levels.flatMap((l) => [l.k, l.p]));
     }
     step(s2, dt) {
       const c4 = this.card, N2 = this.n, { flow, tank } = s2, on = Number, LO = [on(tank.sides), on(tank.floor), on(tank.sides)], HI = [on(tank.sides), on(tank.top), on(tank.sides)], body = { SZ: this.size, TI: this.time, H: this.h, SEED: { i: Math.round(s2.seed) }, PIC: s2.picture ?? this.blank }, walls = { W: this.walls, N: N2, LO, HI }, SIDE = { i: this.side };
@@ -4199,21 +4329,49 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
       this.things(s2, dt, body, LO, HI);
       c4.clear(this.sum, this.how);
       c4.points(DROP2, LAND2, this.many * 3, [this.sum, this.how], { P: this.p.a, V: this.v.a, N: N2, SIDE });
-      c4.run(PUSH2, [this.was, this.u.a, this.rich], { ...body, ...walls, A: this.sum, B: this.how, REST: EACH2, G: down, DT: dt, DRAG: flow.drag, FO: list2(MOST_FORCES2, 3, s2.forces.map((f4) => [...f4.pos, FORCE_KINDS.indexOf(f4.kind), ...f4.dir, f4.radius, f4.power, f4.grain, f4.pace, 0])), FON: { i: Math.min(MOST_FORCES2, s2.forces.length) }, ...this.waves(s2) });
+      const airy = !!s2.froth?.much || s2.sources.some((q) => q.air);
+      if (airy) {
+        this.held ??= c4.tex(N2.w, N2.h);
+        c4.clear(this.held);
+        c4.points(HOLD, HELD, this.many, [this.held], { P: this.p.a, V: this.v.a, N: N2, SIDE });
+      }
+      this.airy = airy;
+      c4.run(PUSH2, [this.was, this.u.a, this.rich], { ...body, ...walls, AR: airy ? this.held : this.blank, A: this.sum, B: this.how, REST: EACH2, G: down, DT: dt, DRAG: flow.drag, FO: list2(MOST_FORCES2, 3, s2.forces.map((f4) => [...f4.pos, FORCE_KINDS.indexOf(f4.kind), ...f4.dir, f4.radius, f4.power, f4.grain, f4.pace, 0])), FON: { i: Math.min(MOST_FORCES2, s2.forces.length) }, ...this.waves(s2) });
       if (flow.thick > 0) {
-        const k = flow.thick * dt / (this.h * this.h), rounds = Math.min(32, Math.ceil(4 + Math.sqrt(k) * 5));
+        const k = flow.thick * dt / (this.h * this.h), rounds = Math.min(48, Math.ceil(6 + Math.sqrt(k) * 3.2));
         this.thin ??= c4.tex(N2.w, N2.h);
         c4.run(COPY2, [this.thin], { S: this.u.a });
-        for (let i = 0; i < rounds; i++) c4.turn(THICKEN, this.u, "V", { ...walls, V0: this.thin, S: this.moves, K: k, STICK: Math.min(1, k * 2) });
+        this.edges ??= c4.tex(N2.w, N2.h);
+        c4.run(EDGES, [this.edges], { ...walls, B: this.rich });
+        this.third ??= c4.tex(N2.w, N2.h);
+        const most = 3, least = 1 / (1 + 8 * k), mid = (most + least) / 2, half = (most - least) / 2;
+        let was = this.u.a, now3 = this.u.b, r = half / mid;
+        c4.run(THICKEN, [now3], { ...walls, V: was, VB: was, V0: this.thin, S: this.moves, E: this.edges, K: k, AS: 1 / mid, ON: 0 });
+        let spare = this.third;
+        for (let i = 1; i < rounds; i++) {
+          const q = 1 / (2 * mid / half - r);
+          c4.run(THICKEN, [spare], { ...walls, V: now3, VB: was, V0: this.thin, S: this.moves, E: this.edges, K: k, AS: 2 * q / half, ON: q * r });
+          r = q;
+          [was, now3, spare] = [now3, spare, was];
+        }
+        [this.u.a, this.u.b, this.third] = [now3, was, spare];
       }
+      const PULL = flow.tension > 0 ? Math.min(flow.tension, this.h ** 3 / (10 * Math.PI * dt * dt)) * dt / this.h ** 3 : 0;
+      if (PULL) {
+        this.bent ??= c4.pair(N2.w, N2.h);
+        c4.run(ROUND, [this.bent.a], { ...walls, B: this.rich, LAST: 0, WETS: Math.cos((flow.angle ?? 60) * Math.PI / 180) });
+        c4.turn(ROUND, this.bent, "B", { ...walls, LAST: 1, WETS: 0 });
+        c4.turn(BENT, this.bent, "F", { N: N2, PULL });
+      }
+      const CU = this.bent?.a ?? this.blank;
       const top = this.levels[0];
       c4.run(TASK, [top.k], { ...walls, B: this.rich });
       for (let i = 1; i < this.levels.length; i++) c4.run(JOIN, [this.levels[i].k], { K: this.levels[i - 1].k, N: this.levels[i - 1].g, C: this.levels[i].g });
-      c4.turn(TOLD, top.p, "P", { ...walls, K: top.k, V: this.u.a, S: this.moves, B: this.rich, CROWD: 0.5 });
+      c4.turn(TOLD, top.p, "P", { ...walls, K: top.k, V: this.u.a, S: this.moves, B: this.rich, CROWD: 0.5, CU, PULL });
       for (let i = 0; i < Math.max(1, Math.round(flow.rounds)); i++) this.round(0);
-      c4.turn(FREE2, this.u, "V", { ...walls, P: top.p.a, K: top.k, S: this.moves, B: this.rich });
+      c4.turn(FREE2, this.u, "V", { ...walls, P: top.p.a, K: top.k, S: this.moves, B: this.rich, CU, PULL });
       for (let i = 0; i < 3; i++) c4.turn(REACH2, this.u, "V", { N: N2 });
-      c4.run(MOVE3, [this.p.b, this.v.b], { ...body, ...walls, P: this.p.a, V: this.v.a, V1: this.u.a, V0: this.was, S: this.moves, B: this.rich, DT: dt, LIVELY: flow.lively, SOLID: s2.blocks.length ? 1 : 0, SPREAD: 0.25, G: down, DR: list2(MOST_DRAINS, ROWS3, s2.drains.map((d2) => rows(d2.shape))), DRN: { i: Math.min(MOST_DRAINS, s2.drains.length) } });
+      c4.run(MOVE3, [this.p.b, this.v.b], { ...body, ...walls, AIRY: airy ? Math.min(1.5, Math.max(0.01, (s2.froth?.much ?? 0) / 8)) : 0, AE: this.foam?.stirred ?? this.blank, P: this.p.a, V: this.v.a, V1: this.u.a, V0: this.was, S: this.moves, B: this.rich, DT: dt, LIVELY: flow.lively, SOLID: s2.blocks.length ? 1 : 0, SPREAD: 0.25, G: down, DR: list2(MOST_DRAINS, ROWS3, s2.drains.map((d2) => rows(d2.shape))), DRN: { i: Math.min(MOST_DRAINS, s2.drains.length) } });
       [this.p.a, this.p.b] = [this.p.b, this.p.a];
       [this.v.a, this.v.b] = [this.v.b, this.v.a];
       this.steps++;
@@ -4231,14 +4389,18 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
       const tank = s2.tank, lean = (tank.slope ?? 0) * Math.PI / 180, up = [Math.sin(lean), Math.cos(lean)];
       s2.sources.forEach((q, i) => {
         if (!q.on || q.kind === "wave") return;
-        const pool2 = q.kind === "pool", shape = pool2 ? this.still(tank, q.much) : q.shape, filled = pool2 ? 1 : s2.filled ?? 1, room = roomOf(shape, filled) / this.h ** 3 * EACH2, quick = Math.hypot(...q.push), many = pool2 ? room : q.kind === "fill" ? room * Math.min(1, q.much) : room * quick * dt * q.much / Math.max(this.h, longOf(q.shape, q.push, filled));
+        const pool2 = q.kind === "pool", shape = pool2 ? this.still(tank, q.much) : q.kind === "flow" ? this.stout(q.shape) : q.shape, filled = pool2 ? 1 : s2.filled ?? 1, room = roomOf(shape, filled) / this.h ** 3 * EACH2, quick = Math.hypot(...q.push), many = pool2 ? room : q.kind === "fill" ? room * Math.min(1, q.much) : room * quick * dt * q.much / Math.max(this.h, longOf(shape, q.push, filled));
         this.owed[i] = (this.owed[i] ?? 0) + many;
         const now3 = Math.min(this.cap, Math.floor(this.owed[i]));
         this.owed[i] -= Math.floor(this.owed[i]);
         if (now3 < 1) return;
-        this.card.points(BIRTH, BORN, now3, [this.p.a, this.v.a], { ...body, SIDE: { i: this.side }, CAP: { i: this.cap }, FROM: { i: this.born % this.cap }, FIRST: { i: this.born }, SEED: { i: Math.round(s2.seed) + i * 7 }, FRESH: q.kind === "flow" ? dt : 0, GO: q.push.map((x) => x / this.h), SO: list2(1, ROWS3, [rows(shape)]), N: this.n, LEVEL: pool2 ? [up[0], up[1], 0, up[1] * q.much - up[0] * this.size[0] / 2] : [0, 0, 0, 1] }, false);
+        this.card.points(BIRTH, BORN, now3, [this.p.a, this.v.a], { ...body, SIDE: { i: this.side }, CAP: { i: this.cap }, FROM: { i: this.born % this.cap }, FIRST: { i: this.born }, SEED: { i: Math.round(s2.seed) + i * 7 }, FRESH: q.kind === "flow" ? dt : 0, AIR: q.air ?? 0, MELT: q.kind === "fill" ? q.melt ?? 0 : 0, GO: q.push.map((x) => x / this.h), SO: list2(1, ROWS3, [rows(shape)]), N: this.n, LEVEL: pool2 ? [up[0], up[1], 0, up[1] * q.much - up[0] * this.size[0] / 2] : [0, 0, 0, 1] }, false);
         this.born += now3;
       });
+    }
+    /** A stream thinner than about four cubes would fall apart, so it is never let in thinner than that. */
+    stout(s2) {
+      return s2.kind === "picture" ? s2 : { ...s2, size: s2.size.map((x) => Math.max(x, this.h * 1.9)) };
     }
     /** Still water that stands so high at the lower end. */
     still(t2, high) {
@@ -4252,9 +4414,10 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
       const r = turned(w3.turn), at = (k) => w3.pos.map((x, i) => (x + k * 1.5 * (Math.abs(r[0][i]) * w3.size[0] + Math.abs(r[1][i]) * w3.size[1] + Math.abs(r[2][i]) * w3.size[2]) + (i === 1 ? 0 : this.size[i] / 2)) / this.h + 1);
       return [at(-1), at(1)];
     }
+    /** Wave makers, and mouths that something smooth flows out of: in there it goes as fast as they say. */
     waves(s2) {
-      const l = s2.sources.filter((q) => q.on && q.kind === "wave").slice(0, MOST_WAVES);
-      return { WA: list2(MOST_WAVES, ROWS3 + 1, l.map((q) => [...rows(q.shape), ...q.push.map((x) => x * q.much / this.h), Math.sin(this.time * 2 * Math.PI / Math.max(0.05, q.beat ?? 2))])), WAN: { i: l.length } };
+      const l = s2.sources.filter((q) => q.on && (q.kind === "wave" || q.kind === "flow" && !q.air && q.shape.kind !== "picture")).slice(0, MOST_WAVES);
+      return { WA: list2(MOST_WAVES, ROWS3 + 1, l.map((q) => [...rows(q.kind === "flow" ? this.stout(q.shape) : q.shape), ...q.push.map((x) => x * (q.kind === "flow" ? 1 : q.much) / this.h), q.kind === "flow" ? 2 : Math.sin(this.time * 2 * Math.PI / Math.max(0.05, q.beat ?? 2))])), WAN: { i: l.length } };
     }
     /** Where solids and walls are. Only worked out again when something moved. */
     things(s2, dt, body, LO, HI) {
@@ -4270,10 +4433,10 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     /** Once down to the coarsest box and up again. */
     round(i) {
       const c4 = this.card, l = this.levels[i], low = this.levels[i + 1], smooth = (k, first = 0) => {
-        for (let j = 0; j < k * 2; j++) c4.turn(SMOOTH2, l.p, "P", { K: l.k, N: l.g, ODD: { i: j + first & 1 } });
+        for (let j = 0; j < k; j++) c4.turn(SMOOTH2, l.p, "P", { K: l.k, N: l.g, ODD: { i: first } });
       };
       if (!low) {
-        smooth(6);
+        smooth(this.last_);
         return;
       }
       smooth(i ? this.deep : this.pre);
@@ -4287,6 +4450,7 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     post = 2;
     deep = 2;
     wide = 9;
+    last_ = 3;
     /** What still piles up, for tests. */
     left(s2) {
       const o4 = Number, t2 = s2.tank;
@@ -4362,12 +4526,12 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     blob(g, w3 * 0.5, h * 0.35, w3 * 0.55, "rgba(255,255,255,0.35)", 0.8);
   };
   var CASES = [
-    { id: "tap", says: "Falls, foams up where it lands, and runs over the rim on the left.", back: tiles },
+    { id: "tap", says: "Air makes it white and rough. Every drop that falls back makes its own ring.", back: tiles },
     { id: "beach", says: "A wave rises, breaks, runs up the sand and drains back.", back: coast },
     { id: "sea", says: "Turn up the wind for a storm with white crests.", back: dusk },
     { id: "drop", says: "A ball of water hits a calm one: crown, then jet.", back: studio("#7cc6dd", "#d8f0f2"), again: 4 },
-    { id: "honey", says: "The same water with its thickness turned up.", back: studio("#e9a13b", "#fbe3ae"), again: 11 },
-    { id: "fall", says: "Any layer of a film can turn to liquid. Here it is a word.", back: studio("#3b3f5c", "#a9a7c0"), again: 5 }
+    { id: "honey", says: "It coils, piles up, and bulges at its edge because the ground holds on to it.", back: studio("#e9a13b", "#fbe3ae"), again: 11 },
+    { id: "fall", says: "Any layer of a film can melt. Here it is a word.", back: studio("#3b3f5c", "#a9a7c0"), again: 5 }
   ];
   var hidden = document.createElement("canvas");
   var gl = hidden.getContext("webgl2", { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, alpha: true, powerPreference: "high-performance" });
@@ -4683,26 +4847,29 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
   }
-  var nap = () => new Promise((r) => setTimeout(r, 30));
+  var nap = () => new Promise((r) => setTimeout(r, 25));
+  var kindOf = (code, points) => points ? code.includes("P,V;") ? "particles" : code.includes("NET") || code.includes("TALLPX") ? "foam" : code.includes("DE;") ? "surface" : "rest" : /ODD|next\(|Grid N,C|Grid C/.test(code) ? "pressure" : code.includes("GROUND") ? "light" : /V1|uniform sampler2D V;uniform Grid N/.test(code) ? "moving" : code.includes("F,G,P,V") ? "foam" : /Grid M/.test(code) ? "surface" : "rest";
   $("test").onclick = async () => {
     if (!card || testing) return;
     testing = true;
-    const b = $("test"), rows2 = [], text2 = [`Water speed test, ${chip}`];
+    const b = $("test"), fast = [], more2 = [];
+    let split = "";
     b.disabled = true;
     $("result").hidden = false;
     $("rows").replaceChildren();
+    $("text").textContent = "Working";
     try {
-      for (const [id, k, name] of [["tap", 0, "Tap, quick"], ["tap", 1, "Tap, low"], ["tap", 2, "Tap, normal"], ["tap", 3, "Tap, high"], ["beach", 2, "Beach, normal"], ["sea", 2, "Sea, normal"]]) {
-        b.textContent = `Testing: ${name}`;
+      for (const [k, c4] of CASES.entries()) {
+        const name = scenes[k].box.querySelector("h2").textContent;
+        b.textContent = `Testing ${k + 1} of ${CASES.length}: ${name}`;
         await nap();
-        const s2 = new Scene(CASES.find((c4) => c4.id === id));
-        s2.dials = { "g.detail": k };
-        s2.work();
+        const s2 = new Scene(c4);
         s2.canvas = document.createElement("canvas");
         Object.defineProperties(s2.canvas, { clientWidth: { value: chosen.canvas.clientWidth }, clientHeight: { value: chosen.canvas.clientHeight } });
-        for (let i = 0; i < 10; i++) {
+        const head = Math.min(24, Math.round(0.4 / s2.beat));
+        for (let i = 0; i < head; i++) {
           s2.step();
-          if (i % 3 === 0) {
+          if (i % 4 === 0) {
             wait();
             await nap();
           }
@@ -4711,7 +4878,7 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
         wait();
         let sim = 0, pic = 0, n = 0;
         const t0 = performance.now();
-        while (n < 12 && (n < 3 || performance.now() - t0 < 6e3)) {
+        while (n < 14 && (n < 3 || performance.now() - t0 < 4e3)) {
           const a = performance.now();
           s2.step();
           wait();
@@ -4723,9 +4890,30 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
           n++;
           if (n % 3 === 0) await nap();
         }
+        if (c4.id === "tap") {
+          const T2 = {}, run2 = card.run, points = card.points, timed = (f4, p) => function(code, ...a) {
+            const kind = kindOf(code, p), t2 = performance.now();
+            f4.call(this, code, ...a);
+            wait();
+            T2[kind] = (T2[kind] ?? 0) + performance.now() - t2;
+          };
+          card.run = timed(run2, false);
+          card.points = timed(points, true);
+          try {
+            for (let i = 0; i < 3; i++) {
+              s2.step();
+              s2.draw();
+              await nap();
+            }
+          } finally {
+            delete card.run;
+            delete card.points;
+          }
+          split = Object.entries(T2).sort((x, y) => y[1] - x[1]).map(([q, t2]) => `${q} ${(t2 / 3).toFixed(1)}`).join(", ");
+        }
         sim /= n;
         pic /= n;
-        const per = s2.beat < 0.02 ? 2 : 1, fps = 1e3 / (sim * per + pic), size = s2.says;
+        const per = Math.max(1, 1 / 30 / s2.beat), fps = 1e3 / (sim * per + pic), size = s2.says;
         s2.free();
         const tr = document.createElement("tr");
         tr.className = fps >= 28 ? "good" : "slow";
@@ -4735,13 +4923,14 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
           tr.append(td);
         }
         $("rows").append(tr);
-        rows2.push(`${name}: step ${sim.toFixed(1)} ms, picture ${pic.toFixed(1)} ms, ${fps.toFixed(0)} fps (${size}, ${s2.canvas.width}x${s2.canvas.height})`);
-        if (fps < 4) break;
+        fast.push(`${c4.id} ${fps.toFixed(0)}`);
+        more2.push(`${c4.id} ${sim.toFixed(1)}+${pic.toFixed(1)}`);
+        void size;
       }
     } catch (e) {
-      rows2.push(String(e));
+      fast.push(String(e));
     }
-    $("text").textContent = [...text2, ...rows2, card.said].filter(Boolean).join("\n");
+    $("text").textContent = `Water on ${chip.replace(/^ANGLE \(|, OpenGL.*$/g, "")}, fps: ${fast.join(", ")}. Step+picture ms: ${more2.join(", ")}. Tap ms: ${split}.${card.said ? ` ${card.said}` : ""}`;
     b.disabled = false;
     b.textContent = "Run the speed test again";
     testing = false;
