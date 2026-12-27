@@ -61,8 +61,9 @@ export const PhotoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   }, [photo, v, lut, curves, chance, plain, back, scene, pick]);
 
   const put = (more: Values) => setTouched((o) => ({ ...o, [picked]: { ...o[picked], ...more } })), rest = (q: Knob) => nodeDial(named('x', q.dial)), read = (q: Knob) => v[keyOf(q)] ?? rest(q).reset;
+  const turned = (q: Knob, x: number): Values => Object.fromEntries([q.dial, ...(q.also ?? [])].map((dial) => [keyOf({ ...q, dial }), x]));
   const knob = (q: Knob) => { const d = rest(q), min = q.min ?? d.min, max = q.max ?? d.max, x = read(q), scale = d.scale ?? 1, unit = d.unit ?? '', text = `${(x * scale).toFixed(d.digits ?? (scale >= 100 ? 0 : 2)).replace(/^-(0(\.0+)?)$/, '$1')}${unit}`, name = word(t, q.name);
-    return <label key={keyOf(q)} className="field"><span className="field-label">{name} ({text})</span><input type="range" aria-valuetext={text} min={min} max={max} step={d.step ?? (max - min) / 200} value={Math.min(max, Math.max(min, x))} onChange={(e) => put({ [keyOf(q)]: Number(e.target.value) })} onDoubleClick={() => put({ [keyOf(q)]: base[keyOf(q)] ?? d.reset })} /></label>; };
+    return <label key={keyOf(q)} className="field"><span className="field-label">{name} ({text})</span><input type="range" aria-valuetext={text} min={min} max={max} step={d.step ?? (max - min) / 200} value={Math.min(max, Math.max(min, x))} onChange={(e) => put(turned(q, Number(e.target.value)))} onDoubleClick={() => put(Object.fromEntries([q.dial, ...(q.also ?? [])].map((dial) => { const key = keyOf({ ...q, dial }); return [key, base[key] ?? d.reset]; })))} /></label>; };
   const hue = pick.hue ? v[`0:${pick.hue}`] ?? rest({ at: 0, dial: pick.hue, name: '' }).reset : 0;
 
   const press = (e: React.PointerEvent) => {
