@@ -35,7 +35,7 @@ vec3 cS,cF;float cD,cB,cT;
 void skin(vec3 p,vec4 x,vec3 way){${s ? 'vec3 m=p*H;FI=vec4(hot(x),x.w,x.x,x.z);Q=m.xy/SZ.xy;PO=m-vec3(SZ.x*.5,0.,SZ.z*.5);GE=m/min(SZ.x,min(SZ.y,SZ.z));KK=SZ.xy*.5;AS=SZ.x/SZ.y;TI=W.z;PX=.004;VW=N0=NT=-way;DR=way;DRIVE();' : ''}
   cS=${pick('smoke', 'SMOKE')};cD=${pick('dense', 'DENSE')};cB=${pick('bright', 'BRIGHT')};cT=${pick('thick', 'THICK')};float y=hot(x);
   ${on('flame') ? 'cF=max(dv_flame,0.);' : own ? `cF=(y<.5?mix(${pick('edge', 'EDGE')},${pick('middle', 'MIDDLE')},y*2.):mix(${pick('middle', 'MIDDLE')},${pick('core', 'CORE')},y*2.-1.))*(.06+.94*pow(y,1.6*CONTRAST));` : glow ? 'float k=max(dv_kelvin,901.),t=900.+(k-900.)*y;cF=fire((t-900.)/6100.)*pow(t/k,5.*CONTRAST);' : 'cF=fire(y);'}
-  if(BLUE>0.){float f=smoothstep(.02,.35,x.z)*smoothstep(1.4,.2,x.x*3.);cF=mix(cF,vec3(.05,.2,1.)*.35,clamp(f*BLUE,0.,1.));}}`; };
+  if(BLUE>0.){float f=smoothstep(.02,.35,x.z)*smoothstep(1.4,.2,x.x*3.);f=clamp(f*BLUE,0.,1.);cF=cF*pow(1.-f,3.)+vec3(.05,.2,1.)*.025*f;}}`; };
 /** How dense the smoke is where nodes decide it, before light falls through it. */
 const THICKEN = (s: Skin) => `${LOOKING(s)}uniform sampler2D D;uniform Grid M;out vec4 o;void main(){ivec3 c=cell(M);o=get(D,c,M);if(o.x>.001){skin(vec3(c)+.5,o,vec3(0.,0.,-1.));o.x*=cD;}}`;
 /** How much light comes through the smoke to each place, from up to four lamps and from the sky above and around. */
