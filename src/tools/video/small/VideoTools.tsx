@@ -235,7 +235,7 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const zipped = async (files: Out[]) => { const { default: JSZip } = await import('jszip'), zip = new JSZip(); files.forEach((f) => zip.file(f.name, f.blob)); triggerDownload(await zip.generateAsync({ type: 'blob' }), `${baseName(first!.name)}-${r.tag}.zip`); };
 
   /* A finger on the picture. */
-  const held = useRef<{ x: number; y: number; v: Values; by: [number, number] } | null>(null), spotOf = (v: Values) => { const p = r.build({ ...made, v }, false), x = p.texts[0] ?? p.clips.find((c) => c.over !== undefined) ?? p.clips[0]; return [x?.x ?? 0, x?.y ?? 0]; };
+  const held = useRef<{ x: number; y: number; v: Values; by: [number, number] } | null>(null), spotOf = (v: Values) => { const p = r.build({ ...made, v, it: r.asks === 'text' ? { ...it, texts: [{ ...live, text: text || 'x', v }] } : it }, false), x = p.texts[0] ?? p.clips.find((c) => c.over !== undefined) ?? p.clips[0]; return [x?.x ?? 0, x?.y ?? 0]; };
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!project) return; const b = e.currentTarget.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
     if (r.drags === 'hue') { if (r.pick && picked !== 'green') return; const clip = project.clips.find((c) => c.id === 'main'), s = clip && engine.raw(clip); if (!s) return; const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d')!; g.drawImage(s.src, x * s.w, y * s.h, 1, 1, 0, 0, 1, 1); const h = hueOf([...g.getImageData(0, 0, 1, 1).data]); if (h !== undefined) turn({ 'f.green.hue': h }); return; }
