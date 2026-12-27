@@ -1,3 +1,4 @@
+import { fray } from '../cloth/fray';
 import type { ColourNode } from '../nodes';
 import type { Ask, Shot } from '../fire/fires';
 import type { Card, Tex } from '../fire/grid';
@@ -14,6 +15,7 @@ import { PLASTER, both, clothIn, sceneIn, waterIn, type Shown } from './nodes';
 import type { Net, Stuff, Thing, V3 } from './scene';
 import { ball, block, cone, ring, stretch, tube } from './shapes';
 import { DRAWINGS, smear } from './anime';
+import type { Tex as Flat } from './gpu';
 import { Renderer } from './show';
 import { Skin, type Skinned } from './skin';
 
@@ -27,7 +29,7 @@ const shapeNet = (kind: string, [a, b, c]: V3): Net | undefined => (kind === 'ba
 
 /** Everything of a 3D Scene that has to last from one picture to the next: the renderer, simulations that run in it, and their nets. */
 export class SceneWork implements Work {
-  private made = 0; private renderer: Renderer; private cloth?: ClothWork; private water?: WaterWork; private skin?: Skin; private skinned?: Skinned; private skinnedAt = -1; private fine?: Fine; private low = new Fine(0); private nets: { net: Net; low: Net }[] = []; private people: Net[] = []; private solids = new Map<string, Net>(); private prints: { shot: Shot; tex: Tex; made: number; mean: V3 }[] = []; private count = 1; private seen?: object; private seenAt = -1; private stood: string[] = []; open = false; rough = false;
+  private made = 0; private renderer: Renderer; private cloth?: ClothWork; private water?: WaterWork; private skin?: Skin; private skinned?: Skinned; private skinnedAt = -1; private fine?: Fine; private low = new Fine(0); private nets: { net: Net; low: Net }[] = []; private people: Net[] = []; /** Where each sheet is torn. */ private rips: (Flat | undefined)[] = []; private solids = new Map<string, Net>(); private prints: { shot: Shot; tex: Tex; made: number; mean: V3 }[] = []; private count = 1; private seen?: object; private seenAt = -1; private stood: string[] = []; open = false; rough = false;
   constructor(private card: Card) { this.renderer = new Renderer(card.g, small()); }
   get steps() { return this.made; } get away() { return !!this.cloth?.away; } get due() { return this.cloth?.due ?? 0; } get full() { return !!this.cloth?.full; } get held() { return !!this.cloth?.held; }
   reset() { this.made = 0; this.cloth?.reset(); this.water?.reset(); this.skinned = undefined; this.skinnedAt = -1; }
@@ -47,8 +49,9 @@ export class SceneWork implements Work {
     if (this.seen !== m.x || (!this.away && this.seenAt !== this.made)) {
       this.seen = m.x; this.seenAt = this.made; const anew = [this.fine, this.low].map((f) => f.follow(m.mesh, m.x, m.taut, many, m.sewn)), net = (f: Fine, i: number, had: Net | undefined, fresh: boolean): Net => { const [a, b] = f.parts[i]; return { x: f.x, face: f.face, uv: f.uv, tris: had && !fresh ? had.tris : halves(f.quads, a, b), made: had && !fresh ? had.made : ++this.count, moved: ++this.count }; };
       this.nets = Array.from({ length: many }, (_, i) => ({ net: net(this.fine!, i, this.nets[i]?.net, anew[0] || !this.nets[i]), low: net(this.low, i, this.nets[i]?.low, anew[1] || !this.nets[i]) }));
+      if (anew[0] || this.rips.length !== many) { const { torn, size, gap } = m.mesh, { gpu } = this.renderer; gpu.free(...this.rips.slice(many)); this.rips = Array.from({ length: many }, (_, i) => { const f = torn?.length ? fray(torn, i, size[i], gap[i]) : undefined, had = this.rips[i]; if (!f) { gpu.free(had); return undefined; } if (had?.w === f.w && had.h === f.h) { gpu.fill(had, f.d); return had; } gpu.free(had); return gpu.tex(f.w, f.h, 'rg8', { data: f.d }); }); }
     }
-    const fits = fitsOf(l, q.step.id); return [...look.skins.map((s, i): Thing => { const { deep, weave, colour, second, back, rough, fuzz, silk, through, sheer, thread, crease, hem } = s, wide = m.mesh.size[i], stuff: Stuff = { colour, second, back, rough, fuzz, silk, through, sheer, thread, crease, hem, high: deep, weave: WEAVES.indexOf(weave), stitch: stitchOf(s), wide, print: this.printed(i, q.prints?.[i], fits[i], wide) }; return { id: `cloth${i}`, ...this.nets[i], stuff, thin: true, at: all }; }).filter((t) => t.net.tris.length > 0),
+    const fits = fitsOf(l, q.step.id); return [...look.skins.map((s, i): Thing => { const { deep, weave, colour, second, back, rough, fuzz, silk, through, sheer, thread, crease, hem } = s, wide = m.mesh.size[i], stuff: Stuff = { colour, second, back, rough, fuzz, silk, through, sheer, thread, crease, hem, high: deep, weave: WEAVES.indexOf(weave), stitch: stitchOf(s), wide, net: s.net, torn: this.rips[i] && { tex: this.rips[i]!, gap: m.mesh.gap[i], fray: s.fray ?? 0.7 }, print: this.printed(i, q.prints?.[i], fits[i], wide) }; return { id: `cloth${i}`, ...this.nets[i], stuff, thin: true, at: all }; }).filter((t) => t.net.tris.length > 0),
       ...(solids ? [...look.solids.flatMap((s, i): Thing[] => { const key = `${s.kind}/${s.size}`; let net = this.solids.get(key); if (!net) { net = shapeNet(s.kind, s.size.map((x) => Math.max(1e-3, x * 0.995)) as V3); if (!net) return []; if (this.solids.size > 48) this.solids.clear(); this.solids.set(key, net); } const t = turned(s.turn); return [{ id: `solid${i}`, net, stuff: PLASTER, at: both(all, Float32Array.from([...t[0], ...t[1], ...t[2], ...s.pos])) }]; }),
         ...look.bodies.map((b, i): Thing => { const n = b.x.length / 3; let p = this.people[i]; if (p && this.stood[i] === b.at) return { id: `person${i}`, net: p, stuff: { colour: b.colour, rough: 0.45 }, at: all }; this.stood[i] = b.at; if (!p || p.x.length !== n * 4) p = this.people[i] = { x: new Float32Array(n * 4).fill(1), face: new Float32Array(n * 4), tris: halves(b.quads), made: ++this.count, moved: 0 }; for (let k = 0; k < n; k++) for (let e = 0; e < 3; e++) { p.x[k * 4 + e] = b.x[k * 3 + e]; p.face[k * 4 + e] = b.n[k * 3 + e]; } this.people[i] = p = { ...p, moved: ++this.count }; return { id: `person${i}`, net: p, stuff: { colour: b.colour, rough: 0.45 }, at: all }; })] : [])];
   }

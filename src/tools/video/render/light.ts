@@ -45,11 +45,27 @@ export const PRINTED = `uniform sampler2D PIC;uniform vec4 FIT;uniform vec2 WIDE
 `;
 /** Cloth close up, with its threads, creases, hem and print. The threads come from pictures that the cloth makes once, with smaller copies, so they blur into their mean from afar.
  *  `q` is the place on the sheet in metres, `dx` and `dy` how it changes from point to point, `front` which side is seen. */
-export const DRESS = `${PRINTED}uniform sampler2D WV,WN;uniform float HEM;uniform vec3 STITCH;
+/** Where a sheet has holes: along tears, which end in loose threads, and between the cords of a net. `HOLE` is how much of the sheet is here. A tear is a small picture that says how far away it is, because the net of triangles can only split along its own lines, and that shows as steps.
+ *  A drawn net has cords that are never thinner than a line. */
+const holes = (drawn: boolean) => `uniform sampler2D TORN;uniform vec2 FRAY;uniform float NET;float HOLE=1.;
+float lot(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*3.);}float wander(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lot(i),lot(i+vec2(1,0)),f.x),mix(lot(i+vec2(0,1)),lot(i+1.),f.x),f.y);}
+void holes(vec2 q,vec2 dx,vec2 dy,inout vec2 g,inout float top,inout float high){HOLE=1.;float gap=FRAY.x,odd=WIDE.x*7.;
+  if(gap>0.){vec2 tr=texture(TORN,q/WIDE).rg;if(tr.r>.2){float s=gap*(1./tr.r-1.),b=gap*(.12+wander(q/gap*.4+odd)*.95+wander(q/gap*1.3)*.5+wander(q/gap*5.)*.2),fs=max(length(vec2(dFdx(s),dFdy(s))),1e-6);
+    if(s<b+fs){bool along=tr.g>.5;float a=along?q.x:q.y,fw=max(length(along?vec2(dx.x,dy.x):vec2(dx.y,dy.y)),1e-6),wd=max(THREAD*1.3,fw*2.4),bend=(wander(q/gap*2.5+3.)-.5)*wd*3.*(1.-s/b),k=(a+bend)/wd,l=lot(vec2(floor(k),odd+1.)),end=b*(1.-FRAY.y*l*l*1.05),thread=smoothstep(.5,.34,abs(fract(k)-.5)*(1.+.35*(1.-s/b))),loose=1.-smoothstep(b-fs,b+fs*.2,s);
+      HOLE=mix(1.,smoothstep(end-fs*.5,end+fs*.5,s)*thread,loose);top=mix(top,along?0.:1.,loose);high=mix(high,.75,loose);g*=1.-loose*.7;}}}
+  if(NET>0.){vec2 e=vec2(q.x+q.y,q.x-q.y)*.70710678/NET,f=fract(e+.5)-.5,fw=max(vec2(length(vec2(dx.x+dx.y,dy.x+dy.y)),length(vec2(dx.x-dx.y,dy.x-dy.y)))*.70710678/NET,1e-5),ed=min(q,WIDE-q)/NET;float edge=min(ed.x,ed.y),knot=length(f);vec2 r=${drawn ? 'max(vec2(.065),fw*.75)' : 'vec2(.065)'};
+    float cord=max(smoothstep(r.x+fw.x*.6,r.x-fw.x*.6,abs(f.x))*min(1.,r.x*2./fw.x),smoothstep(r.y+fw.y*.6,r.y-fw.y*.6,abs(f.y))*min(1.,r.y*2./fw.y));cord=max(cord,smoothstep(r.x*2.1+fw.x,r.x*2.1-fw.x,knot));cord=max(cord,smoothstep(.16+fw.x,.16-fw.x,edge));
+    HOLE*=cord;bool one=abs(f.x)<abs(f.y);float o=clamp((one?f.x:f.y)/r.x,-1.,1.);if(edge>.16&&knot>r.x*2.1)g+=(one?vec2(1.,1.):vec2(1.,-1.))*-o*.9;high*=.8+.2*sin(((one?e.y:e.x)*9.+o*.8)*6.2831853)*(1.-smoothstep(.05,.3,max(fw.x,fw.y)*9.));top=1.;}}
+`;
+/** The same for a shader that only asks whether anything is there. */
+export const BARE = (drawn = false) => `in vec2 zU;uniform vec2 WIDE;uniform float THREAD;${holes(drawn)}float left_(){vec2 g=vec2(0.);float a=1.,b=1.;holes(zU,dFdx(zU),dFdy(zU),g,a,b);return HOLE;}\n`;
+/** For a drawn thing, whose threads nobody sees. */
+export const BITTEN = `${holes(true)}void bitten(vec2 q,vec2 dx,vec2 dy){vec2 g=vec2(0.);float a=1.,b=1.;holes(q,dx,dy,g,a,b);if(HOLE<.5)discard;}\n`;
+export const DRESS = (holed: boolean) => `${PRINTED}${holed ? holes(false) : ''}uniform sampler2D WV,WN;uniform float HEM;uniform vec3 STITCH;
 void dress(inout Pt s,vec2 q,vec2 dx,vec2 dy,bool front){float side=front?1.:-1.;vec3 b=cross(s.n,s.t);vec2 c=q/THREAD,ct=c/${TILE}.;float wide=max(length(dx),length(dy))/THREAD,lost=smoothstep(.1,.6,wide);
   vec4 pic=printed(q,dx,dy);if(PRINT>1){if(pic.a<.5)discard;pic.a=1.;}vec4 w4=texture(WV,ct,.85),w5=texture(WN,q*1.7),w6=texture(WN,q*.61+.37);
   float top=w4.a,high=mix(1.,w4.b/.72,min(HIGH*1.6,1.)),worn=clamp((w5.b+w6.b)*.5/.72-.72,0.,1.);vec2 g=(w4.xy-.5)*6.*HIGH;g+=((w5.xy-.5)*.55+(w6.xy-.5)*.75)*CREASE*3.;
-  float hem=0.,sew=0.;if(HEM>0.){vec2 ed=min(q,WIDE-q),es=vec2(q.x<WIDE.x*.5?1.:-1.,q.y<WIDE.y*.5?1.:-1.);bool aside=ed.x<ed.y;float e=min(ed.x,ed.y),al=aside?q.y:q.x,fw=max(length(aside?vec2(dx.x,dy.x):vec2(dx.y,dy.y)),1e-6),fine=1.-smoothstep(HEM*.1,HEM*.45,fw);hem=1.-smoothstep(HEM-fw,HEM+fw,e);
+  ${holed ? 'holes(q,dx,dy,g,top,high);if(NET>0.)s.sheer=max(s.sheer,1e-4);' : ''}float hem=0.,sew=0.;if(HEM>0.){vec2 ed=min(q,WIDE-q),es=vec2(q.x<WIDE.x*.5?1.:-1.,q.y<WIDE.y*.5?1.:-1.);bool aside=ed.x<ed.y;float e=min(ed.x,ed.y),al=aside?q.y:q.x,fw=max(length(aside?vec2(dx.x,dy.x):vec2(dx.y,dy.y)),1e-6),fine=1.-smoothstep(HEM*.1,HEM*.45,fw);hem=1.-smoothstep(HEM-fw,HEM+fw,e);
     float edge=exp(-pow((e-HEM)/(HEM*.13+fw),2.)),lip=exp(-e/(HEM*.16+fw)),d=(e-HEM*.78)/(HEM*.07+fw*.6),run=fract(al/(HEM*.42)),dash=smoothstep(0.,.12,run)*smoothstep(.78,.66,run);sew=exp(-d*d)*mix(.6,dash,fine)*fine;vec2 pull=aside?vec2(es.x,0.):vec2(0.,es.y);g+=pull*(-edge*.5+lip*.7+d*exp(-d*d)*-.6*dash)*fine;high*=1.-edge*.28*fine-.22*exp(-d*d*.35)*(1.-sew)*fine;}
   s.n=normalize(s.n-side*(s.t*g.x*side+b*g.y));if(dot(s.n,s.v)<.02)s.n=normalize(s.n+s.v*(.04-dot(s.n,s.v)));s.t=normalize(s.t-s.n*dot(s.t,s.n));
   vec3 warp=s.base,weft=TWO;if(!front){vec3 w=mix(warp,weft,BACK);weft=mix(weft,warp,BACK);warp=w;}s.warp=warp;top=clamp(top-worn*CREASE*1.4,0.,1.);

@@ -18,6 +18,7 @@ export interface Stuff {
   /** It gives light of its own. */ glow?: V3;
   /** Cloth: threads across, the back, the weave, metres from thread to thread, how high they stand, small creases. */ second?: V3; back?: number; weave?: number; thread?: number; high?: number; crease?: number;
   /** How large the sheet is in metres, how far from its edge it is stitched, and the colour of those stitches. */ wide?: [number, number]; hem?: number; stitch?: V3;
+  /** Metres from knot to knot when it is a net. */ net?: number; /** Where it is torn: a small picture of how close a tear is (red) and which way it runs (green), how many metres that counts, and how much it frays. */ torn?: { tex: Tex; gap: number; fray: number };
   /** A picture on it: how much of it lies on the sheet across and up, how often it repeats, and whether what is see-through in it is cut away. `made` counts up with what it shows, `mean` is its colour from afar. */ print?: { tex: Tex; fit: [number, number, number, number]; cut: boolean; made: number; mean?: V3 };
 }
 /** A lamp as fire has it, with a size. */

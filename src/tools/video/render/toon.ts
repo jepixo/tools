@@ -1,12 +1,12 @@
 import { HEAD } from './gpu';
-import { BOUNCE, FILM, GRAIN, LAMPS, POINT, ROOM } from './light';
+import { BARE, BOUNCE, FILM, GRAIN, LAMPS, POINT, ROOM } from './light';
 import { CLEAR, NEAR4 } from './later';
 import { SURFACE } from './real';
 import { SHADOWS } from './stage';
 
 /** The drawn look: light falls in steps, shadows have a colour of their own, the edge that faces away from us catches light, and ink runs along everything.
  *  It is drawn like the realistic one, only with less to work out. */
-export const CEL = (ground: boolean, clear = false) => `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(false, !ground)}uniform vec2 WHOLE;uniform float EXPO,STEPS,SOFTLY,RIM,FADE,DARK;uniform vec3 SHADE,MID;uniform int CATCH,SMALL;uniform sampler2D DIM,DIMG;${NEAR4}${clear ? `uniform sampler2D UNDER;uniform vec3 AX,AY,AZ;uniform float LARGE;uniform int BALL,LIQUID;uniform vec3 MIDDLE;${CLEAR}` : ''}out vec4 o;
+export const CEL = (ground: boolean, clear = false, holed = false) => `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(false, !ground, holed)}uniform vec2 WHOLE;uniform float EXPO,STEPS,SOFTLY,RIM,FADE,DARK;uniform vec3 SHADE,MID;uniform int CATCH,SMALL;uniform sampler2D DIM,DIMG;${NEAR4}${clear ? `uniform sampler2D UNDER;uniform vec3 AX,AY,AZ;uniform float LARGE;uniform int BALL,LIQUID;uniform vec3 MIDDLE;${CLEAR}` : ''}out vec4 o;
 /** Rounds down to steps, with an edge that is as sharp as a point of the picture or as soft as is wanted. */
 float cut(float x,float n){x=clamp(x,0.,1.)*n;float f=fract(x),w=max(SOFTLY*.5,min(fwidth(x),.5));return min((floor(x)+smoothstep(1.-w,1.,f))/max(n-1.,1.),1.);}
 void main(){Pt s=surface();float see=1.;${clear ? 'float far_,R=round_(s.p,s.n,LARGE);if(LIQUID>0){vec3 l=lamp(0,s.p,far_).xyz,r=reflect(-s.v,s.n);o=liquid(texture(UNDER,bent(s.p,s.v,normalize(mix(s.v,s.n,.55)),LARGE*.3,1.33,EYE,AX,AY,AZ)),srgb(s.base),s.v,s.n,l,srgb(film(room(vec3(r.x,abs(r.y)+.15,r.z),.5)*EXPO)));return;}o=glass(texture(UNDER,bent(s.p,s.v,s.n,R,BEND,EYE,AX,AY,AZ)),srgb(s.base),s.p,MIDDLE,s.v,s.n,lamp(0,s.p,far_).xyz,smoothstep(.55,.95,R/LARGE)*(BALL>0?0.:1.),LARGE,AX,AY);return;' : ''}if(s.sheer>0.)see=1.-s.sheer*.7;
@@ -21,7 +21,7 @@ void main(){Pt s=surface();float see=1.;${clear ? 'float far_,R=round_(s.p,s.n,L
   float e=pow(1.-nv,2.2)*smoothstep(-.4,.5,dot(s.n,vec3(0.,1.,0.))+.35);w=max(fwidth(e),.02);c+=(s.base*.6+.25)*RIM*smoothstep(.42-w,.42+w,e)*mix(.45,1.,v);
   o=vec4(srgb(film(c*EXPO))*see,see);`}}`;
 /** Which way each point faces, how far away it is, and which thing it belongs to. */
-export const PLACE = `${HEAD}in vec3 zP,zN;uniform vec3 EYE;uniform int THIN;uniform float ID;out vec4 o;void main(){vec3 n=normalize(zN);if(THIN>0&&!gl_FrontFacing)n=-n;n/=abs(n.x)+abs(n.y)+abs(n.z);vec2 q=n.xz;if(n.y<0.)q=(1.-abs(q.yx))*vec2(q.x<0.?-1.:1.,q.y<0.?-1.:1.);o=vec4(q,ID,length(zP-EYE));}`;
+export const PLACE = (holed: boolean) => `${HEAD}${holed ? BARE(true) : ''}in vec3 zP,zN;uniform vec3 EYE;uniform int THIN;uniform float ID;out vec4 o;void main(){${holed ? 'if(left_()<.5)discard;' : ''}vec3 n=normalize(zN);if(THIN>0&&!gl_FrontFacing)n=-n;n/=abs(n.x)+abs(n.y)+abs(n.z);vec2 q=n.xz;if(n.y<0.)q=(1.-abs(q.yx))*vec2(q.x<0.?-1.:1.,q.y<0.?-1.:1.);o=vec4(q,ID,length(zP-EYE));}`;
 /** Where ink can be at all, in an eighth of the size. Most of a picture is far from any line. */
 export const NEAR_INK = `uniform sampler2D G;uniform float WIDE;out vec4 o;vec3 un(vec2 q){vec3 n=vec3(q.x,1.-abs(q.x)-abs(q.y),q.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);return normalize(n);}
 void main(){ivec2 z=textureSize(G,0)-1;vec2 m=floor(gl_FragCoord.xy)*8.+3.5;float r=4.+WIDE+1.;vec4 c=texelFetch(G,min(ivec2(m),z),0);vec3 n=un(c.xy);o=vec4(0.);for(int y=0;y<6;y++)for(int x=0;x<6;x++){vec4 h=texelFetch(G,clamp(ivec2(m+(vec2(x,y)/2.5-1.)*r),ivec2(0),z),0);if(h.z!=c.z||(c.z>.5&&(dot(n,un(h.xy))<.8||abs(h.w-c.w)>c.w*.02))){o=vec4(1.);return;}}}`;

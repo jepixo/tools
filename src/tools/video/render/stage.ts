@@ -1,7 +1,7 @@
 import { towards, viewOf, type View } from '../fire/look';
 import { HEAD, type Gpu, type Prog, type Tex, type Val } from './gpu';
 import { gathers, isCloth } from './later';
-import { GATHERED } from './light';
+import { BARE, GATHERED } from './light';
 import { weave } from '../cloth/weave';
 import type { Net, Scene, Stuff, Thing, V3 } from './scene';
 
@@ -24,10 +24,10 @@ const lies = (t: Thing): [number, number] => { const m = placed(t), l = Math.hyp
 /** The floor that things stand on, if somebody has put one there: the largest sheet that faces up. It throws light back up. */
 export const floorOf = (s: Scene): Thing | undefined => s.things.filter((t) => t.flat && !t.catch && t.seen !== false && !(t.stuff.clear || t.stuff.sheer) && lies(t)[0] > 0.9).sort((a, b) => lies(b)[1] - lies(a)[1])[0];
 
-export const VERT = `${HEAD}layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;layout(location=2) in vec2 aU;uniform mat4 zB,zV;out vec3 zP,zN;out vec2 zU;void main(){vec4 p=zB*vec4(aP.xyz,1.);zP=p.xyz;zN=mat3(zB)*aN.xyz;zU=aU;gl_Position=zV*p;}`;
+export const VERT = `${HEAD}invariant gl_Position;layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;layout(location=2) in vec2 aU;uniform mat4 zB,zV;out vec3 zP,zN;out vec2 zU;void main(){vec4 p=zB*vec4(aP.xyz,1.);zP=p.xyz;zN=mat3(zB)*aN.xyz;zU=aU;gl_Position=zV*p;}`;
 /** What stands before the first place a sun map can see still throws its shadow into it. */
 const CAST = VERT.replace('gl_Position=zV*p;', 'gl_Position=zV*p;if(zV[3][3]==1.)gl_Position.z=max(gl_Position.z,-gl_Position.w);');
-const DARK = `${HEAD}uniform float SHEER;void main(){if(SHEER>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}`;
+const DARK = (holed: boolean) => `${HEAD}${holed ? BARE() : ''}uniform float SHEER;void main(){${holed ? 'if(NET<=0.&&left_()<.5)discard;' : ''}if(SHEER>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}`;
 /** The lamp maps again, a quarter as fine: wide soft edges look there, so that few looks are enough and no grain is left. */
 const LESS = 'uniform sampler2D S;void main(){gl_FragDepth=texelFetch(S,ivec2(gl_FragCoord.xy)*4+2,0).r;}';
 /** How much light reaches a place: from a lamp, with an edge that gets softer the farther away the thing is that stands in the way, and from all around. */
@@ -53,7 +53,10 @@ interface Held { va: WebGLVertexArrayObject; px: WebGLBuffer; pn: WebGLBuffer; p
 export interface Sight { view: View; V: M4; mid: V3; R: number; vals: Record<string, Val>; near: number; wide: number }
 export const bounds = (n: Net): [V3, V3] => { const lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9], { x } = n; for (let i = 0; i < x.length; i += 4) for (let a = 0; a < 3; a++) { const v = x[i + a]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; } return [lo, hi]; };
 /** The settings of a material, as the shaders name them. */
-export const stuffed = (s: Stuff): Record<string, Val> => ({ COL: s.colour, TWO: s.second ?? s.colour, GLOW: s.glow ?? [0, 0, 0], ROUGH: s.rough, METAL: s.metal ?? 0, COAT: s.coat ?? 0, FUZZ: s.fuzz ?? 0, SILK: s.silk ?? 0, THRU: s.through ?? 0, SHEER: s.sheer ?? 0, CLEAR: s.clear ?? 0, BEND: s.bend ?? 1.5, DEEP: s.deep ?? 1, BACK: s.back ?? 0, WEAVE: s.weave ?? 5, THREAD: s.thread ?? 0.003, HIGH: s.high ?? 0, CREASE: s.crease ?? 0, HEM: s.hem ?? 0, STITCH: s.stitch ?? s.colour, WIDE: s.wide ?? [1, 1], PRINT: s.print ? (s.print.cut ? 2 : 1) : 0, ...(s.print ? { PIC: s.print.tex, FIT: s.print.fit } : {}) });
+export const stuffed = (s: Stuff): Record<string, Val> => ({ COL: s.colour, TWO: s.second ?? s.colour, GLOW: s.glow ?? [0, 0, 0], ROUGH: s.rough, METAL: s.metal ?? 0, COAT: s.coat ?? 0, FUZZ: s.fuzz ?? 0, SILK: s.silk ?? 0, THRU: s.through ?? 0, SHEER: s.sheer ?? 0, CLEAR: s.clear ?? 0, BEND: s.bend ?? 1.5, DEEP: s.deep ?? 1, BACK: s.back ?? 0, WEAVE: s.weave ?? 5, THREAD: s.thread ?? 0.003, HIGH: s.high ?? 0, CREASE: s.crease ?? 0, HEM: s.hem ?? 0, STITCH: s.stitch ?? s.colour, WIDE: s.wide ?? [1, 1], PRINT: s.print ? (s.print.cut ? 2 : 1) : 0, ...(s.print ? { PIC: s.print.tex, FIT: s.print.fit } : {}), ...pierced(s) });
+/** Whether a thing has holes that its net of triangles does not have. */
+export const holed = (t: Thing) => !!t.stuff.torn || !!t.stuff.net;
+const pierced = (s: Stuff): Record<string, Val> => ({ NET: s.net ?? 0, FRAY: s.torn ? [s.torn.gap, s.torn.fray] : [0, 0], ...(s.torn ? { TORN: s.torn.tex } : {}) });
 
 export class Stage {
   private held = new Map<string, Held>(); private turn = 0; private lampMap?: Tex; private lessMap?: Tex; private skyMap?: Tex; drawn = '';
@@ -72,6 +75,10 @@ export class Stage {
   }
   /** Draws the net of a thing with the program in use. */
   draw(t: Thing, low = false) { const g = this.gpu.g, h = low && t.low ? this.hold(`${t.id}/low`, t.low) : this.hold(t.id, t.net); g.drawElements(g.TRIANGLES, h.many, g.UNSIGNED_INT, 0); }
+  /** Draws many things with one simple shader, and those with holes with one that knows of them. */
+  lay(things: Thing[], code: (holed: boolean) => string, vals: Record<string, Val>, own: (t: Thing) => Record<string, Val> = () => ({})) {
+    for (const some of [false, true]) { const l = things.filter((t) => holed(t) === some), p = l.length ? this.gpu.prog(VERT, code(some)) : undefined; if (!p) continue; this.gpu.use(p, vals); for (const t of l) { this.gpu.set({ zB: placed(t), THIN: t.thin ? 1 : 0, ...(some ? { WIDE: t.stuff.wide ?? [1, 1], THREAD: t.stuff.thread ?? 0.003, ...pierced(t.stuff) } : {}), ...own(t) }); this.draw(t); } }
+  }
   /** What was not drawn for a while is let go. */
   sweep() { this.turn++; for (const [k, h] of this.held) if (this.turn - h.used > 60) { this.let_(h); this.held.delete(k); } }
 
@@ -91,8 +98,8 @@ export class Stage {
     const SM = ROUND.map((d) => { const z = d.map((x) => -x) as V3, [x, y] = aside(z); return mul(box(R, 0, reach * 2), seat(mid.map((q, e) => q + d[e] * reach) as V3, x, y, z)); }), flat = (l: M4[]) => { const o = new Float32Array(l.length * 16); l.forEach((m, i) => o.set(m, i * 16)); return o; };
     this.lampMap ??= gpu.tex(side, side, 'depth'); this.lessMap ??= gpu.tex(side / 4, side / 4, 'depth'); this.skyMap ??= gpu.tex(small ? 768 : 1024, small ? 768 : 1024, 'depth');
     const sig = JSON.stringify([signs, lamps.map((l) => [l.kind, l.round, l.up, l.pos])]); if (sig !== this.drawn) {
-      this.drawn = sig; const p = gpu.prog(CAST, DARK); if (p) { g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(true); g.disable(g.BLEND); g.disable(g.CULL_FACE); g.enable(g.POLYGON_OFFSET_FILL); gpu.use(p, {}); g.clearDepth(1);
-        const cast = (V: M4, low: boolean, up = false) => { gpu.set({ zV: V }); for (const t of s.things) { if (((t.stuff.clear ?? 0) > 0.5 && (low || !gathers(s, t))) || t.catch || (t === floor && up)) continue; gpu.set({ zB: placed(t), SHEER: (t.stuff.sheer ?? 0) * 0.85 }); this.draw(t, low); } }, half = side / 2, part = this.skyMap.w / 4;
+      this.drawn = sig; const p = gpu.prog(CAST, DARK(false)), torn = s.things.some((t) => t.stuff.torn) ? gpu.prog(CAST, DARK(true)) : undefined; if (p) { g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(true); g.disable(g.BLEND); g.disable(g.CULL_FACE); g.enable(g.POLYGON_OFFSET_FILL); gpu.use(p, {}); g.clearDepth(1);
+        const cast = (V: M4, low: boolean, up = false) => { let now = p; gpu.use(p, { zV: V }); for (const t of s.things) { if (((t.stuff.clear ?? 0) > 0.5 && (low || !gathers(s, t))) || t.catch || (t === floor && up)) continue; const q = t.stuff.torn && torn && !low ? torn : p; if (q !== now) { now = q; gpu.use(q, { zV: V }); } gpu.set({ zB: placed(t), SHEER: t.stuff.net ? (s.drawn ? 1.1 : 0.8) : (t.stuff.sheer ?? 0) * 0.85, ...(q === p ? {} : { WIDE: t.stuff.wide ?? [1, 1], THREAD: t.stuff.thread ?? 0.003, ...pierced(t.stuff) }) }); this.draw(t, low); } }, half = side / 2, part = this.skyMap.w / 4;
         gpu.into([], this.lampMap); g.clear(g.DEPTH_BUFFER_BIT); g.polygonOffset(1.5, 2); lamps.forEach((l, i) => { g.viewport((i & 1) * half, (i >> 1) * half, half, half); cast(LM[i], false, l.kind === 'sun' ? l.up > 0 : !!floor && l.pos[1] > placed(floor)[13]); }); gpu.into([], this.skyMap); g.clear(g.DEPTH_BUFFER_BIT); g.polygonOffset(2, 4); SM.forEach((V, i) => { g.viewport((i & 3) * part, (i >> 2) * part, part, part); cast(V, true, true); }); g.disable(g.POLYGON_OFFSET_FILL); g.depthFunc(g.ALWAYS); gpu.into([], this.lessMap); gpu.pass(LESS, { S: { raw: this.lampMap } }); g.depthFunc(g.LEQUAL); }
     }
     const SC = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => SC.set(light(d), i * 4));
