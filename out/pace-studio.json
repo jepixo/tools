@@ -1,0 +1,26 @@
+{
+ "quality 1": {
+  "picturesASecond": 0.42,
+  "points": 230400,
+  "stepsASecond": 1.7,
+  "msAStep": 10.15,
+  "scriptMsAPicture": 2341.5,
+  "taskMsAPicture": 2362.3
+ },
+ "quality 0.5": {
+  "picturesASecond": 1.25,
+  "points": 57600,
+  "stepsASecond": 5,
+  "msAStep": 4.41,
+  "scriptMsAPicture": 778.6,
+  "taskMsAPicture": 784.3
+ },
+ "quality 0.25": {
+  "picturesASecond": 1.39,
+  "points": 14400,
+  "stepsASecond": 5.5,
+  "msAStep": 4.47,
+  "scriptMsAPicture": 677.9,
+  "taskMsAPicture": 683
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "390": {
+  "picturesASecond": 0.58,
+  "points": 89520,
+  "stepsASecond": 3.1,
+  "msAStep": 6.77,
+  "scriptMsAPicture": 6.7,
+  "taskMsAPicture": 1965.7
+ },
+ "700": {
+  "picturesASecond": 0.39,
+  "points": 307615,
+  "stepsASecond": 1.5,
+  "msAStep": 8.33,
+  "scriptMsAPicture": 4.6,
+  "taskMsAPicture": 1949.2
+ }
+}
