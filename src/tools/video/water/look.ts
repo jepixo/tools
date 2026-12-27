@@ -59,6 +59,12 @@ vec3 shot(vec2 q,float l){q=1.-abs(1.-mod(q,2.));return lin(both(q,l).rgb);}
 /** What is all around: a sky over a darker ground, in the colours of the picture behind, with soft lamps. */
 vec3 round_(vec3 d,float blur){float up=d.y;vec3 s=mix(SKYC*.16,SKYC*mix(1.02,.72,smoothstep(.05,.6,up)),smoothstep(-.25,.12,up));s+=SKYC*(1.-blur*.6)*(1.7*smoothstep(.55,.95,up)+1.3*smoothstep(.12,.05,abs(dot(d,BX)-.72))*smoothstep(-.25,.2,up)+.8*smoothstep(.2,.1,abs(dot(d,BX)+.8))*smoothstep(-.1,.3,up));if(HAS+UNDER>.5)s=mix(s,shot(vec2(dot(d,BX),dot(d,BY))*.45+.5,5.)*1.2,.45*FILL);
   for(int i=0;i<LAMPS;i++){vec3 l=LP[i].xyz;float k=max(dot(d,l),0.),e=mix(900.,30.,blur);s+=LC[i].rgb*(pow(k,e)*mix(22.,1.6,blur)+pow(k,14.)*.22);}return s;}
+/** A lit panel, so far round and up, so wide and high. Blurred mirrors blur its edge. */
+vec3 panel(vec3 d,vec3 z,vec2 s,vec3 c,float e){float k=dot(d,z);if(k<=.05)return vec3(0.);vec3 x=normalize(vec3(z.z,0.,-z.x)),y=cross(z,x);vec2 p=abs(vec2(dot(d,x),dot(d,y)))/k/s;vec2 q=smoothstep(vec2(1.+e),vec2(1.-e),p);return c*q.x*q.y*(1.15-.3*dot(p,p))/(1.+e);}
+/** Metal shows nothing but what is around it, so it stands in a dark studio with four panels. They are where the renderer has them. */
+vec3 studio(vec3 w,float blur){vec3 d=vec3(dot(w,BX),dot(w,BY),-dot(w,BZ));float e=.06+blur*1.6;vec3 s=mix(vec3(.05),vec3(.3,.305,.32),smoothstep(-.5,.9,d.y));
+  s+=panel(d,vec3(-.586,.669,.458),vec2(.62,.5),vec3(4.6,4.5,4.3),e)+panel(d,vec3(.821,.407,.4),vec2(.3,.75),vec3(1.9,2.,2.2),e)+panel(d,vec3(.324,.5,-.803),vec2(.16,.8),vec3(3.2,3.4,3.7),e)+panel(d,vec3(-.481,.276,-.832),vec2(.12,.7),vec3(1.9,1.8,1.7),e)+panel(d,vec3(-.985,.05,.17),vec2(.1,1.2),vec3(1.5,1.5,1.6),e);
+  if(HAS+UNDER>.5)s+=shot(vec2(d.x,d.y)*.45+.5,5.)*.3*FILL;return s*(.45+SKYC*1.6);}
 /** Where a ray lands: on the picture behind, or around it. The third number says how much of it is the picture. */
 vec3 land(vec3 p,vec3 d){float z=dot(d,BZ);if(HAS+UNDER<.5||z<=.02)return vec3(.5,.5,0.);vec3 x=p+d*(FARB-dot(p-BO,BZ))/z-BO;float far=dot(x,BZ);vec2 q=vec2(dot(x,BX)/ASP,dot(x,BY))/(far*TALL)*.5+.5,e=max(abs(q-.5)-.5,0.);return vec3(q,(1.-smoothstep(0.,.9,length(e))*.85)*smoothstep(.02,.25,z));}
 /** How much light still reaches a place from a side, past the rest of the water. */
@@ -88,22 +94,30 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
   if(t1<=t0){// Below the floor lies as much ground as makes it a slab.
     if(SEEN>1.5&&FLOOR>.5){vec3 g=vec3(lo.x,lo.y-n3.x*.035,lo.z),h=vec3(hi.x,lo.y,hi.z);a=(g-org)*v;b=(h-org)*v;mn=min(a,b);mx=max(a,b);t0=max(mn.x,max(mn.y,mn.z));t1=min(mx.x,min(mx.y,mx.z));if(t1>t0&&t0>0.){vec3 q=org+d*t0;cover=1.;first_=t0;hitp=q;sum=earth(q,-sign(d)*step(vec3(t0-1e-4),mn),d)*mix(.7,1.,smoothstep(0.,n3.x*.035,q.y-g.y));through=vec3(0.);ended=true;}}return;}
   vec3 p=org+d*t0,wall=t0>0.?-sign(d)*step(vec3(t0-1e-4),mn):vec3(0.);float f=tri(F,p,M).x,way=0.,near=1e3,where=t0;bool in_=false,hit=false;int turns=0;
-  for(int i=0;i<260;i++){
-    // Outside, how far the surface is says how far it can go at once.
-    bool wet=f<0.;vec3 n=vec3(0.);bool edge=false;
+  // Going from one surface to the next is kept apart from what happens there: the first is short and done a hundred times, the second long and done a few times.
+  int left=260;for(int turn=0;turn<9;turn++){int what=0;float w=0.,g=0.,rock=1e3;vec3 e=vec3(0.),n=vec3(0.);float out_=0.;bool edge=false;
+    for(;left>0;left--){
+      // Outside, how far the surface is says how far it can go at once.
 #ifdef SOLID
-    float rock=stone(p);if(rock<.05&&(in_||SEEN>1.5)){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,side(p),d);through=vec3(0.);ended=true;break;}
+      rock=stone(p);if(rock<.05&&(in_||SEEN>1.5)){what=1;break;}
 #endif
-    if(wet==in_){if(!in_&&!hit&&f<.6){float e=f/(max(length(tri(F,p,M).yzw),.25)*PXR*(where+1.));near=min(near,e);}float w=clamp(abs(f)*.8,in_?.8:.35,in_?1.2:1.6);
+      if((f<0.)!=in_){what=2;break;}
+      if(!in_&&!hit&&f<.6){float z=f/(max(length(tri(F,p,M).yzw),.25)*PXR*(where+1.));near=min(near,z);}w=clamp(abs(f)*.8,in_?.8:.35,in_?1.2:1.6);
 #ifdef SOLID
       if(rock<2.5)w=min(w,max(rock*.8,.1));
 #endif
-      vec3 e=((step(0.,d)*(hi-lo)+lo)-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float out_=min(e.x,min(e.y,e.z));
-      {float b=get(BK,ivec3(p)/4,K).x;if(b!=0.&&(b<0.)==in_){vec3 g=((floor(p/4.)+step(0.,d))*4.-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float far=min(g.x,min(g.y,g.z))-.01;if(far>w&&far<out_){p+=d*far;where+=far;if(in_)way+=far;f=tri(F,p,M).x;near=in_?near:min(near,1e3);continue;}}}
-      if(w>=out_){p+=d*out_;where+=out_;if(in_)way+=out_;if(SEEN>.5&&e.y<=out_+1e-4&&d.y<0.&&(in_||SEEN>1.5)&&FLOOR>.5){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,vec3(0.,1.,0.),d);through=vec3(0.);ended=true;break;}if(!in_)break;edge=true;n=sign(d)*step(e,vec3(out_+1e-4));if(SIDES>.5&&SEEN>.5&&abs(n.y)<.5){soak(way);sum+=through*earth(p,-n,d);through=vec3(0.);ended=true;break;}}
-      else{vec3 q=p+d*w;float g=tri(F,q,M).x;if((g<0.)==in_){p=q;where+=w;if(in_)way+=w;f=g;continue;}
-        float x=0.,y=w,fx=f,fy=g;for(int k=0;k<4;k++){float m=x+(y-x)*clamp(fx/(fx-fy),.08,.92),z=tri(F,p+d*m,M).x;if((z<0.)==in_){x=m;fx=z;}else{y=m;fy=z;}}w=mix(x,y,clamp(fx/(fx-fy),0.,1.));p+=d*w;where+=w;if(in_)way+=w;}}
-    else edge=!in_;
+      vec3 by=d+vec3(equal(d,vec3(0.)))*1e-6;e=((step(0.,d)*(hi-lo)+lo)-p)/by;out_=min(e.x,min(e.y,e.z));
+      float b=get(BK,ivec3(p)/4,K).x;if(b!=0.&&(b<0.)==in_){vec3 z=((floor(p/4.)+step(0.,d))*4.-p)/by;float far=min(z.x,min(z.y,z.z))-.01;if(far>w&&far<out_){p+=d*far;where+=far;if(in_)way+=far;f=tri(F,p,M).x;continue;}}
+      if(w>=out_){what=3;break;}
+      g=tri(F,p+d*w,M).x;if((g<0.)!=in_){what=4;break;}p+=d*w;where+=w;if(in_)way+=w;f=g;}
+    if(what==0)break;
+#ifdef SOLID
+    if(what==1){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,side(p),d);through=vec3(0.);ended=true;break;}
+#endif
+    if(what==2)edge=!in_;
+    else if(what==3){p+=d*out_;where+=out_;if(in_)way+=out_;bool low=SEEN>.5&&e.y<=out_+1e-4&&d.y<0.&&(in_||SEEN>1.5)&&FLOOR>.5;n=sign(d)*step(e,vec3(out_+1e-4));
+      if(low||(in_&&SIDES>.5&&SEEN>.5&&abs(n.y)<.5)){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,low?vec3(0.,1.,0.):-n,d);through=vec3(0.);ended=true;break;}if(!in_)break;edge=true;}
+    else{float x=0.,y=w,fx=f,fy=g;for(int k=0;k<4;k++){float m=x+(y-x)*clamp(fx/(fx-fy),.08,.92),z=tri(F,p+d*m,M).x;if((z<0.)==in_){x=m;fx=z;}else{y=m;fy=z;}}w=mix(x,y,clamp(fx/(fx-fy),0.,1.));p+=d*w;where+=w;if(in_)way+=w;}
     if(!edge){n=normalize(cubic(p).yzw+1e-6);}else if(!in_)n=dot(wall,wall)>0.?normalize(wall):normalize(cubic(p).yzw+1e-6);
     if(!edge)n=rippled(n,p);
     vec3 face=in_?-n:n;if(dot(face,d)>-.02)face=normalize(face-d*(dot(face,d)+.02));float c=-dot(face,d);
@@ -113,12 +127,12 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
         if(air>.02){vec3 w=p*mix(vec3(1.5,.22,1.5),vec3(1.1),clamp(n.y,0.,1.))+vec3(0.,NOW*37.,0.);face=normalize(face+(vec3(noise(w,31),noise(w,32),noise(w,33))+vec3(noise(w*2.3,34),0.,noise(w*2.3,35))*.6)*.42*min(air*1.6,1.));if(dot(face,d)>-.05)face=normalize(face-d*(dot(face,d)+.05));c=-dot(face,d);}}
       if(FOAMY>.5&&n.y>.12&&!edge){vec2 f=foam(p);if(f.x>.003){if(!hit){hit=true;cover=1.;first_=where;hitp=p;}float a=f.x*smoothstep(.12,.4,n.y)*(1.-.35*exp(-f.y*2.));sum+=through*white(p,normalize(n+vec3(0.,.4,0.)))*(.68+.38*smoothstep(.15,1.25,f.y))*a;through*=1.-a;}}
       float k=mirror(c,BEND)*(1.-.6*min(air*1.5,1.));vec3 r=reflect(d,face);if(!hit){hit=true;cover=1.;first_=where;hitp=p;}
-      vec3 light=round_(r,max(ROUGH,min(air,.5)));if(METAL>0.){vec3 m=MILK+(1.-MILK)*pow(1.-c,5.);sum+=through*light*m*METAL;through*=1.-METAL;}
+      vec3 light=METAL>.5?studio(r,max(ROUGH,min(air,.5))):round_(r,max(ROUGH,min(air,.5)));if(METAL>0.){vec3 m=MILK+(1.-MILK)*pow(1.-c,5.);sum+=through*light*m*METAL;through*=1.-METAL;}
       sum+=through*light*k*SHINE;through*=1.-k;
       if(MURK>0.){vec3 g=SKYC*(.35+.3*face.y)*shade(p,normalize(face+vec3(0.,.6,0.)));for(int j=0;j<LAMPS;j++)g+=LC[j].rgb*max(0.,(dot(face,LP[j].xyz)+.25)/1.25)*.42*shade(p+face,LP[j].xyz);float th=0.;for(int j=1;j<9;j++)th+=clamp(.5-tri(F,p+d*float(j)*1.4,M).x,0.,1.)*1.4;float m=1.-exp(-MURK*th*H);sum+=through*MILK*g*m;through*=1.-m;}
       sum+=through*GLOWS;d=refract(d,face,1./BEND);in_=true;way=0.;
       // White water: along the ray more and more of the light that comes back is from bubbles. A hand of water with a fifth of air in it lets next to nothing through.
-      if(AIRY>.5){float T=1.,s=1.3,far=0.,shake=h13(ivec3(gl_FragCoord.xy,7),1);vec3 L=vec3(0.),lit=vec3(-1.);for(int j=0;j<11;j++){vec3 q=p+d*(far+s*(.41+.18*shake));if(tri(F,q,M).x>.3)break;far+=s;float a=airy(q);if(a>.004){if(lit.x<0.)lit=white(p,normalize(face+vec3(0.,.35,0.)));float e=exp(-a*FIZZ*s*H);L+=T*(1.-e)*lit*exp(-DEEP*far*H*(1.-TINT)*5.);T*=e;if(T<.02)break;}s*=1.28;}sum+=through*L*.96;through*=T;}
+      if(AIRY>.5){float T=1.,s=1.3,far=0.,shake=h13(ivec3(gl_FragCoord.xy,7),1);vec3 L=vec3(0.),lit=vec3(-1.),end=((step(0.,d)*(hi-lo)+lo)-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float room=min(end.x,min(end.y,end.z));for(int j=0;j<12&&far<room;j++){s=min(s,room-far+.01);vec3 q=p+d*(far+s*(.41+.18*shake));if(tri(F,q,M).x>.3)break;far+=s;float a=airy(q);if(a>.004){if(lit.x<0.)lit=white(p,normalize(face+vec3(0.,.35,0.)));float e=exp(-a*FIZZ*s*H);L+=T*(1.-e)*lit*exp(-DEEP*far*H*(1.-TINT)*5.);T*=e;if(T<.02)break;}s=min(s*1.28,5.);}sum+=through*L*.96;through*=T;}
     }else{
       soak(way);deep+=way;way=0.;vec3 e=refract(d,face,BEND);turns++;
       if(dot(e,e)<.01){d=reflect(d,face);if(turns>4){sum+=through*round_(d,.6)*.5;through=vec3(0.);break;}}

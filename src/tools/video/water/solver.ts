@@ -60,7 +60,7 @@ const PUSH = byName(`uniform sampler2D A,B;${WALLS}uniform vec3 G;uniform float 
 vec3 storm(vec3 p,int s){return vec3(noise(p,s),noise(p+vec3(31.4,0.,0.),s+3),noise(p+vec3(0.,17.7,0.),s+5));}
 /** How full a cube is, 1 is just right. What fell onto the wall beside it counts too, or water would gather there unseen. A wall is as full as what is next to it. */
 float full(ivec3 c){ivec3 q=clamp(c,ivec3(LO),N.n-1-ivec3(HI));float s=get(B,q,N).w;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(q[i]==1&&LO[i]>.5)s+=get(B,q-e,N).w;if(q[i]==N.n[i]-2&&HI[i]>.5)s+=get(B,q+e,N).w;}return s/(REST*clamp(.5+get(W,q,N).w,.4,1.));}
-void main(){ivec3 c=cell(N);vec4 m=texelFetch(A,ivec2(gl_FragCoord.xy),0),w=texelFetch(B,ivec2(gl_FragCoord.xy),0);vec2 ar=vec2(fract(m.w+.0005)*4.,floor(m.w+.0005)*.125);o3=vec4(full(c),m.w,ar);bvec3 k=greaterThan(w.xyz,vec3(1e-4));o=vec4(0.);for(int i=0;i<3;i++)if(k[i])o[i]=m[i]/w[i];o.w=pack(k);o2=o;if(o.w<.5)return;
+void main(){ivec3 c=cell(N);vec4 m=texelFetch(A,ivec2(gl_FragCoord.xy),0),w=texelFetch(B,ivec2(gl_FragCoord.xy),0);vec2 ar=vec2(max(fract(m.w+.0005)-.001,0.)*4.,floor(m.w+.0005)*.125);o3=vec4(full(c),m.w,ar);bvec3 k=greaterThan(w.xyz,vec3(1e-4));o=vec4(0.);for(int i=0;i<3;i++)if(k[i])o[i]=m[i]/w[i];o.w=pack(k);o2=o;if(o.w<.5)return;
   // Water full of bubbles is lighter, and rises where it is under water.
   float lift=ar.y>0.?ar.x/ar.y*.25*smoothstep(1.5,.5,abs(o.y)*H)*smoothstep(.7,1.,o3.x):0.;
   for(int i=0;i<3;i++){if(!k[i])continue;vec3 f=vec3(.5);f[i]=0.;vec3 x=world(vec3(c)+f),a=G*(1.-lift*2.);
