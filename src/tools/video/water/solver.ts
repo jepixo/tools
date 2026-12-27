@@ -1,5 +1,6 @@
 import { Card, gridOf, type Grid, type Pair, type Tex, type V3, type Val } from '../fire/grid';
 import { turned } from '../fire/look';
+import { Foam, type Froth } from './foam';
 import { FORCE_KINDS, SHAPE_KINDS, type Force, type Shape } from '../fire/solver';
 
 /** Water in a box. The water itself is particles, which never lose any of it and can fly apart into drops. In each step they hand their speed to a
@@ -12,9 +13,9 @@ import { FORCE_KINDS, SHAPE_KINDS, type Force, type Shape } from '../fire/solver
 export interface Source { shape: Shape; kind: 'fill' | 'flow'; /** Metres a second: how the water sets off, or how it flows out. */ push: V3; /** Whether it works in this step. A fill does so once. */ on: boolean; /** How much of its water comes out, 1 is a full stream. */ much: number }
 export interface Block { /** Stays the same while it moves, so its speed is known. */ id: string; shape: Shape }
 export interface Drain { shape: Shape }
-export interface Tank { size: V3; /** Cubes along the longest side. */ detail: number; floor: boolean; sides: boolean; top: boolean; /** The most particles there can be. */ most: number }
+export interface Tank { size: V3; /** Cubes along the longest side. */ detail: number; floor: boolean; sides: boolean; top: boolean; /** The most particles there can be, and flakes of foam. */ most: number; flakes?: number }
 export interface Flow { /** Metres a second every second, downwards. */ gravity: number; /** 1 keeps all splashes, 0 is calm and thick. */ lively: number; /** How thick it is, in square metres a second. Honey is about 0.01, but in a big box it needs more to look like it. */ thick: number; /** How much the surface pulls itself together. */ tension: number; drag: number; rounds: number }
-export interface Pool { tank: Tank; flow: Flow; sources: Source[]; forces: Force[]; blocks: Block[]; drains: Drain[]; seed: number; /** What a shape is made of: how much is in it, in its alpha. */ picture?: Tex; /** The share of that picture that is filled. */ filled?: number }
+export interface Pool { tank: Tank; flow: Flow; sources: Source[]; forces: Force[]; blocks: Block[]; drains: Drain[]; /** White water, if there is any. */ froth?: Froth; seed: number; /** What a shape is made of: how much is in it, in its alpha. */ picture?: Tex; /** The share of that picture that is filled. */ filled?: number }
 
 export const MOST_BLOCKS = 4, MOST_FORCES = 6, MOST_DRAINS = 2, EACH = 8;
 const ROWS = 6;
@@ -128,7 +129,7 @@ const longOf = (s: Shape, d: V3, filled = 1) => { const r = turned(s.turn), l = 
 
 type Level = { g: Grid; k: Tex; p: Pair };
 export class Water {
-  readonly n: Grid; readonly h: number; readonly size: V3; readonly side: number; readonly cap: number; private p: Pair; private v: Pair; private sum: Tex; private how: Tex; private rich: Tex; private u: Pair; private was: Tex; private walls: Tex; private moves: Tex; private thin?: Tex; private levels: Level[] = []; private blank: Tex;
+  readonly n: Grid; readonly h: number; readonly size: V3; readonly side: number; readonly cap: number; private p: Pair; private v: Pair; private sum: Tex; private how: Tex; private rich: Tex; private u: Pair; private was: Tex; private walls: Tex; private moves: Tex; private thin?: Tex; private levels: Level[] = []; foam?: Foam; private blank: Tex;
   /** Born since the start, and how much of a particle each source still owes. */ private born = 0; private owed: number[] = []; private last = new Map<string, V3>(); private solid = ''; steps = 0; time = 0;
   constructor(readonly card: Card, readonly tank: Tank) {
     const m = cubesOf(tank), n = m.map((x) => x + 2) as V3; this.n = gridOf(n); this.h = Math.max(...tank.size) / tank.detail; this.size = m.map((x) => x * this.h) as V3; const { w, h } = this.n;
@@ -140,9 +141,10 @@ export class Water {
   get many() { return Math.min(this.cap, this.born); }
   /** Where the particles are, how fast they go, how full each cube is, and where solids are. */
   get places() { return this.p.a; } get speeds() { return this.v.a; } get full() { return this.rich; } get solids() { return this.walls; }
+  /** Whether something solid stands in it. */ get blocked() { return this.last.size > 0; }
   get bytes() { return this.cap * 48 + this.n.w * this.n.h * 8 * 8 + this.levels.reduce((a, l) => a + l.g.w * l.g.h * 24, 0); }
-  reset() { const c = this.card; c.clear(this.p.a, this.p.b, [0, 0, 0, -1]); c.clear(this.v.a, this.v.b, this.sum, this.how, this.rich, this.u.a, this.u.b, this.was, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.born = 0; this.owed = []; this.last.clear(); this.solid = ''; this.steps = 0; this.time = 0; }
-  drop() { this.card.free(this.p, this.v, this.sum, this.how, this.rich, this.u, this.was, this.walls, this.moves, this.thin, this.blank, ...this.levels.flatMap((l) => [l.k, l.p])); }
+  reset() { const c = this.card; c.clear(this.p.a, this.p.b, [0, 0, 0, -1]); c.clear(this.v.a, this.v.b, this.sum, this.how, this.rich, this.u.a, this.u.b, this.was, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.born = 0; this.owed = []; this.last.clear(); this.solid = ''; this.steps = 0; this.time = 0; this.foam?.reset(); }
+  drop() { this.foam?.drop(); this.card.free(this.p, this.v, this.sum, this.how, this.rich, this.u, this.was, this.walls, this.moves, this.thin, this.blank, ...this.levels.flatMap((l) => [l.k, l.p])); }
 
   step(s: Pool, dt: number) {
     const c = this.card, N = this.n, { flow, tank } = s, on = Number, LO = [on(tank.sides), on(tank.floor), on(tank.sides)], HI = [on(tank.sides), on(tank.top), on(tank.sides)], body: Record<string, Val> = { SZ: this.size, TI: this.time, H: this.h, SEED: { i: Math.round(s.seed) }, PIC: s.picture ?? this.blank }, walls: Record<string, Val> = { W: this.walls, N, LO, HI }, SIDE = { i: this.side };
@@ -158,6 +160,7 @@ export class Water {
     for (let i = 0; i < 3; i++) c.turn(REACH, this.u, 'V', { N });
     c.run(MOVE, [this.p.b, this.v.b], { ...body, ...walls, P: this.p.a, V: this.v.a, V1: this.u.a, V0: this.was, S: this.moves, B: this.rich, DT: dt, LIVELY: flow.lively, SOLID: s.blocks.length ? 1 : 0, SPREAD: 0.25, DR: list(MOST_DRAINS, ROWS, s.drains.map((d) => rows(d.shape))), DRN: { i: Math.min(MOST_DRAINS, s.drains.length) } });
     [this.p.a, this.p.b] = [this.p.b, this.p.a]; [this.v.a, this.v.b] = [this.v.b, this.v.a]; this.steps++; this.time += dt;
+    if (s.froth && s.froth.much > 0) { this.foam ??= new Foam(c, N, tank.flakes ?? 32768); this.foam.step(s.froth, { P: this.p.a, V: this.v.a, side: this.side, many: this.many, U: this.u.a, B: this.rich, T: top.p.a, W: this.walls, N, H: this.h, LO: LO as V3, HI: HI as V3, gravity: flow.gravity, time: this.time, seed: s.seed }, dt, this.steps); } else if (this.foam) { this.foam.drop(); this.foam = undefined; }
   }
   /** Lets water in. A fill comes at once, a stream as much as flows through its shape. When there is no room left, the oldest water makes place. */
   private pour(s: Pool, dt: number, body: Record<string, Val>) {
