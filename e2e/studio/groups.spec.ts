@@ -28,7 +28,7 @@ test('nodes chosen together become a group, and the picture stays the same, also
 at(ALL, () => {
   test('a group opens and shows what is in it, and there is a way back', async ({ vid: page }) => {
     await still(page, '#406080'); await lay(page, [...ROW.map((n) => (n.id === 'c' ? n : { ...n, within: 'g' })), { id: 'g', kind: 'group', name: 'Two', v: {}, from: [] }]); await show(page); await expect.poll(() => drawn(page)).toEqual(['c', 'g']);
-    await box(page, 'g').getByRole('button', { name: 'Open the group' }).evaluate((b) => (b as HTMLElement).click()); await expect.poll(() => drawn(page)).toEqual(['a', 'b']); await expect(way(page)).toContainText('Two'); await expect(page.locator('.ng-gate:visible')).toHaveCount(4);
+    await box(page, 'g').getByRole('button', { name: 'Open the group' }).evaluate((b) => (b as HTMLElement).click()); await expect.poll(() => drawn(page)).toEqual(['a', 'b']); await expect(way(page)).toContainText('Two'); await expect(page.locator('.ng-view:visible .ng-gate')).toHaveCount(4);
     await way(page).getByRole('button', { name: 'Back out of the group' }).click(); await expect.poll(() => drawn(page)).toEqual(['c', 'g']); await expect(page.locator('.ng-way:visible')).toHaveCount(0);
   });
 });
@@ -54,6 +54,6 @@ test('a dial on the outside works on top of what is set inside, and takes keyfra
 
 test('a group is copied with everything in it and deleted as a whole, each in one step', async ({ vid: page }) => {
   await still(page, '#406080'); await lay(page, [...ROW.map((n) => (n.id === 'c' ? n : { ...n, within: 'g' })), { id: 'g', kind: 'group', name: 'Two', v: {}, from: [], face: { ins: ['a|from|0'], outs: ['b'] } }]); await show(page);
-  await menu(page, box(page, 'g')); await choose(page, 'Duplicate'); await expect.poll(async () => (await nodes(page)).length).toBe(8); const l = await nodes(page), two = l.filter((n) => n.kind === 'group'); expect(new Set(l.map((n) => n.id)).size).toBe(8); for (const g of two) expect(l.filter((n) => n.within === g.id).length).toBe(2); const other = two.find((n) => n.id !== 'g')!; expect(l.find((n) => n.within === other.id && `${n.id}|from|0` === other.face.ins[0])!.from).toEqual(['b']); expect(l.find((n) => n.id === 'c')!.from).toEqual([other.face.outs[0]]);
+  await menu(page, box(page, 'g')); await choose(page, 'Duplicate'); await expect.poll(async () => (await nodes(page)).length).toBe(7); const l = await nodes(page), two = l.filter((n) => n.kind === 'group'); expect(new Set(l.map((n) => n.id)).size).toBe(7); for (const g of two) expect(l.filter((n) => n.within === g.id).length).toBe(2); const other = two.find((n) => n.id !== 'g')!; expect(l.find((n) => n.within === other.id && `${n.id}|from|0` === other.face.ins[0])!.from).toEqual(['b']); expect(l.find((n) => n.id === 'c')!.from).toEqual([other.face.outs[0]]);
   await undo(page); await expect.poll(async () => (await nodes(page)).length).toBe(4); await menu(page, box(page, 'g')); await choose(page, 'Delete'); await expect.poll(async () => (await nodes(page)).map((n) => n.id)).toEqual(['c']); expect((await nodes(page))[0].from).toEqual(['in']); await undo(page); await expect.poll(async () => (await nodes(page)).length).toBe(4);
 });

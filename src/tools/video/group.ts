@@ -9,7 +9,7 @@ export interface Knob { /** One of `KNOBS`. */ id: string; to: Reach[] }
 /** What a dial on the outside does to one setting inside. `at` says for some positions of the dial by how much the setting is multiplied, or with `plus` what is added to it. Where the dial rests that has to be 1, or 0: then what was set inside stays as it is, and the dial works on top of it. */
 export interface Reach { node: string; dial: string; at: Pt[]; plus?: boolean }
 /** What stands on the outside of a group. Wires that cross its edge are there by themselves. */
-export interface Face { knobs?: Knob[]; /** Settings of nodes inside, as `n:node:dial`. */ rows?: string[]; /** Inputs of nodes inside, as `node|port|slot`, with or without a wire. */ ins?: string[]; /** Outputs of nodes inside, as `node` or `node:output`. */ outs?: string[]; /** A list of ready-made looks for a node inside. */ pick?: { list: string; node: string } }
+export interface Face { knobs?: Knob[]; /** Settings of nodes inside, as `n:node:dial`. */ rows?: string[]; /** Inputs of nodes inside, as `node|port|slot`, with or without a wire. */ ins?: string[]; /** Outputs of nodes inside, as `node` or `node:output`. */ outs?: string[]; /** A list of ready-made looks for a node inside. */ pick?: { list: string; node: string; /** What that node was set to at first, to go back to. */ own?: Record<string, number> } }
 
 export const isGroup = (n?: ColourNode) => n?.kind === 'group';
 /** The groups that something is in, from the inside out. */
