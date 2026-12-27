@@ -8,12 +8,12 @@ import { inner, isGroup, undone } from '../group';
 import { fullOf, listOf } from '../model';
 import { named, type ColourNode } from '../nodes';
 import type { V3 } from './grid';
-import { along, handlesOf, hull, pictureOf, seen, spun, sunTo, under, type Grip } from './handles';
+import { BOXED, along, handlesOf, hull, pictureOf, seen, spun, sunTo, under, type Grip } from './handles';
 import { isFire } from './nodes';
 
 /** Whether a node of a fire is chosen, so that the fire and what lights it can be grabbed in the player. */
 /** The Fire Picture of a group, so that a whole fire can be moved while it is one node. */
-const burns = (l: ColourNode[], n: ColourNode) => (isGroup(n) ? inner(l, n.id).find((x) => x.op === 'fire' && !x.off) : undefined);
+const burns = (l: ColourNode[], n: ColourNode) => (isGroup(n) ? inner(l, n.id).find((x) => BOXED.includes(x.op!) && !x.off) : undefined);
 export const useFireOver = () => { const { s, clip, node } = useGrade(); return !!clip && !!s.fire && !!node && s.colour.node === node.id && (isFire(node) || !!burns(listOf(clip, 'nodes'), node)) && !s.engine.exporting && !s.playing; };
 const ICONS = { sun: IconSunHigh, lamp: IconBulb, spot: IconViewfinder, aim: IconFocus2, shape: IconFlame, force: IconArrowsMove };
 const round = (x: number, k: number) => Math.round(x * k) / k, css = (c: V3) => `rgb(${c.map((x) => Math.round(255 * Math.min(1, x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055))).join(' ')})`;
@@ -39,7 +39,7 @@ export const FireOver: React.FC = () => {
   const KEYS: Record<string, P2> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }, nudge = (e: React.KeyboardEvent, t: Grip) => { const k = KEYS[e.key]; if (!k || t.held) return; e.preventDefault(); e.stopPropagation(); const m = e.shiftKey ? 5 : 1; if (t.kind === 'sun') aimed(t, [t.round! + k[0] * m, clamp(t.up! + k[1] * m, -89, 89)], 'firekeys'); else place(t, t.at.map((x, i) => x + (view.x[i] * k[0] + view.y[i] * k[1]) * 0.02 * m) as V3, 'firekeys'); };
 
   /* The fire itself. */
-  const own = !h.grips.some((t) => t.id === node.id), held = { place: !!pic.ins?.place, turn: !!pic.ins?.turn, scale: !!pic.ins?.scale }, put = (p: { place?: V3; turn?: V3; scale?: number }, tag: string) => set(pic.id, 'fire', { ...(p.place && !held.place ? three('place', p.place, 20, 100) : {}), ...(p.turn && !held.turn ? three('turn', p.turn, 360, 10) : {}), ...(p.scale && !held.scale ? { scale: clamp(round(p.scale, 100), 0.05, 20) } : {}) }, tag);
+  const own = !h.grips.some((t) => t.id === node.id), held = { place: !!pic.ins?.place, turn: !!pic.ins?.turn, scale: !!pic.ins?.scale }, put = (p: { place?: V3; turn?: V3; scale?: number }, tag: string) => set(pic.id, pic.op!, { ...(p.place && !held.place ? three('place', p.place, 20, 100) : {}), ...(p.turn && !held.turn ? three('turn', p.turn, 360, 10) : {}), ...(p.scale && !held.scale ? { scale: clamp(round(p.scale, 100), 0.05, 20) } : {}) }, tag);
   const plus = (a: V3, d: V3, k: number) => a.map((x, i) => x + d[i] * k) as V3, centre = seen(view, mid, wide), high = ref.current?.clientHeight ? (ref.current.clientHeight * b.h) / H : 240, reach = (70 / high) * 2 * view.tall * Math.max(0.1, centre.far), axis = (p: V3) => { const q = seen(view, p, wide); return [(q.x - centre.x) * wide, q.y - centre.y] as P2; };
   /** An axis on the picture: which way it goes and how far a metre is. One that points at you is drawn aslant, so that it can still be pulled. */
   const arrow = (d: V3) => { const e = 0.02 * centre.far, a = axis(plus(mid, d, e)), full = e / (2 * view.tall * centre.far), size = Math.hypot(...a); if (size > full * 0.35) return { x: a[0] / size, y: a[1] / size, metre: size / e }; const t = seen(view, plus(mid, d, 1), wide).far < centre.far ? 1 : -1; return { x: -0.707 * t, y: 0.707 * t, metre: full / e }; };
