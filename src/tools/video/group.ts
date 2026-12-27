@@ -66,3 +66,7 @@ export const again = (l: ColourNode[], group: string): { list: ColourNode[]; id:
 };
 /** Puts something of a node inside on the outside of its group, or takes it off again. */
 export const shown = (l: ColourNode[], group: string, what: 'rows' | 'ins' | 'outs', id: string): ColourNode[] => l.map((n) => { if (n.id !== group) return n; const now = n.face?.[what] ?? []; return { ...n, face: { ...n.face, [what]: now.includes(id) ? now.filter((x) => x !== id) : [...now, id] } }; });
+/** The node of each group that was worked on last. Only how it is looked at, so it is not saved. */
+export const worked = new Map<string, string>();
+/** Where to look when a group is opened: at the node that was worked on last, or the one that makes its picture. */
+export const heart = (l: ColourNode[], id: string): string | undefined => { const m = inner(l, id), last = worked.get(id); return (m.find((n) => n.id === last) ?? m.find((n) => n.seen && n.within === id) ?? m.find((n) => n.id === bare(doors(l, id).outs[0]?.a ?? '')))?.id; };

@@ -8,7 +8,7 @@ import { CurveBody, afresh, useGrade, usePicture, type Grade } from './colour';
 import { FIRE_LOOKS, lookNode } from './fire/presets';
 import { FABRICS } from './cloth/fabrics';
 import { fabricNode } from './cloth/presets';
-import { above, plainRef, portName, shown } from './group';
+import { above, heart, plainRef, portName, shown } from './group';
 import { fires } from './engine';
 import { scripts } from './grader';
 import { inside, valueOf, type Dial, type Layer, type Selection } from './model';
@@ -78,7 +78,7 @@ export const ShadeRow: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: Col
   const [home] = above(g.nodes, x.door ? x.door.node : n.id), key = x.sock && (x.door || home) ? (x.shade === 'out' ? (x.door ? x.id : plainRef(g.nodes, `${n.id}:${x.id}`)) : x.door ? x.id : portName(n.id, `ins:${x.id}`)) : '', side = x.shade === 'out' ? 'outs' as const : 'ins' as const, outer = g.nodes.find((q) => q.id === (x.door ? n.id : home)), stays = !!outer?.face?.[side]?.includes(key);
   const acts = (): Acts => [!!key && !!outer && { name: stays ? `Take it off the outside of ${labelOf(outer, g.nodes)}` : `Put it on the outside of ${labelOf(outer, g.nodes)}`, off: !!x.door && x.fed, icon: <IconLogout2 size={17} />, run: () => g.edit((l) => shown(l, outer.id, side, key)) }, x.open !== undefined && { name: x.open ? 'Fold' : 'Unfold', run: turn }, !!ids.length && { name: 'Reset', icon: <IconRotateClockwise2 size={17} />, run: () => afresh({ ...g, node: n, at: g.nodes.findIndex((q) => q.id === n.id) }, x.dials!.map((d) => d.id), (q) => q) }];
   if (x.shade === 'pick') return <div className="nr-extra is-line" style={style}><Pick g={g} n={n} name={x.name} /></div>;
-  if (x.shade === 'enter') return <div className="nr-extra is-line" style={style}><button type="button" className="nr-act" onClick={() => { s.setColour({ into: n.id, node: NONE }); }}><IconFolderOpen size={13} />Open the group</button></div>;
+  if (x.shade === 'enter') return <div className="nr-extra is-line" style={style}><button type="button" className="nr-act" onClick={() => { s.setColour({ into: n.id, node: heart(g.nodes, n.id) ?? NONE }); }}><IconFolderOpen size={13} />Open the group</button></div>;
   if (x.shade === 'out') return <div className="nr nr-sock is-out" style={style} {...(key ? menu(acts, x.name) : {})}><span>{x.name}</span>{port}</div>;
   if (x.shade === 'fold') return <button type="button" className={cx('nr-tile', x.used && 'is-used')} data-tile={x.id} aria-expanded={x.open} style={{ paddingLeft: 9 }} onPointerDown={(e) => e.stopPropagation()} onClick={turn} {...menu(acts, x.name)}><IconChevronDown size={13} /><span>{x.name}</span>{x.used && <i />}</button>;
   if (x.shade === 'ramp') return <div className="nr-extra is-ramp" style={style} {...menu(acts, x.name)}><Ramp s={s} sel={sel} n={n} dials={x.dials!} at={Number(x.id)} flip={flip} /></div>;

@@ -57,3 +57,11 @@ test('a group is copied with everything in it and deleted as a whole, each in on
   await menu(page, box(page, 'g')); await choose(page, 'Duplicate'); await expect.poll(async () => (await nodes(page)).length).toBe(7); const l = await nodes(page), two = l.filter((n) => n.kind === 'group'); expect(new Set(l.map((n) => n.id)).size).toBe(7); for (const g of two) expect(l.filter((n) => n.within === g.id).length).toBe(2); const other = two.find((n) => n.id !== 'g')!; expect(l.find((n) => n.within === other.id && `${n.id}|from|0` === other.face.ins[0])!.from).toEqual(['b']); expect(l.find((n) => n.id === 'c')!.from).toEqual([other.face.outs[0]]);
   await undo(page); await expect.poll(async () => (await nodes(page)).length).toBe(4); await menu(page, box(page, 'g')); await choose(page, 'Delete'); await expect.poll(async () => (await nodes(page)).map((n) => n.id)).toEqual(['c']); expect((await nodes(page))[0].from).toEqual(['in']); await undo(page); await expect.poll(async () => (await nodes(page)).length).toBe(4);
 });
+
+at(['desktop', 'upright'], () => {
+  test('a fire opens at a size that can be read, at the node that makes its picture', async ({ vid: page }) => {
+    test.setTimeout(120_000); await still(page, '#000000'); await page.evaluate(() => { const s = window.S(); s.engine.seek(0); s.fire(); }); await expect.poll(async () => (await nodes(page)).some((n) => n.kind === 'group')).toBe(true); await show(page); const l = await nodes(page), g = l.find((n) => n.kind === 'group')!, pic = l.find((n) => n.op === 'fire')!, sim = l.find((n) => n.op === 'firesim')!;
+    await box(page, g.id).getByRole('button', { name: 'Open the group' }).evaluate((b) => (b as HTMLElement).click()); await expect.poll(async () => (await box(page, pic.id).boundingBox())?.width ?? 0).toBeGreaterThan(80); expect(await page.evaluate(() => window.S().colour.node)).toBe(pic.id);
+    const view = (await page.locator('.ng-view:visible').first().boundingBox())!; for (const n of [pic, sim]) { const b = (await box(page, n.id).boundingBox())!; expect(b.x).toBeGreaterThan(view.x - 2); expect(b.x + b.width).toBeLessThan(view.x + view.width + 2); }
+  });
+});

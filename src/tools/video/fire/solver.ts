@@ -10,9 +10,9 @@ export type ShapeKind = 'ball' | 'box' | 'tube' | 'ring' | 'cone' | 'picture';
 export const SHAPE_KINDS: ShapeKind[] = ['ball', 'box', 'tube', 'ring', 'cone', 'picture'];
 export interface Shape { kind: ShapeKind; pos: V3; /** Degrees round x, y and z. */ turn: V3; /** Half of its width, height and depth. */ size: V3; soft: number; /** How far noise eats into its edge, how fine the noise is, and how fast it changes. */ rough: number; grain: number; pace: number }
 export interface Emitter { shape: Shape; smoke: number; fuel: number; heat: number; /** Metres a second. */ push: V3; /** Blows the air apart. */ blast: number; /** 0 while a burst rests. */ on: number }
-export type ForceKind = 'wind' | 'point' | 'twist' | 'noise' | 'drag' | 'tornado';
-export const FORCE_KINDS: ForceKind[] = ['wind', 'point', 'twist', 'noise', 'drag', 'tornado'];
-export interface Force { kind: ForceKind; pos: V3; dir: V3; power: number; radius: number; /** Noise: how fine and how fast. A tornado: how fast it rises, as a share of how fast it spins, and how much it sways. */ grain: number; pace: number }
+export type ForceKind = 'wind' | 'point' | 'twist' | 'noise' | 'drag' | 'tornado' | 'stream';
+export const FORCE_KINDS: ForceKind[] = ['wind', 'point', 'twist', 'noise', 'drag', 'tornado', 'stream'];
+export interface Force { kind: ForceKind; pos: V3; dir: V3; power: number; radius: number; /** Noise: how fine and how fast. A tornado: how fast it rises, as a share of how fast it spins, and how much it sways. A stream takes the air along until it goes as fast as `power`: what a fire feels that is carried through it. */ grain: number; pace: number }
 export interface Solid { shape: Shape; /** How fast it moves. */ vel: V3 }
 export interface Box { size: V3; /** Cubes along the longest side. */ detail: number; /** The smoke has this many times finer cubes than the air. */ fine: 1 | 2; floor: boolean; sides: boolean; top: boolean }
 export interface Physics { lift: number; weight: number; /** How fast heat is lost. */ cool: number; /** Share of the smoke that fades each second. */ fade: number; burn: number; ignite: number; warm: number; soot: number; /** How much burning blows the air up. */ gas: number; /** Seconds a flame lives on. */ life: number; swirl: number; /** Swirls that are smaller than the cubes of the air. */ curls: number; shred: number; drag: number; sharp: number; /** How much cooling flames spread at their edges. */ melt: number; /** How often the pressure is solved a step. */ rounds: number }
@@ -95,7 +95,7 @@ void main(){ivec3 c=cell(N);vec3 p=vec3(c)+.5,x=p*H-vec3(SZ.x*.5,0.,SZ.z*.5),v=g
   for(int i=0;i<FON;i++){vec4 a=FO[i*3],b=FO[i*3+1],g=FO[i*3+2];int k=int(a.w);vec3 r=x-a.xyz;float far=length(r),w=b.w>0.?smoothstep(b.w,0.,far):1.;
     if(k==0)f+=(b.xyz*g.x-v)*2.*w*(b.w>0.?1.:max(here,.25));else if(k==1)f+=r/(far+1e-3)*g.x*w;
     else if(k==2){vec3 n=normalize(b.xyz+1e-6),q=r-n*dot(r,n);float l=length(q);w=b.w>0.?smoothstep(b.w,0.,l):1.;f+=(cross(n,q/(l+1e-3))*g.x-q/(l+1e-3)*abs(g.x)*.35)*w;}
-    else if(k==3)f+=storm(x*g.y+vec3(0.,-TI*g.z,TI*g.z*.3),SEED+23+i)*g.x*w*max(here,.05);else if(k==4)f-=v*g.x*w;else f+=(whirlwind(x-a.xyz,g.x,max(b.w,.02),g.y,g.z,b.xz)-v)*8.;}
+    else if(k==3)f+=storm(x*g.y+vec3(0.,-TI*g.z,TI*g.z*.3),SEED+23+i)*g.x*w*max(here,.05);else if(k==4)f-=v*g.x*w;else if(k==6)f+=b.xyz*(g.x-dot(v,b.xyz))*g.y;else f+=(whirlwind(x-a.xyz,g.x,max(b.w,.02),g.y,g.z,b.xz)-v)*8.;}
   o=vec4(f,0.);}`;
 /** Puts the push on the sides of the cubes, and stops the air at walls and things. */
 const APPLY = `uniform sampler2D V,F;uniform Grid N;uniform float DT,H;uniform vec3 LO;${SOLIDS}out vec4 o;void main(){ivec3 c=cell(N);vec3 v=get(V,c,N).xyz,a=get(F,c,N).xyz;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;v[i]+=.5*(a[i]+get(F,c-e,N)[i])*DT;if(c[i]==0)v[i]*=LO[i];
