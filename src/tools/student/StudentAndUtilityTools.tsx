@@ -1,4 +1,3 @@
-import { Color } from '../parts/Color';
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Download } from 'lucide-react';
@@ -151,29 +150,6 @@ export const PasswordGenTool: React.FC<ToolContextProps> = () => {
         <button type="button" className="btn-ye" onClick={() => copyToClipboard(pw)}>{t('common.copy')}</button>
       </div>
       <div className="stat-card"><Drum each style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{pw}</Drum></div>
-    </div>
-  );
-};
-
-/* 7. Color Converter */
-export const ColorConverterTool: React.FC<ToolContextProps> = ({ preset }) => {
-  const [hex, setHex] = useState((preset?.text as string)?.startsWith('#') ? (preset?.text as string) : '#1f3dff');
-  const clean = hex.replace('#', '');
-  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
-  const valid = /^[0-9a-f]*$/i.test(clean);
-  const r = parseInt(full.slice(0, 2), 16) || 0;
-  const g = parseInt(full.slice(2, 4), 16) || 0;
-  const b = parseInt(full.slice(4, 6), 16) || 0;
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <div className="row">
-        <Color label="HEX" value={valid ? `#${full}` : '#000000'} onChange={setHex} />
-        <input className="input mono" style={{ maxWidth: 160 }} value={hex} onChange={(e) => setHex(e.target.value)} />
-      </div>
-      <div className="grid-2">
-        <div className="stat-card"><div className="stat-label">HEX</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{valid ? `#${full.toUpperCase()}` : '—'}</Drum></div>
-        <div className="stat-card"><div className="stat-label">RGB</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{valid ? `rgb(${r}, ${g}, ${b})` : '—'}</Drum></div>
-      </div>
     </div>
   );
 };

@@ -4,7 +4,8 @@ import shell from './shell';
 import studio from './studio';
 import small from './small';
 import film from './film';
+import apart from './apart';
 import tools from './tools';
 
-const bundle: LocaleBundle = { messages: { ...ui, ...shell, ...studio, ...small, ...film }, tools };
+const bundle: LocaleBundle = { messages: { ...ui, ...shell, ...studio, ...small, ...film, ...apart }, tools };
 export default bundle;

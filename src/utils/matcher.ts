@@ -55,7 +55,7 @@ export function detectContent(raw: string): ContentDetection | null {
     }
   }
 
-  if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s) || /^rgba?\(/i.test(s) || /^hsla?\(/i.test(s)) {
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s) || /^(rgb|hsl|hsv|hsb)a?\(|^(hwb|(device-)?cmyk|(ok)?lab|(ok)?lch|xyz|color)\([^()]*\)$/i.test(s)) {
     return { message: 'Color value detected.', toolIds: ['color', 'contrast'] };
   }
 
