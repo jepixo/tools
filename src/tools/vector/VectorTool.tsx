@@ -35,7 +35,7 @@ export const VectorTool: React.FC<ToolContextProps> = ({ attachedFiles, attached
   return (
     <div className="field pho" style={{ gap: 12 }}>
       <DropZone accept={clean ? '.svg' : 'image/*'} label={t(clean ? 'sm.drop-svg' : 'ph.drop-one')} />
-      {clean && !file && <textarea className="mono" rows={7} aria-label={t('sm.type-here')} placeholder="<svg …>" value={text} onChange={(e) => setText(e.target.value)} />}
+      {clean && !file && <textarea className="textarea mono" rows={7} aria-label={t('sm.type-here')} placeholder="<svg …>" value={text} onChange={(e) => setText(e.target.value)} />}
       {err && <div className="notice warn" role="alert">{err}</div>}
       {svg && <div className="pho-svg"><img src={url} alt={name} /></div>}
       {from && <p className="pho-hint" role="status">{busy ? t('common.working') : svg && was ? t(size < was ? 'ph.smaller' : 'ph.sizes', { was: formatBytes(was), now: formatBytes(size), part: Math.round((1 - size / was) * 100) }) : ''}</p>}

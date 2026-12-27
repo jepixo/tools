@@ -49,7 +49,7 @@ export const WordTool: React.FC<ToolContextProps> = ({ attachedText, preset }) =
   const save = async () => { setBusy(true); try { if (lines) { setOut({ blob: new Blob([svg], { type: 'image/svg+xml' }), name: `${t('sm.text')}.svg` }); return; } const n = node(), c = drawn(n, Math.min(12, size / Math.max(n.w, 1))), blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png')); if (!blob) throw new Error(); setOut({ blob, name: `${t('sm.text')}.png` }); } catch (e) { console.warn(e); setErr(t('img.conversionFailed')); } finally { setBusy(false); } };
   return (
     <div className="field pho" style={{ gap: 12 }}>
-      <textarea rows={2} maxLength={400} aria-label={t('ph.words')} placeholder={t('ph.your-words')} value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea className="textarea" rows={2} maxLength={400} aria-label={t('ph.words')} placeholder={t('ph.your-words')} value={text} onChange={(e) => setText(e.target.value)} />
       {err && <div className="notice warn" role="alert">{err}</div>}
       {words.trim() && (lines ? svg && <div className="pho-svg"><img src={url} alt={words} /></div> : <div className={`pho-svg${wantsDark(look) ? ' is-dark' : ''}`}><canvas ref={view} role="img" aria-label={words} style={{ maxWidth: '100%', maxHeight: 'min(34vh, 460px)' }} /></div>)}
       {!lines ? <>
