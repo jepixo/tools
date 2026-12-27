@@ -2387,7 +2387,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Film Grain & Old Film',
     category: 'Images',
     description: 'Add film grain, dust and scratches, or make a photo look like a VHS tape or an old screen',
-    keywords: ['film grain', 'add grain', 'old film effect', 'analog photo', 'vhs photo', 'vhs effect photo', 'film dust', 'scratches', 'crt effect', 'retro tv'],
+    keywords: ['film grain', 'add grain', 'old film effect', 'analog photo', 'vhs photo', 'vhs effect photo', 'vhs effect on a photo', 'film dust', 'scratches', 'crt effect', 'retro tv'],
     phrases: ['add film grain to a photo', 'make a picture look like old film', 'vhs photo', 'vhs effect on a photo'],
     accepts: ['image'],
     component: photo('grain'),
