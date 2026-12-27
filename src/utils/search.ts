@@ -19,14 +19,14 @@ function apart(a: string, b: string) {
   return d[a.length][b.length];
 }
 
-interface Card { tool: ToolDefinition; name: Set<string>; says: Set<string>; about: Set<string>; lines: string[][]; plain: string[]; exact: Set<string>; ways: string[][] }
+interface Card { tool: ToolDefinition; name: Set<string>; says: Set<string>; about: Set<string>; lines: string[][]; plain: string[]; exact: Set<string>; asked: Set<string>; ways: string[][] }
 interface Index { cards: Card[]; weight: (w: string) => number; known: Map<string, number>; long: string[]; plain: Set<string> }
 const made = new WeakMap<ToolDefinition[], Index>();
 function indexOf(tools: ToolDefinition[]): Index {
   const had = made.get(tools); if (had) return had; const known = new Map<string, number>();
   const cards = tools.map((tool): Card => {
     const own = wordsOf(tool.name), lines = [...tool.keywords, ...tool.phrases], name = new Set(own.map(norm)), says = new Set([...name, ...lines.flatMap((l) => telling(l).map(norm))]); says.forEach((w) => known.set(w, (known.get(w) ?? 0) + 1));
-    return { tool, name, says, about: new Set(wordsOf(tool.description).map(norm)), lines: [tool.name, ...lines].map((l) => telling(l).map(norm)).filter((l) => l.length), plain: [...new Set([...own, ...lines.flatMap(wordsOf)])], exact: new Set(tool.keywords), ways: [tool.name, ...tool.keywords].map(wordsOf).filter((w) => w.indexOf('to') > 0) };
+    return { tool, name, says, about: new Set(wordsOf(tool.description).map(norm)), lines: [tool.name, ...lines].map((l) => telling(l).map(norm)).filter((l) => l.length), plain: [...new Set([...own, ...lines.flatMap(wordsOf)])], exact: new Set(tool.keywords), asked: new Set(tool.phrases), ways: [tool.name, ...tool.keywords].map(wordsOf).filter((w) => w.indexOf('to') > 0) };
   });
   const index: Index = { cards, known, long: [...known.keys()].filter((w) => w.length > 3), plain: new Set(cards.flatMap((c) => c.plain)), weight: (w) => Math.log((tools.length + 1) / ((known.get(w) ?? 0) + 1)) + 0.3 }; made.set(tools, index); return index;
 }
@@ -40,7 +40,7 @@ export function rank(tools: ToolDefinition[], query: string): { tool: ToolDefini
   const full = (half ? raw.slice(0, -1) : raw).filter((w) => !SMALL.has(w) || raw.length === 1).map(norm).map((w) => (known.has(w) || w.length < 4 ? w : long.find((v) => apart(w, v) <= 1) ?? w));
   const all = full.reduce((s, w) => s + weight(w), 0) + (half ? 2 : 0) || 1, to = raw.length <= 5 ? raw.indexOf('to') : -1, from = to > 0 && raw[to + 1] ? [norm(raw[to - 1]), norm(raw[to + 1])] : null;
   return cards.map((c) => {
-    let score = c.tool.name.toLowerCase() === text || c.tool.id === text ? 8 : c.exact.has(text) ? 5 : 0, near = 0, fit = 0;
+    let score = c.tool.name.toLowerCase() === text || c.tool.id === text ? 8 : c.exact.has(text) ? 5 : c.asked.has(text) ? 1 : 0, near = 0, fit = 0;
     for (const line of c.lines) { let hit = 0, len = 0; for (const w of line) len += weight(w); for (const w of full) if (line.includes(w)) hit += weight(w); near = Math.max(near, (2 * hit) / (all + (len || 1))); }
     for (const w of full) fit += weight(w) * (c.name.has(w) ? 1 : c.says.has(w) ? 0.6 : c.about.has(w) ? 0.25 : 0);
     if (half) { const name = wordsOf(c.tool.name); fit += name[0]?.startsWith(half) ? 2.4 : name.some((w) => w.startsWith(half)) ? 2 : c.plain.some((w) => w.startsWith(half)) ? 1.2 : 0; }

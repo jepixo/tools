@@ -84,8 +84,7 @@ export const PhotoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
         let name = `${baseName(f.name)}-${r.tag}.${FORMAT_META[kind].ext}`; for (let n = 2; done.some((d) => d.name === name); n++) name = `${baseName(f.name)}-${r.tag}-${n}.${FORMAT_META[kind].ext}`; done.push({ blob, name });
       } catch (e) { console.warn(e); failed.push((e as Error).message === 'graphics' ? t('ph.no-graphics') : t('daw.unreadable', { name: f.name })); }
     }
-    if (failed.length) setErr([...new Set(failed)].join('\n')); setBusy(''); if (!done.length) return;
-    if (done.length === 1) return setOut(done[0]); const { default: Zip } = await import('jszip'), z = new Zip(); done.forEach((d) => z.file(d.name, d.blob)); const blob = await z.generateAsync({ type: 'blob' }); if (!gone()) setOut({ blob, name: `${r.tag}.zip` });
+    const tell = () => { if (failed.length) setErr([...new Set(failed)].join('\n')); setBusy(''); }; if (done.length < 2) { tell(); if (done.length) setOut(done[0]); return; } const { default: Zip } = await import('jszip'), z = new Zip(); done.forEach((d) => z.file(d.name, d.blob)); const blob = await z.generateAsync({ type: 'blob' }); if (gone()) return; tell(); setOut({ blob, name: `${r.tag}.zip` });
   };
 
   const kind = fmt === 'same' ? (file ? same(file) : 'png') : fmt, lossy = files.some((f) => FORMAT_META[fmt === 'same' ? same(f) : fmt].lossy), big = photo && Math.max(photo.full.width, photo.full.height) > 8192, hint = pick.dip === 'grey' ? 'ph.press-grey' : pick.dip ? 'ph.press-colour' : pick.spot || pick.level ? 'ph.press-place' : null, ready = !!files.length && (!r.lut || !!lut);

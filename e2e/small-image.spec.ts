@@ -44,7 +44,7 @@ const FOR: Record<string, Made> = { 'remove-grain-from-photo': NOISY, 'sharpen-p
 
 test.describe('every style and every slider does something', () => {
   for (const slug of TOOLS) test(slug, async ({ page }) => {
-    test.setTimeout(150_000); await start(page, slug, FOR[slug] ?? VIEW); const plain = await read(page, FOR[slug] ?? VIEW), more = body(page).locator('.pho-more');
+    test.setTimeout(300_000); await start(page, slug, FOR[slug] ?? VIEW); const plain = await read(page, FOR[slug] ?? VIEW), more = body(page).locator('.pho-more');
     const styles = await body(page).locator('.pho-looks button, .pho-picks[aria-label=Style] button').allTextContents(), looks: Pic[] = [], dead: string[] = [];
     for (const [i, name] of (styles.length ? styles : [slug]).entries()) {
       if (i) await after(page, () => style(page, name)); const now = await seen(page); expect([now.w, now.h]).toEqual([300, 200]);

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Download, Play, Square } from 'lucide-react';
+import { Bandage, ChevronDown, Download, Eraser, Play, Square, Undo2, Volume1 } from 'lucide-react';
 import { DropZone } from '../../../components/DropZone';
 import { useI18n, type I18n, type MessageKey } from '../../../i18n';
 import type { ToolContextProps } from '../../../types/tool';
@@ -10,9 +10,12 @@ import { Select } from '../../parts/Select';
 import { useResult } from '../../parts/files';
 import { RATE, canSing, song } from '../../video/film';
 import { KINDS, type Param } from '../devices';
-import { loudness, peakOf, toDb, wav } from '../dsp';
+import { loudness, peakOf, repaint, toAmp, toDb, wav } from '../dsp';
 import { LOUD, Player, RATES, leveled, mixdown, pieceOf, ring, totalOf, trackOf, type Project } from '../mixer';
-import { fromP, say, toP } from '../studio';
+import { heatPicture } from '../spectrum';
+import { freqAt, freqTo, fromP, hz, say, toP } from '../studio';
+import { Heat, type Mark, type View } from './Heat';
+import { Mic } from './Mic';
 import { QUIET, RECIPES, controlsOf, devicesOf, kindsOf, learnt, nameOf, quietest, startOf, stylesOf, type Control, type Recipe, type Values } from './recipes';
 import './small.css';
 
@@ -60,6 +63,11 @@ const single = (b: AudioBuffer) => { if (b.numberOfChannels < 2) return b; const
 const within = (b: AudioBuffer) => { const top = peakOf(b); if (top <= 1) return b; const n = new AudioBuffer({ length: b.length, numberOfChannels: b.numberOfChannels, sampleRate: b.sampleRate }), k = 0.985 / top; for (let c = 0; c < b.numberOfChannels; c++) { const from = b.getChannelData(c), to = n.getChannelData(c); for (let i = 0; i < to.length; i++) to[i] = from[i] * k; } return n; };
 const projectOf = (id: string, name: string, buffer: AudioBuffer, fx: Project['master']['fx']): Project => ({ tracks: [{ ...trackOf(name, ''), id: 'small', clips: [{ ...pieceOf(name, buffer), id }], fx }], master: { gain: 1, fx: [] } });
 
+/** A marked part and what was done to it: filled in from what is around it, or made quieter by so many decibels. */
+interface Edit extends Mark { how: 'heal' | number }
+const change = (b: AudioBuffer, e: Edit) => repaint(b, e.a, e.z, e.lo, e.hi, e.how === 'heal' ? 'heal' : e.how === -Infinity ? 0 : toAmp(e.how));
+const TOP = 20000;
+
 /** One small sound tool, whichever recipe it is opened with: drop a sound, turn a few knobs while it plays, save it. */
 export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }) => {
   const { t, intlLocale } = useI18n(), r: Recipe = RECIPES[preset!.recipe as string], file = attachedFiles[0] ?? null;
@@ -68,9 +76,10 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const [quiet, setQuiet] = useResult<number | null>(buf, null), [open, setOpen] = useState(false), [plain, setPlain] = useState(false), [playing, setPlaying] = useState(false);
   const [songs, setSongs] = useState<string[]>([]), [w, setW] = useState<Written>({ ext: 'wav', bits: 16, rate: 0, kbps: 192 });
   const [busy, setBusy] = useState(false), [out, setOut] = useResult<{ blob: Blob; name: string; of: object } | null>(file, null);
+  const [view, setView] = useResult<View | null>(buf, null), [mark, setMark] = useResult<Mark | null>(buf, null), [edits, setEdits] = useResult<Edit[]>(buf, []), [healed, setHealed] = useResult<AudioBuffer | null>(buf, null), [mending, setMending] = useState(false);
   const player = useMemo(() => new Player(), []), job = useRef(0), baked = useRef<{ of: AudioBuffer; key: string; made: AudioBuffer } | null>(null), ids = useRef(new WeakMap<AudioBuffer, string>());
   // A new object whenever something changes that the file depends on. A file made before that is out of date.
-  const state = useMemo(() => ({}), [buf, v, picked, w, quiet]), fresh = out?.of === state ? out : null;
+  const state = useMemo(() => ({}), [buf, v, picked, w, quiet, healed, r.heat && !r.marks && view]), fresh = out?.of === state ? out : null;
   useEffect(() => { let on = true; void canSing().then((l) => on && setSongs(l)); return () => { on = false; }; }, []);
   useEffect(() => { player.open = true; player.onState = () => setPlaying(player.playing); return () => { job.current++; player.close(); }; }, [player]);
 
@@ -86,7 +95,7 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const at = buf && r.learns ? quiet ?? quietest(buf) : 0, print = useMemo(() => (buf && r.learns ? learnt(buf, at) : null), [buf, at]);
   const key = JSON.stringify((r.own ?? []).map((q) => v[q.id]));
   /** The sound the plugins get. */
-  const ready = async (): Promise<AudioBuffer> => { if (!r.bake) return buf!; const had = baked.current; if (had?.of === buf && had!.key === key) return had!.made; const made = await r.bake(buf!, v); baked.current = { of: buf!, key, made }; return made; };
+  const ready = async (): Promise<AudioBuffer> => { if (!r.bake) return healed ?? buf!; const had = baked.current; if (had?.of === buf && had!.key === key) return had!.made; const made = await r.bake(buf!, v); baked.current = { of: buf!, key, made }; return made; };
   const fxOf = (on: boolean) => (r.idle?.(v) ? [] : devicesOf(r, picked, v, { on, print })), idOf = (b: AudioBuffer) => { if (!ids.current.has(b)) ids.current.set(b, Math.random().toString(36).slice(2)); return ids.current.get(b)!; };
   const project = async () => { const b = plain ? buf! : await ready(); return projectOf(idOf(b), file!.name, b, fxOf(!plain)); };
   const total = buf ? buf.duration : 0, lasting = useRef(0);
@@ -96,7 +105,7 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
     if (!buf || !playing) return; const ask = ++asked.current;
     const wait = setTimeout(async () => { try { const p = await project(); if (ask !== asked.current || !player.playing) return; lasting.current = totalOf(p.tracks) + ring(p); player.load(p); } catch (e) { console.warn(e); } }, r.bake && baked.current?.key !== key && !plain ? 250 : 0);
     return () => clearTimeout(wait);
-  }, [v, picked, plain, print, playing]);
+  }, [v, picked, plain, print, playing, healed]);
   // It plays on until the last echo is gone.
   useEffect(() => player.clock.sub(() => { if (player.playing && player.clock.t >= lasting.current && lasting.current) { player.stop(); player.clock.set(0); } }), [player]);
 
@@ -116,6 +125,18 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
       setOut({ blob, name: `${baseName(file.name)}${r.tag && `-${r.tag}`}.${w.ext}`, of: state });
     } catch (e) { console.warn(e); if (!gone()) setErr(t('img.conversionFailed')); } finally { if (!gone()) setBusy(false); }
   };
+  /** Does something to the marked part, or takes the last thing back. Only the steps are kept, not every sound in between. */
+  const mend = async (how?: Edit['how']) => {
+    if (!buf || mending || (how !== undefined && !mark)) return; setMending(true); setErr(''); await new Promise((ok) => setTimeout(ok, 30));
+    try { if (how !== undefined) { const e = { ...mark!, how }; setHealed(change(healed ?? buf, e)); setEdits((l) => [...l, e]); } else { const l = edits.slice(0, -1); setHealed(l.length ? l.reduce(change, buf) : null); setEdits(l); } setPlain(false); }
+    catch (e) { console.warn(e); setErr(t('img.conversionFailed')); } finally { setMending(false); }
+  };
+  const shot = async () => {
+    if (!buf || !file) return; const ask = ++job.current, gone = () => job.current !== ask; setBusy(true); setErr('');
+    try { await document.fonts?.load?.('400 15px Lexend').catch(() => {}); const c = await heatPicture(buf, ...(view ?? [0, buf.duration]), 1600, 760, formatAudioTime, gone); if (!c || gone()) return; const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png')); if (gone()) return; if (!blob) throw new Error('No picture'); setOut({ blob, name: `${baseName(file.name)}-${r.tag}.png`, of: state }); }
+    catch (e) { console.warn(e); if (!gone()) setErr(t('img.conversionFailed')); } finally { if (!gone()) setBusy(false); }
+  };
+  const edge = (name: string, at: number, text: string, on: (p: number) => Mark) => <label className="field"><span className="field-label">{name} ({text})</span><input type="range" aria-valuetext={text} min={0} max={1} step={0.001} disabled={!buf} value={at} onChange={(e) => setMark(on(Number(e.target.value)))} /></label>, all: Mark = { a: 0, z: total, lo: 20, hi: TOP }, m = mark ?? all;
   const halt = () => { job.current++; setBusy(false); };
 
   const turn = (p: Values) => setVals((all) => ({ ...all, [picked]: { ...(all[picked] ?? base), ...p } }));
@@ -129,6 +150,7 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
 
   return (
     <div className="field snd" style={{ gap: 12 }}>
+      {r.records && <Mic onStart={() => player.stop()} />}
       <DropZone accept={HEARS} label={t(preset!.recipe === 'extract' ? 'snd.drop-film' : 'snd.drop')} detail={buf ? formatAudioTime(buf.duration) : undefined} />
       {err && <div className="notice warn" role="alert">{err}</div>}
       {r.pick && <div className="field"><span className="field-label">{t('snd.effect')}</span><Select label={t('snd.effect')} value={picked} onChange={setPicked}>{r.pick.map((k) => <option key={k} value={k}>{word(t, KINDS[k].name)}</option>)}</Select></div>}
@@ -142,18 +164,26 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
       {curve && <Curve kind={curve} p={Object.fromEntries(KINDS[curve].params.map((q) => [q.id, v[`${curve}.${q.id}`]]))} />}
       {r.learns && buf && buf.duration > QUIET && <label className="field"><span className="field-label">{t('snd.quiet')} ({formatAudioTime(at)})</span><input type="range" min={0} max={Math.max(0.01, buf.duration - QUIET)} step={0.01} value={at} onChange={(e) => setQuiet(Number(e.target.value))} /></label>}
       {more.length > 0 && <div className="field"><button type="button" className="btn-ghost btn-sm snd-more" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={15} /> {t('snd.more')}</button>{open && <div className="grid-3">{more.map(knob)}</div>}</div>}
-      {buf && <Wave buf={buf} player={player} total={total} mark={r.learns && buf.duration > QUIET ? [at, at + QUIET] : undefined} onSeek={(x) => { if (player.playing) void play(x); else player.clock.set(x); }} />}
-      {!r.tells && <div className="grid-3">
+      {buf && r.heat && <Heat buf={plain ? buf : healed ?? buf} player={player} view={view ?? [0, total]} onView={setView} onSeek={(x) => { if (player.playing) void play(x); else player.clock.set(x); }} {...(r.marks && { mark, onMark: (x: Mark | null) => { setMark(x); if (x && !player.playing) player.clock.set(x.a); } })} />}
+      {buf && r.marks && <>
+        <p className="snd-hint">{t('snd.mark-hint')}</p>
+        <div className="grid-2">{edge(t('snd.mark-from'), total ? m.a / total : 0, formatAudioTime(m.a), (p) => ({ ...m, a: Math.min(p * total, m.z - 0.01) }))}{edge(t('snd.mark-to'), total ? m.z / total : 1, formatAudioTime(m.z), (p) => ({ ...m, z: Math.max(p * total, m.a + 0.01) }))}{edge(t('snd.mark-low'), freqTo(m.lo), `${hz(m.lo)}Hz`, (p) => ({ ...m, lo: Math.min(freqAt(p), m.hi / 1.05) }))}{edge(t('snd.mark-high'), freqTo(m.hi), `${hz(m.hi)}Hz`, (p) => ({ ...m, hi: Math.max(freqAt(p), m.lo * 1.05) }))}</div>
+        <div className="row">
+          <button type="button" className="btn-ghost" disabled={!mark || mending} onClick={() => void mend('heal')}><Bandage size={15} /> {t('snd.heal')}</button><button type="button" className="btn-ghost" disabled={!mark || mending} onClick={() => void mend(-Infinity)}><Eraser size={15} /> {t('snd.erase')}</button><button type="button" className="btn-ghost" disabled={!mark || mending} onClick={() => void mend(-12)}><Volume1 size={15} /> {t('snd.quieter')}</button>
+          <button type="button" className="btn-ghost" disabled={!edits.length || mending} onClick={() => void mend()}><Undo2 size={15} /> {t('snd.undo')}{edits.length > 0 && ` (${edits.length})`}</button>
+        </div></>}
+      {buf && !r.heat && <Wave buf={buf} player={player} total={total} mark={r.learns && buf.duration > QUIET ? [at, at + QUIET] : undefined} onSeek={(x) => { if (player.playing) void play(x); else player.clock.set(x); }} />}
+      {!r.tells && (!r.heat || r.marks) && (!r.records || buf) && <div className="grid-3">
         <div className="field"><span className="field-label">{t('snd.save-as')}</span><Select label={t('snd.save-as')} value={w.ext} onChange={(ext) => setW({ ...w, ext })}><option value="wav">WAV</option>{songs.includes('m4a') && <option value="m4a">M4A</option>}{songs.includes('opus') && <option value="opus">Opus</option>}</Select></div>
         {r.writes && (w.ext === 'wav' ? <>
           <div className="field"><span className="field-label">{t('snd.bit-depth')}</span><Select label={t('snd.bit-depth')} value={w.bits} onChange={(bits) => setW({ ...w, bits })}><option value={16}>16 bit</option><option value={24}>24 bit</option><option value={32}>32 bit float</option></Select></div>
           <div className="field"><span className="field-label">{t('snd.sample-rate')}</span><Select label={t('snd.sample-rate')} value={w.rate} onChange={(rate) => setW({ ...w, rate })}><option value={0}>{t('snd.as-it-is')}</option>{RATES.map((n) => <option key={n} value={n}>{`${n / 1000} kHz`}</option>)}</Select></div></>
           : <div className="field"><span className="field-label">{t('snd.quality')}</span><Select label={t('snd.quality')} value={w.kbps} onChange={(kbps) => setW({ ...w, kbps })}>{[64, 96, 128, 192, 256].map((n) => <option key={n} value={n}>{`${n} kbit/s`}</option>)}</Select></div>)}
       </div>}
-      {!r.tells && !r.writes && <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={plain} onChange={(e) => setPlain(e.target.checked)} /> {t('snd.hear')}</label>}
+      {!r.tells && (!r.writes || r.marks) && (!r.heat || r.marks) && <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={plain} onChange={(e) => setPlain(e.target.checked)} /> {t('snd.hear')}</label>}
       <div className="row">
         <button type="button" className="btn-ghost" disabled={!buf} onClick={() => (playing ? player.stop() : void play())}>{playing ? <Square size={15} /> : <Play size={15} />} {t(playing ? 'common.stop' : 'daw.play')}</button>
-        {!r.tells && <button type="button" className="btn" disabled={!buf || busy} onClick={() => void save()}>{t(busy ? 'au.rendering' : 'snd.save')}</button>}
+        {!r.tells && <button type="button" className={r.records && !buf ? 'btn-ghost' : 'btn'} disabled={!buf || busy || mending} onClick={() => void (r.heat && !r.marks ? shot() : save())}>{t(busy ? 'au.rendering' : r.heat && !r.marks ? 'snd.save-picture' : 'snd.save')}</button>}
         {busy && <button type="button" className="btn-ghost" onClick={halt}>{t('snd.cancel')}</button>}
         {fresh && <button type="button" className="dl-link" onClick={() => triggerDownload(fresh.blob, fresh.name)}><Download size={15} /> {t('common.download', { name: fresh.name })} ({formatBytes(fresh.blob.size)})</button>}
       </div>
