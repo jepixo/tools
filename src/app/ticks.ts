@@ -6,7 +6,7 @@ import { extOf } from '../utils/suggest';
 const PDF = new Set(['pdf-merge', 'pdf-interleave', 'img2pdf', 'scan2pdf']);
 const ONE = new Set(['audio-merge', 'gif-maker', 'apng-maker', 'sprite-sheet', 'video-merge', 'video-music', 'video-green', 'video-logo', 'video-pip', 'video-slideshow', 'video-still', 'slides-video']);
 export const makes = (id: string): 'pdf' | 'one' | 'each' | 'compare' | 'single' =>
-  PDF.has(id) ? 'pdf' : ONE.has(id) ? 'one' : id === 'pdf-compare' ? 'compare' : id === 'gif-frames' || id === 'heic2jpg' || id === 'raw2jpg' || id === 'pdf-compress' || (id.startsWith('photo-') && id !== 'photo-retouch' && id !== 'photo-text') || (id.startsWith('img-') && id !== 'img-crop') ? 'each' : 'single';
+  PDF.has(id) ? 'pdf' : ONE.has(id) ? 'one' : id === 'pdf-compare' ? 'compare' : id === 'gif-frames' || id === 'audio-convert' || id === 'audio-converter' || id === 'extract-audio' || id === 'heic2jpg' || id === 'raw2jpg' || id === 'pdf-compress' || (id.startsWith('photo-') && id !== 'photo-retouch' && id !== 'photo-text') || (id.startsWith('img-') && id !== 'img-crop') ? 'each' : 'single';
 /** How many files a tool takes, and how many it needs. */
 const most = (id: string) => ({ compare: 2, single: 1, pdf: Infinity, one: Infinity, each: Infinity })[makes(id)];
 export const least = (id: string) => (['pdf-merge', 'pdf-interleave', 'pdf-compare', 'audio-merge', 'video-merge'].includes(id) ? 2 : 1);

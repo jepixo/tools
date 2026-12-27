@@ -14,9 +14,9 @@ title: "Conversión de archivos"
 | GIF a video | Convierte un GIF, WebP o APNG animado en un MP4 que se ve en todas partes |
 | Video a imágenes | Guarda una imagen cada pocos segundos, o todas, en JPG o PNG dentro de un ZIP |
 | Diapositivas a video o GIF | Convierte un PowerPoint o PDF en MP4 o GIF, con transiciones y música si quieres |
-| Convertir audio a WAV | Convierte MP3, OGG, FLAC, M4A o WebM a WAV PCM de 16 bits |
-| Convertidor de audio (WAV, M4A, Opus) | Convierte cualquier sonido a WAV, M4A u Opus, con la profundidad, frecuencia o calidad que necesites |
-| Extraer audio de video | Saca el sonido de un MP4, MOV, MKV, AVI o WebM y guárdalo como WAV, M4A u Opus |
+| Convertir audio a WAV | Convierte MP3, M4A, OGG, FLAC y otros sonidos en WAV, uno o muchos |
+| Convertidor de audio (MP3, WAV, M4A) | Convierte sonidos y películas en MP3, WAV, M4A u Opus, uno o muchos a la vez |
+| Extraer audio de video | Saca el sonido de vídeos y guárdalo en MP3, WAV, M4A u Opus |
 | PDF a imágenes | Cada página en PNG, JPEG o WebP dentro de un ZIP |
 | Imágenes a PDF | Une fotos en un PDF en el orden que elijas |
 | Escaneo a PDF | Convierte imágenes escaneadas en un PDF A4 limpio |

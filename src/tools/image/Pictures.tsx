@@ -77,7 +77,7 @@ export const PicturesTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
           try {
             let k = 1, r = await remade(file, drawn, is('compress') && quality < 95 ? 96 : 255); for (let n = 0; most && r.blob.size > most * 1024 && n < 7; n++) { if (off) return; k *= Math.min(0.85, Math.max(0.3, Math.sqrt((most * 1024) / r.blob.size))); r = await remade(file, (c) => scaled(drawn(c), k), 96); } if (off) return;
             const kept = plain && !most && r.blob.size >= file.size; if (most && r.blob.size > most * 1024) failed.push(t('img.tooBig', { name: file.name, kb: most })); if (kept) same = true; const blob = kept ? file : r.blob;
-            put({ blob, base: baseName(file.name), ext: 'gif', folder: 'gif', shown: blob, info: `${r.w}×${r.h} · ${formatBytes(file.size)} → ${formatBytes(blob.size)}` });
+            put({ blob, base: `${baseName(file.name)}${is('compress') ? '-compressed' : is('resize') ? `-${r.w}x${r.h}` : ''}`, ext: 'gif', folder: 'gif', shown: blob, info: `${r.w}×${r.h} · ${formatBytes(file.size)} → ${formatBytes(blob.size)}` });
           } catch (e) { console.warn(e); failed.push(t('daw.unreadable', { name: file.name })); }
         }
         if (moves > 1 && rest.length) still.push(file.name); if (!rest.length) continue;

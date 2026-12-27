@@ -166,7 +166,7 @@ const WANTS: Record<string, string[]> = {
   'Guitar Amp Simulator': ['make a di guitar sound like an amp'],
   'Stereo Widener': ['make a mix sound wider'],
   'Mono & Stereo Converter': ['fix audio in one ear', 'convert stereo to mono'],
-  'Audio Converter (WAV, M4A, Opus)': ['convert audio to another format', 'make an audio file smaller'],
+  'Audio Converter (MP3, WAV, M4A)': ['convert audio to another format', 'make an audio file smaller'],
   'Extract Audio from Video': ['extract audio from a video', 'save the sound of a video'],
   'Sound Design Lab': ['make strange sounds', 'turn a sound into something new'],
   'Word Viewer': ['open a docx file without word', 'view a word document', 'read a docx'],

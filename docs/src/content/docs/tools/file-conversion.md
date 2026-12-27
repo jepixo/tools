@@ -14,9 +14,9 @@ title: "File Conversion"
 | GIF to Video | Turn a moving GIF, WebP or APNG into an MP4 that plays anywhere |
 | Video to Pictures | Save one picture every few seconds, or every single one, as JPG or PNG in a ZIP |
 | Slides to Video or GIF | Turn a PowerPoint or PDF into an MP4 or a GIF, with transitions and music if you like |
-| Convert Audio to WAV | Decode MP3, OGG, FLAC, M4A, or WebM to 16-bit PCM WAV with stereo/mono & normalize |
-| Audio Converter (WAV, M4A, Opus) | Turn any sound into WAV, M4A or Opus, with the depth, sample rate or quality you need |
-| Extract Audio from Video | Take the sound out of an MP4, MOV, MKV, AVI or WebM and save it as WAV, M4A or Opus |
+| Convert Audio to WAV | Turn MP3, M4A, OGG, FLAC and other sounds into WAV, one or many |
+| Audio Converter (MP3, WAV, M4A) | Turn sounds and films into MP3, WAV, M4A or Opus, one or many at once |
+| Extract Audio from Video | Take the sound out of videos and save it as MP3, WAV, M4A or Opus |
 | PDF to Images | Render every PDF page to PNG, JPEG, or WebP in a ZIP |
 | Images to PDF | Combine photos into one PDF in the order you pick |
 | Scan to PDF | Combine scanned page images into a clean A4 PDF |

@@ -15,13 +15,13 @@ export const TextDiffTool: React.FC<ToolContextProps> = ({ attachedText }) => {
   return (
     <div className="field" style={{ gap: 12 }}>
       <div className="grid-2 two-texts">{side(t('dev.original'), a, setA, t('q.pasteOld'))}{side(t('dev.changed'), b, setB, t('q.pasteNew'))}</div>
+      {made && <div className={`notice${made.gone || made.added ? '' : ' ok'}`} role="status">{made.gone || made.added ? t('q.changes', { gone: n(made.gone), added: n(made.added) }) : t('q.noChanges')}{made.far && ` ${t('q.tooFar')}`}</div>}
+      {made && (made.gone > 0 || made.added > 0) && <DiffView rows={made.rows} label={t('q.changesList')} />}
       <div className="row">
         <label className="row"><input type="checkbox" checked={spaces} onChange={(e) => setSpaces(e.target.checked)} /><span>{t('q.ignoreSpaces')}</span></label>
         <label className="row"><input type="checkbox" checked={caps} onChange={(e) => setCaps(e.target.checked)} /><span>{t('q.ignoreCaps')}</span></label>
         {(a || b) && <button type="button" className="btn-ghost" onClick={() => { setA(b); setB(a); }}><IconArrowsExchange size={17} /> {t('q.swap')}</button>}
       </div>
-      {made && <div className={`notice${made.gone || made.added ? '' : ' ok'}`} role="status">{made.gone || made.added ? t('q.changes', { gone: n(made.gone), added: n(made.added) }) : t('q.noChanges')}{made.far && ` ${t('q.tooFar')}`}</div>}
-      {made && (made.gone > 0 || made.added > 0) && <DiffView rows={made.rows} label={t('q.changesList')} />}
     </div>
   );
 };

@@ -13,7 +13,6 @@ const loadPdfSec = () => import('../tools/pdf/PdfSecurityAndConvertTools');
 const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
 const loadVideoStudio = () => import('../tools/video/VideoStudioTool');
 const loadImageStudio = () => import('../tools/image/studio/ImageStudio');
-const loadAudioGranular = () => import('../tools/audio/AudioGranularTools');
 const loadDev = () => import('../tools/dev/DevTools');
 const loadCalc = () => import('../tools/calc/CalcTools');
 const loadStudent = () => import('../tools/student/StudentAndUtilityTools');
@@ -32,11 +31,9 @@ const PdfCompareTool = lazyTool(() => import('../tools/pdf/Compare'), 'PdfCompar
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
 const ImageStudio = lazyTool(loadImageStudio, 'ImageStudio');
-const AudioTrimTool = lazyTool(loadAudioGranular, 'AudioTrimTool');
-const AudioMergeTool = lazyTool(loadAudioGranular, 'AudioMergeTool');
-const AudioEffectsTool = lazyTool(loadAudioGranular, 'AudioEffectsTool');
-const VoiceChangerTool = lazyTool(loadAudioGranular, 'VoiceChangerTool');
-const AudioConvertTool = lazyTool(loadAudioGranular, 'AudioConvertTool');
+const TrimTool = lazyTool(() => import('../tools/audio/small/Trim'), 'TrimTool');
+const JoinTool = lazyTool(() => import('../tools/audio/small/Join'), 'JoinTool');
+const ConvertTool = lazyTool(() => import('../tools/audio/small/Convert'), 'ConvertTool');
 const ExamTool = lazyTool(() => import('../tools/image/Exam'), 'ExamTool');
 const PicturesTool = lazyTool(() => import('../tools/image/Pictures'), 'PicturesTool');
 const AnimationTool = lazyTool(() => import('../tools/image/Animation'), 'AnimationTool');
@@ -781,48 +778,48 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'trim-audio',
     name: 'Trim & Fade Audio',
     category: 'Audio',
-    description: 'Cut audio by waveform range with smooth fade-in and fade-out',
-    keywords: ['trim audio', 'cut audio', 'fade in', 'fade out', 'mp3 cutter', 'audio cutter', 'cut song', 'song cutter', 'ringtone maker', 'trim mp3', 'shorten audio', 'fade audio'],
+    description: 'Keep a part of a sound or cut one out, with fades, and save it as MP3 or WAV',
+    keywords: ['trim audio', 'cut audio', 'fade in', 'fade out', 'mp3 cutter', 'audio cutter', 'cut song', 'song cutter', 'ringtone maker', 'trim mp3', 'shorten audio', 'fade audio', 'mp3 cutter online', 'cut middle of song', 'remove part of audio', 'make ringtone', '30 second ringtone', 'cut wav'],
     phrases: ['trim audio file', 'cut mp3'],
     accepts: ['audio'],
     popular: true,
-    component: AudioTrimTool,
+    component: TrimTool,
   },
   {
     id: 'audio-merge',
     slug: 'merge-audio',
     name: 'Merge Audio (Crossfade)',
     category: 'Audio',
-    description: 'Join multiple audio tracks with adjustable equal-power crossfade transitions',
-    keywords: ['merge audio', 'join audio', 'crossfade', 'combine mp3', 'join songs', 'combine songs', 'combine audio files', 'audio joiner', 'mp3 joiner', 'put songs together'],
+    description: 'Join sounds into one, faded over, straight on or with a pause',
+    keywords: ['merge audio', 'join audio', 'crossfade', 'combine mp3', 'join songs', 'combine songs', 'combine audio files', 'audio joiner', 'mp3 joiner', 'put songs together', 'merge mp3', 'gap between songs', 'join wav', 'mix songs together'],
     phrases: ['merge audio files', 'crossfade audio'],
     accepts: ['audio'],
     popular: true,
-    component: AudioMergeTool,
+    component: JoinTool,
   },
   {
     id: 'audio-effects',
     slug: 'audio-effects',
     name: 'Audio Effects (Reverb, EQ & Speed)',
     category: 'Audio',
-    description: 'Add room/hall/cathedral reverb, echo delay, 3-band EQ, speed/pitch, normalize & reverse',
-    keywords: ['reverb', 'echo', 'eq', 'equalizer', 'slowed reverb', 'speed audio', 'reverse audio', 'normalize', 'bass boost', 'slow down song', 'slowed', 'speed up song', 'nightcore', 'audio effects'],
+    description: 'Speed, reverb, echo and bass in one place, heard while you turn them',
+    keywords: ['reverb', 'echo', 'eq', 'equalizer', 'slowed reverb', 'speed audio', 'reverse audio', 'normalize', 'bass boost', 'slow down song', 'slowed', 'speed up song', 'nightcore', 'audio effects', 'slowed and reverb', 'backwards audio'],
     phrases: ['add reverb to audio', 'slowed and reverb'],
     accepts: ['audio'],
     popular: true,
-    component: AudioEffectsTool,
+    component: sound('effects'),
   },
   {
     id: 'voice-changer',
     slug: 'voice-changer',
     name: 'Voice Changer Presets',
     category: 'Audio',
-    description: 'Transform voice clips or mic recordings: Chipmunk, Deep Villain, Robot, Radio, Megaphone & more',
-    keywords: ['voice changer', 'robot voice', 'chipmunk', 'deep voice', 'pitch shift', 'voice effects', 'change my voice', 'voice modulator', 'girl voice', 'make my voice deep', 'disguise voice'],
+    description: 'Record or drop a voice and make it a chipmunk, a monster, a robot and more, at the same speed',
+    keywords: ['voice changer', 'robot voice', 'chipmunk', 'deep voice', 'pitch shift', 'voice effects', 'change my voice', 'voice modulator', 'girl voice', 'make my voice deep', 'disguise voice', 'monster voice', 'alien voice', 'helium voice', 'telephone voice', 'megaphone voice', 'record and change voice'],
     phrases: ['change voice', 'voice changer presets'],
     accepts: ['audio'],
     popular: true,
-    component: VoiceChangerTool,
+    component: sound('voice'),
   },
   {
     id: 'audio-convert',
@@ -830,11 +827,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Convert Audio to WAV',
     category: 'Audio',
     categories: ['Audio', 'File Conversion'],
-    description: 'Decode MP3, OGG, FLAC, M4A, or WebM to 16-bit PCM WAV with stereo/mono & normalize',
-    keywords: ['convert audio', 'mp3 to wav', 'm4a to wav', 'mono audio', 'audio converter', 'ogg to wav', 'flac to wav', 'opus to wav', 'whatsapp audio'],
+    description: 'Turn MP3, M4A, OGG, FLAC and other sounds into WAV, one or many',
+    keywords: ['convert audio', 'mp3 to wav', 'm4a to wav', 'mono audio', 'audio converter', 'ogg to wav', 'flac to wav', 'opus to wav', 'whatsapp audio', 'mp4 to wav', 'aac to wav', 'batch convert to wav'],
     phrases: ['convert audio to wav', 'mp3 to wav'],
     accepts: ['audio'],
-    component: AudioConvertTool,
+    component: withPreset(ConvertTool, { ext: 'wav' }),
   },
 
   // ================= AUDIO: ONE EFFECT AT A TIME, OUT OF THE AUDIO STUDIO =================
@@ -1193,15 +1190,15 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'audio-converter',
     slug: 'audio-converter',
-    name: 'Audio Converter (WAV, M4A, Opus)',
+    name: 'Audio Converter (MP3, WAV, M4A)',
     category: 'Audio',
     categories: ['Audio', 'File Conversion'],
-    description: 'Turn any sound into WAV, M4A or Opus, with the depth, sample rate or quality you need',
-    keywords: ['audio converter', 'convert audio', 'mp3 to wav', 'wav to m4a', 'wav to opus', 'flac to wav', 'ogg to wav', '24 bit wav', 'change sample rate', '44.1 khz', '48 khz', 'compress audio', 'reduce audio size'],
+    description: 'Turn sounds and films into MP3, WAV, M4A or Opus, one or many at once',
+    keywords: ['audio converter', 'convert audio', 'mp3 to wav', 'wav to m4a', 'wav to opus', 'flac to wav', 'ogg to wav', '24 bit wav', 'change sample rate', '44.1 khz', '48 khz', 'compress audio', 'reduce audio size', 'mp3 converter', 'wav to mp3', 'm4a to mp3', 'mp4 to mp3', 'ogg to mp3', 'flac to mp3', 'opus to mp3', 'convert to mp3', 'aac to mp3', 'whatsapp audio to mp3', '320 kbps', 'mp3 to m4a', 'webm to mp3', 'voice note to mp3'],
     phrases: ['convert audio to another format', 'make an audio file smaller'],
     accepts: ['audio', 'video'],
     popular: true,
-    component: sound('convert'),
+    component: ConvertTool,
   },
   {
     id: 'extract-audio',
@@ -1209,12 +1206,12 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Extract Audio from Video',
     category: 'Audio',
     categories: ['Audio', 'File Conversion'],
-    description: 'Take the sound out of an MP4, MOV, MKV, AVI or WebM and save it as WAV, M4A or Opus',
-    keywords: ['extract audio', 'video to audio', 'mp4 to wav', 'mp4 to m4a', 'mp4 to mp3', 'take sound out of video', 'video to mp3', 'get audio from video', 'mov to audio', 'rip audio', 'movie sound'],
+    description: 'Take the sound out of videos and save it as MP3, WAV, M4A or Opus',
+    keywords: ['extract audio', 'video to audio', 'mp4 to wav', 'mp4 to m4a', 'mp4 to mp3', 'take sound out of video', 'video to mp3', 'get audio from video', 'mov to audio', 'rip audio', 'movie sound', 'video to mp3 converter', 'mov to mp3', 'mkv to mp3', 'reel to mp3', 'song from video'],
     phrases: ['extract audio from a video', 'save the sound of a video'],
     accepts: ['video'],
     popular: true,
-    component: sound('extract'),
+    component: withPreset(ConvertTool, { film: true }),
   },
   {
     id: 'sound-lab',

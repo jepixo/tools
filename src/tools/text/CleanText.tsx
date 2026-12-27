@@ -11,8 +11,8 @@ export const CleanTextTool: React.FC<ToolContextProps> = ({ attachedText, preset
   return (
     <div className="field" style={{ gap: 12 }}>
       <textarea className="textarea grow" rows={5} aria-label={t('dev.input')} placeholder={t('text.messyPlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="fixes">{FIXES.map((f) => <label key={f} className="row quick-tick"><input type="checkbox" checked={on.includes(f)} onChange={() => setOn(on.includes(f) ? on.filter((x) => x !== f) : [...on, f])} /><span>{t(`q.clean.${f}`)}{f === 'hidden' && hidden > 0 && <b> ({hidden.toLocaleString(intlLocale)})</b>}{f === 'tags' && tags && !on.includes(f) && <b> !</b>}</span></label>)}</div>
       {!!later && <><textarea className="textarea grow" rows={7} readOnly aria-label={t('calc.result')} value={out} /><div className="row"><Copy className="btn" text={out} disabled={!out} /><span className="quick-note" role="status">{less > 0 ? t('q.clean.less', { count: less, number: less.toLocaleString(intlLocale) }) : later === out ? t('q.clean.same') : ''}</span></div></>}
+      <div className="fixes">{FIXES.map((f) => <label key={f} className="row quick-tick"><input type="checkbox" checked={on.includes(f)} onChange={() => setOn(on.includes(f) ? on.filter((x) => x !== f) : [...on, f])} /><span>{t(`q.clean.${f}`)}{f === 'hidden' && hidden > 0 && <b> ({hidden.toLocaleString(intlLocale)})</b>}{f === 'tags' && tags && !on.includes(f) && <b> !</b>}</span></label>)}</div>
     </div>
   );
 };

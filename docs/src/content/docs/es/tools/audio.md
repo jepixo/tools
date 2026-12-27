@@ -14,11 +14,11 @@ title: "Audio"
 | Grabadora de voz | Graba con el micrófono, haz pausas cuando quieras y guarda en WAV, M4A u Opus |
 | Visor de espectrogramas | Mira cada frecuencia de un sonido a lo largo del tiempo, amplía, reproduce y guarda la imagen |
 | Quitar un solo sonido | Marca una tos, un timbre o un pitido en el espectro y quita solo eso |
-| Recortar y fundir audio | Corta un tramo de la onda con fundidos suaves de entrada y salida |
-| Unir audio (fundido cruzado) | Une varias pistas con transiciones ajustables |
-| Efectos de audio (reverb, EQ y velocidad) | Reverberación, eco, EQ de 3 bandas, velocidad/tono, normalizar e invertir |
-| Cambiador de voz | Transforma voces o grabaciones: ardilla, villano, robot, radio, megáfono y más |
-| Convertir audio a WAV | Convierte MP3, OGG, FLAC, M4A o WebM a WAV PCM de 16 bits |
+| Recortar y fundir audio | Quédate con una parte de un sonido o quítala, con fundidos, en MP3 o WAV |
+| Unir audio (fundido cruzado) | Une sonidos en uno, con fundido, seguidos o con pausa |
+| Efectos de audio (reverb, EQ y velocidad) | Velocidad, reverberación, eco y graves en un sitio, se oyen al moverlos |
+| Cambiador de voz | Graba o suelta una voz y hazla ardilla, monstruo, robot y más, a la misma velocidad |
+| Convertir audio a WAV | Convierte MP3, M4A, OGG, FLAC y otros sonidos en WAV, uno o muchos |
 | Reverb | Pon un sonido en una sala, un auditorio o una catedral y oye el cambio mientras suena |
 | Eco y delay | Repite un sonido, desde un slapback corto hasta ecos dub que rebotan de lado a lado |
 | Flanger | El barrido de avión a reacción para guitarras, baterías y voces |
@@ -50,6 +50,6 @@ title: "Audio"
 | Simulador de amplificador de guitarra | Pasa una guitarra seca por un amplificador y su altavoz |
 | Ampliar estéreo | Abre agudos y medios mientras los graves quedan en el centro |
 | Convertidor mono y estéreo | Une los dos lados, arregla audio en un solo oído o crea estéreo desde mono |
-| Convertidor de audio (WAV, M4A, Opus) | Convierte cualquier sonido a WAV, M4A u Opus, con la profundidad, frecuencia o calidad que necesites |
-| Extraer audio de video | Saca el sonido de un MP4, MOV, MKV, AVI o WebM y guárdalo como WAV, M4A u Opus |
+| Convertidor de audio (MP3, WAV, M4A) | Convierte sonidos y películas en MP3, WAV, M4A u Opus, uno o muchos a la vez |
+| Extraer audio de video | Saca el sonido de vídeos y guárdalo en MP3, WAV, M4A u Opus |
 | Laboratorio de sonido | Once efectos más raros: shimmer, nube de granos, modulador en anillo, auto-wah, puerta trance y más |
