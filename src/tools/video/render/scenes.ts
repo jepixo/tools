@@ -20,7 +20,7 @@ const shapeNet = (kind: string, [a, b, c]: V3): Net | undefined => (kind === 'ba
 
 /** Everything of a 3D Scene that has to last from one picture to the next: the renderer, simulations that run in it, and their nets. */
 export class SceneWork implements Work {
-  private made = 0; private renderer: Renderer; private cloth?: ClothWork; private fine?: Fine; private low = new Fine(0); private nets: { net: Net; low: Net }[] = []; private people: Net[] = []; private solids = new Map<string, Net>(); private prints: { shot: Shot; tex: Tex; made: number; mean: V3 }[] = []; private count = 1; private seen?: object; private seenAt = -1; private stood: string[] = []; open = false;
+  private made = 0; private renderer: Renderer; private cloth?: ClothWork; private fine?: Fine; private low = new Fine(0); private nets: { net: Net; low: Net }[] = []; private people: Net[] = []; private solids = new Map<string, Net>(); private prints: { shot: Shot; tex: Tex; made: number; mean: V3 }[] = []; private count = 1; private seen?: object; private seenAt = -1; private stood: string[] = []; open = false; rough = false;
   constructor(private card: Card) { this.renderer = new Renderer(card.g, small()); }
   get steps() { return this.made; } get away() { return !!this.cloth?.away; } get due() { return this.cloth?.due ?? 0; } get full() { return !!this.cloth?.full; }
   reset() { this.made = 0; this.cloth?.reset(); }
@@ -44,6 +44,6 @@ export class SceneWork implements Work {
   }
   paint(l: ColourNode[], q: Ask, w: number, h: number): boolean {
     const s = sceneIn(l, q.step.id), { renderer: r } = this, g = this.card.g; s.scene.things.push(...this.worn(l, q, s.all, s.solids)); const was = r.version, live = q.how === 'live', traced = s.look === 'traced', o = r.paint(s.scene, { look: traced && live && !s.live ? 'real' : s.look, w, h, ...(traced ? (live ? { live: 1, clean: s.clean } : q.how === 'exact' ? { passes: s.passes, clean: s.clean } : { ms: 22, passes: s.passes, clean: s.clean }) : {}) });
-    this.open = traced && !live && !o.done; if (r.said) this.card.said ||= r.said; g.bindFramebuffer(g.FRAMEBUFFER, null); r.onto(o.tex, w, h); return was !== r.version;
+    this.open = traced && !live && !o.done; this.rough = traced && live; if (r.said) this.card.said ||= r.said; g.bindFramebuffer(g.FRAMEBUFFER, null); r.onto(o.tex, w, h); return was !== r.version;
   }
 }
