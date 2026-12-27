@@ -18,7 +18,7 @@ const exact = async (page: Page, t: number): Promise<number[]> => { await seek(p
 const apart = (a: number[], b: number[]) => a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length;
 /** Red, green and blue of a part of such a picture, on the average. */
 const part = (d: number[], x0: number, y0: number, x1: number, y1: number) => { const o = [0, 0, 0]; let n = 0; for (let y = Math.round(y0 * 36); y < y1 * 36; y++) for (let x = Math.round(x0 * 64); x < x1 * 64; x++, n++) for (let k = 0; k < 3; k++) o[k] += d[(y * 64 + x) * 4 + k]; return o.map((v) => v / n); };
-const start = async (page: Page, colour = '#808080') => { test.setTimeout(200_000); page.setDefaultTimeout(60_000); await still(page, colour); };
+const start = async (page: Page, colour = '#808080') => { test.setTimeout(200_000); page.setDefaultTimeout(60_000); await still(page, colour); /* A small film is drawn much faster here. */ await page.evaluate(() => { const s = window.S(), p = s.project; s.onProject({ ...p, aspect: 'own', set: { ...p.set, own: [320, 180] } }); }); await page.waitForTimeout(400); };
 /** Makes the ready-made one small enough for a machine without a graphics card. */
 const tiny = (l: Node[]) => l.map((n) => (n.op === 'watersim' ? { ...n, v: { ...n.v, 's.watersim.detail': 24, 's.watersim.flakes': 2, 's.watersim.before': 0 } } : n.op === 'watersea' ? { ...n, v: { ...n.v, 's.watersea.fine': 6, 's.watersea.before': 0.2 } } : n));
 
