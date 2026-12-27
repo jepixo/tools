@@ -16,7 +16,7 @@ export interface Ask {
   /** What is in the picture that a shape is made of. */ picture?: Shot; /** Draws again soon. */ again: () => void;
 }
 /** Steps in one go while the film plays. When it needs more, the fire runs slower than the film. */
-const MOST_LIVE = 4, MOST_FIRES = 4, MOST_BATCH = 48, PICTURE = 256;
+const MOST_LIVE = 4, MOST_FIRES = 4, MOST_BATCH = 48;
 interface Out { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; stamp: string }
 interface Burn { solver: Solver; painter: Painter; boxSig: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; outs: Map<string, Out>; used: number; picture?: Tex; shot?: Shot; changed: number }
 /** Which things decide how it burns, and not only how it looks. */
@@ -26,7 +26,7 @@ type Touch = (c: HTMLCanvasElement) => void;
 
 export class Fires {
   private canvas = document.createElement('canvas'); private card?: Card; private burns = new Map<string, Burn>(); private turn = 0; private lost = false; private fence?: WebGLSync; private since = 0; private batch = 4; private waiting = false;
-  /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0;
+  /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out>();
   constructor(private touch: Touch = () => {}) { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.burns.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
   /** Why there is no fire, if there is none. */
   get trouble() { return this.lost ? 'The graphics card stopped for a moment' : this.card && !this.card.ok ? 'This device cannot work out fire: its graphics card has no fine enough numbers' : this.card?.said ?? ''; }
@@ -41,7 +41,7 @@ export class Fires {
   private mark() { const g = this.card!.g; if (this.fence) return; this.fence = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined; this.since = performance.now(); g.flush(); }
   private later(again: () => void) { if (this.waiting) return; this.waiting = true; requestAnimationFrame(() => { this.waiting = false; again(); }); }
 
-  ask(q: Ask): HTMLCanvasElement | ImageBitmap | undefined {
+  ask(q: Ask): HTMLCanvasElement | undefined {
     const now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = simOf(now, q.step.id); if (!node || !sim) return undefined;
     const kin = kinOf(now, q.step.id), sig = sigOf(q, kin, true), key = `${q.layer}/${sim.id}`, baked = node.baked; if (baked && baked.sig === `${sig}|${sigOf(q, kin, false)}` && baked.shows[q.step.show]) return this.kept(q, baked);
     let b = this.burns.get(key); const name = `${node.id}/${q.step.show}`, had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const card = this.start(); if (!card) return undefined;
@@ -80,13 +80,14 @@ export class Fires {
   private drop(key: string) { const b = this.burns.get(key); if (!b) return; b.painter.drop(); b.solver.drop(); this.card?.free(b.picture); this.burns.delete(key); }
   private few() { if (this.burns.size <= MOST_FIRES) return; const [k] = [...this.burns].sort((a, b) => a[1].used - b[1].used)[0]; this.drop(k); }
   /** Lets go of everything, when the studio is left. */
-  quit() { for (const k of [...this.burns.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); }
+  quit() { for (const k of [...this.burns.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }
 
   /** A picture that was made ahead. The next ones are opened before their turn. */
-  private kept(q: Ask, b: Baked): ImageBitmap | undefined {
+  private kept(q: Ask, b: Baked): HTMLCanvasElement | undefined {
     const l = b.shows[q.step.show]!, i = Math.max(0, Math.min(l.length - 1, Math.floor((q.t - b.from) * b.fps + 1e-3))), name = (n: number) => `${tagOf(b)}/${q.step.show}/${n}`, tag = name(i);
     for (let n = i; n < Math.min(l.length, i + (q.how === 'live' ? 8 : 2)); n++) { const k = name(n); if (this.open.has(k)) continue; this.open.set(k, null); this.opening++; void createImageBitmap(new Blob([l[n] as Uint8Array<ArrayBuffer>], { type: b.kind })).then((x) => { if (this.open.has(k)) this.open.set(k, x); else x.close(); }, () => this.open.delete(k)).finally(() => { this.opening--; if (n === i) this.later(q.again); }); }
-    while (this.open.size > 40) { const [k, x] = this.open.entries().next().value!; if (k === tag) break; x?.close(); this.open.delete(k); } return this.open.get(tag) ?? undefined;
+    while (this.open.size > 40) { const [k, x] = this.open.entries().next().value!; if (k === tag) break; x?.close(); this.open.delete(k); } const x = this.open.get(tag), at = `${q.layer}/${q.step.id}/${q.step.show}`; let o = this.shown.get(at); if (!x) return o?.canvas;
+    if (!o) { const canvas = document.createElement('canvas'); this.shown.set(at, (o = { canvas, g: canvas.getContext('2d')!, stamp: '' })); } if (o.stamp !== tag) { o.canvas.width = x.width; o.canvas.height = x.height; o.g.drawImage(x, 0, 0); o.stamp = tag; this.touch(o.canvas); } return o.canvas;
   }
   /** Makes the pictures of a fire ahead. It burns once from the start, picture after picture. */
   async bake(q: Omit<Ask, 'how' | 't' | 'again' | 'step'>, id: string, shows: Show[], to: number, fps: number, on: (share: number) => boolean): Promise<Baked | undefined> {
@@ -105,4 +106,3 @@ let count = 0; const tags = new WeakMap<Baked, number>(), tagOf = (b: Baked) => 
 /** Everything that decides how a fire burns, or how it looks, as one word. */
 const sigOf = (q: Pick<Ask, 'moving' | 'from' | 'step' | 'at'>, kin: ColourNode[], burns: boolean) => { const l = q.moving ? q.at(q.from) : undefined, kept = l ? kinOf(l, q.step.id) : kin; return JSON.stringify([kept.filter((n) => LOOKS.has(n.op!) !== burns).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins]), q.moving ?? 0]); };
 const whole = (q: Ask) => { const kin = kinOf(q.at(q.t), q.step.id); return `${sigOf(q, kin, true)}|${sigOf(q, kin, false)}`; };
-export { PICTURE };
