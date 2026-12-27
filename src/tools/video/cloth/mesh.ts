@@ -16,8 +16,9 @@ export interface Mesh {
   /** Where the points begin. */ x: Float32Array; /** Metres along and across the sheet. */ uv: Float32Array; /** Column and row. */ at: Int32Array; /** The sheet a point is of. */ of: Uint8Array; /** Something by chance for each point, from 0 to 1. */ lot: Float32Array;
   /** Corners: down left, down right, up right, up left. */ quads: Int32Array; /** Neighbours: left, right, down, up. -1 is an edge. */ nb: Int32Array;
   /** The first point of each sheet, before anything tears. */ first: number[]; /** Metres between points, for each sheet. */ gap: number[]; size: [number, number][]; thick: number; /** Counts whenever squares change. */ version: number;
+  /** Where a tear ends: 1 when it goes on up or down, 2 to the side, 3 either way. It takes much less to go on there than to begin somewhere else. */ tip: Uint8Array; /** Points that a tear went close by. */ worn: Uint8Array;
   edge: (piece: number, side: number) => number[]; corners: (piece: number, side: number) => number[]; middle: (piece: number) => number[];
-  rim: (i: number) => boolean; split: (i: number, towards: number) => number; drop: (squares: number[]) => void;
+  rim: (i: number) => boolean; split: (i: number, towards: number) => number; drop: (squares: number[]) => void; /** Takes away bits of fewer squares than this that hang on to nothing. */ crumbs: (least: number) => void;
 }
 const mix32 = (n: number) => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const round9 = (x: number) => Math.round(x * 1e7) / 1e7;
@@ -48,7 +49,7 @@ export function sheet(pieces: Piece[], seed: number): Mesh {
   const n0 = X.length / 3, room = Math.ceil(n0 * 1.6) + 64, count = Q.length / 4, wide = <T extends Float32Array | Int32Array | Uint8Array>(T: new (n: number) => T, l: number[], per: number): T => { const a = new T(room * per); a.set(l); return a; }; first.push(n0);
   const lot = new Float32Array(room); for (let i = 0; i < room; i++) lot[i] = mix32(i * 7 + seed * 131 + 5);
   const m: Mesh = {
-    n: n0, room, roomQ: count, count, x: wide(Float32Array, X, 3), uv: wide(Float32Array, UV, 2), at: wide(Int32Array, AT, 2), of: wide(Uint8Array, OF, 1), lot, quads: Int32Array.from(Q), nb: new Int32Array(room * 4), first, gap, size: pieces.map((p) => p.size), thick: Math.max(0.001, ...pieces.map((p) => p.thick)), version: 1,
+    n: n0, room, roomQ: count, count, x: wide(Float32Array, X, 3), uv: wide(Float32Array, UV, 2), at: wide(Int32Array, AT, 2), of: wide(Uint8Array, OF, 1), lot, quads: Int32Array.from(Q), nb: new Int32Array(room * 4), first, gap, size: pieces.map((p) => p.size), thick: Math.max(0.001, ...pieces.map((p) => p.thick)), version: 1, tip: new Uint8Array(room), worn: new Uint8Array(room),
     edge: (k, side) => { const q = ids[k]; if (!q) return []; const out: number[] = [], along = side % 2 ? q.ny : q.nx, deep = side % 2 ? q.nx : q.ny; for (let a = 0; a < along; a++) for (let b = 0; b < deep; b++) { const i = side === 0 ? a : side === 1 ? deep - 1 - b : side === 2 ? a : b, j = side === 0 ? deep - 1 - b : side === 1 ? a : side === 2 ? b : a, p = q.id[j * q.nx + i]; if (p >= 0) { if (pieces[k].kind !== 'picture' || b < deep / 2) out.push(p); break; } } return pieces[k].kind === 'round' ? out.filter((_, a) => a > out.length * 0.2 && a < out.length * 0.8) : out; },
     corners: (k, side) => { const e = m.edge(k, side); return e.length ? [e[0], e[e.length - 1]] : []; }, middle: (k) => { const q = ids[k]; if (!q) return []; let best = -1, far = 1e9; q.id.forEach((p, o) => { if (p < 0) return; const a = (o % q.nx) - (q.nx - 1) / 2, b = Math.floor(o / q.nx) - (q.ny - 1) / 2, d = a * a + b * b; if (d < far) { far = d; best = p; } }); return best < 0 ? [] : [best]; },
     rim: (i) => m.nb[i * 4] < 0 || m.nb[i * 4 + 1] < 0 || m.nb[i * 4 + 2] < 0 || m.nb[i * 4 + 3] < 0,
@@ -56,9 +57,12 @@ export function sheet(pieces: Piece[], seed: number): Mesh {
       const { quads: q, at } = m, along = at[towards * 2] !== at[i * 2], up = along ? at[towards * 2] > at[i * 2] : at[towards * 2 + 1] > at[i * 2 + 1], mine: number[] = [], other: number[] = [];
       for (let k = 0; k < m.count * 4; k++) if (q[k] === i) { const c = k & 3, right = c === 0 || c === 3, top = c === 0 || c === 1; ((along ? right : top) === up ? mine : other).push(k); }
       // With nothing on the other side it is the end of the cloth already.
-      if (!mine.length || !other.length || m.n >= room) return -1; const c = m.n++; for (const k of mine) q[k] = c; m.uv.copyWithin(c * 2, i * 2, i * 2 + 2); m.at.copyWithin(c * 2, i * 2, i * 2 + 2); m.of[c] = m.of[i]; m.version++; near(); return c;
+      if (!mine.length || !other.length || m.n >= room) return -1; const { nb, tip, worn } = m, ends = along ? [nb[i * 4 + 2], nb[i * 4 + 3]] : [nb[i * 4], nb[i * 4 + 1]]; for (const e of ends) if (e >= 0) tip[e] |= along ? 1 : 2; tip[i] &= along ? 2 : 1;
+      let ring = [i]; for (let k = 0; k < 4; k++) { const next: number[] = []; for (const e of ring) { worn[e] = 1; for (let d = 0; d < 4; d++) if (nb[e * 4 + d] >= 0) next.push(nb[e * 4 + d]); } ring = next; }
+      const c = m.n++; tip[c] = tip[i]; worn[c] = 1; for (const k of mine) q[k] = c; m.uv.copyWithin(c * 2, i * 2, i * 2 + 2); m.at.copyWithin(c * 2, i * 2, i * 2 + 2); m.of[c] = m.of[i]; m.version++; near(); return c;
     },
-    drop: (l) => { const gone = new Set(l); let k = 0; for (let i = 0; i < m.count; i++) { if (gone.has(i)) continue; if (k !== i) m.quads.copyWithin(k * 4, i * 4, i * 4 + 4); k++; } m.count = k; m.version++; near(); },
+    drop: (l) => { const gone = new Set(l); let k = 0; for (let i = 0; i < m.count; i++) { if (gone.has(i)) continue; if (k !== i) m.quads.copyWithin(k * 4, i * 4, i * 4 + 4); k++; } m.count = k; m.version++; near(); const round = new Uint8Array(m.n); for (let i = 0; i < k * 4; i++) round[m.quads[i]]++; for (let i = 0; i < m.n; i++) if (round[i] === 3) m.tip[i] = 3; },
+    crumbs: (least) => { const up = Int32Array.from({ length: m.n }, (_, i) => i), root = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, q = m.quads, many = new Int32Array(m.n), out: number[] = []; for (let k = 0; k < m.count * 4; k += 4) { const a = root(q[k]); for (let e = 1; e < 4; e++) up[root(q[k + e])] = a; } for (let k = 0; k < m.count; k++) many[root(q[k * 4])]++; for (let k = 0; k < m.count; k++) if (many[root(q[k * 4])] < least) out.push(k); if (out.length) m.drop(out); },
   };
   const near = () => { const { nb, quads: q } = m; nb.fill(-1); for (let k = 0; k < m.count * 4; k += 4) { const a = q[k], b = q[k + 1], c = q[k + 2], d = q[k + 3]; nb[a * 4 + 1] = b; nb[b * 4] = a; nb[d * 4 + 1] = c; nb[c * 4] = d; nb[a * 4 + 3] = d; nb[d * 4 + 2] = a; nb[b * 4 + 3] = c; nb[c * 4 + 2] = b; } };
   near(); return m;

@@ -21,15 +21,16 @@ static inline F least(F a, F b) { return a < b ? a : b; }
 /* The same order as FIELDS in solver.ts. Places, speeds and pushes have four numbers a point, the last one is 0. */
 struct Net {
   I n, count, threads, straight, bends, longs, sewn, touches, room, solids, fine, self, floor, looks;
-  F h, gravity, drag, slow, cap, spacing, thick, margin, floorRough, rough, bx, by, bz;
+  F h, gravity, drag, slow, cap, spacing, thick, margin, floorRough, rough, fold, coat;
   V *x, *p, *v, *wind, *air, *from, *goal, *seen; F *w; F *uv; I *of, *mate, *quads;
   I *ta, *tb; F *tl, *ti, *tm, *pulled;
   I *ba, *bm, *bb; F *bi, *bt;
   I *la, *lb; F *ll;
   I *sa, *sb; F *sg, *ss, *sp;
-  I *c4; F *cs;
+  I *c4; F *cs; I *o4; F *os;
   I *cell, *list, *key; F *flat; I cells;
   F *shapes; I stale; I back;
+  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws;
 };
 struct Net net;
 struct Net *at(void) { return &net; }
@@ -48,19 +49,17 @@ static void push(struct Net *s, F h, I airs) {
   F c2 = s->cap * s->cap; for (I i = 0; i < s->n; i++) { F l = dot(v[i], v[i]); if (l > c2) v[i] = MUL(v[i], DIV(cap, ALL(root(l)))); }
 }
 /* Four threads at once. None of the four shares a point with another. */
-static void threads(struct Net *s, F h, I feel) {
-  V *x = s->x, tiny = ALL(1e-12f), none = ALL(0), soft = ALL(1 / (h * h)), part = ALL(.3f); F *w = s->w; I *ta = s->ta, *tb = s->tb, half = s->straight;
-  for (I q = 0; q < s->threads; q += 4) {
-    I i = s->back && q < half ? half - 4 - q : q, a0 = ta[i], a1 = ta[i + 1], a2 = ta[i + 2], a3 = ta[i + 3], b0 = tb[i], b1 = tb[i + 1], b2 = tb[i + 2], b3 = tb[i + 3];
-    V d0 = SUB(x[a0], x[b0]), d1 = SUB(x[a1], x[b1]), d2 = SUB(x[a2], x[b2]), d3 = SUB(x[a3], x[b3]), t0 = wasm_i32x4_shuffle(d0, d1, 0, 4, 1, 5), t1 = wasm_i32x4_shuffle(d2, d3, 0, 4, 1, 5), t2 = wasm_i32x4_shuffle(d0, d1, 2, 6, 3, 7), t3 = wasm_i32x4_shuffle(d2, d3, 2, 6, 3, 7);
-    V X = wasm_i64x2_shuffle(t0, t1, 0, 2), Y = wasm_i64x2_shuffle(t0, t1, 1, 3), Z = wasm_i64x2_shuffle(t2, t3, 0, 2), l = ADD(SQRT(ADD(ADD(MUL(X, X), MUL(Y, Y)), MUL(Z, Z))), tiny), l0 = LOAD(s->tl + i), k = MUL(SUB(l, l0), LOAD(s->ti + i));
-    V wa = wasm_f32x4_make(w[a0], w[a1], w[a2], w[a3]), wb = wasm_f32x4_make(w[b0], w[b1], w[b2], w[b3]), over = SUB(l, LOAD(s->tm + i)), hard = DIV(over, ADD(ADD(wa, wb), tiny)); k = wasm_v128_bitselect(wasm_f32x4_pmax(k, hard), k, wasm_f32x4_gt(over, none));
-    if (feel) { V f = LOAD(s->pulled + i); SAVE(s->pulled + i, ADD(f, MUL(SUB(DIV(MUL(k, soft), l0), f), part))); }
-    V e = DIV(k, l), ea = MUL(e, wa), eb = MUL(e, wb);
-    x[a0] = SUB(x[a0], MUL(d0, wasm_i32x4_shuffle(ea, ea, 0, 0, 0, 0))); x[a1] = SUB(x[a1], MUL(d1, wasm_i32x4_shuffle(ea, ea, 1, 1, 1, 1))); x[a2] = SUB(x[a2], MUL(d2, wasm_i32x4_shuffle(ea, ea, 2, 2, 2, 2))); x[a3] = SUB(x[a3], MUL(d3, wasm_i32x4_shuffle(ea, ea, 3, 3, 3, 3)));
-    x[b0] = ADD(x[b0], MUL(d0, wasm_i32x4_shuffle(eb, eb, 0, 0, 0, 0))); x[b1] = ADD(x[b1], MUL(d1, wasm_i32x4_shuffle(eb, eb, 1, 1, 1, 1))); x[b2] = ADD(x[b2], MUL(d2, wasm_i32x4_shuffle(eb, eb, 2, 2, 2, 2))); x[b3] = ADD(x[b3], MUL(d3, wasm_i32x4_shuffle(eb, eb, 3, 3, 3, 3)));
-  }
+static inline void four(struct Net *s, I i, I feel) {
+  V *x = s->x, tiny = ALL(1e-12f), none = ALL(0), part = ALL(.3f); F *w = s->ws; I *ta = s->ta, *tb = s->tb, a0 = ta[i], a1 = ta[i + 1], a2 = ta[i + 2], a3 = ta[i + 3], b0 = tb[i], b1 = tb[i + 1], b2 = tb[i + 2], b3 = tb[i + 3];
+  V d0 = SUB(x[a0], x[b0]), d1 = SUB(x[a1], x[b1]), d2 = SUB(x[a2], x[b2]), d3 = SUB(x[a3], x[b3]), t0 = wasm_i32x4_shuffle(d0, d1, 0, 4, 1, 5), t1 = wasm_i32x4_shuffle(d2, d3, 0, 4, 1, 5), t2 = wasm_i32x4_shuffle(d0, d1, 2, 6, 3, 7), t3 = wasm_i32x4_shuffle(d2, d3, 2, 6, 3, 7);
+  V X = wasm_i64x2_shuffle(t0, t1, 0, 2), Y = wasm_i64x2_shuffle(t0, t1, 1, 3), Z = wasm_i64x2_shuffle(t2, t3, 0, 2), l = ADD(SQRT(ADD(ADD(MUL(X, X), MUL(Y, Y)), MUL(Z, Z))), tiny), l0 = LOAD(s->tl + i), lim = LOAD(s->tm + i), over = SUB(l, lim);
+  if (feel) { V f = LOAD(s->pulled + i); SAVE(s->pulled + i, ADD(f, MUL(SUB(DIV(SUB(l, l0), l0), f), part))); }
+  V wa = wasm_f32x4_make(w[a0], w[a1], w[a2], w[a3]), wb = wasm_f32x4_make(w[b0], w[b1], w[b2], w[b3]), k = MUL(SUB(l, l0), LOAD(s->ti + i)), hard = DIV(over, ADD(ADD(wa, wb), tiny)); k = wasm_v128_bitselect(wasm_f32x4_pmax(k, hard), k, wasm_f32x4_gt(over, none));
+  V e = DIV(k, l), ea = MUL(e, wa), eb = MUL(e, wb);
+  x[a0] = SUB(x[a0], MUL(d0, wasm_i32x4_shuffle(ea, ea, 0, 0, 0, 0))); x[a1] = SUB(x[a1], MUL(d1, wasm_i32x4_shuffle(ea, ea, 1, 1, 1, 1))); x[a2] = SUB(x[a2], MUL(d2, wasm_i32x4_shuffle(ea, ea, 2, 2, 2, 2))); x[a3] = SUB(x[a3], MUL(d3, wasm_i32x4_shuffle(ea, ea, 3, 3, 3, 3)));
+  x[b0] = ADD(x[b0], MUL(d0, wasm_i32x4_shuffle(eb, eb, 0, 0, 0, 0))); x[b1] = ADD(x[b1], MUL(d1, wasm_i32x4_shuffle(eb, eb, 1, 1, 1, 1))); x[b2] = ADD(x[b2], MUL(d2, wasm_i32x4_shuffle(eb, eb, 2, 2, 2, 2))); x[b3] = ADD(x[b3], MUL(d3, wasm_i32x4_shuffle(eb, eb, 3, 3, 3, 3)));
 }
+static void threads(struct Net *s, I feel) { I half = s->straight; for (I q = 0; q < s->threads; q += 4) four(s, s->back && q < half ? half - 4 - q : q, feel); }
 /* Long threads only stop it from getting too long. */
 static void longs(struct Net *s) {
   V *x = s->x; F *w = s->w; for (I i = 0; i < s->longs; i++) { I a = s->la[i], b = s->lb[i]; F sum = w[a] + w[b], l0 = s->ll[i]; V d = SUB(x[a], x[b]); F l2 = dot(d, d); if (sum == 0 || l2 <= l0 * l0) continue; F l = root(l2), e = (l - l0) / (l * sum); x[a] = SUB(x[a], MUL(d, ALL(e * w[a]))); x[b] = ADD(x[b], MUL(d, ALL(e * w[b]))); }
@@ -72,6 +71,8 @@ static void bends(struct Net *s) {
     F d = s->bi[i]; if (d == 0) continue; I a = s->ba[i], m = s->bm[i], b = s->bb[i];
     V k = SUB(MUL(ADD(SUB(x[a], MUL(x[m], two)), x[b]), ALL(d)), MUL(ADD(SUB(p[a], MUL(p[m], two)), p[b]), ALL(s->bt[i])));
     x[a] = SUB(x[a], MUL(k, ALL(w[a]))); x[m] = ADD(x[m], MUL(k, ALL(w[m] * 2))); x[b] = SUB(x[b], MUL(k, ALL(w[b])));
+    /* It never folds sharper than a thick thing can. */
+    V d2 = SUB(x[a], x[b]); F l2 = dot(d2, d2), lim = s->fold; if (l2 < lim * lim && w[a] + w[b] > 0) { F l = root(l2) + 1e-9f, e = (lim - l) / (l * (w[a] + w[b])); x[a] = ADD(x[a], MUL(d2, ALL(e * w[a]))); x[b] = SUB(x[b], MUL(d2, ALL(e * w[b]))); }
   }
 }
 /* Seams pull two points together: a gap that gets smaller, and how fast. */
@@ -81,44 +82,61 @@ static void sews(struct Net *s, F h) {
 }
 
 /* Where it touches itself */
-static I pair(struct Net *s, V *x, I c, I i, I a, I b, I d, F close) {
+static I pair(struct Net *s, V *x, I c, I i, I a, I b, I d, F close, I old, I end) {
   V A = x[a], e = SUB(x[b], A), f = SUB(x[d], A), n = cross(e, f); F l2 = dot(n, n); if (l2 < 1e-18f) return c; V r = SUB(x[i], A); F g = dot(r, n) / root(l2); if (g > close || g < -close) return c;
   F v = dot(cross(r, f), n) / l2, w = dot(cross(e, r), n) / l2, u = 1 - v - w; if (v < -.35f || w < -.35f || u < -.35f || c >= s->room) return c;
-  I *q = s->c4 + c * 4; q[0] = i; q[1] = a; q[2] = b; q[3] = d; s->cs[c] = g < 0 ? -1 : 1; return c + 1;
+  /* A point stays on the side of a triangle that it came from, even if it slipped through since. A side counts once the point was over the triangle and not next to it. */
+  I in = v > -.02f && w > -.02f && u > -.02f; F side = g < 0 ? -1 : 1; for (I k = old; k < end; k++) if (s->o4[k * 4 + 1] == a && s->o4[k * 4 + 2] == b && s->o4[k * 4 + 3] == d) { F was = s->os[k]; if (was == 1 || was == -1) { if (in) side = was; } break; }
+  I *q = s->c4 + c * 4; q[0] = i; q[1] = a; q[2] = b; q[3] = d; s->cs[c] = in ? side : side * .5f; return c + 1;
+}
+/* Finds the patches of the net, eight squares wide, that could touch another one or themselves. A patch that does not turn by more than a half circle, with those next to it, cannot (Volino and Magnenat-Thalmann 1994). */
+static void crowded(struct Net *s, V *x, F near) {
+  I n = s->patches, *q = s->quads; V pad = ALL(near * .5f), *low = s->low, *high = s->high, *way = s->way, *up = s->goal; F *wide = s->wide; I *busy = s->busy; for (I i = 0; i < n; i++) { low[i] = ALL(1e9f); high[i] = ALL(-1e9f); way[i] = ALL(0); wide[i] = 1; busy[i] = 0; s->from2[i] = ALL(1e9f); s->to2[i] = ALL(-1e9f); }
+  for (I i = 0; i < s->n; i++) { I p = s->ofPoint[i]; low[p] = wasm_f32x4_pmin(low[p], x[i]); high[p] = wasm_f32x4_pmax(high[p], x[i]); }
+  for (I i = 0; i < s->count; i++) { I *c = q + i * 4, p = s->ofQuad[i]; V u = cross(SUB(x[c[2]], x[c[0]]), SUB(x[c[3]], x[c[1]])); u = DIV(u, ALL(root(dot(u, u)) + 1e-20f)); up[i] = u; way[p] = ADD(way[p], u); for (I k = 1; k < 4; k++) { low[p] = wasm_f32x4_pmin(low[p], x[c[k]]); high[p] = wasm_f32x4_pmax(high[p], x[c[k]]); } }
+  for (I i = 0; i < n; i++) { way[i] = DIV(way[i], ALL(root(dot(way[i], way[i])) + 1e-20f)); low[i] = SUB(low[i], pad); high[i] = ADD(high[i], pad); } for (I i = 0; i < s->count; i++) { I p = s->ofQuad[i]; F c = dot(up[i], way[p]); if (c < wide[p]) wide[p] = c; }
+  for (I i = 0; i < n; i++) { I *a = s->where + i * 4; if (wide[i] < .25f) { busy[i] = 1; s->from2[i] = wasm_f32x4_pmin(s->from2[i], low[i]); s->to2[i] = wasm_f32x4_pmax(s->to2[i], high[i]); } for (I j = i + 1; j < n; j++) {
+    V apart = wasm_v128_or(wasm_f32x4_gt(low[i], high[j]), wasm_f32x4_gt(low[j], high[i])); if (wasm_v128_any_true(apart)) continue; I *b = s->where + j * 4, dx = a[0] - b[0], dy = a[1] - b[1];
+    if (s->whole && a[2] == b[2] && dx <= 1 && dx >= -1 && dy <= 1 && dy >= -1) { F c = least(wide[i], wide[j]), half = (1 + dot(way[i], way[j])) * .5f; if (c > .2f && 1 - c * c < half - .08f) continue; } busy[i] = busy[j] = 1;
+    /* Where the others are, for each patch. */ s->from2[i] = wasm_f32x4_pmin(s->from2[i], low[j]); s->to2[i] = wasm_f32x4_pmax(s->to2[i], high[j]); s->from2[j] = wasm_f32x4_pmin(s->from2[j], low[i]); s->to2[j] = wasm_f32x4_pmax(s->to2[j], high[i]);
+  } }
 }
 /* Looks for points that are close to a triangle they do not belong to, and remembers the side they are on. */
 static void look(struct Net *s, V *x, F h) {
   I n = s->count, *q = s->quads, *of = s->of, *mate = s->mate, *cell = s->cell, *list = s->list, *key = s->key; F *flat = s->flat, *uv = s->uv; s->looks++;
-  F fast = 0; for (I i = 0; i < s->n; i++) { F l = dot(s->v[i], s->v[i]); if (l > fast) fast = l; s->seen[i] = x[i]; }
+  F fast = 0; V mean = ALL(0); for (I i = 0; i < s->n; i++) mean = ADD(mean, s->v[i]); mean = DIV(mean, ALL((F)s->n)); for (I i = 0; i < s->n; i++) { V d = SUB(s->v[i], mean); F l = dot(d, d); if (l > fast) fast = l; s->seen[i] = x[i]; }
   /* Far enough that the next small steps need no new look, and no further. */
   F margin = s->margin = least(most(root(fast) * h * 5, s->thick * .5f), s->spacing * .7f), reach = s->spacing * .85f + s->thick + margin, r2 = reach * reach, close = s->thick + margin, near2 = s->spacing * s->spacing * 5.3f;
   V lo = ALL(1e9f), hi = ALL(-1e9f), four = ALL(.25f), *mid = (V *)s->flat;
-  for (I i = 0; i < n; i++) { V m = MUL(ADD(ADD(x[q[i * 4]], x[q[i * 4 + 1]]), ADD(x[q[i * 4 + 2]], x[q[i * 4 + 3]])), four); s->goal[i] = m; lo = wasm_f32x4_pmin(lo, m); hi = wasm_f32x4_pmax(hi, m); }
+  crowded(s, x, close + s->spacing * .3f); I *busy = s->busy, *pq = s->ofQuad; I all = 0;
+  for (I i = 0; i < n; i++) { if (!busy[pq[i]]) continue; V m = MUL(ADD(ADD(x[q[i * 4]], x[q[i * 4 + 1]]), ADD(x[q[i * 4 + 2]], x[q[i * 4 + 3]])), four); s->goal[i] = m; lo = wasm_f32x4_pmin(lo, m); hi = wasm_f32x4_pmax(hi, m); all++; }
+  if (!all) { s->touches = 0; return; }
   /* Boxes in rows along X, so that a row of them is one piece of the list. */
   F ax = GET(lo, 0), ay = GET(lo, 1), az = GET(lo, 2), wx = GET(hi, 0) - ax, wy = GET(hi, 1) - ay, wz = GET(hi, 2) - az, size = reach; while ((wx / size + 1) * (wy / size + 1) * (wz / size + 1) > (F)(s->cells - 2)) size *= 1.3f;
   F inv = 1 / size; I nx = (I)(wx * inv) + 1, ny = (I)(wy * inv) + 1, nz = (I)(wz * inv) + 1, slots = nx * ny * nz; for (I i = 0; i <= slots; i++) cell[i] = 0;
-  for (I i = 0; i < n; i++) { V m = s->goal[i]; cell[key[i] = (((I)((GET(m, 2) - az) * inv)) * ny + (I)((GET(m, 1) - ay) * inv)) * nx + (I)((GET(m, 0) - ax) * inv)]++; }
+  for (I i = 0; i < n; i++) { if (!busy[pq[i]]) continue; V m = s->goal[i]; cell[key[i] = (((I)((GET(m, 2) - az) * inv)) * ny + (I)((GET(m, 1) - ay) * inv)) * nx + (I)((GET(m, 0) - ax) * inv)]++; }
   I sum = 0; for (I i = 0; i < slots; i++) { sum += cell[i]; cell[i] = sum; } cell[slots] = sum;
   /* What is needed of a square lies side by side: its middle, its place on the sheet, and the sheet. */
-  for (I i = n - 1; i >= 0; i--) { I e = --cell[key[i]], a = q[i * 4], c = q[i * 4 + 2]; list[e] = i; mid[e * 2] = s->goal[i]; F *z = flat + e * 8; z[4] = (uv[a * 2] + uv[c * 2]) * .5f; z[5] = (uv[a * 2 + 1] + uv[c * 2 + 1]) * .5f; z[6] = (F)of[a]; }
-  I c = 0;
+  for (I i = n - 1; i >= 0; i--) { if (!busy[pq[i]]) continue; I e = --cell[key[i]], a = q[i * 4], c = q[i * 4 + 2]; list[e] = i; mid[e * 2] = s->goal[i]; F *z = flat + e * 8; z[4] = (uv[a * 2] + uv[c * 2]) * .5f; z[5] = (uv[a * 2 + 1] + uv[c * 2 + 1]) * .5f; z[6] = (F)of[a]; }
+  I c = 0, was = s->touches, at = 0; { I *t = s->c4; s->c4 = s->o4; s->o4 = t; F *f = s->cs; s->cs = s->os; s->os = f; }
   for (I i = 0; i < s->n; i++) {
+    I old = at; while (at < was && s->o4[at * 4] <= i) at++; while (old < at && s->o4[old * 4] < i) old++; I home = s->ofPoint[i]; if (!busy[home] || wasm_v128_any_true(wasm_v128_or(wasm_f32x4_lt(x[i], s->from2[home]), wasm_f32x4_gt(x[i], s->to2[home])))) continue;
     F px = GET(x[i], 0) - ax, py = GET(x[i], 1) - ay, pz = GET(x[i], 2) - az, u = uv[i * 2], t = uv[i * 2 + 1], my = (F)of[i]; I j = mate[i], from = c;
     I gx = px > reach ? (I)((px - reach) * inv) : 0, gy = py > reach ? (I)((py - reach) * inv) : 0, gz = pz > reach ? (I)((pz - reach) * inv) : 0, hx = (I)((px + reach) * inv), hy = (I)((py + reach) * inv), hz = (I)((pz + reach) * inv); if (hx >= nx) hx = nx - 1; if (hy >= ny) hy = ny - 1; if (hz >= nz) hz = nz - 1; if (gx > hx) continue;
     for (I Z = gz; Z <= hz; Z++) for (I Y = gy; Y <= hy; Y++) { I row = (Z * ny + Y) * nx; for (I e = cell[row + gx], end = cell[row + hx + 1]; e < end; e++) {
       F *z = flat + e * 8, du = z[4] - u, dv = z[5] - t; /* Its own neighbourhood, over a seam too, does not count. */ if (z[6] == my && du * du + dv * dv < near2) continue; V d = SUB(mid[e * 2], x[i]); if (dot(d, d) > r2) continue;
       if (j >= 0 && z[6] == (F)of[j]) { F su = z[4] - uv[j * 2], sv = z[5] - uv[j * 2 + 1]; if (su * su + sv * sv < near2) continue; }
-      if (c - from < 14) { I *o = q + list[e] * 4; c = pair(s, x, c, i, o[0], o[1], o[2], close); c = pair(s, x, c, i, o[0], o[2], o[3], close); }
+      if (c - from < 14) { I *o = q + list[e] * 4; c = pair(s, x, c, i, o[0], o[1], o[2], close, old, at); c = pair(s, x, c, i, o[0], o[2], o[3], close, old, at); }
     } }
   }
   s->touches = c;
 }
 static void touch(struct Net *s, F h, I may) {
-  V *x = s->x, *p = s->p; F *w = s->w, far = 0; if (!s->stale) for (I i = 0; i < s->n; i++) { V d = SUB(p[i], s->seen[i]); F l = dot(d, d); if (l > far) far = l; }
+  V *x = s->x, *p = s->p; F *w = s->w, far = 0; /* Only what moves differently from the rest counts. */ if (!s->stale) { V mean = ALL(0); for (I i = 0; i < s->n; i++) mean = ADD(mean, SUB(p[i], s->seen[i])); mean = DIV(mean, ALL((F)s->n)); for (I i = 0; i < s->n; i++) { V d = SUB(SUB(p[i], s->seen[i]), mean); F l = dot(d, d); if (l > far) far = l; } }
   if (s->stale || (may && far * 4 > s->margin * s->margin)) { look(s, p, h); s->stale = 0; }
   F deep = -s->spacing * .25f; for (I k = 0, *q = s->c4; k < s->touches; k++, q += 4) {
-    I i = q[0], a = q[1], b = q[2], c = q[3]; V A = x[a], r = SUB(x[i], A), e = SUB(x[b], A), f = SUB(x[c], A), n = cross(e, f); F l2 = dot(n, n), g = dot(r, n) * s->cs[k]; if (l2 < 1e-18f || (g > 0 && g * g >= s->thick * s->thick * l2)) continue;
-    F one = 1 / l2, v = dot(cross(r, f), n) * one, z = dot(cross(e, r), n) * one, u = 1 - v - z; if (v < -.02f || z < -.02f || u < -.02f) continue; F len = s->cs[k] / root(l2), d = dot(r, n) * len - s->thick; n = MUL(n, ALL(len));
+    I i = q[0], a = q[1], b = q[2], c = q[3]; V A = x[a], r = SUB(x[i], A), e = SUB(x[b], A), f = SUB(x[c], A), n = cross(e, f); F l2 = dot(n, n), side = s->cs[k] < 0 ? -1 : 1, g = dot(r, n) * side; if (l2 < 1e-18f || (g > 0 && g * g >= s->thick * s->thick * l2)) continue;
+    F one = 1 / l2, v = dot(cross(r, f), n) * one, z = dot(cross(e, r), n) * one, u = 1 - v - z; if (v < -.02f || z < -.02f || u < -.02f) continue; F len = side / root(l2), d = dot(r, n) * len - s->thick; n = MUL(n, ALL(len));
     F wi = w[i], ka = u * w[a], kb = v * w[b], kc = z * w[c], sum = wi + u * ka + v * kb + z * kc; if (sum <= 0) continue;
     /* What slides along is slowed down by how hard it is pressed. */
     V m = SUB(SUB(x[i], p[i]), ADD(ADD(MUL(SUB(A, p[a]), ALL(u)), MUL(SUB(x[b], p[b]), ALL(v))), MUL(SUB(x[c], p[c]), ALL(z)))), t = SUB(m, MUL(n, ALL(dot(m, n)))); F tl = root(dot(t, t)), rub = tl > 1e-12f ? least(s->rough * -d / tl, 1) / sum : 0;
@@ -144,7 +162,7 @@ static F dent(I kind, F a, F b, F c, F x, F y, F z, F *n) {
 static void hits(struct Net *s, I k) {
   V *x = s->x, *p = s->p; F *w = s->w;
   for (I i = 0; i < s->solids; i++) {
-    F *head = s->shapes + i * (4 + ROWS * (s->fine + 1)), *o = head + 4 + ROWS * k, *was = o - ROWS; I kind = (I)head[0], moved = (I)head[2]; F rough = head[1], gap = s->thick + (kind ? s->spacing * .08f : 0), a = o[12], b = o[13], c = o[14], R = hyp3(a, b, c) * (kind == 3 ? 1.6f : 1) + gap, n[3]; V mid = wasm_f32x4_make(o[0], o[1], o[2], 0);
+    F *head = s->shapes + i * (4 + ROWS * (s->fine + 1)), *o = head + 4 + ROWS * k, *was = o - ROWS; I kind = (I)head[0], moved = (I)head[2]; F rough = head[1], gap = s->coat + (kind ? s->spacing * .08f : 0), a = o[12], b = o[13], c = o[14], R = hyp3(a, b, c) * (kind == 3 ? 1.6f : 1) + gap, n[3]; V mid = wasm_f32x4_make(o[0], o[1], o[2], 0);
     for (I j = 0; j < s->n; j++) {
       if (w[j] == 0) continue; V r = SUB(x[j], mid); if (dot(r, r) > R * R) continue; F rx = GET(r, 0), ry = GET(r, 1), rz = GET(r, 2), d = dent(kind, a, b, c, o[3] * rx + o[4] * ry + o[5] * rz, o[6] * rx + o[7] * ry + o[8] * rz, o[9] * rx + o[10] * ry + o[11] * rz, n) - gap; if (d >= 0) continue;
       V m = wasm_f32x4_make(o[3] * n[0] + o[6] * n[1] + o[9] * n[2], o[4] * n[0] + o[7] * n[1] + o[10] * n[2], o[5] * n[0] + o[8] * n[1] + o[11] * n[2], 0); x[j] = SUB(x[j], MUL(m, ALL(d))); V go = SUB(x[j], p[j]);
@@ -153,15 +171,15 @@ static void hits(struct Net *s, I k) {
       V t = SUB(go, MUL(m, ALL(dot(go, m)))); F tl = root(dot(t, t)); if (tl > 1e-12f) x[j] = SUB(x[j], MUL(t, ALL(least(rough * -d / tl, 1))));
     }
   }
-  if (s->floor) for (I j = 0; j < s->n; j++) { F d = GET(x[j], 1) - s->thick; if (d >= 0 || w[j] == 0) continue; V go = wasm_f32x4_replace_lane(SUB(x[j], p[j]), 1, 0); F tl = root(dot(go, go)); x[j] = wasm_f32x4_replace_lane(x[j], 1, s->thick); if (tl > 1e-12f) x[j] = SUB(x[j], MUL(go, ALL(least(s->floorRough * -d / tl, 1)))); }
+  if (s->floor) for (I j = 0; j < s->n; j++) { F d = GET(x[j], 1) - s->coat; if (d >= 0 || w[j] == 0) continue; V go = wasm_f32x4_replace_lane(SUB(x[j], p[j]), 1, 0); F tl = root(dot(go, go)); x[j] = wasm_f32x4_replace_lane(x[j], 1, s->coat); if (tl > 1e-12f) x[j] = SUB(x[j], MUL(go, ALL(least(s->floorRough * -d / tl, 1)))); }
 }
 
 void run(void) {
-  struct Net *s = &net; F h = s->h; I N = s->fine, rest = (N + 3) / 4; if (rest < 1) rest = 1; V *x = s->x, *p = s->p, *v = s->v, hh = ALL(h), e = ALL(1 / h); F *w = s->w; s->looks = 0; V *aim = s->from;
+  struct Net *s = &net; F h = s->h; I N = s->fine, rest = N > 8 ? 2 : 1; V *x = s->x, *p = s->p, *v = s->v, hh = ALL(h), e = ALL(1 / h); F *w = s->w; s->looks = 0; V *aim = s->from;
   for (I k = 1; k <= N; k++) {
     push(s, h, k & 1 ? 2 : 0); F part = (F)k / (F)N;
     for (I i = 0; i < s->n; i++) { p[i] = x[i]; x[i] = w[i] > 0 ? ADD(x[i], MUL(v[i], hh)) : ADD(x[i], MUL(SUB(aim[i], x[i]), ALL(1 / (F)(N - k + 1)))); } (void)part;
-    sews(s, h); longs(s); threads(s, h, k > N - 4); bends(s); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor) hits(s, k);
+    sews(s, h); longs(s); threads(s, k > N - 4); bends(s); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor) hits(s, k);
     for (I i = 0; i < s->n; i++) v[i] = MUL(SUB(x[i], p[i]), e);
   }
 }
