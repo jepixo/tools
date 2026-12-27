@@ -126,11 +126,14 @@ interface Kept { pic: Pic; mask: Pic | null | undefined; own: Tex[]; at: number;
 /** What is wrong with the code in Script nodes, by node. Empty when it works. */
 export const scripts = new Map<string, string>(); const faults = new WeakMap<Built, string>();
 
+/** Whether a fire takes pictures or curves from here. */
+const takes = (f: NonNullable<Group['fire']>) => f.pics.length > 0 || !!f.skin?.built.pics.length;
+
 export class Grader {
   readonly canvas = document.createElement('canvas'); readonly ok: boolean;
   private g!: WebGL2RenderingContext; private main!: Prog; private smear!: Prog; private join!: Prog; private src!: Tex; private pool: Tex[] = []; private soft = new Map<string, Tex>(); private kept = new Map<number, Kept>(); private keptSize = 0; private seen = new Map<string, number>(); private turnNo = 0; private held = 0; private shown = ''; private rasters = new Map<number, WebGLTexture>(); private fine = false; private luts = new Map<Lut, WebGLTexture>(); private curves = new WeakMap<object, WebGLTexture>(); private none!: WebGLTexture; private blank!: WebGLTexture; private lost = false;
   constructor() { this.ok = this.open(); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.pool = []; this.soft.clear(); this.kept.clear(); this.keptSize = 0; this.held = 0; this.shown = ''; this.rasters.clear(); this.flatTex = undefined; this.fx.clear(); this.shades.clear(); this.copier = this.other = undefined; this.luts.clear(); this.curves = new WeakMap(); this.lost = !this.open(); }); }
-  private fx = new Map<string, Prog | null>(); private rough = false; /** Every picture has to be read again: an export goes frame by frame. */ exact = false; /** Gives the picture of another file, or of a fire as large as it is wanted. */ feed?: (n: ColourNode, how?: { w: number; h: number; picture?: Shot }) => TexImageSource | undefined;
+  private fx = new Map<string, Prog | null>(); private rough = false; /** Every picture has to be read again: an export goes frame by frame. */ exact = false; /** Gives the picture of another file, or of a fire as large as it is wanted. */ feed?: (n: ColourNode, how?: { w: number; h: number; picture?: Shot; looks?: Shot[] }) => TexImageSource | undefined;
   private make(f: string, quiet = false): Prog { const g = this.g, p = g.createProgram(); let said = ''; for (const [k, t] of [[g.VERTEX_SHADER, V], [g.FRAGMENT_SHADER, f]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { said += g.getShaderInfoLog(s) ?? ''; if (!quiet) console.error(said); } g.attachShader(p, s); } g.bindAttribLocation(p, 0, 'p'); g.linkProgram(p); return { p, at: new Map(), said }; }
   private shades = new Map<string, Prog | null>();
   /** The program of shader nodes. One that does not compile gives nothing, and says why. */
@@ -163,9 +166,15 @@ export class Grader {
     this.rasters.set(id, t); if (this.rasters.size > 14) { const [old, x] = this.rasters.entries().next().value!; this.rasters.delete(old); g.deleteTexture(x); } return t;
   }
   private bake(c: NonNullable<ColourNode['curves']>) {
-    const g = this.g, d = new Float32Array(256 * 3 * 4), rows: (CurveId | null)[][] = [['r', 'g', 'b', 'y'], ['hh', 'hs', 'hl', null], ['ss', 'sl', 'ls', null]];
+    const g = this.g, t = this.tex(g.TEXTURE_2D); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, 256, 3, 0, g.RGBA, g.FLOAT, this.table(c)); return t;
+  }
+  private tables = new WeakMap<object, Shot>(); private flat: Shot = { w: 256, h: 3, d: this.table({}) };
+  /** The curves of a node for a program that runs somewhere else. */
+  private tableOf(c?: ColourNode['curves']): Shot { if (!c) return this.flat; let t = this.tables.get(c); if (!t) this.tables.set(c, (t = { w: 256, h: 3, d: this.table(c) })); return t; }
+  private table(c: NonNullable<ColourNode['curves']>) {
+    const d = new Float32Array(256 * 3 * 4), rows: (CurveId | null)[][] = [['r', 'g', 'b', 'y'], ['hh', 'hs', 'hl', null], ['ss', 'sl', 'ls', null]];
     rows.forEach((row, y) => row.forEach((id, k) => { const f = id ? smooth(c[id]?.length ? c[id]! : restOf(id), ROUND.includes(id)) : () => 0.5; for (let x = 0; x < 256; x++) d[(y * 256 + x) * 4 + k] = Math.min(1, Math.max(0, f(x / 255))); }));
-    const t = this.tex(g.TEXTURE_2D); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, 256, 3, 0, g.RGBA, g.FLOAT, d); return t;
+    return d;
   }
   private curvesOf(n: ColourNode) { if (!n.curves) return this.blank; let t = this.curves.get(n.curves); if (!t) { t = this.bake(n.curves); this.curves.set(n.curves, t); this.made.push([n.curves, t]); if (this.made.length > 60) { const [k, old] = this.made.shift()!; this.curves.delete(k); this.g.deleteTexture(old); } } return t; }
   private made: [object, WebGLTexture][] = [];
@@ -184,7 +193,7 @@ export class Grader {
   private mips = false;
   /** Everything a node's result depends on, as one number. */
   private stamp(n: ColourNode, of: (id: string) => number, time: number, src?: TexImageSource) {
-    if (n.group?.fire) return n.group.fire.pics.length ? ++count : word(`fire${src ? stateOf(src, this.exact) : 0}`);
+    if (n.group?.fire) return takes(n.group.fire) ? ++count : word(`fire${src ? stateOf(src, this.exact) : 0}`);
     if (n.group) { const s = n.group, live = s.built.moves || s.nodes.some(shadeMoves); return word(['shade', tag(s.built), [...valuesOf(s)].map((x) => +x.toFixed(5)).join(), s.built.pics.map((p) => ('curve' in p ? tag(s.nodes[p.curve].curves) : 0)).join(), n.from?.map(of).join('+'), n.alpha ? 1 : 0, live ? time : ''].join('|')); }
     const e = effectOf(n.fx), v = JSON.stringify(n.v), moves = (n.v.grain ?? 0) > 0 || (!!e?.moves && !n.off);
     return word([n.kind, n.how, n.fx, n.off ? 1 : 0, n.blend, n.key ? 1 : 0, n.keyOut ? 1 : 0, n.window, n.windowOut ? 1 : 0, n.maskOut ? 1 : 0, v, tag(n.curves), tag(n.lut), tag(n.pen), tag(n.roto), tag(n.matte?.d), n.from?.map(of).join('+'), n.mask ? of(n.mask) : '', moves ? time : '', n.kind === 'source' ? (src ? stateOf(src, this.exact) : 0) : ''].join('|'));
@@ -200,7 +209,7 @@ export class Grader {
     if (end && l.some((n) => n.kind === 'shade')) { const c = collapse(eye ? l : upTo(l, end, cutId), end, cutId, !!eye); l = c.list; end = c.end; cutId = c.cut; }
     const cut = cutId ? l.find((n) => n.id === cutId) : undefined, whole = end ? upTo(l, end, cut?.id) : [], uses = new Map<string, number>(), masked = new Set<string>(), base = new Map<string, string>();
     const want = (id: string) => uses.set(id, (uses.get(id) ?? 0) + 1), srcs = new Map<string, TexImageSource | undefined>(), stamps = new Map<string, number>([[IN, root0]]), of = (id: string) => stamps.get(id) ?? 0; this.turnNo++;
-    for (const n of whole) { n.from.forEach((id) => { if (n.kind === 'masks' || (n.kind === 'shade' && whole.some((m) => m.id === id && m.kind === 'masks')) || (n.kind === 'merge' && (n.how === 'layers' || n.how === 'hold'))) masked.add(id); }); if (n.mask) masked.add(n.mask); if (n.kind === 'merge' && (n.how ?? 'parallel') === 'parallel') base.set(n.id, sourceOf(whole, n)); if (n.kind === 'source' && !n.off) srcs.set(n.id, this.feed?.(n)); if (n.group?.fire && !n.group.fire.pics.length) srcs.set(n.id, this.feed?.(n, { w, h })); stamps.set(n.id, this.stamp(n, of, time, srcs.get(n.id))); }
+    for (const n of whole) { n.from.forEach((id) => { if (n.kind === 'masks' || (n.kind === 'shade' && whole.some((m) => m.id === id && m.kind === 'masks')) || (n.kind === 'merge' && (n.how === 'layers' || n.how === 'hold'))) masked.add(id); }); if (n.mask) masked.add(n.mask); if (n.kind === 'merge' && (n.how ?? 'parallel') === 'parallel') base.set(n.id, sourceOf(whole, n)); if (n.kind === 'source' && !n.off) srcs.set(n.id, this.feed?.(n)); if (n.group?.fire && !takes(n.group.fire)) srcs.set(n.id, this.feed?.(n, { w, h })); stamps.set(n.id, this.stamp(n, of, time, srcs.get(n.id))); }
     const state = `${end ? of(end) : root0}/${cut ? `${of(cut.id)}${cut.alphaOut}` : ''}/${peek?.how}/${w}`; if (state === this.shown) return; this.shown = state;
     // Only what changed is worked out again: a kept result also spares everything before it.
     const live = new Set<string>(), found = new Map<string, Kept>(), visit = (id: string) => { if (id === IN || live.has(id) || found.has(id)) return; const n = whole.find((x) => x.id === id); if (!n) return; const k = id === end && !cut ? undefined : this.kept.get(of(id)); if (k && (!masked.has(id) || k.mask !== undefined)) { k.at = this.turnNo; found.set(id, k); return; } live.add(id); n.from.forEach(visit); if (n.mask) visit(n.mask); if (base.has(id)) visit(base.get(id)!); };
@@ -213,7 +222,7 @@ export class Grader {
     for (const n of list) {
       const last = n.id === end && !cut, look = last && peek ? peek.how : 0, inner = n.mask ? masks.get(n.mask) ?? null : null; let pic = pics.get(n.from[0] ?? IN) ?? root, mask: Pic | null | undefined; const mine: Pic[] = [];
       if (n.kind === 'source' || n.kind === 'shade') {
-        const [to, p] = take(); mine.push(p); const fire = n.group?.fire, src = fire?.pics.length ? this.feed?.(n, { w, h, picture: this.caught(n.id, pic.t, of(n.from[0] ?? IN), fire.by, w, h) }) : srcs.get(n.id); if (n.group && !fire) this.shade(n.group, (id) => (masks.get(id) && whole.some((m) => m.id === id && m.kind === 'masks') ? masks.get(id)! : pics.get(id) ?? root).t, to, w, h, time); else if (src) this.bring(src, to, w, h, fire ? 2 : Math.round(nodeValue(n, 's.fit'))); else { g.bindFramebuffer(g.FRAMEBUFFER, to.f); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } pic = p;
+        const [to, p] = take(); mine.push(p); const fire = n.group?.fire, seen = (id: string) => (masks.get(id) && whole.some((m) => m.id === id && m.kind === 'masks') ? masks.get(id)! : pics.get(id) ?? root).t, { shape, skin } = fire ?? {}, src = fire && takes(fire) ? this.feed?.(n, { w, h, picture: shape ? this.caught(n.id, seen(shape), of(shape), fire.by, w, h) : undefined, looks: skin?.built.pics.map((x, i) => { if ('curve' in x) return this.tableOf(skin.nodes[x.curve].curves); const id = x.ref === IN ? skin.base ?? IN : x.ref; return this.caught(`${n.id}/${i}`, seen(id), of(id), -1, w, h); }) }) : srcs.get(n.id); if (n.group && !fire) this.shade(n.group, seen, to, w, h, time); else if (src) this.bring(src, to, w, h, fire ? 2 : Math.round(nodeValue(n, 's.fit'))); else { g.bindFramebuffer(g.FRAMEBUFFER, to.f); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } pic = p;
         if (masked.has(n.id)) { const [on, q] = take(); mine.push(q); this.merge(p.t, p.t, p.t, null, 'light', 1, 'normal', on, w, h); mask = q; }
         if (last) { this.node({ ...plain, mask: look ? 'x' : undefined }, p.t, null, w, h, time, look, look ? mask ?? null : null); return; }
       } else if (!n.kind) {
@@ -237,12 +246,12 @@ export class Grader {
     g.uniform1i(at('how'), Math.max(0, JOINS.indexOf(how))); g.uniform4fv(at('z'), more); g.uniform1i(at('mix_'), Math.max(0, MODES.indexOf(blend ?? 'normal'))); g.uniform1i(at('has'), m ? 1 : 0); g.uniform1i(at('slot'), slot); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   }
   private fade(a: WebGLTexture, x: WebGLTexture, k: number, to: Tex, w: number, h: number) { const g = this.g; this.merge(a, x, a, { t: this.level(k), slot: -1 }, 'fade', 1, 'normal', to, w, h); g.activeTexture(g.TEXTURE0); }
-  /** A small copy of a picture that a fire is made of, read back because fires burn in a graphics context of their own. How much is there goes into its alpha. */
+  /** A small copy of a picture that a fire is made of or coloured with, read back because fires burn in a graphics context of their own. How much is there goes into its alpha. */
   private catches = new Map<string, { stamp: string; shot: Shot }>();
   private caught(id: string, from: WebGLTexture, state: number, by: number, w: number, h: number): Shot {
-    const k = Math.min(1, 256 / Math.max(w, h)), W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k)), stamp = `${state}/${by}/${W}x${H}`, had = this.catches.get(id); if (had?.stamp === stamp) return had.shot;
+    const k = Math.min(1, (by < 0 ? 512 : 256) / Math.max(w, h)), W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k)), stamp = `${state}/${by}/${W}x${H}`, had = this.catches.get(id); if (had?.stamp === stamp) return had.shot;
     const g = this.g, to = this.side(4, W, H), at = this.use(this.copy()); g.bindFramebuffer(g.FRAMEBUFFER, to.f); g.viewport(0, 0, W, H); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, from); g.uniform1i(at('s'), 0); g.uniform2f(at('z'), 1, 1); g.uniform1i(at('un'), 0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
-    const n = W * H * 4, d = new Uint8Array(n), f = this.fine ? new Float32Array(n) : d, k255 = this.fine ? 255 : 1; g.readPixels(0, 0, W, H, g.RGBA, this.fine ? g.FLOAT : g.UNSIGNED_BYTE, f); for (let i = 0; i < n; i += 4) { const a = f[i + 3] * k255, l = Math.min(255, (f[i] * 0.2126 + f[i + 1] * 0.7152 + f[i + 2] * 0.0722) * k255); d[i + 3] = Math.max(0, Math.min(255, !by ? a : ((by === 1 ? l : 255 - l) * a) / 255)); }
+    const n = W * H * 4, d = new Uint8Array(n), f = this.fine ? new Float32Array(n) : d, k255 = this.fine ? 255 : 1; g.readPixels(0, 0, W, H, g.RGBA, this.fine ? g.FLOAT : g.UNSIGNED_BYTE, f); for (let i = 0; i < n; i += 4) { const a = f[i + 3] * k255, l = Math.min(255, (f[i] * 0.2126 + f[i + 1] * 0.7152 + f[i + 2] * 0.0722) * k255); if (by < 0) { for (let c = 0; c < 4; c++) d[i + c] = Math.max(0, Math.min(255, f[i + c] * k255)); continue; } d[i + 3] = Math.max(0, Math.min(255, !by ? a : ((by === 1 ? l : 255 - l) * a) / 255)); }
     const shot = { w: W, h: H, d }; this.catches.set(id, { stamp, shot }); if (this.catches.size > 20) this.catches.delete(this.catches.keys().next().value!); return shot;
   }
   private other?: WebGLTexture;

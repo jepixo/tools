@@ -4,60 +4,6 @@ import { Drum } from '../parts/Drum';
 import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
 
-/* 1. Word Counter */
-export const WordCounterTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
-  const { t, intlLocale } = useI18n();
-  const [text, setText] = useState((preset?.text as string) || attachedText || '');
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-  const chars = text.length;
-  const charsNoSpace = text.replace(/\s/g, '').length;
-  const sentences = text.trim() ? text.split(/[.!?]+/).filter((s) => s.trim()).length : 0;
-  const lines = text ? text.split(/\r?\n/).length : 0;
-  const readMin = Math.max(1, Math.ceil(words / 200));
-
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <textarea className="textarea" rows={7} placeholder={t('text.pastePlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">{t('text.words')}</div><Drum>{words}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('text.characters')}</div><Drum>{chars}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('text.noSpaces')}</div><Drum>{charsNoSpace}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('text.sentences')}</div><Drum>{sentences}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('text.lines')}</div><Drum>{lines}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('text.readTime')}</div><Drum>{t('text.minutes', { count: words ? readMin : 0 })}</Drum></div>
-      </div>
-    </div>
-  );
-};
-
-/* 2. Case Converter */
-export const CaseConverterTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
-  const { t, intlLocale } = useI18n();
-  const [text, setText] = useState((preset?.text as string) || attachedText || '');
-  const toTitle = (s: string) => s.replace(/[\p{L}\p{N}_]\S*/gu, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
-  const toSentence = (s: string) => s.toLowerCase().replace(/(^\s*[\p{L}\p{N}]|[.!?]\s+[\p{L}\p{N}])/gu, (c) => c.toUpperCase());
-  const words = (s: string) => s.trim().replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').split(/[\s_-]+/).filter(Boolean);
-  const toCamel = (s: string) => words(s).map((w, i) => i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()).join('');
-  const toSnake = (s: string) => words(s).map((w) => w.toLowerCase()).join('_');
-  const toKebab = (s: string) => words(s).map((w) => w.toLowerCase()).join('-');
-
-  return (
-    <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea" rows={6} placeholder={t('text.casePlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="row">
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.toUpperCase())}>UPPERCASE</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(text.toLowerCase())}>lowercase</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(toTitle(text))}>Title Case</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(toSentence(text))}>Sentence case</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(toCamel(text))}>camelCase</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(toSnake(text))}>snake_case</button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setText(toKebab(text))}>kebab-case</button>
-        <button type="button" className="btn btn-sm" onClick={() => copyToClipboard(text)}>{t('common.copy')}</button>
-      </div>
-    </div>
-  );
-};
-
 /* 3. Clean Text */
 export const CleanTextTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
   const { t, intlLocale } = useI18n();
@@ -93,32 +39,6 @@ export const LineToolsTool: React.FC<ToolContextProps> = ({ attachedText, preset
         <button type="button" className="btn-ghost btn-sm" onClick={() => setText(lines().map((l, i) => `${i + 1}. ${l}`).join('\n'))}>{t('text.numberLines')}</button>
         <button type="button" className="btn btn-sm" onClick={() => copyToClipboard(text)}>{t('common.copy')}</button>
       </div>
-    </div>
-  );
-};
-
-/* 5. JSON Formatter */
-export const JsonFormatterTool: React.FC<ToolContextProps> = ({ attachedText, preset }) => {
-  const { t, intlLocale } = useI18n();
-  const [input, setInput] = useState((preset?.text as string) || attachedText || '{"hello":"world","items":[1,2,3]}');
-  const [err, setErr] = useState('');
-  const format = (spaces: number) => {
-    try {
-      setInput(JSON.stringify(JSON.parse(input), null, spaces));
-      setErr('');
-    } catch (e: any) {
-      setErr(e?.message || t('text.invalidJson'));
-    }
-  };
-  return (
-    <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea mono" rows={9} aria-label={t('dev.input')} value={input} onChange={(e) => setInput(e.target.value)} />
-      <div className="row">
-        <button type="button" className="btn" onClick={() => format(2)}>{t('text.format2')}</button>
-        <button type="button" className="btn-ghost" onClick={() => format(0)}>{t('text.minify')}</button>
-        <button type="button" className="btn-ghost" onClick={() => copyToClipboard(input)}>{t('common.copy')}</button>
-      </div>
-      {err && <div className="notice warn">{err}</div>}
     </div>
   );
 };

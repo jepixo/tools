@@ -38,11 +38,11 @@ title: "PDF"
 | Numerar páginas PDF | Añade números de página o encabezados y pies |
 | Numeración Bates | Estampa números Bates consecutivos |
 | Marca de agua en PDF | Estampa un texto diagonal en todas las páginas |
-| Comprimir PDF | Reduce PDF escaneados o con imágenes ajustando calidad y DPI |
+| Comprimir PDF | Reduce PDF sin perder el texto, o déjalos por debajo de un tamaño como 200 KB |
 | Proteger PDF (AES-256) | Cifra un PDF con contraseña AES-256 mediante QPDF WASM |
 | Desbloquear PDF | Quita contraseñas conocidas o restricciones de impresión y edición |
 | Reparar PDF | Reconstruye las tablas xref y repara la estructura con QPDF |
-| Comparar PDF (texto y visual) | Compara dos PDF línea a línea y píxel a píxel |
+| Comparar PDF (texto y visual) | Compara cada página de dos PDF, con los cambios marcados en la página y en el texto |
 | PDF a imágenes | Cada página en PNG, JPEG o WebP dentro de un ZIP |
 | Imágenes a PDF | Une fotos en un PDF en el orden que elijas |
 | Escaneo a PDF | Convierte imágenes escaneadas en un PDF A4 limpio |
@@ -50,7 +50,7 @@ title: "PDF"
 | PDF a Word (.docx) | Exporta el texto a un documento Word editable |
 | Aplanar PDF | Fija los campos rellenados en la página para que nadie pueda cambiarlos |
 | Crear un PDF rellenable | Pon campos de texto, casillas y listas en un PDF para que otros lo rellenen |
-| PDF a Excel (.xlsx) | Exporta el texto de cada página a un libro de Excel |
+| PDF a Excel (.xlsx) | Tablas de un PDF como filas y columnas reales en Excel o CSV |
 | PDF a PowerPoint (.pptx) | Convierte páginas en diapositivas |
 | PDF a HTML | Exporta el contenido como página web independiente |
 | PDF a JSON | Extrae el texto por página en JSON estructurado |

@@ -23,7 +23,7 @@ import { menu, openMenu, type Acts } from '../media/Ctx';
 import { MOST, after, before, firm, outOf, remove, renew, replace, room, shift } from './graph';
 import { HDR, DETAIL, KEYER, LOGS, LOOKS, MIX, MIXER, PRIMARY, RANGES, ROUND, WHEELS, WINDOW, fromWheel, named, newNode, nodeDial, nodeValue, readCube, putShape, restOf, shapeAt, smooth, toWheel, writeCube, joins, labelOf, isDot, type Blend, type Board, type FormId, type ColourNode, type CurveId, type Pt, type Shape, type WindowKind, NONE } from './nodes';
 import { LayerContext, NodeContext, useLayer, useNear, useStudio, type Still, type Studio } from './studio';
-import { follow, thin } from './track';
+import { follow, thin, windowKeys } from './track';
 import { MagicPanel, RotoCatch, RotoLines, RotoPanel, mark } from './draw';
 import { HdrBody, HdrHead, RawBody, RawHead, WarpBody, WarpHead, pointFor } from './tone';
 import { TrackBody, TrackHead, TrackOver } from './tracker';
@@ -210,8 +210,8 @@ const WindowBody: React.FC<PaneProps> = () => {
     const its = inside(s.project, g.sel)!, k = its.of(s.engine.clock.t), n = listOf(nowOf(s, clip), g.board)[g.at], v = (id: string) => nodeValue(n, id), fade = n.window === 'fade'; stop.current = false; s.engine.pause(); setShare(0);
     try {
       const x = v('w.x'), y = v('w.y'), { path, lost } = await follow(file!.url, k, dir > 0 ? (clip as Clip).to - 0.04 : (clip as Clip).from, { x: 0.5 + x, y: 0.5 + y, w: fade ? 0.2 : (v('w.w') * file!.h) / file!.w, h: fade ? 0.2 : v('w.h'), turn: v('w.turn'), round: n.window === 'circle' || n.window === 'roto' }, 1 / 15, (q) => { setShare(q); return !stop.current; });
-      if (path.length > 1) { const l = thin(path), end = l.at(-1)!.t, lo = Math.min(k, end) - SAME, hi = Math.max(k, end) + SAME, merge = (id: string, of: (p: (typeof l)[number]) => number) => { const name = named(node.id, id); return [name, { keys: [...(clip.keys?.[name] ?? []).filter((p) => p.t < lo || p.t > hi), ...l.map((p): Key => ({ t: p.t, v: of(p), how: 'line' }))].sort((p, q) => p.t - q.t) }] as const; }; const fit = (p: number) => clamp(p, 0.01, 2);
-        s.setMany(g.sel, Object.fromEntries([...(what.place ? [merge('w.x', (p) => x + p.dx), merge('w.y', (p) => y + p.dy)] : []), ...(what.size && !fade ? [merge('w.w', (p) => fit(v('w.w') * p.size)), merge('w.h', (p) => fit(v('w.h') * p.size))] : []), ...(what.turn && !(n.window === 'circle' && Math.abs(v('w.w') - v('w.h')) < 0.01) ? [merge('w.turn', (p) => v('w.turn') + p.turn)] : [])])); }
+      if (path.length > 1) { const l = thin(path), end = l.at(-1)!.t, lo = Math.min(k, end) - SAME, hi = Math.max(k, end) + SAME, merged = windowKeys(l, v, { place: what.place, size: what.size && !fade, turn: what.turn && !(n.window === 'circle' && Math.abs(v('w.w') - v('w.h')) < 0.01) }).map(([id, keys]) => { const name = named(node.id, id); return [name, { keys: [...(clip.keys?.[name] ?? []).filter((p) => p.t < lo || p.t > hi), ...keys].sort((p, q) => p.t - q.t) }] as const; });
+        s.setMany(g.sel, Object.fromEntries(merged)); }
       if (lost) toast('It lost sight of it here. Move the window and follow on from this point', 'info', 5000); s.engine.seek(its.at(path.at(-1)!.t));
     } catch (e) { console.warn(e); toast('This video could not be followed', 'bad'); } finally { setShare(-1); }
   };

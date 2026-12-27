@@ -64,66 +64,6 @@ export const EmiCalcTool: React.FC<ToolContextProps> = () => {
   );
 };
 
-/* 3. GST Calculator */
-export const GstCalcTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [amount, setAmount] = useState(1000);
-  const [rate, setRate] = useState(18);
-  const [mode, setMode] = useState<'add' | 'remove'>('add');
-  const gst = mode === 'add' ? (amount * rate) / 100 : amount - amount / (1 + rate / 100);
-  const net = mode === 'add' ? amount : amount - gst;
-  const gross = mode === 'add' ? amount + gst : amount;
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <div className="grid-3">
-        <label className="field"><span className="field-label">{t('calc.amount')}</span><input className="input" type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></label>
-        <label className="field"><span className="field-label">{t('calc.gstRate')}</span>
-          <Select label={t('calc.gstRate')} value={rate} onChange={(v) => setRate(v)}>
-            {[5, 12, 18, 28].map((v) => <option key={v} value={v}>{v}%</option>)}
-          </Select>
-        </label>
-        <label className="field"><span className="field-label">{t('calc.mode')}</span>
-          <Select label={t('calc.mode')} value={mode} onChange={(v) => setMode(v)}>
-            <option value="add">{t('calc.gstAdd')}</option>
-            <option value="remove">{t('calc.gstRemove')}</option>
-          </Select>
-        </label>
-      </div>
-      <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">{t('calc.netAmount')}</div><Drum>{net.toFixed(2)}</Drum></div>
-        <div className="stat-card"><div className="stat-label">GST ({rate}%)</div><Drum>{gst.toFixed(2)}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('calc.total')}</div><Drum>{gross.toFixed(2)}</Drum></div>
-      </div>
-    </div>
-  );
-};
-
-/* 4. Age & Date Difference */
-export const AgeDiffTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [from, setFrom] = useState('2000-01-01');
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
-  const d1 = new Date(from);
-  const d2 = new Date(to);
-  const days = Math.round((d2.getTime() - d1.getTime()) / 86400000);
-  const [a, b] = d1 <= d2 ? [d1, d2] : [d2, d1];
-  // A year is full once the same day and month have come round again.
-  const years = b.getUTCFullYear() - a.getUTCFullYear() - (b.getUTCMonth() < a.getUTCMonth() || (b.getUTCMonth() === a.getUTCMonth() && b.getUTCDate() < a.getUTCDate()) ? 1 : 0);
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <div className="grid-2">
-        <label className="field"><span className="field-label">{t('calc.fromDate')}</span><input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="field"><span className="field-label">{t('calc.toDate')}</span><input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-      </div>
-      <div className="grid-3">
-        <div className="stat-card"><div className="stat-label">{t('calc.approxYears')}</div><Drum>{Number.isFinite(years) ? years : 0}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('calc.totalDays')}</div><Drum>{Number.isFinite(days) ? days.toLocaleString(intlLocale) : 0}</Drum></div>
-        <div className="stat-card"><div className="stat-label">{t('calc.totalWeeks')}</div><Drum>{Number.isFinite(days) ? (days / 7).toFixed(1) : 0}</Drum></div>
-      </div>
-    </div>
-  );
-};
-
 /* 5. Unit Converter */
 const UNIT_FACTORS: Record<string, Record<string, number>> = {
   Length: { m: 1, km: 1000, cm: 0.01, mm: 0.001, mi: 1609.344, yd: 0.9144, ft: 0.3048, in: 0.0254 },
@@ -164,41 +104,6 @@ export const UnitConverterTool: React.FC<ToolContextProps> = () => {
         </div>
       </div>
       <div className="stat-card"><div className="stat-label">{t('calc.result')}</div><Drum>{Number.isFinite(out) ? Number(out.toPrecision(10)) : 0} {toU}</Drum></div>
-    </div>
-  );
-};
-
-/* 6. Number to Words */
-export const NumberToWordsTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [num, setNum] = useState('12345');
-  const toWords = (nStr: string) => {
-    const whole = /^\s*([+-]?\d+)(\.\d*)?\s*$/.exec(nStr)?.[1];
-    if (!whole && !(nStr.trim() && Number.isFinite(Number(nStr)))) return t('calc.enterInteger');
-    const n = BigInt(whole?.replace('+', '') ?? Math.trunc(Number(nStr)));
-    if (n === 0n) return 'zero';
-    const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
-    const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
-    const chunk = (x: number): string => {
-      if (x < 20) return ones[x];
-      if (x < 100) return tens[Math.floor(x / 10)] + (x % 10 ? '-' + ones[x % 10] : '');
-      return ones[Math.floor(x / 100)] + ' hundred' + (x % 100 ? ' ' + chunk(x % 100) : '');
-    };
-    const scales = ['', 'thousand', 'million', 'billion', 'trillion', 'quadrillion', 'quintillion', 'sextillion', 'septillion', 'octillion', 'nonillion', 'decillion'];
-    let abs = n < 0n ? -n : n, i = 0, words: string[] = [];
-    if (abs >= 1000n ** BigInt(scales.length)) return t('calc.enterInteger');
-    while (abs > 0n) {
-      const rem = Number(abs % 1000n);
-      if (rem) words.unshift(chunk(rem) + (scales[i] ? ' ' + scales[i] : ''));
-      abs /= 1000n;
-      i++;
-    }
-    return (n < 0n ? 'minus ' : '') + words.join(' ');
-  };
-  return (
-    <div className="field" style={{ gap: 10 }}>
-      <input className="input" type="number" aria-label={t('calc.number')} value={num} onChange={(e) => setNum(e.target.value)} />
-      <div className="stat-card"><div className="stat-label">{t('calc.inWords')}</div><Drum style={{ fontSize: 18 }}>{toWords(num)}</Drum></div>
     </div>
   );
 };
@@ -273,22 +178,6 @@ export const BmiCalcTool: React.FC<ToolContextProps> = () => {
         <div className="stat-card"><div className="stat-label">BMI</div><Drum>{bmi.toFixed(1)}</Drum></div>
         <div className="stat-card"><div className="stat-label">{t('calc.category')}</div><Drum>{cat}</Drum></div>
       </div>
-    </div>
-  );
-};
-
-export const DateAdderTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [start, setStart] = useState(() => new Date().toISOString().slice(0, 10));
-  const [days, setDays] = useState(30);
-  const target = new Date(new Date(start).getTime() + days * 86400000);
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <div className="grid-2">
-        <label className="field"><span className="field-label">{t('calc.startDate')}</span><input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></label>
-        <label className="field"><span className="field-label">{t('calc.addDays')}</span><input className="input" type="number" value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
-      </div>
-      <div className="stat-card"><div className="stat-label">{t('calc.resultDate')}</div><Drum>{isNaN(target.getTime()) ? t('calc.invalid') : target.toLocaleDateString(intlLocale, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}</Drum></div>
     </div>
   );
 };

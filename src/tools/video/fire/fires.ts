@@ -1,28 +1,27 @@
 import type { ColourNode } from '../nodes';
 import { Card, type Tex, type V3 } from './grid';
-import { Painter, type Show } from './look';
-import { cameraOf, kinOf, lookOf, pictured, sceneOf, simOf, timingOf, type FireStep } from './nodes';
+import { valuesOf } from '../shade';
+import { Painter, type Show, type Skin } from './look';
+import { cameraOf, isFire, kinOf, lookOf, pictured, skinned, sceneOf, simOf, timingOf, type FireStep } from './nodes';
 import { Solver, cubesOf } from './solver';
 
 /** Keeps the fires of a project burning. Fire has no picture for a moment by itself: it has to burn up to there. So each one remembers how far it is,
  *  goes on from there while the film plays, and starts anew when someone jumps back. All of them share one graphics context. */
-export interface Shot { w: number; h: number; /** Four bytes a point, the lowest row first. */ d: Uint8Array }
+export interface Shot { w: number; h: number; /** Four bytes a point, the lowest row first. */ d: Uint8Array | Float32Array }
 /** The pictures of a fire that were made ahead. Kept in the node, so they are saved along with it. */
 export interface Baked { sig: string; from: number; fps: number; w: number; h: number; kind: string; shows: Partial<Record<Show, Uint8Array[]>> }
 export interface Ask {
   /** The layer it is in. */ layer: string; step: FireStep; /** The nodes of the layer at a moment of it. */ at: (t: number) => ColourNode[]; /** What of the layer changes over time. */ moving: unknown; /** What the layer shows, for shapes that are made of it. */ stuff: string;
   /** The moment, and the one it starts at. */ t: number; from: number; w: number; h: number;
   /** `look` only wants what is there, `live` keeps up with the film, `still` gets there bit by bit, `exact` at once. */ how: 'look' | 'live' | 'still' | 'exact';
-  /** What is in the picture that a shape is made of. */ picture?: Shot; /** Draws again soon. */ again: () => void;
+  /** What is in the picture that a shape is made of. */ picture?: Shot; /** Pictures and curves that the nodes take which colour it. */ looks?: Shot[]; /** Draws again soon. */ again: () => void;
 }
 /** What decides how a fire looks from its start to its end. */
 type Same = Pick<Ask, 'at' | 'moving' | 'stuff' | 'from' | 'step'>;
 /** Steps in one go while the film plays. When it needs more, the fire runs slower than the film. */
 const MOST_LIVE = 4, MOST_FIRES = 4, MOST_BATCH = 48;
 interface Out { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; stamp: string }
-interface Burn { solver: Solver; painter: Painter; boxSig: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; outs: Map<string, Out>; used: number; picture?: Tex; shot?: Shot; changed: number }
-/** Which things decide how it burns, and not only how it looks. */
-const LOOKS = new Set(['fire', 'firedye', 'firelamp', 'firecam']);
+interface Burn { solver: Solver; painter: Painter; boxSig: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; outs: Map<string, Out>; used: number; picture?: Tex; shot?: Shot; looks: { shot: Shot; tex: Tex }[]; looked: number; changed: number }
 /** Pushes a canvas to be read again by whoever has it. */
 type Touch = (c: HTMLCanvasElement) => void;
 
@@ -45,13 +44,13 @@ export class Fires {
 
   ask(q: Ask): HTMLCanvasElement | undefined {
     const now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = simOf(now, q.step.id); if (!node || !sim) return undefined;
-    const kin = kinOf(now, q.step.id), sig = sigOf(q, kin, true), key = `${q.layer}/${sim.id}`, baked = node.baked; if (baked && baked.shows[q.step.show] && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (baked.shows[q.step.show]!.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
+    const sig = sigOf(q, now, true), key = `${q.layer}/${sim.id}`, baked = node.baked; if (baked && baked.shows[q.step.show] && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (baked.shows[q.step.show]!.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
     let b = this.burns.get(key); const name = `${node.id}/${q.step.show}`, had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const card = this.start(); if (!card) return undefined;
     const time = timingOf(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, eye = cameraOf(now, q.step.id), scene0 = this.scene(now, sim, 0, eye, q.w / q.h), boxSig = JSON.stringify([scene0.box, card.most]);
     if (cubesOf(scene0.box).some((x) => !(x > 0))) return undefined;
     if (b && b.boxSig !== boxSig) { this.drop(key); b = undefined; }
-    if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: 0, changed: 0 }; this.burns.set(key, b); this.few(); }
-    b.used = ++this.turn; this.catch_(b, card, q.picture); const s = b.solver, live = q.how === 'live', over = () => { s.reset(); b.skip = 0; b.clean = true; b.sig = sig; };
+    if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: 0, looks: [], looked: 0, changed: 0 }; this.burns.set(key, b); this.few(); }
+    b.used = ++this.turn; if (q.picture && q.picture !== b.shot) { b.shot = q.picture; b.picture = this.catch_(card, b.picture, q.picture); } const s = b.solver, live = q.how === 'live', over = () => { s.reset(); b.skip = 0; b.clean = true; b.sig = sig; };
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else { over(); b.changed = performance.now(); } }
     let left = want - s.steps - b.skip;
     if (q.how === 'exact') { if (left < 0 || !b.clean) { over(); left = want; } for (let i = 0; i < left; i++) { this.step(b, q, time, pre); if (i % 12 === 11) card.g.finish(); } left = 0; }
@@ -72,14 +71,20 @@ export class Fires {
     const i = b.solver.steps + b.skip - pre, t = q.from + Math.max(0, i) / time.rate, l = q.at(t), sim = simOf(l, q.step.id); if (!sim) return; const s = this.scene(l, sim, i / time.rate, cameraOf(l, q.step.id), q.w / q.h); s.box = b.solver.box; s.picture = b.picture; const now = timingOf(l, sim); b.solver.step(s, now.speed / time.rate);
   }
   /** Brings the picture that a shape is made of onto this graphics context. */
-  private catch_(b: Burn, card: Card, p?: Shot) { if (!p || p === b.shot) return; b.shot = p; const g = card.g; if (!b.picture || b.picture.w !== p.w || b.picture.h !== p.h) { card.free(b.picture); b.picture = card.tex(p.w, p.h, 'rgba8'); } g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, b.picture.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, p.w, p.h, g.RGBA, g.UNSIGNED_BYTE, p.d); }
+  private catch_(card: Card, had: Tex | undefined, p: Shot): Tex { const g = card.g, form = p.d instanceof Float32Array ? 'rgba16' : 'rgba8'; let t = had; if (!t || t.w !== p.w || t.h !== p.h || t.form !== form) { card.free(t); t = card.tex(p.w, p.h, form); } g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, p.w, p.h, g.RGBA, p.d instanceof Float32Array ? g.FLOAT : g.UNSIGNED_BYTE, p.d); return t; }
+  /** The program of the nodes that colour a fire, with their sliders and pictures as they are now. */
+  private skin(b: Burn, q: Ask, card: Card, w: number, h: number): Skin | undefined {
+    const k = q.step.skin; if (!k) return undefined; const built = k.built, U = valuesOf({ nodes: k.nodes, built }), vals: Skin['vals'] = { U, W: [w, h, q.t, 1] };
+    built.pics.forEach((p, i) => { const shot = q.looks?.[i], was = b.looks[i]; if (shot && was?.shot !== shot) { b.looks[i] = { shot, tex: this.catch_(card, was?.tex, shot) }; b.looked++; } if (b.looks[i]) vals['ref' in p && p.ref === 'in' ? 'uIN' : `uT${i}`] = b.looks[i].tex; });
+    return { code: built.code, ids: k.ids, vals, sig: `${U.join()}/${b.looked}/${built.moves ? q.t : ''}/${built.code}` };
+  }
   private draw(b: Burn, q: Ask, now: ColourNode[], name: string, busy: boolean): HTMLCanvasElement {
-    const k = Math.min(1, (q.how === 'exact' ? 4096 : 1280) / Math.max(q.w, q.h)), w = Math.max(2, Math.round(q.w * k)), h = Math.max(2, Math.round(q.h * k)), look = lookOf(now, q.step.id), stamp = `${b.sig}#${b.solver.steps}/${w}x${h}/${JSON.stringify(look)}`; let o = b.outs.get(name);
+    const k = Math.min(1, (q.how === 'exact' ? 4096 : 1280) / Math.max(q.w, q.h)), w = Math.max(2, Math.round(q.w * k)), h = Math.max(2, Math.round(q.h * k)), skin = this.skin(b, q, this.card!, w, h), look = { ...lookOf(now, q.step.id), skin }, stamp = `${b.sig}#${b.solver.steps}/${w}x${h}/${JSON.stringify({ ...look, skin: skin?.sig })}`; let o = b.outs.get(name);
     if (o && (o.stamp === stamp || (busy && o.stamp))) return o.canvas; if (!o) { const canvas = document.createElement('canvas'); o = { canvas, g: canvas.getContext('2d')!, stamp: '' }; b.outs.set(name, o); }
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } if (o.canvas.width !== w || o.canvas.height !== h) { o.canvas.width = w; o.canvas.height = h; }
     b.painter.paint(look, w, h, q.step.show); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = busy ? '' : stamp; this.touch(o.canvas); return o.canvas;
   }
-  private drop(key: string) { const b = this.burns.get(key); if (!b) return; b.painter.drop(); b.solver.drop(); this.card?.free(b.picture); this.burns.delete(key); }
+  private drop(key: string) { const b = this.burns.get(key); if (!b) return; b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex)); this.burns.delete(key); }
   private few() { if (this.burns.size <= MOST_FIRES) return; const [k] = [...this.burns].sort((a, b) => a[1].used - b[1].used)[0]; this.drop(k); }
   /** Lets go of everything, when the studio is left. */
   quit() { for (const k of [...this.burns.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }
@@ -100,5 +105,5 @@ export class Fires {
 }
 let count = 0; const tags = new WeakMap<Baked, number>(), tagOf = (b: Baked) => { let n = tags.get(b); if (!n) tags.set(b, (n = ++count)); return n; };
 /** Everything that decides how a fire burns, or how it looks, as one word. */
-const sigOf = (q: Pick<Ask, 'moving' | 'from' | 'step' | 'at'>, kin: ColourNode[], burns: boolean) => { const l = q.moving ? q.at(q.from) : undefined, kept = l ? kinOf(l, q.step.id) : kin; return JSON.stringify([kept.filter((n) => LOOKS.has(n.op!) !== burns).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins]), q.moving ?? 0]); };
-const whole = (q: Same) => { const l = q.at(q.from), kin = kinOf(l, q.step.id); return `${sigOf(q, kin, true)}|${sigOf(q, kin, false)}|${pictured(l, q.step.id) ? q.stuff : ''}`; };
+const sigOf = (q: Pick<Ask, 'moving' | 'from' | 'step' | 'at'>, now: ColourNode[], burns: boolean) => { const l = q.moving ? q.at(q.from) : now, sim = simOf(l, q.step.id), fire = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []); return JSON.stringify([kinOf(l, q.step.id).filter((n) => fire.has(n.id) === burns).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]); };
+const whole = (q: Same) => { const l = q.at(q.from), looks = skinned(l, q.step.id); return `${sigOf(q, l, true)}|${sigOf(q, l, false)}|${pictured(l, q.step.id) || (looks && kinOf(l, looks.dye.id).some((n) => Object.values(n.ins ?? {}).includes('in') || n.from?.includes('in'))) ? q.stuff : ''}`; };

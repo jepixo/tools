@@ -1,0 +1,3 @@
+.pom { align-items: center; text-align: center; > .row { justify-content: center; } > .quick-more { width: min(100%, 560px); text-align: start; } }
+.landing .tool-body .pom-stages button[aria-pressed=true] { --face: var(--hue); background: var(--hue); color: var(--on); } .pom-round { color: var(--quiet); }
+.landing .tool-body .pom > .quick-more > .btn-ghost { align-self: center; }

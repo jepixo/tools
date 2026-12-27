@@ -1,3 +1,4 @@
+import type { Key } from '../media/keys';
 /** Follows a part of a video from frame to frame: where it goes, how it grows and how it turns. It watches many small spots inside the window and keeps the movement most of them agree on, so a bit of background or a hand in front does no harm. */
 const W = 400, R = 6, MANY = 44;
 export interface Seen { t: number; /** How far it has moved since the start, as shares of the picture's width and height. */ dx: number; dy: number; /** Its size against the start. */ size: number; /** Degrees. */ turn: number }
@@ -64,4 +65,9 @@ export function thin(path: Seen[], off = 0.0012): Seen[] {
   if (path.length < 3) return path; const a = path[0], b = path.at(-1)!; let far = 0, at = 0;
   path.forEach((p, i) => { const k = (p.t - a.t) / (b.t - a.t || 1), of = (x: 'dx' | 'dy' | 'size' | 'turn') => p[x] - a[x] - (b[x] - a[x]) * k, d = Math.hypot(of('dx'), of('dy'), of('size') * 0.12, of('turn') / 500); if (d > far) { far = d; at = i; } });
   return far <= off ? [a, b] : [...thin(path.slice(0, at + 1), off).slice(0, -1), ...thin(path.slice(at), off)];
+}
+/** Keyframes that take a window along a path. `v` gives where the window was at the start of it. */
+export function windowKeys(path: Seen[], v: (id: string) => number, what: { place: boolean; size: boolean; turn: boolean }): [string, Key[]][] {
+  const line = (id: string, of: (p: Seen) => number): [string, Key[]] => [id, path.map((p): Key => ({ t: p.t, v: of(p), how: 'line' }))], fit = (n: number) => Math.min(2, Math.max(0.01, n));
+  return [...(what.place ? [line('w.x', (p) => v('w.x') + p.dx), line('w.y', (p) => v('w.y') + p.dy)] : []), ...(what.size ? [line('w.w', (p) => fit(v('w.w') * p.size)), line('w.h', (p) => fit(v('w.h') * p.size))] : []), ...(what.turn ? [line('w.turn', (p) => v('w.turn') + p.turn)] : [])];
 }
