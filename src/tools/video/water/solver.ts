@@ -143,7 +143,7 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(P,f,0),v=texelFetch
   if(p.w>=0.)for(int i=0;i<DRN;i++){${SHAPE_OF('DR', 'i', ROWS)}if(body(s,world(q))<0.)p.w=-1.;}
   if(p.w<0.){o=vec4(0.,0.,0.,-1.);o2=vec4(0.);return;}
   // Air is stirred in where the water breaks, mixes with what is around, and gets out again as the bubbles rise.
-  if(AIRY>.5){vec4 k=tri(B,q,N);if(k.w>.01)v.w=mix(v.w,k.z/k.w,1.-exp(-DT*5.));v.w+=(1.-v.w)*(1.-exp(-DT*7.*tri(AE,q,N).x));v.w*=exp(-DT*1.1*smoothstep(.55,.95,k.x)*smoothstep(3.,1.,length(v.xyz)*H));}o=vec4(q,p.w+DT);o2=v;}`;
+  if(AIRY>0.){vec4 k=tri(B,q,N);if(k.w>.01)v.w=mix(v.w,k.z/k.w,1.-exp(-DT*5.));v.w+=(1.-v.w)*(1.-exp(-DT*7.*AIRY*tri(AE,q,N).x));v.w*=exp(-DT*1.1*smoothstep(.55,.95,k.x)*smoothstep(3.,1.,length(v.xyz)*H));}o=vec4(q,p.w+DT);o2=v;}`;
 /** Lets new particles in. They are spread evenly by a sequence that never clumps (Roberts, 2018), so fresh water has no lumps. */
 const BIRTH = `uniform int SIDE,CAP,FROM;uniform int FIRST;uniform vec4 LEVEL;uniform float FRESH,AIR,MELT;uniform vec3 GO;uniform vec4 SO[${ROWS}];uniform Grid N;${BODY}flat out vec4 a;flat out vec4 b;
 vec3 even(uint i,uint k){return vec3(uvec3(i)*uvec3(3518319155u,2882110345u,2360945575u)+uvec3(k*2654435769u))/4294967296.;}
@@ -210,7 +210,7 @@ export class Water {
     for (let i = 0; i < Math.max(1, Math.round(flow.rounds)); i++) this.round(0);
     c.turn(FREE, this.u, 'V', { ...walls, P: top.p.a, K: top.k, S: this.moves, B: this.rich, CU, PULL });
     for (let i = 0; i < 3; i++) c.turn(REACH, this.u, 'V', { N });
-    c.run(MOVE, [this.p.b, this.v.b], { ...body, ...walls, AIRY: airy ? 1 : 0, AE: this.foam?.stirred ?? this.blank, P: this.p.a, V: this.v.a, V1: this.u.a, V0: this.was, S: this.moves, B: this.rich, DT: dt, LIVELY: flow.lively, SOLID: s.blocks.length ? 1 : 0, SPREAD: 0.25, G: down, DR: list(MOST_DRAINS, ROWS, s.drains.map((d) => rows(d.shape))), DRN: { i: Math.min(MOST_DRAINS, s.drains.length) } });
+    c.run(MOVE, [this.p.b, this.v.b], { ...body, ...walls, AIRY: airy ? Math.min(1.5, Math.max(0.01, (s.froth?.much ?? 0) / 8)) : 0, AE: this.foam?.stirred ?? this.blank, P: this.p.a, V: this.v.a, V1: this.u.a, V0: this.was, S: this.moves, B: this.rich, DT: dt, LIVELY: flow.lively, SOLID: s.blocks.length ? 1 : 0, SPREAD: 0.25, G: down, DR: list(MOST_DRAINS, ROWS, s.drains.map((d) => rows(d.shape))), DRN: { i: Math.min(MOST_DRAINS, s.drains.length) } });
     [this.p.a, this.p.b] = [this.p.b, this.p.a]; [this.v.a, this.v.b] = [this.v.b, this.v.a]; this.steps++; this.time += dt;
     if (s.froth && s.froth.much > 0) { this.foam ??= new Foam(c, N, tank.flakes ?? 32768); this.foam.step(s.froth, { P: this.p.a, V: this.v.a, side: this.side, many: this.many, U: this.u.a, B: this.rich, T: top.p.a, W: this.walls, N, H: this.h, LO: LO as V3, HI: HI as V3, gravity: flow.gravity, time: this.time, seed: s.seed, calm: this.calm(s) }, dt, this.steps); } else if (this.foam) { this.foam.drop(); this.foam = undefined; }
   }
