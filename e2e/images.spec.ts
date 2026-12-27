@@ -1,6 +1,6 @@
 import gifenc from 'gifenc';
 import { decompressFrames, parseGIF } from 'gifuct-js';
-import { body, drop, expect, open, run, save, test, warn } from './kit';
+import { body, drop, expect, open, run, save, test, warn, still } from './kit';
 import { clear, feed, look, near } from './media-read';
 import { unzip } from './pdf-read';
 
@@ -102,7 +102,7 @@ test.describe('single picture tools', () => {
   /** Crops and reads what is saved. */
   const cropped = async (page: import('@playwright/test').Page) => { const [d] = await Promise.all([page.waitForEvent('download'), run(page)]); const { got } = await import('./kit'); return got(d); };
   test('crop', async ({ page }) => { await open(page, 'crop-image'); await drop(page, 'photo.png'); const f = await cropped(page), p = await look(page, f); expect(f.name).toBe('photo-cropped.png'); expect([p.w, p.h]).toEqual([256, 160]); });
-  test('crop pushed against the edge has nothing empty in it', async ({ page }) => { await open(page, 'crop-image'); await drop(page, 'photo.jpg'); await body(page).getByLabel('Width', { exact: true }).fill('32'); await body(page).getByLabel('Height', { exact: true }).fill('20'); const frame = body(page).getByRole('application'), b = (await frame.boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 900, b.y + 900, { steps: 4 }); await page.mouse.up(); const f = await cropped(page), p = await look(page, f, [0.99, 0.99]); expect(f.name).toBe('photo-cropped.jpg'); expect([p.w, p.h]).toEqual([32, 20]); expect(p.at[0][3]).toBe(255); });
+  test('crop pushed against the edge has nothing empty in it', async ({ page }) => { await open(page, 'crop-image'); await drop(page, 'photo.jpg'); await body(page).getByLabel('Width', { exact: true }).fill('32'); await body(page).getByLabel('Height', { exact: true }).fill('20'); const frame = body(page).getByRole('application'), b = await still(frame); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 900, b.y + 900, { steps: 4 }); await page.mouse.up(); const f = await cropped(page), p = await look(page, f, [0.99, 0.99]); expect(f.name).toBe('photo-cropped.jpg'); expect([p.w, p.h]).toEqual([32, 20]); expect(p.at[0][3]).toBe(255); });
   test('crop one pixel', async ({ page }) => { await open(page, 'crop-image'); await drop(page, 'dot.png'); const p = await look(page, await cropped(page)); expect([p.w, p.h]).toEqual([1, 1]); });
   test('palette', async ({ page }) => { await open(page, 'color-palette-from-image'); await drop(page, 'photo.png'); await expect(page.locator('.stat-card').first()).toContainText(/#[0-9A-F]{6}/); });
   test('palette leaves out what is see-through', async ({ page }) => { await open(page, 'color-palette-from-image'); await drop(page, 'clear.png'); await expect(page.locator('.stat-card').first()).toBeVisible(); expect((await page.locator('.stat-card').allTextContents()).join()).not.toContain('#000000'); });

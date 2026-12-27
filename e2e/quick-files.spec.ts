@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { PDFDocument, PDFName, PDFNumber, PDFRawStream, StandardFonts, rgb } from 'pdf-lib';
 import * as XLSX from 'xlsx';
-import { body, drop, expect, file, got, open, run, save, test, warn } from './kit';
+import { body, drop, expect, file, got, open, run, save, test, warn, still } from './kit';
 import { layout, PAPERS, PHOTOS, withDpi } from '../src/tools/image/passport/sheet';
 import { clear } from './media-read';
 import { load, texts, unzip } from './pdf-read';
@@ -28,7 +28,7 @@ test.describe('passport sheet', () => {
   });
   test('the photo is moved, zoomed, and kept inside', async ({ page }) => {
     await open(page, 'passport-photo-sheet'); await drop(page, 'photo.png'); const frame = body(page).locator('.pass-frame'), seen = () => frame.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL()); await expect(frame).toBeVisible(); const first = await seen(); await body(page).locator('input[type=range]').fill('2'); await expect.poll(async () => (await seen()) !== first, 'zoomed').toBe(true); const was = await seen();
-    await frame.scrollIntoViewIfNeeded(); const b = (await frame.boundingBox())!; await page.mouse.move(b.x + 80, b.y + 80); await page.mouse.down(); await page.mouse.move(b.x + 40, b.y + 60, { steps: 4 }); await page.mouse.up(); await expect.poll(async () => (await seen()) !== was, `dragged from ${b.x + 80}, ${b.y + 80}`).toBe(true);
+    const b = await still(frame); await page.mouse.move(b.x + 80, b.y + 80); await page.mouse.down(); await page.mouse.move(b.x + 40, b.y + 60, { steps: 4 }); await page.mouse.up(); await expect.poll(async () => (await seen()) !== was, `dragged from ${b.x + 80}, ${b.y + 80}`).toBe(true);
     // The picture is drawn just after the key, so it is waited for.
     await frame.focus(); for (let i = 0; i < 90; i++) await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300); const edge = await seen(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300); expect((await seen()) === edge, 'stays at the edge').toBe(true); await page.keyboard.press('ArrowLeft'); await expect.poll(async () => (await seen()) !== edge, 'back from the edge').toBe(true);
   });;
