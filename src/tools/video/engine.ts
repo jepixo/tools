@@ -255,7 +255,7 @@ export class Engine {
   /** How a layer is carried over the picture, for a fire in it that feels that. */
   private goes(x: Layer, s: { w: number; h: number }): ((t: number) => V3) | undefined {
     const raw = layerOf(this.project, x.id); if (!raw || !('x' in raw) || !raw.nodes?.some((n) => (n.v['s.firesim.feel'] ?? 0) > 0) || !['x', 'y'].some((k) => raw.keys?.[k] || raw.fns?.[k] || raw.drives?.[k])) return undefined; const W = this.picture.width, H = this.picture.height;
-    return (t) => { const v = still(raw as Clip, t), a = 'asset' in raw && this.assets.get(raw.asset as string), h = a ? a.h * (v.fill ? Math.max : Math.min)(W / a.w, H / a.h) * v.scale : s.h; return [(v.x * W) / Math.max(1, h), (v.y * H) / Math.max(1, h), 0]; };
+    return (t) => { const v = still(raw as Clip, t), a = 'asset' in raw && this.assets.get(raw.asset as string), h = a ? a.h * (v.fill ? Math.max : Math.min)(W / a.w, H / a.h) * v.scale : s.h; const k = Math.max(1, h * (v.nodes ?? []).reduce((q, n) => (n.fx === 'xform' && !n.off && !n.within ? q * (n.v['f.xform.zoom'] ?? 1) : q), 1)); return [(v.x * W) / k, (v.y * H) / k, 0]; };
   }
   /** What a fire has to know about its layer. A film that was cut in two burns on in its second half, for as long as it takes to look the same. */
   fireOf(clip: Layer) {
