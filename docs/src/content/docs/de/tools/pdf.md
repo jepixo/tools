@@ -10,49 +10,49 @@ title: "PDF"
 | --- | --- |
 | Studio | Eine Arbeitsfläche für PDFs, Bilder und Vektorgrafik, mit Seiten, Ebenen, Tabellen und Formularfeldern |
 | PDF-Studio | PDF öffnen, beschriften, unterschreiben, zeichnen, markieren, Formulare ausfüllen, schwärzen und Seiten ordnen oder ganz neu gestalten |
-| PDFs zusammenfügen | Mehrere PDFs in gewünschter Reihenfolge verbinden |
+| PDFs zusammenfügen | PDFs und Fotos in einer PDF, ganz oder nur einige Seiten |
 | Ungerade/gerade PDFs verzahnen | Seiten zweier einseitiger Scans abwechselnd anordnen |
 | PDF alle N Seiten teilen | PDF in Dateien mit je N Seiten aufteilen |
 | PDF nach Seitenbereichen teilen | PDF anhand eigener Bereiche in mehrere Dateien teilen |
-| PDF nach Dateigröße teilen | Große PDF in Teile unter einem KB-Limit zerlegen |
-| PDF-Seiten extrahieren | Nur bestimmte Seiten oder Bereiche behalten |
-| PDF-Seiten löschen | Unerwünschte Seiten entfernen |
-| PDF-Seiten neu anordnen | Miniaturen visuell sortieren und drehen |
-| PDF-Seiten drehen | Alle oder ausgewählte Seiten um 90°, 180° oder 270° drehen |
+| PDF nach Dateigröße teilen | Teile von höchstens so vielen MB, etwa für E-Mails |
+| PDF-Seiten extrahieren | Gewünschte Seiten antippen und als neue PDF bekommen |
+| PDF-Seiten löschen | Seiten antippen, die wegsollen, und sie sind aus der Datei weg |
+| PDF-Seiten neu anordnen | Seiten an ihren Platz ziehen und dabei drehen oder löschen |
+| PDF-Seiten drehen | Alle Seiten drehen oder nur die angetippten |
 | Seitenreihenfolge umkehren | Die Reihenfolge von hinten nach vorn drehen |
 | PDF-Seiten duplizieren | Ausgewählte Seiten im PDF kopieren |
 | Leerseiten einfügen | Leere Seiten nach bestimmten Seiten einfügen |
-| Leere Seiten automatisch entfernen | Leere Scanseiten erkennen und entfernen |
-| PDF-Seiten zuschneiden | Ränder jeder Seite beschneiden |
-| Seitengröße ändern (A4 / Letter) | Alle Seiten einheitlich auf A4, Letter oder Legal skalieren |
-| Mehrere Seiten pro Blatt (2/4) | 2 oder 4 Seiten auf ein Blatt setzen |
+| Leere Seiten automatisch entfernen | Findet leere Seiten, auch in Scans, und zeigt sie, bevor sie verschwinden |
+| PDF-Seiten zuschneiden | Einen Rahmen auf der Seite ziehen oder die weißen Ränder finden lassen |
+| Seitengröße ändern (A4 / Letter) | Alle Seiten auf A3, A4, A5, Letter, Legal oder eigenem Papier |
+| Mehrere Seiten pro Blatt (2/4) | 2, 4, 6, 9 oder 16 Seiten auf einem Bogen, oder ein Heft zum Falten |
 | PDF-Betrachter und Suche | PDF mit Zoom, Seitennavigation und Volltextsuche ansehen |
-| PDF vorlesen | Beliebige PDF-Seite mit der Browserstimme anhören |
+| PDF vorlesen | Eine PDF anhören, mit Stimme und Tempo nach Wunsch, und mitlesen |
 | PDF kommentieren und zeichnen | Freihand direkt auf PDF-Seiten zeichnen |
 | PDF markieren | Durchscheinende gelbe Markierungen hinzufügen |
 | Auf PDF schreiben | Eigenen Text überall auf eine Seite setzen |
-| PDF unterschreiben | Unterschrift zeichnen und auf eine Seite setzen |
+| PDF unterschreiben | Unterschrift zeichnen, tippen oder aus einem Foto nehmen und platzieren. Ein Bild, kein Zertifikat |
 | PDF-Formular ausfüllen | Formularfelder erkennen, ausfüllen und optional festschreiben |
 | PDF übermalen | Text oder Markierungen mit weißen Flächen abdecken |
 | PDF schwärzen (endgültig) | Schwarze Balken dauerhaft einbrennen (Seiten werden gerastert) |
-| Seitenzahlen hinzufügen | Seitenzahlen oder Kopf-/Fußzeilen auf jede Seite setzen |
-| Bates-Nummerierung | Fortlaufende juristische Bates-Nummern stempeln |
-| PDF-Wasserzeichen | Diagonales Textwasserzeichen auf alle Seiten setzen |
+| Seitenzahlen hinzufügen | 1, 1 / 12, i, a oder eigene Worte, in jeder Ecke, mit oder ohne Deckblatt |
+| Bates-Nummerierung | Aktennummern mit eigenem Anfang, Stellen und Vorsatz, über mehrere Dateien |
+| PDF-Wasserzeichen | Wörter oder ein Logo auf den Seiten, einmal oder überall, auf einigen oder allen |
 | PDF komprimieren | PDFs verkleinern, Text bleibt Text, oder unter eine Größe wie 200 KB bringen |
-| PDF schützen (AES-256) | PDF per QPDF WASM mit AES-256-Passwort verschlüsseln |
+| PDF schützen (AES-256) | Ein Passwort für deine PDFs, und ob man sie drucken oder kopieren darf |
 | PDF entsperren | Bekannte Passwörter oder Druck-/Bearbeitungssperren entfernen |
 | PDF reparieren | xref-Tabellen mit QPDF neu aufbauen und Schäden beheben |
 | PDFs vergleichen (Text und Bild) | Jede Seite zweier PDFs vergleichen, Änderungen auf der Seite und im Text markiert |
-| PDF zu Bildern | Jede Seite als PNG, JPEG oder WebP in einer ZIP |
-| Bilder zu PDF | Fotos in gewünschter Reihenfolge zu einem PDF verbinden |
-| Scan zu PDF | Gescannte Bilder zu einem sauberen A4-PDF zusammenfügen |
+| PDF zu Bildern | Seiten als PNG, JPG oder WebP, einzeln oder als ein langes Bild |
+| Bilder zu PDF | Fotos in einer PDF, eins oder mehrere je Seite, mit oder ohne Rand |
+| Scan zu PDF | Fotos von Papier werden saubere Seiten: Blatt gefunden, begradigt, weiß gemacht |
 | PDF zu Text | Gesamten lesbaren Text extrahieren |
-| PDF zu Word (.docx) | PDF-Text in ein bearbeitbares Word-Dokument exportieren |
+| PDF zu Word (.docx) | Eine Word-Datei mit Überschriften, fetten Wörtern, Listen, Tabellen und Bildern |
 | PDF reduzieren | Ausgefüllte Formularfelder fest in die Seite drucken, damit sie niemand mehr ändert |
 | Ausfüllbares PDF erstellen | Textfelder, Kästchen und Auswahllisten auf ein PDF setzen, zum Ausfüllen für andere |
 | PDF zu Excel (.xlsx) | Tabellen aus einer PDF als echte Zeilen und Spalten in Excel oder CSV |
-| PDF zu PowerPoint (.pptx) | PDF-Seiten in PowerPoint-Folien umwandeln |
+| PDF zu PowerPoint (.pptx) | Jede Seite als gleich aussehende Folie, mit Wörtern zum Ändern |
 | PDF zu HTML | Inhalt als eigenständige Webseite exportieren |
 | PDF zu JSON | Text seitenweise als strukturiertes JSON extrahieren |
-| OCR: Bild zu Text | Text aus Fotos oder Scans lokal mit Tesseract erkennen |
-| OCR: durchsuchbares PDF | Unsichtbare, markierbare Textebene in Scans einfügen |
+| OCR: Bild zu Text | Die Wörter in Fotos und Scans als Text zum Kopieren, in sieben Sprachen |
+| OCR: durchsuchbares PDF | Ein Scan, dessen Wörter sich suchen, markieren und kopieren lassen |

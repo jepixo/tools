@@ -10,49 +10,49 @@ title: "PDF"
 | --- | --- |
 | Studio | One canvas for PDFs, images and vector art, with pages, layers, tables and form fields |
 | PDF Studio | Open a PDF to type, sign, draw, highlight, fill forms, redact and rearrange pages, or design one from scratch |
-| Merge PDFs | Combine multiple PDFs in the exact order you want |
+| Merge PDFs | PDFs and photos in one PDF, whole or only some of their pages |
 | Interleave Odd/Even PDFs | Alternate pages from two single-sided scan PDFs |
 | Split PDF Every N Pages | Split a PDF into separate files every N pages |
 | Split PDF by Page Ranges | Split a PDF into multiple files using custom page ranges |
-| Split PDF by File Size | Automatically split a large PDF into chunks under a KB limit |
-| Extract PDF Pages | Keep only specific pages or ranges from a PDF |
-| Delete PDF Pages | Remove unwanted pages from a PDF document |
-| Reorder PDF Pages | Rearrange and rotate PDF page thumbnails visually |
-| Rotate PDF Pages | Rotate all or selected PDF pages by 90°, 180°, or 270° |
+| Split PDF by File Size | Parts of at most so many MB, such as for e-mail |
+| Extract PDF Pages | Tap the pages you want and get them as a new PDF |
+| Delete PDF Pages | Tap the pages that should go, and they are gone from the file |
+| Reorder PDF Pages | Drag pages to their place, and turn or delete them on the way |
+| Rotate PDF Pages | Turn all pages, or only those you tap |
 | Reverse PDF Page Order | Flip the entire page order from last to first |
 | Duplicate PDF Pages | Clone selected pages inside a PDF |
 | Insert Blank PDF Pages | Insert blank spacer pages after specific pages |
-| Auto-Remove Blank PDF Pages | Detect and strip empty/blank scanned pages automatically |
-| Crop PDF Pages | Trim margins from every page of a PDF |
-| Resize PDF Pages (A4 / Letter) | Scale all PDF pages to uniform A4, Letter, or Legal paper |
-| N-up Sheet PDF (2-up / 4-up) | Combine 2 or 4 PDF pages onto each sheet |
+| Auto-Remove Blank PDF Pages | Finds empty pages, also in scans, and shows them before they go |
+| Crop PDF Pages | Drag a frame on the page, or let it find the white edges |
+| Resize PDF Pages (A4 / Letter) | All pages on A3, A4, A5, Letter, Legal or your own paper size |
+| N-up Sheet PDF (2-up / 4-up) | 2, 4, 6, 9 or 16 pages on a sheet, or a booklet to print and fold |
 | PDF Viewer & Search | Read a PDF, move through its pages and search the text |
-| Read PDF Aloud | Hear a PDF page read aloud by your browser |
+| Read PDF Aloud | Hear a PDF, with the voice and speed you like, and see where it is |
 | Annotate & Draw on PDF | Draw freehand annotations directly onto PDF pages |
 | Highlight PDF | Mark up a PDF with a see-through highlighter |
 | Type on PDF | Add text anywhere on a PDF page |
-| Sign PDF | Draw your signature and place it on a page. This is a visual signature, not a certificate |
+| Sign PDF | Draw or type your signature, or take it from a photo, and drag it into place. This is a picture, not a certificate |
 | Fill PDF Form | Fill a PDF form, or add text fields and tick boxes to one |
 | Whiteout PDF | Cover marks with white boxes. To remove text for good, use Redact PDF |
 | Redact PDF | Black out text for good. Redacted pages are saved as pictures, so nothing stays underneath |
-| Add Page Numbers to PDF | Add customizable page numbers or headers/footers to every page |
-| Bates Numbering PDF | Stamp sequential legal Bates numbers across PDF pages |
-| Watermark PDF | Stamp a diagonal text watermark across all pages |
+| Add Page Numbers to PDF | 1, 1 / 12, i, a or your own words, in any corner, with or without the cover |
+| Bates Numbering PDF | Case file numbers with your own start, digits and prefix, across several files |
+| Watermark PDF | Words or a logo over the pages, once or all over, on some or all of them |
 | Compress PDF | Make PDFs smaller while the text stays text, or bring them under a size such as 200 KB |
-| Protect PDF (AES-256) | Lock a PDF with AES-256 password encryption via QPDF WASM |
+| Protect PDF (AES-256) | A password for your PDFs, and whether they may be printed or copied |
 | Unlock PDF | Remove known passwords or printing/editing restrictions from PDFs |
 | Repair PDF | Rebuild xref tables and repair damaged PDF structure via QPDF |
 | Compare PDFs (Text & Visual) | Compare every page of two PDFs, with the changes marked on the page and in the text |
-| PDF to Images | Render every PDF page to PNG, JPEG, or WebP in a ZIP |
-| Images to PDF | Combine photos into one PDF in the order you pick |
-| Scan to PDF | Combine scanned page images into a clean A4 PDF |
+| PDF to Images | Pages as PNG, JPG or WebP, one by one, or all in one long picture |
+| Images to PDF | Photos in one PDF, one or several on a page, with or without a white edge |
+| Scan to PDF | Photos of paper become clean pages: the sheet is found, straightened and made white |
 | PDF to Text | Extract all readable text from a PDF document |
-| PDF to Word (.docx) | Export PDF text into an editable Word .docx document |
+| PDF to Word (.docx) | A Word file with its headings, bold words, lists, tables and pictures |
 | Flatten PDF | Press filled form fields into the page, so nobody can change them any more |
 | Make a Fillable PDF | Put text fields, tick boxes and dropdowns on a PDF for others to fill in |
 | PDF to Excel (.xlsx) | Tables from a PDF as real rows and columns in Excel or CSV |
-| PDF to PowerPoint (.pptx) | Turn PDF pages into PowerPoint .pptx slides |
+| PDF to PowerPoint (.pptx) | Each page as a slide that looks the same, with words you can change |
 | PDF to HTML | Export PDF content as a standalone HTML web page |
 | PDF to JSON | Extract page-by-page PDF text into structured JSON |
-| OCR: Image to Text | Extract text from photos or scans locally using Tesseract |
-| OCR to Searchable PDF | Add an invisible selectable text layer to scanned PDFs |
+| OCR: Image to Text | The words in photos and scans as text to copy, in seven languages |
+| OCR to Searchable PDF | A scan whose words can be searched, picked and copied |

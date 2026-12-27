@@ -17,9 +17,9 @@ title: "Images"
 | Grab a Frame | Stop a video at the right moment and save that picture in full size |
 | Photo Slideshow | Turn photos and clips into a video with transitions, a slow zoom and music |
 | Photo Histogram & Scopes | See the histogram, light and colours of a photo, and how much of it is pure black or white |
-| PDF to Images | Render every PDF page to PNG, JPEG, or WebP in a ZIP |
-| Images to PDF | Combine photos into one PDF in the order you pick |
-| Scan to PDF | Combine scanned page images into a clean A4 PDF |
+| PDF to Images | Pages as PNG, JPG or WebP, one by one, or all in one long picture |
+| Images to PDF | Photos in one PDF, one or several on a page, with or without a white edge |
+| Scan to PDF | Photos of paper become clean pages: the sheet is found, straightened and made white |
 | PSD, AI & Figma Viewer | Look into PSD, AI, Figma, Sketch, XD and IDML files without their apps |
 | Design File to PNG & PDF | Save PSD, AI, Figma, Sketch, XD or IDML files as pictures, PDF or SVG |
 | SVG to PDF | Turn an SVG into a PDF that stays sharp at any size |
@@ -30,7 +30,7 @@ title: "Images"
 | AI to SVG | Turn an Illustrator drawing into real SVG paths, or into PDF and PNG |
 | Combine SVG Shapes | Join shapes into one, cut one out of another, or keep only where they overlap |
 | Pen Tool Drawing | Draw clean curves and shapes with the pen and save them as SVG |
-| OCR: Image to Text | Extract text from photos or scans locally using Tesseract |
+| OCR: Image to Text | The words in photos and scans as text to copy, in seven languages |
 | Image Studio | Layers, brushes, blend modes, adjustments, filters and crop, with PSD in and out |
 | Compress Image | Make photos and GIFs smaller, or bring them under a size such as 50 KB |
 | Resize Image | Set the width and height in pixels, percent, cm or inches, or pick a ready size |

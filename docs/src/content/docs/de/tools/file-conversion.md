@@ -17,11 +17,11 @@ title: "Dateikonvertierung"
 | Audio in WAV umwandeln | MP3, M4A, OGG, FLAC und andere Töne in WAV umwandeln, einen oder viele |
 | Audiokonverter (MP3, WAV, M4A) | Töne und Filme in MP3, WAV, M4A oder Opus umwandeln, einzeln oder viele auf einmal |
 | Ton aus Video extrahieren | Den Ton aus Videos holen und als MP3, WAV, M4A oder Opus speichern |
-| PDF zu Bildern | Jede Seite als PNG, JPEG oder WebP in einer ZIP |
-| Bilder zu PDF | Fotos in gewünschter Reihenfolge zu einem PDF verbinden |
-| Scan zu PDF | Gescannte Bilder zu einem sauberen A4-PDF zusammenfügen |
+| PDF zu Bildern | Seiten als PNG, JPG oder WebP, einzeln oder als ein langes Bild |
+| Bilder zu PDF | Fotos in einer PDF, eins oder mehrere je Seite, mit oder ohne Rand |
+| Scan zu PDF | Fotos von Papier werden saubere Seiten: Blatt gefunden, begradigt, weiß gemacht |
 | PDF zu Text | Gesamten lesbaren Text extrahieren |
-| PDF zu Word (.docx) | PDF-Text in ein bearbeitbares Word-Dokument exportieren |
+| PDF zu Word (.docx) | Eine Word-Datei mit Überschriften, fetten Wörtern, Listen, Tabellen und Bildern |
 | Word-Viewer | Word-Dokumente ohne Word öffnen und Seite für Seite lesen |
 | Word zu PDF | Ein Word-Dokument mit Seiten, Tabellen und Bildern als PDF speichern |
 | Word zu Text, HTML & Markdown | Den Text eines Word-Dokuments als Text, HTML, Markdown oder RTF herausholen |
@@ -55,11 +55,11 @@ title: "Dateikonvertierung"
 | PDF reduzieren | Ausgefüllte Formularfelder fest in die Seite drucken, damit sie niemand mehr ändert |
 | Ausfüllbares PDF erstellen | Textfelder, Kästchen und Auswahllisten auf ein PDF setzen, zum Ausfüllen für andere |
 | PDF zu Excel (.xlsx) | Tabellen aus einer PDF als echte Zeilen und Spalten in Excel oder CSV |
-| PDF zu PowerPoint (.pptx) | PDF-Seiten in PowerPoint-Folien umwandeln |
+| PDF zu PowerPoint (.pptx) | Jede Seite als gleich aussehende Folie, mit Wörtern zum Ändern |
 | PDF zu HTML | Inhalt als eigenständige Webseite exportieren |
 | PDF zu JSON | Text seitenweise als strukturiertes JSON extrahieren |
-| OCR: Bild zu Text | Text aus Fotos oder Scans lokal mit Tesseract erkennen |
-| OCR: durchsuchbares PDF | Unsichtbare, markierbare Textebene in Scans einfügen |
+| OCR: Bild zu Text | Die Wörter in Fotos und Scans als Text zum Kopieren, in sieben Sprachen |
+| OCR: durchsuchbares PDF | Ein Scan, dessen Wörter sich suchen, markieren und kopieren lassen |
 | Bild zu JPG | PNG, WebP, AVIF, TIFF, PSD, HEIC oder SVG in JPG |
 | Bild zu PNG | JPG, WebP, AVIF, TIFF, PSD, TGA oder QOI in verlustfreies PNG |
 | Bild zu WebP | In modernes, kompaktes WebP umwandeln |

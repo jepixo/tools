@@ -17,11 +17,11 @@ title: "File Conversion"
 | Convert Audio to WAV | Turn MP3, M4A, OGG, FLAC and other sounds into WAV, one or many |
 | Audio Converter (MP3, WAV, M4A) | Turn sounds and films into MP3, WAV, M4A or Opus, one or many at once |
 | Extract Audio from Video | Take the sound out of videos and save it as MP3, WAV, M4A or Opus |
-| PDF to Images | Render every PDF page to PNG, JPEG, or WebP in a ZIP |
-| Images to PDF | Combine photos into one PDF in the order you pick |
-| Scan to PDF | Combine scanned page images into a clean A4 PDF |
+| PDF to Images | Pages as PNG, JPG or WebP, one by one, or all in one long picture |
+| Images to PDF | Photos in one PDF, one or several on a page, with or without a white edge |
+| Scan to PDF | Photos of paper become clean pages: the sheet is found, straightened and made white |
 | PDF to Text | Extract all readable text from a PDF document |
-| PDF to Word (.docx) | Export PDF text into an editable Word .docx document |
+| PDF to Word (.docx) | A Word file with its headings, bold words, lists, tables and pictures |
 | Word Viewer | Open and read a Word document without Word, page by page |
 | Word to PDF | Turn a Word document into a PDF with its pages, tables and pictures |
 | Word to Text, HTML & Markdown | Take the words out of a Word document as plain text, HTML, Markdown or RTF |
@@ -55,11 +55,11 @@ title: "File Conversion"
 | Flatten PDF | Press filled form fields into the page, so nobody can change them any more |
 | Make a Fillable PDF | Put text fields, tick boxes and dropdowns on a PDF for others to fill in |
 | PDF to Excel (.xlsx) | Tables from a PDF as real rows and columns in Excel or CSV |
-| PDF to PowerPoint (.pptx) | Turn PDF pages into PowerPoint .pptx slides |
+| PDF to PowerPoint (.pptx) | Each page as a slide that looks the same, with words you can change |
 | PDF to HTML | Export PDF content as a standalone HTML web page |
 | PDF to JSON | Extract page-by-page PDF text into structured JSON |
-| OCR: Image to Text | Extract text from photos or scans locally using Tesseract |
-| OCR to Searchable PDF | Add an invisible selectable text layer to scanned PDFs |
+| OCR: Image to Text | The words in photos and scans as text to copy, in seven languages |
+| OCR to Searchable PDF | A scan whose words can be searched, picked and copied |
 | Image to JPG | Convert PNG, WebP, AVIF, TIFF, PSD, HEIC or SVG to JPG |
 | Image to PNG | Convert JPG, WebP, AVIF, TIFF, PSD, TGA or QOI to lossless PNG |
 | Image to WebP | Convert images to modern, compact WebP |

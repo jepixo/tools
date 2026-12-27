@@ -7,9 +7,6 @@ const lazyTool = <T extends Record<string, unknown>>(
 ): React.LazyExoticComponent<React.ComponentType<ToolContextProps>> =>
   React.lazy(() => loader().then((m) => ({ default: m[key] as React.ComponentType<ToolContextProps> })));
 
-const loadPdfOrg = () => import('../tools/pdf/PdfOrganizeTools');
-const loadPdfStamp = () => import('../tools/pdf/PdfStampTool');
-const loadPdfSec = () => import('../tools/pdf/PdfSecurityAndConvertTools');
 const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
 const loadVideoStudio = () => import('../tools/video/VideoStudioTool');
 const loadImageStudio = () => import('../tools/image/studio/ImageStudio');
@@ -17,16 +14,19 @@ const loadDev = () => import('../tools/dev/DevTools');
 const loadCalc = () => import('../tools/calc/CalcTools');
 const loadStudent = () => import('../tools/student/StudentAndUtilityTools');
 
-const PdfMergeTool = lazyTool(loadPdfOrg, 'PdfMergeTool');
-const PdfSplitTool = lazyTool(loadPdfOrg, 'PdfSplitTool');
-const PdfPageWorkshopTool = lazyTool(loadPdfOrg, 'PdfPageWorkshopTool');
-const PdfStampTool = lazyTool(loadPdfStamp, 'PdfStampTool');
-const PdfSecurityTool = lazyTool(loadPdfSec, 'PdfSecurityTool');
+const PdfMergeTool = lazyTool(() => import('../tools/pdf/Merge'), 'PdfMergeTool');
+const PdfSplitTool = lazyTool(() => import('../tools/pdf/Split'), 'PdfSplitTool');
+const PdfPagesTool = lazyTool(() => import('../tools/pdf/Pages'), 'PdfPagesTool');
+const PdfStampTool = lazyTool(() => import('../tools/pdf/Stamp'), 'PdfStampTool');
+const PdfSecurityTool = lazyTool(() => import('../tools/pdf/Lock'), 'PdfSecurityTool');
 const PdfCompressTool = lazyTool(() => import('../tools/pdf/Compress'), 'PdfCompressTool');
-const PdfToImagesTool = lazyTool(loadPdfSec, 'PdfToImagesTool');
-const ImagesToPdfTool = lazyTool(loadPdfSec, 'ImagesToPdfTool');
-const PdfExportTool = lazyTool(loadPdfSec, 'PdfExportTool');
-const PdfOcrTool = lazyTool(loadPdfSec, 'PdfOcrTool');
+const PdfToImagesTool = lazyTool(() => import('../tools/pdf/Shots'), 'PdfToImagesTool');
+const ImagesToPdfTool = lazyTool(() => import('../tools/pdf/Pictures'), 'ImagesToPdfTool');
+const PdfExportTool = lazyTool(() => import('../tools/pdf/Export'), 'PdfExportTool');
+const PdfOcrTool = lazyTool(() => import('../tools/pdf/Ocr'), 'PdfOcrTool');
+const ScanTool = lazyTool(() => import('../tools/pdf/Scan'), 'ScanTool');
+const SignTool = lazyTool(() => import('../tools/pdf/Sign'), 'SignTool');
+const ReadAloudTool = lazyTool(() => import('../tools/pdf/Aloud'), 'ReadAloudTool');
 const PdfCompareTool = lazyTool(() => import('../tools/pdf/Compare'), 'PdfCompareTool');
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
@@ -1231,8 +1231,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'merge-pdfs',
     name: 'Merge PDFs',
     category: 'PDF',
-    description: 'Combine multiple PDFs in the exact order you want',
-    keywords: ['merge', 'combine', 'join', 'pdfs', 'combine pdf', 'pdf joiner', 'put pdfs together', 'add pages to pdf', 'pdf binder', 'one pdf'],
+    description: 'PDFs and photos in one PDF, whole or only some of their pages',
+    keywords: ['merge', 'combine', 'join', 'pdfs', 'combine pdf', 'pdf joiner', 'put pdfs together', 'add pages to pdf', 'pdf binder', 'one pdf', 'merge some pages', 'merge pdf and jpg', 'sort pdfs by name'],
     phrases: ['merge pdf files', 'combine multiple pdfs'],
     accepts: ['pdf'],
     popular: true,
@@ -1276,8 +1276,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'split-pdf-by-size',
     name: 'Split PDF by File Size',
     category: 'PDF',
-    description: 'Automatically split a large PDF into chunks under a KB limit',
-    keywords: ['split by size', 'max kb', 'chunk pdf', 'pdf too large to email', 'split large pdf', '25mb email'],
+    description: 'Parts of at most so many MB, such as for e-mail',
+    keywords: ['split by size', 'max kb', 'chunk pdf', 'pdf too large to email', 'split large pdf', '25mb email', 'split pdf by mb', 'split pdf for email', 'pdf under 10mb parts'],
     phrases: ['split pdf by file size'],
     accepts: ['pdf'],
     component: withPreset(PdfSplitTool, { mode: 'size' }),
@@ -1287,44 +1287,44 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'extract-pdf-pages',
     name: 'Extract PDF Pages',
     category: 'PDF',
-    description: 'Keep only specific pages or ranges from a PDF',
-    keywords: ['extract pages', 'keep pages', 'take pages', 'save one page of pdf', 'pull pages', 'copy pages from pdf', 'pages out of pdf'],
+    description: 'Tap the pages you want and get them as a new PDF',
+    keywords: ['extract pages', 'keep pages', 'take pages', 'save one page of pdf', 'pull pages', 'copy pages from pdf', 'pages out of pdf', 'pick pages from pdf', 'select pdf pages'],
     phrases: ['extract pages from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'extract' }),
+    component: withPreset(PdfPagesTool, { action: 'extract' }),
   },
   {
     id: 'pdf-remove',
     slug: 'remove-pdf-pages',
     name: 'Delete PDF Pages',
     category: 'PDF',
-    description: 'Remove unwanted pages from a PDF document',
+    description: 'Tap the pages that should go, and they are gone from the file',
     keywords: ['delete pages', 'remove pages', 'drop pages', 'remove page from pdf', 'cut pages out', 'take out page'],
     phrases: ['delete pages from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'remove' }),
+    component: withPreset(PdfPagesTool, { action: 'remove' }),
   },
   {
     id: 'pdf-reorder',
     slug: 'reorder-pdf-pages',
     name: 'Reorder PDF Pages',
     category: 'PDF',
-    description: 'Rearrange and rotate PDF page thumbnails visually',
-    keywords: ['reorder pages', 'rearrange pages', 'move pages', 'swap pages', 'arrange pdf', 'organise pdf', 'organize pdf', 'sort pdf pages'],
+    description: 'Drag pages to their place, and turn or delete them on the way',
+    keywords: ['reorder pages', 'rearrange pages', 'move pages', 'swap pages', 'arrange pdf', 'organise pdf', 'organize pdf', 'sort pdf pages', 'drag pdf pages', 'pdf organizer', 'pdf page order'],
     phrases: ['reorder pages in a pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'reorder' }),
+    component: withPreset(PdfPagesTool, { action: 'reorder' }),
   },
   {
     id: 'pdf-rotate',
     slug: 'rotate-pdf',
     name: 'Rotate PDF Pages',
     category: 'PDF',
-    description: 'Rotate all or selected PDF pages by 90°, 180°, or 270°',
+    description: 'Turn all pages, or only those you tap',
     keywords: ['rotate pdf', 'turn pdf', 'upside down pdf', 'sideways pdf', 'pdf sideways', 'flip pdf', 'landscape to portrait'],
     phrases: ['rotate pdf pages'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'rotate' }),
+    component: withPreset(PdfPagesTool, { action: 'rotate' }),
   },
   {
     id: 'pdf-reverse',
@@ -1335,7 +1335,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['reverse pdf', 'reverse pages', 'flip order', 'last page first', 'pages in wrong order'],
     phrases: ['reverse pdf page order'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'reverse' }),
+    component: withPreset(PdfPagesTool, { action: 'reverse' }),
   },
   {
     id: 'pdf-duplicate',
@@ -1346,7 +1346,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['duplicate pages', 'clone page', 'repeat page', 'copy a page', 'same page twice'],
     phrases: ['duplicate pages in pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'duplicate' }),
+    component: withPreset(PdfPagesTool, { action: 'duplicate' }),
   },
   {
     id: 'pdf-insert-blank',
@@ -1357,51 +1357,51 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['insert blank', 'add blank page', 'empty page', 'add empty page', 'extra page'],
     phrases: ['insert blank page into pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'insert-blank' }),
+    component: withPreset(PdfPagesTool, { action: 'insert-blank' }),
   },
   {
     id: 'pdf-remove-blank',
     slug: 'remove-blank-pdf-pages',
     name: 'Auto-Remove Blank PDF Pages',
     category: 'PDF',
-    description: 'Detect and strip empty/blank scanned pages automatically',
-    keywords: ['remove blank', 'delete empty pages', 'blank page detector', 'delete white pages', 'empty scan pages'],
+    description: 'Finds empty pages, also in scans, and shows them before they go',
+    keywords: ['remove blank', 'delete empty pages', 'blank page detector', 'delete white pages', 'empty scan pages', 'remove empty pages from scan'],
     phrases: ['auto remove blank pages from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'remove-blank' }),
+    component: withPreset(PdfPagesTool, { action: 'remove-blank' }),
   },
   {
     id: 'pdf-crop',
     slug: 'crop-pdf-pages',
     name: 'Crop PDF Pages',
     category: 'PDF',
-    description: 'Trim margins from every page of a PDF',
-    keywords: ['crop pdf', 'trim margins', 'cropbox', 'remove white border pdf', 'cut pdf margins'],
+    description: 'Drag a frame on the page, or let it find the white edges',
+    keywords: ['crop pdf', 'trim margins', 'cropbox', 'remove white border pdf', 'cut pdf margins', 'auto crop pdf', 'remove white margins', 'crop pdf in mm'],
     phrases: ['crop margins from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'crop' }),
+    component: withPreset(PdfPagesTool, { action: 'crop' }),
   },
   {
     id: 'pdf-resize',
     slug: 'resize-pdf-pages',
     name: 'Resize PDF Pages (A4 / Letter)',
     category: 'PDF',
-    description: 'Scale all PDF pages to uniform A4, Letter, or Legal paper',
-    keywords: ['resize pdf', 'a4', 'letter', 'scale pdf pages', 'change pdf page size', 'a3 to a4', 'letter to a4'],
+    description: 'All pages on A3, A4, A5, Letter, Legal or your own paper size',
+    keywords: ['resize pdf', 'a4', 'letter', 'scale pdf pages', 'change pdf page size', 'a3 to a4', 'letter to a4', 'pdf to a5', 'pdf to a3', 'custom paper size', 'pdf to legal'],
     phrases: ['resize pdf pages to a4'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'resize' }),
+    component: withPreset(PdfPagesTool, { action: 'resize' }),
   },
   {
     id: 'pdf-nup',
     slug: 'nup-pdf-sheet',
     name: 'N-up Sheet PDF (2-up / 4-up)',
     category: 'PDF',
-    description: 'Combine 2 or 4 PDF pages onto each sheet',
-    keywords: ['n-up', '2-up', '4-up', 'booklet', 'imposition', 'two pages on one sheet', 'multiple pages per sheet', 'handout', '4 slides per page'],
+    description: '2, 4, 6, 9 or 16 pages on a sheet, or a booklet to print and fold',
+    keywords: ['n-up', '2-up', '4-up', 'booklet', 'imposition', 'two pages on one sheet', 'multiple pages per sheet', 'handout', '4 slides per page', 'print booklet', 'pdf booklet', 'fold booklet', '6 pages per sheet', '9 slides per page', '16 pages per sheet', 'save paper', 'pocket notes'],
     phrases: ['put 2 pages per sheet pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'nup' }),
+    component: withPreset(PdfPagesTool, { action: 'nup' }),
   },
 
   // ================= PDF: EDIT, ANNOTATE, FORMS & SECURITY =================
@@ -1421,11 +1421,11 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'read-pdf-aloud',
     name: 'Read PDF Aloud',
     category: 'PDF',
-    description: 'Hear a PDF page read aloud by your browser',
-    keywords: ['read aloud', 'text to speech pdf', 'tts pdf', 'speak pdf', 'text to speech', 'listen to pdf', 'pdf voice reader'],
+    description: 'Hear a PDF, with the voice and speed you like, and see where it is',
+    keywords: ['read aloud', 'text to speech pdf', 'tts pdf', 'speak pdf', 'text to speech', 'listen to pdf', 'pdf voice reader', 'read pdf to me', 'pdf audiobook', 'pdf speaker', 'hindi pdf reader voice', 'faster pdf reading'],
     phrases: ['read pdf aloud'],
     accepts: ['pdf'],
-    component: studio('pdf', 'read'),
+    component: ReadAloudTool,
   },
   {
     id: 'pdf-annotate',
@@ -1466,12 +1466,12 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'sign-pdf',
     name: 'Sign PDF',
     category: 'PDF',
-    description: 'Draw your signature and place it on a page. This is a visual signature, not a certificate',
-    keywords: ['sign pdf', 'signature', 'e-sign', 'esign', 'electronic signature', 'add signature to pdf', 'sign document'],
+    description: 'Draw or type your signature, or take it from a photo, and drag it into place. This is a picture, not a certificate',
+    keywords: ['sign pdf', 'signature', 'e-sign', 'esign', 'electronic signature', 'add signature to pdf', 'sign document', 'digital signature picture', 'type signature', 'signature from photo', 'draw signature', 'sign and save', 'initials on every page'],
     phrases: ['sign a pdf document'],
     accepts: ['pdf'],
     popular: true,
-    component: studio('pdf', 'sign'),
+    component: SignTool,
   },
   {
     id: 'pdf-form',
@@ -1511,8 +1511,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'add-page-numbers',
     name: 'Add Page Numbers to PDF',
     category: 'PDF',
-    description: 'Add customizable page numbers or headers/footers to every page',
-    keywords: ['page numbers', 'number pages', 'header footer pdf', 'add page numbers', 'page no'],
+    description: '1, 1 / 12, i, a or your own words, in any corner, with or without the cover',
+    keywords: ['page numbers', 'number pages', 'header footer pdf', 'add page numbers', 'page no', 'roman page numbers', 'skip first page number', 'page 1 of 10', 'number pdf pages from 5', 'number several pdfs'],
     phrases: ['add page numbers to pdf'],
     accepts: ['pdf'],
     component: withPreset(PdfStampTool, { kind: 'numbers' }),
@@ -1522,8 +1522,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'bates-numbering-pdf',
     name: 'Bates Numbering PDF',
     category: 'PDF',
-    description: 'Stamp sequential legal Bates numbers across PDF pages',
-    keywords: ['bates', 'bates numbering', 'legal numbering', 'case file numbers'],
+    description: 'Case file numbers with your own start, digits and prefix, across several files',
+    keywords: ['bates', 'bates numbering', 'legal numbering', 'case file numbers', 'exhibit numbers', 'number documents for court'],
     phrases: ['add bates numbers to pdf'],
     accepts: ['pdf'],
     component: withPreset(PdfStampTool, { kind: 'bates' }),
@@ -1533,8 +1533,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'watermark-pdf',
     name: 'Watermark PDF',
     category: 'PDF',
-    description: 'Stamp a diagonal text watermark across all pages',
-    keywords: ['watermark pdf', 'stamp pdf', 'confidential', 'draft stamp'],
+    description: 'Words or a logo over the pages, once or all over, on some or all of them',
+    keywords: ['watermark pdf', 'stamp pdf', 'confidential', 'draft stamp', 'logo on pdf', 'add logo to pdf', 'repeat watermark pdf', 'confidential watermark'],
     phrases: ['add watermark to pdf'],
     accepts: ['pdf'],
     component: withPreset(PdfStampTool, { kind: 'watermark' }),
@@ -1556,8 +1556,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'protect-pdf',
     name: 'Protect PDF (AES-256)',
     category: 'PDF',
-    description: 'Lock a PDF with AES-256 password encryption via QPDF WASM',
-    keywords: ['protect pdf', 'password protect', 'lock pdf', 'encrypt', 'add password to pdf', 'secure pdf', 'pdf password'],
+    description: 'A password for your PDFs, and whether they may be printed or copied',
+    keywords: ['protect pdf', 'password protect', 'lock pdf', 'encrypt', 'add password to pdf', 'secure pdf', 'pdf password', 'stop printing pdf', 'prevent copying pdf', 'lock several pdfs'],
     phrases: ['password protect a pdf'],
     accepts: ['pdf'],
     component: withPreset(PdfSecurityTool, { mode: 'protect' }),
@@ -1603,8 +1603,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'PDF to Images',
     category: 'File Conversion',
     categories: ['PDF', 'Images', 'File Conversion'],
-    description: 'Render every PDF page to PNG, JPEG, or WebP in a ZIP',
-    keywords: ['pdf to image', 'pdf to png', 'pdf to jpg', 'pdf to jpeg', 'save pdf as image', 'pdf to picture', 'pdf to photo'],
+    description: 'Pages as PNG, JPG or WebP, one by one, or all in one long picture',
+    keywords: ['pdf to image', 'pdf to png', 'pdf to jpg', 'pdf to jpeg', 'save pdf as image', 'pdf to picture', 'pdf to photo', 'pdf to long image', 'pdf page as picture', 'pdf to jpg 300 dpi', 'one page of pdf as image'],
     phrases: ['convert pdf pages to images'],
     accepts: ['pdf'],
     component: PdfToImagesTool,
@@ -1615,8 +1615,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Images to PDF',
     category: 'File Conversion',
     categories: ['PDF', 'Images', 'File Conversion'],
-    description: 'Combine photos into one PDF in the order you pick',
-    keywords: ['images to pdf', 'photos to pdf', 'jpg to pdf', 'photo to pdf', 'jpeg to pdf', 'png to pdf', 'image to pdf', 'picture to pdf', 'combine photos into one pdf', 'convert image into pdf'],
+    description: 'Photos in one PDF, one or several on a page, with or without a white edge',
+    keywords: ['images to pdf', 'photos to pdf', 'jpg to pdf', 'photo to pdf', 'jpeg to pdf', 'png to pdf', 'image to pdf', 'picture to pdf', 'combine photos into one pdf', 'convert image into pdf', 'multiple photos on one page', '4 photos on one page', 'screenshots to pdf', 'images to a4 pdf'],
     phrases: ['turn images into a pdf'],
     accepts: ['image'],
     popular: true,
@@ -1628,11 +1628,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Scan to PDF',
     category: 'File Conversion',
     categories: ['PDF', 'Images', 'File Conversion'],
-    description: 'Combine scanned page images into a clean A4 PDF',
-    keywords: ['scan to pdf', 'document scan', 'document scanner', 'scan documents', 'photo of document'],
+    description: 'Photos of paper become clean pages: the sheet is found, straightened and made white',
+    keywords: ['scan to pdf', 'document scan', 'document scanner', 'scan documents', 'photo of document', 'camscanner', 'camera to pdf', 'scan with phone', 'scan receipt', 'straighten photo of document', 'whiten paper', 'remove shadow from document', 'homework to pdf'],
     phrases: ['turn scanned photos into pdf'],
     accepts: ['image'],
-    component: ImagesToPdfTool,
+    component: ScanTool,
   },
   {
     id: 'pdf2txt',
@@ -1652,8 +1652,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'PDF to Word (.docx)',
     category: 'File Conversion',
     categories: ['PDF', 'File Conversion'],
-    description: 'Export PDF text into an editable Word .docx document',
-    keywords: ['pdf to word', 'pdf to docx', 'pdf to doc', 'pdf to editable word', 'make pdf editable'],
+    description: 'A Word file with its headings, bold words, lists, tables and pictures',
+    keywords: ['pdf to word', 'pdf to docx', 'pdf to doc', 'pdf to editable word', 'make pdf editable', 'pdf to word with tables', 'pdf to word with images', 'edit pdf in word', 'pdf to google docs'],
     phrases: ['convert pdf to word'],
     accepts: ['pdf'],
     popular: true,
@@ -2095,8 +2095,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'PDF to PowerPoint (.pptx)',
     category: 'File Conversion',
     categories: ['PDF', 'File Conversion'],
-    description: 'Turn PDF pages into PowerPoint .pptx slides',
-    keywords: ['pdf to ppt', 'pdf to powerpoint', 'pdf to pptx', 'pdf to slides'],
+    description: 'Each page as a slide that looks the same, with words you can change',
+    keywords: ['pdf to ppt', 'pdf to powerpoint', 'pdf to pptx', 'pdf to slides', 'edit slides from pdf'],
     phrases: ['convert pdf to powerpoint'],
     accepts: ['pdf'],
     component: withPreset(PdfExportTool, { format: 'pptx' }),
@@ -2131,8 +2131,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'OCR: Image to Text',
     category: 'PDF',
     categories: ['PDF', 'Images', 'Text', 'File Conversion'],
-    description: 'Extract text from photos or scans locally using Tesseract',
-    keywords: ['ocr', 'image to text', 'tesseract', 'read image text', 'picture to text', 'photo to text', 'copy text from image', 'extract text from photo', 'scan text'],
+    description: 'The words in photos and scans as text to copy, in seven languages',
+    keywords: ['ocr', 'image to text', 'tesseract', 'read image text', 'picture to text', 'photo to text', 'copy text from image', 'extract text from photo', 'scan text', 'ocr hindi', 'ocr tamil', 'ocr malayalam', 'ocr marathi', 'ocr german', 'ocr spanish', 'screenshot to text', 'handout to text', 'photo to notes'],
     phrases: ['extract text from image'],
     accepts: ['image', 'pdf'],
     popular: true,
@@ -2144,8 +2144,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'OCR to Searchable PDF',
     category: 'PDF',
     categories: ['PDF', 'File Conversion'],
-    description: 'Add an invisible selectable text layer to scanned PDFs',
-    keywords: ['searchable pdf', 'ocr pdf', 'make pdf searchable', 'scanned pdf to text', 'select text in scan'],
+    description: 'A scan whose words can be searched, picked and copied',
+    keywords: ['searchable pdf', 'ocr pdf', 'make pdf searchable', 'scanned pdf to text', 'select text in scan', 'ocr scanned pdf', 'copy text from scanned pdf'],
     phrases: ['make scanned pdf searchable'],
     accepts: ['pdf', 'image'],
     component: withPreset(PdfOcrTool, { mode: 'searchable-pdf' }),

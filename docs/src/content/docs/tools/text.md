@@ -12,7 +12,7 @@ title: "Text"
 | PDF to Text | Extract all readable text from a PDF document |
 | Word Count for Word Files | Count the words, letters, pages and reading time of a Word document |
 | Text to SVG | Turn words into outlines as an SVG that looks the same everywhere and needs no font |
-| OCR: Image to Text | Extract text from photos or scans locally using Tesseract |
+| OCR: Image to Text | The words in photos and scans as text to copy, in seven languages |
 | Text Effect Maker | Put your words in neon, gold, 3D, comic or over a hundred other looks and save them as a see-through PNG |
 | Word Counter | Count words, characters, sentences and paragraphs, with reading and speaking time |
 | Case Converter | UPPER, lower, Title and Sentence case, or camelCase, snake_case and other names for code, line by line |
