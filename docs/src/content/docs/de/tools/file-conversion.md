@@ -23,7 +23,7 @@ title: "Dateikonvertierung"
 | PDF zu Text | Gesamten lesbaren Text extrahieren |
 | PDF zu Word (.docx) | Eine Word-Datei mit Überschriften, fetten Wörtern, Listen, Tabellen und Bildern |
 | Word-Viewer | Word-Dokumente ohne Word öffnen und Seite für Seite lesen |
-| Word zu PDF | Ein Word-Dokument mit Seiten, Tabellen und Bildern als PDF speichern |
+| Word zu PDF | Word-Dokumente als PDF mit Seiten, Tabellen und Bildern, eins oder viele zugleich |
 | Word zu Text, HTML & Markdown | Den Text eines Word-Dokuments als Text, HTML, Markdown oder RTF herausholen |
 | Word zu JPG & PNG | Jede Seite eines Word-Dokuments als Bild speichern |
 | Markdown-Viewer & Konverter | Markdown schreiben oder öffnen, gesetzt ansehen und als PDF, Word oder HTML speichern |
@@ -34,16 +34,16 @@ title: "Dateikonvertierung"
 | PSD-, AI- & Figma-Viewer | PSD-, AI--, Figma-, Sketch-, XD- und IDML-Dateien ohne ihre Programme ansehen |
 | Designdatei zu PNG & PDF | PSD-, AI--, Figma-, Sketch-, XD- oder IDML-Dateien als Bild, PDF oder SVG speichern |
 | PowerPoint-Viewer | Eine PowerPoint-Präsentation ohne PowerPoint öffnen und die Folien durchsehen |
-| PowerPoint zu PDF | Jede Folie einer Präsentation wird eine PDF-Seite |
+| PowerPoint zu PDF | Folien als PDF, 1, 2, 4 oder 6 je Seite, aus einer oder vielen Dateien |
 | PowerPoint zu JPG & PNG | Jede Folie einer Präsentation als Bild speichern, bis zur vierfachen Größe |
 | PowerPoint-Notizen | Die Notizen einer Präsentation lesen und als Text, Word oder Markdown speichern |
 | Folien im Vollbild zeigen | PowerPoint oder PDF im Vollbild vorführen, mit Tasten, Klicks, Wischen und Uhr |
-| Excel-Viewer | Eine Excel-Datei ohne Excel öffnen, mit Blättern, Formeln und Farben |
-| CSV-Viewer | Eine CSV- oder TSV-Datei als Tabelle ansehen, egal wie lang sie ist |
+| Excel-Viewer | Eine Excel-Datei ohne Excel öffnen und durchsuchen, mit Blättern, Formeln und Farben |
+| CSV-Viewer | Eine CSV als Tabelle zum Suchen, Sortieren und Filtern, auch zum Speichern |
 | CSV zu Excel | Eine CSV wird zur Excel-Datei, führende Nullen und lange Nummern bleiben |
 | Zeilen und Spalten tauschen | Aus Zeilen Spalten machen und umgekehrt, Formeln und Formatierung bleiben erhalten |
 | Excel zu CSV | Ein Blatt oder alle Blätter einer Excel-Datei als CSV speichern |
-| Excel zu PDF | Eine Tabelle als PDF-Seiten, mit allen Spalten auf der Seite |
+| Excel zu PDF | Tabellen als PDF-Seiten mit jeder Spalte auf der Seite, eine oder viele zugleich |
 | XLS & ODS zu Excel | Alte XLS-, OpenDocument-ODS- und XLSB-Tabellen ins heutige XLSX bringen |
 | SVG zu PDF | Eine SVG wird zum PDF, das in jeder Größe scharf bleibt |
 | SVG aufräumen | Eine SVG verkleinern, indem Reste von Programmen verschwinden, ohne dass sich das Aussehen ändert |

@@ -17,6 +17,8 @@ import { Select } from '../parts/Select';
 import { scaled, turned, whitened } from '../image/draw';
 import { corners, flatSize, flattened, wholeOf, type Quad } from './paper';
 import { PAPERS } from './pages';
+import '../image/pictures.css';
+import '../parts/quick.css';
 import './pages.css';
 
 type Look = 'clean' | 'bw' | 'photo';

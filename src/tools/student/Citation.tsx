@@ -6,6 +6,7 @@ import { copyToClipboard } from '../../utils/format';
 import { pad } from '../calc/days';
 import { Select } from '../parts/Select';
 import { asHtml, cite, inText, NOTHING, plain, sorted, STYLES, type Entry, type Run, type Source, type Style } from './cite';
+import '../parts/quick.css';
 import './cite.css';
 
 const KEEP = 'jpxo_sources', KINDS: Source[] = ['website', 'article', 'book', 'video'];

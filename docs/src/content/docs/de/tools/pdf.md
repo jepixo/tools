@@ -31,7 +31,7 @@ title: "PDF"
 | PDF kommentieren und zeichnen | Freihand direkt auf PDF-Seiten zeichnen |
 | PDF markieren | Durchscheinende gelbe Markierungen hinzufügen |
 | Auf PDF schreiben | Eigenen Text überall auf eine Seite setzen |
-| PDF unterschreiben | Unterschrift zeichnen, tippen oder aus einem Foto nehmen und platzieren. Ein Bild, kein Zertifikat |
+| PDF unterschreiben | Unterschrift zeichnen, tippen oder fotografieren und platzieren. Ein Bild, kein Zertifikat |
 | PDF-Formular ausfüllen | Formularfelder erkennen, ausfüllen und optional festschreiben |
 | PDF übermalen | Text oder Markierungen mit weißen Flächen abdecken |
 | PDF schwärzen (endgültig) | Schwarze Balken dauerhaft einbrennen (Seiten werden gerastert) |

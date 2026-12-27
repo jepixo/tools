@@ -8,6 +8,7 @@ import { pdfTrouble } from '../parts/pdfPages';
 import { Select } from '../parts/Select';
 import { usePdf } from './Grid';
 import { blocks, sentences, tongue } from './say';
+import '../parts/quick.css';
 import './pages.css';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];

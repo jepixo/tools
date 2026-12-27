@@ -6,7 +6,8 @@ import { useResult } from '../parts/files';
 import { pdfTrouble } from '../parts/pdfPages';
 
 export interface Out { name: string; blob?: Blob; /** Why there is no file. */ wrong?: string; /** Something to know about it. */ note?: string }
-class Stopped extends Error {}
+/** Nobody waits for the work any more. */
+export class Stopped extends Error {}
 /** Says how far a file is; throws once nobody waits for it any more. */
 export type Tell = (part?: string) => Promise<void>;
 /** The same work on several files, one after the other. What came out belongs to `state`, and is gone once that changes. */
