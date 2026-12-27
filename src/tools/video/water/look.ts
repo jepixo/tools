@@ -1,4 +1,4 @@
-import { Card, gridOf, type Grid, type Pair, type Tex, type V3, type Val } from '../fire/grid';
+import { Card, gridOf, type Grid, type Pair, type Tex, type V3 } from '../fire/grid';
 import { spaceOf, towards, viewOf, type Body, type Eye, type Lamp } from '../fire/look';
 import type { Water } from './solver';
 
@@ -6,8 +6,8 @@ import type { Water } from './solver';
  *  leaves, is thrown back where the surface is flat to it, loses colour on its way through the water, and lands on the picture behind. */
 export interface Stuff { /** What is left of white light after a metre of it. */ tint: V3; /** How quickly it takes that colour. */ deep: number; /** How strongly it bends light: 1.33 is water. */ bend: number; /** Light that something in it throws back, as in milk. */ murk: number; body: V3; /** How blurred reflections are. */ rough: number; /** 1 is a mirror, like mercury. */ metal: number; /** It gives light of its own. */ glow: V3; shine: number }
 export interface View { stuff: Stuff; lamps: Lamp[]; sky: V3; eye: Eye; body: Body; /** How far the picture behind is from the middle of the box, in metres. */ behind: number; /** How often the surface is smoothed. */ smooth: number; /** How big a drop is that is on its own. */ drop: number; exposure: number }
-export type WaterShow = 'picture' | 'cover' | 'depth' | 'foam';
-export const WATER_SHOWS: WaterShow[] = ['picture', 'cover', 'depth', 'foam'];
+export type WaterShow = 'picture' | 'cover' | 'depth';
+export const WATER_SHOWS: WaterShow[] = ['picture', 'cover', 'depth'];
 
 /** The surface has cubes half as wide as those of the flow. */
 export const FINER = 2;
@@ -27,17 +27,20 @@ const SOFT = `uniform sampler2D F;uniform Grid M;uniform float WIDE,ALL;out vec4
 /** Which way the surface faces, once for each cube. */
 const FACE = `uniform sampler2D F;uniform Grid M;out vec4 o;void main(){ivec3 c=cell(M);const ivec2 e=ivec2(1,0);float f=get(F,c,M).x;o=vec4(f,vec3(get(F,c+e.xyy,M).x-get(F,c-e.xyy,M).x,get(F,c+e.yxy,M).x-get(F,c-e.yxy,M).x,get(F,c+e.yyx,M).x-get(F,c-e.yyx,M).x)*.5);}`;
 
-const RAY = `uniform sampler2D F,PIC;uniform Grid M;uniform vec3 EYE,AX,AY,AZ,SZ,TINT,MILK,GLOWS,SKYC,BZ,BX,BY,BO,OPEN;uniform float ASP,H,DEEP,BEND,MURK,ROUGH,METAL,SHINE,FARB,TALL,HAS,PXR,EXPO;uniform vec4 LP[4],LC[4];uniform int LAMPS,SHOW;out vec4 o;
+const RAY = `uniform sampler2D F,PIC,LOW;uniform Grid M;uniform vec3 EYE,AX,AY,AZ,SZ,TINT,MILK,GLOWS,SKYC,BZ,BX,BY,BO,OPEN;uniform float ASP,H,DEEP,BEND,MURK,ROUGH,METAL,SHINE,FARB,TALL,HAS,UNDER,PXR,EXPO;uniform vec4 LP[4],LC[4];uniform int LAMPS,SHOW;out vec4 o;
 /** A smooth curve through the sixty-four cubes around a place, made of eight looks between cubes. */
 vec4 cubic(vec3 p){vec3 q=p-.5,f=fract(q),i=q-f+.5,a=(1.-f)*(1.-f)*(1.-f)/6.,d=f*f*f/6.,b=2./3.-f*f*(1.-f*.5),c=1.-a-b-d,g=a+b,h=c+d,x=i-1.+b/g,y=i+1.+d/h;
   return ((tri(F,x,M)*g.x+tri(F,vec3(y.x,x.yz),M)*h.x)*g.y+(tri(F,vec3(x.x,y.y,x.z),M)*g.x+tri(F,vec3(y.xy,x.z),M)*h.x)*h.y)*g.z+((tri(F,vec3(x.xy,y.z),M)*g.x+tri(F,vec3(y.x,x.y,y.z),M)*h.x)*g.y+(tri(F,vec3(x.x,y.yz),M)*g.x+tri(F,y,M)*h.x)*h.y)*h.z;}
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
-vec3 shot(vec2 q,float l){q=1.-abs(1.-mod(q,2.));vec4 c=textureLod(PIC,q,l);return lin(c.a>0.?c.rgb/max(c.a,1e-3):vec3(0.))*c.a;}
+/** The picture behind, over what the film shows under this layer. */
+float FILL=1.;
+vec4 both(vec2 q,float l){vec4 c=HAS>.5?textureLod(PIC,q,l):vec4(0.);return UNDER>.5?c+textureLod(LOW,q,l)*(1.-c.a):c;}
+vec3 shot(vec2 q,float l){q=1.-abs(1.-mod(q,2.));return lin(both(q,l).rgb);}
 /** What is all around: a sky over a darker ground, in the colours of the picture behind, with soft lamps. */
-vec3 round_(vec3 d,float blur){float up=d.y;vec3 s=mix(SKYC*.35,SKYC,smoothstep(-.35,.6,up));s+=SKYC*1.6*smoothstep(.5+blur,1.,up);if(HAS>.5)s=mix(s,shot(vec2(dot(d,BX),dot(d,BY))*.45+.5,5.)*1.25+s*.25,.65);
+vec3 round_(vec3 d,float blur){float up=d.y;vec3 s=mix(SKYC*.35,SKYC,smoothstep(-.35,.6,up));s+=SKYC*1.6*smoothstep(.5+blur,1.,up);if(HAS+UNDER>.5)s=mix(s,shot(vec2(dot(d,BX),dot(d,BY))*.45+.5,5.)*1.25+s*.25,.65*FILL);
   for(int i=0;i<LAMPS;i++){vec3 l=LP[i].xyz;float k=max(dot(d,l),0.),e=mix(900.,30.,blur);s+=LC[i].rgb*(pow(k,e)*mix(22.,1.6,blur)+pow(k,14.)*.22);}return s;}
 /** Where a ray lands: on the picture behind, or around it. The third number says how much of it is the picture. */
-vec3 land(vec3 p,vec3 d){float z=dot(d,BZ);if(HAS<.5||z<=.02)return vec3(.5,.5,0.);vec3 x=p+d*(FARB-dot(p-BO,BZ))/z-BO;float far=dot(x,BZ);vec2 q=vec2(dot(x,BX)/ASP,dot(x,BY))/(far*TALL)*.5+.5,e=max(abs(q-.5)-.5,0.);return vec3(q,(1.-smoothstep(0.,.9,length(e))*.85)*smoothstep(.02,.25,z));}
+vec3 land(vec3 p,vec3 d){float z=dot(d,BZ);if(HAS+UNDER<.5||z<=.02)return vec3(.5,.5,0.);vec3 x=p+d*(FARB-dot(p-BO,BZ))/z-BO;float far=dot(x,BZ);vec2 q=vec2(dot(x,BX)/ASP,dot(x,BY))/(far*TALL)*.5+.5,e=max(abs(q-.5)-.5,0.);return vec3(q,(1.-smoothstep(0.,.9,length(e))*.85)*smoothstep(.02,.25,z));}
 /** How much light still reaches a place from a side, past the rest of the water. */
 float shade(vec3 p,vec3 d){float s=0.;for(int i=1;i<9;i++){float t=float(i*i)*.35+.8;s+=clamp(.6-tri(F,p+d*t,M).x,0.,1.)*(.35*float(i)+.3);}return exp(-s*.35);}
 float mirror(float c,float n){float g=sqrt(max(0.,n*n-1.+c*c)),a=(g-c)/(g+c),b=(c*(g+c)-1.)/(c*(g-c)+1.);return clamp(.5*a*a*(1.+b*b),0.,1.);}
@@ -68,12 +71,13 @@ void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=ve
     }
     p+=d*.12;where+=.12;f=tri(F,p,M).x;if(!in_)f=max(f,1e-3);else f=min(f,-1e-3);if(max(through.x,max(through.y,through.z))<.01)break;}
   if(!hit)cover=clamp(1.-near,0.,1.);last=p;to=d;}
-void main(){go();vec3 x=(last-2.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),l=cover>0.?land(x,to):vec3(u,0.);
+void main(){FILL=both(vec2(.5),20.).a;go();vec3 x=(last-2.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),l=cover>0.?land(x,to):vec3(u,0.);
   // Where neighbours land far apart, each stands for a wider piece of the picture. Without that it would be grainy.
-  vec2 z=vec2(textureSize(PIC,0));float wide=max(length(dFdx(l.xy)*z),length(dFdy(l.xy)*z)),blur=clamp(log2(max(wide,1.))-.5,ROUGH*4.,5.);o=vec4(0.);if(cover<=0.)return;
+  vec2 z=vec2(UNDER>.5?textureSize(LOW,0):textureSize(PIC,0));float wide=max(length(dFdx(l.xy)*z),length(dFdy(l.xy)*z)),blur=clamp(log2(max(wide,1.))-.5,ROUGH*4.,5.);o=vec4(0.);if(cover<=0.)return;
   if(SHOW==1){o=vec4(vec3(cover),1.);return;}if(SHOW==2){o=vec4(vec3(1.-exp(-deep*H*3.)),1.);return;}
-  if(HAS>.5){o=vec4((sum+through*mix(round_(to,ROUGH),shot(l.xy,blur),l.z))*cover,cover);return;}
-  float bright=max(sum.r,max(sum.g,sum.b)),see=dot(through,vec3(.3333)),al=clamp(1.-see*.92+bright*.6,0.,1.);o=vec4((sum+through*round_(to,.5)*.35)*cover,al*cover);}`;
+  vec4 full=vec4((sum+through*mix(round_(to,ROUGH),shot(l.xy,blur),l.z))*cover,cover);float there=HAS+UNDER>.5?both(1.-abs(1.-mod(l.xy,2.)),blur).a:0.;if(there>.995){o=full;return;}
+  // With nothing behind it, it stays see-through itself: only what shines or takes light away is there.
+  float bright=max(sum.r,max(sum.g,sum.b)),see=dot(through,vec3(.3333)),al=clamp(1.-see*.92+bright*.6,0.,1.);o=mix(vec4((sum+through*round_(to,.5)*.35)*cover,al*cover),full,there);}`;
 /** Light to what a screen shows. The picture behind has to come out as it went in, so only what is brighter than white rolls off. */
 const FILM = `uniform sampler2D S;uniform float EXPO;uniform int SHOW,MANY;out vec4 o;vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c));}
 vec4 one(vec4 s){vec3 c=s.a>0.?s.rgb/s.a*EXPO:vec3(0.);float m=max(c.r,max(c.g,c.b));if(m>.8){float k=.8+.2*(1.-exp(-(m-.8)/.2));c=mix(c/m*k,vec3(k),smoothstep(1.,6.,m)*.8);}return vec4(clamp(srgb(c),0.,1.)*s.a,s.a);}
@@ -90,14 +94,13 @@ export class WaterPainter {
     const sig = `${this.s.steps}/${k.smooth}/${k.drop}`; if (sig === this.made) return; this.made = sig; const c = this.card, M = this.m;
     c.clear(this.sum); c.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, M, SIDE: { i: this.s.side } }); c.run(FAR, [this.f.a], { S: this.sum, M, R: k.drop }); [0.5, 1.5, 1, 0.5, 1, 0.5].slice(0, Math.round(k.smooth) + 1).forEach((WIDE, i) => c.turn(SOFT, this.f, 'F', { M, WIDE, ALL: i ? 0 : 1 })); c.turn(FACE, this.f, 'F', { M });
   }
-  /** Draws onto the canvas. `pic` is what is behind, as large as the canvas. */
-  paint(k: View, w: number, h: number, pic?: Tex, show: WaterShow = 'picture', rays = 1) {
+  /** Draws onto the canvas. What is behind is as large as the canvas. */
+  paint(k: View, w: number, h: number, { pic, under }: { /** What is wired behind it. */ pic?: Tex; /** What the film shows under its layer. */ under?: Tex } = {}, show: WaterShow = 'picture', rays = 1) {
     this.skin(k); const W = Math.round(w * rays), T = Math.round(h * rays); const c = this.card, s = this.s, o = k.stuff, see = viewOf(k.eye, s.size), space = spaceOf(k.body, s.size), eye = space.into(see.eye), [x, y, z] = [see.x, see.y, see.z].map(space.back), mul = (v: V3, q: number) => v.map((n) => n * q) as V3, four = (fn: (l: Lamp) => number[]) => { const d = new Float32Array(16); k.lamps.slice(0, 4).forEach((l, i) => d.set(fn(l), i * 4)); return d; };
     if (this.raw?.w !== W || this.raw.h !== T) { c.free(this.raw); this.raw = c.tex(W, T); }
     const H = s.h / FINER, dist = Math.hypot(...eye.map((q, i) => q - [0, s.size[1] / 2, 0][i]));
-    c.run(RAY, [this.raw], { F: this.f.a, M: this.m, PIC: pic ?? this.none, HAS: pic ? 1 : 0, EYE: eye, AX: mul(x, see.tall), AY: mul(y, see.tall), AZ: z, BX: x, BY: y, BZ: z, BO: eye, TALL: see.tall, FARB: dist + k.behind / k.body.scale, SZ: s.size, H, ASP: w / h, PXR: (2 * see.tall) / T, TINT: o.tint, DEEP: o.deep, BEND: Math.max(1.0001, o.bend), MURK: o.murk, MILK: o.body, ROUGH: o.rough, METAL: o.metal, SHINE: o.shine, GLOWS: o.glow, SKYC: k.sky, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: four((l) => [...space.back(l.kind === 'sun' ? towards(l.round, l.up) : unit(space.into(l.pos).map((q, i) => q - [0, s.size[1] / 2, 0][i]) as V3)), 0]), LC: four((l) => [...mul(l.colour, l.power), 0]), SHOW: { i: WATER_SHOWS.indexOf(show) }, EXPO: k.exposure });
+    c.run(RAY, [this.raw], { F: this.f.a, M: this.m, PIC: pic ?? this.none, LOW: under ?? this.none, HAS: pic ? 1 : 0, UNDER: under ? 1 : 0, EYE: eye, AX: mul(x, see.tall), AY: mul(y, see.tall), AZ: z, BX: x, BY: y, BZ: z, BO: eye, TALL: see.tall, FARB: dist + k.behind / k.body.scale, SZ: s.size, H, ASP: w / h, PXR: (2 * see.tall) / T, TINT: o.tint, DEEP: o.deep, BEND: Math.max(1.0001, o.bend), MURK: o.murk, MILK: o.body, ROUGH: o.rough, METAL: o.metal, SHINE: o.shine, GLOWS: o.glow, SKYC: k.sky, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: four((l) => [...space.back(l.kind === 'sun' ? towards(l.round, l.up) : unit(space.into(l.pos).map((q, i) => q - [0, s.size[1] / 2, 0][i]) as V3)), 0]), LC: four((l) => [...mul(l.colour, l.power), 0]), SHOW: { i: WATER_SHOWS.indexOf(show) }, EXPO: k.exposure });
     c.run(FILM, null, { S: this.raw, EXPO: k.exposure, MANY: { i: Math.max(1, Math.round(rays)) }, SHOW: { i: WATER_SHOWS.indexOf(show) } }, [w, h]);
   }
 }
 const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l) as V3; };
-export type { Val };

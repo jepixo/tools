@@ -7,7 +7,8 @@ import { deskOf, mixed, routeOf, voicedOf, type Reels } from './sound';
 import { getAudioContext } from '../../utils/audioCore';
 import { Clock, clamp } from '../media/kit';
 import { frameAt } from '../media/open';
-import { Fires, type Baked, type Shot } from './fire/fires';
+import type { Baked, Shot } from './fire/fires';
+import { Sims } from './water/waters';
 import { isFire, showsUsed } from './fire/nodes';
 import { Grader, active, deepen, grader, seeThrough, touched } from './grader';
 import { NATIVE, drawLook } from './looks';
@@ -20,7 +21,7 @@ import { within } from '../media/links';
 import { BLANK, PLAIN, cssFilter, easel, endOf, inside, layerOf, lengthOf, fullOf, placesOf, setOf, shortOf, sizeOf, stackOf, still, wholeOf, type Asset, type AudioItem, type Clip, type Layer, type Place, type Project, type Selection, type TextItem } from './model';
 
 /** The fires of all layers. They burn on when a panel closes, and go when the studio does. */
-let fires_: Fires | undefined; export const fires = () => (fires_ ??= new Fires(touched)); let engines = 0;
+let fires_: Sims | undefined; export const fires = () => (fires_ ??= new Sims(touched)); let engines = 0;
 let second: Grader | undefined; const helper = () => (second ??= new Grader());
 type Playable = HTMLVideoElement | HTMLAudioElement;
 /** Where an item is on the picture: its centre and size in pixels, and its turn in degrees. */
@@ -242,8 +243,8 @@ export class Engine {
     const el = this.media.get(clip.id); const src = el instanceof HTMLVideoElement ? this.shot(el) : undefined; return src && { src, w: (el as HTMLVideoElement).videoWidth || src.width, h: (el as HTMLVideoElement).videoHeight || src.height };
   }
   /** The picture of the file a source node brings in. A film in it runs along with the clip, over and over. */
-  private feeder = (clip: Layer, local?: number, live = false) => (n: ColourNode, how?: { w: number; h: number; picture?: Shot; looks?: Shot[] }) => {
-    if (n.group?.fire) return fires().ask({ ...this.fireOf(clip), step: n.group.fire, t: this.when_(clip, local), w: how?.w ?? 1, h: how?.h ?? 1, picture: how?.picture, looks: how?.looks, how: local === undefined || !how ? 'look' : this.exact || this.exactly ? 'exact' : live ? 'live' : 'still', again: () => this.again() });
+  private feeder = (clip: Layer, local?: number, live = false) => (n: ColourNode, how?: { w: number; h: number; picture?: Shot; looks?: Shot[]; behind?: Shot }) => {
+    if (n.group?.fire) return fires().ask({ ...this.fireOf(clip), step: n.group.fire, t: this.when_(clip, local), w: how?.w ?? 1, h: how?.h ?? 1, picture: how?.picture, looks: how?.looks, behind: how?.behind, under: how?.behind && local !== undefined && 'over' in clip && clip.over !== undefined ? this.picture : undefined, how: local === undefined || !how ? 'look' : this.exact || this.exactly ? 'exact' : live ? 'live' : 'still', again: () => this.again() });
     const a = n.asset ? this.assets.get(n.asset) : undefined; if (!a || a.kind === 'audio') return undefined; if (a.kind === 'image') return this.image(a, nodeValue(n, 's.hold') > 0.5 ? nodeValue(n, 's.at') : Math.max(0, (local ?? 0) * nodeValue(n, 's.speed') - nodeValue(n, 's.late')), this.exporting ? Math.min(4096, Math.max(this.picture.width, this.picture.height)) : 1280); const id = `${clip.id}/${n.id}`; if (a.line) return this.inner.get(id)?.e.picture; const el = this.element({ id, asset: a.id } as Clip, 'video') as HTMLVideoElement | undefined; if (!el) return undefined;
     if (local !== undefined) { this.fed.add(id); const { at, fast, hold } = this.when(n, a, clip, local); this.follow(el, at, Math.min(16, Math.max(0.0625, fast)), 0, live && !hold, el.paused); } return this.shot(el);
   };

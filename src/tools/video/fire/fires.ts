@@ -14,7 +14,7 @@ export interface Ask {
   /** The layer it is in. */ layer: string; step: FireStep; /** The nodes of the layer at a moment of it. */ at: (t: number) => ColourNode[]; /** What of the layer changes over time. */ moving: unknown; /** What the layer shows, for shapes that are made of it. */ stuff: string;
   /** The moment, and the one it starts at. */ t: number; from: number; w: number; h: number;
   /** `look` only wants what is there, `live` keeps up with the film, `still` gets there bit by bit, `exact` at once. */ how: 'look' | 'live' | 'still' | 'exact';
-  /** What is in the picture that a shape is made of. */ picture?: Shot; /** Pictures and curves that the nodes take which colour it. */ looks?: Shot[]; /** Draws again soon. */ again: () => void;
+  /** What is in the picture that a shape is made of. */ picture?: Shot; /** Pictures and curves that the nodes take which colour it. */ looks?: Shot[]; /** What is seen through it, and what the film shows under its layer. */ behind?: Shot; under?: HTMLCanvasElement; /** Draws again soon. */ again: () => void;
 }
 /** What decides how a fire looks from its start to its end. */
 type Same = Pick<Ask, 'at' | 'moving' | 'stuff' | 'from' | 'step'>;

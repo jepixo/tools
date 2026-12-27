@@ -9,8 +9,8 @@ export interface Eye { round: number; up: number; far: number; /** Degrees. */ w
 export interface Body { place: V3; turn: V3; scale: number }
 export interface Look { colours: Colours; lamps: Lamp[]; /** Light from above and all around. */ sky: V3; eye: Eye; body: Body; /** What nodes decide. */ skin?: Skin; /** Light that spills over around the flames. */ bloom: number; exposure: number; /** Steps a cube of the finer box. */ steps: number }
 /** What the picture shows: the finished one, or one thing of it as grey, to colour it with other nodes. */
-export type Show = 'picture' | 'flame' | 'smoke' | 'heat' | 'sparks';
-export const SHOWS: Show[] = ['picture', 'flame', 'smoke', 'heat', 'sparks'];
+export type Show = 'picture' | 'flame' | 'smoke' | 'heat' | 'sparks' | 'cover' | 'depth';
+export const SHOWS: Show[] = ['picture', 'flame', 'smoke', 'heat', 'sparks', 'cover', 'depth'];
 
 /** The colour of something that glows at so many kelvin, in linear light, with its brightest part at 1. After Planck, with the CIE curves in the form of Wyman, Sloan and Shirley (2013). */
 export const glowing = (k: number): V3 => {
