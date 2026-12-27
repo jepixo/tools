@@ -9,13 +9,14 @@ import { POP } from './pop';
 import { SEASONS, seasonsAt } from './season';
 import { SMALL_AUDIO } from './small-audio';
 import { SMALL_DOCS } from './small-docs';
+import { SMALL_IMAGE } from './small-image';
 import { CONVERT } from './tools-convert';
 import { IMAGE } from './tools-image';
 import { PDF } from './tools-pdf';
 import { REST } from './tools-rest';
 import { WILD } from './wild';
 
-export const ACTS: Act[] = [...EVERYDAY, ...PDF, ...IMAGE, ...CONVERT, ...REST, ...SMALL_AUDIO, ...SMALL_DOCS, ...VIDEO, ...AUDIO, ...STUDIO, ...FAMOUS, ...POP, ...MEMES, ...SEASONS, ...WILD];
+export const ACTS: Act[] = [...EVERYDAY, ...PDF, ...IMAGE, ...CONVERT, ...REST, ...SMALL_AUDIO, ...SMALL_DOCS, ...SMALL_IMAGE, ...VIDEO, ...AUDIO, ...STUDIO, ...FAMOUS, ...POP, ...MEMES, ...SEASONS, ...WILD];
 
 /** Out of 100 plays, how many are of each kind. */
 export const ODDS: Record<Tier, number> = { common: 60, meme: 14, uncommon: 17, rare: 6, legendary: 3 };
