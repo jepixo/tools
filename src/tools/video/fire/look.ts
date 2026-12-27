@@ -95,7 +95,7 @@ export class Painter {
   constructor(private card: Card, private s: Solver) { this.none = card.tex(1, 1); }
   drop() { this.card.free(this.light, this.light2, this.thicker, ...this.glow, ...this.raw, ...this.chain, this.none); }
   private room(w: number, h: number) {
-    const c = this.card; if (!this.light) { const m = this.s.m.n, k = Math.max(1, Math.ceil(Math.max(...m) / 80)), low = (q: number) => gridOf(m.map((x) => Math.max(4, Math.ceil(x / q))) as V3); this.l = low(k); this.e = low(Math.max(2, Math.round(Math.max(...m) / 28))); this.light = c.tex(this.l.w, this.l.h); this.glow = Array.from({ length: 3 }, () => c.tex(this.e!.w, this.e!.h)); }
+    const c = this.card; if (!this.light) { const m = this.s.m.n, k = Math.max(1, Math.round((Math.max(...m) / 48) * 2) / 2), low = (q: number) => gridOf(m.map((x) => Math.max(4, Math.ceil(x / q))) as V3); this.l = low(k); this.e = low(Math.max(2, Math.round(Math.max(...m) / 28))); this.light = c.tex(this.l.w, this.l.h); this.glow = Array.from({ length: 3 }, () => c.tex(this.e!.w, this.e!.h)); }
     if (this.size === `${w}x${h}`) return; this.size = `${w}x${h}`; c.free(...this.raw, ...this.chain); this.raw = [c.tex(w, h), c.tex(w, h)]; this.chain = []; let [a, b] = [w, h]; for (let i = 0; i < 6 && Math.min(a, b) > 8; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.chain.push(c.tex(a, b), c.tex(a, b)); }
   }
   /** The same words for the same nodes, so that they are only put together once. */

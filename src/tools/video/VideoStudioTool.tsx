@@ -39,7 +39,7 @@ import { NodeCrumb, NodeTools } from './NodeTools';
 import { LayerTray } from './NodeGraph';
 import { AUDIO, COLOUR, EDITORS, asNodes, mended, renewed, ship } from './panels';
 import { isNamed, newNode, partsOf } from './nodes';
-import { FIRE_SETS, ignite } from './fire/presets';
+import { FIRE_SETS, handheld, ignite } from './fire/presets';
 import { room } from './graph';
 import { Reels, carried, deskOf, filmed, itemOf, pieceOf, tidy } from './sound';
 import { StudioContext as AudioContext, showIn, type Studio as AudioStudio } from '../audio/studio';
@@ -297,7 +297,7 @@ export const VideoStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 
   /** A see-through picture as large as the video, with a fire in its graph. */
   const fire = () => void import('./Sketch').then(({ blank }) => {
-    const p = now.current.project, { w, h } = sizeOf(p, 1080), set_ = setOf(p), a = blank(w, h, exact(set_.fps), `Fire ${assets.filter((x) => x.design && x.name.startsWith('Fire')).length + 1}`), made = ignite([newNode()], FIRE_SETS[0]), c = { ...newClip(a, set_.still), over: Math.max(0, engine.clock.t), scale: 1, nodes: room(made.list) };
+    const p = now.current.project, { w, h } = sizeOf(p, 1080), set_ = setOf(p), a = blank(w, h, exact(set_.fps), `Fire ${assets.filter((x) => x.design && x.name.startsWith('Fire')).length + 1}`), made = ignite([newNode()], FIRE_SETS[0], handheld()), c = { ...newClip(a, set_.still), over: Math.max(0, engine.clock.t), scale: 1, nodes: room(made.list) };
     engine.pause(); setAssets((l) => [...l, a]); edit((q) => ({ ...q, clips: [...q.clips, c] })); setSel({ kind: 'clip', id: c.id }); studio.setColour({ board: 'nodes', node: made.id }); studio.show('nodes', { mode: 'nodes' });
   }).catch(() => toast('The fire could not be made', 'bad'));
 

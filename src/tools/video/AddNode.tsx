@@ -10,7 +10,7 @@ import { works } from './grader';
 import { inside, layerOf, listOf, selOf, type Asset } from './model';
 import { NUMBERS, type NumKind } from './numbers';
 import { bare, givesPicture, passes, portOf, suits } from './shade';
-import { FIRE_LOOKS, FIRE_SETS, ignite, lookNode, type FireLook } from './fire/presets';
+import { FIRE_LOOKS, FIRE_SETS, handheld, ignite, lookNode, type FireLook } from './fire/presets';
 import { pictureOf } from './fire/handles';
 import { FIRE_GROUP } from './fire/nodes';
 import { SHADERS, SHADE_GROUPS, inputsOf, outputsOf, type SockKind } from './shaders';
@@ -67,7 +67,7 @@ export const place = (g: G, keys: string, id = spotOf(g)) => { const p = PLACES.
 const single = (g: G, id: string, node: Partial<ColourNode>) => plant(g, id, (l, _, x) => firm([...l, x]), { ...node, from: [] });
 /** Puts a whole fire into the graph, over what the layer shows. */
 const LOOKS_GROUP = 'Fire looks';
-export const burnIn = (g: G, set = FIRE_SETS[0]) => { if (!g.clip) return; if (g.nodes.length + Object.keys(set.nodes).length + 1 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = ignite(g.nodes, set); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
+export const burnIn = (g: G, set = FIRE_SETS[0]) => { if (!g.clip) return; if (g.nodes.length + Object.keys(set.nodes).length + 1 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = ignite(g.nodes, set, handheld()); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
 /** Puts a look into the graph. The fire that is chosen takes it right away, and so does the only one there is. */
 export const dress = (g: G, look: FireLook, id = spotOf(g)) => { const fires = g.nodes.filter((n) => n.op === 'fire'), fire = pictureOf(g.nodes, id) ?? (fires.length === 1 ? fires[0] : undefined); plant(g, id, (l, _, x) => firm([...l.map((n) => (n.id === fire?.id ? { ...n, ins: { ...n.ins, dye: x.id } } : n)), x]), { ...lookNode(look), from: [] }); };
 /** Everything there is to add. All menus are made from this list. */
