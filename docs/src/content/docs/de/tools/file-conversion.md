@@ -14,9 +14,9 @@ title: "Dateikonvertierung"
 | GIF zu Video | Ein bewegtes GIF, WebP oder APNG in ein MP4 verwandeln, das überall läuft |
 | Video zu Bildern | Alle paar Sekunden ein Bild oder jedes einzelne als JPG oder PNG in einer ZIP speichern |
 | Folien zu Video oder GIF | Eine PowerPoint oder PDF in ein MP4 oder GIF verwandeln, auf Wunsch mit Übergängen und Musik |
-| Audio in WAV umwandeln | MP3, OGG, FLAC, M4A oder WebM in 16-Bit-PCM-WAV dekodieren |
-| Audiokonverter (WAV, M4A, Opus) | Jeden Klang in WAV, M4A oder Opus umwandeln, mit passender Bittiefe, Abtastrate oder Qualität |
-| Ton aus Video extrahieren | Ton aus MP4, MOV, MKV, AVI oder WebM holen und als WAV, M4A oder Opus speichern |
+| Audio in WAV umwandeln | MP3, M4A, OGG, FLAC und andere Töne in WAV umwandeln, einen oder viele |
+| Audiokonverter (MP3, WAV, M4A) | Töne und Filme in MP3, WAV, M4A oder Opus umwandeln, einzeln oder viele auf einmal |
+| Ton aus Video extrahieren | Den Ton aus Videos holen und als MP3, WAV, M4A oder Opus speichern |
 | PDF zu Bildern | Jede Seite als PNG, JPEG oder WebP in einer ZIP |
 | Bilder zu PDF | Fotos in gewünschter Reihenfolge zu einem PDF verbinden |
 | Scan zu PDF | Gescannte Bilder zu einem sauberen A4-PDF zusammenfügen |
@@ -73,7 +73,7 @@ title: "Dateikonvertierung"
 | Bild zu TGA | In 32-Bit-Truevision-TGA umwandeln |
 | Bild zu QOI | In das verlustfreie QOI-Format umwandeln |
 | Bild zu PNM (PPM) | In Portable Pixmap (.ppm P6) umwandeln |
-| Bild zu SVG | Bild sauber in einen skalierbaren SVG-Container einbetten |
+| Bild zu SVG | Ein Foto unverändert in eine SVG-Datei setzen |
 | Bild zu Base64 | Bild in eine Base64-Data-URL umwandeln |
 | HEIC zu JPG | iPhone-Fotos (.heic / .heif) offline in JPG umwandeln |
 | JSON- und CSV-Konverter | JSON in eine CSV-Tabelle oder CSV in JSON umwandeln, jede Ziffer bleibt |

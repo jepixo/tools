@@ -12,11 +12,11 @@ title: "Desarrollo"
 | PDF a HTML | Exporta el contenido como página web independiente |
 | PDF a JSON | Extrae el texto por página en JSON estructurado |
 | Imagen a Base64 | Convierte una imagen en una URL de datos Base64 |
-| Generador de hashes | Calcula SHA-1, SHA-256, SHA-384 y SHA-512 en tu equipo |
+| Generador de hashes | MD5, SHA-1, SHA-256 y SHA-512 de un texto o archivo de cualquier tamaño, comparado con el tuyo |
 | Generador de UUID | Genera muchos UUID v4 con Web Crypto |
-| Decodificador JWT | Revisa cabecera y contenido sin conexión |
-| Conversor de marcas de tiempo | Segundos o ms Unix a fechas UTC y locales |
-| Probador de regex | Prueba expresiones regulares y ve coincidencias al instante |
+| Decodificador JWT | Qué dice un JWT, cuándo caduca y si su firma es auténtica |
+| Conversor de marcas de tiempo | De hora Unix a fecha y de fecha a hora Unix, en cualquier zona horaria |
+| Probador de regex | Mira qué encuentra un patrón en tu texto, con grupos, reemplazo y patrones listos |
 | Comparar texto | Compara dos textos línea por línea, con las palabras cambiadas marcadas |
 | Conversor JSON y CSV | Convierte JSON en tabla CSV o CSV en JSON, sin perder ninguna cifra |
-| Contraste de colores | Comprueba las proporciones WCAG AA y AAA |
+| Contraste de colores | Contraste WCAG de dos colores para texto, texto grande e iconos, con el color más cercano que pasa |

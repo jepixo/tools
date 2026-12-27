@@ -26,6 +26,7 @@ export interface Recipe {
   /** Needs no player: it only says what it heard. */ tells?: boolean;
   /** Shows every pitch over time instead of the wave. */ heat?: boolean; /** Parts of that picture can be marked and changed. */ marks?: boolean;
   /** Records the microphone. */ records?: boolean;
+  /** A long row of plugins of which most have nothing to do: those with their mix at nothing are left out. */ many?: boolean;
 }
 
 const own = (id: string, name: string, min: number, max: number, def: number, o: Partial<Param> = {}): Param => ({ id, name, min, max, def, ...o });
@@ -41,6 +42,15 @@ async function respeed(b: AudioBuffer, v: Values): Promise<AudioBuffer> {
 
 /** Both sides together, as one. */
 export const oneSide = (b: AudioBuffer): AudioBuffer => { if (b.numberOfChannels < 2) return b; const n = new AudioBuffer({ length: b.length, numberOfChannels: 1, sampleRate: b.sampleRate }), o = n.getChannelData(0), l = b.getChannelData(0), r = b.getChannelData(1); for (let i = 0; i < o.length; i++) o[i] = (l[i] + r[i]) / 2; return n; };
+
+/** A voice as it is, and what makes another one of it. The voice never gets faster or slower. */
+const VOICE_OFF: Values = { 'pitch.semi': 0, 'ring.mix': 0, 'vocoder.mix': 0, 'drive.mix': 0, 'chorus.mix': 0, 'delay.mix': 0, 'reverb.mix': 0 };
+const TIGHT = { 'eq.f0': 420, 'eq.f6': 3200, 'eq.f3': 1600, 'eq.g3': 5 };
+const VOICES: Record<string, Values> = Object.fromEntries(Object.entries<Values>({
+  Chipmunk: { 'pitch.semi': 8 }, Deep: { 'pitch.semi': -5, 'eq.g1': 4 }, Robot: { 'ring.mix': 1, 'ring.freq': 52, 'drive.mix': 0.5 }, Radio: { ...TIGHT, 'drive.mix': 1, 'drive.drive': 20, 'drive.type': 2, 'drive.out': -12 }, Telephone: TIGHT, Megaphone: { ...TIGHT, 'eq.f0': 500, 'eq.f6': 4500, 'drive.mix': 1, 'drive.drive': 28, 'drive.type': 2, 'drive.out': -13, 'delay.mix': 0.18, 'delay.time': 90, 'delay.back': 0.15 },
+  Monster: { 'pitch.semi': -11, 'eq.g1': 6, 'drive.mix': 0.5, 'drive.drive': 14, 'reverb.mix': 0.12 }, Alien: { 'pitch.semi': 4, 'ring.mix': 0.6, 'ring.freq': 430, 'chorus.mix': 0.5 }, Whisper: { 'vocoder.mix': 1, 'vocoder.wave': 2, 'vocoder.breath': 0.5 }, Choir: { 'chorus.mix': 0.5, 'reverb.mix': 0.45, 'reverb.decay': 5 },
+  Stadium: { 'delay.mix': 0.3, 'delay.time': 260, 'delay.back': 0.32, 'reverb.mix': 0.35, 'reverb.decay': 3 }, Underwater: { 'eq.f6': 520, 'eq.g1': 5, 'chorus.mix': 0.4, 'reverb.mix': 0.2 },
+}).map(([n, v]) => [n, { 'pitch.semi': 0, ...v }]));
 
 const RACK = ['shimmer', 'reson', 'wah', 'freq', 'ring', 'grains', 'rhythm', 'reverse', 'trans', 'excite', 'multi'];
 export const RECIPES: Record<string, Recipe> = {
@@ -81,6 +91,8 @@ export const RECIPES: Record<string, Recipe> = {
   convert: { tag: '', writes: true },
   extract: { tag: 'sound', writes: true },
   rack: { tag: 'fx', pick: RACK },
+  voice: { tag: 'voice', records: true, many: true, chain: ['pitch', 'ring', 'vocoder', 'eq', 'drive', 'chorus', 'delay', 'reverb'], from: { ...VOICE_OFF, ...VOICES.Chipmunk }, front: ['pitch.semi'], more: ['ring.mix', 'drive.mix', 'chorus.mix', 'delay.mix', 'reverb.mix', 'reverb.decay'], names: { 'ring.mix': 'Ring modulator', 'drive.mix': 'Saturator', 'chorus.mix': 'Chorus', 'delay.mix': 'Delay', 'reverb.mix': 'Reverb', 'reverb.decay': 'Decay' }, styles: VOICES },
+  effects: { tag: 'fx', many: true, chain: ['eq', 'delay', 'reverb'], own: [own('speed', 'Speed', 0.4, 2.2, 1, { unit: '×', digits: 2, log: true }), own('keep', 'Pitch', 0, 1, 0, { options: ['Changes with the speed', 'Stays the same'] }), own('back', 'Direction', 0, 1, 0, { options: ['Normal', 'Backwards'] }), own('even', 'Even loudness', 0, 1, 0, { options: ['Off', 'On'] })], level: (v) => (v.even > 0.5 ? -14 : 0), bake: async (b, v) => { const a = await respeed(b, v); return v.back > 0.5 ? reverseAudioBuffer(a) : a; }, from: { 'eq.f1': 110, 'eq.f5': 6000, 'delay.mix': 0, 'reverb.mix': 0 }, front: ['speed', 'reverb.mix', 'delay.mix', 'eq.g1', 'eq.g3', 'eq.g5'], more: ['keep', 'back', 'even', 'reverb.decay', 'reverb.size', 'delay.time', 'delay.back'], names: { 'reverb.mix': 'Reverb', 'delay.mix': 'Echo', 'eq.g1': 'Bass', 'eq.g3': 'Mids', 'eq.g5': 'Treble' }, styles: { Normal: {}, 'Slowed and reverb': { speed: 0.85, 'reverb.mix': 0.35, 'reverb.decay': 3.2 }, 'Sped up': { speed: 1.25 }, 'Bass boost': { 'eq.g1': 9 }, Cathedral: at('reverb', KINDS.reverb.presets.Cathedral), Backwards: { back: 1 } } },
 };
 
 /** A studio preset, as the settings of one plugin in a row. */
@@ -110,7 +122,7 @@ export function startOf(r: Recipe, picked: string): Values {
 export function stylesOf(r: Recipe, picked: string): Record<string, Values> { const kinds = kindsOf(r, picked); return r.styles ?? (kinds.length === 1 && !r.own ? styled(kinds[0]) : {}); }
 /** The plugins with their knobs turned. Going by the same names every time, a running sound follows along. */
 export function devicesOf(r: Recipe, picked: string, v: Values, extra: { on: boolean; print?: Float32Array | null }): Device[] {
-  return kindsOf(r, picked).map((kind) => ({ ...newDevice(kind, Object.fromEntries(KINDS[kind].params.map((q) => [q.id, v[`${kind}.${q.id}`] ?? q.def]))), id: `small-${kind}`, on: extra.on, ...(r.learns === kind && extra.print && { data: extra.print }) }));
+  return kindsOf(r, picked).map((kind) => ({ ...newDevice(kind, Object.fromEntries(KINDS[kind].params.map((q) => [q.id, v[`${kind}.${q.id}`] ?? q.def]))), id: `small-${kind}`, on: extra.on && !(r.many && v[`${kind}.mix`] === 0), ...(r.learns === kind && extra.print && { data: extra.print }) }));
 }
 export const nameOf = (r: Recipe, c: Control, v: Values): string => { const n = r.names?.[c.id]; return typeof n === 'function' ? n(v) : n ?? c.q.name; };
 

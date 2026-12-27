@@ -14,11 +14,11 @@ title: "Audio"
 | Sprachrekorder | Das Mikrofon aufnehmen, jederzeit pausieren und als WAV, M4A oder Opus speichern |
 | Spektrogramm-Ansicht | Jede Tonhöhe eines Klangs im Zeitverlauf sehen, hineinzoomen, abspielen und als Bild speichern |
 | Ein Geräusch entfernen | Ein Husten, Klingeln oder Piepen im Spektrum markieren und nur das herausnehmen |
-| Audio trimmen und ein-/ausblenden | Bereich in der Wellenform schneiden, mit sanftem Ein- und Ausblenden |
-| Audio zusammenfügen (Crossfade) | Mehrere Spuren mit einstellbaren Überblendungen verbinden |
-| Audioeffekte (Hall, EQ, Tempo) | Raumhall, Echo, 3-Band-EQ, Tempo/Tonhöhe, Normalisieren und Rückwärts |
-| Stimmverzerrer-Presets | Stimme oder Mikrofonaufnahme verwandeln: Chipmunk, Schurke, Roboter, Funk, Megafon |
-| Audio in WAV umwandeln | MP3, OGG, FLAC, M4A oder WebM in 16-Bit-PCM-WAV dekodieren |
+| Audio trimmen und ein-/ausblenden | Einen Teil eines Tons behalten oder herausschneiden, mit Blenden, als MP3 oder WAV |
+| Audio zusammenfügen (Crossfade) | Töne zu einem verbinden, überblendet, direkt oder mit Pause |
+| Audioeffekte (Hall, EQ, Tempo) | Tempo, Hall, Echo und Bass an einem Ort, live zu hören |
+| Stimmverzerrer-Presets | Stimme aufnehmen oder ablegen und zu Chipmunk, Monster, Roboter und mehr machen, gleich schnell |
+| Audio in WAV umwandeln | MP3, M4A, OGG, FLAC und andere Töne in WAV umwandeln, einen oder viele |
 | Hall (Reverb) | Klang in ein Zimmer, einen Saal oder eine Kathedrale stellen und beim Abspielen mithören |
 | Echo & Delay | Klang wiederholen, vom kurzen Slapback bis zu langen Dub-Echos, die links und rechts springen |
 | Flanger | Das rauschende Düsenjet-Schwirren für Gitarren, Drums und Stimmen |
@@ -50,6 +50,6 @@ title: "Audio"
 | Gitarrenverstärker-Simulator | Trockene Gitarre durch einen Verstärker samt Box schicken |
 | Stereo verbreitern | Höhen und Mitten weit auffächern, der Bass bleibt in der Mitte |
 | Mono & Stereo umwandeln | Beide Seiten verbinden, Ton auf nur einem Ohr reparieren oder Stereo aus Mono machen |
-| Audiokonverter (WAV, M4A, Opus) | Jeden Klang in WAV, M4A oder Opus umwandeln, mit passender Bittiefe, Abtastrate oder Qualität |
-| Ton aus Video extrahieren | Ton aus MP4, MOV, MKV, AVI oder WebM holen und als WAV, M4A oder Opus speichern |
+| Audiokonverter (MP3, WAV, M4A) | Töne und Filme in MP3, WAV, M4A oder Opus umwandeln, einzeln oder viele auf einmal |
+| Ton aus Video extrahieren | Den Ton aus Videos holen und als MP3, WAV, M4A oder Opus speichern |
 | Sounddesign-Labor | Elf ausgefallene Effekte: Shimmer, Klangwolke, Ringmodulator, Auto-Wah, Trance-Gate und mehr |

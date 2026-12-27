@@ -10,12 +10,9 @@ const lazyTool = <T extends Record<string, unknown>>(
 const loadPdfOrg = () => import('../tools/pdf/PdfOrganizeTools');
 const loadPdfStamp = () => import('../tools/pdf/PdfStampTool');
 const loadPdfSec = () => import('../tools/pdf/PdfSecurityAndConvertTools');
-const loadImgQuick = () => import('../tools/image/ImageQuickAndConvertTools');
 const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
 const loadVideoStudio = () => import('../tools/video/VideoStudioTool');
 const loadImageStudio = () => import('../tools/image/studio/ImageStudio');
-const loadAudioGranular = () => import('../tools/audio/AudioGranularTools');
-const loadText = () => import('../tools/text/TextTools');
 const loadDev = () => import('../tools/dev/DevTools');
 const loadCalc = () => import('../tools/calc/CalcTools');
 const loadStudent = () => import('../tools/student/StudentAndUtilityTools');
@@ -34,49 +31,49 @@ const PdfCompareTool = lazyTool(() => import('../tools/pdf/Compare'), 'PdfCompar
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
 const ImageStudio = lazyTool(loadImageStudio, 'ImageStudio');
-const AudioTrimTool = lazyTool(loadAudioGranular, 'AudioTrimTool');
-const AudioMergeTool = lazyTool(loadAudioGranular, 'AudioMergeTool');
-const AudioEffectsTool = lazyTool(loadAudioGranular, 'AudioEffectsTool');
-const VoiceChangerTool = lazyTool(loadAudioGranular, 'VoiceChangerTool');
-const AudioConvertTool = lazyTool(loadAudioGranular, 'AudioConvertTool');
-const ImageConvertTool = lazyTool(loadImgQuick, 'ImageConvertTool');
-const AnimationStudioTool = lazyTool(loadImgQuick, 'AnimationStudioTool');
-const CropImageTool = lazyTool(loadImgQuick, 'CropImageTool');
-const ColorPaletteTool = lazyTool(loadImgQuick, 'ColorPaletteTool');
-const FaviconPackTool = lazyTool(loadImgQuick, 'FaviconPackTool');
+const TrimTool = lazyTool(() => import('../tools/audio/small/Trim'), 'TrimTool');
+const JoinTool = lazyTool(() => import('../tools/audio/small/Join'), 'JoinTool');
+const ConvertTool = lazyTool(() => import('../tools/audio/small/Convert'), 'ConvertTool');
+const ExamTool = lazyTool(() => import('../tools/image/Exam'), 'ExamTool');
+const PicturesTool = lazyTool(() => import('../tools/image/Pictures'), 'PicturesTool');
+const AnimationTool = lazyTool(() => import('../tools/image/Animation'), 'AnimationTool');
+const CropImageTool = lazyTool(() => import('../tools/image/Crop'), 'CropImageTool');
+const PaletteTool = lazyTool(() => import('../tools/image/Palette'), 'PaletteTool');
+const FaviconTool = lazyTool(() => import('../tools/image/Favicon'), 'FaviconTool');
 const PassportSheetTool = lazyTool(() => import('../tools/image/passport/PassportSheet'), 'PassportSheetTool');
 const WordCounterTool = lazyTool(() => import('../tools/text/WordCounter'), 'WordCounterTool');
 const CaseConverterTool = lazyTool(() => import('../tools/text/CaseConverter'), 'CaseConverterTool');
-const CleanTextTool = lazyTool(loadText, 'CleanTextTool');
-const LineToolsTool = lazyTool(loadText, 'LineToolsTool');
+const CleanTextTool = lazyTool(() => import('../tools/text/CleanText'), 'CleanTextTool');
+const LineToolsTool = lazyTool(() => import('../tools/text/LineTools'), 'LineToolsTool');
 const JsonFormatterTool = lazyTool(() => import('../tools/dev/JsonTools'), 'JsonFormatterTool');
-const Base64Tool = lazyTool(loadText, 'Base64Tool');
-const UrlEncodeTool = lazyTool(loadText, 'UrlEncodeTool');
-const HashGeneratorTool = lazyTool(loadDev, 'HashGeneratorTool');
+const Base64Tool = lazyTool(() => import('../tools/dev/Encoders'), 'Base64Tool');
+const UrlEncodeTool = lazyTool(() => import('../tools/dev/Encoders'), 'UrlEncodeTool');
+const HashGeneratorTool = lazyTool(() => import('../tools/dev/Hashes'), 'HashGeneratorTool');
 const UuidGeneratorTool = lazyTool(loadDev, 'UuidGeneratorTool');
-const JwtDecoderTool = lazyTool(loadDev, 'JwtDecoderTool');
-const TimestampConverterTool = lazyTool(loadDev, 'TimestampConverterTool');
-const RegexTesterTool = lazyTool(loadDev, 'RegexTesterTool');
+const JwtDecoderTool = lazyTool(() => import('../tools/dev/Jwt'), 'JwtDecoderTool');
+const TimestampConverterTool = lazyTool(() => import('../tools/dev/When'), 'TimestampConverterTool');
+const RegexTesterTool = lazyTool(() => import('../tools/dev/Regex'), 'RegexTesterTool');
 const TextDiffTool = lazyTool(() => import('../tools/text/TextDiff'), 'TextDiffTool');
 const JsonCsvTool = lazyTool(() => import('../tools/dev/JsonTools'), 'JsonCsvTool');
-const ColorContrastTool = lazyTool(loadDev, 'ColorContrastTool');
-const PercentageCalcTool = lazyTool(loadCalc, 'PercentageCalcTool');
-const EmiCalcTool = lazyTool(loadCalc, 'EmiCalcTool');
+const ColorContrastTool = lazyTool(() => import('../tools/color/Contrast'), 'ColorContrastTool');
+const PercentageCalcTool = lazyTool(() => import('../tools/calc/Percent'), 'PercentageCalcTool');
+const EmiCalcTool = lazyTool(() => import('../tools/calc/Loans'), 'EmiCalcTool');
 const GstCalcTool = lazyTool(() => import('../tools/calc/Gst'), 'GstCalcTool');
 const AgeDiffTool = lazyTool(() => import('../tools/calc/Dates'), 'AgeDiffTool');
-const UnitConverterTool = lazyTool(loadCalc, 'UnitConverterTool');
+const UnitConverterTool = lazyTool(() => import('../tools/calc/Units'), 'UnitConverterTool');
 const NumberToWordsTool = lazyTool(() => import('../tools/calc/NumberWords'), 'NumberToWordsTool');
-const SipCompoundTool = lazyTool(loadCalc, 'SipCompoundTool');
+const SipTool = lazyTool(() => import('../tools/calc/Growth'), 'SipTool');
+const CompoundTool = lazyTool(() => import('../tools/calc/Growth'), 'CompoundTool');
 const DiscountCalcTool = lazyTool(loadCalc, 'DiscountCalcTool');
-const BmiCalcTool = lazyTool(loadCalc, 'BmiCalcTool');
+const BmiCalcTool = lazyTool(() => import('../tools/calc/Bmi'), 'BmiCalcTool');
 const DateAdderTool = lazyTool(() => import('../tools/calc/Dates'), 'DateAdderTool');
 const NumberBaseTool = lazyTool(loadCalc, 'NumberBaseTool');
-const CgpaTool = lazyTool(loadStudent, 'CgpaTool');
+const CgpaTool = lazyTool(() => import('../tools/student/Marks'), 'CgpaTool');
 const AttendanceTool = lazyTool(loadStudent, 'AttendanceTool');
-const CitationTool = lazyTool(loadStudent, 'CitationTool');
+const CitationTool = lazyTool(() => import('../tools/student/Citation'), 'CitationTool');
 const PomodoroTool = lazyTool(() => import('../tools/time/Pomodoro'), 'PomodoroTool');
-const QrCodeTool = lazyTool(loadStudent, 'QrCodeTool');
-const PasswordGenTool = lazyTool(loadStudent, 'PasswordGenTool');
+const CodeTool = lazyTool(() => import('../tools/codes/CodeTool'), 'CodeTool');
+const PasswordGenTool = lazyTool(() => import('../tools/dev/Password'), 'PasswordGenTool');
 const ColorConverterTool = lazyTool(() => import('../tools/color/ColorConverter'), 'ColorConverterTool');
 const TimeZoneTool = lazyTool(() => import('../tools/time/TimeZones'), 'TimeZoneTool');
 const RandomPickerTool = lazyTool(loadStudent, 'RandomPickerTool');
@@ -781,48 +778,48 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'trim-audio',
     name: 'Trim & Fade Audio',
     category: 'Audio',
-    description: 'Cut audio by waveform range with smooth fade-in and fade-out',
-    keywords: ['trim audio', 'cut audio', 'fade in', 'fade out', 'mp3 cutter', 'audio cutter', 'cut song', 'song cutter', 'ringtone maker', 'trim mp3', 'shorten audio', 'fade audio'],
+    description: 'Keep a part of a sound or cut one out, with fades, and save it as MP3 or WAV',
+    keywords: ['trim audio', 'cut audio', 'fade in', 'fade out', 'mp3 cutter', 'audio cutter', 'cut song', 'song cutter', 'ringtone maker', 'trim mp3', 'shorten audio', 'fade audio', 'mp3 cutter online', 'cut middle of song', 'remove part of audio', 'make ringtone', '30 second ringtone', 'cut wav'],
     phrases: ['trim audio file', 'cut mp3'],
     accepts: ['audio'],
     popular: true,
-    component: AudioTrimTool,
+    component: TrimTool,
   },
   {
     id: 'audio-merge',
     slug: 'merge-audio',
     name: 'Merge Audio (Crossfade)',
     category: 'Audio',
-    description: 'Join multiple audio tracks with adjustable equal-power crossfade transitions',
-    keywords: ['merge audio', 'join audio', 'crossfade', 'combine mp3', 'join songs', 'combine songs', 'combine audio files', 'audio joiner', 'mp3 joiner', 'put songs together'],
+    description: 'Join sounds into one, faded over, straight on or with a pause',
+    keywords: ['merge audio', 'join audio', 'crossfade', 'combine mp3', 'join songs', 'combine songs', 'combine audio files', 'audio joiner', 'mp3 joiner', 'put songs together', 'merge mp3', 'gap between songs', 'join wav', 'mix songs together'],
     phrases: ['merge audio files', 'crossfade audio'],
     accepts: ['audio'],
     popular: true,
-    component: AudioMergeTool,
+    component: JoinTool,
   },
   {
     id: 'audio-effects',
     slug: 'audio-effects',
     name: 'Audio Effects (Reverb, EQ & Speed)',
     category: 'Audio',
-    description: 'Add room/hall/cathedral reverb, echo delay, 3-band EQ, speed/pitch, normalize & reverse',
-    keywords: ['reverb', 'echo', 'eq', 'equalizer', 'slowed reverb', 'speed audio', 'reverse audio', 'normalize', 'bass boost', 'slow down song', 'slowed', 'speed up song', 'nightcore', 'audio effects'],
+    description: 'Speed, reverb, echo and bass in one place, heard while you turn them',
+    keywords: ['reverb', 'echo', 'eq', 'equalizer', 'slowed reverb', 'speed audio', 'reverse audio', 'normalize', 'bass boost', 'slow down song', 'slowed', 'speed up song', 'nightcore', 'audio effects', 'slowed and reverb', 'backwards audio'],
     phrases: ['add reverb to audio', 'slowed and reverb'],
     accepts: ['audio'],
     popular: true,
-    component: AudioEffectsTool,
+    component: sound('effects'),
   },
   {
     id: 'voice-changer',
     slug: 'voice-changer',
     name: 'Voice Changer Presets',
     category: 'Audio',
-    description: 'Transform voice clips or mic recordings: Chipmunk, Deep Villain, Robot, Radio, Megaphone & more',
-    keywords: ['voice changer', 'robot voice', 'chipmunk', 'deep voice', 'pitch shift', 'voice effects', 'change my voice', 'voice modulator', 'girl voice', 'make my voice deep', 'disguise voice'],
+    description: 'Record or drop a voice and make it a chipmunk, a monster, a robot and more, at the same speed',
+    keywords: ['voice changer', 'robot voice', 'chipmunk', 'deep voice', 'pitch shift', 'voice effects', 'change my voice', 'voice modulator', 'girl voice', 'make my voice deep', 'disguise voice', 'monster voice', 'alien voice', 'helium voice', 'telephone voice', 'megaphone voice', 'record and change voice'],
     phrases: ['change voice', 'voice changer presets'],
     accepts: ['audio'],
     popular: true,
-    component: VoiceChangerTool,
+    component: sound('voice'),
   },
   {
     id: 'audio-convert',
@@ -830,11 +827,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Convert Audio to WAV',
     category: 'Audio',
     categories: ['Audio', 'File Conversion'],
-    description: 'Decode MP3, OGG, FLAC, M4A, or WebM to 16-bit PCM WAV with stereo/mono & normalize',
-    keywords: ['convert audio', 'mp3 to wav', 'm4a to wav', 'mono audio', 'audio converter', 'ogg to wav', 'flac to wav', 'opus to wav', 'whatsapp audio'],
+    description: 'Turn MP3, M4A, OGG, FLAC and other sounds into WAV, one or many',
+    keywords: ['convert audio', 'mp3 to wav', 'm4a to wav', 'mono audio', 'audio converter', 'ogg to wav', 'flac to wav', 'opus to wav', 'whatsapp audio', 'mp4 to wav', 'aac to wav', 'batch convert to wav'],
     phrases: ['convert audio to wav', 'mp3 to wav'],
     accepts: ['audio'],
-    component: AudioConvertTool,
+    component: withPreset(ConvertTool, { ext: 'wav' }),
   },
 
   // ================= AUDIO: ONE EFFECT AT A TIME, OUT OF THE AUDIO STUDIO =================
@@ -1193,15 +1190,15 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'audio-converter',
     slug: 'audio-converter',
-    name: 'Audio Converter (WAV, M4A, Opus)',
+    name: 'Audio Converter (MP3, WAV, M4A)',
     category: 'Audio',
     categories: ['Audio', 'File Conversion'],
-    description: 'Turn any sound into WAV, M4A or Opus, with the depth, sample rate or quality you need',
-    keywords: ['audio converter', 'convert audio', 'mp3 to wav', 'wav to m4a', 'wav to opus', 'flac to wav', 'ogg to wav', '24 bit wav', 'change sample rate', '44.1 khz', '48 khz', 'compress audio', 'reduce audio size'],
+    description: 'Turn sounds and films into MP3, WAV, M4A or Opus, one or many at once',
+    keywords: ['audio converter', 'convert audio', 'wav to m4a', 'wav to opus', 'flac to wav', 'ogg to wav', '24 bit wav', 'change sample rate', '44.1 khz', '48 khz', 'compress audio', 'reduce audio size', 'mp3 converter', 'wav to mp3', 'm4a to mp3', 'ogg to mp3', 'flac to mp3', 'opus to mp3', 'convert to mp3', 'aac to mp3', 'whatsapp audio to mp3', '320 kbps', 'mp3 to m4a', 'webm to mp3', 'voice note to mp3'],
     phrases: ['convert audio to another format', 'make an audio file smaller'],
     accepts: ['audio', 'video'],
     popular: true,
-    component: sound('convert'),
+    component: ConvertTool,
   },
   {
     id: 'extract-audio',
@@ -1209,12 +1206,12 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Extract Audio from Video',
     category: 'Audio',
     categories: ['Audio', 'File Conversion'],
-    description: 'Take the sound out of an MP4, MOV, MKV, AVI or WebM and save it as WAV, M4A or Opus',
-    keywords: ['extract audio', 'video to audio', 'mp4 to wav', 'mp4 to m4a', 'mp4 to mp3', 'take sound out of video', 'video to mp3', 'get audio from video', 'mov to audio', 'rip audio', 'movie sound'],
+    description: 'Take the sound out of videos and save it as MP3, WAV, M4A or Opus',
+    keywords: ['extract audio', 'video to audio', 'mp4 to wav', 'mp4 to m4a', 'mp4 to mp3', 'take sound out of video', 'video to mp3', 'get audio from video', 'mov to audio', 'rip audio', 'movie sound', 'video to mp3 converter', 'mov to mp3', 'mkv to mp3', 'reel to mp3', 'song from video'],
     phrases: ['extract audio from a video', 'save the sound of a video'],
     accepts: ['video'],
     popular: true,
-    component: sound('extract'),
+    component: withPreset(ConvertTool, { film: true }),
   },
   {
     id: 'sound-lab',
@@ -2172,31 +2169,31 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'compress-image',
     name: 'Compress Image',
     category: 'Images',
-    description: 'Shrink photos to a target KB size or quality with live preview',
-    keywords: ['compress image', 'shrink photo', 'reduce image size', 'kb', 'reduce photo size', 'photo size reducer', 'make photo smaller', 'compress jpeg', 'compress jpg', 'compress photo', 'image under 100kb', 'reduce kb', 'mb to kb photo'],
+    description: 'Make photos and GIFs smaller, or bring them under a size such as 50 KB',
+    keywords: ['compress image', 'shrink photo', 'reduce image size', 'kb', 'reduce photo size', 'photo size reducer', 'make photo smaller', 'compress jpeg', 'compress jpg', 'compress photo', 'image under 100kb', 'reduce kb', 'mb to kb photo', 'compress image to 20kb', 'compress image to 50kb', 'compress image to 100kb', 'compress gif', 'reduce gif size', 'compress png', 'make gif smaller', 'photo under 1mb'],
     phrases: ['compress an image', 'reduce photo to 200kb', 'compress image to 50kb'],
     accepts: ['image'],
     popular: true,
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 72 }),
+    component: withPreset(PicturesTool, { focus: 'compress', q: 72 }),
   },
   {
     id: 'img-resize',
     slug: 'resize-image',
     name: 'Resize Image',
     category: 'Images',
-    description: 'Set a new pixel width while preserving aspect ratio',
-    keywords: ['resize image', 'dimensions', 'width', 'pixels', 'scale', 'picture resizer', 'photo resizer', 'change photo dimensions', 'resize for instagram', 'change resolution', 'make image bigger'],
+    description: 'Set the width and height in pixels, percent, cm or inches, or pick a ready size',
+    keywords: ['resize image', 'dimensions', 'width', 'pixels', 'scale', 'picture resizer', 'photo resizer', 'change photo dimensions', 'resize for instagram', 'change resolution', 'make image bigger', 'resize by percent', 'resize in cm', 'image height', 'whatsapp status size', 'instagram post size', 'story size', 'youtube thumbnail size', 'resize gif', 'resize photo in inches', 'image size changer'],
     phrases: ['resize an image'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 90 }),
+    component: withPreset(PicturesTool, { focus: 'resize', q: 90 }),
   },
   {
     id: 'img-crop',
     slug: 'crop-image',
     name: 'Crop Image',
     category: 'Images',
-    description: 'Trim image edges with percentage sliders',
-    keywords: ['crop image', 'trim photo', 'cut image', 'cut photo', 'crop picture', 'square photo'],
+    description: 'Drag a frame on the photo: free, square, 4:5, 16:9 or a circle',
+    keywords: ['crop image', 'trim photo', 'cut image', 'cut photo', 'crop picture', 'square photo', 'crop to circle', 'round photo', 'circle crop', 'crop 4:5', 'crop 16:9', 'crop 1:1', 'aspect ratio crop', 'profile picture', 'dp maker'],
     phrases: ['crop a photo'],
     accepts: ['image'],
     component: CropImageTool,
@@ -2206,11 +2203,11 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'rotate-and-flip-image',
     name: 'Rotate & Flip Image',
     category: 'Images',
-    description: 'Rotate 90°/180°/270° or mirror an image horizontally',
-    keywords: ['rotate image', 'flip image', 'mirror photo', 'mirror image', 'turn photo', 'photo sideways', 'flip photo'],
+    description: 'Turn photos left or right, or flip them',
+    keywords: ['rotate image', 'flip image', 'mirror photo', 'mirror image', 'turn photo', 'photo sideways', 'flip photo', 'flip vertical', 'upside down photo', 'rotate left', 'rotate right'],
     phrases: ['rotate or flip an image', 'mirror image'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'png', q: 92 }),
+    component: withPreset(PicturesTool, { focus: 'turn', q: 92 }),
   },
   {
     id: 'img-bw',
@@ -2221,18 +2218,18 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['black and white', 'grayscale', 'greyscale', 'monochrome', 'b&w photo', 'remove colour', 'colour to black and white'],
     phrases: ['make photo black and white'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 92, gray: true }),
+    component: withPreset(PicturesTool, { focus: 'gray', q: 92 }),
   },
   {
     id: 'img-wm',
     slug: 'watermark-image',
     name: 'Watermark Image',
     category: 'Images',
-    description: 'Add a custom text watermark to photos',
-    keywords: ['watermark image', 'stamp photo', 'copyright photo', 'name on photo'],
+    description: 'Put your name or logo on photos, in one corner or all over',
+    keywords: ['watermark image', 'stamp photo', 'copyright photo', 'name on photo', 'logo on photo', 'add logo to photo', 'photo watermark', 'signature on photo', 'repeat watermark', 'text on corner of photo'],
     phrases: ['add watermark to image'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'png', q: 92 }),
+    component: withPreset(PicturesTool, { focus: 'mark', q: 92 }),
   },
   {
     id: 'img-exif',
@@ -2243,7 +2240,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['strip exif', 'remove metadata', 'gps', 'privacy photo', 'remove location from photo', 'photo details', 'delete photo data'],
     phrases: ['remove exif metadata from photo'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 92 }),
+    component: withPreset(PicturesTool, { focus: 'strip', q: 92 }),
   },
 
   // ================= PHOTOS: ONE CHANGE AT A TIME, OUT OF THE STUDIOS =================
@@ -2747,7 +2744,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to jpg', 'to jpeg', 'png to jpg', 'webp to jpg', 'png to jpeg', 'jfif to jpg', 'convert photo to jpg', 'avif to jpg', 'psd to jpg', 'tiff to jpg'],
     phrases: ['convert image to jpg'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 90 }),
+    component: withPreset(PicturesTool, { fmt: 'jpeg', q: 90 }),
   },
   {
     id: 'img-png',
@@ -2759,7 +2756,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to png', 'jpg to png', 'webp to png', 'jpeg to png', 'svg to png', 'heic to png', 'avif to png'],
     phrases: ['convert image to png'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'png' }),
+    component: withPreset(PicturesTool, { fmt: 'png' }),
   },
   {
     id: 'img-webp',
@@ -2772,7 +2769,7 @@ export const TOOLS: ToolDefinition[] = [
     phrases: ['convert image to webp'],
     accepts: ['image'],
     popular: true,
-    component: withPreset(ImageConvertTool, { fmt: 'webp', q: 85 }),
+    component: withPreset(PicturesTool, { fmt: 'webp', q: 85 }),
   },
   {
     id: 'img-avif',
@@ -2784,7 +2781,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to avif', 'avif encoder', 'jpg to avif'],
     phrases: ['convert image to avif'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'avif', q: 75 }),
+    component: withPreset(PicturesTool, { fmt: 'avif', q: 75 }),
   },
   {
     id: 'img-gif',
@@ -2796,7 +2793,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to gif', 'png to gif', 'jpg to gif'],
     phrases: ['convert image to gif'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'gif' }),
+    component: withPreset(PicturesTool, { fmt: 'gif' }),
   },
   {
     id: 'img-bmp',
@@ -2808,7 +2805,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to bmp', 'bitmap'],
     phrases: ['convert image to bmp'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'bmp' }),
+    component: withPreset(PicturesTool, { fmt: 'bmp' }),
   },
   {
     id: 'img-ico',
@@ -2820,7 +2817,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to ico', 'windows icon', 'png to ico', 'exe icon'],
     phrases: ['convert image to ico'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'ico' }),
+    component: withPreset(PicturesTool, { fmt: 'ico' }),
   },
   {
     id: 'img-icns',
@@ -2832,7 +2829,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to icns', 'mac icon'],
     phrases: ['convert image to icns'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'icns' }),
+    component: withPreset(PicturesTool, { fmt: 'icns' }),
   },
   {
     id: 'img-tiff',
@@ -2844,7 +2841,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to tiff', 'to tif', 'jpg to tiff', 'print format'],
     phrases: ['convert image to tiff'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'tiff' }),
+    component: withPreset(PicturesTool, { fmt: 'tiff' }),
   },
   {
     id: 'img-psd',
@@ -2856,7 +2853,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to psd', 'photoshop', 'jpg to psd'],
     phrases: ['convert image to psd'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'psd' }),
+    component: withPreset(PicturesTool, { fmt: 'psd' }),
   },
   {
     id: 'img-tga',
@@ -2868,7 +2865,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to tga', 'targa'],
     phrases: ['convert image to tga'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'tga' }),
+    component: withPreset(PicturesTool, { fmt: 'tga' }),
   },
   {
     id: 'img-qoi',
@@ -2880,7 +2877,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to qoi', 'quite ok image'],
     phrases: ['convert image to qoi'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'qoi' }),
+    component: withPreset(PicturesTool, { fmt: 'qoi' }),
   },
   {
     id: 'img-pnm',
@@ -2892,7 +2889,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to pnm', 'to ppm'],
     phrases: ['convert image to ppm'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'pnm' }),
+    component: withPreset(PicturesTool, { fmt: 'pnm' }),
   },
   {
     id: 'img-svg',
@@ -2900,11 +2897,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Image to SVG',
     category: 'File Conversion',
     categories: ['Images', 'File Conversion'],
-    description: 'Wrap an image cleanly inside a scalable SVG container',
+    description: 'Put a photo inside an SVG file, as it is',
     keywords: ['to svg', 'jpg to svg'],
     phrases: ['convert image to svg'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'svg' }),
+    component: withPreset(PicturesTool, { fmt: 'svg' }),
   },
   {
     id: 'img-b64',
@@ -2916,7 +2913,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['image to base64', 'data url'],
     phrases: ['convert image to base64'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'base64' }),
+    component: withPreset(PicturesTool, { fmt: 'base64' }),
   },
   {
     id: 'heic2jpg',
@@ -2928,40 +2925,40 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['heic', 'heif', 'iphone photo', 'heic to jpg', 'iphone photo to jpg', 'heic converter', 'heic to jpeg', 'open heic'],
     phrases: ['convert heic to jpg'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 92, heic: true }),
+    component: withPreset(PicturesTool, { fmt: 'jpeg', q: 92, heic: true }),
   },
   {
     id: 'gif-maker',
     slug: 'gif-maker',
     name: 'GIF Maker (Animated GIF)',
     category: 'Images',
-    description: 'Combine multiple images into an animated GIF with custom FPS',
-    keywords: ['gif maker', 'animated gif', 'images to gif', 'make a gif', 'photos to gif', 'create gif'],
+    description: 'Turn pictures into a moving GIF, with your own speed, size and order',
+    keywords: ['gif maker', 'animated gif', 'images to gif', 'make a gif', 'photos to gif', 'create gif', 'slideshow gif', 'boomerang gif', 'gif speed', 'gif loop', 'gif from photos'],
     phrases: ['make animated gif from images'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'gif' }),
+    component: withPreset(AnimationTool, { mode: 'gif' }),
   },
   {
     id: 'apng-maker',
     slug: 'apng-maker',
     name: 'APNG Maker (Animated PNG)',
     category: 'Images',
-    description: 'Build lossless animated PNGs from frame images via upng-js',
-    keywords: ['apng', 'animated png'],
+    description: 'Turn pictures into a moving PNG with all its colors and see-through parts',
+    keywords: ['apng', 'animated png', 'transparent animation', 'animated sticker', 'apng loop'],
     phrases: ['make animated png'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'apng' }),
+    component: withPreset(AnimationTool, { mode: 'apng' }),
   },
   {
     id: 'sprite-sheet',
     slug: 'sprite-sheet-builder',
     name: 'Sprite Sheet Builder',
     category: 'Images',
-    description: 'Stitch frame images horizontally into a game sprite sheet',
-    keywords: ['sprite sheet', 'spritesheet', 'game sprites', 'css sprites'],
+    description: 'Put pictures on one sheet in rows and columns, with CSS and JSON',
+    keywords: ['sprite sheet', 'spritesheet', 'game sprites', 'css sprites', 'texture atlas', 'sprite atlas', 'sprite sheet json', 'phaser atlas', 'combine icons'],
     phrases: ['create sprite sheet from images'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'sprite' }),
+    component: withPreset(AnimationTool, { mode: 'sprite' }),
   },
   {
     id: 'gif-frames',
@@ -2972,29 +2969,29 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['extract gif', 'gif frames', 'split gif', 'gif to png'],
     phrases: ['extract frames from gif'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'extract' }),
+    component: withPreset(AnimationTool, { mode: 'extract' }),
   },
   {
     id: 'palette',
     slug: 'color-palette-from-image',
     name: 'Color Palette from Image',
     category: 'Images',
-    description: 'Extract dominant hex colors from any image',
-    keywords: ['palette', 'extract colors', 'dominant colors', 'colour palette', 'what colour is this', 'colours in photo', 'color scheme'],
+    description: 'The main colors of a photo, and the exact color of any spot you tap',
+    keywords: ['palette', 'extract colors', 'dominant colors', 'colour palette', 'what colour is this', 'colours in photo', 'color scheme', 'color picker from image', 'pick color from photo', 'eyedropper', 'hex from image', 'image color picker', 'brand colors from logo', 'css colors from image'],
     phrases: ['get color palette from image'],
     accepts: ['image'],
-    component: ColorPaletteTool,
+    component: PaletteTool,
   },
   {
     id: 'favicon',
     slug: 'favicon-pack',
     name: 'Favicon Pack Generator',
     category: 'Images',
-    description: 'Generate multi-size PNGs, favicon.ico & site.webmanifest in a ZIP',
-    keywords: ['favicon', 'ico', 'app icon', 'webmanifest', 'website icon', 'site icon', 'browser tab icon'],
+    description: 'Every icon a website needs from one logo, with the lines to paste',
+    keywords: ['favicon', 'ico', 'app icon', 'webmanifest', 'website icon', 'site icon', 'browser tab icon', 'favicon generator', 'favicon ico', 'apple touch icon', 'png to favicon', 'pwa icons', 'favicon html'],
     phrases: ['create favicon pack from logo'],
     accepts: ['image'],
-    component: FaviconPackTool,
+    component: FaviconTool,
   },
   {
     id: 'passport',
@@ -3037,8 +3034,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'clean-text',
     name: 'Clean Text',
     category: 'Text',
-    description: 'Strip extra spaces, line breaks, HTML tags & non-ASCII characters',
-    keywords: ['clean text', 'strip html', 'remove spaces', 'remove line breaks', 'remove extra spaces', 'paste as plain text', 'remove formatting', 'fix pdf copy'],
+    description: 'Take extra spaces, hidden characters, HTML, emoji and curly quotes out of a pasted text',
+    keywords: ['clean text', 'strip html', 'html to text', 'remove spaces', 'remove line breaks', 'remove extra spaces', 'paste as plain text', 'remove formatting', 'fix pdf copy', 'remove emoji', 'zero width space', 'hidden characters', 'invisible characters', 'straight quotes', 'remove accents', 'remove links from text'],
     phrases: ['clean messy text'],
     accepts: ['text'],
     component: CleanTextTool,
@@ -3048,8 +3045,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'line-tools',
     name: 'Line Tools',
     category: 'Text',
-    description: 'Deduplicate, sort, reverse, number & remove empty lines',
-    keywords: ['sort lines', 'deduplicate', 'unique lines', 'reverse lines', 'remove duplicates from list', 'alphabetical order', 'sort list', 'a to z', 'number lines'],
+    description: 'Sort, shuffle, number and dedupe lines, add text to each, or join and split them',
+    keywords: ['sort lines', 'deduplicate', 'unique lines', 'reverse lines', 'remove duplicates from list', 'alphabetical order', 'sort list', 'a to z', 'number lines', 'shuffle list', 'count duplicates', 'add text to each line', 'lines to comma separated', 'comma separated to lines', 'join lines', 'split text into lines', 'sort numbers'],
     phrases: ['remove duplicate lines'],
     accepts: ['text'],
     component: LineToolsTool,
@@ -3071,8 +3068,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'base64-encode-and-decode',
     name: 'Base64 Encode & Decode',
     category: 'Text',
-    description: 'Encode UTF-8 text to Base64 or decode Base64 strings',
-    keywords: ['base64', 'encode', 'decode', 'base64 decoder', 'base64 to text'],
+    description: 'Text, pictures and files to Base64 and back',
+    keywords: ['base64', 'base64 decode', 'base64 encode', 'image to base64', 'base64 to image', 'file to base64', 'base64 to pdf', 'base64 to file', 'data uri', 'data url', 'base64url'],
     phrases: ['decode base64 string'],
     accepts: ['text'],
     component: Base64Tool,
@@ -3082,8 +3079,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'url-encode-and-decode',
     name: 'URL Encode & Decode',
     category: 'Text',
-    description: 'Percent-encode or decode URLs and query parameters',
-    keywords: ['url encode', 'url decode', 'percent encode', 'url decoder', 'percent decode', '%20'],
+    description: 'Encode or decode a link, and take it apart into its parts',
+    keywords: ['url encode', 'url decode', 'percent encode', 'url decoder', 'percent decode', '%20', 'encode link', 'url parser', 'query string', 'url parameters', 'utm parameters', 'split url'],
     phrases: ['decode url string'],
     accepts: ['text'],
     component: UrlEncodeTool,
@@ -3095,8 +3092,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'hash-generator',
     name: 'Hash Generator',
     category: 'Developer',
-    description: 'Compute SHA-1, SHA-256, SHA-384 & SHA-512 hashes locally',
-    keywords: ['hash', 'sha256', 'sha512', 'checksum', 'sha1', 'hash calculator', 'file checksum', 'hash text'],
+    description: 'MD5, SHA-1, SHA-256 and SHA-512 of a text or a file of any size, checked against yours',
+    keywords: ['hash', 'md5', 'sha256', 'sha512', 'checksum', 'sha1', 'sha384', 'hmac', 'hash calculator', 'file checksum', 'verify download', 'md5 of a file', 'sha256 of a file', 'compare checksum', 'hash text'],
     phrases: ['generate sha256 hash'],
     accepts: ['text'],
     component: HashGeneratorTool,
@@ -3116,8 +3113,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'jwt-decoder',
     name: 'JWT Decoder',
     category: 'Developer',
-    description: 'Inspect JWT headers & payloads offline',
-    keywords: ['jwt', 'json web token', 'decode jwt', 'jwt parser', 'read token'],
+    description: 'What a JWT says, when it ends, and whether its signature is genuine',
+    keywords: ['jwt', 'json web token', 'decode jwt', 'jwt parser', 'read token', 'jwt expired', 'verify jwt', 'jwt signature', 'bearer token', 'access token'],
     phrases: ['decode a jwt token'],
     accepts: ['text'],
     popular: true,
@@ -3128,8 +3125,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'timestamp-converter',
     name: 'Timestamp Converter',
     category: 'Developer',
-    description: 'Convert Unix epoch seconds/ms to UTC & local dates',
-    keywords: ['unix', 'epoch', 'timestamp', 'epoch converter', 'unix time', 'unix to date', 'date to unix'],
+    description: 'Unix time to a date and a date to Unix time, in any time zone',
+    keywords: ['unix', 'epoch', 'timestamp', 'epoch converter', 'unix time', 'unix to date', 'date to unix', 'date to timestamp', 'milliseconds to date', 'iso 8601', 'epoch to ist'],
     phrases: ['convert unix timestamp'],
     component: TimestampConverterTool,
   },
@@ -3138,8 +3135,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'regex-tester',
     name: 'Regex Tester',
     category: 'Developer',
-    description: 'Test regular expressions and inspect matches live',
-    keywords: ['regex', 'regexp', 'regular expression', 'test regex', 'regex checker'],
+    description: 'See what a pattern matches in your text, with groups, replacing and ready-made patterns',
+    keywords: ['regex', 'regexp', 'regular expression', 'test regex', 'regex checker', 'regex replace', 'find and replace', 'extract emails', 'extract links from text', 'extract phone numbers', 'capture groups', 'pattern match'],
     phrases: ['test a regex pattern'],
     accepts: ['text'],
     component: RegexTesterTool,
@@ -3172,8 +3169,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'color-contrast-checker',
     name: 'Color Contrast Checker',
     category: 'Developer',
-    description: 'Check WCAG AA & AAA contrast ratios for foreground/background pairs',
-    keywords: ['contrast', 'wcag', 'accessibility', 'colour contrast', 'color accessibility', 'readable text colour'],
+    description: 'WCAG contrast of two colors for text, large text and icons, with the nearest color that passes',
+    keywords: ['contrast', 'wcag', 'accessibility', 'colour contrast', 'color accessibility', 'readable text colour', 'contrast ratio', 'aa aaa', 'accessible color', 'text on background color'],
     phrases: ['check color contrast'],
     component: ColorContrastTool,
   },
@@ -3184,8 +3181,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'percentage-calculator',
     name: 'Percentage Calculator',
     category: 'Calculators',
-    description: 'Calculate X% of Y and percentage ratios',
-    keywords: ['percentage', 'percent', '%', 'percentage increase', 'percentage change', 'marks percentage', 'percent calculator'],
+    description: 'A share, an increase or decrease, a percentage added or taken off, or the whole from a part',
+    keywords: ['percentage', 'percent', '%', 'percentage increase', 'percentage decrease', 'percentage change', 'percent difference', 'marks percentage', 'percent calculator', 'add percent', 'percent off', 'reverse percentage', 'what percent is'],
     phrases: ['what is 15% of 200'],
     component: PercentageCalcTool,
   },
@@ -3206,8 +3203,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'emi-calculator',
     name: 'EMI Calculator',
     category: 'Calculators',
-    description: 'Monthly loan EMI, total interest & total payment',
-    keywords: ['emi', 'loan', 'mortgage', 'loan calculator', 'car loan', 'home loan', 'monthly payment', 'instalment'],
+    description: 'Monthly EMI of a loan, its total interest, and what paying extra saves',
+    keywords: ['emi', 'loan', 'mortgage', 'loan calculator', 'car loan', 'home loan', 'personal loan', 'monthly payment', 'instalment', 'loan prepayment', 'part payment', 'amortization schedule', 'loan table', 'interest on loan'],
     phrases: ['calculate loan emi'],
     component: EmiCalcTool,
   },
@@ -3236,8 +3233,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'unit-converter',
     name: 'Unit Converter',
     category: 'Calculators',
-    description: 'Convert Length, Weight & Data Storage units',
-    keywords: ['unit converter', 'km to miles', 'kg to lb', 'mb to gb', 'cm to inches', 'inches to cm', 'feet to cm', 'metres to feet', 'kg to pounds', 'length converter', 'weight converter'],
+    description: 'Length, weight, temperature, area and land, volume, speed, time, data, energy and pressure',
+    keywords: ['unit converter', 'km to miles', 'kg to lb', 'mb to gb', 'cm to inches', 'inches to cm', 'feet to cm', 'metres to feet', 'kg to pounds', 'celsius to fahrenheit', 'fahrenheit to celsius', 'temperature converter', 'acre to square feet', 'acre to gunta', 'cent to square feet', 'hectare to acre', 'gaj to square feet', 'cups to ml', 'litres to gallons', 'kmph to mph', 'kwh to joules', 'calories to kj', 'psi to bar', 'mbps to mb', 'tola to gram', 'quintal to kg', 'length converter', 'weight converter', 'area converter', 'speed converter'],
     phrases: ['convert units'],
     component: UnitConverterTool,
   },
@@ -3256,20 +3253,20 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'sip-calculator',
     name: 'SIP Calculator',
     category: 'Calculators',
-    description: 'Estimate mutual fund SIP returns over time',
-    keywords: ['sip', 'mutual fund', 'investment', 'mutual fund calculator', 'sip return', 'monthly investment'],
+    description: 'What a monthly SIP grows to, with a yearly raise, or what you need for a goal',
+    keywords: ['sip', 'mutual fund', 'investment', 'mutual fund calculator', 'sip return', 'monthly investment', 'step up sip', 'goal sip', 'how much to invest', 'retirement savings', 'lumpsum and sip'],
     phrases: ['calculate sip returns'],
-    component: withPreset(SipCompoundTool, { mode: 'sip' }),
+    component: SipTool,
   },
   {
     id: 'ci',
     slug: 'compound-interest',
     name: 'Compound Interest',
     category: 'Calculators',
-    description: 'Calculate compound interest growth on a lump sum',
-    keywords: ['compound interest', 'interest', 'fd calculator', 'fixed deposit', 'savings interest'],
+    description: 'What a fixed or recurring deposit grows to, with interest added yearly to monthly',
+    keywords: ['compound interest', 'interest', 'fd calculator', 'fixed deposit', 'rd calculator', 'recurring deposit', 'savings interest', 'fd maturity', 'quarterly compounding', 'bank deposit', 'post office deposit'],
     phrases: ['calculate compound interest'],
-    component: withPreset(SipCompoundTool, { mode: 'ci' }),
+    component: CompoundTool,
   },
   {
     id: 'discount',
@@ -3286,8 +3283,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'bmi-calculator',
     name: 'BMI Calculator',
     category: 'Calculators',
-    description: 'Body Mass Index from weight (kg) & height (cm)',
-    keywords: ['bmi', 'body mass index', 'weight check', 'healthy weight'],
+    description: 'Your BMI in kg or pounds, and the healthy weight for your height',
+    keywords: ['bmi', 'body mass index', 'weight check', 'healthy weight', 'ideal weight', 'bmi in pounds', 'bmi feet inches', 'bmi for indians', 'overweight'],
     phrases: ['calculate bmi'],
     component: BmiCalcTool,
   },
@@ -3318,8 +3315,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'cgpa-to-percentage',
     name: 'CGPA to Percentage',
     category: 'Student',
-    description: 'Convert CGPA to percentage with customizable multiplier',
-    keywords: ['cgpa', 'gpa', 'percentage', 'sgpa to percentage', 'gpa to percentage'],
+    description: 'CGPA to percentage and back by your university\'s rule, or worked out from your grades',
+    keywords: ['cgpa', 'gpa', 'percentage', 'sgpa to percentage', 'gpa to percentage', 'percentage to cgpa', 'cgpa calculator', 'sppu cgpa', 'mumbai university cgpa', 'vtu cgpa', 'cbse cgpa', 'credits and grade points'],
     phrases: ['convert cgpa to percentage'],
     component: CgpaTool,
   },
@@ -3338,8 +3335,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'citation-generator',
     name: 'Citation Generator',
     category: 'Student',
-    description: 'Format APA, MLA, and Chicago citations',
-    keywords: ['citation', 'apa', 'mla', 'chicago', 'bibliography', 'reference generator', 'bibliography maker', 'cite a website', 'works cited', 'references'],
+    description: 'APA, MLA, Chicago, Harvard and IEEE for websites, books, journals and videos, with your own list',
+    keywords: ['citation', 'apa', 'mla', 'chicago', 'harvard', 'ieee', 'bibliography', 'reference generator', 'bibliography maker', 'cite a website', 'cite a book', 'cite a journal', 'cite a youtube video', 'works cited', 'references', 'in text citation', 'apa 7'],
     phrases: ['generate apa citation'],
     component: CitationTool,
   },
@@ -3359,11 +3356,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Exam Photo & Signature',
     category: 'Student',
     categories: ['Student', 'Images'],
-    description: 'Resize and compress exam photos/signatures to exact KB & width',
-    keywords: ['exam photo', 'signature', '20kb', '50kb', 'upload photo', 'photo for ssc form', 'upload photo 20kb to 50kb', 'upsc photo', 'neet photo', 'jee photo', 'online form photo'],
+    description: 'A photo or signature at the size and between the KB your form asks for',
+    keywords: ['exam photo', 'signature', '20kb', '50kb', 'upload photo', 'photo for ssc form', 'upload photo 20kb to 50kb', 'upsc photo', 'neet photo', 'jee photo', 'online form photo', 'signature 10kb to 20kb', 'photo 20kb to 50kb', 'signature resize', 'ibps photo', 'ssc signature', 'bank exam photo', 'photo with name and date', 'signature white background', '200x230', '140x60', 'passport photo in kb'],
     phrases: ['resize exam photo under 50kb'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', kb: 40, width: 300 }),
+    component: ExamTool,
   },
 
   // ================= UTILITIES =================
@@ -3372,19 +3369,19 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'qr-code',
     name: 'QR Code Generator',
     category: 'Utilities',
-    description: 'Generate downloadable PNG QR codes for any link or text',
-    keywords: ['qr', 'qr code', 'barcode', 'link to qr', 'qr maker', 'qr generator'],
+    description: 'QR codes for links, Wi-Fi, contacts, UPI and WhatsApp, and real barcodes',
+    keywords: ['qr', 'qr code', 'barcode', 'link to qr', 'qr maker', 'qr generator', 'wifi qr code', 'wifi qr', 'vcard qr', 'contact qr code', 'upi qr', 'upi qr code', 'whatsapp qr', 'whatsapp link qr', 'barcode generator', 'barcode maker', 'ean 13', 'code 128', 'product barcode', 'bulk qr codes', 'qr code with logo', 'qr svg', 'visiting card qr', 'payment qr'],
     phrases: ['make a qr code'],
     popular: true,
-    component: QrCodeTool,
+    component: CodeTool,
   },
   {
     id: 'pw',
     slug: 'password-generator',
     name: 'Password Generator',
     category: 'Utilities',
-    description: 'Cryptographically random passwords via Web Crypto',
-    keywords: ['password', 'random password', 'strong password', 'password maker', 'secure password'],
+    description: 'A strong random password, or words that are easy to remember',
+    keywords: ['password', 'random password', 'strong password', 'password maker', 'secure password', 'passphrase', 'memorable password', 'diceware', 'password strength', 'bulk passwords', 'random string'],
     phrases: ['generate a strong password'],
     component: PasswordGenTool,
   },

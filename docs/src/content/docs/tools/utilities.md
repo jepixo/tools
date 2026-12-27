@@ -10,8 +10,8 @@ title: "Utilities"
 | --- | --- |
 | Flip Rows & Columns | Turn the rows of a sheet into columns and the columns into rows, with formulas and formatting kept |
 | Excel Formula Tester | Try a spreadsheet formula on a small table, see what it comes to and what is wrong with it |
-| QR Code Generator | Generate downloadable PNG QR codes for any link or text |
-| Password Generator | Cryptographically random passwords via Web Crypto |
+| QR Code Generator | QR codes for links, Wi-Fi, contacts, UPI and WhatsApp, and real barcodes |
+| Password Generator | A strong random password, or words that are easy to remember |
 | Color Converter | Paste any color and get HEX, RGB, HSL, CMYK, OKLCH, LAB and more |
 | World Time Zones | Running clocks for any city, a time converted between them, and hours that suit everyone |
 | Random Picker & Teams | Pick a random winner or split a list into balanced teams |
