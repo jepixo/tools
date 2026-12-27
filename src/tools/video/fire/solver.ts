@@ -25,7 +25,7 @@ float body(vec4 s[ROWS],vec3 x){vec3 d=x-s[1].xyz,q=vec3(dot(d,s[2].xyz),dot(d,s
   else if(k==2){vec2 a=vec2((length(q.xz/r.xz)-1.)*min(r.x,r.z),abs(q.y)-r.y);e=length(max(a,0.))+min(max(a.x,a.y),0.);}
   else if(k==3){float w=r.y;vec2 a=vec2((length(q.xz/r.xz)-1.)*min(r.x,r.z),q.y);e=length(a)-w;m=w;}
   else if(k==4){float t=clamp(.5-q.y/(2.*r.y),0.,1.);vec2 a=vec2((length(q.xz/r.xz)-t)*min(r.x,r.z),abs(q.y)-r.y);e=length(max(a,0.))+min(max(a.x,a.y),0.);}
-  else{vec2 c=q.xy/r.xy*.5+.5;float a=min(c.x,c.y)<0.||max(c.x,c.y)>1.?0.:textureLod(PIC,c,0.).a;e=max((.5-a)*s[0].y*2.+(a<.02?H:0.),abs(q.z)-r.z);m=.1;}
+  else{vec2 c=q.xy/r.xy*.5+.5;float a=min(c.x,c.y)<0.||max(c.x,c.y)>1.?0.:textureLod(PIC,c,0.).a;e=max((.5-a)*s[0].y*2.+(a<.02?1.:0.),abs(q.z)-r.z);m=.1;}
   if(s[0].z>0.)e+=s[0].z*m*(noise(q*s[0].w+vec3(0.,-TI*s[1].w,TI*s[1].w*.37),SEED)*.8+noise(q*s[0].w*2.3+vec3(TI*s[1].w*.6,0.,0.),SEED+1)*.4);
   float w=max(s[0].y,H*.75);return clamp(.5-e/w,0.,1.);}`.replace(/ROWS/g, String(ROWS));
 /** How much fuel burns in a step. In the middle of thick fuel there is no air, so flames are sheets around it. */

@@ -51,7 +51,7 @@ const HALF = 'uniform sampler2D S;uniform vec2 PX;uniform float CUT;out vec4 o;v
 const BACK = 'uniform sampler2D S,T;uniform vec2 PX;out vec4 o;void main(){vec4 s=texture(S,u)*.25;for(int i=0;i<4;i++){vec2 e=vec2(ivec2(i&1,i>>1))*2.-1.;s+=texture(S,u+PX*e)*.0625+texture(S,u+PX*e.xy*vec2(i<2?1.8:0.,i<2?0.:1.8))*.125;}o=texture(T,u)+s;}';
 /** Light to what a screen shows. Bright parts roll off gently and lose colour, as on film. What only glows also gets some cover, or it would vanish over a bright picture. */
 const FILM = `uniform sampler2D S,B;uniform float BLOOM,EXPO;uniform int SHOW,FLAT;out vec4 o;
-vec3 film(vec3 x){float m=max(x.r,max(x.g,x.b));if(m<=0.)return vec3(0.);float t=1.-exp(-m);vec3 c=x/m;c=mix(c,vec3(1.),smoothstep(1.6,9.,m)*.75);return c*t;}
+vec3 film(vec3 x){float m=max(x.r,max(x.g,x.b));if(m<=0.)return vec3(0.);float t=1.-exp(-m);vec3 c=x/m;c=mix(c,vec3(1.),smoothstep(1.6,9.,m)*.75);return mix(c*t,1.-exp(-x),.7);}
 vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c));}
 void main(){vec4 s=texture(S,u);if(SHOW>0){o=vec4(s.rgb,1.);return;}vec3 c=film((s.rgb+(BLOOM>0.?texture(B,u).rgb*BLOOM:vec3(0.)))*EXPO);c=srgb(c);float a=clamp(max(s.a,max(c.r,max(c.g,c.b))),0.,1.);
   float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;c+=n/255.;o=vec4(clamp(c,0.,a),a);if(FLAT>0)o.rgb/=max(o.a,1e-4);}`;
