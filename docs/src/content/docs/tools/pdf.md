@@ -31,7 +31,7 @@ title: "PDF"
 | Annotate & Draw on PDF | Draw freehand annotations directly onto PDF pages |
 | Highlight PDF | Mark up a PDF with a see-through highlighter |
 | Type on PDF | Add text anywhere on a PDF page |
-| Sign PDF | Draw or type your signature, or take it from a photo, and drag it into place. This is a picture, not a certificate |
+| Sign PDF | Draw, type or photograph your signature and drag it into place. A picture, not a certificate |
 | Fill PDF Form | Fill a PDF form, or add text fields and tick boxes to one |
 | Whiteout PDF | Cover marks with white boxes. To remove text for good, use Redact PDF |
 | Redact PDF | Black out text for good. Redacted pages are saved as pictures, so nothing stays underneath |

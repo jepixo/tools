@@ -117,7 +117,7 @@ const tools: ToolMessages = {
   'pdf-annotate': ['Anotar y dibujar en PDF', 'Dibuja a mano alzada sobre las páginas'],
   'pdf-highlight': ['Resaltar PDF', 'Añade resaltado amarillo translúcido'],
   'pdf-type': ['Escribir sobre PDF', 'Coloca texto propio en cualquier parte de la página'],
-  'pdf-sign': ['Firmar PDF', 'Dibuja o escribe tu firma, o sácala de una foto, y colócala. Es una imagen, no un certificado'],
+  'pdf-sign': ['Firmar PDF', 'Dibuja, escribe o fotografía tu firma y colócala. Es una imagen, no un certificado'],
   'pdf-form': ['Rellenar formulario PDF', 'Detecta y rellena campos; opcionalmente los aplana'],
   'pdf-whiteout': ['Borrar con blanco en PDF', 'Tapa texto o marcas con cajas blancas'],
   'pdf-redact': ['Censurar PDF (definitivo)', 'Graba cajas negras de forma permanente rasterizando la página'],

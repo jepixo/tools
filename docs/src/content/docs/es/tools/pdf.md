@@ -31,7 +31,7 @@ title: "PDF"
 | Anotar y dibujar en PDF | Dibuja a mano alzada sobre las páginas |
 | Resaltar PDF | Añade resaltado amarillo translúcido |
 | Escribir sobre PDF | Coloca texto propio en cualquier parte de la página |
-| Firmar PDF | Dibuja o escribe tu firma, o sácala de una foto, y colócala. Es una imagen, no un certificado |
+| Firmar PDF | Dibuja, escribe o fotografía tu firma y colócala. Es una imagen, no un certificado |
 | Rellenar formulario PDF | Detecta y rellena campos; opcionalmente los aplana |
 | Borrar con blanco en PDF | Tapa texto o marcas con cajas blancas |
 | Censurar PDF (definitivo) | Graba cajas negras de forma permanente rasterizando la página |

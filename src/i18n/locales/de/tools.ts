@@ -117,7 +117,7 @@ const tools: ToolMessages = {
   'pdf-annotate': ['PDF kommentieren und zeichnen', 'Freihand direkt auf PDF-Seiten zeichnen'],
   'pdf-highlight': ['PDF markieren', 'Durchscheinende gelbe Markierungen hinzufügen'],
   'pdf-type': ['Auf PDF schreiben', 'Eigenen Text überall auf eine Seite setzen'],
-  'pdf-sign': ['PDF unterschreiben', 'Unterschrift zeichnen, tippen oder aus einem Foto nehmen und platzieren. Ein Bild, kein Zertifikat'],
+  'pdf-sign': ['PDF unterschreiben', 'Unterschrift zeichnen, tippen oder fotografieren und platzieren. Ein Bild, kein Zertifikat'],
   'pdf-form': ['PDF-Formular ausfüllen', 'Formularfelder erkennen, ausfüllen und optional festschreiben'],
   'pdf-whiteout': ['PDF übermalen', 'Text oder Markierungen mit weißen Flächen abdecken'],
   'pdf-redact': ['PDF schwärzen (endgültig)', 'Schwarze Balken dauerhaft einbrennen (Seiten werden gerastert)'],

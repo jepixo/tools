@@ -1466,7 +1466,7 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'sign-pdf',
     name: 'Sign PDF',
     category: 'PDF',
-    description: 'Draw or type your signature, or take it from a photo, and drag it into place. This is a picture, not a certificate',
+    description: 'Draw, type or photograph your signature and drag it into place. A picture, not a certificate',
     keywords: ['sign pdf', 'signature', 'e-sign', 'esign', 'electronic signature', 'add signature to pdf', 'sign document', 'digital signature picture', 'type signature', 'signature from photo', 'draw signature', 'sign and save', 'initials on every page'],
     phrases: ['sign a pdf document'],
     accepts: ['pdf'],
