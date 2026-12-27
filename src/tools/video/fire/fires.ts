@@ -2,7 +2,7 @@ import type { ColourNode } from '../nodes';
 import { Card, type Tex, type V3 } from './grid';
 import { valuesOf } from '../shade';
 import { Painter, type Show, type Skin } from './look';
-import { cameraOf, glowsOf, isFire, kinOf, lookOf, pictured, skinned, sceneOf, simOf, timingOf, type FireStep } from './nodes';
+import { cameraOf, glowsOf, isFire, kinOf, lookOf, pictured, skinned, sceneOf, simOf, streamOf, timingOf, type FireStep } from './nodes';
 import { Solver, cubesOf } from './solver';
 
 /** Keeps the fires of a project burning. Fire has no picture for a moment by itself: it has to burn up to there. So each one remembers how far it is,
@@ -11,10 +11,10 @@ export interface Shot { w: number; h: number; /** Four bytes a point, the lowest
 /** The pictures of a fire that were made ahead. Kept in the node, so they are saved along with it. */
 export interface Baked { sig: string; from: number; fps: number; w: number; h: number; kind: string; shows: Partial<Record<Show, Uint8Array[]>> }
 export interface Ask {
-  /** The layer it is in. */ layer: string; step: FireStep; /** The nodes of the layer at a moment of it. */ at: (t: number) => ColourNode[]; /** What of the layer changes over time. */ moving: unknown; /** What the layer shows, for shapes that are made of it. */ stuff: string;
+  /** The layer it is in. */ layer: string; step: FireStep; /** The nodes of the layer at a moment of it. */ at: (t: number) => ColourNode[]; /** What of the layer changes over time. */ moving: unknown; /** Where the layer is, across and down, counted in its own height. */ goes?: (t: number) => V3; /** What the layer shows, for shapes that are made of it. */ stuff: string;
   /** The moment, and the one it starts at. */ t: number; from: number; w: number; h: number;
   /** `look` only wants what is there, `live` keeps up with the film, `still` gets there bit by bit, `exact` at once. */ how: 'look' | 'live' | 'still' | 'exact';
-  /** What is in the picture that a shape is made of. */ picture?: Shot; /** Pictures and curves that the nodes take which colour it. */ looks?: Shot[]; /** Draws again soon. */ again: () => void;
+  /** What is in the picture that a shape is made of. */ picture?: Shot; /** Pictures and curves that the nodes take which colour it. */ looks?: Shot[]; /** What is seen through it, and what the film shows under its layer. */ behind?: Shot; under?: HTMLCanvasElement; /** What is printed on each piece of cloth. */ prints?: (Shot | undefined)[]; /** Draws again soon. */ again: () => void;
 }
 /** What decides how a fire looks from its start to its end. */
 type Same = Pick<Ask, 'at' | 'moving' | 'stuff' | 'from' | 'step'>;
@@ -68,7 +68,7 @@ export class Fires {
     const s0 = sceneOf(l, sim, time, { half: [1, 1], at: [0, 1, 0] }), z = s0.box.size, tall = Math.max(z[1], Math.max(z[0], z[2]) * 0.8) * 0.5 * eye.far, at: V3 = [eye.aim[0] * z[0], (0.5 + eye.aim[1]) * z[1], 0]; return sceneOf(l, sim, time, { half: [tall * wide, tall], at });
   }
   private step(b: Burn, q: Ask, time: { rate: number; speed: number }, pre: number) {
-    const i = b.solver.steps + b.skip - pre, t = q.from + Math.max(0, i) / time.rate, l = q.at(t), sim = simOf(l, q.step.id); if (!sim) return; const s = this.scene(l, sim, i / time.rate, cameraOf(l, q.step.id), q.w / q.h); s.box = b.solver.box; s.picture = b.picture; const now = timingOf(l, sim); b.solver.step(s, now.speed / time.rate);
+    const i = b.solver.steps + b.skip - pre, t = q.from + Math.max(0, i) / time.rate, l = q.at(t), sim = simOf(l, q.step.id); if (!sim) return; const s = this.scene(l, sim, i / time.rate, cameraOf(l, q.step.id), q.w / q.h); s.box = b.solver.box; s.picture = b.picture; const t0 = Math.max(q.from, t - 0.05), t1 = t + 0.05, own = streamOf(q.step.id, sim, q.at(t0), q.at(t1), t1 - t0, q.goes && [q.goes(t0), q.goes(t1)]); if (own) s.forces = [own, ...s.forces]; const now = timingOf(l, sim); b.solver.step(s, now.speed / time.rate);
   }
   /** Brings the picture that a shape is made of onto this graphics context. */
   private catch_(card: Card, had: Tex | undefined, p: Shot): Tex { const g = card.g, form = p.d instanceof Float32Array ? 'rgba16' : 'rgba8'; let t = had; if (!t || t.w !== p.w || t.h !== p.h || t.form !== form) { card.free(t); t = card.tex(p.w, p.h, form); } g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, p.w, p.h, g.RGBA, p.d instanceof Float32Array ? g.FLOAT : g.UNSIGNED_BYTE, p.d); return t; }

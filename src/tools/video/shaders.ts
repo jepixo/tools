@@ -1,9 +1,11 @@
 import type { Dial } from './model';
 import { FIRE_INFO, FIRE_NODES } from './fire/nodes';
+import { WATER_NODES } from './water/nodes';
+import { CLOTH_NODES } from './cloth/nodes';
 
 /** Blender's shader nodes: what goes in, what comes out, what can be chosen, and what each one does. `shade.ts` makes one program out of those that are wired together. */
-/** f a number, v a vector, c a colour, s a shader, l a light, w a world, p a picture, k a closure, b a bundle, t text. For fire: h a shape, e an emitter, o a force, x a solid, m a simulation, d colours, y a camera, u a light, r sparks. */
-export type SockKind = 'f' | 'v' | 'c' | 's' | 'l' | 'w' | 'p' | 'k' | 'b' | 't' | 'h' | 'e' | 'o' | 'x' | 'm' | 'd' | 'y' | 'u' | 'r';
+/** f a number, v a vector, c a colour, s a shader, l a light, w a world, p a picture, k a closure, b a bundle, t text. For fire: h a shape, e an emitter, o a force, x a solid, m a simulation, d colours, y a camera, u a light, r sparks. For water: W an emitter, a a simulation, g a look. For cloth: n a piece, q a fabric, i pins, j a seam, z a simulation. */
+export type SockKind = 'f' | 'v' | 'c' | 's' | 'l' | 'w' | 'p' | 'k' | 'b' | 't' | 'h' | 'e' | 'o' | 'x' | 'm' | 'd' | 'y' | 'u' | 'r' | 'W' | 'a' | 'g' | 'n' | 'q' | 'i' | 'j' | 'z';
 type Opts = Record<string, number>;
 export interface Sock { id: string; name: string; t: SockKind; /** Where it rests without a wire. */ def: number[]; min: number; max: number; step?: number; unit?: string; /** What it takes without a wire instead of sliders. */ auto?: string; /** Only there with these choices. */ when?: (o: Opts) => boolean; /** The fold it is in. */ fold?: string }
 export interface Choice { id: string; name: string; names: string[]; reset: number; when?: (o: Opts) => boolean }
@@ -260,7 +262,7 @@ text('t2value', 'String to Value', [t('s', 'String')], [f('val', 'Value'), f('n'
 text('ttrim', 'Trim String', [t('s', 'String')], [t('out', 'String')], [o('op', 'Trim', ['Both ends', 'Start', 'End'])], [['s', 'String']], (q) => { const a = q.text('s'); return { out: [a.trim(), a.trimStart(), a.trimEnd()][q.o.op] }; });
 text('v2text', 'Value to String', [f('v', 'Value', 0, -1000, 1000), f('d', 'Decimals', 2, 0, 8, { step: 1 })], [t('out', 'String')], [], [], (q) => ({ out: q.num('v').toFixed(Math.min(8, Math.max(0, Math.round(q.num('d'))))) }));
 
-all.push(...FIRE_NODES, FIRE_INFO);
+all.push(...FIRE_NODES, FIRE_INFO, ...WATER_NODES, ...CLOTH_NODES);
 export const SHADERS = all;
 export const SHADE_GROUPS = [...new Set(all.map((x) => x.group))];
 const BY = new Map(all.map((x) => [x.id, x])), NONE: Shader = { id: '', name: 'Unknown node', group: '', ins: [], outs: [so()], opts: [], code: () => ({ sh: 'lit(vec3(0.))' }) };

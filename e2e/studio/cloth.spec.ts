@@ -1,0 +1,71 @@
+import { type Page } from '@playwright/test';
+import fs from 'node:fs';
+import { FABRICS } from '../../src/tools/video/cloth/fabrics';
+import { dress, weigh } from '../../src/tools/video/cloth/dress';
+import { pose, readBody, skin } from '../../src/tools/video/cloth/person';
+import { Solver, type Scene } from '../../src/tools/video/cloth/solver';
+import { ALL, at, choose, expect, menu, seek, shut, still, test, undo } from './kit';
+
+/* Cloth in the node editor: it falls, hangs and lies on things, it is the same every time, it takes a print, it tears, seams pull pieces together, and it can be made ahead. A machine for tests has no graphics card, so these cloths are small. */
+type Node = { id: string; [k: string]: any };
+const sh = (id: string, op: string, ins: Record<string, string> = {}, v: Record<string, number> = {}, more: object = {}): Node => ({ id, kind: 'shade', op, ins, from: [], v: Object.fromEntries(Object.entries(v).map(([k, x]) => [`s.${op}.${k}`, x])), ...more });
+const RED = { 'col.r': 0.9, 'col.g': 0.05, 'col.b': 0.05, 'two.r': 0.9, 'two.g': 0.05, 'two.b': 0.05 };
+/** A red sheet that hangs from its upper edge, in the middle of the picture. */
+const SHEET = (piece: Record<string, number> = {}, more: Record<string, string> = {}, sim: Record<string, number> = {}, wires: Record<string, string> = {}): Node[] => [sh('fab', 'clothfabric', {}, RED), sh('pins', 'clothpin'), sh('sheet', 'clothpiece', { fabric: 'fab', i1: 'pins', ...more }, { wide: 1, high: 1, detail: 16, 'pos.y': 1, ...piece }), sh('sim', 'clothsim', { p1: 'sheet', ...wires }, { fine: 4, ...sim }), sh('cloth', 'cloth', { sim: 'sim' }, { above: 0, back: 1, dark: 0 })];
+const OVER: Node = { id: 'z', v: {}, kind: 'merge', how: 'over', from: ['in', 'cloth'], out: true };
+const lay = async (page: Page, l: Node[]) => { await page.evaluate((l) => { const s = window.S(); s.onNodes(s.project.clips.at(-1).id, () => l, `l${Math.random()}`, 'nodes'); }, l); await page.waitForTimeout(300); };
+const nodes = (page: Page): Promise<Node[]> => page.evaluate(() => (window.S().project.clips.at(-1)?.nodes ?? []).map(({ baked, ...n }: any) => ({ ...n, baked: baked && Object.fromEntries(Object.entries(baked.shows).map(([k, l]: any) => [k, l.length])) })));
+const show = async (page: Page) => { await page.evaluate(() => window.S().show('nodes', { mode: 'nodes' })); await page.locator('.ng-view:visible').first().waitFor(); await page.waitForTimeout(500); };
+const box = (page: Page, id: string) => page.locator(`.ng-node[data-node="${id}"]`).first();
+/** The picture at a time, 64 by 36 points, once the cloth has fallen up to there. */
+const exact = async (page: Page, t: number): Promise<number[]> => { await seek(page, t); return page.evaluate(async () => { const b = await createImageBitmap(await window.S().engine.photo()), c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d')!; g.drawImage(b, 0, 0, 64, 36); return [...g.getImageData(0, 0, 64, 36).data]; }); };
+/** The mean colour of a part of it, in shares of its width and height. */
+const mean = (d: number[], x0 = 0, y0 = 0, x1 = 1, y1 = 1) => { const o = [0, 0, 0]; let n = 0; for (let y = Math.floor(y0 * 36); y < Math.ceil(y1 * 36); y++) for (let x = Math.floor(x0 * 64); x < Math.ceil(x1 * 64); x++) { for (let k = 0; k < 3; k++) o[k] += d[(y * 64 + x) * 4 + k]; n++; } return o.map((v) => v / n); };
+/** How many points show the red cloth. */
+const red = (d: number[]) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 40 && d[i] > d[i + 1] * 2) n++; return n; };
+const apart = (a: number[], b: number[]) => a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length;
+const black = async (page: Page) => { page.setDefaultTimeout(15_000); await still(page, '#000000'); };
+
+at(ALL, () => {
+  test('the Add menu has whole cloths in it: a curtain comes as one node with its dials, and one step takes it back', async ({ vid: page }) => {
+    test.setTimeout(180_000); await black(page); page.setDefaultTimeout(60_000); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Cloth', 'Curtain'); await expect.poll(async () => (await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name), { timeout: 60_000 }).toEqual(['Curtain']); await shut(page);
+    const l = await nodes(page), g = l.find((n) => n.kind === 'group')!; expect(g.face.knobs.map((k: { id: string }) => k.id)).toEqual(['g.size', 'g.wind', 'g.soft', 'g.detail']); expect(mean(await exact(page, 0.5), 0.35, 0.3, 0.65, 0.5)[0]).toBeGreaterThan(50); await undo(page); await expect.poll(async () => (await nodes(page)).length, { timeout: 60_000 }).toBe(1);
+  });
+});
+test('a sheet hangs from its pins, and falls when they let go', async ({ vid: page }) => {
+  test.setTimeout(120_000); await black(page); await lay(page, [...SHEET(), OVER]); const hangs = await exact(page, 0.8); expect(red(hangs)).toBeGreaterThan(200); expect(mean(hangs, 0.45, 0.4, 0.55, 0.6)[0]).toBeGreaterThan(60);
+  await lay(page, [...SHEET().map((n) => (n.id === 'pins' ? { ...n, v: { 's.clothpin.off': 0.1 } } : n)), OVER]); const fell = await exact(page, 1.4); expect(red(fell)).toBeLessThan(red(hangs) * 0.5); expect(mean(fell, 0.4, 0.2, 0.6, 0.5)[0]).toBeLessThan(5);
+});
+test('a cloth is the same every time it gets to a moment', async ({ vid: page }) => {
+  test.setTimeout(120_000); await black(page); await lay(page, [sh('wind', 'fireforce', {}, { power: 6, 'dir.z': 1 }), ...SHEET({}, {}, {}, { o1: 'wind' }), OVER]); const a = await exact(page, 0.9), other = await exact(page, 0.3), b = await exact(page, 0.9); expect(apart(a, other)).toBeGreaterThan(1); expect(apart(a, b)).toBeLessThan(0.5);
+});
+test('what the layer shows is printed on it, and lies the right way up', async ({ vid: page }) => {
+  test.setTimeout(120_000); page.setDefaultTimeout(15_000); await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d')!; g.fillStyle = '#10c020'; g.fillRect(0, 0, 640, 180); g.fillStyle = '#1030e0'; g.fillRect(0, 180, 640, 180); await window.S().take([new File([await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!)))], 'half.png', { type: 'image/png' })], true); }); await expect.poll(() => page.evaluate(() => window.S().project.clips.length)).toBe(1);
+  await lay(page, [...SHEET({}, { print: 'in' }), { id: 'z', v: {}, from: ['cloth'], out: true }]); const d = await exact(page, 0.6), up = mean(d, 0.46, 0.3, 0.54, 0.42), low = mean(d, 0.46, 0.6, 0.54, 0.72); expect(up[1]).toBeGreaterThan(up[2] * 2); expect(low[2]).toBeGreaterThan(low[1] * 2);
+});
+test('cloth that is pulled too hard tears, and cloth that never tears does not', async ({ vid: page }) => {
+  test.setTimeout(120_000); await black(page); const pulled = (tears: number) => [...SHEET({}, { i2: 'hand' }).map((n) => (n.id === 'fab' ? { ...n, v: { ...n.v, 's.clothfabric.tears': tears, 's.clothfabric.tear': 0.3 } } : n)), sh('hand', 'clothpin', {}, { side: 2, 'move.y': -1.2 }), OVER], low = (d: number[]) => mean(d, 0.4, 0.78, 0.6, 0.9)[0];
+  await lay(page, pulled(1)); const torn = await exact(page, 1.2); await lay(page, pulled(0)); const whole = await exact(page, 1.2); expect(low(whole)).toBeGreaterThan(40); expect(low(torn)).toBeLessThan(low(whole) / 3); expect(mean(torn, 0.4, 0.3, 0.6, 0.6)[0]).toBeGreaterThan(40);
+});
+test('a seam pulls two pieces together', async ({ vid: page }) => {
+  test.setTimeout(120_000); await black(page); const two = (speed: number) => [sh('fab', 'clothfabric', {}, RED), sh('pins', 'clothpin'), sh('l', 'clothpiece', { fabric: 'fab', i1: 'pins' }, { wide: 0.6, high: 1, detail: 14, 'pos.x': -0.55, 'pos.y': 1 }), sh('r', 'clothpiece', { fabric: 'fab', i1: 'pins' }, { wide: 0.6, high: 1, detail: 14, 'pos.x': 0.55, 'pos.y': 1 }), sh('seam', 'clothseam', { a: 'l', b: 'r' }, { sideA: 1, sideB: 3, speed, from: 0.5, till: 1 }), sh('sim', 'clothsim', { p1: 'l', p2: 'r', s1: 'seam' }, { fine: 4 }), sh('cloth', 'cloth', { sim: 'sim' }, { above: 0, back: 1, dark: 0 }), OVER];
+  await lay(page, two(0.01)); const open = mean(await exact(page, 1), 0.48, 0.32, 0.52, 0.42)[0]; await lay(page, two(2)); const shut_ = mean(await exact(page, 1), 0.48, 0.32, 0.52, 0.42)[0]; expect(open).toBeLessThan(8); expect(shut_).toBeGreaterThan(30);
+});
+test('a cloth is baked and plays from its pictures', async ({ vid: page }) => {
+  test.setTimeout(180_000); await black(page); await page.evaluate(() => { const s = window.S(); s.onClip(s.project.clips[0].id, { to: 0.4 }); }); await lay(page, [...SHEET(), OVER]); const live = await exact(page, 0.3); await show(page); const b = box(page, 'cloth'), un = b.getByRole('button', { name: 'Unfold', exact: true }).first(); if (await un.count()) await un.evaluate((x) => (x as HTMLElement).click());
+  await b.getByRole('button', { name: 'Bake', exact: true }).evaluate((x) => (x as HTMLElement).click()); await expect(b.getByRole('button', { name: 'Baked', exact: true })).toBeAttached({ timeout: 120_000 }); await seek(page, 0.3); await page.waitForTimeout(500); expect(apart(live, await exact(page, 0.3))).toBeLessThan(4);
+});
+test('a cloth moves while the film plays', async ({ vid: page }) => {
+  test.setTimeout(120_000); await black(page); await lay(page, [...SHEET().map((n) => (n.id === 'pins' ? { ...n, v: { 's.clothpin.off': 0.05 } } : n)), OVER]); await exact(page, 0); const count = () => page.evaluate(() => { const c = window.S().engine.picture as HTMLCanvasElement, g = document.createElement('canvas'); g.width = 32; g.height = 18; const x = g.getContext('2d')!; x.drawImage(c, 0, 0, 32, 18); const d = x.getImageData(8, 3, 16, 5).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
+  expect(await count()).toBeGreaterThan(20); await page.evaluate(() => { const e = window.S().engine; e.quality = 0.5; e.play(); }); await expect.poll(count, { timeout: 40_000, intervals: [100] }).toBeLessThan(8); await page.evaluate(() => window.S().engine.pause());
+});
+test('a mannequin gets sewn into a dress and walks in it', async ({ vid: page }) => {
+  test.setTimeout(240_000); await black(page); page.setDefaultTimeout(60_000); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Cloth', 'Mannequin in a dress'); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'clothbody'), { timeout: 60_000 }).toBe(true); await shut(page);
+  const l = await nodes(page); await lay(page, l.map((n) => (n.op === 'clothpiece' ? { ...n, v: { ...n.v, 's.clothpiece.detail': 24 } } : n))); const d = await exact(page, 2.6), body = mean(d, 0.47, 0.35, 0.53, 0.5), legs = mean(d, 0.44, 0.78, 0.56, 0.92); expect(body[0]).toBeGreaterThan(50); expect(body[0]).toBeGreaterThan(body[1] * 2); expect(legs[1]).toBeGreaterThan(10); expect(legs[0]).toBeLessThan(legs[1] * 1.5);
+});
+for (const detail of [64, 96, 128]) test(`the dress stays on through a walk at ${detail}`, () => {
+  test.setTimeout(240_000); const f = fs.readFileSync('src/tools/video/cloth/person.bin'), b = readBody(f.buffer.slice(f.byteOffset, f.byteOffset + f.length) as ArrayBuffer), who = { x: new Float32Array(b.n * 3), n: new Float32Array(b.n * 3), firm: b.firm, rough: 0.5 };
+  const s: Scene = { ...dress(FABRICS.find((x) => x.id === 'silk')!.feel, detail), solids: [], bodies: [who], cuts: [], forces: [], gravity: 9.81, air: 1, floor: true, floorRough: 0.5, self: true, fine: 8, seed: 3 }; let cloth: Solver | undefined, chest = 0;
+  for (let i = 0; i <= 200; i++) { const p = pose(i / 60, { pace: 0.6, dressed: 1.1 }); skin(b, p, who.x, who.n); s.gravity = weigh(i / 60); cloth ??= new Solver(s); cloth.step(s); chest = p.at[2][1]; }
+  const { m, x } = cloth!; let low = 9; for (let i = 0; i < m.n; i++) if (m.uv[i * 2 + 1] > m.size[0][1] * 0.93) low = Math.min(low, x[i * 4 + 1]); expect(low - chest).toBeGreaterThan(0.15);
+});
