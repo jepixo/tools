@@ -92,7 +92,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-        with: { ref: 0a9b7d4, fetch-depth: 0 }
+        with: { ref: 0a9b7d4e1f5992e9805d5858cc5b87d4d3bcd5f4839f8ba57b239565d393f3c6, fetch-depth: 0 }
       - uses: actions/setup-node@v7
         with:
           node-version: 24

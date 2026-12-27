@@ -5,7 +5,8 @@ import { toast } from '../../ui';
 import { IconButton, Pick, brief, clamp, useClock, useSize } from '../media/kit';
 import { menu } from '../media/Ctx';
 import { Pop, type PaneProps } from '../media/panes';
-import { FRAME, column, repaint, shape, slice, splice, toAmp } from './dsp';
+import { repaint, shape, slice, splice, toAmp } from './dsp';
+import { Spectrum } from './spectrum';
 import { endOf, lengthOf, type Piece } from './mixer';
 import { freqAt, freqTo, hz, sheet, tint, useStudio, type Studio } from './studio';
 
@@ -27,35 +28,6 @@ function drawWave(g: CanvasRenderingContext2D, b: AudioBuffer, a: number, z: num
     }
   }
 }
-
-/** Quiet is dark, loud is bright, through the studio's own red and yellow. */
-const HEAT = (() => { const stops = [[0, 24, 24, 26], [0.28, 62, 32, 58], [0.52, 190, 44, 62], [0.72, 255, 96, 60], [0.86, 242, 170, 0], [1, 255, 250, 225]], out = new Uint32Array(256); for (let i = 0; i < 256; i++) { const p = i / 255, k = Math.max(1, stops.findIndex((s) => s[0] >= p)), a = stops[k - 1], b = stops[k], t = (p - a[0]) / (b[0] - a[0]), m = (j: number) => Math.round(a[j] + (b[j] - a[j]) * t); out[i] = (255 << 24) | (m(3) << 16) | (m(2) << 8) | m(1); } return out; })();
-
-/** The spectrum is worked out a few columns at a time, so zooming never waits for it. */
-const Spectrum: React.FC<{ clip: Piece; a: number; z: number; w: number; h: number; top: number }> = ({ clip, a, z, w, h, top }) => {
-  const ref = useRef<HTMLCanvasElement>(null), was = useRef({ a: 0, z: 0, b: null as AudioBuffer | null });
-  useEffect(() => {
-    const c = ref.current!; const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(h)), g = c.getContext('2d')!, o = was.current;
-    // Until it is ready, the last picture is stretched to fit.
-    if (o.b === clip.buffer && c.width > 1 && o.z > o.a) { const old = document.createElement('canvas'); old.width = c.width; old.height = c.height; old.getContext('2d')!.drawImage(c, 0, 0); c.width = W; c.height = H; g.fillStyle = '#18181a'; g.fillRect(0, 0, W, H); const s = W / (z - a); g.drawImage(old, (o.a - a) * s, 0, (o.z - o.a) * s, H); } else { c.width = W; c.height = H; g.fillStyle = '#18181a'; g.fillRect(0, 0, W, H); }
-    was.current = { a, z, b: clip.buffer };
-    const b = clip.buffer, chs = Math.min(2, b.numberOfChannels), sr = b.sampleRate, col = new Float32Array(FRAME / 2), mix = new Float32Array(FRAME / 2), img = g.createImageData(1, H), px = new Uint32Array(img.data.buffer), rows = Array.from({ length: H }, (_, y) => [freqAt(1 - (y + 1) / H) * FRAME / sr, freqAt(1 - y / H) * FRAME / sr]); let x = 0, id = 0, pass = 0;
-    const steps = [4, 1];
-    const go = () => {
-      const end = performance.now() + 9;
-      while (performance.now() < end) {
-        if (x >= W) { x = 0; if (++pass >= steps.length) return; }
-        if (pass && x % 4 === 0) { x++; continue; }
-        const at = (a + ((x + 0.5) / W) * (z - a)) * sr; column(b.getChannelData(0), at, mix); if (chs > 1) { column(b.getChannelData(1), at, col); for (let k = 0; k < mix.length; k++) mix[k] = Math.max(mix[k], col[k]); }
-        for (let y = 0; y < H; y++) { const [f0, f1] = rows[y]; let v = -130; if (f1 - f0 < 1) { const k = Math.floor(f0), t = f0 - k; v = (mix[k] ?? -130) * (1 - t) + (mix[k + 1] ?? -130) * t; } else for (let k = Math.floor(f0); k < f1; k++) if ((mix[k] ?? -130) > v) v = mix[k]; px[y] = HEAT[clamp(Math.round(((v + 105) / 95) * 255), 0, 255)]; }
-        const s = steps[pass]; g.putImageData(img, x, 0); if (s > 1) for (let j = 1; j < s; j++) g.putImageData(img, x + j, 0); x += s;
-      }
-      id = requestAnimationFrame(go);
-    };
-    const wait = setTimeout(() => { id = requestAnimationFrame(go); }, o.b === clip.buffer ? 70 : 0); return () => { clearTimeout(wait); cancelAnimationFrame(id); };
-  }, [clip.buffer, a, z, w, h]);
-  return <canvas ref={ref} className="au-heat" style={{ top, width: w, height: h }} aria-hidden />;
-};
 
 const Needle: React.FC<{ s: Studio; clip: Piece; a: number; z: number; w: number }> = ({ s, clip, a, z, w }) => { const t = useClock(s.player.clock) - clip.start + clip.from, x = ((t - a) / (z - a)) * w; return x < 0 || x > w ? null : <i className="au-needle" style={{ transform: `translateX(${x}px)` }} />; };
 
@@ -124,7 +96,7 @@ const Close: React.FC<PaneProps & { c: Piece }> = ({ opt, set, c }) => {
       onPointerDown={(e) => { if (e.button) return; e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); e.currentTarget.setPointerCapture(e.pointerId); const p = at(e); fingers.current.set(e.pointerId, p.x); if (fingers.current.size === 2) { const [x1, x2] = [...fingers.current.values()]; pinch.current = { t1: a + (x1 / W) * (z - a), t2: a + (x2 / W) * (z - a) }; mark.current = null; s.setRange(null); return; } if (e.shiftKey && r) { s.setRange({ ...s.range!, a: c.start + Math.min(r.a, p.t), b: c.start + Math.max(r.b, p.t) }); return; } mark.current = p; s.setRange(null); s.player.seek(c.start + p.t); }}
       onPointerMove={(e) => { inside.current = true; const p = at(e), m = mark.current, g = pinch.current; if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, p.x); if (g) { const [x1, x2] = [...fingers.current.values()]; if (Math.abs(x2 - x1) > 12 && (x2 - x1) * (g.t2 - g.t1) > 0) { const per = (g.t2 - g.t1) / (x2 - x1), na = g.t1 - x1 * per; look2(na, na + per * W); } return; } setTip({ x: p.x, y: p.y, text: `${p.t.toFixed(3)} s${p.f ? `  ${hz(p.f)}Hz` : ''}` }); if (!m) return; const lo = Math.min(m.t, p.t), hi = Math.max(m.t, p.t); if (x(hi) - x(lo) < 3) return; s.setRange({ a: c.start + lo, b: c.start + hi, ...(m.f !== null ? { lo: Math.min(m.f, p.f ?? 22000), hi: Math.max(m.f, p.f ?? 22000) } : {}) }); }}
       onPointerUp={lift} onPointerCancel={lift} onDoubleClick={() => s.setRange({ a: c.start, b: endOf(c) })}>
-      {heatH > 0 && W > 1 && <Spectrum clip={c} a={c.from + a} z={c.from + z} w={W} h={heatH} top={heatTop} />}
+      {heatH > 0 && W > 1 && <Spectrum buffer={c.buffer} a={c.from + a} z={c.from + z} w={W} h={heatH} top={heatTop} />}
       <canvas ref={over} aria-hidden />
       <div className="au-over" style={{ width: W, top: RULE }}>
         {r && x(r.b) > 0 && x(r.a) < W && (r.lo !== undefined && heatH > 0 ? <i className="au-box" style={{ left: x(r.a), width: x(r.b) - x(r.a), top: waveH + (1 - freqTo(r.hi!)) * heatH, height: Math.max(2, (freqTo(r.hi!) - freqTo(Math.max(20, r.lo))) * heatH) }} /> : <i className="au-pick" style={{ left: x(r.a), width: Math.max(1, x(r.b) - x(r.a)) }} />)}

@@ -13,10 +13,11 @@ import { tabsIn, type Doc } from './from';
 import { Grid } from './Grid';
 import { Pages } from './Pages';
 import { PICTURES, TO, counted, isBook, made, plainText, readDoc, typedDoc, type To } from './paper';
+import { turned } from './turned';
 import './paper.css';
 
 /** What a small document tool reads, shows and writes. */
-interface Paper { opens: string; /** What it can be saved as, the first one unless told otherwise. */ to: To[]; /** Words can be typed or pasted in as well. */ types?: 'md' | 'html' | 'txt'; shows?: 'pages' | 'words' | 'count' | 'notes'; drop: string; tag?: string }
+interface Paper { opens: string; /** What it can be saved as, the first one unless told otherwise. */ to: To[]; /** Words can be typed or pasted in as well. */ types?: 'md' | 'html' | 'txt'; shows?: 'pages' | 'words' | 'count' | 'notes'; drop: string; tag?: string; /** Rows become columns. */ turns?: boolean }
 const DOC = '.docx,.docm,.dotx,.dotm,.doc,.odt', DECK = '.pptx,.pptm,.ppsx,.ppsm,.potx,.potm,.ppt', BOOK = '.xlsx,.xlsm,.xltx,.xltm,.xls,.xlsb,.ods', COMMAS = '.csv,.tsv,.tab', ART = '.psd,.psb,.ai,.ait,.fig,.pen,.sketch,.xd,.idml,.ora,.kra,.svg';
 const PAPERS: Record<string, Paper> = {
   word: { opens: DOC, to: ['pdf', 'txt', 'html'], drop: 'word' }, word2pdf: { opens: `${DOC},.rtf`, to: ['pdf'], drop: 'word' }, word2text: { opens: `${DOC},.rtf`, to: ['txt', 'html', 'md', 'rtf'], shows: 'words', drop: 'word' }, word2pictures: { opens: `${DOC},.rtf`, to: PICTURES, drop: 'word' }, count: { opens: `${DOC},.rtf,.md,.txt,.html,.htm`, to: [], shows: 'count', drop: 'word' },
@@ -25,6 +26,7 @@ const PAPERS: Record<string, Paper> = {
   slides: { opens: DECK, to: ['pdf', 'png'], drop: 'slides' }, slides2pdf: { opens: DECK, to: ['pdf'], drop: 'slides' }, slides2pictures: { opens: DECK, to: PICTURES, drop: 'slides' }, notes: { opens: DECK, to: ['txt', 'docx', 'md'], shows: 'notes', drop: 'slides', tag: 'notes' },
   excel: { opens: BOOK, to: ['xlsx', 'pdf', 'csv'], drop: 'excel' }, commas: { opens: COMMAS, to: ['csv', 'xlsx', 'pdf'], drop: 'csv' }, csv2excel: { opens: COMMAS, to: ['xlsx'], drop: 'csv' }, excel2csv: { opens: BOOK, to: ['csv'], drop: 'excel' }, excel2pdf: { opens: `${BOOK},${COMMAS}`, to: ['pdf'], drop: 'excel' }, old2excel: { opens: '.xls,.ods,.xlsb,.xlt', to: ['xlsx'], drop: 'old' },
   svg2pdf: { opens: '.svg', to: ['pdf'], drop: 'svg' }, svg: { opens: '.svg', to: ['png', 'jpeg', 'webp', 'pdf'], drop: 'svg' }, ai2svg: { opens: '.ai,.ait', to: ['svg', 'pdf', 'png'], drop: 'ai' },
+  flip: { opens: `${BOOK},${COMMAS}`, to: ['xlsx', 'csv', 'pdf'], drop: 'csv-excel', tag: 'flipped', turns: true },
   flatten: { opens: '.pdf', to: ['pdf'], drop: 'pdf', tag: 'flat' },
 };
 const SIZES = [1, 2, 3, 4];
@@ -35,8 +37,10 @@ const safe = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 /** One small document tool, whichever it is opened as: put a file in, look at it, take it out as something else. */
 export const PaperTool: React.FC<ToolContextProps> = ({ attachedFiles, attachedText, preset }) => {
-  const { t, intlLocale } = useI18n(), r = PAPERS[preset!.paper as string], file = attachedFiles[0] ?? null, [text, setText] = useState(file || !(r.types || r.drop === 'csv' || r.shows === 'count') ? '' : attachedText), typed = !file && !!text.trim();
+  const { t, intlLocale } = useI18n(), r = PAPERS[preset!.paper as string], file = attachedFiles[0] ?? null, table = r.drop.startsWith('csv'), [text, setText] = useState(file || !(r.types || table || r.shows === 'count') ? '' : attachedText), typed = !file && !!text.trim();
   const from = useMemo(() => file ?? (typed ? text : null), [file, typed, text]);
+  /** Kept letter by letter, as in 007, until it goes to Excel. */
+  const raw = r === PAPERS.commas || (!!r.turns && (typeof from === 'string' || !!from && COMMAS.split(',').some((x) => from.name.toLowerCase().endsWith(x))));
   const [doc, setDoc] = useResult<Doc | null>(file, null), [told, setTold] = useResult(file, ''), [err, setErr] = useResult(from, ''), [reading, setReading] = useState(false), [busy, setBusy] = useState(''), [words, setWords] = useResult<string | null>(doc, null);
   const [to, setTo] = useState<To>(r.to[0]), [scale, setScale] = useState(2), [quality, setQuality] = useState(90), [sideways, setSideways] = useState(false), [one, setOne] = useState(false), [page, setPage] = useState(''), job = useRef(0), [lock, setLock] = useResult<{ again: boolean; ok: (word: string | null) => void } | null>(file, null), [word, setWord] = useState('');
   const state = useMemo(() => ({}), [doc, to, scale, quality, sideways, one, one && page]), [out, setOut] = useResult<{ blob: Blob; name: string; note?: string } | null>(state, null);
@@ -47,7 +51,8 @@ export const PaperTool: React.FC<ToolContextProps> = ({ attachedFiles, attachedT
     const wait = setTimeout(async () => {
       try {
         let got: { doc: Doc; told: string };
-        if (typeof from !== 'string' && !from.size) throw new Error(t('sm.empty')); if (typeof from === 'string') got = { doc: r.drop === 'csv' ? (await readDoc(new File([from], 'table.csv'), undefined, r === PAPERS.commas)).doc : await typedDoc(r.types ?? 'txt', 'text', from), told: '' }; else got = await readDoc(from, (again) => new Promise((ok) => { if (!off) setLock({ again, ok }); }), r === PAPERS.commas);
+        if (typeof from !== 'string' && !from.size) throw new Error(t('sm.empty')); if (typeof from === 'string') got = { doc: table ? (await readDoc(new File([from], 'table.csv'), undefined, raw)).doc : await typedDoc(r.types ?? 'txt', 'text', from), told: '' }; else got = await readDoc(from, (again) => new Promise((ok) => { if (!off) setLock({ again, ok }); }), raw);
+        if (r.turns) { const d = turned(got.doc); if (!d) throw new Error(t('sm.too-long')); got = { ...got, doc: d }; }
         if (off) return; setDoc(got.doc); setTold(got.told); setPage(''); if (got.doc.pages.length && r.to.includes('pdf') === false) setOne(false);
       } catch (e) { if (!off) { setDoc(null); setErr(`${typeof from === 'string' ? '' : `${from.name}: `}${e instanceof Error && /call stack|array length|allocation/i.test(e.message) ? t('sm.too-big') : (e as Error).message || t('img.conversionFailed')}`); } } finally { if (!off) setReading(false); }
     }, typeof from === 'string' ? 350 : 0);
@@ -62,10 +67,10 @@ export const PaperTool: React.FC<ToolContextProps> = ({ attachedFiles, attachedT
   const save = async () => {
     if (!doc) return; const ask = ++job.current, gone = () => job.current !== ask, tell = (i: number, of: number) => { if (!gone() && of > 1) setBusy(`${i + 1} / ${of}`); return gone(); }; setErr(''); setBusy(' ');
     try {
-      await new Promise((ok) => setTimeout(ok, 20)); let d = to === 'xlsx' && r === PAPERS.commas ? (await readDoc(typeof from === 'string' ? new File([from], 'table.csv') : from!)).doc : doc;
+      await new Promise((ok) => setTimeout(ok, 20)); let d = to === 'xlsx' && raw ? (await readDoc(typeof from === 'string' ? new File([from], 'table.csv') : from!)).doc : doc; if (r.turns && d !== doc) d = turned(d)!;
       if (r.shows === 'notes') { const l = notes.filter((n) => n.text); if (!l.length) throw new Error(t('sm.no-notes')); d = await typedDoc('html', doc.name, l.map((n) => `<h2>${n.name}</h2>${n.text.split(/\n+/).map((x) => `<p>${safe(x)}</p>`).join('')}`).join('')); }
       const got = await made(d, { to, scale, quality: quality / 100, sideways, flat: r.tag === 'flat', page: one && at && pages.length > 1 ? at.id : undefined }, tell); if (gone()) return;
-      const ext = got.file.split('.').pop(), name = typeof from === 'string' ? t(r.drop === 'csv' ? 'sm.table' : 'sm.text') : baseName((from as File).name);
+      const ext = got.file.split('.').pop(), name = typeof from === 'string' ? t(table ? 'sm.table' : 'sm.text') : baseName((from as File).name);
       setOut({ blob: got.blob, name: `${name}${r.tag ? `-${r.tag}` : ''}${one && pages.length > 1 && at ? `-${pages.indexOf(at) + 1}` : ''}.${ext}`, note: got.lost ? t('sm.lost', { count: got.lost }) : undefined });
     } catch (e) { if (gone() || (e as Error).name === 'AbortError') return; console.warn(e); setErr((e as Error).message === 'empty' ? t('sm.empty') : (e as Error).message || t('img.conversionFailed')); } finally { if (!gone()) setBusy(''); }
   };
@@ -77,7 +82,7 @@ export const PaperTool: React.FC<ToolContextProps> = ({ attachedFiles, attachedT
   return (
     <div className="field pap" style={{ gap: 12 }}>
       <DropZone accept={r.opens} label={t(`sm.drop-${r.drop}` as MessageKey)} detail={detail} />
-      {(r.types || r.drop === 'csv' || r.shows === 'count') && !file && <textarea className="mono" rows={r.shows === 'count' ? 8 : 9} aria-label={t('sm.type-here')} placeholder={t('text.pastePlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />}
+      {(r.types || table || r.shows === 'count') && !file && <textarea className="mono" rows={r.shows === 'count' ? 8 : 9} aria-label={t('sm.type-here')} placeholder={t('text.pastePlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />}
       {err && <div className="notice warn" role="alert">{err}</div>}
       {told && <div className="notice" role="status">{told}</div>}
       {lock && <form className="field" onSubmit={(e) => { e.preventDefault(); lock.ok(word); setLock(null); setWord(''); }}><span className="field-label">{t(lock.again ? 'sm.wrong-password' : 'sm.needs-password')}</span><div className="row"><input type="password" autoComplete="off" aria-label={t('sm.password')} value={word} onChange={(e) => setWord(e.target.value)} /><button type="submit" className="btn" disabled={!word}>{t('sm.open')}</button></div></form>}

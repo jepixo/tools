@@ -111,7 +111,8 @@ async function grid(n: TableNode, o: ToShapes): Promise<Node[]> {
   if (n.stroke && n.strokeW) { const subs: Sub[] = []; let x = 0, y = 0; for (const w of [0, ...n.cols]) { x += w; subs.push({ closed: false, pts: [{ x, y: 0 }, { x, y: n.h }] }); } for (const h of [0, ...n.rows]) { y += h; subs.push({ closed: false, pts: [{ x: 0, y }, { x: n.w, y }] }); } kids.push(make.path({ x: n.x, y: n.y, w: n.w, h: n.h }, subs, { rot: n.rot, stroke: n.stroke, strokeW: n.strokeW, fill: null, name: 'Lines' })); }
   if (!kids.length) return [n]; const { opacity, blend, hidden, locked, clip, shadow, styles, fade } = n; return [{ ...make.group(kids, n.name), id: n.id, open: false, opacity, blend, hidden, locked, clip, shadow, styles, fade }];
 }
-async function shaped(n: Node, o: ToShapes): Promise<Node[]> {
+/** One layer as shapes, without a word about it. The small tools ask for it directly. */
+export async function shaped(n: Node, o: ToShapes): Promise<Node[]> {
   if (n.locked) return [n]; if (n.type === 'group') { const kids: Node[] = []; for (const k of n.kids) kids.push(...(await shaped(k, o))); return kids.some((k, i) => k !== n.kids[i]) ? [{ ...n, kids, ...unionBox(kids) } as GroupNode] : [n]; }
   if (n.type === 'text') return letters(n, o); if (n.type === 'table') return grid(n, o); if (n.type === 'redact') return [{ ...toPath({ ...make.rect({ x: n.x, y: n.y, w: n.w, h: n.h }, { fill: '#000000', stroke: null, name: n.name }), rot: n.rot }), id: n.id }]; if (n.type === 'image') return o.pictures ? coloured(n, o.pictures) : [n]; return canPath(n) ? [toPath(n)] : [n];
 }
