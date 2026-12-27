@@ -1,8 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 import JSZip from 'jszip';
 import fs from 'node:fs';
-import path from 'node:path';
-import { body, expect, open, save, stat, test, warn } from './kit';
+import { body, expect, open, save, stat, test as base, warn } from './kit';
 import { clear, feed, heard, slide } from './media-read';
 import { clip, DETAIL, gif, SECONDS, watch, type Made } from './clips';
 import { deck } from './make-docs';
@@ -11,6 +10,16 @@ import { pdf, wav } from './fixtures';
 import { filmFile } from './studio/films';
 
 /* What used to be only in the studios: the microphone, the spectrum, the scopes, a part that is hidden, a steady picture and slides as a film. */
+/* A presentation names fonts that the studio asks Google Fonts for. The site's own letters are given instead, and anything else that leaves the site fails the test. */
+const FONTS = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net\/fontsource)\//;
+const OPEN = { 'access-control-allow-origin': '*' };
+const test = base.extend<{ strict: void }>({
+  strict: [async ({ page }, use) => {
+    const wrong: string[] = []; await page.route(FONTS, (r) => { const u = new URL(r.request().url()); return u.hostname === 'fonts.googleapis.com' ? r.fulfill({ contentType: 'text/css', headers: OPEN, body: u.searchParams.getAll('family').map((f) => `@font-face { font-family: "${f.split(':')[0]}"; src: url(https://fonts.gstatic.com/s/any.woff2); }`).join('\n') }) : r.fulfill({ contentType: 'font/ttf', headers: OPEN, path: 'public/fonts/Lexend-Regular.ttf' }); });
+    page.on('pageerror', (e) => wrong.push(`uncaught: ${e.message}`)); page.on('request', (r) => { const u = new URL(r.url()); if (u.protocol.startsWith('http') && u.hostname !== 'localhost' && !FONTS.test(r.url())) wrong.push(`went outside: ${r.url()}`); }); page.on('response', (r) => { if (r.status() >= 400) wrong.push(`${r.status()}: ${r.url()}`); });
+    await use(); expect(wrong).toEqual([]);
+  }, { auto: true }],
+});
 test.describe.configure({ timeout: 120_000 });
 const button = (page: Page, name: string | RegExp) => body(page).getByRole('button', { name, ...(typeof name === 'string' && { exact: true }) });
 const go = (page: Page) => button(page, /^export$/i), picture = (page: Page) => button(page, 'Save the picture');
@@ -85,7 +94,7 @@ test.describe('remove one sound', () => {
 const scope = (page: Page, look: string) => page.locator(`canvas[data-scope=${look}]`), drawn = async (page: Page) => { for (const l of ['wave', 'parade', 'hist', 'vector']) await expect(scope(page, l)).toHaveAttribute('data-drawn', '1', { timeout: 30_000 }); };
 /** Where the dots of a scope lie, as shares: the middle of what is brighter than its grid. */
 const dots = (page: Page, look: string) => scope(page, look).evaluate((c: HTMLCanvasElement) => { const { data: d } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height); let n = 0, x = 0, y = 0; for (let i = 0; i < d.length; i += 4) { const px = (i / 4) % c.width; if (px < 40 || Math.max(d[i], d[i + 1], d[i + 2]) < 190) continue; n++; x += px; y += Math.floor(i / 4 / c.width); } return { n, x: x / n / c.width, y: y / n / c.height }; });
-const flat = (browser: Browser, name: string, colour: string) => clip(browser, `flat-${name}`, { seconds: 1, draw: `g.fillStyle = '${colour}'; g.fillRect(0, 0, w, h);` }), film = async (page: Page, slug: string, f: string) => { await open(page, slug); await feed(page, f); await expect(page.locator('.vid-stage canvas').first()).toBeVisible({ timeout: 30_000 }); };
+const flat = (browser: Browser, name: string, colour: string) => clip(browser, `flat-${name}`, { seconds: 1, draw: `g.fillStyle = '${colour}'; g.fillRect(0, 0, w, h);` }), film = async (page: Page, slug: string, f: string) => { await open(page, slug); await page.locator('.dropzone input[type=file]').first().setInputFiles(f); await expect(page.locator('.vid-stage canvas').first()).toBeVisible({ timeout: 30_000 }); };
 test.describe('scopes', () => {
   test('a bright film stands high, a dark one low', async ({ page, browser }) => { await film(page, 'video-scopes', await flat(browser, 'white', '#f4f4f4')); await drawn(page); await expect.poll(async () => (await dots(page, 'wave')).y).toBeLessThan(0.2); await clear(page); await film(page, 'video-scopes', await flat(browser, 'dark', '#181818')); await drawn(page); await expect.poll(async () => (await dots(page, 'wave')).y).toBeGreaterThan(0.75); });
   test('they follow the film', async ({ page, browser }) => { await film(page, 'video-scopes', await clip(browser, 'apart-colours', { seconds: 4, draw: SECONDS, hz: 1000 })); await drawn(page); const at = async (x: number) => { const s = page.locator('.vid-strip'), b = (await s.boundingBox())!; await s.click({ position: { x: b.width * x, y: 20 } }); await page.waitForTimeout(900); return scope(page, 'vector').evaluate((c: HTMLCanvasElement) => c.toDataURL()); }; expect(await at(0.1)).not.toBe(await at(0.6)); });
@@ -161,5 +170,5 @@ test.describe('@stress much of it', () => {
   test('a hundred slides', async ({ page }) => { await open(page, 'slides-to-video'); await feed(page, await deck('long.pptx', 100)); await expect(page.locator('.vid-stage canvas').first()).toBeVisible({ timeout: 300_000 }); await each(page, 0.5); await pick(page, 'From one to the next', 'Straight cut'); await pick(page, 'Make a', 'GIF'); await pick(page, 'Size of the GIF', '240p'); await go(page).click(); await expect(page.locator('.dl-link')).toBeVisible({ timeout: 300_000 }); expect((await gif(page, await save(page))).seconds).toBeCloseTo(50, 0); });
   test('scopes keep up with a 4K film', async ({ page, browser }) => { await film(page, 'video-scopes', await clip(browser, 'apart-4k', { seconds: 2, w: 3840, h: 2160, fps: 10, draw: DETAIL, bits: 8e6 })); await drawn(page); await button(page, 'Play').click(); await page.waitForTimeout(3000); await expect(button(page, 'Play')).toBeVisible({ timeout: 20_000 }); await picture(page).click(); expect((await save(page)).name).toMatch(/scopes/); });
   test('looked at and called off ten times, then once to the end', async ({ page, browser }) => { await film(page, 'stabilize-video', await shaky(browser, 12)); for (let i = 0; i < 10; i++) { await expect(button(page, 'Cancel')).toBeVisible(); await button(page, 'Cancel').click(); await button(page, 'Look at the film').click(); } await expect(page.locator('.vid-note').first()).toContainText(/larger|mirroring/, { timeout: 200_000 }); await expect(go(page)).toBeEnabled(); });
-  test('two hours of film open in the scopes', async ({ page, browser }) => { await film(page, 'video-scopes', await filmFile(browser, 'two-hours', { seconds: 7200, fps: 2 })); await drawn(page); expect(path.extname('x.png')).toBe('.png'); });
+  test('two hours of film open in the scopes', async ({ page, browser }) => { await film(page, 'video-scopes', await filmFile(browser, 'two-hours', { seconds: 7200, fps: 2 })); await drawn(page); await picture(page).click(); await save(page); });
 });

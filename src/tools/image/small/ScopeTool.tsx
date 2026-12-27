@@ -24,7 +24,7 @@ export const PhotoScopes: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const save = async () => { if (!photo || !file) return; setBusy(true); setErr(''); try { setOut({ blob: await scopePicture(photo, (l) => t(scopeName(l)), true), name: `${baseName(file.name)}-scopes.png` }); } catch (e) { console.warn(e); setErr(t('img.conversionFailed')); } finally { setBusy(false); } };
   const Stat = ({ name, value }: { name: string; value: string }) => <div className="stat-card"><span className="stat-val">{value}</span><span className="stat-label">{name}</span></div>;
   return (
-    <div className="field" style={{ gap: 12 }}>
+    <div className="field sco" style={{ gap: 12 }}>
       <DropZone accept={`image/*,${RAW}`} label={t('sco.drop')} detail={size || undefined} />
       {err && <div className="notice warn" role="alert">{err}</div>}
       {photo && light && <><div className="sco-photo"><canvas ref={view} role="img" aria-label={file!.name} /></div>
