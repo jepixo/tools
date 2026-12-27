@@ -20,7 +20,7 @@ static inline F least(F a, F b) { return a < b ? a : b; }
 
 /* The same order as FIELDS in solver.ts. Places, speeds and pushes have four numbers a point, the last one is 0. */
 struct Net {
-  I n, count, threads, straight, bends, longs, sewn, touches, room, solids, fine, self, floor, looks;
+  I n, count, threads, straight, bends, longs, sewn, touches, room, solids, fine, self, floor, looks, bags;
   F h, gravity, drag, slow, cap, spacing, thick, margin, floorRough, rough, fold, coat;
   V *x, *p, *v, *wind, *air, *from, *goal, *seen; F *w; F *uv; I *of, *mate, *quads;
   I *ta, *tb; F *tl, *ti, *tm, *pulled;
@@ -30,7 +30,7 @@ struct Net {
   I *c4; F *cs; I *o4; F *os;
   I *cell, *list, *key; F *flat; I cells;
   F *shapes; I stale; I back;
-  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell;
+  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas;
 };
 struct Net net;
 struct Net *at(void) { return &net; }
@@ -82,6 +82,20 @@ static void sews(struct Net *s, F h, I first) {
   for (I i = 0; i < s->sewn; i++) { I a = s->sa[i], b = s->sb[i]; V d = SUB(x[a], x[b]); F l = root(dot(d, d)); if (s->ss[i] < 0) { s->sg[i] = l; continue; } F g = s->sg[i] = first ? most(0, s->sg[i] - s->ss[i] * h) : s->sg[i], sum = w[a] + w[b]; if (l <= g || l < 1e-9f || sum == 0) continue; F k = (l - g) / sum, e = k / l; x[a] = SUB(x[a], MUL(d, ALL(e * w[a]))); x[b] = ADD(x[b], MUL(d, ALL(e * w[b]))); if (g == 0 && !first) s->sp[i] += (k * soft - s->sp[i]) * .05f; }
 }
 
+/* Air in something sewn shut. It takes up a certain room, and pushes the cloth out all around until it has it. Of what is not quite shut, some of the push gets lost.
+ * `bagOf` says for each sheet which bag it is a part of, from 1 on, and below 0 when its front looks into the bag. `bagAim` is the room it wants, and how easily it gives (two numbers a bag). */
+static void airs(struct Net *s, F h) {
+  V *x = s->x, quarter = ALL(.25f), *way = s->goal; F *w = s->w; I *q = s->quads, *of = s->of;
+  for (I b = 0; b < s->bags; b++) {
+    F aim = s->bagAim[b * 2], ease = s->bagAim[b * 2 + 1] / (h * h); V mid = ALL(0); I many = 0; for (I k = 0; k < s->count; k++) { I g = s->bagOf[of[q[k * 4]]]; if (g != b + 1 && g != -b - 1) continue; mid = ADD(mid, x[q[k * 4]]); many++; } if (!many) continue; mid = MUL(mid, ALL(1 / (F)many));
+    F room = 0, sum = 0; for (I k = 0; k < s->count; k++) {
+      I *c = q + k * 4, g = s->bagOf[of[c[0]]]; if (g != b + 1 && g != -b - 1) continue; V n = MUL(cross(SUB(x[c[2]], x[c[0]]), SUB(x[c[3]], x[c[1]])), ALL(g > 0 ? .5f : -.5f)), m = MUL(ADD(ADD(x[c[0]], x[c[1]]), ADD(x[c[2]], x[c[3]])), quarter);
+      way[k] = n = MUL(n, quarter); room += dot(SUB(m, mid), n) * (4 / 3.f); sum += dot(n, n) * (w[c[0]] + w[c[1]] + w[c[2]] + w[c[3]]) * 4;
+    }
+    s->bagHas[b] = room; F lack = aim - room; if (sum < 1e-20f) continue; F l = lack / (sum + ease), top = s->spacing * .12f;
+    for (I k = 0; k < s->count; k++) { I *c = q + k * 4, g = s->bagOf[of[c[0]]]; if (g != b + 1 && g != -b - 1) continue; V n = way[k]; F far = root(dot(n, n)) * (l < 0 ? -l : l) * w[c[0]], e = far > top ? l * top / far : l; for (I j = 0; j < 4; j++) x[c[j]] = ADD(x[c[j]], MUL(n, ALL(e * w[c[j]]))); }
+  }
+}
 /* Where it touches itself */
 static I pair(struct Net *s, V *x, I c, I i, I a, I b, I d, F close, I old, I end) {
   V A = x[a], e = SUB(x[b], A), f = SUB(x[d], A), n = cross(e, f); F l2 = dot(n, n); if (l2 < 1e-18f) return c; V r = SUB(x[i], A); F g = dot(r, n) / root(l2); if (g > close || g < -close) return c;
@@ -198,7 +212,7 @@ void run(void) {
   for (I k = 1; k <= N; k++) {
     push(s, h, k & 1 ? 2 : 0); F part = (F)k / (F)N;
     for (I i = 0; i < s->n; i++) { p[i] = x[i]; x[i] = w[i] > 0 ? ADD(x[i], MUL(v[i], hh)) : ADD(x[i], MUL(SUB(aim[i], x[i]), ALL(1 / (F)(N - k + 1)))); } (void)part;
-    sews(s, h, 1); longs(s); threads(s, k > N - 4); bends(s); sews(s, h, 0); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor || s->walls) hits(s, k);
+    sews(s, h, 1); if (s->bags) airs(s, h); longs(s); threads(s, k > N - 4); bends(s); sews(s, h, 0); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor || s->walls) hits(s, k);
     for (I i = 0; i < s->n; i++) v[i] = MUL(SUB(x[i], p[i]), e);
   }
 }
