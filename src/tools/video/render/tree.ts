@@ -80,6 +80,8 @@ export const RAYS = `uniform sampler2D BOXES,CORNERS;uniform usampler2D WAYS;uni
 vec4 TT(int k,int i){return texelFetch(TAB,ivec2(k,i),0);}
 /** The thing a ray starts from, if it cannot meet itself. */
 int NOT_=-1;
+/** 1 has clear things that gather light keep it all, as that light is counted where it lands. */
+int SHUT=0;
 struct Hit{float t;vec3 n,g;int stuff;};
 vec3 grown(float w){float a=floor(w/4096.),b=w-a*4096.;vec2 q=vec2(a,b)/4095.*2.-1.;vec3 n=vec3(q.x,1.-abs(q.x)-abs(q.y),q.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);return normalize(n);}
 int side6(vec3 d){vec3 a=abs(d);return a.x>a.y&&a.x>a.z?(d.x<0.?1:0):a.y>a.z?(d.y<0.?3:2):(d.z<0.?5:4);}
@@ -105,9 +107,9 @@ vec3 open(vec3 o,vec3 d,float far,float dice){vec3 v=1./(d+vec3(equal(d,vec3(0.)
 #endif
     int n=int(i);ivec2 b=ivec2((n&511)<<1,n>>9);vec4 lo=texelFetch(BOXES,b,0),hi=texelFetch(BOXES,b+ivec2(1,0),0);int row=n/341;uvec4 w=texelFetch(WAYS,ivec2((n-row*341)*3+(s>>1),row),0);uvec2 l=(s&1)==0?w.xy:w.zw;
     vec3 p=lo.xyz*v-ov,q=hi.xyz*v-ov,mn=min(p,q),mx=max(p,q);float a=max(max(mn.x,mn.y),max(mn.z,0.)),e=min(min(mx.x,mx.y),min(mx.z,far));
-    if(a>e){i=l.y;continue;}if(lo.w==0.){i=l.x;continue;}if(lo.w<-1.5){int e=int(hi.w);if(e!=NOT_){vec4 I=TT(5,e),J=TT(6,e),K=TT(7,e);vec3 O=vec3(dot(I,vec4(o,1.)),dot(J,vec4(o,1.)),dot(K,vec4(o,1.))),D=vec3(dot(I.xyz,d),dot(J.xyz,d),dot(K.xyz,d));float A=dot(D,D),B=dot(O,D),C=dot(O,O)-1.,q2=B*B-A*C;if(q2>0.&&!(B>0.&&C>-.02)){q2=sqrt(q2);float z=(-B-q2)/A;if(z<=1e-5||C<0.)z=(q2-B)/A;if(z>0.&&z<far){float see=TT(4,e).a;if(see<=0.)pass*=TT(4,e).rgb;else if(see>=1.||fract(dice+float(e)*.618034)<=see)return vec3(0.);}}}i=l.y;continue;}if(lo.w<0.){if(int(hi.w)==NOT_){i=l.y;continue;}back=l.y;i=l.x;continue;}
+    if(a>e){i=l.y;continue;}if(lo.w==0.){i=l.x;continue;}if(lo.w<-1.5){int e=int(hi.w);if(e!=NOT_){vec4 I=TT(5,e),J=TT(6,e),K=TT(7,e);vec3 O=vec3(dot(I,vec4(o,1.)),dot(J,vec4(o,1.)),dot(K,vec4(o,1.))),D=vec3(dot(I.xyz,d),dot(J.xyz,d),dot(K.xyz,d));float A=dot(D,D),B=dot(O,D),C=dot(O,O)-1.,q2=B*B-A*C;if(q2>0.&&!(B>0.&&C>-.02)){q2=sqrt(q2);float z=(-B-q2)/A;if(z<=1e-5||C<0.)z=(q2-B)/A;if(z>0.&&z<far){float see=TT(4,e).a;if(see<=0.){if(SHUT>0&&see<0.)return vec3(0.);pass*=TT(4,e).rgb;}else if(see>=1.||fract(dice+float(e)*.618034)<=see)return vec3(0.);}}}i=l.y;continue;}if(lo.w<0.){if(int(hi.w)==NOT_){i=l.y;continue;}back=l.y;i=l.x;continue;}
     int many=int(lo.w),f=int(l.x),what=int(hi.w);float see=TT(4,what).a;for(int j=0;j<many;j++){int t=f+j,r=t/341;ivec2 c=ivec2((t-r*341)*3,r);vec3 A=texelFetch(CORNERS,c,0).xyz,E=texelFetch(CORNERS,c+ivec2(1,0),0).xyz-A,F=texelFetch(CORNERS,c+ivec2(2,0),0).xyz-A,P=cross(d,F);float det=dot(E,P);if(abs(det)<1e-12)continue;det=1./det;vec3 T=o-A;float u=dot(T,P)*det;if(u<0.||u>1.)continue;vec3 Q=cross(T,E);float vv=dot(d,Q)*det;if(vv<0.||u+vv>1.)continue;float z=dot(F,Q)*det;if(z<=0.||z>=far)continue;
-      if(see<=0.){pass*=TT(4,what).rgb;continue;}if(see<1.&&fract(dice+float(t)*.618034)>see)continue;return vec3(0.);}
+      if(see<=0.){if(SHUT>0&&see<0.)return vec3(0.);pass*=TT(4,what).rgb;continue;}if(see<1.&&fract(dice+float(t)*.618034)>see)continue;return vec3(0.);}
     i=l.y;}
   return pass;}
 `;
