@@ -1,7 +1,7 @@
 name: Fire checks (scratch branch, never merged)
 on:
   push:
-    branches: [fire-checks, fire-checks-page]
+    branches: [fire-checks, fire-checks-page, fire-checks-all]
 permissions:
   contents: write
 concurrency:
@@ -31,8 +31,8 @@ jobs:
   studio:
     if: github.ref_name == 'fire-checks'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    strategy: { fail-fast: false, matrix: { include: [{ name: fire, what: studio/fire }, { name: wide, what: 'studio/shots -g desktop' }, { name: phone, what: 'studio/shots -g "upright|sideways"' }, { name: film, what: 'studio/shots -g words' }] } }
+    timeout-minutes: 22
+    strategy: { fail-fast: false, matrix: { include: [{ name: fire, what: studio/fire studio/shader studio/graph-ui }, { name: words, what: 'studio/shots -g words' }, { name: blast, what: 'studio/shots -g blast' }, { name: camp, what: 'studio/shots -g camp' }, { name: smoke, what: 'studio/shots -g smoke' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -47,3 +47,15 @@ jobs:
           [ -d out ] || exit 0
           git checkout -q --orphan fire-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/fire-out-$NAME
         env: { NAME: "${{ matrix.name }}" }
+  all:
+    if: github.ref_name == 'fire-checks-all'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: rm e2e/studio/shots.spec.ts && npm run test:e2e -- --shard=${{ matrix.part }}/4 2>&1 | grep -v WebServer
+        shell: bash
