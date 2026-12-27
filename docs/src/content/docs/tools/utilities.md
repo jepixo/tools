@@ -10,6 +10,6 @@ title: "Utilities"
 | --- | --- |
 | QR Code Generator | Generate downloadable PNG QR codes for any link or text |
 | Password Generator | Cryptographically random passwords via Web Crypto |
-| Color Converter | Pick colors and convert between HEX and RGB |
+| Color Converter | Paste any color and get HEX, RGB, HSL, CMYK, OKLCH, LAB and more |
 | World Time Zones | View current times across major global time zones |
 | Random Picker & Teams | Pick a random winner or split a list into balanced teams |

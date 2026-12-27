@@ -263,7 +263,7 @@ const tools: ToolMessages = {
   'exam-photo': ['Foto y firma para exámenes', 'Ajusta fotos y firmas a un tamaño en KB y ancho exactos'],
   'qr': ['Generador de códigos QR', 'Descarga códigos QR en PNG para enlaces o texto'],
   'pw': ['Generador de contraseñas', 'Contraseñas aleatorias seguras con Web Crypto'],
-  'color': ['Conversor de colores', 'Elige colores y convierte entre HEX y RGB'],
+  'color': ['Conversor de colores', 'Pega un color en cualquier formato y obtén HEX, RGB, HSL, CMYK, OKLCH, LAB y más'],
   'tz': ['Zonas horarias del mundo', 'Hora actual en las principales zonas'],
   'picker': ['Sorteo y equipos', 'Elige un ganador al azar o reparte en equipos'],
 };

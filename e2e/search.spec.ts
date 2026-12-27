@@ -114,7 +114,7 @@ const WANTS: Record<string, string[]> = {
   'Pomodoro Timer': ['study timer'],
   'QR Code Generator': ['qr code for wifi', 'link to qr'],
   'Password Generator': ['strong password'],
-  'Color Converter': ['rgb to hex', 'colour picker'],
+  'Color Converter': ['rgb to hex', 'colour picker', 'hex to cmyk', 'convert cmyk to hex', 'hsl to rgb', 'hex to oklch', 'oklch to hex', 'lab to rgb', 'hsv to hsl', 'rgb to xyz', 'color name finder'],
   'World Time Zones': ['ist to est'],
   'Random Picker & Teams': ['spin the wheel', 'random name picker'],
   'Reverb': ['make my voice sound like in a hall'],

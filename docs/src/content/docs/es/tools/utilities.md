@@ -10,6 +10,6 @@ title: "Utilidades"
 | --- | --- |
 | Generador de códigos QR | Descarga códigos QR en PNG para enlaces o texto |
 | Generador de contraseñas | Contraseñas aleatorias seguras con Web Crypto |
-| Conversor de colores | Elige colores y convierte entre HEX y RGB |
+| Conversor de colores | Pega un color en cualquier formato y obtén HEX, RGB, HSL, CMYK, OKLCH, LAB y más |
 | Zonas horarias del mundo | Hora actual en las principales zonas |
 | Sorteo y equipos | Elige un ganador al azar o reparte en equipos |
