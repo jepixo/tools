@@ -1,4 +1,9 @@
 import { type Page } from '@playwright/test';
+import fs from 'node:fs';
+import { FABRICS } from '../../src/tools/video/cloth/fabrics';
+import { dress, weigh } from '../../src/tools/video/cloth/dress';
+import { pose, readBody, skin } from '../../src/tools/video/cloth/person';
+import { Solver, type Scene } from '../../src/tools/video/cloth/solver';
 import { ALL, at, choose, expect, menu, seek, shut, still, test, undo } from './kit';
 
 /* Cloth in the node editor: it falls, hangs and lies on things, it is the same every time, it takes a print, it tears, seams pull pieces together, and it can be made ahead. A machine for tests has no graphics card, so these cloths are small. */
@@ -53,4 +58,14 @@ test('a cloth is baked and plays from its pictures', async ({ vid: page }) => {
 test('a cloth moves while the film plays', async ({ vid: page }) => {
   test.setTimeout(120_000); await black(page); await lay(page, [...SHEET().map((n) => (n.id === 'pins' ? { ...n, v: { 's.clothpin.off': 0.05 } } : n)), OVER]); await exact(page, 0); const count = () => page.evaluate(() => { const c = window.S().engine.picture as HTMLCanvasElement, g = document.createElement('canvas'); g.width = 32; g.height = 18; const x = g.getContext('2d')!; x.drawImage(c, 0, 0, 32, 18); const d = x.getImageData(8, 3, 16, 5).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 40) n++; return n; });
   expect(await count()).toBeGreaterThan(20); await page.evaluate(() => { const e = window.S().engine; e.quality = 0.5; e.play(); }); await expect.poll(count, { timeout: 40_000, intervals: [100] }).toBeLessThan(8); await page.evaluate(() => window.S().engine.pause());
+});
+test('a mannequin gets sewn into a dress and walks in it', async ({ vid: page }) => {
+  test.setTimeout(180_000); await black(page); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Cloth', 'Mannequin in a dress'); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'clothbody')).toBe(true); await shut(page);
+  const l = await nodes(page); await lay(page, l.map((n) => (n.op === 'clothpiece' ? { ...n, v: { ...n.v, 's.clothpiece.detail': 24 } } : n))); const d = await exact(page, 2.6), body = mean(d, 0.47, 0.35, 0.53, 0.5), legs = mean(d, 0.44, 0.78, 0.56, 0.92); expect(body[0]).toBeGreaterThan(50); expect(body[0]).toBeGreaterThan(body[1] * 2); expect(legs[1]).toBeGreaterThan(10); expect(legs[0]).toBeLessThan(legs[1] * 1.5);
+});
+for (const detail of [64, 96, 128]) test(`the dress stays on through a walk at ${detail}`, () => {
+  test.setTimeout(240_000); const f = fs.readFileSync('src/tools/video/cloth/person.bin'), b = readBody(f.buffer.slice(f.byteOffset, f.byteOffset + f.length) as ArrayBuffer), who = { x: new Float32Array(b.n * 3), n: new Float32Array(b.n * 3), firm: b.firm, rough: 0.5 };
+  const s: Scene = { ...dress(FABRICS.find((x) => x.id === 'silk')!.feel, detail), solids: [], bodies: [who], cuts: [], forces: [], gravity: 9.81, air: 1, floor: true, floorRough: 0.5, self: true, fine: 8, seed: 3 }; let cloth: Solver | undefined, chest = 0;
+  for (let i = 0; i <= 200; i++) { const p = pose(i / 60, { pace: 0.6, dressed: 1.1 }); skin(b, p, who.x, who.n); s.gravity = weigh(i / 60); cloth ??= new Solver(s); cloth.step(s); chest = p.at[2][1]; }
+  const { m, x } = cloth!; let low = 9; for (let i = 0; i < m.n; i++) if (m.uv[i * 2 + 1] > m.size[0][1] * 0.93) low = Math.min(low, x[i * 4 + 1]); expect(low - chest).toBeGreaterThan(0.15);
 });

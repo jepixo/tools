@@ -18,21 +18,24 @@ const align = (a: V3, b: V3): M3 => { const la = Math.hypot(...a), lb = Math.hyp
 const down = (fore: number, out: number): V3 => [Math.sin(out * rad), -Math.cos(fore * rad) * Math.cos(out * rad), Math.sin(fore * rad) * Math.cos(out * rad)];
 
 export interface Body { /** Points. */ n: number; rest: Float32Array; quads: Uint16Array; bone: Uint8Array; share: Uint8Array; /** Those that cloth can lie on. Hands, feet and face are too fine for it. */ firm: Uint32Array }
-let kept: Promise<Body> | undefined;
+let kept: Promise<Body> | undefined, here: Body | undefined;
 export const readBody = (b: ArrayBuffer): Body => {
   const d = new DataView(b), n = d.getUint32(0, true), m = d.getUint32(4, true), at = Array.from({ length: 6 }, (_, i) => d.getFloat32(8 + i * 4, true)), p = new Uint16Array(b, 32, n * 3), rest = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) rest[i] = (at[i % 3] + (p[i] / 65535) * (at[3 + (i % 3)] - at[i % 3])) * SCALE;
   let o = 32 + n * 6; const quads = new Uint16Array(b.slice(o, o + m * 8)); o += m * 8; const bone = new Uint8Array(b, o, n * 3), share = new Uint8Array(b, o + n * 3, n * 3), firm: number[] = []; for (let i = 0; i < n; i++) { const k = bone[i * 3], part = k < MIDDLE ? k : MIDDLE + ((k - MIDDLE) % SIDE); if (BONES[part] !== 'hand' && BONES[part] !== 'foot' && !(BONES[part] === 'head' && rest[i * 3 + 2] > 0.06 * SCALE)) firm.push(i); }
   return { n, rest, quads, bone, share, firm: Uint32Array.from(firm) };
 };
 /** Fetches the mesh the first time somebody needs it. */
-export const body = (): Promise<Body> => (kept ??= fetch(new URL('./person.bin', import.meta.url)).then((r) => r.arrayBuffer()).then(readBody).catch((e) => { kept = undefined; throw e; }));
+export const body = (): Promise<Body> => (kept ??= fetch(new URL('./person.bin', import.meta.url)).then((r) => r.arrayBuffer()).then((b) => (here = readBody(b))).catch((e) => { kept = undefined; throw e; }));
+
+/** The mesh, once it is there. */
+export const ready = () => here;
 
 /** What each bone does at a moment: how it is turned in the room, and where its joint is. */
 export interface Pose { turn: M3[]; at: V3[]; from: V3[]; speed: number }
-export interface Moves { /** 0 stands, 1 walks, 2 strides. */ pace: number; /** Seconds until it lowers its arms, so that it can be dressed first. */ dressed: number; /** Turns around on the spot, in degrees a second. */ spin?: number }
+export interface Moves { /** 0 stands, 1 walks, 2 strides. */ pace: number; /** Seconds until it lowers its arms, so that it can be dressed first. 0 has them down from the start. */ dressed: number; /** Turns around on the spot, in degrees a second. */ spin?: number }
 export function pose(t: number, { pace, dressed, spin = 0 }: Moves): Pose {
   const all: V3[] = [...AT, ...AT.slice(MIDDLE).map(([x, y, z]): V3 => [-x, y, z])].map(([x, y, z]): V3 => [x * SCALE, y * SCALE, z * SCALE]), up = (i: number) => (i >= MIDDLE + SIDE ? (PARENT[i - SIDE] >= MIDDLE ? PARENT[i - SIDE] + SIDE : PARENT[i - SIDE]) : PARENT[i]);
-  const start = dressed + 0.6, go = ease((t - start) / 1.4) * Math.min(1, Math.max(0, pace) * 4), arms = 1 - ease((t - dressed) / 1.1), ph = Math.max(0, t - start) * (3.1 + 2.3 * pace), sw = Math.sin(ph), breath = Math.sin(t * 1.7) * 0.6, turn: M3[] = [], big = 0.7 + 0.3 * pace;
+  const start = dressed > 0 ? dressed + 0.6 : 0, go = ease((t - start) / 1.4) * Math.min(1, Math.max(0, pace) * 4), arms = dressed > 0 ? 1 - ease((t - dressed) / 1.1) : 0, ph = Math.max(0, t - start) * (3.1 + 2.3 * pace), sw = Math.sin(ph), breath = Math.sin(t * 1.7) * 0.6, turn: M3[] = [], big = 0.7 + 0.3 * pace;
   const whole = about(1, spin * Math.max(0, t - start)), put = (i: number, m: M3) => { turn[i] = times(whole, m); };
   put(0, turned(2 * go, -7 * sw * go * big, 3.2 * Math.cos(ph) * go)); put(1, turned(2 * go, -2 * sw * go, 0.8 * Math.cos(ph) * go)); put(2, turned(2.5 * go - breath * 0.5, 6 * sw * go * big, -1.8 * Math.cos(ph) * go)); put(3, turned(1 * go, 3 * sw * go, -0.6 * Math.cos(ph) * go)); put(4, turned(-1 * go, 0.8 * sw * go, 0));
   const low: number[] = []; for (const s of [1, -1]) {
