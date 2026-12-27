@@ -1,0 +1,29 @@
+import { HEAD } from './gpu';
+import { BOUNCE, FILM, GRAIN, LAMPS, POINT, ROOM } from './light';
+import { SURFACE } from './real';
+import { SHADOWS } from './stage';
+
+/** The drawn look: light falls in steps, shadows have a colour of their own, the edge that faces away from us catches light, and ink runs along everything.
+ *  It is drawn like the realistic one, only with less to work out. */
+export const CEL = (ground: boolean) => `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(false)}uniform float EXPO,STEPS,SOFTLY,RIM,FADE,DARK;uniform vec3 SHADE,MID;uniform int CATCH;out vec4 o;
+/** Rounds down to steps, with an edge that is as sharp as a point of the picture or as soft as is wanted. */
+float cut(float x,float n){x=clamp(x,0.,1.)*n;float f=fract(x),w=max(SOFTLY*.5,min(fwidth(x),.5));return min((floor(x)+smoothstep(1.-w,1.,f))/max(n-1.,1.),1.);}
+void main(){Pt s=surface();float see=1.;if(s.sheer>0.)see=1.-s.sheer*.7;
+  /* All lamps together, as a share of what they could give. */
+  float got=0.,all=1e-3;vec3 tone=vec3(0.),h=s.v;for(int i=0;i<MANY;i++){float far;vec4 l=lamp(i,s.p,far);float c=dot(LC[i].rgb,vec3(.3,.6,.1))*l.w,nl=dot(s.n,l.xyz),k=nl>-.05?seen(i,s.p+s.g*SLIP):0.;k=smoothstep(.35,.65,k);got+=c*clamp(nl*1.05+.08,0.,1.)*k;all+=c;tone+=LC[i].rgb*l.w;if(i==0)h=normalize(s.v+l.xyz);}
+  float v=${ground ? 'smoothstep(.2,.8,got/all/max(dot(s.n,normalize(LP[0].xyz)),.2))' : 'cut(pow(got/all,.8),STEPS)'};tone/=max(max(tone.r,max(tone.g,tone.b)),1e-3);
+  ${ground ? 'float far=smoothstep(FADE*.35,FADE,length(s.p.xz-MID.xz));if(CATCH>0){o=vec4(SHADE*SHADE*.4*(1.-v)*DARK*(1.-far),(1.-v)*DARK*(1.-far));return;}' : ''}
+  vec3 light=mix(tone,vec3(1.),.4)*1.12,c=s.base*mix(SHADE,light,v);float nv=max(dot(s.n,s.v),0.);
+  ${ground ? 'o=vec4(srgb(film(mix(c,backdrop(-s.v),far)*EXPO)),1.);' : `/* Metal shows its room in steps, everything else that is smooth has one bright spot. */
+  if(s.metal>.5||s.clear>.5){vec3 m=room(reflect(-s.v,s.n),s.rough*.6);float q=cut(clamp(dot(m,vec3(.3,.6,.1))*.62*EXPO,0.,1.),STEPS+1.);vec3 deep=s.base*s.base;c=mix(deep*mix(SHADE,vec3(1.),.35)*.55,s.base*1.05,smoothstep(0.,.75,q));c=mix(c,vec3(1.2),smoothstep(.9,1.,q)*.75);if(s.clear>.5){c=mix(s.base*mix(SHADE,vec3(1.),.8),vec3(1.2),smoothstep(.55,.62,q));see=clamp(.22+smoothstep(.55,.62,q)*.7+pow(1.-nv,3.)*.5,0.,1.);}}
+  float spot=max(dot(s.n,h),0.),size=mix(.9985,.955,s.rough*s.rough),w=max(fwidth(spot),2e-4);if(s.silk>.2){float q=length(cross(s.t,h))*max(dot(s.n,s.v),0.);w=max(fwidth(q),.01);c+=(s.base+.06)*.7*smoothstep(.9-w,.9+w,q)*v;}else if(s.rough<.62||s.coat>0.)c=mix(c,vec3(1.25),smoothstep(size-w,size+w,spot)*step(.4,v)*(s.metal>.5?1.:.85));
+  float e=pow(1.-nv,2.2)*smoothstep(-.4,.5,dot(s.n,vec3(0.,1.,0.))+.35);w=max(fwidth(e),.02);c+=(s.base*.6+.25)*RIM*smoothstep(.42-w,.42+w,e)*mix(.45,1.,v);
+  o=vec4(srgb(film(c*EXPO))*see,see);`}}`;
+/** Which way each point faces, how far away it is, and which thing it belongs to. */
+export const PLACE = `${HEAD}in vec3 zP,zN;uniform vec3 EYE;uniform int THIN;uniform float ID;out vec4 o;void main(){vec3 n=normalize(zN);if(THIN>0&&!gl_FrontFacing)n=-n;n/=abs(n.x)+abs(n.y)+abs(n.z);vec2 q=n.xz;if(n.y<0.)q=(1.-abs(q.yx))*vec2(q.x<0.?-1.:1.,q.y<0.?-1.:1.);o=vec4(q,ID,length(zP-EYE));}`;
+/** Ink along the edge of things, and thinner where one part of a thing passes in front of another or bends sharply. Looks at rings of points around each one: the more of them lie on something else, the darker. */
+export const INK = `in vec2 u;uniform sampler2D G;uniform vec3 LINE;uniform float WIDE,INNER;out vec4 o;vec3 un(vec2 q){vec3 n=vec3(q.x,1.-abs(q.x)-abs(q.y),q.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);return normalize(n);}
+void main(){vec2 z=vec2(textureSize(G,0));ivec2 p=ivec2(gl_FragCoord.xy);vec4 g=texelFetch(G,p,0);vec3 n=un(g.xy);float d=g.w>0.?g.w:1e3,out_=0.,in_=0.;for(int k=0;k<20;k++){float a=float(k)*2.3999632,r=sqrt((float(k)+.5)/20.)*WIDE;vec2 e=vec2(cos(a),sin(a))*r;vec4 h=texelFetch(G,clamp(p+ivec2(round(e)),ivec2(0),ivec2(z)-1),0);float q=h.w>0.?h.w:1e3;
+    if(h.z!=g.z){/* The thing in front keeps its line inside of its own edge and gives half of it away. */out_+=1.;}
+    else if(g.z>.5){vec4 b=texelFetch(G,clamp(p-ivec2(round(e)),ivec2(0),ivec2(z)-1),0);float bend=abs(q+(b.z==g.z?b.w:2.*d-q)-2.*d)/d;in_+=max(smoothstep(.006,.014,bend),smoothstep(.55,.2,dot(n,un(h.xy))));}}
+  float x=clamp(smoothstep(.02,.4,out_/20.)+smoothstep(.12,.5,in_/20.)*INNER,0.,1.);o=vec4(LINE*x,x);}`;

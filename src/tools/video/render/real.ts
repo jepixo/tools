@@ -2,6 +2,7 @@ import { type Gpu, HEAD, type Tex, type Val } from './gpu';
 import { BOUNCE, DRESS, FILM, GRAIN, LAMPS, POINT, ROOM, STUFF } from './light';
 import type { Around } from './room';
 import type { Scene, Thing, V3 } from './scene';
+import { CEL, INK, PLACE as MARK } from './toon';
 import { placed, SAME, SHADOWS, stuffed, VERT, type Sight, type Stage } from './stage';
 
 /** The realistic look, drawn the usual way: every thing once, with four looks a point at its edges. It keeps up with a film. */
@@ -33,7 +34,7 @@ vec3 lit(Pt s){vec3 sum=vec3(0.),shine=vec3(0.);
 const DRAW = (cloth: boolean) => `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(cloth)}${LIT}uniform float EXPO;uniform int TOBACK;out vec4 o;
 void main(){Pt s=surface();float see=1.;if(s.sheer>0.){float f=abs(dot(s.g,s.v));see=mix(1.-s.sheer,1.,pow(1.-f,2.5));if(see<.004)discard;}
   vec3 c=lit(s);
-  if(s.clear>0.){float nv=max(dot(s.n,s.v),0.);vec3 d=refract(-s.v,s.n,1./BEND),e=normalize(mix(d,-s.v,.25)+d*.6);float k=.04+.96*pow(1.-nv,5.);vec3 q=pow(max(s.base,1e-3),vec3(DEEP*.5));c+=s.clear*(1.-k)*q*room(e,s.rough);}
+  if(s.clear>0.){float nv=max(dot(s.n,s.v),0.);vec3 d=refract(-s.v,s.n,1./BEND),e=normalize(mix(d,-s.v,.25)+d*.6);float k=.04+.96*pow(1.-nv,5.);vec3 q=pow(max(s.base,1e-3),vec3(DEEP*.5));c+=s.clear*(1.-k)*q*mix(room(e,s.rough),backdrop(-s.v),smoothstep(.35,.9,nv)*.5);}
   o=vec4(srgb(film(c*EXPO))*see,see);}`;
 /** The ground: a surface that fades into what is around, or only the shadows on it. */
 const FLOOR = `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(false)}${LIT}uniform float EXPO,DARK,FADE;uniform vec3 MID;uniform int CATCH;out vec4 o;
@@ -52,9 +53,9 @@ export const ways = (at: Sight): Record<string, Val> => { const { x, y, z, tall 
 export const earthOf = (s: Scene) => (light: (d: V3) => V3): V3 | undefined => { if (s.ground.kind !== 'solid') return undefined; const c = s.ground.stuff.colour, sides = [[0, 1, 0], [0.7, 0.6, 0.4], [-0.7, 0.6, 0.4], [0, 0.6, -0.8]].map((d) => light(d as V3)); return [0, 1, 2].map((i) => c[i] * (sides.reduce((a, x) => a + x[i], 0) / 4 + s.lamps.reduce((a, l) => a + (l.kind === 'sun' ? l.colour[i] * l.power * Math.max(0, Math.sin((l.up * Math.PI) / 180)) : 0), 0) * 0.85)) as V3; };
 
 export class Real {
-  private room?: { w: number; h: number; many: number; f: WebGLFramebuffer; c: WebGLRenderbuffer; d: WebGLRenderbuffer }; private half: Tex[] = []; private deep?: Tex;
+  private room?: { w: number; h: number; many: number; f: WebGLFramebuffer; c: WebGLRenderbuffer; d: WebGLRenderbuffer }; private half: Tex[] = []; private deep?: Tex; private marks: Tex[] = [];
   constructor(private gpu: Gpu, private stage: Stage) {}
-  drop() { this.gpu.free(...this.half, this.deep); this.half = []; this.deep = undefined; this.let_(); }
+  drop() { this.gpu.free(...this.half, this.deep, ...this.marks); this.half = []; this.marks = []; this.deep = undefined; this.let_(); }
   private let_() { const g = this.gpu.g, r = this.room; if (r) { g.deleteFramebuffer(r.f); g.deleteRenderbuffer(r.c); g.deleteRenderbuffer(r.d); } this.room = undefined; }
   private space(w: number, h: number) {
     const g = this.gpu.g; if (this.room?.w === w && this.room.h === h) return this.room; this.let_(); const many = Math.min(4, g.getParameter(g.MAX_SAMPLES) as number), f = g.createFramebuffer()!, [c, d] = [g.createRenderbuffer()!, g.createRenderbuffer()!]; g.bindFramebuffer(g.FRAMEBUFFER, f);
@@ -66,15 +67,20 @@ export class Real {
     const p = gpu.prog(VERT, PLACE); if (!p) return {}; let [G, a, a2, b, b2] = this.half; gpu.into([G], this.deep); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE); gpu.use(p, { ...at.vals }); for (const t of s.things) if (t.seen !== false && !t.stuff.sheer) { gpu.set({ zB: placed(t), THIN: t.thin ? 1 : 0 }); stage.draw(t); } if (s.ground.kind !== 'none') { const t = groundAt(s, at); gpu.set({ zB: placed(t), THIN: 0 }); stage.draw(t); } g.disable(g.DEPTH_TEST);
     gpu.run(HAZY, [a, a2], { ...at.vals, ...ways(at), G }); for (const W2 of [1, 2, 3, 1]) { gpu.run(SMOOTH, [b, b2], { S: a, S2: a2, G, W: W2 }); [a, a2, b, b2] = [b, b2, a, a2]; } return { HAZE: a, HAZE2: a2, HAZED: G, HAS: 1 };
   }
+  private ink(s: Scene, at: Sight, shown: Thing[], to: Tex) {
+    const { gpu, stage } = this, g = gpu.g, { w, h } = to; if (this.marks[0]?.w !== w || this.marks[0].h !== h) { gpu.free(...this.marks); this.marks = [gpu.tex(w, h, 'rgba16', { soft: false }), gpu.tex(w, h, 'depth')]; } const [m, d] = this.marks, p = gpu.prog(VERT, MARK); if (!p) return;
+    gpu.into([m], d); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); gpu.use(p, at.vals); shown.forEach((t, i) => { gpu.set({ zB: placed(t), THIN: t.thin ? 1 : 0, ID: i + 1 }); stage.draw(t); }); g.disable(g.DEPTH_TEST);
+    gpu.into([to]); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); gpu.pass(INK, { G: m, LINE: s.toon.line, WIDE: Math.max(0.8, (s.toon.ink / 2000) * h), INNER: s.toon.inner }); g.disable(g.BLEND);
+  }
   /** Draws a scene into a texture. */
-  paint(s: Scene, at: Sight, all: Around, to: Tex) {
-    const { gpu, stage } = this, g = gpu.g, soft = this.haze(s, at, to.w, to.h), r = this.space(to.w, to.h); g.bindFramebuffer(g.FRAMEBUFFER, r.f); g.viewport(0, 0, to.w, to.h); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.disable(g.BLEND); g.disable(g.CULL_FACE); g.disable(g.DEPTH_TEST); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
-    const base: Record<string, Val> = { ...at.vals, ...soft, ROOM: all.blur, SOFT: all.soft }; if (s.behind) gpu.pass(BEHIND, { ...base, ...ways(at) }); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL);
-    const one = (t: Thing, seed: number) => { const p = gpu.prog(VERT, DRAW(isCloth(t))); if (!p) return; gpu.use(p, { ...base, ...stuffed(t.stuff), zB: placed(t), THIN: t.thin ? 1 : 0, SEED: seed }); stage.draw(t); }, veil = (t: Thing) => (t.stuff.sheer ?? 0) > 0, shown = s.things.filter((t) => t.seen !== false);
+  paint(s: Scene, at: Sight, all: Around, to: Tex, toon = false) {
+    const { gpu, stage } = this, g = gpu.g, soft = toon ? {} : this.haze(s, at, to.w, to.h), r = this.space(to.w, to.h); g.bindFramebuffer(g.FRAMEBUFFER, r.f); g.viewport(0, 0, to.w, to.h); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.disable(g.BLEND); g.disable(g.CULL_FACE); g.disable(g.DEPTH_TEST); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    const base: Record<string, Val> = { ...at.vals, ...soft, ROOM: all.blur, SOFT: all.soft, ...(toon ? { STEPS: Math.max(2, Math.round(s.toon.steps)), SOFTLY: s.toon.soft, SHADE: s.toon.shade, RIM: s.toon.rim } : {}) }; if (s.behind) gpu.pass(BEHIND, { ...base, ...ways(at) }); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL);
+    const one = (t: Thing, seed: number) => { const p = gpu.prog(VERT, toon ? CEL(false) : DRAW(isCloth(t))); if (!p) return; gpu.use(p, { ...base, ...stuffed(t.stuff), zB: placed(t), THIN: t.thin ? 1 : 0, SEED: seed }); stage.draw(t); }, veil = (t: Thing) => (t.stuff.sheer ?? 0) > 0 || (toon && (t.stuff.clear ?? 0) > 0.5), shown = s.things.filter((t) => t.seen !== false);
     shown.forEach((t, i) => { if (!veil(t)) one(t, i); });
-    if (s.ground.kind !== 'none') { const p = gpu.prog(VERT, FLOOR), t = groundAt(s, at); if (p) { gpu.use(p, { ...base, ...stuffed(t.stuff), zB: t.at ? placed(t) : SAME, MID: at.mid, CATCH: s.ground.kind === 'catch' ? 1 : 0, DARK: s.ground.shadow, FADE: at.R * 9 }); if (s.ground.kind === 'catch') { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); } stage.draw(t); g.disable(g.BLEND); g.depthMask(true); } }
+    if (s.ground.kind !== 'none') { const p = gpu.prog(VERT, toon ? CEL(true) : FLOOR), t = groundAt(s, at); if (p) { gpu.use(p, { ...base, ...stuffed(t.stuff), zB: t.at ? placed(t) : SAME, MID: at.mid, CATCH: s.ground.kind === 'catch' ? 1 : 0, DARK: s.ground.shadow, FADE: at.R * 9 }); if (s.ground.kind === 'catch') { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); } stage.draw(t); g.disable(g.BLEND); g.depthMask(true); } }
     // What lets things behind it through comes last: first the sides that look away, then those that look here.
     g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); shown.forEach((t, i) => { if (!veil(t)) return; g.enable(g.CULL_FACE); for (const side of [g.FRONT, g.BACK]) { g.cullFace(side); one(t, i); } g.disable(g.CULL_FACE); }); g.depthMask(true); g.disable(g.BLEND);
-    gpu.into([to]); g.bindFramebuffer(g.READ_FRAMEBUFFER, r.f); g.blitFramebuffer(0, 0, to.w, to.h, 0, 0, to.w, to.h, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); gpu.tidy();
+    gpu.into([to]); g.bindFramebuffer(g.READ_FRAMEBUFFER, r.f); g.blitFramebuffer(0, 0, to.w, to.h, 0, 0, to.w, to.h, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); if (toon && s.toon.ink > 0) this.ink(s, at, shown, to); gpu.tidy();
   }
 }
