@@ -15,7 +15,7 @@ export interface Fabric {
   /** Metres. */ thick: number;
   /** Friction. */ rough: number;
   /** How much longer than it is a thread gets before it breaks, as a share. 0 never. */ tear: number;
-  /** How different the threads are, from 0 to 1. */ uneven: number;
+  /** How different the threads are, from 0 to 1. */ uneven: number; /** How often a tear leaves its thread and goes on along another one, from 0 to 1. */ crook?: number;
 }
 export const PLAIN: Fabric = { weight: 0.15, give: 0.02, pull: 2000, slant: 0.12, stiff: 1e-5, calm: 0.02, thick: 0.004, rough: 0.4, tear: 0, uneven: 0.3 };
 /** What holds a sheet: a part of its edge, or everything inside of a shape, which then takes it along. */
@@ -27,9 +27,11 @@ export interface Solid { shape: Thing; rough: number }
 export interface Skinned { x: Float32Array; n: Float32Array; /** The points that count. */ firm: Uint32Array; rough: number }
 export interface Cut { shape: Shape; on: boolean }
 /** A finger that holds on to a point of the cloth and pulls it somewhere. */
-export interface Hand { id: number; /** The point, and how far around it the grip reaches in metres. */ i: number; wide: number; to: V3 }
+export interface Hand { id: number | string; /** The point it took hold of, or a place on a sheet: which sheet, and shares of its width and height. */ i?: number; spot?: [number, number, number]; /** How far around that the grip reaches, in metres. */ wide: number; to: V3 }
+/** Where a sheet tears first, or not at all. Places are shares of its width and height. */
+export interface TearLine { piece: number; from: [number, number]; to: [number, number]; /** How far it strays from a straight line, from 0 to 1. */ wander: number; /** Nothing tears within `wide` metres of it. */ holds: boolean; wide: number; /** 1 gives way at once. */ weak: number; /** How far it is open already, as a share of its length. */ open: number }
 export interface Scene {
-  pieces: { piece: Piece; fabric: Fabric; pins: Pin[] }[]; seams: Seam[]; solids: Solid[]; bodies?: Skinned[]; cuts: Cut[]; forces: Force[]; hands?: Hand[];
+  pieces: { piece: Piece; fabric: Fabric; pins: Pin[] }[]; seams: Seam[]; solids: Solid[]; bodies?: Skinned[]; cuts: Cut[]; forces: Force[]; hands?: Hand[]; lines?: TearLine[];
   gravity: number; /** How much the air holds on to it. */ air: number; /** Air that is blown into each piece and pushes out through its front, in newtons on a square metre. */ puff?: number[]; floor: boolean; floorRough: number; /** Whether it feels itself. */ self: boolean; /** Small steps in one step. */ fine: number; seed: number; /** How long a step is, as a share of a sixtieth of a second. */ pace?: number;
 }
 /** Steps a second. */
@@ -86,9 +88,8 @@ export class Solver {
     const t = A.length, real = (name: Name, k: number) => this.list(name, k) as Float32Array, whole = (name: Name, k: number) => this.list(name, k) as Int32Array; this.ta = whole('ta', t); this.tb = whole('tb', t); this.ta.set(A); this.tb.set(B); this.tl = real('tl', t); this.ti = real('ti', t); const tm = real('tm', t); this.pulled = real('pulled', t); this.pulled.fill(0); this.tk = new Float32Array(t); this.ts = new Float32Array(t).fill(Infinity); this.tl.fill(1); tm.fill(1);
     for (let i = 0; i < t; i++) {
       const a = A[i], b = B[i]; if (a >= room) continue; const f = fab[of[a]], dx = uv[a * 2] - uv[b * 2], dy = uv[a * 2 + 1] - uv[b * 2 + 1], l = Math.sqrt(dx * dx + dy * dy), side = i < this.straight; this.tl[i] = l; this.tk[i] = 1 / Math.max(1e-3, side ? f.pull : f.pull * f.slant * 0.5); tm[i] = l * (1 + (side ? f.give : Math.max(f.give, 0.06 + 0.25 * (1 - f.slant)))); this.pulled[i] = was.get(a * room + b) ?? 0;
-      // Each thread has its own strength, so tears run crooked.
-      if (f.tear > 0 && side) this.ts[i] = f.tear * (1 - f.uneven * (m.lot[a] + m.lot[b]) * 0.5);
     }
+    this.strength(s);
     const L: number[][] = [], C: number[][] = [];
     for (let i = 0; i < n; i++) for (const [back, on] of [[0, 1], [2, 3]]) {
       const a = nb[i * 4 + back], b = nb[i * 4 + on]; if (a >= 0 && b >= 0) C.push([a, i, b]);
@@ -102,6 +103,32 @@ export class Solver {
     const c = C.length; this.ba = whole('ba', c); this.bm = whole('bm', c); this.bb = whole('bb', c); this.bi = real('bi', c); this.bt = real('bt', c); this.bk = new Float32Array(c); this.bc = new Float32Array(c); C.forEach(([a, i, b], k) => { const f = fab[of[i]], g = m.gap[of[i]]; this.ba[k] = a; this.bm[k] = i; this.bb[k] = b; this.bk[k] = (g * g) / Math.max(1e-9, f.stiff); this.bc[k] = f.calm; });
     this.mate.fill(-1); for (let i = 0; i < this.seamOf.length; i++) { this.mate[this.sa[i]] = this.sb[i]; this.mate[this.sb[i]] = this.sa[i]; } this.set({ n, count: m.count, threads: t, straight: this.straight, bends: c, longs: L.length, stale: 1 }); this.built = m.version;
   }
+  /** How much each thread can take. Each has its own strength and some places are worn thinner than others, so tears run crooked. */
+  private strength(s: Scene) {
+    const { m, ta, tb, ts, on } = this, { of, uv, lot, room } = m; on.clear(); const lines = (s.lines ?? []).map((l) => ({ l, at: this.astray(l) }));
+    for (let i = 0; i < this.straight; i++) {
+      const a = ta[i], b = tb[i]; if (a >= room) continue; const k = of[a], f = s.pieces[k].fabric, g = m.gap[k] * 5, thin = f.uneven > 0 ? 0.5 + 0.5 * lattice(uv[a * 2] / g + 3.7, uv[a * 2 + 1] / g + 1.3, 5 + k * 9.1) : 0, by = 1 - f.uneven * (0.225 * (lot[a] + lot[b]) + 0.75 * thin); let most = f.tear > 0 ? f.tear * by : Infinity;
+      for (const { l, at } of lines) { if (l.piece !== k) continue; const [p, d] = at(uv[a * 2], uv[a * 2 + 1]), [q, e] = at(uv[b * 2], uv[b * 2 + 1]), t = (p + q) / 2; if (t < 0 || t > 1) continue; if (l.holds) { if (Math.min(Math.abs(d), Math.abs(e)) < l.wide) { most = Infinity; break; } } else if (d > 0 !== e > 0) { on.add(i); most = Math.min(most, (f.tear > 0 ? f.tear : 0.5) * by * (1 - 0.97 * l.weak)); } }
+      ts[i] = most;
+    }
+    this.lined = lineSays(s);
+  }
+  /** Threads that a weak line goes over. */ private on = new Set<number>(); private lined = ''; /** How far each line was open. */ private open: number[] = [];
+  /** For a place on the sheet in metres: how far along a line it is, as a share of it, and how far off to which side, in metres. */
+  private astray(l: TearLine) {
+    const [w, h] = this.m.size[l.piece] ?? [1, 1], x = l.from[0] * w, y = l.from[1] * h, dx = l.to[0] * w - x, dy = l.to[1] * h - y, long = Math.max(1e-6, Math.sqrt(dx * dx + dy * dy)), a = dx / long, b = dy / long, much = l.wander * Math.min(0.25, long * 0.25);
+    return (u: number, v: number): [number, number] => { const p = (u - x) * a + (v - y) * b, z = p / 0.2, ease = Math.min(1, Math.max(0, p / 0.1)); return [p / long, (v - y) * a - (u - x) * b - (much ? much * ease * (0.7 * lattice(z, 0.5, 11 + l.piece) + 0.3 * lattice(z * 3.1, 4.5, 3) + 0.14 * lattice(z * 9, 8.5, 7)) : 0)]; };
+  }
+  /** Opens tear lines as far as they say, whether anybody pulls or not. */
+  private unzip(s: Scene): boolean {
+    let some = false; const { m } = this; (s.lines ?? []).forEach((l, n) => {
+      const from = this.open[n] ?? 0; if (l.holds || l.open <= from || !m.size[l.piece]) return; this.open[n] = l.open; const at = this.astray(l), { uv, quads: q } = m, end = l.open >= 1 ? 1.02 : l.open, near = m.gap[l.piece] * 1.6, first = from > 0 ? from : -0.02;
+      const side = (k: number) => at((uv[q[k * 4] * 2] + uv[q[k * 4 + 2] * 2]) / 2, (uv[q[k * 4] * 2 + 1] + uv[q[k * 4 + 2] * 2 + 1]) / 2)[1] > 0;
+      for (let i = 0, all = m.n; i < all; i++) { if (m.of[i] !== l.piece) continue; const [t, d] = at(uv[i * 2], uv[i * 2 + 1]); if (t < first || t >= end || Math.abs(d) > near) continue; const c = m.part(i, side); if (c < 0) continue; this.twin(i, c); some = true; for (let e = 0; e < 4; e++) { const o = m.nb[i * 4 + e]; if (o >= 0) m.tip[o] = 3; } }
+    }); if (some) m.near(); return some;
+  }
+  /** A new point begins as the one it comes from. */
+  private twin(i: number, c: number) { for (const l of [this.x, this.p, this.v, this.seen, this.from, this.wind, this.air]) l.copyWithin(c * 4, i * 4, i * 4 + 4); this.w[c] = this.w[i]; this.free[c] = this.free[i]; this.taut[c] = this.taut[i]; }
   /** Which points of two edges belong together. */
   private sew(s: Scene) {
     const l: { a: number; b: number; k: number }[] = []; s.seams.forEach((k, seam) => { const a = this.m.edge(k.a, k.aSide), b = this.m.edge(k.b, k.bSide); if (!a.length || !b.length) return; if (k.flip) b.reverse(); if (k.part) for (const e of [a, b]) { const n = e.length - 1, [u, v] = k.part; e.splice(0, e.length, ...e.slice(Math.round(u * n), Math.round(v * n) + 1)); } const long = a.length >= b.length ? a : b, short = long === a ? b : a; long.forEach((i, q) => { const j = short[Math.round((q / Math.max(1, long.length - 1)) * (short.length - 1))]; if (i !== j) l.push({ a: i, b: j, k: seam }); }); });
@@ -125,10 +152,12 @@ export class Solver {
       for (const { i, at } of l) { const g = pin.shape ? at : ([(at[0] - mid[0]) * pin.gather, at[1] - mid[1], (at[2] - mid[2]) * pin.gather] as V3), q = to.out(g); if (pin.shape) for (let a = 0; a < 3; a++) q[a] += pin.move[a]; this.from.set(q, i * 4); w[i] = 0; }
     }));
   }
+  /** The point of a sheet that lies closest to a place on it, as shares of its width and height. */
+  private closest([piece, a, b]: [number, number, number]): number { const { m } = this, size = m.size[piece]; let best = -1, near = Infinity; if (size) for (let i = 0; i < m.n; i++) { if (m.of[i] !== piece) continue; const u = m.uv[i * 2] - a * size[0], v = m.uv[i * 2 + 1] - b * size[1], d = u * u + v * v; if (d < near) { near = d; best = i; } } return best; }
   /** What fingers hold. They pull no faster than a hand would. */
   private hold(s: Scene) {
     const { x, w, m, hands } = this; for (const id of hands.keys()) if (!s.hands?.some((h) => h.id === id)) hands.delete(id);
-    for (const h of s.hands ?? []) { let g = hands.get(h.id); if (!g) { const c: V3 = [x[h.i * 4], x[h.i * 4 + 1], x[h.i * 4 + 2]], l: { i: number; by: V3 }[] = []; for (let i = 0; i < m.n; i++) { const du = m.uv[i * 2] - m.uv[h.i * 2], dv = m.uv[i * 2 + 1] - m.uv[h.i * 2 + 1]; if (m.of[i] === m.of[h.i] && du * du + dv * dv <= h.wide * h.wide) l.push({ i, by: [x[i * 4] - c[0], x[i * 4 + 1] - c[1], x[i * 4 + 2] - c[2]] }); } hands.set(h.id, (g = { at: c, l })); }
+    for (const h of s.hands ?? []) { let g = hands.get(h.id); if (!g) { const o = h.i ?? this.closest(h.spot!); if (o < 0) continue; const c: V3 = [x[o * 4], x[o * 4 + 1], x[o * 4 + 2]], l: { i: number; by: V3 }[] = []; for (let i = 0; i < m.n; i++) { const du = m.uv[i * 2] - m.uv[o * 2], dv = m.uv[i * 2 + 1] - m.uv[o * 2 + 1]; if (m.of[i] === m.of[o] && du * du + dv * dv <= h.wide * h.wide) l.push({ i, by: [x[i * 4] - c[0], x[i * 4 + 1] - c[1], x[i * 4 + 2] - c[2]] }); } hands.set(h.id, (g = { at: c, l })); }
       const d = h.to.map((q, e) => q - g.at[e]) as V3, far = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), k = far > 0.06 ? 0.06 / far : 1; for (let e = 0; e < 3; e++) g.at[e] += d[e] * k; for (const { i, by } of g.l) { this.from.set([g.at[0] + by[0], g.at[1] + by[1], g.at[2] + by[2]], i * 4); w[i] = 0; } }
   }
   /** Points close to what is held, or to where it lies on something, count as heavier when threads are pulled right. So the cloth follows its pins at once, and does not get long there. */
@@ -139,7 +168,7 @@ export class Solver {
     for (let i = 0; i < m.n; i++) ws[i] = (w[i] * d[i]) / LEAN;
   }
   private near = new Uint8Array(0); private lain!: Float32Array; private skinAt!: Float32Array; private skinOut!: Float32Array; private skinGo!: Float32Array; private skinCell!: Int32Array; private near_: (...n: number[]) => void; private worn: { x: Float32Array }[] = [];
-  private hands = new Map<number, { at: V3; l: { i: number; by: V3 }[] }>();
+  private hands = new Map<number | string, { at: V3; l: { i: number; by: V3 }[] }>();
   /** The air around it: how fast it blows at each point, and pushes that do not come from the air. */
   private blow(s: Scene) {
     const { m, x, v, wind, air } = this, t = this.time; wind.fill(0); air.fill(0);
@@ -190,12 +219,12 @@ export class Solver {
   private slit(s: Scene) { for (const c of s.cuts) { if (!c.on) continue; const to = posed(c.shape), { m, x } = this, q = m.quads, out: number[] = []; for (let k = 0; k < m.count; k++) { const a = q[k * 4] * 4, b = q[k * 4 + 2] * 4; if (dents(c.shape, to, [(x[a] + x[b]) / 2, (x[a + 1] + x[b + 1]) / 2, (x[a + 2] + x[b + 2]) / 2]).d < 0) out.push(k); } if (out.length) m.drop(out); } }
   /** Splits the net where a thread is pulled harder than it can take. Cloth tears along its threads, and so does this. */
   private rip(s: Scene): boolean {
-    if (!s.pieces.some((q) => q.fabric.tear > 0)) return false; const { m, pulled, ts, near } = this, { tip, worn } = m, hot: number[] = [], /* It first has to come to rest on its pins. */ early = 1 + 2 * Math.max(0, 1 - this.steps / 60); let start = false; for (let i = 0; i < this.straight; i++) { if (pulled[i] < ts[i] * ONWARD) continue; const a = this.ta[i], b = this.tb[i], way = m.at[a * 2] !== m.at[b * 2] ? 1 : 2, end = (tip[a] | tip[b]) & way; if (pulled[i] > ts[i] * (end ? ONWARD : (worn[a] | worn[b] ? 2 : 1) * (near[a] < 5 ? 1.7 : 1) * early)) hot.push(i); } if (!hot.length) return false; hot.sort((a, b) => pulled[b] / ts[b] - pulled[a] / ts[a]); let some = false; const done = new Set<number>();
+    const { m } = this, cut = this.unzip(s); if (cut) { m.crumbs(8); return true; } if (!s.lines?.length && !s.pieces.some((q) => q.fabric.tear > 0)) return false; if (this.lined !== lineSays(s)) this.strength(s); const { pulled, ts, near } = this, { tip, worn } = m, hot: number[] = [], /* It first has to come to rest on its pins. */ early = 1 + 2 * Math.max(0, 1 - this.steps / 60); let start = false; for (let i = 0; i < this.straight; i++) { if (pulled[i] < ts[i] * ONWARD) continue; const a = this.ta[i], b = this.tb[i]; if (a >= m.room) continue; const way = m.at[a * 2] !== m.at[b * 2] ? 1 : 2, end = (tip[a] | tip[b]) & way; if (pulled[i] > ts[i] * (end ? ONWARD : this.on.has(i) ? 1 : (worn[a] | worn[b] ? 2 : 1) * (near[a] < 5 ? 3.2 - 0.4 * near[a] : 1) * early)) hot.push(i); } if (!hot.length) return false; hot.sort((a, b) => pulled[b] / ts[b] - pulled[a] / ts[a]); let some = false; const done = new Set<number>();
     for (const i of hot) { if (done.size > 48) break;
       const a = this.ta[i], b = this.tb[i]; if (done.has(a) || done.has(b)) continue;
       // It goes on where it is torn already, or starts at the weaker end.
-      const way = m.at[a * 2] !== m.at[b * 2] ? 1 : 2, ea = m.tip[a] & way, eb = m.tip[b] & way; /* One new tear a step, so that they grow long instead of many. */ if (!(ea | eb) && start) continue; let pick = !ea !== !eb ? (ea ? a : b) : m.rim(a) !== m.rim(b) ? (m.rim(a) ? a : b) : m.lot[a] > m.lot[b] ? a : b, made = m.split(pick, pick === a ? b : a); if (made < 0) { pick = pick === a ? b : a; made = m.split(pick, pick === a ? b : a); } if (made < 0) continue; done.add(a); done.add(b); some = true; if (!(ea | eb)) start = true;
-      for (const l of [this.x, this.p, this.v, this.seen, this.from, this.wind, this.air]) l.copyWithin(made * 4, pick * 4, pick * 4 + 4); this.w[made] = this.w[pick]; this.free[made] = this.free[pick]; this.taut[made] = this.taut[pick];
+      const way = m.at[a * 2] !== m.at[b * 2] ? 1 : 2, ea = m.tip[a] & way, eb = m.tip[b] & way; /* One new tear a step, so that they grow long instead of many. */ if (!(ea | eb) && start && !this.on.has(i)) continue; let pick = !ea !== !eb ? (ea ? a : b) : m.rim(a) !== m.rim(b) ? (m.rim(a) ? a : b) : m.lot[a] > m.lot[b] ? a : b, crook = s.pieces[m.of[a]].fabric.crook ?? 0.5, made = m.split(pick, pick === a ? b : a, crook); if (made < 0) { pick = pick === a ? b : a; made = m.split(pick, pick === a ? b : a, crook); } if (made < 0) continue; done.add(a); done.add(b); some = true; if (!(ea | eb)) start = true;
+      this.twin(pick, made);
     }
     if (some) m.crumbs(8); return some;
   }
@@ -205,6 +234,8 @@ export class Solver {
   /** How much longer the threads are than they should be, on average and at worst. To test it. */
   long() { let sum = 0, most = 0, n = 0; for (let i = 0; i < this.straight; i++) { if (this.ta[i] >= this.m.room) continue; const q = this.way(this.ta[i], this.tb[i]) / this.tl[i] - 1; sum += Math.max(0, q); most = Math.max(most, q); n++; } return { mean: sum / Math.max(1, n), most }; }
 }
+/** Everything about tear lines but how far they are open. */
+const lineSays = (s: Scene) => (s.lines?.length ? JSON.stringify(s.lines.map((l) => [l.piece, l.from, l.to, l.wander, l.holds, l.wide, l.weak])) : '');
 /** Noise between -1 and 1 that is the same on every device. */
 const spin = (a: number, b: number, c: number) => { let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 1274126177)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2147483648 - 1; };
 export const lattice = (x: number, y: number, z: number): number => {

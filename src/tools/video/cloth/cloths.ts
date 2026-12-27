@@ -38,7 +38,7 @@ class ClothWork implements Work {
   }
 }
 /** Settings of a fabric that decide how it falls. The others only decide how it looks. */
-const FEEL = ['weight', 'stiff', 'give', 'slant', 'calm', 'thick', 'grip', 'tear', 'uneven', 'tears'].map((k) => `s.clothfabric.${k}`), PRINTED = ['many', 'fit'].map((k) => `s.clothpiece.${k}`);
+const FEEL = ['weight', 'stiff', 'give', 'slant', 'calm', 'thick', 'grip', 'tear', 'uneven', 'crook', 'tears'].map((k) => `s.clothfabric.${k}`), PRINTED = ['many', 'fit'].map((k) => `s.clothpiece.${k}`);
 const some = (v: Record<string, number>, on: (k: string) => boolean) => Object.fromEntries(Object.entries(v).filter(([k]) => on(k)));
 /** What decides how cloth moves. What is printed on it does so only where it is cut like its print. */
 const moves = (l: ColourNode[], sim: ColourNode) => { const cut = (n: ColourNode) => opt(n, 'kind') === 3, plain = l.map((n) => (n.op === 'clothpiece' && !cut(n) && n.ins?.print ? { ...n, ins: Object.fromEntries(Object.entries(n.ins).filter(([k]) => k !== 'print')) } : n)); return kinOf(plain, sim.id).map((n) => (n.op === 'clothfabric' ? { ...n, v: some(n.v, (k) => FEEL.includes(k)) } : n.op === 'clothpiece' ? { ...n, v: some(n.v, (k) => !PRINTED.includes(k)) } : n)); };
