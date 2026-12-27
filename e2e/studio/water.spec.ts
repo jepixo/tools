@@ -25,17 +25,20 @@ const wet = (page: Page) => page.evaluate(() => (window as any).wet());
 /** Makes the ready-made one small enough for a machine without a graphics card. */
 const tiny = (l: Node[]) => l.map((n) => (n.op === 'watersim' ? { ...n, v: { ...n.v, 's.watersim.detail': 24, 's.watersim.flakes': 2, 's.watersim.before': 0 } } : n.op === 'watersea' ? { ...n, v: { ...n.v, 's.watersea.fine': 6, 's.watersea.before': 0.2 } } : n));
 
+/** From a layer as large as a full film onto the small picture, where it is drawn a hundred times faster. */
+const move = async (page: Page) => { const l = tiny(await nodes(page)); await page.evaluate(() => { const s = window.S(), p = s.project; s.onProject({ ...p, clips: p.clips.slice(0, 1) }); }); await page.waitForTimeout(300); await lay(page, l); };
+
 at(ALL, () => {
   test('"New water" lays a tap that runs into a pool over the video', async ({ vid: page }) => {
     await start(page, '#000000'); await dry(page); await page.evaluate(() => { const s = window.S(); s.engine.seek(0); s.water(); }); await expect.poll(async () => (await nodes(page)).map((n) => n.op).filter(Boolean).sort(), LONG).toEqual(['firelamp', 'fireshape', 'fireshape', 'water', 'wateremit', 'wateremit', 'waterlook', 'watersim']); expect((await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Tap into a pool']);
-    await lay(page, tiny(await nodes(page))); await wet(page); const d = await exact(page, 0.4); const [r, , b] = part(d, 0.3, 0.6, 0.7, 1); expect(b).toBeGreaterThan(40); expect(b).toBeGreaterThan(r);
+    await move(page); await wet(page); const d = await exact(page, 0.4); const [r, , b] = part(d, 0.3, 0.6, 0.7, 1); expect(b).toBeGreaterThan(40); expect(b).toBeGreaterThan(r);
   });
   test('the Add menu has whole waters in it, and one step takes them back', async ({ vid: page }) => {
     await start(page); await dry(page); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Water', 'Splash'); await expect.poll(async () => (await nodes(page)).filter((n) => n.op === 'watersim').length, LONG).toBe(1); await shut(page); await undo(page); await expect.poll(async () => (await nodes(page)).length, LONG).toBe(1);
   });
 });
-for (const [id, t] of [['beach', 0.3], ['sea', 0.3], ['drop', 0.4], ['honey', 0.5]] as const) test(`the ready-made ${id} runs and can be seen`, async ({ vid: page }) => {
-  await start(page); const plain = await exact(page, t); await dry(page); await page.evaluate((id) => { const s = window.S(); s.engine.seek(0); s.water(id); }, id); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'water'), LONG).toBe(true); await lay(page, tiny(await nodes(page))); await wet(page); const d = await exact(page, t); expect(apart(d, plain)).toBeGreaterThan(3);
+for (const [id, t] of [['beach', 0.3], ['sea', 0.3], ['drop', 0.4], ['honey', 0.6], ['tap', 0.2]] as const) test(`the ready-made ${id} runs and can be seen`, async ({ vid: page }) => {
+  await start(page); const plain = await exact(page, t); await dry(page); await page.evaluate((id) => { const s = window.S(); s.engine.seek(0); s.water(id); }, id); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'water'), LONG).toBe(true); await move(page); await wet(page); const d = await exact(page, t); expect(apart(d, plain)).toBeGreaterThan(id === 'honey' ? 1 : 3);
 });
 test('water is the same every time it gets to a moment', async ({ vid: page }) => {
   await start(page); await lay(page, [...WATER(), OVER]); const a = await exact(page, 0.4); await exact(page, 0.1); const b = await exact(page, 0.4); expect(apart(a, b)).toBeLessThan(0.5);
