@@ -2,8 +2,8 @@ import type { Dial } from './model';
 import { FIRE_INFO, FIRE_NODES } from './fire/nodes';
 
 /** Blender's shader nodes: what goes in, what comes out, what can be chosen, and what each one does. `shade.ts` makes one program out of those that are wired together. */
-/** f a number, v a vector, c a colour, s a shader, l a light, w a world, p a picture, k a closure, b a bundle, t text. For fire: h a shape, e an emitter, o a force, x a solid, m a simulation, d colours, y a camera, u a light. */
-export type SockKind = 'f' | 'v' | 'c' | 's' | 'l' | 'w' | 'p' | 'k' | 'b' | 't' | 'h' | 'e' | 'o' | 'x' | 'm' | 'd' | 'y' | 'u';
+/** f a number, v a vector, c a colour, s a shader, l a light, w a world, p a picture, k a closure, b a bundle, t text. For fire: h a shape, e an emitter, o a force, x a solid, m a simulation, d colours, y a camera, u a light, r sparks. */
+export type SockKind = 'f' | 'v' | 'c' | 's' | 'l' | 'w' | 'p' | 'k' | 'b' | 't' | 'h' | 'e' | 'o' | 'x' | 'm' | 'd' | 'y' | 'u' | 'r';
 type Opts = Record<string, number>;
 export interface Sock { id: string; name: string; t: SockKind; /** Where it rests without a wire. */ def: number[]; min: number; max: number; step?: number; unit?: string; /** What it takes without a wire instead of sliders. */ auto?: string; /** Only there with these choices. */ when?: (o: Opts) => boolean; /** The fold it is in. */ fold?: string }
 export interface Choice { id: string; name: string; names: string[]; reset: number; when?: (o: Opts) => boolean }

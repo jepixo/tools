@@ -14,7 +14,7 @@ import { OPEN, momentIn, type ShadeLine } from './sockets';
 import type { Studio } from './studio';
 
 /** What only shader nodes have on them. */
-const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text', h: 'Shape', e: 'Emitter', o: 'Force', x: 'Solid', m: 'Simulation', d: 'Colours of fire', y: 'Camera', u: 'Light of fire' };
+const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text', h: 'Shape', e: 'Emitter', o: 'Force', x: 'Solid', m: 'Simulation', d: 'Colours of fire', y: 'Camera', u: 'Light of fire', r: 'Sparks' };
 export const kindName = (t: SockKind) => KINDS[t];
 /** Several settings at the playhead, as one line of text so that nothing is drawn again without need. */
 const useValues = (s: Studio, sel: NonNullable<Selection>, ids: string[]) => { const its = inside(s.project, sel), all = ids.join(' '); return useSyncExternalStore(s.engine.clock.sub, () => { if (!its) return ''; const now = momentIn(its.item, its.of(s.engine.clock.t), !(its.item as Layer).drives); return all.split(' ').map((id) => Math.round(valueOf(now, id) * 1e4) / 1e4).join(' '); }).split(' ').map(Number); };

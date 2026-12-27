@@ -34,7 +34,7 @@ export function handlesOf(l: ColourNode[], pic: ColourNode): Handles | undefined
     else if (kind === 0) { ring((c, d) => [c, 0, d]); ring((c, d) => [c, d, 0]); ring((c, d) => [0, c, d]); } else if (kind === 3) ring((c, d) => [c, 0, d]); else { ring((c, d) => [c, -1, d]); if (kind === 2) ring((c, d) => [c, 1, d]); for (const [a, c] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) way([a, -1, c], kind === 2 ? [a, 1, c] : [0, 1, 0]); }
     grips.push({ id: s.id, kind: 'shape', name: called(s, or), dial: 'pos', at: out(pos), inside: true, held: held(s, 'pos') });
   };
-  for (let i = 1; i <= 4; i++) { const n = r.at(sim, `e${i}`, 'fireemit'); if (n) shape(n, `Fire ${i}`); } for (let i = 1; i <= 2; i++) { const n = r.at(sim, `x${i}`, 'firesolid'); if (n) shape(n, `Solid ${i}`); }
+  for (let i = 1; i <= 4; i++) { const n = r.at(sim, `e${i}`, 'fireemit'); if (n) shape(n, `Fire ${i}`); } for (let i = 1; i <= 2; i++) { const n = r.at(sim, `x${i}`, 'firesolid'), k = r.at(sim, `k${i}`, 'firespark'); if (n) shape(n, `Solid ${i}`); if (k) shape(k, `Sparks ${i}`); }
   for (let i = 1; i <= 4; i++) { const n = r.at(sim, `o${i}`, 'fireforce'); if (n && !once.has(n.id) && [1, 2].includes(opt(n, 'kind'))) { once.add(n.id); grips.push({ id: n.id, kind: 'force', name: called(n, `Force ${i}`), dial: 'pos', at: out(r.v(n, 'pos')), inside: true, held: held(n, 'pos') }); } }
   return { view, size, body, space, mid, corners: [0, 1].flatMap((h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => corner(a, h, c))), ball, grips, lines };
 }
