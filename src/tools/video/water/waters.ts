@@ -4,8 +4,9 @@ import type { Card, Tex, V3 } from '../fire/grid';
 import type { Show } from '../fire/look';
 import { isFire, kinOf, pictured } from '../fire/nodes';
 import { WaterPainter, type WaterShow } from './look';
-import { isWaterPicture, poolAt, poolOf, viewIn, waterEye, waterTiming } from './nodes';
+import { isSea, isWaterPicture, poolAt, poolOf, viewIn, waterEye, waterTiming, windOf } from './nodes';
 import { Runs, bringIn, type Kind, type Work } from './runs';
+import { Sea } from './sea';
 import { Water, cubesOf } from './solver';
 import { isClothPicture } from '../cloth/nodes';
 import { CLOTH } from '../cloth/cloths';
@@ -26,6 +27,19 @@ class WaterWork implements Work {
     this.painter.paint(viewIn(l, q.step.id), w, h, { pic: q.behind && this.back, under: q.under && this.under }, q.step.show as WaterShow, q.how === 'exact' ? 2 : 1);
   }
 }
+/** The open sea, which needs no box. */
+class SeaWork implements Work {
+  private sea: Sea; private back?: Tex; private under?: Tex; private seen?: Shot;
+  constructor(private card: Card) { this.sea = new Sea(card); }
+  get steps() { return this.sea.steps; }
+  reset() { this.sea.reset(); }
+  drop() { this.sea.drop(); this.card.free(this.back, this.under); }
+  step(l: ColourNode[], q: Ask, _: number, dt: number) { this.sea.step(windOf(l, poolOf(l, q.step.id)!), dt); }
+  paint(l: ColourNode[], q: Ask, w: number, h: number) {
+    if (q.behind && q.behind !== this.seen) { this.seen = q.behind; this.back = bringIn(this.card, this.back, q.behind, true); } if (q.under) this.under = bringIn(this.card, this.under, q.under, true);
+    this.sea.paint(viewIn(l, q.step.id), w, h, { pic: q.behind && this.back, under: q.under && this.under }, Math.max(0, ['picture', 'cover', 'depth'].indexOf(q.step.show)), q.how === 'exact' ? 2 : 1);
+  }
+}
 /** Half of what the camera sees in the middle of the box, for shapes that fill the view. */
 const half = (l: ColourNode[], q: Ask): { half: [number, number]; at: V3 } => { const sim = poolOf(l, q.step.id)!, z = sizeOf(l, sim), eye = waterEye(l, q.step.id), tall = Math.max(z[1], Math.max(z[0], z[2]) * 0.8) * 0.5 * eye.far; return { half: [(tall * q.w) / q.h, tall], at: [eye.aim[0] * z[0], (0.5 + eye.aim[1]) * z[1], 0] }; };
 const NONE = { half: [1, 1] as [number, number], at: [0, 1, 0] as V3 }, bare = (l: ColourNode[], sim: ColourNode) => poolAt(l, sim, 0, false, 1, NONE).tank, sizeOf = (l: ColourNode[], sim: ColourNode) => bare(l, sim).size;
@@ -36,9 +50,9 @@ const WATER: Kind = {
   sorry: 'This device cannot work out water: its graphics card has no fine enough numbers', sim: poolOf, timing: waterTiming,
   words: (q, now) => {
     const l = q.moving ? q.at(q.from) : now, sim = poolOf(l, q.step.id), run = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []), word = (runs: boolean) => JSON.stringify([kinOf(l, q.step.id).filter((n) => run.has(n.id) === runs).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]), pic = pictured(l, q.step.id);
-    return { run: word(true) + (pic ? JSON.stringify(waterEye(l, q.step.id)) : ''), look: word(false), stuff: q.stuff };
+    return { run: word(true) + (pic && sim && !isSea(sim) ? JSON.stringify(waterEye(l, q.step.id)) : ''), look: word(false), stuff: q.stuff };
   },
-  frame: (l, sim, card) => JSON.stringify([bare(l, sim), card.most]), make: (card, l, sim, q) => (cubesOf(bare(l, sim)).some((x) => !(x > 0)) ? undefined : new WaterWork(card, l, sim, q)),
+  frame: (l, sim, card) => (isSea(sim) ? 'sea' : JSON.stringify([bare(l, sim), card.most])), make: (card, l, sim, q) => (isSea(sim) ? new SeaWork(card) : cubesOf(bare(l, sim)).some((x) => !(x > 0)) ? undefined : new WaterWork(card, l, sim, q)),
 };
 
 /** All simulations of the studio, whatever they are made of. Each question goes to those of its kind. */
