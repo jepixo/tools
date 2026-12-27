@@ -86,7 +86,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
       take: () => takeAudio(held.current, all_.current.sounds, all_.current.out, all_.current.name), ready: (_, files) => readyAudio(files), fits: () => true,
       put: (raw) => { const ops = heardAgain(raw), p = under(ops, 'project'); if (p.length) rebase((r) => apply(r, p)); setSounds((l) => apply(l, under(ops, 'sounds'))); setOut_((o) => apply(o, under(ops, 'out'))); setName((n) => apply(n, under(ops, 'name'))); },
     },
-    kind: 'audio', name, files: attachedFiles, empty: !any && !sounds.length, live: [project, sounds, out], begin: (f) => { const l = f.filter((x) => /^(audio|video)\//.test(x.type) || SOUND.test(x.name) || PROJECTS.test(x.name)); if (l.length) void open(l); }, pack: () => packAudio(project, sounds, player.clock.t, out),
+    kind: 'audio', name, files: attachedFiles, empty: !any && !sounds.length, live: [project, sounds, out], takes: (x) => /^(audio|video)\//.test(x.type) || SOUND.test(x.name) || PROJECTS.test(x.name), begin: (f) => void open(f), pack: () => packAudio(project, sounds, player.clock.t, out),
     load: async (p) => {
       forget(); const b = p?.body as Body | undefined, got = b && (await openAudio(b, p!.files)); if (got?.lost) toast(`${got.lost} clips have lost their sound`, 'bad', 6000);
       return () => { recorder.current?.stop(); player.stop(); setSheet(''); setGot(''); setOut_({ ...OUT, ...b?.out }); setRange(null); setSounds(got?.sounds ?? []); setName(p?.meta.name ?? ''); const k = got?.project.tracks[0]; setTrackId(k?.id ?? ''); setClipId(k?.clips[0]?.id ?? ''); reset(got?.project ?? EMPTY); requestAnimationFrame(() => player.seek(b?.at ?? 0)); };
