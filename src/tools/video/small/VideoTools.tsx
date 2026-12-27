@@ -28,6 +28,15 @@ import { load, loadSlides, type Loaded } from './load';
 import { GIFS, LETTERS, RECIPES, boxOf, cropOf, fromP, knobsOf, looked, nameOf, partsOf, perBy, rateBy, said, shortBy, startOf, toP, windowOf, type Knob, type Made, type Recipe, type Stuff, type Values } from './recipes';
 import './small.css';
 
+const met = new WeakSet<HTMLVideoElement>();
+/** Now and then a browser calls a film ready before it has a picture to show. What was drawn then is black, and would stay so until the next jump. So it is told to look again once the first picture is there. */
+function arrived(engine: Engine) {
+  for (const el of engine['media'].values()) {
+    if (!(el instanceof HTMLVideoElement) || met.has(el)) continue; met.add(el); const look = () => { if (el.paused && !el.seeking && el.readyState >= 2) el.dispatchEvent(new Event('seeked')); };
+    el.requestVideoFrameCallback?.(look); setTimeout(look, 700);
+  }
+}
+
 /** The studio's own word for something, in the language of the page. Numbers and names such as "4:5" are the same everywhere. */
 export const wordKey = (s: string) => `vid.${s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}` as MessageKey;
 const word = (t: I18n['t'], s: string) => { const k = wordKey(s), w = t(k); return !w || w === k ? s : w; };
@@ -166,7 +175,7 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const engine = useMemo(() => new Engine(new Reels()), []), view = useRef<HTMLCanvasElement>(null), job = useRef(0), writer = useRef<Writer | null>(null);
   useEffect(() => { engine.onState = () => setPlaying(engine.playing); return () => { job.current++; writer.current?.stop(); engine.clear(); engine.dispose(); }; }, [engine]);
   useEffect(() => (project && view.current ? engine.show(view.current) : undefined), [engine, !!project]);
-  useEffect(() => { if (!project) { engine.pause(); return; } engine.load(project, assets, EMPTY); if (project.texts.length) void lettered(project.texts, 4000).then(() => { if (!engine.playing) engine.draw(); }); }, [engine, project, assets]);
+  useEffect(() => { if (!project) { engine.pause(); return; } engine.load(project, assets, EMPTY); arrived(engine); if (project.texts.length) void lettered(project.texts, 4000).then(() => { if (!engine.playing) engine.draw(); }); }, [engine, project, assets]);
   useEffect(() => { engine.before = before; if (!engine.playing) engine.draw(); }, [engine, before]);
   useEffect(() => { engine.clock.set(0); setBefore(false); }, [engine, a?.id]);
   useEffect(() => engine.clock.sub(() => { const s = spanned.current; if (s && engine.playing && engine.clock.t >= s[1] - 0.005) setTimeout(() => { if (engine.playing) { engine.pause(); engine.seek(s[1] < total - 0.02 ? s[0] : 0); } }, 0); }), [engine, total]);
