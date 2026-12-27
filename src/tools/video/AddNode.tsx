@@ -14,6 +14,10 @@ import { above, isGroup, tailOf } from './group';
 import { FIRE_LOOKS, FIRE_SETS, handheld, ignite, lookNode, type FireLook } from './fire/presets';
 import { pictureOf } from './fire/handles';
 import { FIRE_GROUP } from './fire/nodes';
+import { WATER_GROUP } from './water/nodes';
+import { CLOTH_GROUP } from './cloth/nodes';
+import { CLOTH_SETS, drape, fabricNode } from './cloth/presets';
+import { FABRICS } from './cloth/fabrics';
 import { SHADERS, SHADE_GROUPS, inputsOf, outputsOf, type SockKind } from './shaders';
 import { TILES } from './sockets';
 import type { ColourView, Studio } from './studio';
@@ -69,6 +73,10 @@ const single = (g: G, id: string, node: Partial<ColourNode>) => plant(g, id, (l,
 /** Puts a whole fire into the graph, over what the layer shows. */
 const LOOKS_GROUP = 'Fire looks';
 export const burnIn = (g: G, set = FIRE_SETS[0]) => { if (!g.clip) return; if (g.nodes.length + Object.keys(set.nodes).length + 1 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = ignite(g.nodes, set, handheld()); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
+/** Everything that only films have, because it needs time to happen. */
+const SIMS = [FIRE_GROUP, WATER_GROUP, CLOTH_GROUP];
+/** Puts a whole cloth into the graph. */
+export const drapeIn = (g: G, set = CLOTH_SETS[0]) => { if (!g.clip) return; if (g.nodes.length + Object.keys(set.nodes).length + 2 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = drape(g.nodes, set, handheld()); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
 /** Puts a look into the graph. The fire that is chosen takes it right away, and so does the only one there is. */
 export const dress = (g: G, look: FireLook, id = spotOf(g)) => { const own = isGroup(g.node) && !g.idle && g.node!.face?.pick; if (own && own.list === 'fire') { g.edit((l) => l.map((n) => (n.id === own.node ? { ...n, ...lookNode(look), id: n.id } : n))); return; } const fires = g.nodes.filter((n) => n.op === 'fire'), fire = pictureOf(g.nodes, id) ?? (fires.length === 1 ? fires[0] : undefined); plant(g, id, (l, _, x) => firm([...l.map((n) => (n.id === fire?.id ? { ...n, ins: { ...n.ins, dye: x.id } } : n)), x]), { ...lookNode(look), from: [] }); };
 /** Everything there is to add. All menus are made from this list. */
@@ -85,7 +93,8 @@ export const kindsOf = (g: G, id = spotOf(g)): Kind[] => {
     ...files.map((a): Kind => ({ name: a.name, group: 'Files', thumb: a.thumb, node: { kind: 'source', asset: a.id }, takes: '', gives: 'pm', run: () => topped(g, id, a.id) })),
     ...(own ? [{ name: 'This frame, standing still', group: 'Files', node: stillOf(g, own), takes: '', gives: 'pm', run: () => loose(g, id, stillOf(g, own)) }] : []), { name: 'From this device', group: 'Files', takes: '', gives: 'pm', ask: (on) => fromDevice(s, on) },
     ...(s.fire ? FIRE_SETS : []).map((x): Kind => ({ name: x.name, group: FIRE_GROUP, words: `fire ready made whole ${x.words}`, takes: '', gives: '', run: () => burnIn(g, x) })), ...(s.fire ? FIRE_LOOKS : []).map((x): Kind => ({ name: x.name, group: LOOKS_GROUP, words: `fire look shading material preset colours ${x.words}`, node: lookNode(x), takes: '', gives: '', run: () => dress(g, x, id) })),
-    ...SHADERS.filter((sh) => s.fire || sh.group !== FIRE_GROUP).map((sh): Kind => { const node: Partial<ColourNode> = { kind: 'shade', op: sh.id }, n = { ...newNode(), ...node }; return { name: sh.name, group: sh.group, words: sh.keys, node, takes: '', gives: '', run: () => (passes(n) ? plant(g, id, after, node) : single(g, id, node)) }; }),
+    ...(s.fire ? CLOTH_SETS : []).map((x): Kind => ({ name: x.name, group: CLOTH_GROUP, words: `cloth fabric ready made whole ${x.words}`, takes: '', gives: '', run: () => drapeIn(g, x) })), ...(s.fire ? FABRICS : []).map((x): Kind => { const node = fabricNode(x); return { name: x.name, group: 'Fabrics', words: 'cloth fabric material preset', node, takes: '', gives: '', run: () => single(g, id, node) }; }),
+    ...SHADERS.filter((sh) => s.fire || !SIMS.includes(sh.group)).map((sh): Kind => { const node: Partial<ColourNode> = { kind: 'shade', op: sh.id }, n = { ...newNode(), ...node }; return { name: sh.name, group: sh.group, words: sh.keys, node, takes: '', gives: '', run: () => (passes(n) ? plant(g, id, after, node) : single(g, id, node)) }; }),
     ...NUMBERS.map((m): Kind => ({ name: m.name, group: 'Numbers', takes: '', gives: '', run: () => plantNum(g, m.id) }))];
 };
 export const plantNum = (g: G, num: NumKind, pos?: [number, number]) => { const n: ColourNode = { id: uid(), num, v: {}, pos: pos?.map(Math.round) as [number, number] | undefined }; if (g.clip) g.s.onNodes(g.clip.id, (l) => [...l, n], undefined, 'nums'); return n.id; };
@@ -111,7 +120,7 @@ const add = (g: G, k: Kind, hold?: Loose, id = spotOf(g)) => {
 /** The same list as entries of a right-click menu, sorted into kinds. */
 export const nodeTypes = (g: G, id = spotOf(g), num?: (k: NumKind) => void): Acts => {
   const all = kindsOf(g, id), of = (group: string, cut = 0): Acts => all.filter((k) => k.group === group).map((k) => ({ name: cut ? k.name.slice(cut) : k.name, keys: k.keys, run: () => add(g, k, undefined, id) }));
-  return ['Add a node', { name: 'Shader', more: () => SHADE_GROUPS.filter((name) => name !== FIRE_GROUP).map((name) => ({ name: name.replace('Shader ', '').replace(/^./, (c) => c.toUpperCase()), more: () => of(name) })) }, g.s.fire && { name: FIRE_GROUP, more: () => [...of(FIRE_GROUP).slice(0, FIRE_SETS.length), null, { name: LOOKS_GROUP, more: () => of(LOOKS_GROUP) }, null, ...of(FIRE_GROUP).slice(FIRE_SETS.length)] }, { name: 'Colour tool', more: () => of('Colour') }, { name: 'Next to the chosen one', more: () => of('Next to the chosen one') }, { name: 'Effect', more: () => GROUPS.map((name) => ({ name, more: () => of(name) })) },
+  return ['Add a node', { name: 'Shader', more: () => SHADE_GROUPS.filter((name) => !SIMS.includes(name)).map((name) => ({ name: name.replace('Shader ', '').replace(/^./, (c) => c.toUpperCase()), more: () => of(name) })) }, g.s.fire && { name: FIRE_GROUP, more: () => [...of(FIRE_GROUP).slice(0, FIRE_SETS.length), null, { name: LOOKS_GROUP, more: () => of(LOOKS_GROUP) }, null, ...of(FIRE_GROUP).slice(FIRE_SETS.length)] }, g.s.fire && { name: WATER_GROUP, more: () => of(WATER_GROUP) }, g.s.fire && { name: CLOTH_GROUP, more: () => [...of(CLOTH_GROUP).slice(0, CLOTH_SETS.length), null, { name: 'Fabrics', more: () => of('Fabrics') }, null, ...of(CLOTH_GROUP).slice(CLOTH_SETS.length)] }, { name: 'Colour tool', more: () => of('Colour') }, { name: 'Next to the chosen one', more: () => of('Next to the chosen one') }, { name: 'Effect', more: () => GROUPS.map((name) => ({ name, more: () => of(name) })) },
     { name: 'Merge', more: () => [...OPS.map(([group, l]) => ({ name: group, more: () => l.map(([how, name]) => ({ name, run: () => plant(g, id, after, { kind: 'merge', how }) })) })), null, ...of('Merge').filter((a) => a && typeof a === 'object' && !a.name.startsWith('Merge:'))] },
     { name: 'Mask it with a shape', more: () => of('Masks') }, { name: 'Picture, video or frame', more: () => bringActs(g, id) }, { name: 'Number node', more: () => NUMBERS.map((m) => ({ name: m.name, run: () => { if (num) num(m.id); else plantNum(g, m.id); } })) }];
 };

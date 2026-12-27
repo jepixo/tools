@@ -28,7 +28,7 @@ export interface Cut { shape: Shape; on: boolean }
 export interface Hand { id: number; /** The point, and how far around it the grip reaches in metres. */ i: number; wide: number; to: V3 }
 export interface Scene {
   pieces: { piece: Piece; fabric: Fabric; pins: Pin[] }[]; seams: Seam[]; solids: Solid[]; cuts: Cut[]; forces: Force[]; hands?: Hand[];
-  gravity: number; /** How much the air holds on to it. */ air: number; floor: boolean; floorRough: number; /** Whether it feels itself. */ self: boolean; /** Small steps in one step. */ fine: number; seed: number;
+  gravity: number; /** How much the air holds on to it. */ air: number; floor: boolean; floorRough: number; /** Whether it feels itself. */ self: boolean; /** Small steps in one step. */ fine: number; seed: number; /** How long a step is, as a share of a sixtieth of a second. */ pace?: number;
 }
 /** Steps a second. */
 export const RATE = 60;
@@ -155,14 +155,14 @@ export class Solver {
       } }
   }
   step(s: Scene) {
-    const { m, w, ws, ta, tb } = this, fine = Math.min(64, Math.max(4, Math.round(s.fine / 4) * 4)), h = 1 / RATE / fine, soft = 1 / (h * h);
+    const { m, w, ws, ta, tb } = this, fine = Math.min(64, Math.max(4, Math.round(s.fine / 4) * 4)), long = Math.min(1.6, Math.max(0.01, s.pace ?? 1)), h = long / RATE / fine, soft = 1 / (h * h);
     this.slit(s); if (this.built !== m.version) this.thread(s); this.pin(s); this.hold(s); this.lean(); this.blow(s); this.shapes(s, fine);
     // How much each thread and each bend moves for how far it is off stays the same for all small steps.
     for (let i = 0; i < this.ti.length; i++) { const sum = ws[ta[i]] + ws[tb[i]]; this.ti[i] = sum > 0 ? 1 / (sum + this.tk[i] * this.tl[i] * soft) : 0; } 
     // Bending comes to rest at most by a fifth in each small step. More would shake it up instead, because each bend only knows its own three points.
     for (let i = 0; i < this.bi.length; i++) { const sum = w[this.ba[i]] + 4 * w[this.bm[i]] + w[this.bb[i]]; if (!sum) { this.bi[i] = 0; continue; } const give = this.bk[i] * soft, rub = (this.bc[i] / h) * sum, calm = Math.min(0.2, rub / (rub + sum + give)); this.bt[i] = calm / sum; this.bi[i] = (1 - calm) / (sum + give) + calm / sum; } this.seamOf.forEach((k, i) => { this.ss[i] = s.seams[k]?.on ? Math.max(1e-3, s.seams[k].speed) : -1; });
     this.set({ h, fine, gravity: s.gravity, drag: s.air * HEAVY * 0.5, slow: 1 - Math.min(0.5, 0.06 * h * s.air), cap: (this.spacing * 0.9) / h, floorRough: s.floorRough, self: s.self ? 1 : 0, floor: s.floor ? 1 : 0, back: this.steps & 1 }); this.run();
-    this.steps++; this.time += 1 / RATE; const ripped = (this.steps & 1) === 0 && this.rip(s); if (this.unpick(s) || ripped) this.thread(s); this.feel(s);
+    this.steps++; this.time += long / RATE; const ripped = (this.steps & 1) === 0 && this.rip(s); if (this.unpick(s) || ripped) this.thread(s); this.feel(s);
   }
   /** Where each thing is at every small step. */
   private shapes(s: Scene, fine: number) {

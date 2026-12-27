@@ -6,6 +6,8 @@ import { clamp } from '../media/kit';
 import { Select } from '../media/Select';
 import { CurveBody, afresh, useGrade, usePicture, type Grade } from './colour';
 import { FIRE_LOOKS, lookNode } from './fire/presets';
+import { FABRICS } from './cloth/fabrics';
+import { fabricNode } from './cloth/presets';
 import { above, plainRef, portName, shown } from './group';
 import { fires } from './engine';
 import { scripts } from './grader';
@@ -16,11 +18,11 @@ import { OPEN, momentIn, type ShadeLine } from './sockets';
 import type { Studio } from './studio';
 
 /** What only shader nodes have on them. */
-const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text', h: 'Shape', e: 'Emitter', o: 'Force', x: 'Solid', m: 'Simulation', d: 'Colours of fire', y: 'Camera', u: 'Light of fire', r: 'Sparks', W: 'Emitter of water', a: 'Simulation of water', g: 'Look of water' };
+const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text', h: 'Shape', e: 'Emitter', o: 'Force', x: 'Solid', m: 'Simulation', d: 'Colours of fire', y: 'Camera', u: 'Light of fire', r: 'Sparks', W: 'Emitter of water', a: 'Simulation of water', g: 'Look of water', n: 'Piece of cloth', q: 'Fabric', i: 'Pins', j: 'Seam', z: 'Simulation of cloth' };
 export const kindName = (t: SockKind) => KINDS[t];
 /** The shape of a socket says which family it is of: what is round turns into anything else that is round, the rest only fits its own shape and colour. Squares are masks. */
 export type Form = 'round' | 'gem' | 'word' | 'part' | 'look';
-export const formOf = (t: SockKind): Form => ('fvcp'.includes(t) ? 'round' : 'slwkb'.includes(t) ? 'gem' : t === 't' ? 'word' : 'heoxrW'.includes(t) ? 'part' : 'look');
+export const formOf = (t: SockKind): Form => ('fvcp'.includes(t) ? 'round' : 'slwkb'.includes(t) ? 'gem' : t === 't' ? 'word' : 'heoxrWnij'.includes(t) ? 'part' : 'look');
 const FORMS: Record<Form, string> = { round: '', gem: 'M0-5.6L5.6 0L0 5.6L-5.6 0Z', word: 'M-5.4-3H5.4V3H-5.4Z', part: 'M-4.4-5.2L5.2 0L-4.4 5.2Z', look: 'M-1.8-5.4H1.8V-1.8H5.4V1.8H1.8V5.4H-1.8V1.8H-5.4V-1.8H-1.8Z' };
 /** What is drawn in a socket that is not round. */
 export const Mark: React.FC<{ t: SockKind }> = ({ t }) => { const d = FORMS[formOf(t)]; return d ? <svg viewBox="-7 -7 14 14" aria-hidden><path d={d} /></svg> : null; };
@@ -67,7 +69,7 @@ const Bake: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; fl
 };
 
 /** Looks that a group offers for a node inside. Choosing one fills in that node, and everything in it stays open to change. */
-const LISTS: Record<string, { id: string; name: string; to: (n: ColourNode) => ColourNode }[]> = { fire: FIRE_LOOKS.map((k) => ({ id: k.id, name: k.name.replace(/ look$/, ''), to: (n) => ({ ...n, ...lookNode(k), id: n.id }) })) };
+const LISTS: Record<string, { id: string; name: string; to: (n: ColourNode) => ColourNode }[]> = { fire: FIRE_LOOKS.map((k) => ({ id: k.id, name: k.name.replace(/ look$/, ''), to: (n) => ({ ...n, ...lookNode(k), id: n.id }) })), cloth: FABRICS.map((k) => ({ id: k.id, name: k.name, to: (n) => { const to = fabricNode(k); return { ...n, ...to, v: { ...to.v, ...Object.fromEntries(Object.entries(n.v).filter(([d]) => /\.tears?$/.test(d))) }, id: n.id }; } })) };
 const Pick: React.FC<{ g: Grade; n: ColourNode; name: string }> = ({ g, n, name }) => { const p = n.face!.pick!, l = [...(p.own ? [{ id: 'own', name: 'As made', to: (x: ColourNode) => ({ ...x, v: p.own! }) }] : []), ...(LISTS[p.list] ?? [])], now = g.nodes.find((x) => x.id === p.node), on = l.find((k) => now && Object.keys({ ...k.to(now).v, ...now.v }).every((q) => k.to(now).v[q] === now.v[q])); return <label className="nr-pick"><span>{name}</span><Select<string> label={name} value={on?.id ?? ''} items={[...(on ? [] : [['', 'Your own'] as const]), ...l.map((k) => [k.id, k.name] as const)]} onChange={(v) => { const k = l.find((x) => x.id === v); if (k) g.edit((q) => q.map((x) => (x.id === p.node ? k.to(x) : x))); }} /></label>; };
 
 export const ShadeRow: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; line: ShadeLine; high: number; port?: React.ReactNode; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ s, sel, n, line: x, high, port, flip }) => {

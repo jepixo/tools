@@ -47,7 +47,7 @@ export const isFire = (n?: ColourNode) => n?.kind === 'shade' && DEFS.has(n.op ?
 export const isFirePicture = (n?: ColourNode) => n?.kind === 'shade' && n.op === 'fire';
 
 /** One picture of a fire that a graph asks for. */
-export interface FireStep { /** The Fire Picture node. */ id: string; show: Show; /** The wires whose pictures it takes. */ pics: string[]; /** The one that a shape is made of. */ shape?: string; /** The nodes that colour it. */ skin?: Skinned; /** The wire of what is seen through it. */ behind?: string }
+export interface FireStep { /** The Fire Picture node. */ id: string; show: Show; /** The wires whose pictures it takes. */ pics: string[]; /** The one that a shape is made of. */ shape?: string; /** The nodes that colour it. */ skin?: Skinned; /** The wire of what is seen through it. */ behind?: string; /** The wires of what is printed on pieces of cloth. */ prints?: (string | undefined)[] }
 /** The program that colours a fire, and which inputs of its Fire Colours it is for. */
 export interface Skinned { ids: string[]; nodes: ColourNode[]; built: Built; plain: () => Built; base?: string }
 const bare = (ref: string) => ref.split(':')[0];
@@ -99,6 +99,6 @@ export const sceneOf = (l: ColourNode[], sim: ColourNode, time: number, view: { 
 export const kinOf = (l: ColourNode[], id: string): ColourNode[] => { const by = new Map(l.map((n) => [n.id, n])), out: ColourNode[] = [], had = new Set<string>(), go = [id]; while (go.length) { const n = by.get(bare(go.pop()!)); if (!n || had.has(n.id)) continue; had.add(n.id); out.push(n); for (const [k, x] of Object.entries(n.ins ?? {})) if (!(n.op === 'fireshape' && k === 'pic')) go.push(x); if (!isFire(n)) go.push(...(n.from ?? []), ...(n.mask ? [n.mask] : [])); } return out; };
 /** The shape whose picture counts. There is room for one. */
 export const pictured = (l: ColourNode[], id: string): { ref: string; by: number } | undefined => { for (const n of kinOf(l, id)) if (n.op === 'fireshape' && !n.off && opt(n, 'kind') === 5) return { ref: n.ins?.pic ?? 'in', by: opt(n, 'by') }; return undefined; };
-export const showOf = (port: string): Show => SHOWS[Math.max(0, ['pic', 'flame', 'smoke', 'heat', 'spark', 'cover', 'depth'].indexOf(port))];
+export const showOf = (port: string): Show => SHOWS[Math.max(0, ['pic', 'flame', 'smoke', 'heat', 'spark', 'cover', 'depth', 'shade', 'light', 'taut'].indexOf(port))];
 /** Which pictures of a fire the graph makes use of. */
 export const showsUsed = (l: ColourNode[], id: string): Show[] => { const refs = l.flatMap((n) => [...(n.from ?? []), ...Object.values(n.ins ?? {}), n.mask ?? '', n.out ? `${n.id}:${n.port ?? ''}` : '']); return [...new Set(refs.filter((r) => bare(r) === id).map((r) => showOf(r.split(':')[1] ?? '')))]; };
