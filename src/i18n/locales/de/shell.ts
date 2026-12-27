@@ -99,6 +99,7 @@ const shell: Record<keyof typeof en, Message> = {
   'shell.count.pdf': { one: '{count} PDF', other: '{count} PDFs' },
   'shell.count.audio': { one: '{count} Audiodatei', other: '{count} Audiodateien' },
   'shell.count.video': { one: '{count} Video', other: '{count} Videos' },
+  'shell.count.tools': { one: '{count} Tool', other: '{count} Tools' },
   'shell.filesMore': 'Alle Dateien zeigen',
   'shell.filesLess': 'Weniger Dateien zeigen',
   'shell.close': 'Schließen',

@@ -69,6 +69,7 @@ for (const [name, use] of [['desktop light', { colorScheme: 'light' }], ['deskto
   test.describe(name, () => {
     test.use(use as object);
     test('each one plays exactly over the word, and nothing on the page moves', async ({ page }) => {
+      test.setTimeout(240_000); // There is one for every tool, and each is started and stopped.
       await home(page); const from = await file(page);
       const moved = await page.evaluate(async ([url, ids]) => {
         const { play } = (await import(url as string)) as Pixels, word = document.querySelector<HTMLElement>('.t-tools')!, wrong: string[] = [];
