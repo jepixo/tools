@@ -32,7 +32,7 @@ jobs:
     if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2'
     runs-on: ubuntu-latest
     timeout-minutes: 22
-    strategy: { fail-fast: false, matrix: { include: [{ name: fire2, what: studio/fire }, { name: words2, what: 'studio/shots -g words' }, { name: blast2, what: 'studio/shots -g blast' }, { name: camp2, what: 'studio/shots -g camp' }, { name: smoke2, what: 'studio/shots -g smoke' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: fire3, what: studio/fire }, { name: lights3, what: 'studio/shots -g lights' }, { name: magic3, what: 'studio/shots -g magic' }, { name: camp3, what: 'studio/shots -g camp' }, { name: blast3, what: 'studio/shots -g blast' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
