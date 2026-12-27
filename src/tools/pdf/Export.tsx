@@ -10,6 +10,7 @@ import { useResult } from '../parts/files';
 import { pagePieces, pageText, pdfTrouble } from '../parts/pdfPages';
 import { MultiSelect } from '../parts/Select';
 import { tableOf, valueOf } from './tables';
+import '../parts/quick.css';
 import './export.css';
 
 type Exports = 'txt' | 'docx' | 'xlsx' | 'csv' | 'pptx' | 'html' | 'json';
