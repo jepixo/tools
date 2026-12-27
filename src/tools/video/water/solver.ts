@@ -164,7 +164,7 @@ export class Water {
     for (let i = 0; i < 3; i++) c.turn(REACH, this.u, 'V', { N });
     c.run(MOVE, [this.p.b, this.v.b], { ...body, ...walls, P: this.p.a, V: this.v.a, V1: this.u.a, V0: this.was, S: this.moves, B: this.rich, DT: dt, LIVELY: flow.lively, SOLID: s.blocks.length ? 1 : 0, SPREAD: 0.25, G: down, DR: list(MOST_DRAINS, ROWS, s.drains.map((d) => rows(d.shape))), DRN: { i: Math.min(MOST_DRAINS, s.drains.length) } });
     [this.p.a, this.p.b] = [this.p.b, this.p.a]; [this.v.a, this.v.b] = [this.v.b, this.v.a]; this.steps++; this.time += dt;
-    if (s.froth && s.froth.much > 0) { this.foam ??= new Foam(c, N, tank.flakes ?? 32768); this.foam.step(s.froth, { P: this.p.a, V: this.v.a, side: this.side, many: this.many, U: this.u.a, B: this.rich, T: top.p.a, W: this.walls, N, H: this.h, LO: LO as V3, HI: HI as V3, gravity: flow.gravity, time: this.time, seed: s.seed }, dt, this.steps); } else if (this.foam) { this.foam.drop(); this.foam = undefined; }
+    if (s.froth && s.froth.much > 0) { this.foam ??= new Foam(c, N, tank.flakes ?? 32768); this.foam.step(s.froth, { P: this.p.a, V: this.v.a, side: this.side, many: this.many, U: this.u.a, B: this.rich, T: top.p.a, W: this.walls, N, H: this.h, LO: LO as V3, HI: HI as V3, gravity: flow.gravity, time: this.time, seed: s.seed, calm: this.calm(s) }, dt, this.steps); } else if (this.foam) { this.foam.drop(); this.foam = undefined; }
   }
   /** Lets water in. A fill comes at once, a stream as much as flows through its shape. When there is no room left, the oldest water makes place. */
   private pour(s: Pool, dt: number, body: Record<string, Val>) {
@@ -176,6 +176,8 @@ export class Water {
   }
   /** Still water that stands so high at the lower end. */
   private still(t: Tank, high: number): Shape { const [x, y, z] = this.size, top = Math.min(y, high); return { kind: 'box', pos: [0, top / 2, 0], size: [x / 2, top / 2, z / 2], turn: [0, 0, 0], soft: 0, rough: 0, grain: 1, pace: 0 }; }
+  /** Where a wave maker stands, with a little around it. */
+  private calm(s: Pool): [V3, V3] | undefined { const w = s.sources.find((q) => q.on && q.kind === 'wave')?.shape; if (!w) return; const r = turned(w.turn), at = (k: number) => w.pos.map((x, i) => (x + k * 1.5 * (Math.abs(r[0][i]) * w.size[0] + Math.abs(r[1][i]) * w.size[1] + Math.abs(r[2][i]) * w.size[2]) + (i === 1 ? 0 : this.size[i] / 2)) / this.h + 1) as V3; return [at(-1), at(1)]; }
   private waves(s: Pool): Record<string, Val> { const l = s.sources.filter((q) => q.on && q.kind === 'wave').slice(0, MOST_WAVES); return { WA: list(MOST_WAVES, ROWS + 1, l.map((q) => [...rows(q.shape), ...q.push.map((x) => (x * q.much) / this.h), Math.sin((this.time * 2 * Math.PI) / Math.max(0.05, q.beat ?? 2))])), WAN: { i: l.length } }; }
   /** Where solids and walls are. Only worked out again when something moved. */
   private things(s: Pool, dt: number, body: Record<string, Val>, LO: number[], HI: number[]) {
