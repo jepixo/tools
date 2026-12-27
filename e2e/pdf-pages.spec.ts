@@ -26,7 +26,7 @@ test.describe('merge', () => {
     await open(page, 'interleave-pdfs'); await drop(page, 'three.pdf', 'five.pdf'); await body(page).getByLabel(/revers/i).check(); await run(page);
     expect(await numbers((await save(page)).bytes)).toBe('1 5 2 4 3 3 2 1');
   });
-  for (const bad of ['broken.pdf', 'empty.pdf']) test(`says so when one is ${bad}`, async ({ page }) => { await open(page, 'merge-pdfs'); await drop(page, 'one.pdf', bad); await run(page); await expect(warn(page)).toBeVisible(); });
+  for (const bad of ['broken.pdf', 'empty.pdf']) test(`says so when one is ${bad}`, async ({ page }) => { await open(page, 'merge-pdfs'); await drop(page, 'one.pdf', bad); await expect(warn(page).first()).toBeVisible(); await run(page); await expect(warn(page).last()).toContainText(bad); await expect(page.locator('.dl-link')).toHaveCount(0); });
 });
 
 test.describe('split', () => {
