@@ -19,4 +19,4 @@ title: "Estudiantes"
 | Calculadora de asistencia | Clases que debes asistir o puedes faltar |
 | Generador de citas | APA, MLA, Chicago, Harvard e IEEE para webs, libros, revistas y vídeos, con tu propia lista |
 | Temporizador Pomodoro | Temporizador de concentración y descanso que suena a tiempo, con tus duraciones |
-| Foto y firma para exámenes | Ajusta fotos y firmas a un tamaño en KB y ancho exactos |
+| Foto y firma para exámenes | Una foto o firma con el tamaño y los KB que pide tu formulario |

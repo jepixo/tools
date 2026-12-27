@@ -73,7 +73,7 @@ title: "Dateikonvertierung"
 | Bild zu TGA | In 32-Bit-Truevision-TGA umwandeln |
 | Bild zu QOI | In das verlustfreie QOI-Format umwandeln |
 | Bild zu PNM (PPM) | In Portable Pixmap (.ppm P6) umwandeln |
-| Bild zu SVG | Bild sauber in einen skalierbaren SVG-Container einbetten |
+| Bild zu SVG | Ein Foto unverändert in eine SVG-Datei setzen |
 | Bild zu Base64 | Bild in eine Base64-Data-URL umwandeln |
 | HEIC zu JPG | iPhone-Fotos (.heic / .heif) offline in JPG umwandeln |
 | JSON- und CSV-Konverter | JSON in eine CSV-Tabelle oder CSV in JSON umwandeln, jede Ziffer bleibt |

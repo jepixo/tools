@@ -32,12 +32,12 @@ title: "Bilder"
 | Mit der Zeichenfeder zeichnen | Saubere Kurven und Formen mit der Feder zeichnen und als SVG speichern |
 | OCR: Bild zu Text | Text aus Fotos oder Scans lokal mit Tesseract erkennen |
 | Bildstudio | Malen, retuschieren, zuschneiden, filtern und mit Ebenen arbeiten, dann als PNG, AVIF, PSD und mehr exportieren |
-| Bild komprimieren | Auf Ziel-KB oder Qualität verkleinern, mit Live-Vorschau |
-| Bildgröße ändern | Neue Breite bei gleichem Seitenverhältnis festlegen |
-| Bild zuschneiden | Ränder mit Prozentreglern abschneiden |
-| Bild drehen und spiegeln | Um 90°/180°/270° drehen oder horizontal spiegeln |
+| Bild komprimieren | Fotos und GIFs verkleinern oder unter eine Größe wie 50 KB bringen |
+| Bildgröße ändern | Breite und Höhe in Pixeln, Prozent, cm oder Zoll, oder eine fertige Größe |
+| Bild zuschneiden | Einen Rahmen auf dem Foto ziehen: frei, quadratisch, 4:5, 16:9 oder rund |
+| Bild drehen und spiegeln | Fotos nach links oder rechts drehen oder spiegeln |
 | Schwarzweißbild | Farbfoto in Graustufen umwandeln |
-| Bild-Wasserzeichen | Eigenes Textwasserzeichen auf Fotos setzen |
+| Bild-Wasserzeichen | Deinen Namen oder dein Logo auf Fotos setzen, in eine Ecke oder überall |
 | Foto-Metadaten (EXIF) entfernen | Bilder neu kodieren und EXIF- und GPS-Daten entfernen |
 | Foto Color Grading | Einem Foto einen Filmlook wie Türkis und Orange geben, dann Wärme, Kontrast und Stärke einstellen |
 | LUT auf ein Foto anwenden | Die Farben einer .cube-LUT-Datei beliebig stark auf Fotos legen |
@@ -95,14 +95,14 @@ title: "Bilder"
 | Bild zu TGA | In 32-Bit-Truevision-TGA umwandeln |
 | Bild zu QOI | In das verlustfreie QOI-Format umwandeln |
 | Bild zu PNM (PPM) | In Portable Pixmap (.ppm P6) umwandeln |
-| Bild zu SVG | Bild sauber in einen skalierbaren SVG-Container einbetten |
+| Bild zu SVG | Ein Foto unverändert in eine SVG-Datei setzen |
 | Bild zu Base64 | Bild in eine Base64-Data-URL umwandeln |
 | HEIC zu JPG | iPhone-Fotos (.heic / .heif) offline in JPG umwandeln |
-| GIF-Ersteller (animiert) | Mehrere Bilder zu einem animierten GIF mit eigener Bildrate verbinden |
-| APNG-Ersteller (animiert) | Verlustfreie animierte PNGs aus Einzelbildern erstellen |
-| Sprite-Sheet-Ersteller | Einzelbilder horizontal zu einem Sprite-Sheet zusammenfügen |
+| GIF-Ersteller (animiert) | Aus Bildern ein bewegtes GIF machen, mit eigener Geschwindigkeit, Größe und Reihenfolge |
+| APNG-Ersteller (animiert) | Aus Bildern ein bewegtes PNG mit allen Farben und Transparenz machen |
+| Sprite-Sheet-Ersteller | Bilder in Reihen und Spalten auf ein Blatt, mit CSS und JSON |
 | GIF-Einzelbilder extrahieren | Animiertes GIF in PNG-Einzelbilder zerlegen (ZIP) |
-| Farbpalette aus Bild | Dominante Hex-Farben eines Bildes ermitteln |
-| Favicon-Paket-Generator | PNGs in mehreren Größen, favicon.ico und site.webmanifest als ZIP |
+| Farbpalette aus Bild | Die Hauptfarben eines Fotos und die genaue Farbe jeder angetippten Stelle |
+| Favicon-Paket-Generator | Alle Symbole für eine Website aus einem Logo, mit den Zeilen zum Einfügen |
 | Passfoto-Bogen | Pass- und Visafotos in genauer Druckgröße, auf 10 × 15 cm oder A4 |
-| Prüfungsfoto und Unterschrift | Fotos/Unterschriften auf exakte KB und Breite bringen |
+| Prüfungsfoto und Unterschrift | Foto oder Unterschrift in der Größe und den KB, die dein Formular verlangt |

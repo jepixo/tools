@@ -19,4 +19,4 @@ title: "Student"
 | Attendance Calculator | See how many classes you must attend or can safely skip |
 | Citation Generator | APA, MLA, Chicago, Harvard and IEEE for websites, books, journals and videos, with your own list |
 | Pomodoro Timer | Focus and break timer that rings on time, with your own lengths |
-| Exam Photo & Signature | Resize and compress exam photos/signatures to exact KB & width |
+| Exam Photo & Signature | A photo or signature at the size and between the KB your form asks for |

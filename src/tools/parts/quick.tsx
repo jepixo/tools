@@ -11,11 +11,11 @@ export const More: React.FC<{ children: React.ReactNode; label?: string; open?: 
 };
 
 /** Copies a text and says so for a moment. `small` leaves only the icon, with `name` saying what it copies. */
-export const Copy: React.FC<{ text: string | (() => string); name?: string; small?: boolean; className?: string; disabled?: boolean }> = ({ text, name, small, className = 'btn-ghost', disabled }) => {
+export const Copy: React.FC<{ text: string | (() => string); name?: string; /** What the button says, if not just "Copy". */ label?: string; small?: boolean; className?: string; disabled?: boolean }> = ({ text, name, label, small, className = 'btn-ghost', disabled }) => {
   const { t } = useI18n(), [done, setDone] = useState(false), timer = useRef(0); useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => { if (!(await copyToClipboard(typeof text === 'function' ? text() : text))) return; setDone(true); clearTimeout(timer.current); timer.current = window.setTimeout(() => setDone(false), 1500); };
   const icon = done ? <IconCheck size={17} stroke={2.6} /> : <IconCopy size={17} />;
-  return <button type="button" className={`${className}${small ? ' btn-sm quick-copy' : ''}`} disabled={disabled} data-done={done || undefined} aria-label={small ? (done ? t('q.copied') : name ? t('q.copyThis', { name }) : t('common.copy')) : undefined} onClick={() => void copy()}>{icon}{!small && t(done ? 'q.copied' : 'common.copy')}</button>;
+  return <button type="button" className={`${className}${small ? ' btn-sm quick-copy' : ''}`} disabled={disabled} data-done={done || undefined} aria-label={small ? (done ? t('q.copied') : name ? t('q.copyThis', { name }) : t('common.copy')) : undefined} onClick={() => void copy()}>{icon}{!small && (done ? t('q.copied') : label ?? t('common.copy'))}</button>;
 };
 
 /** A text file as text, whichever of the usual ways it was written down. */

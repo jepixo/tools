@@ -1,0 +1,2 @@
+.code-made { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; > img { width: min(220px, 56vw); height: auto; border-radius: 14px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent); &.is-bars { width: min(340px, 84vw); border-radius: 8px; } } } .code-save { display: grid; gap: 8px; justify-items: start; }
+.landing .tool-body .code-text { min-height: 58px; } .landing .tool-body .code-open { cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

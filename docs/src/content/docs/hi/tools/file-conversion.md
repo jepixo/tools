@@ -73,7 +73,7 @@ title: "फ़ाइल रूपांतरण"
 | इमेज से TGA | 32-बिट Truevision TGA में बदलें |
 | इमेज से QOI | Quite OK Image (.qoi) लॉसलेस फ़ॉर्मैट में बदलें |
 | इमेज से PNM (PPM) | Portable Pixmap (.ppm P6) में बदलें |
-| इमेज से SVG | इमेज को स्केल होने वाले SVG में रखें |
+| इमेज से SVG | फ़ोटो को जैसी है वैसी SVG फ़ाइल में रखें |
 | इमेज से Base64 | इमेज को Base64 Data URL टेक्स्ट में बदलें |
 | HEIC से JPG | iPhone की .heic / .heif फ़ोटो ऑफ़लाइन JPG में बदलें |
 | JSON और CSV कन्वर्टर | JSON को CSV टेबल या CSV को JSON में बदलें, हर अंक सही रहे |

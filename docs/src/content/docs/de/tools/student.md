@@ -19,4 +19,4 @@ title: "Studium"
 | Anwesenheitsrechner | Wie viele Stunden Pflicht sind oder ausfallen dürfen |
 | Zitatgenerator | APA, MLA, Chicago, Harvard und IEEE für Websites, Bücher, Zeitschriften und Videos, mit eigener Liste |
 | Pomodoro-Timer | Timer für Fokus und Pause, der pünktlich klingelt, mit eigenen Längen |
-| Prüfungsfoto und Unterschrift | Fotos/Unterschriften auf exakte KB und Breite bringen |
+| Prüfungsfoto und Unterschrift | Foto oder Unterschrift in der Größe und den KB, die dein Formular verlangt |

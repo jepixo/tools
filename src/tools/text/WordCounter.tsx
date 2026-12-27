@@ -12,7 +12,7 @@ export const WordCounterTool: React.FC<ToolContextProps> = ({ attachedText, pres
   const card = (label: string, value: string) => <div className="stat-card"><div className="stat-label">{label}</div><Drum>{value}</Drum></div>;
   return (
     <div className="field" style={{ gap: 12 }}>
-      <textarea className="textarea" rows={8} placeholder={t('text.pastePlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea className="textarea grow" rows={8} placeholder={t('text.pastePlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="grid-3 count-cards">{card(t('text.words'), n(c.words))}{card(t('text.characters'), n(c.chars))}{card(t('text.noSpaces'), n(c.letters))}{card(t('text.sentences'), n(c.sentences))}{card(t('q.paragraphs'), n(c.paragraphs))}{card(t('text.lines'), n(c.lines))}{card(t('text.readTime'), time(c.minutes))}{card(t('q.aloud'), time(c.aloud))}</div>
       {c.often.length > 0 && <p className="quick-note">{t('q.often', { list: c.often.map(([w, k]) => `${w} (${n(k)})`).join(', ') })}</p>}
       <div className="row"><OpenText accept=".txt,.md,.csv,.json,.html,.srt,text/*" onText={setText} />{text && <button type="button" className="btn-ghost" onClick={() => setText('')}>{t('q.clear')}</button>}</div>

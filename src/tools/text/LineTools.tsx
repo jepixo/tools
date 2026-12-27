@@ -12,7 +12,7 @@ export const LineToolsTool: React.FC<ToolContextProps> = ({ attachedText, preset
   const put = (next: string) => { if (next === text) return; setWas((w) => [...w.slice(-19), text]); setText(next); }, count = text ? linesOf(text).length : 0;
   return (
     <div className="field" style={{ gap: 12 }}>
-      <textarea className="textarea mono" rows={9} placeholder={t('text.onePerLine')} value={text} onChange={(e) => { setText(e.target.value); setWas([]); }} />
+      <textarea className="textarea grow mono" rows={9} placeholder={t('text.onePerLine')} value={text} onChange={(e) => { setText(e.target.value); setWas([]); }} />
       <span className="quick-note" role="status">{t('q.line.lines', { count, number: count.toLocaleString(intlLocale) })}</span>
       <div className="row">{ACTS.map((a) => <button key={a} type="button" className="btn-ghost btn-sm" disabled={!text} onClick={() => put(act(text, a, below))}>{t(NAMES[a])}</button>)}</div>
       <More>

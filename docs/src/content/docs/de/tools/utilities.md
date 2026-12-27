@@ -10,7 +10,7 @@ title: "Hilfsmittel"
 | --- | --- |
 | Zeilen und Spalten tauschen | Aus Zeilen Spalten machen und umgekehrt, Formeln und Formatierung bleiben erhalten |
 | Excel-Formeln testen | Eine Formel an einer kleinen Tabelle ausprobieren und sehen, was herauskommt und was daran falsch ist |
-| QR-Code-Generator | PNG-QR-Codes für Links oder Text herunterladen |
+| QR-Code-Generator | QR-Codes für Links, WLAN, Kontakte, UPI und WhatsApp, und echte Barcodes |
 | Passwortgenerator | Ein starkes Zufallspasswort oder Wörter, die man sich merken kann |
 | Farbumrechner | Farbe in jedem Format einfügen und HEX, RGB, HSL, CMYK, OKLCH, LAB und mehr erhalten |
 | Weltzeitzonen | Laufende Uhren für jede Stadt, Zeiten umrechnen und Stunden finden, die allen passen |

@@ -73,7 +73,7 @@ title: "फाइल रूपांतरण"
 | प्रतिमा ते TGA | 32-बिट Truevision TGA मध्ये बदला |
 | प्रतिमा ते QOI | Quite OK Image (.qoi) लॉसलेस स्वरूपात बदला |
 | प्रतिमा ते PNM (PPM) | Portable Pixmap (.ppm P6) मध्ये बदला |
-| प्रतिमा ते SVG | प्रतिमा स्केल होणाऱ्या SVG मध्ये ठेवा |
+| प्रतिमा ते SVG | फोटो आहे तसा SVG फाइलमध्ये ठेवा |
 | प्रतिमा ते Base64 | प्रतिमेचा Base64 Data URL मजकूर करा |
 | HEIC ते JPG | iPhone चे .heic / .heif फोटो ऑफलाइन JPG करा |
 | JSON आणि CSV कन्व्हर्टर | JSON चे CSV टेबल किंवा CSV चे JSON करा, प्रत्येक अंक जसाच्या तसा |

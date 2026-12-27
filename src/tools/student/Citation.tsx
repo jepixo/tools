@@ -34,7 +34,7 @@ export const CitationTool: React.FC<ToolContextProps> = ({ initialQuery }) => {
       </div>
       <div className="grid-2">
         {field('title', t('student.title'))}
-        <label className="field"><span className="field-label">{e.kind === 'video' ? t('q.cite.channel') : t('q.cite.authors')}</span><textarea className="textarea" rows={1} placeholder="Asha Rao" value={e.authors} onChange={(x) => setE({ ...e, authors: x.target.value })} /></label>
+        <label className="field"><span className="field-label">{e.kind === 'video' ? t('q.cite.channel') : t('q.cite.authors')}</span><textarea className="textarea grow" rows={1} placeholder="Asha Rao" value={e.authors} onChange={(x) => setE({ ...e, authors: x.target.value })} /></label>
         {e.kind === 'website' && <>{field('url', t('q.cite.link'), 'https://', 'url')}{field('inside', t('q.cite.site'), 'BBC News')}{field('date', t('q.cite.date'), '', 'date')}{field('seen', t('q.cite.seen'), '', 'date')}</>}
         {e.kind === 'video' && <>{field('url', t('q.cite.link'), 'https://', 'url')}{field('date', t('q.cite.date'), '', 'date')}{field('seen', t('q.cite.seen'), '', 'date')}</>}
         {e.kind === 'book' && <>{field('inside', t('q.cite.publisher'), 'Penguin')}{field('year', t('student.year'), '2024')}{field('edition', t('q.cite.edition'), '2')}</>}

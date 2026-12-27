@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import { Download } from 'lucide-react';
 import { copyToClipboard, triggerDownload } from '../../utils/format';
 import { Dial } from '../parts/Dial';
@@ -29,30 +28,6 @@ export const AttendanceTool: React.FC<ToolContextProps> = () => {
         <div className="stat-card"><div className="stat-label">{t('student.current')}</div><Drum>{current.toFixed(1)}%</Drum></div>
         <div className="stat-card"><div className="stat-label">{t(current < target ? 'student.mustAttend' : 'student.canSkip')}</div><Drum>{Number.isFinite(need) && Number.isFinite(canSkip) ? t('student.classes', { count: current < target ? need : canSkip }) : '—'}</Drum></div>
       </div>
-    </div>
-  );
-};
-
-/* 5. QR Code Generator */
-export const QrCodeTool: React.FC<ToolContextProps> = ({ preset, initialQuery }) => {
-  const { t, intlLocale } = useI18n();
-  const [text, setText] = useState((preset?.text as string) || (initialQuery?.startsWith('http') ? initialQuery : 'https://jepixo.com'));
-  const [dataUrl, setDataUrl] = useState('');
-  useEffect(() => {
-    if (!text.trim()) { setDataUrl(''); return; }
-    QRCode.toDataURL(text, { width: 320, margin: 2 }).then(setDataUrl).catch(() => setDataUrl(''));
-  }, [text]);
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <input className="input" placeholder={t('student.qrPlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
-      {dataUrl && (
-        <div className="row" style={{ gap: 16 }}>
-          <img src={dataUrl} alt={t('student.qrAlt')} style={{ width: 180, height: 180, borderRadius: 14 }} />
-          <button type="button" className="dl-link" onClick={async () => triggerDownload(await (await fetch(dataUrl)).blob(), 'qrcode.png')}>
-            <Download size={16} /> {t('student.downloadQr')}
-          </button>
-        </div>
-      )}
     </div>
   );
 };

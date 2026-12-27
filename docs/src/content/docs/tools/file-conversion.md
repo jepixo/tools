@@ -73,7 +73,7 @@ title: "File Conversion"
 | Image to TGA | Convert images to 32-bit Truevision TGA |
 | Image to QOI | Convert images to Quite OK Image (.qoi) lossless format |
 | Image to PNM (PPM) | Convert images to Portable Pixmap (.ppm P6) |
-| Image to SVG | Wrap an image cleanly inside a scalable SVG container |
+| Image to SVG | Put a photo inside an SVG file, as it is |
 | Image to Base64 | Convert an image to a Base64 Data URL text string |
 | HEIC to JPG | Convert iPhone .heic / .heif photos to JPG offline |
 | JSON & CSV Converter | Turn JSON into a CSV table or CSV into JSON, with every digit kept |

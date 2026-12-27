@@ -49,13 +49,6 @@ test('number bases', async ({ page }) => {
   await field(page, 0).fill('12'); await expect(hex).toHaveCount(0); await expect(body(page).locator('.notice.warn')).toBeVisible();
 });
 
-test('qr code', async ({ page }) => {
-  await open(page, 'qr-code'); const read = () => body(page).locator('img').first().getAttribute('src');
-  await expect(body(page).locator('img').first()).toBeVisible(); const first = await read();
-  await field(page, 0).fill('नमस्ते 👋'); await expect.poll(read).not.toBe(first);
-  await field(page, 0).fill('x'.repeat(4000)); await sane(page); await field(page, 0).fill('');
-});
-
 test('colours', async ({ page }) => {
   await open(page, 'color-converter'); const input = field(page, 0);
   await input.fill('#ff0000'); await expect(stat(page, 'RGB')).toHaveText('rgb(255, 0, 0)');

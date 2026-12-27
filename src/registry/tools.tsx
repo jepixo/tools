@@ -10,7 +10,6 @@ const lazyTool = <T extends Record<string, unknown>>(
 const loadPdfOrg = () => import('../tools/pdf/PdfOrganizeTools');
 const loadPdfStamp = () => import('../tools/pdf/PdfStampTool');
 const loadPdfSec = () => import('../tools/pdf/PdfSecurityAndConvertTools');
-const loadImgQuick = () => import('../tools/image/ImageQuickAndConvertTools');
 const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
 const loadVideoStudio = () => import('../tools/video/VideoStudioTool');
 const loadImageStudio = () => import('../tools/image/studio/ImageStudio');
@@ -38,11 +37,12 @@ const AudioMergeTool = lazyTool(loadAudioGranular, 'AudioMergeTool');
 const AudioEffectsTool = lazyTool(loadAudioGranular, 'AudioEffectsTool');
 const VoiceChangerTool = lazyTool(loadAudioGranular, 'VoiceChangerTool');
 const AudioConvertTool = lazyTool(loadAudioGranular, 'AudioConvertTool');
-const ImageConvertTool = lazyTool(loadImgQuick, 'ImageConvertTool');
-const AnimationStudioTool = lazyTool(loadImgQuick, 'AnimationStudioTool');
-const CropImageTool = lazyTool(loadImgQuick, 'CropImageTool');
-const ColorPaletteTool = lazyTool(loadImgQuick, 'ColorPaletteTool');
-const FaviconPackTool = lazyTool(loadImgQuick, 'FaviconPackTool');
+const ExamTool = lazyTool(() => import('../tools/image/Exam'), 'ExamTool');
+const PicturesTool = lazyTool(() => import('../tools/image/Pictures'), 'PicturesTool');
+const AnimationTool = lazyTool(() => import('../tools/image/Animation'), 'AnimationTool');
+const CropImageTool = lazyTool(() => import('../tools/image/Crop'), 'CropImageTool');
+const PaletteTool = lazyTool(() => import('../tools/image/Palette'), 'PaletteTool');
+const FaviconTool = lazyTool(() => import('../tools/image/Favicon'), 'FaviconTool');
 const PassportSheetTool = lazyTool(() => import('../tools/image/passport/PassportSheet'), 'PassportSheetTool');
 const WordCounterTool = lazyTool(() => import('../tools/text/WordCounter'), 'WordCounterTool');
 const CaseConverterTool = lazyTool(() => import('../tools/text/CaseConverter'), 'CaseConverterTool');
@@ -75,7 +75,7 @@ const CgpaTool = lazyTool(() => import('../tools/student/Marks'), 'CgpaTool');
 const AttendanceTool = lazyTool(loadStudent, 'AttendanceTool');
 const CitationTool = lazyTool(() => import('../tools/student/Citation'), 'CitationTool');
 const PomodoroTool = lazyTool(() => import('../tools/time/Pomodoro'), 'PomodoroTool');
-const QrCodeTool = lazyTool(loadStudent, 'QrCodeTool');
+const CodeTool = lazyTool(() => import('../tools/codes/CodeTool'), 'CodeTool');
 const PasswordGenTool = lazyTool(() => import('../tools/dev/Password'), 'PasswordGenTool');
 const ColorConverterTool = lazyTool(() => import('../tools/color/ColorConverter'), 'ColorConverterTool');
 const TimeZoneTool = lazyTool(() => import('../tools/time/TimeZones'), 'TimeZoneTool');
@@ -2172,31 +2172,31 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'compress-image',
     name: 'Compress Image',
     category: 'Images',
-    description: 'Shrink photos to a target KB size or quality with live preview',
-    keywords: ['compress image', 'shrink photo', 'reduce image size', 'kb', 'reduce photo size', 'photo size reducer', 'make photo smaller', 'compress jpeg', 'compress jpg', 'compress photo', 'image under 100kb', 'reduce kb', 'mb to kb photo'],
+    description: 'Make photos and GIFs smaller, or bring them under a size such as 50 KB',
+    keywords: ['compress image', 'shrink photo', 'reduce image size', 'kb', 'reduce photo size', 'photo size reducer', 'make photo smaller', 'compress jpeg', 'compress jpg', 'compress photo', 'image under 100kb', 'reduce kb', 'mb to kb photo', 'compress image to 20kb', 'compress image to 50kb', 'compress image to 100kb', 'compress gif', 'reduce gif size', 'compress png', 'make gif smaller', 'photo under 1mb'],
     phrases: ['compress an image', 'reduce photo to 200kb', 'compress image to 50kb'],
     accepts: ['image'],
     popular: true,
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 72 }),
+    component: withPreset(PicturesTool, { focus: 'compress', q: 72 }),
   },
   {
     id: 'img-resize',
     slug: 'resize-image',
     name: 'Resize Image',
     category: 'Images',
-    description: 'Set a new pixel width while preserving aspect ratio',
-    keywords: ['resize image', 'dimensions', 'width', 'pixels', 'scale', 'picture resizer', 'photo resizer', 'change photo dimensions', 'resize for instagram', 'change resolution', 'make image bigger'],
+    description: 'Set the width and height in pixels, percent, cm or inches, or pick a ready size',
+    keywords: ['resize image', 'dimensions', 'width', 'pixels', 'scale', 'picture resizer', 'photo resizer', 'change photo dimensions', 'resize for instagram', 'change resolution', 'make image bigger', 'resize by percent', 'resize in cm', 'image height', 'whatsapp status size', 'instagram post size', 'story size', 'youtube thumbnail size', 'resize gif', 'resize photo in inches', 'image size changer'],
     phrases: ['resize an image'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 90 }),
+    component: withPreset(PicturesTool, { focus: 'resize', q: 90 }),
   },
   {
     id: 'img-crop',
     slug: 'crop-image',
     name: 'Crop Image',
     category: 'Images',
-    description: 'Trim image edges with percentage sliders',
-    keywords: ['crop image', 'trim photo', 'cut image', 'cut photo', 'crop picture', 'square photo'],
+    description: 'Drag a frame on the photo: free, square, 4:5, 16:9 or a circle',
+    keywords: ['crop image', 'trim photo', 'cut image', 'cut photo', 'crop picture', 'square photo', 'crop to circle', 'round photo', 'circle crop', 'crop 4:5', 'crop 16:9', 'crop 1:1', 'aspect ratio crop', 'profile picture', 'dp maker'],
     phrases: ['crop a photo'],
     accepts: ['image'],
     component: CropImageTool,
@@ -2206,11 +2206,11 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'rotate-and-flip-image',
     name: 'Rotate & Flip Image',
     category: 'Images',
-    description: 'Rotate 90°/180°/270° or mirror an image horizontally',
-    keywords: ['rotate image', 'flip image', 'mirror photo', 'mirror image', 'turn photo', 'photo sideways', 'flip photo'],
+    description: 'Turn photos left or right, or flip them',
+    keywords: ['rotate image', 'flip image', 'mirror photo', 'mirror image', 'turn photo', 'photo sideways', 'flip photo', 'flip vertical', 'upside down photo', 'rotate left', 'rotate right'],
     phrases: ['rotate or flip an image', 'mirror image'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'png', q: 92 }),
+    component: withPreset(PicturesTool, { focus: 'turn', q: 92 }),
   },
   {
     id: 'img-bw',
@@ -2221,18 +2221,18 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['black and white', 'grayscale', 'greyscale', 'monochrome', 'b&w photo', 'remove colour', 'colour to black and white'],
     phrases: ['make photo black and white'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 92, gray: true }),
+    component: withPreset(PicturesTool, { focus: 'gray', q: 92 }),
   },
   {
     id: 'img-wm',
     slug: 'watermark-image',
     name: 'Watermark Image',
     category: 'Images',
-    description: 'Add a custom text watermark to photos',
-    keywords: ['watermark image', 'stamp photo', 'copyright photo', 'name on photo'],
+    description: 'Put your name or logo on photos, in one corner or all over',
+    keywords: ['watermark image', 'stamp photo', 'copyright photo', 'name on photo', 'logo on photo', 'add logo to photo', 'photo watermark', 'signature on photo', 'repeat watermark', 'text on corner of photo'],
     phrases: ['add watermark to image'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'png', q: 92 }),
+    component: withPreset(PicturesTool, { focus: 'mark', q: 92 }),
   },
   {
     id: 'img-exif',
@@ -2243,7 +2243,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['strip exif', 'remove metadata', 'gps', 'privacy photo', 'remove location from photo', 'photo details', 'delete photo data'],
     phrases: ['remove exif metadata from photo'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 92 }),
+    component: withPreset(PicturesTool, { focus: 'strip', q: 92 }),
   },
 
   // ================= PHOTOS: ONE CHANGE AT A TIME, OUT OF THE STUDIOS =================
@@ -2747,7 +2747,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to jpg', 'to jpeg', 'png to jpg', 'webp to jpg', 'png to jpeg', 'jfif to jpg', 'convert photo to jpg', 'avif to jpg', 'psd to jpg', 'tiff to jpg'],
     phrases: ['convert image to jpg'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 90 }),
+    component: withPreset(PicturesTool, { fmt: 'jpeg', q: 90 }),
   },
   {
     id: 'img-png',
@@ -2759,7 +2759,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to png', 'jpg to png', 'webp to png', 'jpeg to png', 'svg to png', 'heic to png', 'avif to png'],
     phrases: ['convert image to png'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'png' }),
+    component: withPreset(PicturesTool, { fmt: 'png' }),
   },
   {
     id: 'img-webp',
@@ -2772,7 +2772,7 @@ export const TOOLS: ToolDefinition[] = [
     phrases: ['convert image to webp'],
     accepts: ['image'],
     popular: true,
-    component: withPreset(ImageConvertTool, { fmt: 'webp', q: 85 }),
+    component: withPreset(PicturesTool, { fmt: 'webp', q: 85 }),
   },
   {
     id: 'img-avif',
@@ -2784,7 +2784,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to avif', 'avif encoder', 'jpg to avif'],
     phrases: ['convert image to avif'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'avif', q: 75 }),
+    component: withPreset(PicturesTool, { fmt: 'avif', q: 75 }),
   },
   {
     id: 'img-gif',
@@ -2796,7 +2796,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to gif', 'png to gif', 'jpg to gif'],
     phrases: ['convert image to gif'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'gif' }),
+    component: withPreset(PicturesTool, { fmt: 'gif' }),
   },
   {
     id: 'img-bmp',
@@ -2808,7 +2808,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to bmp', 'bitmap'],
     phrases: ['convert image to bmp'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'bmp' }),
+    component: withPreset(PicturesTool, { fmt: 'bmp' }),
   },
   {
     id: 'img-ico',
@@ -2820,7 +2820,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to ico', 'windows icon', 'png to ico', 'exe icon'],
     phrases: ['convert image to ico'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'ico' }),
+    component: withPreset(PicturesTool, { fmt: 'ico' }),
   },
   {
     id: 'img-icns',
@@ -2832,7 +2832,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to icns', 'mac icon'],
     phrases: ['convert image to icns'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'icns' }),
+    component: withPreset(PicturesTool, { fmt: 'icns' }),
   },
   {
     id: 'img-tiff',
@@ -2844,7 +2844,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to tiff', 'to tif', 'jpg to tiff', 'print format'],
     phrases: ['convert image to tiff'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'tiff' }),
+    component: withPreset(PicturesTool, { fmt: 'tiff' }),
   },
   {
     id: 'img-psd',
@@ -2856,7 +2856,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to psd', 'photoshop', 'jpg to psd'],
     phrases: ['convert image to psd'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'psd' }),
+    component: withPreset(PicturesTool, { fmt: 'psd' }),
   },
   {
     id: 'img-tga',
@@ -2868,7 +2868,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to tga', 'targa'],
     phrases: ['convert image to tga'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'tga' }),
+    component: withPreset(PicturesTool, { fmt: 'tga' }),
   },
   {
     id: 'img-qoi',
@@ -2880,7 +2880,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to qoi', 'quite ok image'],
     phrases: ['convert image to qoi'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'qoi' }),
+    component: withPreset(PicturesTool, { fmt: 'qoi' }),
   },
   {
     id: 'img-pnm',
@@ -2892,7 +2892,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to pnm', 'to ppm'],
     phrases: ['convert image to ppm'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'pnm' }),
+    component: withPreset(PicturesTool, { fmt: 'pnm' }),
   },
   {
     id: 'img-svg',
@@ -2900,11 +2900,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Image to SVG',
     category: 'File Conversion',
     categories: ['Images', 'File Conversion'],
-    description: 'Wrap an image cleanly inside a scalable SVG container',
+    description: 'Put a photo inside an SVG file, as it is',
     keywords: ['to svg', 'jpg to svg'],
     phrases: ['convert image to svg'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'svg' }),
+    component: withPreset(PicturesTool, { fmt: 'svg' }),
   },
   {
     id: 'img-b64',
@@ -2916,7 +2916,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['image to base64', 'data url'],
     phrases: ['convert image to base64'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'base64' }),
+    component: withPreset(PicturesTool, { fmt: 'base64' }),
   },
   {
     id: 'heic2jpg',
@@ -2928,40 +2928,40 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['heic', 'heif', 'iphone photo', 'heic to jpg', 'iphone photo to jpg', 'heic converter', 'heic to jpeg', 'open heic'],
     phrases: ['convert heic to jpg'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 92, heic: true }),
+    component: withPreset(PicturesTool, { fmt: 'jpeg', q: 92, heic: true }),
   },
   {
     id: 'gif-maker',
     slug: 'gif-maker',
     name: 'GIF Maker (Animated GIF)',
     category: 'Images',
-    description: 'Combine multiple images into an animated GIF with custom FPS',
-    keywords: ['gif maker', 'animated gif', 'images to gif', 'make a gif', 'photos to gif', 'create gif'],
+    description: 'Turn pictures into a moving GIF, with your own speed, size and order',
+    keywords: ['gif maker', 'animated gif', 'images to gif', 'make a gif', 'photos to gif', 'create gif', 'slideshow gif', 'boomerang gif', 'gif speed', 'gif loop', 'gif from photos'],
     phrases: ['make animated gif from images'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'gif' }),
+    component: withPreset(AnimationTool, { mode: 'gif' }),
   },
   {
     id: 'apng-maker',
     slug: 'apng-maker',
     name: 'APNG Maker (Animated PNG)',
     category: 'Images',
-    description: 'Build lossless animated PNGs from frame images via upng-js',
-    keywords: ['apng', 'animated png'],
+    description: 'Turn pictures into a moving PNG with all its colors and see-through parts',
+    keywords: ['apng', 'animated png', 'transparent animation', 'animated sticker', 'apng loop'],
     phrases: ['make animated png'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'apng' }),
+    component: withPreset(AnimationTool, { mode: 'apng' }),
   },
   {
     id: 'sprite-sheet',
     slug: 'sprite-sheet-builder',
     name: 'Sprite Sheet Builder',
     category: 'Images',
-    description: 'Stitch frame images horizontally into a game sprite sheet',
-    keywords: ['sprite sheet', 'spritesheet', 'game sprites', 'css sprites'],
+    description: 'Put pictures on one sheet in rows and columns, with CSS and JSON',
+    keywords: ['sprite sheet', 'spritesheet', 'game sprites', 'css sprites', 'texture atlas', 'sprite atlas', 'sprite sheet json', 'phaser atlas', 'combine icons'],
     phrases: ['create sprite sheet from images'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'sprite' }),
+    component: withPreset(AnimationTool, { mode: 'sprite' }),
   },
   {
     id: 'gif-frames',
@@ -2972,29 +2972,29 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['extract gif', 'gif frames', 'split gif', 'gif to png'],
     phrases: ['extract frames from gif'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'extract' }),
+    component: withPreset(AnimationTool, { mode: 'extract' }),
   },
   {
     id: 'palette',
     slug: 'color-palette-from-image',
     name: 'Color Palette from Image',
     category: 'Images',
-    description: 'Extract dominant hex colors from any image',
-    keywords: ['palette', 'extract colors', 'dominant colors', 'colour palette', 'what colour is this', 'colours in photo', 'color scheme'],
+    description: 'The main colors of a photo, and the exact color of any spot you tap',
+    keywords: ['palette', 'extract colors', 'dominant colors', 'colour palette', 'what colour is this', 'colours in photo', 'color scheme', 'color picker from image', 'pick color from photo', 'eyedropper', 'hex from image', 'image color picker', 'brand colors from logo', 'css colors from image'],
     phrases: ['get color palette from image'],
     accepts: ['image'],
-    component: ColorPaletteTool,
+    component: PaletteTool,
   },
   {
     id: 'favicon',
     slug: 'favicon-pack',
     name: 'Favicon Pack Generator',
     category: 'Images',
-    description: 'Generate multi-size PNGs, favicon.ico & site.webmanifest in a ZIP',
-    keywords: ['favicon', 'ico', 'app icon', 'webmanifest', 'website icon', 'site icon', 'browser tab icon'],
+    description: 'Every icon a website needs from one logo, with the lines to paste',
+    keywords: ['favicon', 'ico', 'app icon', 'webmanifest', 'website icon', 'site icon', 'browser tab icon', 'favicon generator', 'favicon ico', 'apple touch icon', 'png to favicon', 'pwa icons', 'favicon html'],
     phrases: ['create favicon pack from logo'],
     accepts: ['image'],
-    component: FaviconPackTool,
+    component: FaviconTool,
   },
   {
     id: 'passport',
@@ -3359,11 +3359,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Exam Photo & Signature',
     category: 'Student',
     categories: ['Student', 'Images'],
-    description: 'Resize and compress exam photos/signatures to exact KB & width',
-    keywords: ['exam photo', 'signature', '20kb', '50kb', 'upload photo', 'photo for ssc form', 'upload photo 20kb to 50kb', 'upsc photo', 'neet photo', 'jee photo', 'online form photo'],
+    description: 'A photo or signature at the size and between the KB your form asks for',
+    keywords: ['exam photo', 'signature', '20kb', '50kb', 'upload photo', 'photo for ssc form', 'upload photo 20kb to 50kb', 'upsc photo', 'neet photo', 'jee photo', 'online form photo', 'signature 10kb to 20kb', 'photo 20kb to 50kb', 'signature resize', 'ibps photo', 'ssc signature', 'bank exam photo', 'photo with name and date', 'signature white background', '200x230', '140x60', 'passport photo in kb'],
     phrases: ['resize exam photo under 50kb'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', kb: 40, width: 300 }),
+    component: ExamTool,
   },
 
   // ================= UTILITIES =================
@@ -3372,11 +3372,11 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'qr-code',
     name: 'QR Code Generator',
     category: 'Utilities',
-    description: 'Generate downloadable PNG QR codes for any link or text',
-    keywords: ['qr', 'qr code', 'barcode', 'link to qr', 'qr maker', 'qr generator'],
+    description: 'QR codes for links, Wi-Fi, contacts, UPI and WhatsApp, and real barcodes',
+    keywords: ['qr', 'qr code', 'barcode', 'link to qr', 'qr maker', 'qr generator', 'wifi qr code', 'wifi qr', 'vcard qr', 'contact qr code', 'upi qr', 'upi qr code', 'whatsapp qr', 'whatsapp link qr', 'barcode generator', 'barcode maker', 'ean 13', 'code 128', 'product barcode', 'bulk qr codes', 'qr code with logo', 'qr svg', 'visiting card qr', 'payment qr'],
     phrases: ['make a qr code'],
     popular: true,
-    component: QrCodeTool,
+    component: CodeTool,
   },
   {
     id: 'pw',

@@ -10,7 +10,7 @@ title: "Utilidades"
 | --- | --- |
 | Intercambiar filas y columnas | Convierte las filas de una hoja en columnas y las columnas en filas, con fórmulas y formato |
 | Probador de fórmulas de Excel | Prueba una fórmula en una tabla pequeña y mira qué resultado da y qué falla |
-| Generador de códigos QR | Descarga códigos QR en PNG para enlaces o texto |
+| Generador de códigos QR | Códigos QR para enlaces, Wi-Fi, contactos, UPI y WhatsApp, y códigos de barras |
 | Generador de contraseñas | Una contraseña aleatoria fuerte, o palabras fáciles de recordar |
 | Conversor de colores | Pega un color en cualquier formato y obtén HEX, RGB, HSL, CMYK, OKLCH, LAB y más |
 | Zonas horarias del mundo | Relojes en marcha de cualquier ciudad, conversión de horas y las horas que les van a todos |

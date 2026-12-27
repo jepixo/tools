@@ -11,7 +11,7 @@ export const CaseConverterTool: React.FC<ToolContextProps> = ({ attachedText, pr
   const change = (to: Case) => { const next = toCase(text, to, locale !== 'es' && locale !== 'de'); if (next === text) return; setBefore((b) => [...b.slice(-19), text]); setText(next); };
   return (
     <div className="field" style={{ gap: 10 }}>
-      <textarea className="textarea" rows={7} placeholder={t('text.casePlaceholder')} value={text} onChange={(e) => { setText(e.target.value); setBefore([]); }} />
+      <textarea className="textarea grow" rows={7} placeholder={t('text.casePlaceholder')} value={text} onChange={(e) => { setText(e.target.value); setBefore([]); }} />
       <div className="row">{CASES.map(([c, name]) => <button key={c} type="button" className="btn-ghost btn-sm" disabled={!text} onClick={() => change(c)}>{name}</button>)}</div>
       <div className="row"><Copy className="btn" text={text} disabled={!text} /><button type="button" className="btn-ghost" disabled={!before.length} onClick={() => { setText(before.at(-1)!); setBefore(before.slice(0, -1)); }}><IconArrowBackUp size={17} /> {t('q.undo')}</button></div>
     </div>

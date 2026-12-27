@@ -23,7 +23,7 @@ export const HashGeneratorTool: React.FC<ToolContextProps> = ({ attachedText }) 
   return (
     <div className="field" style={{ gap: 12 }}>
       {file ? <div className="dev-file"><IconFile size={19} /><span>{file.name} · {formatBytes(file.size)}</span><button type="button" className="btn-ghost btn-sm quick-copy" aria-label={t('q.hash.text')} onClick={() => setFile(null)}><IconX size={16} /></button></div>
-        : <textarea className="textarea mono" rows={3} aria-label={t('dev.input')} value={text} onChange={(e) => setText(e.target.value)} />}
+        : <textarea className="textarea grow mono" rows={3} aria-label={t('dev.input')} value={text} onChange={(e) => setText(e.target.value)} />}
       <div className="row"><button type="button" className="btn-ghost" onClick={() => input.current?.click()}><IconFolderOpen size={17} /> {t('q.hash.file')}</button><input ref={input} type="file" className="hide" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setFile(f); }} /></div>
       {share < 1 && <div className="notice" role="status">{t('q.hash.busy', { percent: Math.floor(share * 100) })}</div>}
       {failed && <div className="notice warn" role="alert">{t('q.hash.failed')}</div>}
