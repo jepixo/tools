@@ -86,7 +86,7 @@ test('a new sound beside it begins a project with both, and that one goes on nex
 test('a picture beside a sound does not count in the audio studio', async ({ page }) => {
   await attach(page, sound('one.wav', 440)); await tap(page, 'audio studio'); await has(page, 1, 0); await work(page, 'audio', -4); await home(page); await attach(page, file('photo.png')); await tap(page, 'audio studio'); await has(page, 1, -4); await projects(page, 1);
   // With the sound gone and only the picture there, the projects are shown instead of an empty desk.
-  await home(page, 'files'); await page.getByRole('button', { name: 'Remove one.wav' }).click(); await page.waitForTimeout(800); await home(page); await page.locator('.toolbox').click(); await page.locator('.sheet').getByRole('button', { name: /^Audio Studio/ }).first().click(); await expect(page).toHaveURL(/audio-studio$/); await expect(page.locator('.pj-card')).toHaveCount(1, LONG);
+  await home(page, 'files'); await page.getByRole('button', { name: 'Remove one.wav' }).click(); await page.waitForTimeout(800); await home(page); await page.locator('.toolbox').click(); await page.locator('.sheet-studios .sheet-row').filter({ hasText: /^Audio/ }).click(); await expect(page).toHaveURL(/audio-studio$/); await expect(page.locator('.pj-card')).toHaveCount(1, LONG);
 });
 test('a renamed project keeps its name and is found', async ({ page }) => {
   await attach(page, sound('one.wav', 440)); await tap(page, 'audio studio'); await has(page, 1, 0); await work(page, 'audio', -4); await home(page); await tap(page, 'audio studio'); await has(page, 1, -4);
