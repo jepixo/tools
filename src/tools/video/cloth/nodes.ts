@@ -45,7 +45,9 @@ export const isClothPicture = (n?: ColourNode) => n?.kind === 'shade' && n.op ==
 /** Cloth takes sixty steps for each second. */
 const RATE = 60;
 const nodesOf = (l: ColourNode[]) => reader(new Map(l.map((n) => [n.id, n]))), wires = (l: ColourNode[], n: ColourNode, k: string, many: number, op: string) => { const r = nodesOf(l); return count(many, (i) => r.at(n, `${k}${i}`, op)).filter((x): x is ColourNode => !!x); };
-export const clothOf = (l: ColourNode[], id: string) => { const n = l.find((x) => x.id === id); return n && !n.off ? nodesOf(l).at(n, 'sim', 'clothsim') : undefined; };
+export const clothOf = (l: ColourNode[], id: string) => { const n = l.find((x) => x.id === id); return n && !n.off ? nodesOf(l).at(n, 'sim', 'clothsim') ?? nodesOf(l).at(n, 'cloth', 'clothsim') : undefined; };
+/** What a cloth is made of and what it lies on, for whoever draws it in a scene. */
+export const wornBy = (l: ColourNode[], sim: ColourNode, now: number) => ({ skins: wires(l, sim, 'p', PIECES, 'clothpiece').map((p) => skinOf(l, p)), bodies: bodiesOf(l, sim, now), solids: solidsOf(l, sim).map((s) => s.shape) });
 export const clothTiming = (l: ColourNode[], sim: ColourNode): Timing => { const r = nodesOf(l); return { rate: RATE, speed: r.f(sim, 'speed'), before: r.f(sim, 'before'), idle: opt(sim, 'idle') === 1 }; };
 /** Stiffness on the slider, to newton metres. From a veil over cotton and denim to leather and card. */
 export const stiffOf = (x: number) => 1e-6 * 10 ** (Math.min(1, Math.max(0, x)) * 4), stiffAt = (y: number) => Math.min(1, Math.max(0, Math.log10(y / 1e-6) / 4));

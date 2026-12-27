@@ -9,6 +9,7 @@ import { FIRE_LOOKS, lookNode } from './fire/presets';
 import { FABRICS } from './cloth/fabrics';
 import { fabricNode } from './cloth/presets';
 import { above, heart, plainRef, portName, shown } from './group';
+import { STUFFS, matterNode } from './render/presets';
 import { WATER_LOOKS, stuffNode } from './water/presets';
 import { fires } from './engine';
 import { scripts } from './grader';
@@ -70,7 +71,7 @@ const Bake: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; fl
 };
 
 /** Looks that a group offers for a node inside. Choosing one fills in that node, and everything in it stays open to change. */
-const LISTS: Record<string, { id: string; name: string; to: (n: ColourNode) => ColourNode }[]> = { fire: FIRE_LOOKS.map((k) => ({ id: k.id, name: k.name.replace(/ look$/, ''), to: (n) => ({ ...n, ...lookNode(k), id: n.id }) })), cloth: FABRICS.map((k) => ({ id: k.id, name: k.name, to: (n) => { const to = fabricNode(k); return { ...n, ...to, v: { ...to.v, ...Object.fromEntries(Object.entries(n.v).filter(([d]) => /\.tears?$/.test(d))) }, id: n.id }; } })), water: WATER_LOOKS.map((k) => ({ id: k.id, name: k.name.replace(/ look$/, ''), to: (n) => ({ ...n, ...stuffNode(k), id: n.id }) })) };
+const LISTS: Record<string, { id: string; name: string; to: (n: ColourNode) => ColourNode }[]> = { fire: FIRE_LOOKS.map((k) => ({ id: k.id, name: k.name.replace(/ look$/, ''), to: (n) => ({ ...n, ...lookNode(k), id: n.id }) })), cloth: FABRICS.map((k) => ({ id: k.id, name: k.name, to: (n) => { const to = fabricNode(k); return { ...n, ...to, v: { ...to.v, ...Object.fromEntries(Object.entries(n.v).filter(([d]) => /\.tears?$/.test(d))) }, id: n.id }; } })), water: WATER_LOOKS.map((k) => ({ id: k.id, name: k.name.replace(/ look$/, ''), to: (n) => ({ ...n, ...stuffNode(k), id: n.id }) })), stuff: STUFFS.map((k) => ({ id: k.id, name: k.name, to: (n) => ({ ...n, ...matterNode(k), id: n.id }) })) };
 const Pick: React.FC<{ g: Grade; n: ColourNode; name: string }> = ({ g, n, name }) => { const p = n.face!.pick!, l = [...(p.own ? [{ id: 'own', name: 'As made', to: (x: ColourNode) => ({ ...x, v: p.own! }) }] : []), ...(LISTS[p.list] ?? [])], now = g.nodes.find((x) => x.id === p.node), on = l.find((k) => now && Object.keys({ ...k.to(now).v, ...now.v }).every((q) => k.to(now).v[q] === now.v[q])); return <label className="nr-pick"><span>{name}</span><Select<string> label={name} value={on?.id ?? ''} items={[...(on ? [] : [['', 'Your own'] as const]), ...l.map((k) => [k.id, k.name] as const)]} onChange={(v) => { const k = l.find((x) => x.id === v); if (k) g.edit((q) => q.map((x) => (x.id === p.node ? k.to(x) : x))); }} /></label>; };
 
 export const ShadeRow: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; line: ShadeLine; high: number; port?: React.ReactNode; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ s, sel, n, line: x, high, port, flip }) => {

@@ -1,6 +1,7 @@
 import type { ColourNode } from '../nodes';
 import type { V3 } from './grid';
 import { spaceOf, towards, turned, viewOf, type Body, type View } from './look';
+import { isScenePicture, objectsOf } from '../render/nodes';
 import { LAMPS, bodyOf, cameraOf, kinOf, opt, plain, reader, simOf } from './nodes';
 
 /** What of a fire can be grabbed in the player. Every grip stands for sliders of a node, so the graph, the player and keyframes always say the same. */
@@ -15,11 +16,12 @@ const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2]
 export const sunAt = (b: Ball, round: number, up: number): V3 => add(b.at, towards(round, up), b.r);
 
 /** Pictures of simulations that have a box, lights and shapes to grab. */
-export const BOXED = ['fire', 'water', 'cloth'];
+export const BOXED = ['fire', 'water', 'cloth', 'scene3d'];
 /** The Fire, Water or Cloth Picture that a node belongs to. */
 export const pictureOf = (l: ColourNode[], id: string, ops = BOXED): ColourNode | undefined => l.find((n) => n.kind === 'shade' && ops.includes(n.op!) && !n.off && kinOf(l, n.id).some((x) => x.id === id));
+const SHAPES = ['Box', 'Ball', 'Tube', 'Cone', 'Ring', 'Plane', 'Round plane'];
 export function handlesOf(l: ColourNode[], pic: ColourNode): Handles | undefined {
-  const by = new Map(l.map((n) => [n.id, n])), r = reader(by), sim = simOf(l, pic.id) ?? r.at(pic, 'sim', 'watersim') ?? r.at(pic, 'sim', 'clothsim'); if (!sim) return undefined;
+  const by = new Map(l.map((n) => [n.id, n])), r = reader(by), sim = simOf(l, pic.id) ?? r.at(pic, 'sim', 'watersim') ?? r.at(pic, 'sim', 'clothsim') ?? (isScenePicture(pic) ? pic : undefined); if (!sim) return undefined;
   const size = r.v(sim, 'size').map((x) => Math.max(0.1, x)) as V3, view = viewOf(cameraOf(l, pic.id), size), body = bodyOf(l, pic.id), space = spaceOf(body, size), mid = space.out([0, size[1] / 2, 0]), ball: Ball = { at: mid, r: far(size) * 0.42 * Math.min(1.5, Math.max(0.5, body.scale)) }, { out } = space, grips: Grip[] = [], lines: Line[] = [], held = (n: ColourNode, ...ids: string[]) => ids.some((x) => !!n.ins?.[x]), called = (n: ColourNode, or: string) => n.name ?? or, once = new Set<string>();
   const [x, y, z] = [size[0] / 2, size[1], size[2] / 2], corner = (a: number, b: number, c: number): V3 => out([a * x, b * y, c * z]);
   for (const h of [0, 1]) lines.push({ id: 'box', soft: true, p: [corner(-1, h, -1), corner(1, h, -1), corner(1, h, 1), corner(-1, h, 1), corner(-1, h, -1)] }); for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) lines.push({ id: 'box', soft: true, p: [corner(a, 0, c), corner(a, 1, c)] });
@@ -38,6 +40,12 @@ export function handlesOf(l: ColourNode[], pic: ColourNode): Handles | undefined
   };
   for (let i = 1; i <= 4; i++) { const n = r.at(sim, `e${i}`, 'fireemit') ?? r.at(sim, `e${i}`, 'wateremit'); if (n) shape(n, n.op === 'fireemit' ? `Fire ${i}` : `Water ${i}`); } for (let i = 1; i <= 2; i++) { const n = r.at(sim, `x${i}`, 'firesolid'), k = r.at(sim, `k${i}`, 'firespark'); if (n) shape(n, `Solid ${i}`); if (k) shape(k, `Sparks ${i}`); }
   for (let i = 1; i <= 4; i++) { const n = r.at(sim, `o${i}`, 'fireforce'); if (n && !once.has(n.id) && [1, 2].includes(opt(n, 'kind'))) { once.add(n.id); grips.push({ id: n.id, kind: 'force', name: called(n, `Force ${i}`), dial: 'pos', at: out(r.v(n, 'pos')), inside: true, held: held(n, 'pos') }); } }
+  if (isScenePicture(pic)) for (const n of objectsOf(l, pic.id)) {
+    if (once.has(n.id)) continue; once.add(n.id); const kind = opt(n, 'kind'), pos = r.v(n, 'pos'), s = r.v(n, 'size').map(Math.abs) as V3, high = kind > 4 ? 0 : s[1] / 2, m = turned(r.v(n, 'turn')), put = (a: number, b: number, c: number): V3 => { const q = [(a * s[0]) / 2, b * high, (c * s[2]) / 2]; return out([0, 1, 2].map((i) => pos[i] + (i === 1 ? high : 0) + m[0][i] * q[0] + m[1][i] * q[1] + m[2][i] * q[2]) as V3); }, turn_ = (fn: (c: number, d: number) => V3) => lines.push({ id: n.id, p: Array.from({ length: 33 }, (_, q) => fn(Math.cos((q * Math.PI) / 16), Math.sin((q * Math.PI) / 16))) });
+    if (kind === 0 || kind === 5) { for (const h of kind ? [0] : [-1, 1]) lines.push({ id: n.id, p: [put(-1, h, -1), put(1, h, -1), put(1, h, 1), put(-1, h, 1), put(-1, h, -1)] }); if (!kind) for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) lines.push({ id: n.id, p: [put(a, -1, c), put(a, 1, c)] }); }
+    else if (kind === 1) { turn_((c, d) => put(c, 0, d)); turn_((c, d) => put(c, d, 0)); turn_((c, d) => put(0, c, d)); } else { if (kind !== 6) turn_((c, d) => put(c, kind === 4 ? 0 : -1, d)); if (kind === 2 || kind === 6) turn_((c, d) => put(c, 1, d)); if (kind === 2 || kind === 3) for (const [a, c] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) lines.push({ id: n.id, p: [put(a, -1, c), kind === 2 ? put(a, 1, c) : put(0, 1, 0)] }); }
+    grips.push({ id: n.id, kind: 'shape', name: called(n, SHAPES[kind]), dial: 'pos', at: out(pos), inside: true, held: held(n, 'pos') });
+  }
   return { view, size, body, space, mid, corners: [0, 1].flatMap((h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => corner(a, h, c))), ball, grips, lines };
 }
 

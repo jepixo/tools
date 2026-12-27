@@ -10,6 +10,8 @@ import { Sea } from './sea';
 import { Water, cubesOf } from './solver';
 import { isClothPicture } from '../cloth/nodes';
 import { CLOTH } from '../cloth/cloths';
+import { isScenePicture } from '../render/nodes';
+import { SPACE } from '../render/space';
 
 /** Water as a simulation that `Runs` can keep going. */
 class WaterWork implements Work {
@@ -57,16 +59,16 @@ const WATER: Kind = {
 
 /** All simulations of the studio, whatever they are made of. Each question goes to those of its kind. */
 export class Sims {
-  readonly fire: Fires; readonly water: Runs; readonly cloth: Runs;
-  constructor(touch: (c: HTMLCanvasElement) => void) { this.fire = new Fires(touch); this.water = new Runs(WATER, touch); this.cloth = new Runs(CLOTH, touch); }
-  private of(q: Pick<Ask, 'at' | 'from' | 'step'>) { const n = q.at(q.from).find((x) => x.id === q.step.id); return isWaterPicture(n) ? this.water : isClothPicture(n) ? this.cloth : this.fire; }
-  get finding() { return this.fire.finding || this.water.finding || this.cloth.finding; }
+  readonly fire: Fires; readonly water: Runs; readonly cloth: Runs; readonly space: Runs;
+  constructor(touch: (c: HTMLCanvasElement) => void) { this.fire = new Fires(touch); this.water = new Runs(WATER, touch); this.cloth = new Runs(CLOTH, touch); this.space = new Runs(SPACE, touch); }
+  private of(q: Pick<Ask, 'at' | 'from' | 'step'>) { const n = q.at(q.from).find((x) => x.id === q.step.id); return isWaterPicture(n) ? this.water : isClothPicture(n) ? this.cloth : isScenePicture(n) ? this.space : this.fire; }
+  get finding() { return this.fire.finding || this.water.finding || this.cloth.finding || this.space.finding; }
   /** Why there is no picture of a node, if there is none. */
-  troubleOf(n: ColourNode) { return isWaterPicture(n) ? this.water.trouble : isClothPicture(n) ? this.cloth.trouble : this.fire.trouble; }
+  troubleOf(n: ColourNode) { return isWaterPicture(n) ? this.water.trouble : isClothPicture(n) ? this.cloth.trouble : isScenePicture(n) ? this.space.trouble : this.fire.trouble; }
   ask(q: Ask) { return this.of(q).ask(q); }
   fits(q: Parameters<Fires['fits']>[0], b: Baked) { return this.of(q).fits(q, b); }
   sign(q: Parameters<Fires['fits']>[0]) { return this.of(q).sign(q); }
-  made(layer: string, id: string, show: Show) { return this.fire.made(layer, id, show) ?? this.water.made(layer, id, show) ?? this.cloth.made(layer, id, show); }
-  set anew(id: string) { this.fire.anew = id; this.water.anew = id; this.cloth.anew = id; }
-  quit() { this.fire.quit(); this.water.quit(); this.cloth.quit(); }
+  made(layer: string, id: string, show: Show) { return this.fire.made(layer, id, show) ?? this.water.made(layer, id, show) ?? this.cloth.made(layer, id, show) ?? this.space.made(layer, id, show); }
+  set anew(id: string) { this.fire.anew = id; this.water.anew = id; this.cloth.anew = id; this.space.anew = id; }
+  quit() { this.fire.quit(); this.water.quit(); this.cloth.quit(); this.space.quit(); }
 }

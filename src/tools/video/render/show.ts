@@ -22,7 +22,8 @@ export class Renderer {
     if (this.made === `${q.look}/${sig}/done`) return { tex: out, done: true }; this.all = roomOf(gpu, s.room, this.all, earthOf(s)); this.stage.sweep(); const at = this.stage.see(s, w, h, this.all.from), end = (tag: string) => { this.made = tag; this.version++; };
     if (q.look !== 'traced') { this.real.paint(s, at, this.all, out, q.look === 'toon'); end(`${q.look}/${sig}/done`); return { tex: out, done: true }; }
     if (q.live) { for (let i = 0; i < q.live; i++) this.traced.go(s, at, this.all, w, h, sig); this.traced.show(s, out, q.clean ?? 1); end(`live/${sig}`); return { tex: out, done: false }; }
-    if (!q.ms) { do this.traced.go(s, at, this.all, w, h, sig); while (this.traced.passes < most); this.traced.show(s, out, q.clean ?? 1); end(`traced/${sig}/done`); return { tex: out, done: true }; }
+    // All at once, but still in pieces: a graphics card that is busy for seconds is taken away from the page.
+    if (!q.ms) { do { this.traced.go(s, at, this.all, w, h, sig, 40); gpu.g.finish(); } while (this.traced.passes < most); this.traced.show(s, out, q.clean ?? 1); end(`traced/${sig}/done`); return { tex: out, done: true }; }
     // The realistic picture stands in until the first pass is there.
     const before = this.made.startsWith('traced/') && this.made.includes(sig); if (!before) { this.real.paint(s, at, this.all, out); end(`traced/${sig}/0`); } if (this.traced.go(s, at, this.all, w, h, sig, q.ms)) { const n = this.traced.passes, done = n >= most; if (done || n < 8 || (n < 40 ? n % 4 : n % 12) === 0) { this.traced.show(s, out, q.clean ?? 1); end(`traced/${sig}/${done ? 'done' : n}`); } if (done) return { tex: out, done }; } return { tex: out, done: false };
   }
