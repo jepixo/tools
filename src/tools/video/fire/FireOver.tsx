@@ -4,14 +4,17 @@ import { cx } from '../../../ui';
 import { HUE } from '../../../app/ToolIcon';
 import { IconButton, clamp, useClock } from '../../media/kit';
 import { nowOf, useGrade } from '../colour';
-import { fullOf } from '../model';
-import { named } from '../nodes';
+import { inner, isGroup, undone } from '../group';
+import { fullOf, listOf } from '../model';
+import { named, type ColourNode } from '../nodes';
 import type { V3 } from './grid';
 import { along, handlesOf, hull, pictureOf, seen, spun, sunTo, under, type Grip } from './handles';
 import { isFire } from './nodes';
 
 /** Whether a node of a fire is chosen, so that the fire and what lights it can be grabbed in the player. */
-export const useFireOver = () => { const { s, clip, node } = useGrade(); return !!clip && !!s.fire && !!node && s.colour.node === node.id && isFire(node) && !s.engine.exporting && !s.playing; };
+/** The Fire Picture of a group, so that a whole fire can be moved while it is one node. */
+const burns = (l: ColourNode[], n: ColourNode) => (isGroup(n) ? inner(l, n.id).find((x) => x.op === 'fire' && !x.off) : undefined);
+export const useFireOver = () => { const { s, clip, node } = useGrade(); return !!clip && !!s.fire && !!node && s.colour.node === node.id && (isFire(node) || !!burns(listOf(clip, 'nodes'), node)) && !s.engine.exporting && !s.playing; };
 const ICONS = { sun: IconSunHigh, lamp: IconBulb, spot: IconViewfinder, aim: IconFocus2, shape: IconFlame, force: IconArrowsMove };
 const round = (x: number, k: number) => Math.round(x * k) / k, css = (c: V3) => `rgb(${c.map((x) => Math.round(255 * Math.min(1, x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055))).join(' ')})`;
 const AXES: { k: 'x' | 'y' | 'z'; d: V3; hue: string }[] = [{ k: 'x', d: [1, 0, 0], hue: HUE.red }, { k: 'y', d: [0, 1, 0], hue: HUE.green }, { k: 'z', d: [0, 0, 1], hue: HUE.blue }];
@@ -22,11 +25,11 @@ type P2 = [number, number];
 /** The fire as a thing in space, with its lights, shapes and forces, on the picture. Pulling one moves its sliders, or puts a keyframe where they have some. */
 export const FireOver: React.FC = () => {
   const g = useGrade(), { s, clip, node } = g, { engine } = s; useClock(engine.clock); const [, again] = useState(0), [way, setWay] = useState(way_), ref = useRef<HTMLDivElement>(null), fingers = useRef(new Map<number, P2>()); useEffect(() => again((n) => n + 1), [s.project]);
-  const b = clip && engine.frameOf(g.sel), W = engine.picture.width, H = engine.picture.height, now = clip && nowOf(s, clip), l = now ? fullOf(now) : [], pic = node && pictureOf(l, node.id), h = pic && handlesOf(l, pic), fresh = useRef(h); fresh.current = h;
+  const b = clip && engine.frameOf(g.sel), W = engine.picture.width, H = engine.picture.height, now = clip && nowOf(s, clip), raw = now ? listOf(now, 'nodes') : [], l = now ? fullOf(now) : [], pic = node && (isGroup(node) ? l.find((n) => n.id === burns(raw, node)?.id) : pictureOf(l, node.id)), h = pic && handlesOf(l, pic), fresh = useRef(h); fresh.current = h;
   if (!clip || !now || !node || !b || !pic || !h) return null;
   const wide = b.w / b.h, flipX = 'flipX' in now && !!now.flipX, flipY = 'flipY' in now && !!now.flipY, { view, body, space, mid } = h;
   const local = (e: { clientX: number; clientY: number }): P2 => { const r = ref.current!.parentElement!.getBoundingClientRect(), dx = ((e.clientX - r.left) / r.width) * W - b.x, dy = ((e.clientY - r.top) / r.height) * H - b.y, k = (-b.turn * Math.PI) / 180, x = (dx * Math.cos(k) - dy * Math.sin(k)) / b.w, y = (dx * Math.sin(k) + dy * Math.cos(k)) / b.h; return [0.5 + (flipX ? -x : x), 0.5 + (flipY ? -y : y)]; };
-  const set = (id: string, op: string, p: Record<string, number>, tag: string) => s.turn(g.sel, Object.fromEntries(Object.entries(p).map(([k, x]) => [named(id, `s.${op}.${k}`), x])), tag), op = (id: string) => l.find((n) => n.id === id)!.op!, three = (k: string, p: V3, most: number, by: number) => Object.fromEntries(['x', 'y', 'z'].map((a, i) => [`${k}.${a}`, clamp(round(p[i], by), -most, most)]));
+  const set = (id: string, op: string, p: Record<string, number>, tag: string) => s.turn(g.sel, Object.fromEntries(Object.entries(p).map(([k, x]) => [named(id, `s.${op}.${k}`), undone(raw, id, `s.${op}.${k}`, x)])), tag), op = (id: string) => l.find((n) => n.id === id)!.op!, three = (k: string, p: V3, most: number, by: number) => Object.fromEntries(['x', 'y', 'z'].map((a, i) => [`${k}.${a}`, clamp(round(p[i], by), -most, most)]));
   const place = (t: Grip, p: V3, tag: string) => set(t.id, op(t.id), three(t.dial, t.inside ? space.into(p) : p, t.inside ? 10 : 20, 100), tag), aimed = (t: Grip, [a, c]: P2, tag: string) => set(t.id, op(t.id), { round: round(a, 10), up: round(c, 10) }, tag), choose = (id: string) => s.setColour({ board: g.board, node: id });
   const pull = (e: React.PointerEvent, on: (p: P2, from: P2) => void) => { if (e.button) return; e.preventDefault(); e.stopPropagation(); engine.pause(); const from = local(e), x = e.clientX, y = e.clientY, id = e.pointerId; let far = false; const move = (ev: PointerEvent) => { if (ev.pointerId !== id || (!far && Math.hypot(ev.clientX - x, ev.clientY - y) < 4)) return; far = true; on(local(ev), from); }, end = (ev: PointerEvent) => { if (ev.pointerId !== id) return; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); }; window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end); };
   /** Where a grip is drawn. One that is out of the picture waits at its edge, so that it can always be reached. */

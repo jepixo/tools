@@ -16,7 +16,7 @@ export const LayerContext = createContext<string | undefined>(undefined);
 /** What the colour panels share: the node being worked on, what the pointer does on the picture, and how the picture is shown. */
 /** What a dragged file from the library is marked with. */
 export const DRAG_TYPE = 'application/x-jpxo-asset';
-export interface ColourView { node: string; /** The graph worked on last. */ board: Board; /** The node whose picture the player shows instead of the finished one. */ view: string; /** The shape of a drawn mask that is being changed. */ shape: string; tool: '' | 'pick' | 'white' | 'bend' | 'pen' | 'roto' | 'brush' | 'rub' | 'magic' | 'magicout' | 'warp' | 'key'; curve: CurveId; /** The point of the colour net that is chosen. */ point?: string; peek: 0 | 1 | 2; before: boolean; window: boolean; /** The tracker is open. */ track?: boolean; /** Width of the brush. */ size: number }
+export interface ColourView { node: string; /** The graph worked on last. */ board: Board; /** The node whose picture the player shows instead of the finished one. */ view: string; /** The shape of a drawn mask that is being changed. */ shape: string; tool: '' | 'pick' | 'white' | 'bend' | 'pen' | 'roto' | 'brush' | 'rub' | 'magic' | 'magicout' | 'warp' | 'key'; curve: CurveId; /** The point of the colour net that is chosen. */ point?: string; peek: 0 | 1 | 2; before: boolean; window: boolean; /** The group that is open. */ into?: string; /** The tracker is open. */ track?: boolean; /** Width of the brush. */ size: number }
 export interface Still { id: string; name: string; nodes: ColourNode[]; lut?: boolean }
 /** What every panel of the video studio works with. */
 export interface Studio {

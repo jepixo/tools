@@ -23,7 +23,7 @@ const black = async (page: Page) => { page.setDefaultTimeout(15_000); await stil
 
 at(ALL, () => {
   test('"New fire" lays a burning campfire over the video', async ({ vid: page }) => {
-    test.setTimeout(120_000); await black(page); await page.evaluate(() => { const s = window.S(); s.engine.seek(0); s.fire(); }); await expect.poll(async () => (await nodes(page)).map((n) => n.op).filter(Boolean).sort()).toEqual(['fire', 'firedye', 'fireemit', 'firelamp', 'fireshape', 'firesim', 'firespark']);
+    test.setTimeout(120_000); await black(page); await page.evaluate(() => { const s = window.S(); s.engine.seek(0); s.fire(); }); await expect.poll(async () => (await nodes(page)).map((n) => n.op).filter(Boolean).sort()).toEqual(['fire', 'firedye', 'fireemit', 'fireforce', 'firelamp', 'fireshape', 'firesim', 'firespark']); expect((await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Campfire']);
     const l = await nodes(page), sim = l.find((n) => n.op === 'firesim')!; await lay(page, l.map((n) => (n === sim ? { ...n, v: { ...n.v, 's.firesim.detail': 32, 's.firesim.fine': 0 } } : n))); await exact(page, 0.8); const [r, g, b] = await sum(page, 0.35, 0.4, 0.65, 1); expect(r).toBeGreaterThan(20); expect(r).toBeGreaterThan(g * 1.15); expect(g).toBeGreaterThan(b);
   });
   test('the Add menu has whole fires in it, and one step takes them back', async ({ vid: page }) => {

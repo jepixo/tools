@@ -8,6 +8,7 @@ import { counted, type Drives } from './numbers';
 import { clamp, uid } from '../media/small';
 import { moveKeys, run, type Fns, type Keys } from '../media/keys';
 import { chain, firm } from './graph';
+import { settled } from './group';
 import { START, formed, isNamed, nodeDial, nodeValue, partsOf, setNode, type Board, type ColourNode } from './nodes';
 
 export const ASPECTS = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [1, 1], '4:5': [4, 5], '3:4': [3, 4], '4:3': [4, 3], '21:9': [21, 9] } as const;
@@ -128,7 +129,7 @@ interface Graphs { nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[
 export const listOf = (c: Graphs, b: Board) => c[b] ?? START[b];
 export const nodesOf = (c: Graphs) => c.nodes ?? START.nodes;
 /** Everything that is done to a layer's picture, in one list. */
-export const fullOf = (c: Graphs) => chain(c.comp, nodesOf(c));
+export const fullOf = (c: Graphs) => settled(chain(c.comp, nodesOf(c)));
 const TRACE = new Set(['id', 'v', 'from', 'pos', 'open', 'tiles', 'out', 'hue', 'name', 'frame']), idle = (n: ColourNode) => !Object.keys(n.v).length && Object.entries(n).every(([k, v]) => v === undefined || TRACE.has(k));
 /** An old layer had two graphs, one that put pictures together and one for colours. This gives it one that makes the same picture. A layer that has one already comes back as it is. */
 export const merged = <T extends Graphs & { drives?: Drives; keys?: Keys; fns?: Fns }>(x: T): T => {
