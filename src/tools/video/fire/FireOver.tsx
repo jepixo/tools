@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { IconArrowsMove, IconBulb, IconCube, IconFlame, IconFocus2, IconFrame, IconPoint, IconResize, IconRotate360, IconSunHigh, IconViewfinder } from '@tabler/icons-react';
+import { IconArrowsMove, IconHandGrab, IconPlayerRecord, IconBulb, IconCube, IconFlame, IconFocus2, IconFrame, IconPoint, IconResize, IconRotate360, IconSunHigh, IconViewfinder } from '@tabler/icons-react';
 import { cx } from '../../../ui';
 import { HUE } from '../../../app/ToolIcon';
 import { IconButton, clamp, useClock } from '../../media/kit';
@@ -10,22 +10,25 @@ import { named, type ColourNode } from '../nodes';
 import type { V3 } from './grid';
 import { BOXED, along, handlesOf, hull, pictureOf, seen, spun, sunTo, under, type Grip } from './handles';
 import { isFire } from './nodes';
+import { grab as pull_, keeps } from '../cloth/pull';
 
 /** Whether a node of a fire is chosen, so that the fire and what lights it can be grabbed in the player. */
 /** The Fire Picture of a group, so that a whole fire can be moved while it is one node. */
 const burns = (l: ColourNode[], n: ColourNode) => (isGroup(n) ? inner(l, n.id).find((x) => BOXED.includes(x.op!) && !x.off) : undefined);
-export const useFireOver = () => { const { s, clip, node } = useGrade(); return !!clip && !!s.fire && !!node && s.colour.node === node.id && (isFire(node) || !!burns(listOf(clip, 'nodes'), node)) && !s.engine.exporting && !s.playing; };
+export const useFireOver = () => { const { s, clip, node } = useGrade(); return !!clip && !!s.fire && !!node && s.colour.node === node.id && (isFire(node) || !!burns(listOf(clip, 'nodes'), node)) && !s.engine.exporting && (!s.playing || (ways.cloth === 'pull' && isCloth(listOf(clip, 'nodes'), node))); };
 const ICONS = { sun: IconSunHigh, lamp: IconBulb, spot: IconViewfinder, aim: IconFocus2, shape: IconFlame, force: IconArrowsMove };
 const round = (x: number, k: number) => Math.round(x * k) / k, css = (c: V3) => `rgb(${c.map((x) => Math.round(255 * Math.min(1, x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055))).join(' ')})`;
 const AXES: { k: 'x' | 'y' | 'z'; d: V3; hue: string }[] = [{ k: 'x', d: [1, 0, 0], hue: HUE.red }, { k: 'y', d: [0, 1, 0], hue: HUE.green }, { k: 'z', d: [0, 0, 1], hue: HUE.blue }];
-type Way = 'place' | 'turn' | 'scale'; let way_: Way = 'place';
+type Way = 'pull' | 'place' | 'turn' | 'scale';
+/** What a finger does to it. Cloth is there to be pulled at. */
+const ways: { fire: Way; cloth: Way } = { fire: 'place', cloth: 'pull' }, isCloth = (l: ColourNode[], n: ColourNode) => (isGroup(n) ? burns(l, n) : pictureOf(l, n.id))?.op === 'cloth';
 const WAYS: [Way, string, typeof IconFrame][] = [['place', 'Move the fire', IconArrowsMove], ['turn', 'Turn the fire', IconRotate360], ['scale', 'Scale the fire', IconResize]];
 type P2 = [number, number];
 
 /** The fire as a thing in space, with its lights, shapes and forces, on the picture. Pulling one moves its sliders, or puts a keyframe where they have some. */
 export const FireOver: React.FC = () => {
-  const g = useGrade(), { s, clip, node } = g, { engine } = s; useClock(engine.clock); const [, again] = useState(0), [way, setWay] = useState(way_), ref = useRef<HTMLDivElement>(null), fingers = useRef(new Map<number, P2>()); useEffect(() => again((n) => n + 1), [s.project]);
-  const b = clip && engine.frameOf(g.sel), W = engine.picture.width, H = engine.picture.height, now = clip && nowOf(s, clip), raw = now ? listOf(now, 'nodes') : [], l = now ? fullOf(now) : [], pic = node && (isGroup(node) ? l.find((n) => n.id === burns(raw, node)?.id) : pictureOf(l, node.id)), h = pic && handlesOf(l, pic), fresh = useRef(h); fresh.current = h;
+  const g = useGrade(), { s, clip, node } = g, { engine } = s; useClock(engine.clock); const [, again] = useState(0), ref = useRef<HTMLDivElement>(null), fingers = useRef(new Map<number, P2>()); useEffect(() => again((n) => n + 1), [s.project]);
+  const b = clip && engine.frameOf(g.sel), W = engine.picture.width, H = engine.picture.height, now = clip && nowOf(s, clip), raw = now ? listOf(now, 'nodes') : [], l = now ? fullOf(now) : [], pic = node && (isGroup(node) ? l.find((n) => n.id === burns(raw, node)?.id) : pictureOf(l, node.id)), h = pic && handlesOf(l, pic), kind = pic?.op === 'cloth' ? 'cloth' : 'fire', way = ways[kind], fresh = useRef(h); fresh.current = h;
   if (!clip || !now || !node || !b || !pic || !h) return null;
   const wide = b.w / b.h, flipX = 'flipX' in now && !!now.flipX, flipY = 'flipY' in now && !!now.flipY, { view, body, space, mid } = h;
   const local = (e: { clientX: number; clientY: number }): P2 => { const r = ref.current!.parentElement!.getBoundingClientRect(), dx = ((e.clientX - r.left) / r.width) * W - b.x, dy = ((e.clientY - r.top) / r.height) * H - b.y, k = (-b.turn * Math.PI) / 180, x = (dx * Math.cos(k) - dy * Math.sin(k)) / b.w, y = (dx * Math.sin(k) + dy * Math.cos(k)) / b.h; return [0.5 + (flipX ? -x : x), 0.5 + (flipY ? -y : y)]; };
@@ -69,18 +72,18 @@ export const FireOver: React.FC = () => {
   return <div ref={ref} className="cg-over fv-over">
     <div className="cg-frame" style={frame}>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-        <polygon className="fv-body" points={hold.map((c) => `${c.x * 100},${c.y * 100}`).join(' ')} style={{ cursor: way === 'place' ? 'move' : way === 'turn' ? 'grab' : 'nwse-resize' }} onPointerDown={free} />
-        {h.lines.map((x, i) => <path key={i} d={path(x.p)} className={cx(x.soft && 'is-soft', x.id === node.id && 'is-on')} vectorEffect="non-scaling-stroke" />)}
+        <polygon className="fv-body" points={(way === 'pull' ? [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] : hold).map((c) => `${c.x * 100},${c.y * 100}`).join(' ')} style={{ cursor: way === 'pull' ? 'grab' : way === 'place' ? 'move' : way === 'turn' ? 'grab' : 'nwse-resize' }} onPointerDown={way === 'pull' ? (e) => { pull_(e, { s, engine, clip, sel: g.sel, l, pic, view, space, wide, high, local }); } : free} />
+        {!s.playing && h.lines.map((x, i) => <path key={i} d={path(x.p)} className={cx(x.soft && 'is-soft', x.id === node.id && 'is-on')} vectorEffect="non-scaling-stroke" />)}
         {own && way === 'place' && AXES.map((a) => { const t = tip(a.d); return <path key={a.k} className="fv-axis" style={{ stroke: a.hue }} d={`M${mark.x * 100} ${mark.y * 100}L${t.x * 100} ${t.y * 100}`} vectorEffect="non-scaling-stroke" />; })}
         {own && way === 'turn' && AXES.map((a) => { const d = path(ring(a.d)); return <React.Fragment key={a.k}><path className="fv-axis" style={{ stroke: a.hue }} d={d} vectorEffect="non-scaling-stroke" />{!held.turn && <path className="fv-hit" data-axis={a.k} d={d} vectorEffect="non-scaling-stroke" onPointerDown={(e) => wheel(e, a.d)} />}</React.Fragment>; })}
       </svg>
       {own && way === 'place' && !held.place && AXES.map((a) => <button key={a.k} type="button" className="fv-tip" style={{ ...at(tip(a.d)), background: a.hue }} aria-label={`Move the fire along ${a.k.toUpperCase()}`} onPointerDown={(e) => slip(e, a.d)} onKeyDown={(e) => press(e, (k, m) => put({ place: plus(body.place, a.d, 0.02 * k * m) }, 'firekeys'))}>{a.k.toUpperCase()}</button>)}
       {own && way === 'scale' && !held.scale && <button type="button" className="fv-tip is-scale" style={at({ x: mark.x + px(50) / wide, y: mark.y - px(50) })} aria-label="Scale the fire up or down" onPointerDown={stretch} onKeyDown={(e) => press(e, (k, m) => put({ scale: body.scale + 0.02 * k * m }, 'firekeys'))}><IconResize size={15} /></button>}
-      {h.grips.map((t) => { const q = spot(t.at), foot = (t.kind === 'lamp' || t.kind === 'spot') && spot([t.at[0], 0, t.at[2]]), Icon = ICONS[t.kind], on = node.id === t.id; return <React.Fragment key={`${t.id}${t.kind}`}>
+      {!s.playing && h.grips.map((t) => { const q = spot(t.at), foot = (t.kind === 'lamp' || t.kind === 'spot') && spot([t.at[0], 0, t.at[2]]), Icon = ICONS[t.kind], on = node.id === t.id; return <React.Fragment key={`${t.id}${t.kind}`}>
         {foot && !foot.away && <button type="button" className={cx('fv-foot', on && 'is-on')} style={at(foot)} aria-label={`Slide ${t.name} over the floor`} data-tip="Slide it over the floor" disabled={t.held} onPointerDown={(e) => slide(e, t)}><IconPoint size={14} /></button>}
         <button type="button" className={cx('fv-grip', `is-${t.kind}`, on && 'is-on', q.away && 'is-away', t.held && 'is-held')} style={{ ...at(q), ...(t.colour ? { '--lamp': css(t.colour) } : {}) } as React.CSSProperties} aria-label={`Move ${t.name}`} data-tip={t.held ? `${t.name}: a wire decides where it is` : t.name} onPointerDown={(e) => grab(e, t)} onKeyDown={(e) => nudge(e, t)}>{t.kind === 'shape' && t.name.startsWith('Solid') ? <IconCube size={16} /> : <Icon size={16} />}</button>
       </React.Fragment>; })}
     </div>
-    <div className="fv-ways" onPointerDown={(e) => e.stopPropagation()}>{WAYS.map(([id, tip_, Icon]) => <IconButton key={id} tip={tip_} on={own && way === id} onClick={() => { way_ = id; setWay(id); if (!own) choose(pic.id); }}><Icon size={17} /></IconButton>)}<IconButton tip="Back to the frame of the layer" onClick={() => choose('')}><IconFrame size={17} /></IconButton></div>
+    <div className="fv-ways" onPointerDown={(e) => e.stopPropagation()}>{kind === 'cloth' && <><IconButton tip="Pull the cloth" on={way === 'pull'} onClick={() => { ways.cloth = 'pull'; again((n) => n + 1); }}><IconHandGrab size={17} /></IconButton>{way === 'pull' && <IconButton tip="Keep what I pull in the film" on={keeps.on} onClick={() => { keeps.on = !keeps.on; again((n) => n + 1); }}><IconPlayerRecord size={17} /></IconButton>}</>}{WAYS.map(([id, tip_, Icon]) => <IconButton key={id} tip={kind === 'cloth' ? tip_.replace('fire', 'cloth') : tip_} on={own && way === id} onClick={() => { ways[kind] = id; again((n) => n + 1); if (!own) choose(pic.id); }}><Icon size={17} /></IconButton>)}<IconButton tip="Back to the frame of the layer" onClick={() => choose('')}><IconFrame size={17} /></IconButton></div>
   </div>;
 };
