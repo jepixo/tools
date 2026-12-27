@@ -14,6 +14,24 @@ export const bends = (t: Thing) => (t.stuff.clear ?? 0) > 0.5 && !t.flat && !t.c
 export const gathers = (s: Scene, t: Thing) => (s.caustics ?? 0) > 0 && bends(t);
 export const MOST = 32;
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** How far a thing reaches from its middle, in metres. */
+const reach = new WeakMap<ArrayLike<number>, [number, number]>();
+export const large = (t: Thing) => { const { x, moved } = t.net, had = reach.get(x); let r = had?.[0] === moved ? had[1] : -1; if (r < 0) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < x.length; i += 4) for (let k = 0; k < 3; k++) { const v = x[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } r = Math.max(...lo.map((v, k) => hi[k] - v)) / 2; reach.set(x, [moved, r]); } const m = placed(t); return r * Math.max(...[0, 4, 8].map((k) => Math.hypot(m[k], m[k + 1], m[k + 2]))); };
+/** Clear things in the drawn looks. They show the finished drawing of what is behind them, where light would come from once it has bent on its way in and out: a ball turns it upside down, a pane only moves it. On top go the few shapes that say glass: a darker rim, the light that gathers across from the lamp, and a clean white window. */
+export const CLEAR = `
+/** How round it is here: the radius of a ball that would fit. */
+float round_(vec3 p,vec3 n,float most){return clamp((length(dFdx(p))+length(dFdy(p)))/(length(dFdx(n))+length(dFdy(n))+1e-6),most*.05,most);}
+vec2 bent(vec3 p,vec3 v,vec3 n,float R,float k,vec3 E,vec3 X,vec3 Y,vec3 Z){vec3 d=refract(-v,n,1./k),q=p+d*2.*R*max(-dot(n,d),0.),m=(p-n*R-q)/R,e=refract(d,m,k);if(dot(e,e)<.01)e=d;vec3 w=q+e*R*2.6-E;return clamp(vec2(dot(w,X)/dot(X,X),dot(w,Y)/dot(Y,Y))/max(dot(w,Z),1e-4)*.5+.5,.002,.998);}
+/** \`flat_\` says how flat it is, \`l\` where the lamp is. Gives the colour, and in a how much of what is behind is left. */
+vec4 glass(vec4 back,vec3 tint,vec3 p,vec3 mid,vec3 v,vec3 n,vec3 l,float flat_,float most,vec3 X,vec3 Y){vec3 x=normalize(X),y=normalize(Y);vec2 q=vec2(dot(n,x),dot(n,y)),a=normalize(vec2(dot(l,x),dot(l,y))+vec2(-1e-3,1e-3));float r=length(q),w=max(fwidth(r),2e-3),side=dot(q,a),up=dot(q,vec2(-a.y,a.x)),s=max(fwidth(side)+fwidth(up),2e-3),still=1.-flat_;
+  vec3 c=back.rgb*mix(vec3(1.),tint,.75);float k=0.;vec3 on=vec3(0.);
+  float rim=smoothstep(.9-w,.9+w,r+side*.05)*still;c*=mix(vec3(1.),vec3(.5,.66,.82),rim);on=mix(vec3(.62,.76,.86),vec3(.3,.42,.56),.5-.5*side);k=rim*.42;
+  float glow=smoothstep(-s,s,.115-abs(length(q+a*.12)-.70))*smoothstep(.40-s,.40+s,-side)*still;c=mix(c,min(c*1.25+.22*back.a,1.),glow);on=mix(on,vec3(1.),glow);k=max(k,glow*.35);
+  float shine=smoothstep(-s,s,.10-abs(r-.70))*smoothstep(-s,s,.33-abs(up-.06))*smoothstep(-s,s,side-.2);shine*=1.-smoothstep(-s,s,.022-abs(up-.17));vec2 dot_=vec2(side-.40,up+.42);shine=max(shine*still,smoothstep(.055+s,.055-s,length(dot_))*still);
+  /* On a flat side the window is a slanted band. */
+  float turn=dot(n,l)*.6+n.y*.4;c*=mix(vec3(1.),turn>.45?vec3(1.16,1.18,1.2):turn>-.05?vec3(.98,1.02,1.06):vec3(.66,.78,.9),flat_);k=max(k,flat_*.12);p-=mid;float b=(dot(p,x)+dot(p,y)*.8)/most+n.x*.35-n.z*.2,bw=max(fwidth(b),1e-3);float band=smoothstep(-bw,bw,.13-abs(b-.12))+smoothstep(-bw,bw,.035-abs(b-.36));k=max(k,band*flat_*.42);on=mix(on,vec3(1.),band*flat_);
+  on=mix(on,vec3(1.),shine);k=mix(k,1.,shine);k=max(k,.06);float see=back.a+(1.-back.a)*k;return vec4(mix(c,on,k),see);}
+`;
 /** Close up is not needed there. */
 export const TABLE = `uniform vec4 GR0,GR1;uniform float HIGH0,FADE;uniform vec3 MID;uniform int GROUND;
 Pt made(int i){Pt s;s.base=TT(0,i).rgb;s.warp=s.base;s.rough=TT(0,i).a;s.metal=TT(1,i).x;s.coat=TT(1,i).y;s.fuzz=TT(1,i).z;s.silk=TT(1,i).w;s.through=TT(2,i).x;s.sheer=0.;s.clear=TT(2,i).y;s.high=1.;return s;}
