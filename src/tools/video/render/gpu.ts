@@ -1,6 +1,6 @@
 /** The little that all looks need from WebGL2: programs that know what kind each of their settings is, textures, and drawing into them.
  *  It works in the context of whoever asks and leaves it tidy, so fire, water and cloth can live in the same one. */
-export type Form = 'rgba8' | 'rgba16' | 'rg16' | 'rgba32' | 'r32' | 'depth' | 'rgba32u';
+export type Form = 'rgba8' | 'rg8' | 'rgba16' | 'rg16' | 'rgba32' | 'r32' | 'depth' | 'rgba32u';
 export interface Tex { t: WebGLTexture; w: number; h: number; form: Form }
 /** A picture of how far things are, read as numbers instead of being compared. */
 export interface Raw { raw: Tex }
@@ -17,8 +17,8 @@ export class Gpu {
   tex(w: number, h: number, form: Form, o: { data?: ArrayBufferView | null; soft?: boolean; mips?: boolean; round?: boolean } = {}): Tex { const x: Tex = { t: this.g.createTexture()!, w, h, form }; this.names.set(x.t, ++this.count); this.all.add(x); this.fill(x, o.data ?? null, o); return x; }
   /** Puts new numbers into a texture, or gives it another size. */
   fill(x: Tex, data: ArrayBufferView | null, o: { soft?: boolean; mips?: boolean; round?: boolean } = {}) {
-    const g = this.g, [inner, outer, type] = { rgba8: [g.RGBA8, g.RGBA, g.UNSIGNED_BYTE], rgba16: [g.RGBA16F, g.RGBA, data instanceof Float32Array ? g.FLOAT : g.HALF_FLOAT], rg16: [g.RG16F, g.RG, g.HALF_FLOAT], rgba32: [g.RGBA32F, g.RGBA, g.FLOAT], r32: [g.R32F, g.RED, g.FLOAT], depth: [g.DEPTH_COMPONENT24, g.DEPTH_COMPONENT, g.UNSIGNED_INT], rgba32u: [g.RGBA32UI, g.RGBA_INTEGER, g.UNSIGNED_INT] }[x.form], soft = o.soft ?? (x.form === 'rgba8' || x.form === 'rgba16' || x.form === 'rg16' || x.form === 'depth');
-    g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x.t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, inner, x.w, x.h, 0, outer, type, data);
+    const g = this.g, [inner, outer, type] = { rgba8: [g.RGBA8, g.RGBA, g.UNSIGNED_BYTE], rg8: [g.RG8, g.RG, g.UNSIGNED_BYTE], rgba16: [g.RGBA16F, g.RGBA, data instanceof Float32Array ? g.FLOAT : g.HALF_FLOAT], rg16: [g.RG16F, g.RG, g.HALF_FLOAT], rgba32: [g.RGBA32F, g.RGBA, g.FLOAT], r32: [g.R32F, g.RED, g.FLOAT], depth: [g.DEPTH_COMPONENT24, g.DEPTH_COMPONENT, g.UNSIGNED_INT], rgba32u: [g.RGBA32UI, g.RGBA_INTEGER, g.UNSIGNED_INT] }[x.form], soft = o.soft ?? (x.form === 'rgba8' || x.form === 'rg8' || x.form === 'rgba16' || x.form === 'rg16' || x.form === 'depth');
+    g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x.t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, inner, x.w, x.h, 0, outer, type, data); g.pixelStorei(g.UNPACK_ALIGNMENT, 4);
     const set: [number, number][] = [[g.TEXTURE_WRAP_S, o.round ? g.REPEAT : g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MAG_FILTER, soft ? g.LINEAR : g.NEAREST], [g.TEXTURE_MIN_FILTER, o.mips ? g.LINEAR_MIPMAP_LINEAR : soft ? g.LINEAR : g.NEAREST]]; if (x.form === 'depth') set.push([g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE], [g.TEXTURE_COMPARE_FUNC, g.LEQUAL]); for (const [k, v] of set) g.texParameteri(g.TEXTURE_2D, k, v); if (o.mips) g.generateMipmap(g.TEXTURE_2D);
   }
   /** Makes the smaller versions of a texture again after it was drawn into. */
