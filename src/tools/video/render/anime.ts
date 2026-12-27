@@ -17,10 +17,10 @@ void main(){Pt s=surface();float got=0.,all=1e-3,shine=0.;for(int i=0;i<MANY;i++
 /** Evens out what lies on one thing, wider with each round. */
 const EVEN = `uniform sampler2D S,B,N;uniform int W;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(S,0)-1;vec4 m=texelFetch(S,p,0),n=texelFetch(N,p,0);float id=texelFetch(B,p,0).a;if(id<=0.){o=m;return;}vec3 a=vec3(0.);float w=0.;for(int y=-2;y<3;y++)for(int x=-2;x<3;x++){ivec2 e=clamp(p+ivec2(x,y)*W,ivec2(0),z);if(abs(texelFetch(B,e,0).a-id)>.001)continue;vec4 h=texelFetch(N,e,0);float k=exp(-float(x*x+y*y)*.32)*exp(-abs(h.w-n.w)/(n.w*.05))*(.15+max(dot(h.xyz,n.xyz),0.));a+=texelFetch(S,e,0).rgb*k;w+=k;}o=vec4(a/w,m.w);}`;
 /** Where lines are, and how thick each is here. */
-const EDGE = `uniform sampler2D B,N,S;uniform float INK,SEED_,H;${NOISE}out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(B,0)-1;vec4 n=texelFetch(N,p,0);float id=texelFetch(B,p,0).a,kind=texelFetch(S,p,0).w,out_=0.,fold=0.;
+const EDGE = `uniform sampler2D B,N,S,M;uniform float INK,SEED_,H;${NOISE}out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(B,0)-1;vec4 n=texelFetch(N,p,0);float id=texelFetch(B,p,0).a,kind=texelFetch(S,p,0).w,out_=0.,fold=0.;
   for(int k=0;k<4;k++){ivec2 d=k==0?ivec2(1,0):k==1?ivec2(0,1):k==2?ivec2(-1,0):ivec2(0,-1),q=clamp(p+d,ivec2(0),z),b=clamp(p-d,ivec2(0),z);float j=texelFetch(B,q,0).a;vec4 m=texelFetch(N,q,0),l=texelFetch(N,b,0);if(abs(j-id)>.001){if(id>0.&&(j<=0.||n.w<=m.w))out_=1.;continue;}if(id<=0.||abs(texelFetch(B,b,0).a-id)>.001)continue;
     /* A jump in how far it is: a fold that hides what is behind it. */
-    float jump=(m.w+l.w-2.*n.w)/n.w;if(jump>.012)out_=max(out_,smoothstep(.012,.03,jump));if(kind<.5||kind>3.5){ivec2 f=d*max(2,int(H*.003));vec4 u=texelFetch(N,clamp(p+f,ivec2(0),z),0),v=texelFetch(N,clamp(p-f,ivec2(0),z),0);float c=1.-dot(u.xyz,v.xyz);fold=max(fold,smoothstep(.55,1.2,c));}}
+    float jump=(m.w+l.w-2.*n.w)/n.w;if(jump>.012)out_=max(out_,smoothstep(.012,.03,jump));if(kind<.5||kind>3.5){ivec2 f=d*max(2,int(H*.003));vec4 u=texelFetch(M,clamp(p+f,ivec2(0),z),0),v=texelFetch(M,clamp(p-f,ivec2(0),z),0);float c=1.-dot(u.xyz,v.xyz);fold=max(fold,smoothstep(.55,1.2,c));}}
   vec2 u=gl_FragCoord.xy/H;float light=texelFetch(S,p,0).x,swell=.72+.45*wave(u*7.+SEED_*13.)+.25*wave(u*19.+SEED_*5.);swell*=mix(1.35,.62,smoothstep(-.25,.55,light));o=vec4(max(out_*max(swell,.22),fold*max(swell-.35,0.)*.75)*INK,0.,0.,1.);}`;
 const PAINT = `in vec2 u;uniform sampler2D B,N,S,E,UNDER;uniform int OVER;uniform float SEED_,H,WOB,RANGE;uniform vec3 SHADE,LINE,TOP,LOW;${NOISE}out vec4 o;
 vec3 rich(vec3 c,float k){float l=dot(c,vec3(.3,.59,.11));return max(mix(vec3(l),c,k),0.);}
@@ -47,15 +47,15 @@ export class Anime {
   constructor(private gpu: Gpu, private stage: Stage) {}
   drop() { this.gpu.free(...this.t, this.depth); this.t = []; this.depth = undefined; }
   paint(s: Scene, at: Sight, all: Around, to: Tex, drawing = 0) {
-    const { gpu, stage } = this, g = gpu.g, { w, h } = to; if (this.t[0]?.w !== w || this.t[0].h !== h) { this.drop(); const t = (f: Tex['form'], soft = false) => gpu.tex(w, h, f, { soft }); this.t = [t('rgba8'), t('rgba16'), t('rgba16', true), t('rgba16', true), t('rgba16'), t('rgba8', true)]; this.depth = t('depth'); }
-    const [B, N, S0, S1, E, under] = this.t, clear = (t: Thing) => (t.stuff.clear ?? 0) > 0.5, seen = s.things.filter((t) => t.seen !== false && !t.catch), any = seen.some(clear), ink = Math.max(1.1, (s.toon.ink / 2000) * h), k = h / 720;
+    const { gpu, stage } = this, g = gpu.g, { w, h } = to; if (this.t[0]?.w !== w || this.t[0].h !== h) { this.drop(); const t = (f: Tex['form'], soft = false) => gpu.tex(w, h, f, { soft }); this.t = [t('rgba8'), t('rgba16'), t('rgba16', true), t('rgba16', true), t('rgba16'), t('rgba8', true), t('rgba16')]; this.depth = t('depth'); }
+    const [B, N, S0, S1, E, under, even] = this.t, clear = (t: Thing) => (t.stuff.clear ?? 0) > 0.5, seen = s.things.filter((t) => t.seen !== false && !t.catch), any = seen.some(clear), ink = Math.max(1.1, (s.toon.ink / 2000) * h), k = h / 720;
     // What is clear is drawn onto the finished drawing of everything else.
     for (const over of any ? [false, true] : [false]) {
       const p = gpu.prog(VERT, LOOK); if (!p) return; gpu.into([B, N, S0], this.depth); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE); gpu.use(p, { ...at.vals, ROOM: all.blur, SOFT: all.soft });
       const lay = (t: Thing) => { const m = t.stuff, kind = t.flat ? 3 : clear(t) ? 2 : (m.metal ?? 0) > 0.5 ? 1 : isCloth(t) ? ((m.silk ?? 0) > 0.2 ? 5 : 4) : 0; gpu.set({ ...stuffed(m), zB: placed(t), THIN: t.thin ? 1 : 0, ID: s.things.indexOf(t) + 1, KIND: kind }); stage.draw(t); };
       if (over) g.colorMask(false, false, false, false); seen.forEach((t) => { if (!clear(t)) lay(t); }); if (over) { g.colorMask(true, true, true, true); seen.forEach((t) => { if (clear(t)) lay(t); }); } g.disable(g.DEPTH_TEST);
-      let [a, b] = [S0, S1]; for (const W of [1, 2, 3, 2]) { gpu.run(EVEN, [b], { S: a, B, N, W: Math.max(1, Math.round(W * k)) }); [a, b] = [b, a]; }
-      gpu.run(EDGE, [E], { B, N, S: a, INK: ink, SEED_: drawing, H: h }); gpu.run(PAINT, [any && !over ? under : to], { ...ways(at), B, N, S: a, E, UNDER: over ? under : undefined, OVER: over ? 1 : 0, SEED_: drawing, H: h, WOB: h * 0.0016, RANGE: Math.min(8, Math.ceil(ink * 1.6)), SHADE: [0.7, 0.62, 0.84], LINE: [0.13, 0.08, 0.16], TOP: [0.4, 0.68, 0.93], LOW: [0.93, 0.95, 0.9] });
+      let [a, b] = [S0, S1]; gpu.run(EVEN, [even], { S: N, B, N, W: Math.max(1, Math.round(2 * k)) }); for (const W of [1, 2, 4, 6, 3]) { gpu.run(EVEN, [b], { S: a, B, N, W: Math.max(1, Math.round(W * k)) }); [a, b] = [b, a]; }
+      gpu.run(EDGE, [E], { B, N, M: even, S: a, INK: ink, SEED_: drawing, H: h }); gpu.run(PAINT, [any && !over ? under : to], { ...ways(at), B, N, S: a, E, UNDER: over ? under : undefined, OVER: over ? 1 : 0, SEED_: drawing, H: h, WOB: h * 0.0016, RANGE: Math.min(8, Math.ceil(ink * 1.6)), SHADE: [0.7, 0.62, 0.84], LINE: [0.13, 0.08, 0.16], TOP: [0.4, 0.68, 0.93], LOW: [0.93, 0.95, 0.9] });
     }
     gpu.tidy();
   }
