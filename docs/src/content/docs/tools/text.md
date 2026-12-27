@@ -12,10 +12,10 @@ title: "Text"
 | PDF to Text | Extract all readable text from a PDF document |
 | Word Count for Word Files | Count the words, letters, pages and reading time of a Word document |
 | OCR: Image to Text | Extract text from photos or scans locally using Tesseract |
-| Word Counter | Count words, characters, sentences, lines & reading time |
-| Case Converter | UPPER, lower, Title, Sentence, camelCase, snake_case & kebab-case |
+| Word Counter | Count words, characters, sentences and paragraphs, with reading and speaking time |
+| Case Converter | UPPER, lower, Title and Sentence case, or camelCase, snake_case and other names for code, line by line |
 | Clean Text | Strip extra spaces, line breaks, HTML tags & non-ASCII characters |
 | Line Tools | Deduplicate, sort, reverse, number & remove empty lines |
-| JSON Formatter | Pretty-print, validate & minify JSON |
+| JSON Formatter | Format, check and minify JSON without changing long numbers, and see where an error is |
 | Base64 Encode & Decode | Encode UTF-8 text to Base64 or decode Base64 strings |
 | URL Encode & Decode | Percent-encode or decode URLs and query parameters |

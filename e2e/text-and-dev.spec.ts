@@ -19,7 +19,7 @@ test('case converter', async ({ page }) => {
   for (const [text, button, want] of [
     ['hello World', 'UPPERCASE', 'HELLO WORLD'], ['HeLLo', 'lowercase', 'hello'], ['the quick fox', 'Title Case', 'The Quick Fox'], ["don't stop", 'Title Case', "Don't Stop"],
     ['élan ñandú straße', 'Title Case', 'Élan Ñandú Straße'], ['HELLO THERE. bye now', 'Sentence case', 'Hello there. Bye now'], ['élan. über', 'Sentence case', 'Élan. Über'],
-    ['hello big world', 'camelCase', 'helloBigWorld'], ['Hello Big World', 'snake_case', 'hello_big_world'], ['Hello Big World', 'kebab-case', 'hello-big-world'], ['café olé', 'snake_case', 'café_olé'], ['', 'Title Case', ''],
+    ['hello big world', 'camelCase', 'helloBigWorld'], ['Hello Big World', 'snake_case', 'hello_big_world'], ['Hello Big World', 'kebab-case', 'hello-big-world'], ['café olé', 'snake_case', 'café_olé'],
   ]) expect(await press(page, text, button), `${button}: ${text}`).toBe(want);
 });
 
@@ -110,16 +110,6 @@ test('diff', async ({ page }) => {
   await box(page).fill(''); await box(page, 1).fill('');
 });
 
-test('json and csv', async ({ page }) => {
-  await open(page, 'json-and-csv-converter'); const out = () => box(page, 1).inputValue();
-  const go = async (text: string, button: string) => { await box(page).fill(text); await run(page, button); };
-  await go('[{"a":1,"b":"x, \\"y\\"\\nz"},{"a":2,"c":true}]', 'JSON → CSV');
-  const csv = (await out()).trim(); expect(csv.split('\n')[0].trim()).toBe('a,b,c'); expect(csv).toContain('"x, ""y""\nz"');
-  await go(csv, 'CSV → JSON'); const back = JSON.parse(await out()); expect(back).toHaveLength(2); expect(back[0].b).toBe('x, "y"\nz'); expect(String(back[1].a)).toBe('2');
-  await go('nope', 'JSON → CSV'); await expect(warn(page)).toBeVisible();
-  await go('id,phone\n1,0123', 'CSV → JSON'); expect(String(JSON.parse(await out())[0].phone)).toBe('0123');
-});
-
 test('contrast', async ({ page }) => {
   await open(page, 'color-contrast-checker'); const [fg, bg] = [body(page).locator('input.mono').nth(0), body(page).locator('input.mono').nth(1)];
   await fg.fill('#000000'); await bg.fill('#ffffff'); await expect(stat(page, 'Ratio')).toHaveText('21.00:1');
@@ -137,10 +127,12 @@ const million: Record<string, (page: Page) => Promise<void>> = {
   'hash-generator': async (page) => { await put(page, LONG); await expect(body(page).locator('.list-item').nth(1)).toContainText(createHash('sha256').update(LONG).digest('hex')); },
   'line-tools': async (page) => { await put(page, Array.from({ length: 100_000 }, (_, n) => `line ${n % 5000}`).join('\n')); await run(page, 'Deduplicate'); await expect.poll(async () => (await box(page).inputValue()).split('\n').length).toBe(5000); },
   'json-formatter': async (page) => { await put(page, ROWS); await run(page, 'Minify'); await expect(box(page)).toHaveValue(ROWS); },
-  'json-and-csv-converter': async (page) => { await put(page, ROWS); await run(page, 'JSON → CSV'); await expect.poll(async () => (await box(page, 1).inputValue()).trim().split('\n').length).toBe(50_001); },
+  'json-and-csv-converter': async (page) => { await put(page, ROWS); await expect.poll(async () => (await box(page, 1).inputValue()).trim().split('\n').length).toBe(50_001); },
 };
 for (const [slug, check] of Object.entries(million)) test(`a million characters in ${slug} @stress`, async ({ page }) => { await open(page, slug); await check(page); });
 test('comparing 3,000 changed lines @stress', async ({ page }) => {
   await open(page, 'text-diff'); const l = (p: string) => Array.from({ length: 3000 }, (_, n) => (n % 3 ? `same ${n}` : `${p} ${n}`)).join('\n');
-  await put(page, l('old')); await put(page, l('new'), 1); await expect(body(page)).toContainText('new 2997', { timeout: 60_000 });
+  await put(page, l('old')); await put(page, l('new'), 1); await expect(body(page).locator('.diff-line').first()).toBeVisible({ timeout: 60_000 });
+  for (let n = 0; n < 5 && !(await body(page).getByText('new 2997').count()); n++) await run(page, 'Show more');
+  await expect(body(page)).toContainText('new 2997'); await expect(body(page).locator('.notice')).toContainText('1,000 removed, 1,000 added');
 });

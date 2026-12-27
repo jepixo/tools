@@ -11,5 +11,5 @@ title: "Utilities"
 | QR Code Generator | Generate downloadable PNG QR codes for any link or text |
 | Password Generator | Cryptographically random passwords via Web Crypto |
 | Color Converter | Pick colors and convert between HEX and RGB |
-| World Time Zones | View current times across major global time zones |
+| World Time Zones | Running clocks for any city, a time converted between them, and hours that suit everyone |
 | Random Picker & Teams | Pick a random winner or split a list into balanced teams |

@@ -11,13 +11,13 @@ title: "Calculators"
 | Spreadsheet Studio | Open Excel and CSV files or start a new sheet, with formulas, filters, sorting and formatting |
 | Percentage Calculator | Calculate X% of Y and percentage ratios |
 | EMI Calculator | Monthly loan EMI, total interest & total payment |
-| GST Calculator | Add or remove GST (5%, 12%, 18%, 28%) |
-| Age & Date Difference | Calculate exact days, weeks & years between two dates |
+| GST Calculator | Add or take out GST at 5%, 18%, 40% or your own rate, with CGST, SGST and IGST |
+| Age & Date Difference | Your exact age in years, months and days, or the time between two dates |
 | Unit Converter | Convert Length, Weight & Data Storage units |
-| Number to Words | Spell out any integer in English words |
+| Number to Words | Write an amount in words for a cheque, in lakh and crore or in millions |
 | SIP Calculator | Estimate mutual fund SIP returns over time |
 | Compound Interest | Calculate compound interest growth on a lump sum |
 | Discount Calculator | Find final sale price and savings from a percentage off |
 | BMI Calculator | Body Mass Index from weight (kg) & height (cm) |
-| Date Calculator | Add or subtract days from any date |
+| Date Calculator | Add or subtract days, weeks, months, years or working days |
 | Number Base Converter | Convert between Binary, Octal, Decimal & Hexadecimal |

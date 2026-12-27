@@ -71,4 +71,4 @@ title: "File Conversion"
 | Image to SVG | Wrap an image cleanly inside a scalable SVG container |
 | Image to Base64 | Convert an image to a Base64 Data URL text string |
 | HEIC to JPG | Convert iPhone .heic / .heif photos to JPG offline |
-| JSON & CSV Converter | Convert between JSON arrays and CSV tables |
+| JSON & CSV Converter | Turn JSON into a CSV table or CSV into JSON, with every digit kept |

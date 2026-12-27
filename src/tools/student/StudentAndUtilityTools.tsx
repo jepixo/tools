@@ -83,29 +83,6 @@ export const CitationTool: React.FC<ToolContextProps> = () => {
   );
 };
 
-/* 4. Pomodoro Timer */
-export const PomodoroTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [sec, setSec] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setSec((s) => (s > 0 ? s - 1 : 0)), 1000);
-    return () => clearInterval(t);
-  }, [running]);
-  useEffect(() => { if (!sec) setRunning(false); }, [sec]);
-  return (
-    <div className="field" style={{ gap: 12, alignItems: 'center', textAlign: 'center' }}>
-      <Dial seconds={sec} running={running} label={t('student.focus')} onWind={(s) => { setRunning(false); setSec(s); }} />
-      <div className="row">
-        <button type="button" className="btn" disabled={!sec} onClick={() => setRunning((r) => !r)}>{t(running ? 'student.pause' : 'student.start')}</button>
-        <button type="button" className="btn-ghost" onClick={() => { setRunning(false); setSec(25 * 60); }}>{t('student.focus')}</button>
-        <button type="button" className="btn-ghost" onClick={() => { setRunning(false); setSec(5 * 60); }}>{t('student.break')}</button>
-      </div>
-    </div>
-  );
-};
-
 /* 5. QR Code Generator */
 export const QrCodeTool: React.FC<ToolContextProps> = ({ preset, initialQuery }) => {
   const { t, intlLocale } = useI18n();
@@ -174,23 +151,6 @@ export const ColorConverterTool: React.FC<ToolContextProps> = ({ preset }) => {
         <div className="stat-card"><div className="stat-label">HEX</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{valid ? `#${full.toUpperCase()}` : '—'}</Drum></div>
         <div className="stat-card"><div className="stat-label">RGB</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{valid ? `rgb(${r}, ${g}, ${b})` : '—'}</Drum></div>
       </div>
-    </div>
-  );
-};
-
-/* 8. Time Zone Converter */
-export const TimeZoneTool: React.FC<ToolContextProps> = () => {
-  const { intlLocale } = useI18n();
-  const zones = ['UTC', 'America/New_York', 'America/Los_Angeles', 'Europe/London', 'Europe/Berlin', 'Asia/Kolkata', 'Asia/Tokyo', 'Australia/Sydney'];
-  const [now] = useState(() => new Date());
-  return (
-    <div className="grid-2">
-      {zones.map((tz) => (
-        <div key={tz} className="stat-card">
-          <div className="stat-label">{tz}</div>
-          <Drum style={{ fontSize: 16 }}>{now.toLocaleString(intlLocale ?? 'en-US', { timeZone: tz, dateStyle: 'medium', timeStyle: 'short' })}</Drum>
-        </div>
-      ))}
     </div>
   );
 };

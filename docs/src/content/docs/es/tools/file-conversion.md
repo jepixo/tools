@@ -71,4 +71,4 @@ title: "Conversión de archivos"
 | Imagen a SVG | Envuelve la imagen en un contenedor SVG escalable |
 | Imagen a Base64 | Convierte una imagen en una URL de datos Base64 |
 | HEIC a JPG | Convierte fotos .heic / .heif de iPhone a JPG sin conexión |
-| Conversor JSON y CSV | Convierte entre arreglos JSON y tablas CSV |
+| Conversor JSON y CSV | Convierte JSON en tabla CSV o CSV en JSON, sin perder ninguna cifra |

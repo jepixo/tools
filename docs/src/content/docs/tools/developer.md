@@ -16,6 +16,6 @@ title: "Developer"
 | JWT Decoder | Inspect JWT headers & payloads offline |
 | Timestamp Converter | Convert Unix epoch seconds/ms to UTC & local dates |
 | Regex Tester | Test regular expressions and inspect matches live |
-| Text Diff | Compare two blocks of text line by line |
-| JSON & CSV Converter | Convert between JSON arrays and CSV tables |
+| Text Diff | Compare two texts line by line, with the changed words marked |
+| JSON & CSV Converter | Turn JSON into a CSV table or CSV into JSON, with every digit kept |
 | Color Contrast Checker | Check WCAG AA & AAA contrast ratios for foreground/background pairs |

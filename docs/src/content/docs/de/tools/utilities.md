@@ -11,5 +11,5 @@ title: "Hilfsmittel"
 | QR-Code-Generator | PNG-QR-Codes für Links oder Text herunterladen |
 | Passwortgenerator | Kryptografisch zufällige Passwörter mit Web Crypto |
 | Farbumrechner | Farben wählen und zwischen HEX und RGB umrechnen |
-| Weltzeitzonen | Aktuelle Uhrzeit wichtiger Zeitzonen |
+| Weltzeitzonen | Laufende Uhren für jede Stadt, Zeiten umrechnen und Stunden finden, die allen passen |
 | Zufallsauswahl und Teams | Gewinner auslosen oder Liste in gleich große Teams teilen |

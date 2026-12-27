@@ -16,6 +16,6 @@ title: "Desarrollo"
 | Decodificador JWT | Revisa cabecera y contenido sin conexión |
 | Conversor de marcas de tiempo | Segundos o ms Unix a fechas UTC y locales |
 | Probador de regex | Prueba expresiones regulares y ve coincidencias al instante |
-| Comparar texto | Compara dos textos línea a línea |
-| Conversor JSON y CSV | Convierte entre arreglos JSON y tablas CSV |
+| Comparar texto | Compara dos textos línea por línea, con las palabras cambiadas marcadas |
+| Conversor JSON y CSV | Convierte JSON en tabla CSV o CSV en JSON, sin perder ninguna cifra |
 | Contraste de colores | Comprueba las proporciones WCAG AA y AAA |

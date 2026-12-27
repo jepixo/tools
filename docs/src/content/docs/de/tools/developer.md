@@ -16,6 +16,6 @@ title: "Entwickler"
 | JWT-Dekoder | JWT-Header und -Nutzlast offline prüfen |
 | Zeitstempel-Umrechner | Unix-Sekunden/ms in UTC- und Ortszeit umrechnen |
 | Regex-Tester | Reguläre Ausdrücke testen und Treffer live sehen |
-| Textvergleich | Zwei Textblöcke zeilenweise vergleichen |
-| JSON- und CSV-Konverter | Zwischen JSON-Arrays und CSV-Tabellen umwandeln |
+| Textvergleich | Zwei Texte Zeile für Zeile vergleichen, geänderte Wörter sind markiert |
+| JSON- und CSV-Konverter | JSON in eine CSV-Tabelle oder CSV in JSON umwandeln, jede Ziffer bleibt |
 | Farbkontrast prüfen | WCAG-AA- und AAA-Kontraste für Vorder-/Hintergrund prüfen |

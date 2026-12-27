@@ -45,11 +45,11 @@ const CropImageTool = lazyTool(loadImgQuick, 'CropImageTool');
 const ColorPaletteTool = lazyTool(loadImgQuick, 'ColorPaletteTool');
 const FaviconPackTool = lazyTool(loadImgQuick, 'FaviconPackTool');
 const PassportSheetTool = lazyTool(loadImgQuick, 'PassportSheetTool');
-const WordCounterTool = lazyTool(loadText, 'WordCounterTool');
-const CaseConverterTool = lazyTool(loadText, 'CaseConverterTool');
+const WordCounterTool = lazyTool(() => import('../tools/text/WordCounter'), 'WordCounterTool');
+const CaseConverterTool = lazyTool(() => import('../tools/text/CaseConverter'), 'CaseConverterTool');
 const CleanTextTool = lazyTool(loadText, 'CleanTextTool');
 const LineToolsTool = lazyTool(loadText, 'LineToolsTool');
-const JsonFormatterTool = lazyTool(loadText, 'JsonFormatterTool');
+const JsonFormatterTool = lazyTool(() => import('../tools/dev/JsonTools'), 'JsonFormatterTool');
 const Base64Tool = lazyTool(loadText, 'Base64Tool');
 const UrlEncodeTool = lazyTool(loadText, 'UrlEncodeTool');
 const HashGeneratorTool = lazyTool(loadDev, 'HashGeneratorTool');
@@ -57,28 +57,28 @@ const UuidGeneratorTool = lazyTool(loadDev, 'UuidGeneratorTool');
 const JwtDecoderTool = lazyTool(loadDev, 'JwtDecoderTool');
 const TimestampConverterTool = lazyTool(loadDev, 'TimestampConverterTool');
 const RegexTesterTool = lazyTool(loadDev, 'RegexTesterTool');
-const TextDiffTool = lazyTool(loadDev, 'TextDiffTool');
-const JsonCsvTool = lazyTool(loadDev, 'JsonCsvTool');
+const TextDiffTool = lazyTool(() => import('../tools/text/TextDiff'), 'TextDiffTool');
+const JsonCsvTool = lazyTool(() => import('../tools/dev/JsonTools'), 'JsonCsvTool');
 const ColorContrastTool = lazyTool(loadDev, 'ColorContrastTool');
 const PercentageCalcTool = lazyTool(loadCalc, 'PercentageCalcTool');
 const EmiCalcTool = lazyTool(loadCalc, 'EmiCalcTool');
-const GstCalcTool = lazyTool(loadCalc, 'GstCalcTool');
-const AgeDiffTool = lazyTool(loadCalc, 'AgeDiffTool');
+const GstCalcTool = lazyTool(() => import('../tools/calc/Gst'), 'GstCalcTool');
+const AgeDiffTool = lazyTool(() => import('../tools/calc/Dates'), 'AgeDiffTool');
 const UnitConverterTool = lazyTool(loadCalc, 'UnitConverterTool');
-const NumberToWordsTool = lazyTool(loadCalc, 'NumberToWordsTool');
+const NumberToWordsTool = lazyTool(() => import('../tools/calc/NumberWords'), 'NumberToWordsTool');
 const SipCompoundTool = lazyTool(loadCalc, 'SipCompoundTool');
 const DiscountCalcTool = lazyTool(loadCalc, 'DiscountCalcTool');
 const BmiCalcTool = lazyTool(loadCalc, 'BmiCalcTool');
-const DateAdderTool = lazyTool(loadCalc, 'DateAdderTool');
+const DateAdderTool = lazyTool(() => import('../tools/calc/Dates'), 'DateAdderTool');
 const NumberBaseTool = lazyTool(loadCalc, 'NumberBaseTool');
 const CgpaTool = lazyTool(loadStudent, 'CgpaTool');
 const AttendanceTool = lazyTool(loadStudent, 'AttendanceTool');
 const CitationTool = lazyTool(loadStudent, 'CitationTool');
-const PomodoroTool = lazyTool(loadStudent, 'PomodoroTool');
+const PomodoroTool = lazyTool(() => import('../tools/time/Pomodoro'), 'PomodoroTool');
 const QrCodeTool = lazyTool(loadStudent, 'QrCodeTool');
 const PasswordGenTool = lazyTool(loadStudent, 'PasswordGenTool');
 const ColorConverterTool = lazyTool(loadStudent, 'ColorConverterTool');
-const TimeZoneTool = lazyTool(loadStudent, 'TimeZoneTool');
+const TimeZoneTool = lazyTool(() => import('../tools/time/TimeZones'), 'TimeZoneTool');
 const RandomPickerTool = lazyTool(loadStudent, 'RandomPickerTool');
 
 const withPreset = (
@@ -2786,8 +2786,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'word-counter',
     name: 'Word Counter',
     category: 'Text',
-    description: 'Count words, characters, sentences, lines & reading time',
-    keywords: ['word count', 'character count', 'reading time', 'character counter', 'letter count', 'how many words', 'count letters', 'sentence count', 'essay length'],
+    description: 'Count words, characters, sentences and paragraphs, with reading and speaking time',
+    keywords: ['word count', 'character count', 'reading time', 'character counter', 'letter count', 'how many words', 'count letters', 'sentence count', 'essay length', 'paragraph count', 'speaking time', 'speech length', 'most used words'],
     phrases: ['count words in text'],
     accepts: ['text'],
     popular: true,
@@ -2798,8 +2798,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'case-converter',
     name: 'Case Converter',
     category: 'Text',
-    description: 'UPPER, lower, Title, Sentence, camelCase, snake_case & kebab-case',
-    keywords: ['case', 'uppercase', 'lowercase', 'title case', 'camelcase', 'snake_case', 'capitalize text', 'all caps', 'small letters', 'capital letters', 'sentence case'],
+    description: 'UPPER, lower, Title and Sentence case, or camelCase, snake_case and other names for code, line by line',
+    keywords: ['case', 'uppercase', 'lowercase', 'title case', 'camelcase', 'snake_case', 'capitalize text', 'all caps', 'small letters', 'capital letters', 'sentence case', 'pascalcase', 'constant case', 'kebab case', 'variable name'],
     phrases: ['convert text to title case'],
     accepts: ['text'],
     component: CaseConverterTool,
@@ -2831,8 +2831,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'json-formatter',
     name: 'JSON Formatter',
     category: 'Text',
-    description: 'Pretty-print, validate & minify JSON',
-    keywords: ['json', 'format json', 'minify json', 'validate json', 'json viewer', 'json beautifier', 'pretty print', 'json lint', 'json parser'],
+    description: 'Format, check and minify JSON without changing long numbers, and see where an error is',
+    keywords: ['json', 'format json', 'minify json', 'validate json', 'json viewer', 'json beautifier', 'pretty print', 'json lint', 'json parser', 'json validator', 'sort json keys', 'json error', 'fix json'],
     phrases: ['format and validate json'],
     accepts: ['text'],
     popular: true,
@@ -2921,8 +2921,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'text-diff',
     name: 'Text Diff',
     category: 'Developer',
-    description: 'Compare two blocks of text line by line',
-    keywords: ['diff', 'compare text', 'text diff', 'text compare', 'compare two texts', 'find differences', 'compare code'],
+    description: 'Compare two texts line by line, with the changed words marked',
+    keywords: ['diff', 'compare text', 'text diff', 'text compare', 'compare two texts', 'find differences', 'compare code', 'diff checker', 'compare files', 'what changed in text'],
     phrases: ['compare two texts'],
     accepts: ['text'],
     component: TextDiffTool,
@@ -2933,8 +2933,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'JSON & CSV Converter',
     category: 'Developer',
     categories: ['Developer', 'File Conversion'],
-    description: 'Convert between JSON arrays and CSV tables',
-    keywords: ['json to csv', 'csv to json', 'csv', 'csv converter'],
+    description: 'Turn JSON into a CSV table or CSV into JSON, with every digit kept',
+    keywords: ['json to csv', 'csv to json', 'csv', 'csv converter', 'json to table', 'json to excel', 'tsv to json', 'semicolon csv'],
     phrases: ['convert json to csv'],
     accepts: ['text'],
     component: JsonCsvTool,
@@ -2976,8 +2976,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'gst-calculator',
     name: 'GST Calculator',
     category: 'Calculators',
-    description: 'Add or remove GST (5%, 12%, 18%, 28%)',
-    keywords: ['gst', 'tax', 'gst inclusive', 'gst exclusive', 'add gst', 'remove gst', '18% gst', 'vat'],
+    description: 'Add or take out GST at 5%, 18%, 40% or your own rate, with CGST, SGST and IGST',
+    keywords: ['gst', 'tax', 'gst inclusive', 'gst exclusive', 'add gst', 'remove gst', '18% gst', '5% gst', '40% gst', 'cgst', 'sgst', 'igst', 'gst on gold', 'reverse gst', 'gst split'],
     phrases: ['calculate gst'],
     component: GstCalcTool,
   },
@@ -2986,8 +2986,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'age-and-date-difference',
     name: 'Age & Date Difference',
     category: 'Calculators',
-    description: 'Calculate exact days, weeks & years between two dates',
-    keywords: ['age', 'date difference', 'days between', 'how old am i', 'age calculator', 'days between two dates', 'date of birth'],
+    description: 'Your exact age in years, months and days, or the time between two dates',
+    keywords: ['age', 'date difference', 'days between', 'how old am i', 'age calculator', 'days between two dates', 'date of birth', 'age in years and months', 'next birthday', 'dob', 'duration between dates', 'weeks between'],
     phrases: ['calculate age from birthday'],
     component: AgeDiffTool,
   },
@@ -3006,8 +3006,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'number-to-words',
     name: 'Number to Words',
     category: 'Calculators',
-    description: 'Spell out any integer in English words',
-    keywords: ['number to words', 'spell number', 'amount in words', 'rupees in words', 'cheque amount', 'number in words'],
+    description: 'Write an amount in words for a cheque, in lakh and crore or in millions',
+    keywords: ['number to words', 'spell number', 'amount in words', 'rupees in words', 'cheque amount', 'check amount in words', 'number in words', 'lakh crore in words', 'invoice amount in words', 'number spelling'],
     phrases: ['convert number to words'],
     component: NumberToWordsTool,
   },
@@ -3056,8 +3056,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'date-calculator',
     name: 'Date Calculator',
     category: 'Calculators',
-    description: 'Add or subtract days from any date',
-    keywords: ['add days', 'date calculator', 'days from today', 'date after 90 days', 'due date', 'add days to date'],
+    description: 'Add or subtract days, weeks, months, years or working days',
+    keywords: ['add days', 'date calculator', 'days from today', 'date after 90 days', 'due date', 'add days to date', 'working days', 'business days', 'add months', 'subtract days', 'notice period', 'weeks from today'],
     phrases: ['what date is 30 days from today'],
     component: DateAdderTool,
   },
@@ -3108,8 +3108,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'pomodoro-timer',
     name: 'Pomodoro Timer',
     category: 'Student',
-    description: '25-minute focus and 5-minute break study timer',
-    keywords: ['pomodoro', 'timer', 'focus', 'study', 'study timer', '25 minute timer'],
+    description: 'Focus and break timer that rings on time, with your own lengths',
+    keywords: ['pomodoro', 'timer', 'focus', 'study', 'study timer', '25 minute timer', 'focus timer', 'break timer', 'countdown', 'work timer'],
     phrases: ['start pomodoro timer'],
     component: PomodoroTool,
   },
@@ -3163,8 +3163,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'time-zone-converter',
     name: 'World Time Zones',
     category: 'Utilities',
-    description: 'View current times across major global time zones',
-    keywords: ['time zone', 'utc', 'ist', 'est', 'pst', 'world clock', 'ist to est', 'time difference', 'meeting time', 'gmt to ist'],
+    description: 'Running clocks for any city, a time converted between them, and hours that suit everyone',
+    keywords: ['time zone', 'utc', 'ist', 'est', 'pst', 'world clock', 'ist to est', 'time difference', 'meeting time', 'gmt to ist', 'time converter', 'est to ist', 'pst to ist', 'meeting planner', 'what time is it in'],
     phrases: ['check world time zones'],
     component: TimeZoneTool,
   },

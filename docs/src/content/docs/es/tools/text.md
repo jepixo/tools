@@ -12,10 +12,10 @@ title: "Texto"
 | PDF a texto | Extrae todo el texto legible |
 | Contar palabras de un Word | Cuenta las palabras, letras, páginas y el tiempo de lectura de un documento de Word |
 | OCR: imagen a texto | Extrae texto de fotos o escaneos en tu dispositivo con Tesseract |
-| Contador de palabras | Cuenta palabras, caracteres, frases, líneas y tiempo de lectura |
-| Conversor de mayúsculas | UPPER, lower, Title, Sentence, camelCase, snake_case y kebab-case |
+| Contador de palabras | Cuenta palabras, caracteres, frases y párrafos, con tiempo de lectura y de habla |
+| Conversor de mayúsculas | UPPER, lower, Title, Sentence o camelCase, snake_case y otros nombres de código, línea por línea |
 | Limpiar texto | Quita espacios, saltos de línea, etiquetas HTML y caracteres no ASCII |
 | Herramientas de líneas | Deduplica, ordena, invierte, numera y quita líneas vacías |
-| Formateador JSON | Embellece, valida y minifica JSON |
+| Formateador JSON | Da formato, valida y minifica JSON sin cambiar números largos, y muestra dónde está el error |
 | Codificar y decodificar Base64 | Pasa texto UTF-8 a Base64 y viceversa |
 | Codificar y decodificar URL | Codifica o decodifica URL y parámetros |

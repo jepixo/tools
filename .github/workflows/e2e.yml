@@ -9,6 +9,8 @@ on:
   schedule:
     - cron: '0 3 * * 1'
   workflow_dispatch:
+    inputs:
+      tests: { description: 'Only these, as given to playwright test', required: false, default: '' }
 
 permissions:
   contents: read
@@ -23,7 +25,7 @@ env:
 
 jobs:
   e2e:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -46,7 +48,7 @@ jobs:
           retention-days: 7
 
   stress:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.tests)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -63,3 +65,20 @@ jobs:
           name: report-stress
           path: playwright-report
           retention-days: 7
+
+  some:
+    if: inputs.tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright test ${{ inputs.tests }} --retries=0 --reporter=list
+        env: { SHOTS: '1' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: some, path: "shots\ntest-results", retention-days: 3 }

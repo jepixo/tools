@@ -71,4 +71,4 @@ title: "Dateikonvertierung"
 | Bild zu SVG | Bild sauber in einen skalierbaren SVG-Container einbetten |
 | Bild zu Base64 | Bild in eine Base64-Data-URL umwandeln |
 | HEIC zu JPG | iPhone-Fotos (.heic / .heif) offline in JPG umwandeln |
-| JSON- und CSV-Konverter | Zwischen JSON-Arrays und CSV-Tabellen umwandeln |
+| JSON- und CSV-Konverter | JSON in eine CSV-Tabelle oder CSV in JSON umwandeln, jede Ziffer bleibt |
