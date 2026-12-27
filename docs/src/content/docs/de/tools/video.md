@@ -36,7 +36,7 @@ title: "Video"
 | Alter Film & VHS-Effekt | Staub und Kratzer, ein abgenutztes VHS-Band, ein gewölbter alter Bildschirm oder Filmkorn |
 | Glitch-Video | Zerrissene Zeilen, versetzte Farben und kaputte Kompression, so wild du willst |
 | Cartoon- & Skizzen-Video | Ein Video als Cartoon, Bleistiftskizze, Rasterdruck oder Ölgemälde |
-| Leuchten & Light Leaks | Leuchten, Halation, Weichzeichner, Lichtstrahlen, Sterne, Blendenflecke und Light Leaks |
+| Video: Leuchten & Light Leaks | Leuchten, Halation, Weichzeichner, Lichtstrahlen, Sterne, Blendenflecke und Light Leaks |
 | Videoeffekte | Alle Effekte des Videostudios in einer Liste: Wärmebild, Nachtsicht, Kaleidoskop und mehr |
 | Greenscreen entfernen | Einen grünen oder blauen Hintergrund entfernen und Farbe, Bild oder ein anderes Video dahinter legen |
 | Transparentes Video | Eine Farbe, dunkle Stellen oder runde Ecken ausschneiden und als durchsichtiges WebM, GIF oder PNGs speichern |

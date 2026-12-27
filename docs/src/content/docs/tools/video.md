@@ -36,7 +36,7 @@ title: "Video"
 | Old Film & VHS Effect | Dust and scratches, a worn VHS tape, a curved old screen or plain film grain |
 | Glitch Video | Torn lines, split colours and broken compression, as wild as you like |
 | Cartoon & Sketch Video | Turn a video into a cartoon, a pencil sketch, a halftone print or an oil painting |
-| Glow & Light Leaks | Glow, halation, soft focus, light rays, star glints, lens flare and light leaks |
+| Video Glow & Light Leaks | Glow, halation, soft focus, light rays, star glints, lens flare and light leaks |
 | Video Effects | Every effect of the video studio in one list: heat map, night vision, kaleidoscope and more |
 | Green Screen Remover | Take out a green or blue screen and put a colour, a picture or another video behind it |
 | Transparent Video | Cut out a colour, the dark parts or round corners, and save a see-through WebM, GIF or PNGs |

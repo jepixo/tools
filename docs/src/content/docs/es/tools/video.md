@@ -36,7 +36,7 @@ title: "Video"
 | Película antigua y efecto VHS | Polvo y rayas, una cinta VHS gastada, una pantalla curva antigua o simple grano de película |
 | Video con glitch | Líneas rotas, colores separados y compresión dañada, tan salvaje como quieras |
 | Video en dibujo y boceto | Convierte un video en dibujo animado, boceto a lápiz, trama de imprenta o pintura al óleo |
-| Brillo y fugas de luz | Brillo, halo, enfoque suave, rayos, destellos de estrella, reflejo de lente y fugas de luz |
+| Brillo y fugas de luz en video | Brillo, halo, enfoque suave, rayos, destellos de estrella, reflejo de lente y fugas de luz |
 | Efectos de video | Todos los efectos del estudio de video en una lista: mapa de calor, visión nocturna, caleidoscopio y más |
 | Quitar pantalla verde | Quita una pantalla verde o azul y pon detrás un color, una imagen u otro video |
 | Video transparente | Recorta un color, las partes oscuras o esquinas redondas y guarda un WebM, GIF o PNG transparente |
