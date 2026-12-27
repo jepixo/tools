@@ -7,7 +7,7 @@ import starlightVersions from 'starlight-versions';
 const versions = JSON.parse(readFileSync(new URL('./versions.json', import.meta.url), 'utf8'));
 
 const group = (label, translations, items) => ({ label, translations, items });
-const categories = ['pdf', 'images', 'audio', 'text', 'developer', 'calculators', 'student', 'utilities', 'file-conversion'];
+const categories = ['pdf', 'images', 'audio', 'video', 'text', 'developer', 'calculators', 'student', 'utilities', 'file-conversion'];
 
 export default defineConfig({
   base: '/docs',
@@ -25,6 +25,11 @@ export default defineConfig({
         ml: { label: 'മലയാളം', lang: 'ml' },
       },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/jepixo/tools' }],
+      // scripts/assemble-site.mjs puts these files here, next to favicon.svg.
+      head: [
+        { tag: 'link', attrs: { rel: 'icon', href: '/docs/favicon.ico', sizes: '32x32' } },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/docs/apple-touch-icon.png' } },
+      ],
       customCss: ['./src/styles/custom.css'],
       sidebar: [
         { slug: 'getting-started' },

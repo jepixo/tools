@@ -1,0 +1,5 @@
+/* Small parts that the quick tools share. The rest of their look comes from tool.css. */
+.landing .tool-body .quick-more > .btn-ghost { align-self: flex-start; } .quick-more { gap: 12px; } .quick-more > button svg { transition: rotate 200ms; } .quick-more > button[aria-expanded=true] svg { rotate: 180deg; }
+.landing .tool-body .quick-copy { flex: none; width: 40px; min-height: 40px; padding: 0; } .landing .tool-body [data-done] { --face: var(--hue); color: var(--on); }
+.landing .tool-body .stat-card.with-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; > .stat-label { grid-area: 1 / 1; } > .stat-val { grid-area: 2 / 1; } > .quick-copy { grid-area: 1 / 2 / 3 / 3; } }
+.quick-note { margin: 0; color: var(--quiet); font-size: 14px; }

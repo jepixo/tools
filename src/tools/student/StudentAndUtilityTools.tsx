@@ -1,4 +1,3 @@
-import { Color } from '../parts/Color';
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Download } from 'lucide-react';
@@ -83,29 +82,6 @@ export const CitationTool: React.FC<ToolContextProps> = () => {
   );
 };
 
-/* 4. Pomodoro Timer */
-export const PomodoroTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [sec, setSec] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setSec((s) => (s > 0 ? s - 1 : 0)), 1000);
-    return () => clearInterval(t);
-  }, [running]);
-  useEffect(() => { if (!sec) setRunning(false); }, [sec]);
-  return (
-    <div className="field" style={{ gap: 12, alignItems: 'center', textAlign: 'center' }}>
-      <Dial seconds={sec} running={running} label={t('student.focus')} onWind={(s) => { setRunning(false); setSec(s); }} />
-      <div className="row">
-        <button type="button" className="btn" disabled={!sec} onClick={() => setRunning((r) => !r)}>{t(running ? 'student.pause' : 'student.start')}</button>
-        <button type="button" className="btn-ghost" onClick={() => { setRunning(false); setSec(25 * 60); }}>{t('student.focus')}</button>
-        <button type="button" className="btn-ghost" onClick={() => { setRunning(false); setSec(5 * 60); }}>{t('student.break')}</button>
-      </div>
-    </div>
-  );
-};
-
 /* 5. QR Code Generator */
 export const QrCodeTool: React.FC<ToolContextProps> = ({ preset, initialQuery }) => {
   const { t, intlLocale } = useI18n();
@@ -151,46 +127,6 @@ export const PasswordGenTool: React.FC<ToolContextProps> = () => {
         <button type="button" className="btn-ye" onClick={() => copyToClipboard(pw)}>{t('common.copy')}</button>
       </div>
       <div className="stat-card"><Drum each style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{pw}</Drum></div>
-    </div>
-  );
-};
-
-/* 7. Color Converter */
-export const ColorConverterTool: React.FC<ToolContextProps> = ({ preset }) => {
-  const [hex, setHex] = useState((preset?.text as string)?.startsWith('#') ? (preset?.text as string) : '#1f3dff');
-  const clean = hex.replace('#', '');
-  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
-  const valid = /^[0-9a-f]*$/i.test(clean);
-  const r = parseInt(full.slice(0, 2), 16) || 0;
-  const g = parseInt(full.slice(2, 4), 16) || 0;
-  const b = parseInt(full.slice(4, 6), 16) || 0;
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <div className="row">
-        <Color label="HEX" value={valid ? `#${full}` : '#000000'} onChange={setHex} />
-        <input className="input mono" style={{ maxWidth: 160 }} value={hex} onChange={(e) => setHex(e.target.value)} />
-      </div>
-      <div className="grid-2">
-        <div className="stat-card"><div className="stat-label">HEX</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{valid ? `#${full.toUpperCase()}` : '—'}</Drum></div>
-        <div className="stat-card"><div className="stat-label">RGB</div><Drum style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{valid ? `rgb(${r}, ${g}, ${b})` : '—'}</Drum></div>
-      </div>
-    </div>
-  );
-};
-
-/* 8. Time Zone Converter */
-export const TimeZoneTool: React.FC<ToolContextProps> = () => {
-  const { intlLocale } = useI18n();
-  const zones = ['UTC', 'America/New_York', 'America/Los_Angeles', 'Europe/London', 'Europe/Berlin', 'Asia/Kolkata', 'Asia/Tokyo', 'Australia/Sydney'];
-  const [now] = useState(() => new Date());
-  return (
-    <div className="grid-2">
-      {zones.map((tz) => (
-        <div key={tz} className="stat-card">
-          <div className="stat-label">{tz}</div>
-          <Drum style={{ fontSize: 16 }}>{now.toLocaleString(intlLocale ?? 'en-US', { timeZone: tz, dateStyle: 'medium', timeStyle: 'short' })}</Drum>
-        </div>
-      ))}
     </div>
   );
 };

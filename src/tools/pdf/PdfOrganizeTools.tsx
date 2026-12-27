@@ -10,6 +10,7 @@ import { useI18n } from '../../i18n';
 import { FileOrder } from '../parts/FileOrder';
 import { asPdf } from '../parts/asPdf';
 import { embedShown, pdfTrouble } from '../parts/pdfPages';
+import { lift } from './lift';
 import { useFiles, useResult } from '../parts/files';
 import { Select } from '../parts/Select';
 import { useIdentity } from '../parts/identity';
@@ -42,7 +43,7 @@ export const PdfMergeTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
         const src = await asPdf(f);
         const pages = src.getPageIndices();
         if (interleave && reverseSecond && i === 1) pages.reverse();
-        stacks.push(await merged.copyPages(src, pages));
+        stacks.push(lift(merged, src, pages));
       }
       const longest = interleave ? Math.max(...stacks.map((s) => s.length)) : 0;
       if (interleave) for (let i = 0; i < longest; i++) stacks.forEach((s) => s[i] && merged.addPage(s[i]));
@@ -113,46 +114,30 @@ export const PdfSplitTool: React.FC<ToolContextProps> = ({ attachedFiles, preset
       const zip = new JSZip();
       const stem = baseName(file.name);
       let partIdx = 1;
+      const part = async (pages: number[]) => { const doc = await PDFDocument.create(); lift(doc, src, pages).forEach((p) => doc.addPage(p)); return doc.save(); };
 
       if (mode === 'every') {
         const n = Math.max(1, Math.floor(everyN) || 1);
         for (let i = 0; i < total; i += n) {
-          const outDoc = await PDFDocument.create();
-          const slice = Array.from({ length: Math.min(n, total - i) }, (_, k) => i + k);
-          const pages = await outDoc.copyPages(src, slice);
-          pages.forEach((p) => outDoc.addPage(p));
-          zip.file(`${stem}-part-${partIdx++}.pdf`, await outDoc.save());
+          zip.file(`${stem}-part-${partIdx++}.pdf`, await part(Array.from({ length: Math.min(n, total - i) }, (_, k) => i + k)));
         }
       } else if (mode === 'ranges') {
         // Each part becomes a file. With no semicolon, the commas are what separates them.
         for (const group of ranges.split(ranges.includes(';') ? ';' : ',').map((s) => s.trim()).filter(Boolean)) {
           const idxs = parsePageRanges(group, total);
           if (!idxs.length) continue;
-          const outDoc = await PDFDocument.create();
-          const pages = await outDoc.copyPages(src, idxs);
-          pages.forEach((p) => outDoc.addPage(p));
-          zip.file(`${stem}-part-${partIdx++}.pdf`, await outDoc.save());
+          zip.file(`${stem}-part-${partIdx++}.pdf`, await part(idxs));
         }
         if (partIdx === 1) throw new Error(t('pdf.noSuchPages', { total }));
       } else {
         const limitBytes = Math.max(50, maxKb) * 1024;
-        let current = await PDFDocument.create();
-        let hasPages = false;
-        for (let i = 0; i < total; i++) {
-          const [p] = await current.copyPages(src, [i]);
-          current.addPage(p);
-          hasPages = true;
-          const bytes = await current.save();
-          if (bytes.length > limitBytes && current.getPageCount() > 1) {
-            current.removePage(current.getPageCount() - 1);
-            zip.file(`${stem}-part-${partIdx++}.pdf`, await current.save());
-            current = await PDFDocument.create();
-            const [pAgain] = await current.copyPages(src, [i]);
-            current.addPage(pAgain);
-          }
-        }
-        if (hasPages && current.getPageCount() > 0) {
-          zip.file(`${stem}-part-${partIdx++}.pdf`, await current.save());
+        // As many pages in each file as fit: twice as many until it is too big, then halving the gap. A page too big on its own goes alone.
+        for (let i = 0; i < total;) {
+          const upTo = (n: number) => part(Array.from({ length: n }, (_, k) => i + k)), left = total - i;
+          let fits = 1, bytes = await upTo(1), over = left + 1;
+          for (let n = 2; bytes.length <= limitBytes && fits < left && n < over;) { const more = await upTo(n); if (more.length <= limitBytes) { fits = n; bytes = more; n = Math.min(left, n * 2); if (n <= fits) break; } else { over = n; break; } }
+          while (over - fits > 1 && over <= left) { const n = (fits + over) >> 1, more = await upTo(n); if (more.length <= limitBytes) { fits = n; bytes = more; } else over = n; }
+          zip.file(`${stem}-part-${partIdx++}.pdf`, bytes); i += fits;
         }
       }
 
@@ -271,18 +256,18 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
       if (RANGED.includes(action) && !selected.length) throw new Error(t('pdf.noSuchPages', { total }));
 
       if (action === 'extract') {
-        const pages = await outDoc.copyPages(src, selected);
+        const pages = lift(outDoc, src, selected);
         pages.forEach((p) => outDoc.addPage(p));
       } else if (action === 'remove') {
         const drop = new Set(selected);
         const keep = Array.from({ length: total }, (_, i) => i).filter((i) => !drop.has(i));
         if (!keep.length) throw new Error(t('pdf.cannotRemoveAll'));
-        const pages = await outDoc.copyPages(src, keep);
+        const pages = lift(outDoc, src, keep);
         pages.forEach((p) => outDoc.addPage(p));
       } else if (action === 'reorder') {
         // Pressed before the pages were read: nothing has been moved yet.
         const kept = order.length ? order : src.getPageIndices();
-        const pages = await outDoc.copyPages(src, kept);
+        const pages = lift(outDoc, src, kept);
         pages.forEach((p, idx) => {
           const r = rotations[kept[idx]] || 0;
           if (r) p.setRotation(degrees((p.getRotation().angle + r) % 360));
@@ -290,11 +275,11 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
         });
       } else if (action === 'reverse') {
         const rev = Array.from({ length: total }, (_, i) => total - 1 - i);
-        const pages = await outDoc.copyPages(src, rev);
+        const pages = lift(outDoc, src, rev);
         pages.forEach((p) => outDoc.addPage(p));
       } else if (action === 'rotate') {
         const targetSet = new Set(rangeText.trim() ? selected : Array.from({ length: total }, (_, i) => i));
-        const pages = await outDoc.copyPages(src, src.getPageIndices());
+        const pages = lift(outDoc, src, src.getPageIndices());
         pages.forEach((p, i) => {
           if (targetSet.has(i)) p.setRotation(degrees((p.getRotation().angle + rotDeg) % 360));
           outDoc.addPage(p);
@@ -307,10 +292,10 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
           expanded.push(i);
           if (idxs.includes(i)) expanded.push(i);
         });
-        const pages = await outDoc.copyPages(src, expanded);
+        const pages = lift(outDoc, src, expanded);
         pages.forEach((p) => outDoc.addPage(p));
       } else if (action === 'insert-blank') {
-        const pages = await outDoc.copyPages(src, src.getPageIndices());
+        const pages = lift(outDoc, src, src.getPageIndices());
         const afterSet = new Set(rangeText.trim() ? selected : [0]);
         pages.forEach((p, i) => {
           outDoc.addPage(p);
@@ -324,10 +309,10 @@ export const PdfPageWorkshopTool: React.FC<ToolContextProps> = ({ attachedFiles,
           if (!isCanvasBlank(c)) keep.push(i - 1);
         }
         if (!keep.length) throw new Error(t('pdf.allBlank'));
-        const pages = await outDoc.copyPages(src, keep);
+        const pages = lift(outDoc, src, keep);
         pages.forEach((p) => outDoc.addPage(p));
       } else if (action === 'crop') {
-        const pages = await outDoc.copyPages(src, src.getPageIndices());
+        const pages = lift(outDoc, src, src.getPageIndices());
         pages.forEach((p) => {
           const { x, y, width, height } = p.getCropBox();
           const m = Math.max(0, Math.min(cropMargin, Math.floor(Math.min(width, height) / 3)));

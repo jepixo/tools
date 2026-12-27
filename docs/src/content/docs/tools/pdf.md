@@ -38,11 +38,11 @@ title: "PDF"
 | Add Page Numbers to PDF | Add customizable page numbers or headers/footers to every page |
 | Bates Numbering PDF | Stamp sequential legal Bates numbers across PDF pages |
 | Watermark PDF | Stamp a diagonal text watermark across all pages |
-| Compress PDF | Shrink scanned or image-heavy PDFs with quality & DPI control |
+| Compress PDF | Make PDFs smaller while the text stays text, or bring them under a size such as 200 KB |
 | Protect PDF (AES-256) | Lock a PDF with AES-256 password encryption via QPDF WASM |
 | Unlock PDF | Remove known passwords or printing/editing restrictions from PDFs |
 | Repair PDF | Rebuild xref tables and repair damaged PDF structure via QPDF |
-| Compare PDFs (Text & Visual) | Compare two PDFs with line-by-line text diff and pixel visual diff |
+| Compare PDFs (Text & Visual) | Compare every page of two PDFs, with the changes marked on the page and in the text |
 | PDF to Images | Render every PDF page to PNG, JPEG, or WebP in a ZIP |
 | Images to PDF | Combine photos into one PDF in the order you pick |
 | Scan to PDF | Combine scanned page images into a clean A4 PDF |
@@ -50,7 +50,7 @@ title: "PDF"
 | PDF to Word (.docx) | Export PDF text into an editable Word .docx document |
 | Flatten PDF | Press filled form fields into the page, so nobody can change them any more |
 | Make a Fillable PDF | Put text fields, tick boxes and dropdowns on a PDF for others to fill in |
-| PDF to Excel (.xlsx) | Export PDF page text into an Excel .xlsx workbook |
+| PDF to Excel (.xlsx) | Tables from a PDF as real rows and columns in Excel or CSV |
 | PDF to PowerPoint (.pptx) | Turn PDF pages into PowerPoint .pptx slides |
 | PDF to HTML | Export PDF content as a standalone HTML web page |
 | PDF to JSON | Extract page-by-page PDF text into structured JSON |

@@ -24,6 +24,8 @@ export interface Recipe {
   /** When the plugins have nothing to do. */ idle?: (v: Values) => boolean;
   /** Shows everything there is to say about the file. */ writes?: boolean;
   /** Needs no player: it only says what it heard. */ tells?: boolean;
+  /** Shows every pitch over time instead of the wave. */ heat?: boolean; /** Parts of that picture can be marked and changed. */ marks?: boolean;
+  /** Records the microphone. */ records?: boolean;
 }
 
 const own = (id: string, name: string, min: number, max: number, def: number, o: Partial<Param> = {}): Param => ({ id, name, min, max, def, ...o });
@@ -56,6 +58,9 @@ export const RECIPES: Record<string, Recipe> = {
   louder: { tag: 'louder', chain: ['limit'], front: ['drive'], more: ['ceiling', 'release'], from: { drive: 8 }, names: { 'limit.drive': 'Volume', 'limit.ceiling': 'Never louder than' } },
   normalise: { tag: 'normalised', own: [aim, lufs], front: ['aim', 'lufs'], level: aimOf },
   loudness: { tag: 'loudness', tells: true },
+  record: { tag: '', records: true, writes: true },
+  spectrogram: { tag: 'spectrogram', heat: true },
+  unsound: { tag: 'cleaned', heat: true, marks: true, writes: true },
   denoise: { tag: 'clean', chain: ['denoise'], learns: 'denoise', front: ['reduce', 'sense'], more: ['smooth'], from: { reduce: 18, sense: 1.8 }, own: [own('quiet', 'Where only the noise is heard', 0, 1, 0)] },
   hum: { tag: 'no-hum', chain: ['hum'], front: ['freq', 'count'], more: ['q'] },
   deess: { tag: 'de-essed', chain: ['deess'], from: { freq: 3500 }, front: ['threshold', 'range'], more: ['freq'], names: { 'deess.threshold': 'Starts at', 'deess.range': 'Turn down by up to' } },

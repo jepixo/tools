@@ -39,10 +39,10 @@ test.describe('PDF to other formats', () => {
     await page.locator('.dropzone input[type=file]').first().setInputFiles({ name: 'a </title><script>x</script> & b.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf(1, () => 'Fish &amp; <b>chips</b>')) }); await run(page); const h = (await save(page)).bytes.toString(); expect(h).not.toContain('<script>'); expect(h).toContain('Fish &amp;amp; &lt;b');
   });
   for (const [slug, ext, part] of [['pdf-to-word', 'docx', 'word/document.xml'], ['pdf-to-powerpoint', 'pptx', 'ppt/slides/slide3.xml']] as const) test(ext, async ({ page }) => { const o = await text(page, slug); expect(o.name).toBe(`three.${ext}`); expect((await unzip(o.bytes))[part].toString()).toContain('Test page 3'); });
-  test('xlsx', async ({ page }) => { const o = await text(page, 'pdf-to-excel'); const X = await import('xlsx'); const wb = X.read(o.bytes); expect(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]])[2]).toEqual({ Page: 3, Text: 'Test page 3' }); });
-  test('a page with more text than an Excel cell holds', async ({ page }) => {
+  test('xlsx', async ({ page }) => { const o = await text(page, 'pdf-to-excel'); const X = await import('xlsx'); const wb = X.read(o.bytes); expect(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 })).toEqual([['Test page 1'], ['Test page 2'], ['Test page 3']]); });
+  test('a page with a lot of text, line by line', async ({ page }) => {
     await open(page, 'pdf-to-excel'); const { pdf } = await import('./fixtures'); await page.locator('.dropzone input[type=file]').first().setInputFiles({ name: 'long.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf(1, () => `${'word '.repeat(20)}\n`.repeat(400), [2000, 12000])) }); await run(page);
-    const X = await import('xlsx'); const wb = X.read((await save(page)).bytes); const rows = X.utils.sheet_to_json<{ Text: string }>(wb.Sheets[wb.SheetNames[0]]); expect(rows.map((r) => r.Text).join('').match(/word/g)!.length).toBe(8000);
+    const X = await import('xlsx'); const wb = X.read((await save(page)).bytes); const rows = X.utils.sheet_to_json<string[]>(wb.Sheets[wb.SheetNames[0]], { header: 1 }); expect(rows.map((r) => r.join(' ')).join(' ').match(/word/g)!.length).toBe(8000);
   });
   for (const slug of ['pdf-to-images', 'pdf-to-text', 'pdf-to-word']) for (const bad of ['broken.pdf', 'empty.pdf']) test(`${slug} says so for ${bad}`, async ({ page }) => { await open(page, slug); await drop(page, bad); await run(page); await expect(warn(page)).toBeVisible(); });
 });
@@ -56,10 +56,10 @@ test.describe('pictures to PDF', () => {
 test.describe('compare', () => {
   test('a file with itself', async ({ page }) => {
     await open(page, 'compare-pdfs'); const { readFileSync } = await import('node:fs'); const { file } = await import('./fixtures'); const b = readFileSync(file('three.pdf')); const f = (name: string) => ({ name, mimeType: 'application/pdf', buffer: b });
-    await page.locator('.dropzone input[type=file]').first().setInputFiles([f('a.pdf'), f('b.pdf')]); await run(page, /compare/i); await expect(page.locator('.notice')).toContainText(/\b0\b/);
+    await page.locator('.dropzone input[type=file]').first().setInputFiles([f('a.pdf'), f('b.pdf')]); await run(page, /compare/i); await expect(page.locator('.notice')).toHaveText('Every page is the same.');
   });
-  test('different files', async ({ page }) => { await open(page, 'compare-pdfs'); await drop(page, 'three.pdf', 'five.pdf'); await run(page, /compare/i); await expect(body(page)).toContainText('+ Other page 5'); await expect(body(page)).toContainText('- Test page 1'); });
-  test('different page sizes are a difference', async ({ page }) => { await open(page, 'compare-pdfs'); await drop(page, 'one.pdf', 'wide.pdf'); await run(page, /compare/i); await expect(page.locator('.notice')).toBeVisible(); await expect(page.locator('.notice')).not.toContainText(/\b0\b/); });
+  test('different files', async ({ page }) => { await open(page, 'compare-pdfs'); await drop(page, 'three.pdf', 'five.pdf'); await run(page, /compare/i); await expect(body(page).locator('.notice')).toContainText('5 of 5 pages differ.'); await expect(body(page).locator('.is-add').last()).toContainText('Other page 5'); await expect(body(page).locator('.is-del').first()).toContainText('Test page 1'); });
+  test('different page sizes are a difference', async ({ page }) => { await open(page, 'compare-pdfs'); await drop(page, 'one.pdf', 'wide.pdf'); await run(page, /compare/i); await expect(page.locator('.notice')).toContainText('1 of 1 pages differs.'); });
   test('says so when one is broken', async ({ page }) => { await open(page, 'compare-pdfs'); await drop(page, 'one.pdf', 'broken.pdf'); await run(page, /compare/i); await expect(warn(page)).toBeVisible(); });
 });
 

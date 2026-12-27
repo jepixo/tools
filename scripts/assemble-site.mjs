@@ -16,6 +16,8 @@ for (const dir of [app, docs]) {
 rmSync(out, { recursive: true, force: true });
 cpSync(app, out, { recursive: true });
 cpSync(docs, join(out, 'docs'), { recursive: true });
+// The docs show the icon of the app.
+for (const f of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) cpSync(join(app, f), join(out, 'docs', f));
 
 // The app uses hash routing, so it needs no SPA fallback; the rule would also swallow /docs 404s.
 rmSync(join(out, '_redirects'), { force: true });

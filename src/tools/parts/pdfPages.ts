@@ -18,6 +18,12 @@ export async function pageText(doc: pdfjsLib.PDFDocumentProxy, number: number): 
   return items.map((it) => ('str' in it ? it.str + (it.hasEOL ? '\n' : '') : '')).join('').trim();
 }
 
+/** Each piece of text on a page and where it stands, seen the way a reader turns the page, from the top down. */
+export async function pagePieces(doc: pdfjsLib.PDFDocumentProxy, number: number) {
+  const page = await doc.getPage(number), v = page.getViewport({ scale: 1 }).transform, { items } = await page.getTextContent();
+  return items.flatMap((it) => { if (!('str' in it) || !it.str.trim()) return []; const [a, b, c, d, e, f] = it.transform; return [{ text: it.str, x: v[0] * e + v[2] * f + v[4], y: v[1] * e + v[3] * f + v[5], w: it.width, h: Math.hypot(c, d) || Math.hypot(a, b) || 10 }]; });
+}
+
 const turnOf = (page: PDFPage) => ((page.getRotation().angle % 360) + 360) % 360;
 
 /** The page as a reader shows it: its size, and where a point of that view lies on the page itself. */
