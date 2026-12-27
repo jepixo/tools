@@ -1,0 +1,3 @@
+camera 14670 ms 284 points, 0.8 px off. Lens about 39 mm.
+road-a chosen 6 Use all points again (6 chosen)
+[{"nodes":[["dusk","c",0],["22jr5wb5","fireshape",1],["d3xee9wc","fireforce",1],["c7oqa1ke","fireemit",1],["ydt1uc32","firespark",1],["hm1hc7ci","firesim",1],["25bac3k3","firedye",1],["uhy9qznc","firelamp",1],["exvte93n","fire",1],["gsgdg7ns","merge",1],["br4zli2a","group",0]],"keys":{"n:exvte93n:s.fire.place.x":"33:0.059>20.000","n:exvte93n:s.fire.place.y":"33:0.906>-0.087","n:exvte93n:s.fire.place.z":"33:-0.063>0.006","n:exvte93n:s.fire.scale":"33:0.139>0.228","n:exvte93n:s.fire.turn.z":"33:0.036>0.000"}}]
