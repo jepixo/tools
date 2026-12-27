@@ -20,6 +20,8 @@ export const DETAIL = `g.fillStyle = 'rgb(70,90,130)'; g.fillRect(0, 0, w, h); g
 /** Snow that needs many bits. */
 export const NOISE = `const d = new ImageData(w, h); for (let i = 0; i < d.data.length; i += 65536) crypto.getRandomValues(d.data.subarray(i, i + 65536)); for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255; g.putImageData(d, 0, 0);`;
 
+/** Puts a finished clip in its place. When two tests make the same one the first stays, because a browser refuses a file that was replaced while it is open. */
+const settle = (part: string, to: string) => { try { fs.linkSync(part, to); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e; } finally { fs.rmSync(part); } };
 /** Makes a clip once and gives its path. */
 export async function clip(browser: Browser, name: string, c: Clip): Promise<string> {
   const to = path.join(DIR, `${name}.webm`); if (fs.existsSync(to)) return to; fs.mkdirSync(DIR, { recursive: true }); const { w = 320, h = 180, fps = 10 } = c, page = await browser.newPage();
@@ -36,7 +38,7 @@ export async function clip(browser: Browser, name: string, c: Clip): Promise<str
     }, { w, h, fps, count, draw: c.draw, hz: c.hz ?? 0, bits: c.bits ?? 8e5, seconds: c.seconds });
     const read = (s: string): Packet => { const [at, kind, data] = s.split('|'); return { at: Number(at), key: kind === 'key', data: Buffer.from(data, 'base64') }; }, setup = new Uint8Array(Buffer.from(made.head, 'base64')), seconds = count / fps;
     const out = webm({ w, h, fps, video: true, ...(c.hz && { audio: { packets: made.sound.map(read), setup, codec: 'opus' as const, rate: 48000, size: 960, skip: new DataView(setup.buffer).getUint16(10, true) } }) }); made.film.map(read).forEach((p) => out.add(p));
-    const part = `${to}.${process.pid}`; fs.writeFileSync(part, Buffer.from(await out.end(seconds).arrayBuffer())); fs.renameSync(part, to); return to;
+    const part = `${to}.${process.pid}`; fs.writeFileSync(part, Buffer.from(await out.end(seconds).arrayBuffer())); settle(part, to); return to;
   } finally { await page.close(); }
 }
 
@@ -68,7 +70,7 @@ export async function avi(browser: Browser, name: string, { seconds = 2, w = 160
     const movi: Buffer[] = [], index: Buffer[] = []; let off = 4; const add = (id: string, b: Buffer) => { const x = box(id, b); index.push(four(id), u32(16, off, b.length)); off += x.length; movi.push(x); };
     shots.forEach((s, n) => { add('00dc', s); const b = Buffer.alloc(each * 2); for (let i = 0; i < each; i++) b.writeInt16LE(Math.round(Math.sin(((n * each + i) / rate) * 2 * Math.PI * hz) * 12000), i * 2); add('01wb', b); });
     const hdrl = list('hdrl', box('avih', u32(1e6 / fps, 1e6, 0, 0x10, shots.length, 0, 2, big, w, h, 0, 0, 0, 0)), list('strl', box('strh', four('vidsMJPG'), u32(0, 0, 0, 1, fps, 0, shots.length, big, 0xffffffff, 0), u16(0, 0, w, h)), box('strf', strf)), list('strl', box('strh', four('auds'), u32(0, 0, 0, 0, 2, rate * 2, 0, shots.length * each, each * 2, 0xffffffff, 2), u16(0, 0, 0, 0)), box('strf', wave)));
-    fs.writeFileSync(to, box('RIFF', four('AVI '), hdrl, list('movi', ...movi), box('idx1', ...index))); return to;
+    const part = `${to}.${process.pid}`; fs.writeFileSync(part, box('RIFF', four('AVI '), hdrl, list('movi', ...movi), box('idx1', ...index))); settle(part, to); return to;
   } finally { await page.close(); }
 }
 /** Writes into the head of an MP4 that it has to be turned by a quarter, as phones do. */

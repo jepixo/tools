@@ -38,10 +38,15 @@ export class Writer {
     return this.e.export({ short, fps: Math.round(fps), mime, bits: want().bits });
   }
   total = 0;
-  /** A film that takes up no more than so many bytes, as long as that is possible at all. */
-  async under(bytes: number, seconds: number, sound: boolean): Promise<Blob | null> {
-    const least = 40_000; let bits = Math.max(least, (bytes * 8 * 0.95) / Math.max(0.1, seconds) - (sound ? 192_000 : 0)), best: Blob | null = null;
-    for (let i = 0; i < 3; i++) { const blob = await this.film(0, seconds, i / 3, (i + 1) / 3, bits); if (!blob) return null; if (!best || blob.size < best.size) best = blob; if (blob.size <= bytes || bits <= least) break; bits = Math.max(least, bits * (bytes / blob.size) * 0.9); }
+  /** A film that takes up no more than so many bytes, as long as that is possible at all. An encoder can only go so low, so the picture may get smaller too if it is `free` to. */
+  async under(bytes: number, seconds: number, sound: boolean, free: boolean): Promise<Blob | null> {
+    const least = 40_000, tries = 4; let bits = Math.max(least, (bytes * 8 * 0.95) / Math.max(0.1, seconds) - (sound ? 192_000 : 0)), best: Blob | null = null;
+    for (let i = 0; i < tries; i++) {
+      const blob = await this.film(0, seconds, i / tries, (i + 1) / tries, bits); if (!blob) return null; if (!best || blob.size < best.size) best = blob; if (blob.size <= bytes) break;
+      const over = blob.size / bytes, { short } = finished(this.o.project, this.o.short), next = Math.max(144, Math.floor(short / Math.sqrt(over * 1.15)));
+      // Far over means that it did not listen to the bits it was given.
+      if (free && next < short && (over > 1.4 || i > 0 || bits <= least)) this.o.short = next; else if (bits <= least) break; else bits = Math.max(least, bits / over * 0.93);
+    }
     return best;
   }
   gif(from: number, to: number, short: number, rate: number) { return this.run({ what: 'gif', ext: 'gif', short, fps: rate, bits: 0, from, to, clear: this.o.clear }); }

@@ -35,7 +35,7 @@ const LINES = '1\n00:00:00,000 --> 00:00:02,000\n';
 
 const Turn: React.FC<{ name: string; q: Knob; v: number; on: (v: number) => void }> = ({ name, q, v, on }) => {
   const { t } = useI18n(); if (q.names) return <div className="field"><span className="field-label">{name}</span><Select label={name} value={Math.round(v)} onChange={(x) => on(Number(x))}>{q.names.map((o, i) => <option key={o} value={i}>{word(t, o)}</option>)}</Select></div>;
-  const text = said(q, v), step = q.log || !q.step ? 0.001 : Math.min(0.5, q.step / (q.max - q.min));
+  const text = said(q, v), step = q.log || !q.step ? 0.001 : 1 / Math.max(1, Math.round((q.max - q.min) / q.step)); // A whole number of steps, so that the end can be reached.
   return <label className="field"><span className="field-label">{name} ({text})</span><input type="range" aria-valuetext={text} min={0} max={1} step={step} value={toP(q, v)} onChange={(e) => on(fromP(q, Number(e.target.value)))} onDoubleClick={() => on(q.reset)} /></label>;
 };
 
@@ -169,15 +169,15 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const missing = !ready ? '' : r.must && r.other && !other ? t(r.other === 'sound' ? 'vid.need-sound' : r.other === 'film' ? 'vid.need-film' : 'vid.need-picture') : r.other === 'picture' && !r.must && Math.round(v['o.back']) === 1 && !other ? t('vid.need-picture') : r.asks === 'lut' && !lut ? t('vid.need-lut') : r.asks === 'lines' && !lines.length ? t('vid.need-lines') : r.asks === 'text' && !text.trim() ? t('vid.need-text') : of === 'films' && films.length < 2 ? t('vid.need-more') : '';
   const kind = r === RECIPES.clear ? (['film', 'gif', 'frames'] as const)[Math.round(v['o.as'])] : r.makes ?? 'film', ext: Ext = clear ? 'webm' : w.ext, last = useMemo(() => (ready ? r.build(made, true) : null), [project]);
   const per = r.makes === 'frames' ? perBy(v['o.per']) || fps : fps, [from, to] = span ?? [0, total], count = Math.max(1, Math.round((to - from) * per)), short = r.sized ? shortBy(v['o.short']) : r.writes ? w.short : 0, rate = r.sized ? rateBy(v['o.fps']) || fps : (r.writes && w.fps) || fps;
-  const size = last ? (kind === 'gif' ? sizeOf(last, gifShort(r, v, last)) : finished(last, short)) : { w: 0, h: 0 }, parts = kind === 'parts' ? partsOf(v, total) : [], old = got[0]?.made;
+  const aim = Math.min(v['o.mb'] * 1e6, a?.file?.size ?? Infinity), fitted = last && r.sized && !short ? fitting(last, aim, total, rate) : short, size = last ? (kind === 'gif' ? sizeOf(last, gifShort(r, v, last)) : finished(last, fitted)) : { w: 0, h: 0 }, parts = kind === 'parts' ? partsOf(v, total) : [], old = got[0]?.made;
 
   const save = async () => {
     if (!last || !first || !a || missing) return; const ask = ++job.current, gone = () => job.current !== ask; engine.pause(); setErr(''); setOut(null); setPart(0); const name = `${baseName(first.name)}${r.tag && `-${r.tag}`}`, files: Out[] = []; let note = '';
-    const aim = Math.min(v['o.mb'] * 1e6, a.file?.size ?? Infinity), best = r.sized && !short ? fitting(last, aim, total, rate) : short, pen = new Writer({ project: last, assets, fps: rate, short: best, ext, weight: WEIGHT[w.q], silent: r.silent, clear }, (p) => { if (!gone()) setPart(p); }); writer.current = pen; pen.total = total;
+    const pen = new Writer({ project: last, assets, fps: rate, short: r.sized && !short ? fitted : short, ext, weight: WEIGHT[w.q], silent: r.silent, clear }, (p) => { if (!gone()) setPart(p); }); writer.current = pen; pen.total = total;
     try {
       const type = kind === 'frames' && r !== RECIPES.clear ? ['image/jpeg', 'image/png'][Math.round(v['o.as'])] : kind === 'frame' ? ['image/png', 'image/jpeg', 'image/webp'][Math.round(v['o.as'])] : 'image/png', end = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[type]!;
       if (r === RECIPES.old && old && !w.short && !w.fps && w.q === 'good' && old.name.endsWith(`.${ext}`)) files.push({ blob: old, name: `${name}.${ext}` });
-      else if (kind === 'film') { const b = r.sized ? await pen.under(aim, total, true) : await pen.film(from, to); if (b) files.push({ blob: b, name: `${name}.${ext}` }); if (b && r.sized && b.size > v['o.mb'] * 1e6 * 1.01) note = t('vid.not-smaller'); }
+      else if (kind === 'film') { const b = r.sized ? await pen.under(aim, total, true, !short) : await pen.film(from, to); if (b) files.push({ blob: b, name: `${name}.${ext}` }); if (b && r.sized && b.size > v['o.mb'] * 1e6 * 1.01) note = t('vid.not-smaller'); }
       else if (kind === 'parts') for (const [i, [x, y]] of parts.entries()) { const b = await pen.film(x, y, x / total, y / total); if (!b) break; files.push({ blob: b, name: `${name}-${String(i + 1).padStart(String(parts.length).length, '0')}.${ext}` }); }
       else if (kind === 'gif') { const b = await pen.gif(from, to, gifShort(r, v, last), r.makes === 'gif' ? v['o.rate'] : Math.min(25, fps)); if (b) files.push({ blob: b, name: `${name}.gif` }); }
       else if (kind === 'frame') { const at = Math.min(engine.clock.t, Math.max(0, total - 1 / fps)); await pen.pictures(at, 1, fps, type, (b) => files.push({ blob: b, name: `${name}.${end}` })); }
