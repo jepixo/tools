@@ -9,9 +9,9 @@ title: "Bilder"
 | Tool | Funktion |
 | --- | --- |
 | Studio | Eine Arbeitsfläche für PDFs, Bilder und Vektorgrafik, mit Seiten, Ebenen, Tabellen und Formularfeldern |
+| Folien-Studio | PowerPoint-Dateien öffnen oder Folien mit Zeichnungen, Effekten, Filtern und Animationen erstellen |
 | SVG-Editor | Punkte verschieben, zeichnen und Formen umfärben auf einer endlosen Zeichenfläche, oder dieselbe Zeichnung als Code bearbeiten |
 | Vektorstudio | Mit Zeichenfeder, Formen und Punkten zeichnen, Formen kombinieren und als sauberes SVG oder PDF exportieren |
-| Videostudio | Timeline-Videoeditor: Clips trimmen, teilen und ordnen, Farbkorrektur, Text-Overlays, Tonspur und WebM-Export |
 | Video zu GIF | Ein paar Sekunden eines Videos auswählen und als bewegtes GIF speichern |
 | Video zu Bildern | Alle paar Sekunden ein Bild oder jedes einzelne als JPG oder PNG in einer ZIP speichern |
 | Einzelbild speichern | Ein Video im richtigen Moment anhalten und das Bild in voller Größe speichern |

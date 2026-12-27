@@ -90,7 +90,8 @@ export function sheetKey(e: KeyboardEvent): boolean {
     if (k === ' ') return did(() => { const l = last(); pick([[0, l[1], ROWS, l[3]]], a, false); }); const l = last(), rows = allCols(l), cols = allRows(l); if (k === '+' || (k === '=' && e.shiftKey)) return did(() => addLines(cols && !rows ? 'cols' : 'rows')); if (k === '-' || k === '_') return did(() => dropLines(cols && !rows ? 'cols' : 'rows')); return false; }
   if (k === ' ' && e.shiftKey) return did(() => { const l = last(); pick([[l[0], 0, l[2], COLS]], a, false); });
   // Any letter begins to fill the cell.
-  if ([...k].length === 1 && !e.altKey) return did(() => startDraft('type', k)); return false;
+  // AltGr is told as Ctrl and Alt: it writes €, @ and { on many keyboards, and Option does so on a Mac.
+  if ([...k].length === 1 && (!e.altKey ? !c : e.ctrlKey ? !/[a-z0-9]/i.test(k) : /[^\x20-\x7e]/.test(k))) return did(() => startDraft('type', k)); return false;
 }
 /** Keys while a cell is typed into, in the cell itself or in the bar above. */
 export function draftKey(e: React.KeyboardEvent<HTMLTextAreaElement>, bar: boolean): boolean {

@@ -1,10 +1,12 @@
+import { spool } from '../media/spool';
+
 /** Writes encoded picture and sound into an MP4 or WebM file. */
 export interface Packet { data: Uint8Array; /** Seconds. */ at: number; key: boolean; /** The see-through part of a picture, encoded on its own. */ clear?: Uint8Array }
 /** Encoded sound, all of it. */
 export interface Heard { packets: Packet[]; /** What the decoder needs to know first. */ setup: Uint8Array; codec: 'aac' | 'opus'; rate: number; /** Samples in a packet, and how many at the start are only the encoder warming up. */ size: number; skip: number }
 export interface Film { w: number; h: number; fps: number; /** Whether pictures will come. */ video?: boolean; /** With see-through parts. */ clear?: boolean; audio?: Heard }
 /** Takes pictures as they come and makes the file at the end. */
-export interface Writer { add: (p: Packet) => void; end: (seconds: number, setup?: Uint8Array) => Blob }
+export interface Writer { add: (p: Packet) => void; end: (seconds: number, setup?: Uint8Array) => Promise<Blob>; /** Waits for the disk. */ ready: () => Promise<void>; /** Throws away what is not finished. */ stop: () => void }
 
 type Bit = number[] | Uint8Array | string;
 const text = new TextEncoder(), bytes = (b: Bit) => (typeof b === 'string' ? text.encode(b) : b instanceof Uint8Array ? b : Uint8Array.from(b));
@@ -13,9 +15,6 @@ const be = (n: number, size: number) => { const out = new Uint8Array(size); for 
 const longs = (list: number[]) => { const v = new DataView(new ArrayBuffer(list.length * 4)); list.forEach((n, i) => v.setUint32(i * 4, n)); return new Uint8Array(v.buffer); };
 
 const wides = (list: number[]) => { const v = new DataView(new ArrayBuffer(list.length * 8)); list.forEach((n, i) => v.setBigUint64(i * 8, BigInt(n))); return new Uint8Array(v.buffer); };
-
-/** Hands what is written on to the browser in large pieces. It puts them on the disk when memory gets tight, so a film may be longer than memory holds. */
-function spool() { const out: Blob[] = []; let held: Uint8Array[] = [], room = 0, size = 0; const pass = () => { if (held.length) out.push(new Blob(held as BlobPart[])); held = []; room = 0; }; return { push: (b: Uint8Array) => { held.push(b); room += b.length; size += b.length; if (room > 3.2e7) pass(); }, size: () => size, all: () => { pass(); return out; } }; }
 
 /* MP4 */
 const box = (name: string, ...parts: Bit[]) => { const b = join(parts); return join([u32(b.length + 8), name, b]); }, full = (name: string, flags: number, ...parts: Bit[]) => box(name, u32(flags), ...parts);
@@ -42,11 +41,12 @@ export function mp4(f: Film): Writer {
             full('stsz', 0, u32(0), u32(tr.sizes.length), longs(tr.sizes)), full(wide ? 'co64' : 'stco', 0, u32(tr.at.length), (wide ? wides : longs)(tr.at.map((n) => n + shift)))))));
   };
   return {
+    ready: body.ready, stop: body.stop,
     add: (p) => { const tr = picture!; while ((tr.sizes.length * tr.step) / tr.scale >= until) cut(); if (p.key) tr.keys.push(tr.sizes.length + 1); tr.data.push(p.data); tr.sizes.push(p.data.length); },
     end: (seconds, setup) => {
       if (setup) about = setup as Uint8Array<ArrayBuffer>; while (tracks.some((tr) => tr.done < tr.sizes.length)) cut(); const size = body.size(), wide = size > 4e9;
       const moov = (shift: number) => box('moov', full('mvhd', 0, u32(0), u32(0), u32(CLOCK), u32(Math.round(seconds * CLOCK)), u32(0x10000), u16(0x100), new Uint8Array(10), TURN, new Uint8Array(24), u32(tracks.length + 1)), ...tracks.map((t, i) => track(t, i, shift, wide, seconds)));
-      const front = wide ? join([u32(1), 'mdat', be(size + 16, 8)]) : join([u32(size + 8), 'mdat']), shift = head.length + moov(0).length + front.length; return new Blob([head, moov(shift), front, ...body.all()] as BlobPart[], { type: f.video ? 'video/mp4' : 'audio/mp4' });
+      const front = wide ? join([u32(1), 'mdat', be(size + 16, 8)]) : join([u32(size + 8), 'mdat']), shift = head.length + moov(0).length + front.length; return body.end([head, moov(shift), front] as BlobPart[], f.video ? 'video/mp4' : 'audio/mp4');
     },
   };
 }
@@ -65,6 +65,7 @@ export function webm(f: Film): Writer {
     g.parts.push(join([[0xa3], vint(p.data.length + 4), [0x80 | track], u16(at - g.at), [p.key ? 0x80 : 0]]), p.data);
   };
   return {
+    ready: body.ready, stop: body.stop,
     // The sound of a moment stands in front of its picture.
     add: (p) => { const at = Math.round(p.at * 1000); while (a && heard < a.packets.length && when(heard) <= at) put(a.packets[heard], 2, when(heard++)); put(p, 1, at); },
     end: (seconds) => {
@@ -76,7 +77,7 @@ export function webm(f: Film): Writer {
       // The list of places to jump to stands before the pictures, so its own length matters: it always writes places in five bytes.
       const cues = (base: number) => { let at = base; return el([0x1c, 0x53, 0xbb, 0x6b], ...groups.map((g) => { const here = at; at += g.size; return el([0xbb], num([0xb3], g.at), el([0xb7], num([0xf7], 1), el([0xf1], be(here, 5)))); })); };
       const base = info.length + tracks.length + cues(0).length, inner = [info, tracks, cues(base)], size = inner.reduce((n, b) => n + b.length, body.size());
-      return new Blob([el([0x1a, 0x45, 0xdf, 0xa3], num([0x42, 0x86], 1), num([0x42, 0xf7], 1), num([0x42, 0xf2], 4), num([0x42, 0xf3], 8), el([0x42, 0x82], 'webm'), num([0x42, 0x87], 4), num([0x42, 0x85], 2)), join([[0x18, 0x53, 0x80, 0x67], vint(size)]), ...inner, ...body.all()] as BlobPart[], { type: 'video/webm' });
+      return body.end([el([0x1a, 0x45, 0xdf, 0xa3], num([0x42, 0x86], 1), num([0x42, 0xf7], 1), num([0x42, 0xf2], 4), num([0x42, 0xf3], 8), el([0x42, 0x82], 'webm'), num([0x42, 0x87], 4), num([0x42, 0x85], 2)), join([[0x18, 0x53, 0x80, 0x67], vint(size)]), ...inner] as BlobPart[], 'video/webm');
     },
   };
 }

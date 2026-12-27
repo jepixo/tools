@@ -50,7 +50,7 @@ test('3 hours: the sound of the whole film as WAV @stress', async ({ film, baseU
   test.setTimeout(900_000); const own = await chromium.launchPersistentContext(info.outputPath('profile'), { baseURL, channel }), page = own.pages()[0]; await page.addInitScript(reach); await enter(page, 'video-studio'); await give(page, await film('3-hours', { seconds: 10800 })); await page.waitForTimeout(1000);
   const x = await page.evaluate(async () => {
     const t0 = performance.now(), blob: Blob = await window.S().engine.film({ what: 'sound', ext: 'wav', short: 180, fps: 10, bits: 3e5, depth: 16 }), took = (performance.now() - t0) / 1000, late: number[] = [];
-    for (let s = 1; s < 10799; s += s % 300 > 297 || s % 300 < 3 ? 1 : 37) { const d = new Int16Array(await blob.slice(44 + s * 192000, 44 + (s + 1) * 192000).arrayBuffer()), peak = (a: number, z: number) => { let m = 0; for (let i = Math.round(a * 48000) * 2; i < z * 96000; i++) m = Math.max(m, Math.abs(d[i])); return m / 32768; }; if (peak(0.01, 0.09) < 0.2 || peak(0.15, 0.95) > 0.12) late.push(s); }
+    for (let s = 1; s < 10799; s += s % 60 > 57 || s % 60 < 3 ? 1 : 19) { const d = new Int16Array(await blob.slice(44 + s * 192000, 44 + (s + 1) * 192000).arrayBuffer()), peak = (a: number, z: number) => { let m = 0; for (let i = Math.round(a * 48000) * 2; i < z * 96000; i++) m = Math.max(m, Math.abs(d[i])); return m / 32768; }; if (peak(0.01, 0.09) < 0.2 || peak(0.15, 0.95) > 0.12) late.push(s); }
     return { took, size: blob.size, late };
   });
   await own.close(); console.log(`mixed in ${x.took.toFixed(0)} s`); expect(x.size).toBe(44 + 10800 * 192000); expect(x.late).toEqual([]);

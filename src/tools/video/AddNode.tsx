@@ -5,10 +5,12 @@ import { clamp, uid } from '../media/kit';
 import type { Acts } from '../media/Ctx';
 import { useGrade, type Then } from './colour';
 import { EFFECTS, GROUPS } from './effects';
-import { IN, MOST, after, ahead, apart, beside, connect, firm, outOf, outside, pin, room } from './graph';
+import { IN, MOST, after, ahead, apart, beside, connect, firm, outOf, outside, pin, room, type Port } from './graph';
 import { works } from './grader';
 import { inside, layerOf, listOf, selOf, type Asset } from './model';
 import { NUMBERS, type NumKind } from './numbers';
+import { bare, givesPicture, passes, portOf, suits } from './shade';
+import { SHADERS, SHADE_GROUPS, inputsOf, outputsOf, type SockKind } from './shaders';
 import { TILES } from './sockets';
 import type { ColourView, Studio } from './studio';
 import { NONE, OPLIST as OPS, newNode, type ColourNode, type Join, type WindowKind } from './nodes';
@@ -50,7 +52,7 @@ const loose = (g: G, id: string, more: Partial<ColourNode>) => plant(g, id, (l, 
 const COLOURS: [string, Partial<ColourNode>][] = [['All colour tools', {}], ...TILES.map((t): [string, Partial<ColourNode>] => [t.name, { name: t.name, tool: t.id, tiles: [t.id, ...(t.parts ? [t.parts[0].id] : [])], open: true }])];
 export const colourActs = (g: G, id = spotOf(g)): Acts => COLOURS.map(([name, more]) => ({ name, run: () => plant(g, id, after, more) }));
 /** One thing that can be added to the graph. `node` is what it is made of, `run` how it is added when there is more to it than one node behind the chosen one. */
-interface Kind { name: string; group: string; keys?: string; node?: Partial<ColourNode>; /** What to open for it in the player. */ tool?: ColourView['tool']; /** What it takes in and gives out: `p` a picture, `m` a mask. */ takes: string; gives: string; run?: () => void; /** Asks for a file first. */ ask?: (on: (a: Asset) => void) => void; /** A file, by its picture. */ thumb?: string }
+interface Kind { name: string; group: string; /** Other words to find it by. */ words?: string; keys?: string; node?: Partial<ColourNode>; /** What to open for it in the player. */ tool?: ColourView['tool']; /** What it takes in and gives out: `p` a picture, `m` a mask. */ takes: string; gives: string; run?: () => void; /** Asks for a file first. */ ask?: (on: (a: Asset) => void) => void; /** A file, by its picture. */ thumb?: string }
 const ROTO: Partial<ColourNode> = { fx: 'cutm', v: { 'w.w': 1, 'w.h': 1, 'w.soft': 0 } };
 const kindOf = (window: WindowKind, name: string): Partial<ColourNode> => { const free = window === 'pen' || window === 'roto' || window === 'magic'; return { name, window, ...(window === 'pen' ? { pen: [] } : window === 'roto' ? { roto: [] } : {}), ...(free ? { v: { 'w.w': 1, 'w.h': 1, 'w.soft': window === 'pen' ? 0.05 : 0 } } : {}) }; }, toolOf = (w: WindowKind) => (w === 'pen' || w === 'roto' || w === 'magic' ? w : undefined);
 /** A colour node that already has a shape on it. */
@@ -73,17 +75,22 @@ export const kindsOf = (g: G, id = spotOf(g)): Kind[] => {
     ...MASKS.map(([w, name]) => mask(w, name)), { name: 'Mask mixer', group: 'Masks', node: { kind: 'masks', how: 'add' }, takes: 'm', gives: 'm', run: () => single(g, id, { kind: 'masks', how: 'add' }) },
     ...files.map((a): Kind => ({ name: a.name, group: 'Files', thumb: a.thumb, node: { kind: 'source', asset: a.id }, takes: '', gives: 'pm', run: () => topped(g, id, a.id) })),
     ...(own ? [{ name: 'This frame, standing still', group: 'Files', node: stillOf(g, own), takes: '', gives: 'pm', run: () => loose(g, id, stillOf(g, own)) }] : []), { name: 'From this device', group: 'Files', takes: '', gives: 'pm', ask: (on) => fromDevice(s, on) },
+    ...SHADERS.map((sh): Kind => { const node: Partial<ColourNode> = { kind: 'shade', op: sh.id }, n = { ...newNode(), ...node }; return { name: sh.name, group: sh.group, words: sh.keys, node, takes: '', gives: '', run: () => (passes(n) ? plant(g, id, after, node) : single(g, id, node)) }; }),
     ...NUMBERS.map((m): Kind => ({ name: m.name, group: 'Numbers', takes: '', gives: '', run: () => plantNum(g, m.id) }))];
 };
 export const plantNum = (g: G, num: NumKind, pos?: [number, number]) => { const n: ColourNode = { id: uid(), num, v: {}, pos: pos?.map(Math.round) as [number, number] | undefined }; if (g.clip) g.s.onNodes(g.clip.id, (l) => [...l, n], undefined, 'nums'); return n.id; };
 /** A wire that was let go over nothing: where it comes from or where it goes, and the spot. */
-export interface Loose { a?: string; b?: { id: string; port: 'from' | 'mask'; slot: number }; port: 'from' | 'mask'; at: [number, number]; /** How wide a new node is drawn. */ wide: number }
-const fits = (k: Kind, q: Loose) => { const t = q.port === 'mask' ? 'm' : 'p'; return q.a ? k.takes.includes(t) : k.gives.includes(t); };
+export interface Loose { a?: string; b?: { id: string; port: Port; slot: number }; port: Port; at: [number, number]; /** How wide a new node is drawn. */ wide: number }
+/** The kind of socket a wire into this input needs. */
+const wants = (l: ColourNode[], b: { id: string; port: Port }): SockKind => { const n = l.find((x) => x.id === b.id); return (n?.kind === 'shade' && b.port.startsWith('ins:') && inputsOf(n).find((i) => i.id === b.port.slice(4))?.t) || 'p'; };
+/** The output of a new node that a loose wire can start from. */
+const outFor = (n: ColourNode, to: SockKind) => outputsOf(n).find((o) => suits(n, o.id, to))?.id;
+const fits = (k: Kind, q: Loose, l: ColourNode[]) => { const from = q.a ? l.find((x) => x.id === bare(q.a!)) : undefined, port = portOf(q.a ?? ''), to = q.b ? wants(l, q.b) : 'p'; if (k.node?.kind === 'shade') { const n = { ...newNode(), ...k.node }; return q.a ? q.port !== 'mask' && inputsOf(n).some((i) => suits(from, port, i.t)) : !!outFor(n, to); } if (q.a ? from?.kind === 'shade' && !givesPicture(from, port) : !suits(undefined, '', to)) return false; const t = q.port === 'mask' ? 'm' : 'p'; return q.a ? k.takes.includes(t) : k.gives.includes(t); };
 /** Puts a new node at the end of a loose wire. */
 const hang = (g: G, q: Loose, node: Partial<ColourNode>, tool?: ColourView['tool']) => {
   if (!g.clip) return; if (g.nodes.length >= MOST) { toast(`There is room for ${MOST} nodes`); return; }
-  const out = q.b?.id === 'out' ? outOf(g.nodes) : IN, n: ColourNode = { ...newNode(), ...node, pos: [Math.round(q.at[0] - (q.a ? 0 : q.wide)), Math.round(q.at[1] - 28)], from: node.kind === 'source' || node.kind === 'masks' ? [] : node.kind ? (q.a || out === IN ? [] : [out]) : [q.b ? out : IN] };
-  g.edit((l) => { const all = firm([...pin(l), n]); return (q.a ? connect(all, q.a, n.id, q.port === 'mask' && node.kind !== 'masks' ? 'mask' : 'from') : connect(all, n.id, q.b!.id, q.b!.port, q.b!.slot)) ?? all; });
+  const out = q.b?.id === 'out' ? outOf(g.nodes) : IN, n: ColourNode = { ...newNode(), ...node, pos: [Math.round(q.at[0] - (q.a ? 0 : q.wide)), Math.round(q.at[1] - 28)], from: node.kind === 'source' || node.kind === 'masks' || node.kind === 'shade' ? [] : node.kind ? (q.a || out === IN ? [] : [out]) : [q.b ? out : IN] };
+  g.edit((l) => { const all = firm([...pin(l), n]); return (q.a ? connect(all, q.a, n.id, q.port === 'mask' && node.kind !== 'masks' ? 'mask' : 'from') : connect(all, n.kind === 'shade' ? `${n.id}:${outFor(n, wants(l, q.b!)) ?? ''}` : n.id, q.b!.id, q.b!.port, q.b!.slot)) ?? all; });
   g.s.setColour({ board: g.board, node: n.id, ...(tool === undefined ? {} : { tool, shape: '', window: true }) });
 };
 const add = (g: G, k: Kind, hold?: Loose, id = spotOf(g)) => {
@@ -94,7 +101,7 @@ const add = (g: G, k: Kind, hold?: Loose, id = spotOf(g)) => {
 /** The same list as entries of a right-click menu, sorted into kinds. */
 export const nodeTypes = (g: G, id = spotOf(g), num?: (k: NumKind) => void): Acts => {
   const all = kindsOf(g, id), of = (group: string, cut = 0): Acts => all.filter((k) => k.group === group).map((k) => ({ name: cut ? k.name.slice(cut) : k.name, keys: k.keys, run: () => add(g, k, undefined, id) }));
-  return ['Add a node', { name: 'Colour tool', more: () => of('Colour') }, { name: 'Next to the chosen one', more: () => of('Next to the chosen one') }, { name: 'Effect', more: () => GROUPS.map((name) => ({ name, more: () => of(name) })) },
+  return ['Add a node', { name: 'Shader', more: () => SHADE_GROUPS.map((name) => ({ name: name.replace('Shader ', '').replace(/^./, (c) => c.toUpperCase()), more: () => of(name) })) }, { name: 'Colour tool', more: () => of('Colour') }, { name: 'Next to the chosen one', more: () => of('Next to the chosen one') }, { name: 'Effect', more: () => GROUPS.map((name) => ({ name, more: () => of(name) })) },
     { name: 'Merge', more: () => [...OPS.map(([group, l]) => ({ name: group, more: () => l.map(([how, name]) => ({ name, run: () => plant(g, id, after, { kind: 'merge', how }) })) })), null, ...of('Merge').filter((a) => a && typeof a === 'object' && !a.name.startsWith('Merge:'))] },
     { name: 'Mask it with a shape', more: () => of('Masks') }, { name: 'Picture, video or frame', more: () => bringActs(g, id) }, { name: 'Number node', more: () => NUMBERS.map((m) => ({ name: m.name, run: () => { if (num) num(m.id); else plantNum(g, m.id); } })) }];
 };
@@ -102,8 +109,8 @@ export const nodeTypes = (g: G, id = spotOf(g), num?: (k: NumKind) => void): Act
 /** The one menu that nodes are added from. The + button, Shift A and a wire let go over nothing open it. `at` is a spot on the screen. */
 export const AddMenu: React.FC<{ g: G; at: [number, number]; hold?: Loose; num?: (k: NumKind) => void; shut: () => void }> = ({ g, at, hold, num, shut }) => {
   const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), [q, setQ] = useState(''), [i, setI] = useState(-1), [put, setPut] = useState<[number, number]>(at), id = spotOf(g), close = useRef(shut); close.current = shut;
-  const all = useMemo(() => kindsOf(g, id).filter((k) => !hold || fits(k, hold)), [id, g.nodes, g.s.assets, hold]); // eslint-disable-line react-hooks/exhaustive-deps
-  const w = q.trim().toLowerCase(), first = (k: Kind) => Number(k.name.toLowerCase().replace('merge: ', '').startsWith(w)), l = w ? all.filter((k) => `${k.name} ${k.group}`.toLowerCase().includes(w)).sort((a, b) => first(b) - first(a)) : all, groups = [...new Set(l.map((k) => k.group))], k = Math.min(i < 0 && w ? 0 : i, l.length - 1);
+  const all = useMemo(() => kindsOf(g, id).filter((k) => !hold || fits(k, hold, g.nodes)), [id, g.nodes, g.s.assets, hold]); // eslint-disable-line react-hooks/exhaustive-deps
+  const w = q.trim().toLowerCase(), first = (k: Kind) => Number(k.name.toLowerCase().replace('merge: ', '').startsWith(w)), l = w ? all.filter((k) => `${k.name} ${k.group} ${k.words ?? ''}`.toLowerCase().includes(w)).sort((a, b) => first(b) - first(a)) : all, groups = [...new Set(l.map((k) => k.group))], k = Math.min(i < 0 && w ? 0 : i, l.length - 1);
   useLayoutEffect(() => { const el = box.current!; el.showPopover(); setPut([clamp(at[0], 8, Math.max(8, innerWidth - el.offsetWidth - 8)), clamp(at[1], 8, Math.max(8, innerHeight - el.offsetHeight - 8))]); if (!matchMedia('(pointer: coarse)').matches) el.querySelector('input')!.focus({ preventScroll: true }); else el.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The press that closes the menu does nothing else.
   useEffect(() => { const out = (e: PointerEvent) => { if (box.current?.contains(e.target as Node)) return; e.stopPropagation(); close.current(); }, gone = () => close.current(); window.addEventListener('pointerdown', out, true); window.addEventListener('resize', gone); return () => { window.removeEventListener('pointerdown', out, true); window.removeEventListener('resize', gone); }; }, []);

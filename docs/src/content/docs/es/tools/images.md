@@ -9,9 +9,9 @@ title: "Imágenes"
 | Herramienta | Qué hace |
 | --- | --- |
 | Studio | Un lienzo para PDF, imágenes y arte vectorial, con páginas, capas, tablas y campos de formulario |
+| Estudio de diapositivas | Abre archivos PowerPoint o crea diapositivas con dibujo, efectos, filtros y animación |
 | Editor de SVG | Mueve puntos, dibuja y cambia colores en un lienzo sin límites, o edita el mismo dibujo como código |
 | Estudio vectorial | Dibuja con pluma, formas y edición de puntos, combina formas y exporta SVG o PDF limpios |
-| Estudio de video | Editor de video con línea de tiempo: recortar, dividir y ordenar clips, color, texto, audio y exportación WebM |
 | Video a GIF | Elige unos segundos de un video y guárdalos como GIF animado |
 | Video a imágenes | Guarda una imagen cada pocos segundos, o todas, en JPG o PNG dentro de un ZIP |
 | Capturar un fotograma | Detén un video en el momento justo y guarda esa imagen a tamaño completo |

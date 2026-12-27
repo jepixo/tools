@@ -75,7 +75,7 @@ function mdRuns(l: Run[], base: TextStyle, brk = '  \n'): string {
   return l.map(({ t, m }) => {
     if (!t) return ''; const [, a, mid, b] = /^(\s*)([\s\S]*?)(\s*)$/.exec(t)!, nl = (x: string) => x.replace(/\n/g, brk); if (!mid) return nl(t); const code = isCode(m.font) && !isCode(base.font); let s = code ? (mid.includes('`') ? `\`\` ${mid} \`\`` : `\`${mid}\``) : nl(mdEsc(mid));
     if (m.up) s = m.up > 0 ? `<sup>${s}</sup>` : `<sub>${s}</sub>`; if (m.underline && !m.link) s = `<u>${s}</u>`; if (m.strike) s = `~~${s}~~`; if ((m.italic ?? false) && !base.italic) s = `*${s}*`; if (m.weight && bold(m.weight) && !bold(base.weight)) s = `**${s}**`; if (m.link) s = `[${s}](${m.link.replace(/[()\s]/g, encodeURIComponent)})`; return nl(a) + s + nl(b);
-  }).join('');
+  }).reduce((a, s) => (a.endsWith('**') && s.startsWith('**') ? a.slice(0, -2) + s.slice(2) : a + s), ''); // Two bold bits side by side are one.
 }
 function md(l: Placed[], f: Field[], pics: Map<string, Pic>): string {
   let out = '', was: Placed | undefined; const wide: number[] = [];
@@ -85,8 +85,8 @@ function md(l: Placed[], f: Field[], pics: Map<string, Pic>): string {
     else if (n.type !== 'text') s = b.is === 'rule' ? '---' : pics.has(n.id) ? `![${mdEsc(n.name)}](${pics.get(n.id)!.url})` : '';
     else {
       const r = saidIn(n, f), t = flat(r); if (b.is === 'code') s = `${/```/.test(t) ? '~~~~' : '```'}\n${t}\n${/```/.test(t) ? '~~~~' : '```'}`;
-      else { const head = isHead(b), body = mdRuns(r, head ? { ...n, weight: 700 } : { ...n, weight: 400, italic: false }, head ? ' ' : '  \n'); // A look given to the whole paragraph counts for its words.
-        const all = !head && t.trim() ? `${bold(n.weight) ? '**' : ''}${n.italic && b.is !== 'quote' ? '*' : ''}` : '', full = all && !r.some((x) => x.m.weight || x.m.italic !== undefined) ? all + body.trim() + [...all].reverse().join('') : body;
+      else { const head = isHead(b), mixed = !head && r.some((x) => x.m.weight || x.m.italic !== undefined), body = mdRuns(mixed ? r.map((x) => ({ ...x, m: { ...x.m, weight: x.m.weight ?? n.weight, italic: x.m.italic ?? (b.is !== 'quote' && n.italic) } })) : r, head ? { ...n, weight: 700 } : { ...n, weight: 400, italic: false }, head ? ' ' : '  \n'); // A look given to the whole paragraph counts for its words.
+        const all = !head && t.trim() ? `${bold(n.weight) ? '**' : ''}${n.italic && b.is !== 'quote' ? '*' : ''}` : '', full = all && !mixed ? all + body.trim() + [...all].reverse().join('') : body;
         s = head ? `${'#'.repeat(b.is === 'title' ? 1 : +b.is.slice(1))} ${full}` : deep >= 0 ? '' : full.replace(/^(\s*)([#+-]|\d+[.)])(?=\s|$)/gm, (_, a: string, x: string) => a + (x.length > 1 ? x.slice(0, -1) + '\\' + x.slice(-1) : '\\' + x)); if (b.is === 'quote') s = s.split('\n').map((x) => `> ${x}`).join('\n');
         if (deep >= 0) { wide.length = deep; const mark = n.list === 'number' ? `${n.first ?? 1}.` : '-', pre = Array.from({ length: deep }, (_, i) => ' '.repeat(wide[i] ?? 2)).join(''); wide[deep] = mark.length + 1; s = `${pre}${mark} ${b.done === undefined ? '' : b.done ? '[x] ' : '[ ] '}${full.replace(/\n/g, `\n${pre}${' '.repeat(mark.length + 1)}`)}`; } } }
     if (!s.trim() && n.type === 'text' && deep < 0) continue; const other = tight && deep === 0 && was?.type === 'text' && n.type === 'text' && was.list !== n.list && deepOf(was) === 0; out += (out ? (tight ? '\n' : '\n\n') : '') + (other ? '\n<!-- -->\n\n' : '') + s; was = n;

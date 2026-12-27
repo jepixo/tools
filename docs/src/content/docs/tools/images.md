@@ -9,9 +9,9 @@ title: "Images"
 | Tool | What it does |
 | --- | --- |
 | Studio | One canvas for PDFs, images and vector art, with pages, layers, tables and form fields |
+| Slides Studio | Open PowerPoint files or make slides with drawing, effects, filters and animation |
 | SVG Editor | Move points, draw and recolor shapes on an endless canvas, or edit the same drawing as code |
 | Vector Studio | Draw with a pen tool, shapes and point editing, combine shapes, and export clean SVG or PDF |
-| Video Studio | Timeline video editor: trim, split, reorder clips, color grade, text overlays, audio track & WebM export |
 | Video to GIF | Pick a few seconds of a video and save them as a moving GIF |
 | Video to Pictures | Save one picture every few seconds, or every single one, as JPG or PNG in a ZIP |
 | Grab a Frame | Stop a video at the right moment and save that picture in full size |

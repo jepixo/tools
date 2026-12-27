@@ -5,6 +5,7 @@ import type { Drives } from '../tools/video/numbers';
 import type { Fns, Keys } from '../tools/media/keys';
 import type { Reel, Time } from './time';
 import type { Brush } from './store';
+import { graphsAlong, type States } from './states';
 /** One layered, multi-page document shared by PDF, image and vector work. Units are PDF points (or px for images). */
 export type Mode = 'pdf' | 'image' | 'vector';
 export type Blend = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'color-dodge' | 'color-burn' | 'hard-light' | 'soft-light' | 'difference' | 'exclusion' | 'hue' | 'saturation' | 'color' | 'luminosity' | 'dissolve' | 'linear-burn' | 'linear-dodge' | 'vivid-light' | 'linear-light' | 'pin-light' | 'hard-mix' | 'subtract' | 'divide' | 'darker-color' | 'lighter-color';
@@ -34,7 +35,11 @@ export const styleReach = (s?: Styles) => (!s ? 0 : Math.max((s.glow?.size ?? 0)
 export interface Play { id: string; long: number; by: 'letter' | 'word' | 'line' | 'whole'; /** How much the pieces follow one another, 0 to 0.95. */ gap: number; order?: 'first' | 'last' | 'middle' | 'edges' | 'mixed'; /** How strong it is, 1 as made. */ much?: number; /** What sets it off while the pages are shown. Without one it follows the timeline. */ on?: Cue; /** The layer that is clicked or pointed at. */ of?: string; /** Seconds it waits. */ wait?: number; /** Its place in the order of the page. */ turn?: number; /** How many times it runs, where it repeats. Without it, on and on. */ times?: number; /** The paragraphs of a text come one after another: all of a level below this one begin a step of their own. */ apart?: number }
 export type Cue = 'click' | 'with' | 'after' | 'layer' | 'over';
 /** Where a click on a layer leads while the pages are shown. */
-export interface Tap { do: 'next' | 'back' | 'first' | 'last' | 'page' | 'link' | 'again' | 'end'; to?: string }
+export interface Tap { do: 'next' | 'back' | 'first' | 'last' | 'page' | 'link' | 'again' | 'end' | 'clip'; /** The page, address or clip it leads to. */ to?: string; /** Clips: takes layers out of what they are doing, instead of waiting for it. */ over?: boolean; /** Brings the layers back to where they began first, in so many seconds. */ again?: number; /** Runs the way back to where the clip last started. */ rev?: boolean; /** The layer a clip with a single track moves, if not its own. */ on?: string }
+/** The points of one layer in a clip. `id` is the layer it was made with, `name` finds one like it on another page. */
+export interface Track { id: string; name: string; keys: Keys; span?: [number, number] }
+/** A movement with a name, kept in the document and used by pages and clicks. While a page has it open, its points are on the layers. */
+export interface Clip extends Time { id: string; name: string; tracks: Track[] }
 /** How a stretch of a text differs from the rest of it. Size is a share of the text's own, so that it scales along. */
 export interface Mark { a: number; b: number; font?: string; weight?: TextStyle['weight']; italic?: boolean; underline?: boolean; strike?: boolean; fill?: string; back?: string; link?: string; k?: number; /** Raised or lowered, as a share of the size. */ up?: number; /** How the paragraphs it touches are set, where they differ from the others. */ par?: Par }
 /** One paragraph inside a text: its list, its level, and the space it keeps. */
@@ -52,8 +57,8 @@ export interface Cut { subs: Sub[]; w: number; h: number; evenodd?: boolean; off
 export interface Fade { of: 'light' | 'red' | 'green' | 'blue'; own: [number, number]; under: [number, number]; soft: number }
 interface Base {
   /** Effects as graphs, in the same form as on a clip of the video studio. */ nodes?: ColourNode[]; /** Only in older files: opening one or changing the layer joins it to `nodes`. */ comp?: ColourNode[]; nums?: ColourNode[]; drives?: Drives;
-  /** Points over time, by what they change. */ keys?: Keys; /** Functions and formulas that drive its dials. */ fns?: Fns; /** What a driven dial holds without them. The layer itself always has the value that is seen. */ rest?: Record<string, number>; /** The stretch of time it is there for. */ span?: [number, number];
-  mask?: Mask; cut?: Cut; fade?: Fade; /** Only shows where the layer beneath it has something. */ clip?: boolean; styles?: Styles; show?: Show; /** What a click does while the pages are shown. */ tap?: Tap; /** Its place in the flow of a written document. */ block?: Block; /** Stands on every page of a written document, as a header does. Copies share this name. */ every?: string;
+  /** Points over time, by what they change. */ keys?: Keys; /** Functions and formulas that drive its dials. */ fns?: Fns; /** What a driven dial holds without them. The layer itself always has the value that is seen. */ rest?: Record<string, number>; /** The stretch of time it is there for. */ span?: [number, number]; /** Where it rests while a clip that does not run by itself is open on it. */ home?: Record<string, number>;
+  /** What an empty place asks for. It shows while working, never in what is handed out. */ hint?: string; mask?: Mask; cut?: Cut; fade?: Fade; /** Only shows where the layer beneath it has something. */ clip?: boolean; styles?: Styles; show?: Show; /** What a click does while the pages are shown. */ tap?: Tap; /** What it does by itself while the pages are shown: its own states and what leads from one to the next. */ states?: States; /** Its place in the flow of a written document. */ block?: Block; /** Stands on every page of a written document, as a header does. Copies share this name. */ every?: string;
   id: string; name: string; x: number; y: number; w: number; h: number; rot: number;
   opacity: number; hidden?: boolean; locked?: boolean; blend: Blend; shadow?: Shadow; adjust?: Partial<Adjust>;
   fill: string | null; grad?: Gradient; stroke: string | null; strokeW: number; dash?: number[]; /** How the outline is drawn. */ edge?: LineLook; /** The outline is painted by a brush, and stays a line. */ ink?: Ink;
@@ -97,13 +102,13 @@ export type GuideKind = 'square' | 'iso' | 'tri' | 'diagonal' | 'one' | 'two' | 
 export interface DrawGuide { kind: GuideKind; off?: boolean; /** Strokes follow the lines. */ snap?: boolean; size: number; parts: number; angle: number; color: string; alpha: number; pts: { x: number; y: number }[] }
 export interface Mirror { kind: 'x' | 'y' | 'both' | 'turn' | 'kaleido'; n: number; x: number; y: number; angle: number; off?: boolean }
 export type Unit = 'px' | 'mm' | 'cm' | 'in' | 'pt';
-export interface Page { id: string; name: string; /** The colour of its tab. */ tint?: string; w: number; h: number; bg: string | null; margin: number; /** Its margins, where they differ: top, right, bottom and left. */ room?: [number, number, number, number]; /** What the speaker reads. */ notes?: string; /** How it comes in when the pages are shown. */ enter?: Play; /** Seconds after which the next page comes by itself. */ stay?: number; /** Left out when the pages are shown. */ skip?: boolean; src?: { asset: string; index: number; rot: number }; nodes: Node[]; guides?: { x: number[]; y: number[] }; cols?: { n: number; gap: number }; bleed?: number; /** Lines to draw along, and what repeats every stroke. */ draw?: DrawGuide; mirror?: Mirror;
-  /** Set once something on it moves. */ time?: Time; /** The canvas it lies on, and where. */ board?: string; at?: { x: number; y: number }; /** The endless room around the pages of a canvas. */ loose?: boolean }
+export interface Page { id: string; name: string; /** The colour of its tab. */ tint?: string; w: number; h: number; bg: string | null; margin: number; /** Its margins, where they differ: top, right, bottom and left. */ room?: [number, number, number, number]; /** What the speaker reads. */ notes?: string; /** How it comes in when the pages are shown. */ enter?: Play; /** Seconds after which the next page comes by itself. */ stay?: number; /** Left out when the pages are shown. */ skip?: boolean; /** The clip whose points are on the layers now. */ open?: string; /** The clip that plays when the page appears. */ arrive?: string; /** Which layer takes which track of a clip, where names do not say it. An empty one is left out. */ fit?: Record<string, Record<string, string>>; src?: { asset: string; index: number; rot: number }; nodes: Node[]; guides?: { x: number[]; y: number[] }; cols?: { n: number; gap: number }; bleed?: number; /** Lines to draw along, and what repeats every stroke. */ draw?: DrawGuide; mirror?: Mirror;
+  /** Set once something on it moves. */ time?: Time; /** What happens on it while the pages are shown, and in what order. */ states?: States; /** The canvas it lies on, and where. */ board?: string; at?: { x: number; y: number }; /** The endless room around the pages of a canvas. */ loose?: boolean }
 export interface Board { id: string; name: string; /** How its pages lie: freely, or lined up. */ flow?: 'free' | 'column' | 'row' | 'spread'; /** What it was made for: running text, spreadsheets or slides. It only decides which tools come first. */ kind?: BoardKind }
 export type BoardKind = 'text' | 'sheet' | 'slides'
 /** Variables. Text and cells use them as {{name}}; unset required ones show red. */
-export interface Field { name: string; type: 'text' | 'number' | 'date' | 'time' | 'tel'; value: string; optional?: boolean }
-export interface Doc { id: string; name: string; pages: Page[]; fields: Field[]; boards?: Board[]; /** Saved colours. */ swatches?: string[]; /** What rulers count in, dots per inch, and how much larger the real thing is. */ unit?: Unit; dpi?: number; ratio?: number }
+export interface Field { name: string; type: 'text' | 'number' | 'date' | 'time' | 'tel' | /** `yes`, or empty. */ 'bool'; value: string; optional?: boolean }
+export interface Doc { id: string; name: string; pages: Page[]; fields: Field[]; clips?: Clip[]; boards?: Board[]; /** Saved colours. */ swatches?: string[]; /** What rulers count in, dots per inch, and how much larger the real thing is. */ unit?: Unit; dpi?: number; ratio?: number }
 
 let n = 0;
 export const uid = (p = 'n') => `${p}${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -148,7 +153,9 @@ export function walk(nodes: Node[], fn: (n: Node, parent: GroupNode | null) => v
 export function find(nodes: Node[], id: string): Node | undefined { for (const x of nodes) { if (x.id === id) return x; if (x.type === 'group') { const k = find(x.kids, id); if (k) return k; } } return undefined; }
 /** Every bitmap a layer needs, without those of its children. */
 export const assetsOf = (n: Node): string[] => [...(n.type === 'image' ? [n.asset] : []), ...(n.mask ? [n.mask.asset] : []), ...[...(n.nodes ?? []), ...(n.comp ?? [])].flatMap((x) => (x.kind === 'source' && x.asset ? [x.asset] : []))];
-export function reId(node: Node): Node { return node.type === 'group' ? { ...node, id: uid(), kids: node.kids.map(reId) } : { ...node, id: uid() }; }
+/** Copies with ids of their own. What their states say about each other goes along. */
+export function reIds(nodes: Node[]): Node[] { const to = new Map<string, string>(), go = (n: Node): Node => { const id = uid(); to.set(n.id, id); return n.type === 'group' ? { ...n, id, kids: n.kids.map(go) } : { ...n, id }; }; return graphsAlong(nodes.map(go), to); }
+export const reId = (node: Node): Node => reIds([node])[0];
 
 /* ---------- geometry ---------- */
 export const rad = (d: number) => (d * Math.PI) / 180;

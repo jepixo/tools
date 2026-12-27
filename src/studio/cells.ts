@@ -34,6 +34,8 @@ function squeezed(s: CellStyle, t: string, v: number, w: number, wide: number, f
   if (free && /^-?\d+\.\d+$/.test(t)) for (let k = t.split('.')[1].length - 1; k >= 0; k--) { const q = String(+v.toFixed(k)); if (measure(s, q) <= w) return q; }
   if (wide * 0.86 <= w) { s.size *= w / wide * 0.998; return t; } return '#'.repeat(Math.max(1, Math.floor(w / Math.max(1, measure(s, '#')))));
 }
+/** Whether a number has no room in its cell and would show as signs. */
+export const noRoom = (n: TableNode, r: number, c: number, fields: Field[]) => { const g = shownOf(n, r, c, fields); if (typeof g.v !== 'number') return false; const s = cellStyle(n, r, c), w = n.cols[c] - n.pad * 2, wide = measure(s, g.t); return wide > w && /^#+$/.test(squeezed(s, g.t, g.v, w, wide, !n.cells[r][c].num)); };
 /** The cells that have something to draw, in view or all of them. */
 export function* cellsOf(n: TableNode, fields: Field[], view?: { x: number; y: number; w: number; h: number }): Generator<Placed> {
   highOf.set(n.cells, n.rows); const X = startsOf(n.cols), r0 = view ? indexAt(n.rows, view.y) : 0, r1 = view ? indexAt(n.rows, view.y + view.h) : n.rows.length - 1, c0 = view ? indexAt(n.cols, view.x) : 0, c1 = view ? indexAt(n.cols, view.x + view.w) : n.cols.length - 1, seen = new Set<Join>();

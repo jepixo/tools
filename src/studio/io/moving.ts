@@ -1,3 +1,4 @@
+import { startOf } from '../clips';
 import JSZip from 'jszip';
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import { triggerDownload } from '../../utils/format';
@@ -14,10 +15,10 @@ export interface FilmOpts { kind: Film; scale: number; transparent: boolean; /**
 export const FILMS: [Film, string][] = [['gif', 'Moving GIF'], ['mp4', 'MP4 video'], ['webm', 'WebM video'], ['png', 'Pictures']];
 /** Draws a page from its first frame to its last and saves it. `tell` hears how far it is and answers whether to go on. */
 export async function exportFilm(o: FilmOpts, tell: (part: number) => boolean): Promise<boolean> {
-  const p = curPage(), time = p.time; if (!time) throw new Error('Nothing on this page moves'); const { fields, name } = get().doc; await fontsOf({ ...get().doc, pages: [p] }); const title = `${name.trim() || 'Untitled'}`, fps = Math.min(o.fps ?? time.fps, time.fps, o.kind === 'gif' ? 50 : 120), n = Math.max(1, Math.round(time.len * fps));
+  const p = curPage(), time = p.time; if (!time) throw new Error('Nothing on this page moves'); const { fields, name } = get().doc; await fontsOf({ ...get().doc, pages: [p] }); const title = `${name.trim() || 'Untitled'}`, fps = Math.min(o.fps ?? time.fps, time.fps, o.kind === 'gif' ? 50 : 120), s = startOf(time), n = Math.max(1, Math.round((time.len - s) * fps));
   const even = o.kind === 'mp4' || o.kind === 'webm', big = Math.max(p.w, p.h) * o.scale; if (big > (even ? 4096 : 8000)) throw new Error('That is too large. Choose a smaller size.'); const w = Math.max(2, even ? Math.round((p.w * o.scale) / 2) * 2 : Math.round(p.w * o.scale)), h = Math.max(2, even ? Math.round((p.h * o.scale) / 2) * 2 : Math.round(p.h * o.scale));
   const out = newCanvas(w, h), g = out.getContext('2d', { willReadFrequently: o.kind === 'gif' })!, clear = o.transparent && !even, was = moment.live;
-  const frame = async (i: number) => { const t = i / fps; moment.live = t; const c = await rasterPage(posePage(clear ? { ...p, bg: null } : p, t, fields) as Page, fields, o.scale, clear, true); g.clearRect(0, 0, w, h); if (even || (!p.bg && !clear && o.kind === 'gif')) { g.fillStyle = p.bg ?? '#ffffff'; g.fillRect(0, 0, w, h); } g.drawImage(c, 0, 0, w, h); c.width = c.height = 0; };
+  const frame = async (i: number) => { const t = s + i / fps; moment.live = t; const c = await rasterPage(posePage(clear ? { ...p, bg: null } : p, t, fields) as Page, fields, o.scale, clear, true); g.clearRect(0, 0, w, h); if (even || (!p.bg && !clear && o.kind === 'gif')) { g.fillStyle = p.bg ?? '#ffffff'; g.fillRect(0, 0, w, h); } g.drawImage(c, 0, 0, w, h); c.width = c.height = 0; };
   const rest = () => new Promise((ok) => setTimeout(ok));
   try {
     if (even) {

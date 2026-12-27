@@ -6,6 +6,7 @@ import { Grader, active, touched } from '../tools/video/grader';
 import { before, upTo } from '../tools/video/graph';
 import { fullOf, still } from '../tools/video/model';
 import type { ColourNode } from '../tools/video/nodes';
+import { flickers } from './alive';
 import { moment, restless } from './time';
 import type { Line, Piece } from './text';
 
@@ -124,7 +125,7 @@ export function plain(n: Node, k: number, e: Pick<Way, 'live' | 'extra' | 'draw'
 }
 export function finish(n: Node, e: Way): Sprite {
   const k = grain(n, e.scale, e.edit), id = `${n.id}@${k.toFixed(3)}`; let s = plain(n, k, e); const live = !!e.live?.size && (n.type === 'group' || e.live.has(n.id)), graph = graphOf(n, e.edit);
-  if (graph) { const src = s; s = once(`${id}:1`, [src, n.nodes, n.comp, n.nums, n.drives, restless(n) && moment.live, e.edit ? stateOf(n.id) : ''], !live, () => { const c = newCanvas(src.canvas.width, src.canvas.height); c.getContext('2d')!.drawImage(runGraph(src.canvas, c.width, c.height, graph), 0, 0, c.width, c.height); return { ...src, canvas: c }; }); }
+  if (graph) { const src = s; s = once(`${id}:1`, [src, n.nodes, n.comp, n.nums, n.drives, (restless(n) || (moment.len > 0 && flickers(n))) && moment.live, e.edit ? stateOf(n.id) : ''], !live, () => { const c = newCanvas(src.canvas.width, src.canvas.height); c.getContext('2d')!.drawImage(runGraph(src.canvas, c.width, c.height, graph), 0, 0, c.width, c.height); return { ...src, canvas: c }; }); }
   const m = maskOn(n, e.live), shape = cutOn(n), dressed = hasStyles(n.styles) && !(e.edit && preview.before); if (!m && !shape && !dressed) return s; const from = s;
   return once(`${id}:2`, [from, m, n.mask?.invert, n.mask?.density, n.mask?.feather, shape, shape && n.w, shape && n.h, dressed && n.styles, n.type === 'image' && n.crop], !live && !e.live?.has(`${n.id}:mask`), () => {
     let c = from.canvas; const kx = c.width / from.w; if (m || shape) { const d = newCanvas(c.width, c.height), g = d.getContext('2d')!; g.drawImage(c, 0, 0); g.scale(d.width / from.w, d.height / from.h); g.translate(-from.x, -from.y); if (m) cutMask(g, n, m); cutShape(g, n); c = d; }

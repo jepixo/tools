@@ -1,7 +1,7 @@
 import { T } from './strings';
 import type { Geom } from 'polygon-clipping';
 import { addCanvas } from './assets';
-import { bez, boxOf, find, make, mapNodes, moveBy, outline, pathFrom, reId, rotateBy, spin, uid, unionBox, walk, type Node, type Page, type PathNode, type Sub } from './model';
+import { bez, boxOf, find, make, mapNodes, moveBy, outline, pathFrom, reIds, rotateBy, spin, uid, unionBox, walk, type Node, type Page, type PathNode, type Sub } from './model';
 import { paintedBox, rasterNodes } from './render';
 import { add, curPage, edit, get, patch, selected, set, setNodes } from './store';
 
@@ -9,8 +9,8 @@ let clip: Node[] = [];
 export const CLIP = 'application/x-jpxo-layers';
 export const hasClip = () => clip.length > 0;
 export const copy = () => { const s = selected(); if (s.length) clip = s; return s; };
-export function paste(nodes = clip, at?: { x: number; y: number }) { if (!nodes.length) return; const b = unionBox(nodes); const dx = at ? at.x - b.x - b.w / 2 : 12, dy = at ? at.y - b.y - b.h / 2 : 12; const out = nodes.map((n) => ({ ...moveBy(reId(n), dx, dy), locked: undefined }) as Node); if (!at && nodes === clip) clip = out; add(out); }
-export const duplicate = () => { const s = selected(); if (s.length) add(s.map((n) => ({ ...moveBy(reId(n), 12, 12), locked: undefined }) as Node)); };
+export function paste(nodes = clip, at?: { x: number; y: number }) { if (!nodes.length) return; const b = unionBox(nodes); const dx = at ? at.x - b.x - b.w / 2 : 12, dy = at ? at.y - b.y - b.h / 2 : 12; const out = reIds(nodes).map((n) => ({ ...moveBy(n, dx, dy), locked: undefined }) as Node); if (!at && nodes === clip) clip = out; add(out); }
+export const duplicate = () => { const s = selected(); if (s.length) add(reIds(s).map((n) => ({ ...moveBy(n, 12, 12), locked: undefined }) as Node)); };
 export const selectAll = () => set({ sel: curPage().nodes.filter((n) => !n.locked && !n.hidden).map((n) => n.id) });
 export function group() { const s = get().sel; if (!s.length) return; const ids = new Set(s), p = curPage(); const picked: Node[] = []; walk(p.nodes, (n, par) => { if (ids.has(n.id) && !(par && ids.has(par.id))) picked.push(n); }); const g = make.group(picked); const top = p.nodes.findIndex((n) => n.id === picked[picked.length - 1].id); edit((d) => setNodes(d, p.id, (ns) => { const below = top < 0 ? ns.length : ns.slice(0, top + 1).filter((n) => !ids.has(n.id)).length; const rest = mapNodes(ns, (n) => (ids.has(n.id) ? null : n)); return [...rest.slice(0, below), g, ...rest.slice(below)]; }), '', { sel: [g.id] }); }
 export function ungroup() { const s = selected().filter((n) => n.type === 'group'); if (!s.length) return; const ids = new Set(s.map((n) => n.id)); const open = (ns: Node[]): Node[] => ns.flatMap((n) => (n.type !== 'group' ? [n] : ids.has(n.id) ? n.kids.map((k) => ({ ...k, opacity: k.opacity * n.opacity })) : [{ ...n, kids: open(n.kids) }])); edit((d) => setNodes(d, get().page, open), '', { sel: s.flatMap((n) => (n.type === 'group' ? n.kids.map((k) => k.id) : [])) }); }
@@ -53,7 +53,7 @@ export function moveNodes(ids: string[], parent: string | null, index: number) {
   edit((d) => setNodes(d, p.id, (ns) => go(ns, null)));
 }
 /* ---------- pages ---------- */
-export function addPage(copyOf?: Page) { const c = curPage(); const p = copyOf ? { ...copyOf, id: uid('p'), nodes: copyOf.nodes.map(reId) } : make.page(c.w, c.h, `${T.page} ${get().doc.pages.length + 1}`, { bg: c.bg, margin: c.margin }); edit((d) => { const i = d.pages.findIndex((q) => q.id === c.id); return { ...d, pages: [...d.pages.slice(0, i + 1), p, ...d.pages.slice(i + 1)] }; }, '', { page: p.id, sel: [] }); }
+export function addPage(copyOf?: Page) { const c = curPage(); const p = copyOf ? { ...copyOf, id: uid('p'), nodes: reIds(copyOf.nodes) } : make.page(c.w, c.h, `${T.page} ${get().doc.pages.length + 1}`, { bg: c.bg, margin: c.margin }); edit((d) => { const i = d.pages.findIndex((q) => q.id === c.id); return { ...d, pages: [...d.pages.slice(0, i + 1), p, ...d.pages.slice(i + 1)] }; }, '', { page: p.id, sel: [] }); }
 export function removePage(id: string) { const { doc, page } = get(); if (doc.pages.length < 2) return; const i = doc.pages.findIndex((p) => p.id === id); const pages = doc.pages.filter((p) => p.id !== id); edit((d) => ({ ...d, pages }), '', { sel: [], page: page === id ? pages[Math.min(i, pages.length - 1)].id : page }); }
 export function movePage(id: string, to: number) { edit((d) => { const i = d.pages.findIndex((p) => p.id === id); if (i < 0 || to === i || to === i + 1) return d; const pages = [...d.pages], [p] = pages.splice(i, 1); pages.splice(to > i ? to - 1 : to, 0, p); return { ...d, pages }; }); }
 export function rotatePage(id: string) { edit((d) => ({ ...d, pages: d.pages.map((p) => { if (p.id !== id) return p; const turn = (n: Node): Node => { const c = n.type === 'group' ? unionBox(n.kids) : n; const r = rotateBy(n, 90, c.x + c.w / 2, c.y + c.h / 2); const cx = c.x + c.w / 2, cy = c.y + c.h / 2; const m = moveBy(r, p.h - cy - cx, cx - cy); return n.type === 'field' ? { ...m, x: p.h - cy - n.h / 2, y: cx - n.w / 2, w: n.h, h: n.w, rot: 0 } as Node : m; }; return { ...p, w: p.h, h: p.w, src: p.src && { ...p.src, rot: (p.src.rot + 90) % 360 }, nodes: p.nodes.map(turn) }; }) })); }

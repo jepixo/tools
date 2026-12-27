@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { IconCheck, IconPlus, IconSearch } from '@tabler/icons-react';
+import { Select } from '../tools/media/Select';
 import { Pop } from '../tools/media/panes';
 import { toast } from '../ui/overlays';
 import { cx } from '../ui';
@@ -22,7 +23,7 @@ const List: React.FC<{ value: string; onPick: (f: string) => void }> = ({ value,
   return <div className="fp" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'ArrowDown') { e.preventDefault(); go(at + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); go(at - 1); } else if (e.key === 'Enter' && (e.target as Element).tagName === 'INPUT' && rows.length) { e.preventDefault(); onPick(rows[Math.max(0, at)]); } }}>
     <label className="fp-find"><IconSearch size={16} /><input autoFocus={matchMedia('(pointer: fine)').matches} type="search" aria-label="Find a font" placeholder={`Search ${all.length || ''} fonts`} value={q} onChange={(e) => setQ(e.target.value)} /></label>
     <div className="fp-kinds" role="radiogroup" aria-label="Kind">{KINDS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
-    <div className="fp-row"><select className="ms-field" aria-label="Script" value={script} onChange={(e) => { setScript(e.target.value); if (kind === 'mine') setKind(''); }}>{SCRIPTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><label className="im-chip fp-add"><IconPlus size={15} />Add yours<input type="file" hidden accept=".ttf,.otf,.woff,.woff2" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addFont(f).then(onPick).catch(() => toast('That font could not be read', 'bad')); }} /></label></div>
+    <div className="fp-row"><Select className="ms-field" label="Script" value={script} onChange={(v) => { setScript(v); if (kind === 'mine') setKind(''); }} items={SCRIPTS} /><label className="im-chip fp-add"><IconPlus size={15} />Add yours<input type="file" hidden accept=".ttf,.otf,.woff,.woff2" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addFont(f).then(onPick).catch(() => toast('That font could not be read', 'bad')); }} /></label></div>
     <div ref={box} className="fp-list" role="listbox" aria-label="Fonts" onScroll={(e) => setTop(e.currentTarget.scrollTop)}><div style={{ height: rows.length * ROW }}>{seen.map((n, i) => <button key={n} type="button" role="option" aria-selected={n === value} className={cx(from + i === at && 'is-at')} style={{ top: (from + i) * ROW, fontFamily: peek(n) }} onClick={() => onPick(n)}><span>{n}</span>{n === value && <IconCheck size={16} />}</button>)}</div>{!rows.length && <p>{kind === 'mine' ? 'Fonts you add from a file show up here.' : all.length ? 'No font has that name.' : 'Loading the list'}</p>}</div>
   </div>;
 };

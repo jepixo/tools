@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { Page } from '@playwright/test';
-import { ACTS, draw, ODDS } from '../src/app/pixels/cast';
+import { ACTS, draw, ODDS, ON_ASKING } from '../src/app/pixels/cast';
 import { FPS, Grid, H, letterAt, W } from '../src/app/pixels/grid';
 import { seasonsAt } from '../src/app/pixels/season';
 import { expect, test } from './kit';
@@ -8,10 +8,11 @@ import { expect, test } from './kit';
 type Pixels = typeof import('../src/app/pixels/play');
 const canvas = '.t-tools > canvas.px';
 
-/** Opens the landing page and waits for everything that enters to have entered. `dice` is what Math.random gives: .9 leaves the splash screen to its own animations. */
-async function home(page: Page, dice = .9) {
+/** Opens the landing page and waits for everything that enters to have entered. `dice` is what Math.random gives. Unless `opening`, the animation of the splash screen is cut short. */
+async function home(page: Page, dice = .9, opening = false) {
   await page.addInitScript((v) => { Math.random = () => v; }, dice);
   await page.goto('/'); await expect(page.locator('#splash')).toHaveCount(0);
+  if (!opening) { await page.waitForLoadState('networkidle'); await page.evaluate(async (url) => { const { play } = (await import(url)) as Pixels; play(document.querySelector<HTMLElement>('.t-tools')!, 'moon')!.stop(); }, await file(page)); await expect(page.locator(canvas)).toHaveCount(0); }
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect!.getComputedTiming().endTime !== Infinity).length)).toBe(0);
 }
 /** The same file the page uses, so it is the same one that is playing. */
@@ -103,15 +104,30 @@ for (const [name, use] of [['desktop light', { colorScheme: 'light' }], ['deskto
   });
 }
 
-test('it is static until the page has been left alone for a while, plays one, and is static again', async ({ page }) => {
-  await page.clock.install({ time: new Date('2027-07-01T10:00:00') });
-  await page.addInitScript(() => { Math.random = () => .9; });
-  await page.goto('/'); await page.clock.runFor(8000); await expect(page.locator('#splash')).toHaveCount(0); await expect(page.locator(canvas)).toHaveCount(0);
-  await page.waitForLoadState('networkidle'); await page.clock.runFor(4000); await expect(page.locator(canvas)).toHaveCount(0);
-  await page.clock.runFor(12_000); await expect(page.locator(canvas)).toHaveCount(1);
-  const played = await page.locator(canvas).getAttribute('data-act'); expect(ACTS.map((a) => a.id)).toContain(played);
-  await page.clock.runFor(11_000); await expect(page.locator(canvas)).toHaveCount(0); await expect(page.locator('.t-tools')).toHaveClass('t-tools');
-  await page.clock.runFor(20_000); await expect(page.locator(canvas)).toHaveCount(0);
+/** The light stays on one tool after the other. The page's own light is held still meanwhile. */
+const lights = (page: Page, tools: string[]) => page.evaluate(async (list) => { const w = document.querySelector<HTMLElement>('.t-tools')!; for (const s of list) { w.dataset.for = s; await new Promise((ok) => setTimeout(ok, 700)); } }, tools);
+
+test('every third tool the light stays on, the word plays one of that tool', async ({ page }) => {
+  await home(page); await page.waitForTimeout(3500); // by then the page listens
+  await page.evaluate(() => { const w = document.querySelector<HTMLElement>('.t-tools')!; Object.defineProperty(w, 'dataset', { value: new Proxy(w.dataset, {}) }); });
+  await lights(page, ['merge-pdfs', 'crop-image']); const early = await page.locator(canvas).count();
+  await lights(page, ['gst-calculator', 'trim-audio', 'merge-pdfs']);
+  await expect(page.locator(canvas)).toHaveCount(1); expect(early).toBeLessThanOrEqual(1);
+  const act = await page.locator(canvas).getAttribute('data-act'); expect(ACTS.find((a) => a.id === act)?.tools?.length, act!).toBeTruthy();
+});
+
+test('a tap on the word plays another one', async ({ page }) => {
+  await page.addInitScript(() => { let n = 7; Math.random = () => { n = (n * 48271) % 2147483647; return n / 2147483647; }; });
+  await page.goto('/'); await expect(page.locator('#splash')).toHaveCount(0); await expect(page.locator('.landing[data-opening]')).toHaveCount(0);
+  const word = page.locator('.t-tools'), seen: string[] = [];
+  for (let k = 0; k < 4; k++) { await word.click(); await expect.poll(() => page.locator(canvas).getAttribute('data-act').catch(() => null)).not.toBe(seen.at(-1) ?? null); seen.push((await page.locator(canvas).getAttribute('data-act'))!); }
+  expect(new Set(seen).size).toBe(4); await expect(page.locator(canvas)).toHaveCount(1);
+});
+
+test('in a season, one that was asked for is often of that season', () => {
+  let n = 11; const dice = () => { n = (n * 48271) % 2147483647; return n / 2147483647; }, share = (festival?: number) => Array.from({ length: 4000 }, () => draw({ date: new Date(2026, 11, 26), dice, ...(festival && { festival }) })).filter((a) => a.season).length / 4000;
+  expect(share(ON_ASKING)).toBeGreaterThan(share() * 2); expect(share(ON_ASKING)).toBeGreaterThan(.4);
+  expect(Array.from({ length: 4000 }, () => draw({ date: new Date(2027, 6, 1), dice, festival: ON_ASKING })).some((a) => a.season)).toBe(false);
 });
 
 test('reduced motion: none at all', async ({ page }) => {
@@ -121,27 +137,21 @@ test('reduced motion: none at all', async ({ page }) => {
   await expect(page.locator('.t-tools')).toBeVisible(); await expect(page.locator('canvas.px')).toHaveCount(0);
 });
 
-test('one that begins on the splash screen goes on in the page', async ({ page }) => {
-  // The file is already there on a second visit, as it is for most people.
-  await home(page, .1); await expect.poll(() => page.evaluate(() => localStorage.getItem('jpxo_pixels_file')), { timeout: 15_000 }).toMatch(/^pixels-/); await page.addInitScript(() => {
-    const seen: string[] = []; (window as unknown as { seen: string[] }).seen = seen;
-    const look = () => { const c = document.querySelector<HTMLCanvasElement>('canvas.px'), at = c && `${c.closest('#splash') ? 'splash' : 'page'} ${c.dataset.act}`; if (at && seen.at(-1) !== at) seen.push(at); requestAnimationFrame(look); }; look();
+test('the splash screen plays one from the start, on a first visit too, and it goes on in the page', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen: string[] = []; (window as unknown as { seen: string[] }).seen = seen; const looks = new Set<string>(); (window as unknown as { looks: Set<string> }).looks = looks;
+    const look = () => { const c = document.querySelector<HTMLCanvasElement>('canvas.px'), at = c && `${c.closest('#splash') ? 'splash' : 'page'} ${c.dataset.act}`; if (at && seen.at(-1) !== at) seen.push(at); if (at?.startsWith('splash')) looks.add(c!.toDataURL()); requestAnimationFrame(look); }; look();
   });
-  await page.reload(); await expect(page.locator('#splash')).toHaveCount(0);
-  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-  expect(seen, 'on the splash screen, then in the page').toHaveLength(2); expect(seen[0]).toMatch(/^splash /); expect(seen[1]).toBe(seen[0].replace('splash', 'page'));
+  await page.goto('/'); await expect(page.locator('#splash')).toHaveCount(0); await expect(page.locator(canvas)).toHaveCount(1);
+  const [seen, looks] = await page.evaluate(() => { const w = window as unknown as { seen: string[]; looks: Set<string> }; return [w.seen, w.looks.size] as const; });
+  expect(seen, 'on the splash screen, then in the page').toHaveLength(2); expect(seen[0]).toMatch(/^splash /); expect(seen[1]).toBe(seen[0].replace('splash', 'page')); expect(looks, 'pictures on the splash screen').toBeGreaterThan(8);
 });
 
-test('on a first visit nothing is loaded for them until the page has long been there', async ({ page }) => {
-  await page.addInitScript(() => { Math.random = () => .1; }); let asked = false; page.on('request', (r) => { if (/\/assets\/pixels-/.test(r.url())) asked = true; });
-  await page.goto('/'); await expect(page.locator('#splash')).toHaveCount(0); await expect(page.locator('.t-tools')).toBeVisible(); expect(asked).toBe(false);
-});
-
-test('the splash screen does not wait for them', async ({ page }) => {
-  const name = (await file(page)).split('/').pop()!; await page.addInitScript((f) => { Math.random = () => .1; localStorage.setItem('jpxo_pixels_file', f); }, name);
+test('the splash screen does not wait for them, and one that comes late plays in the page', async ({ page }) => {
   let let_go = () => {}; const held = new Promise<void>((ok) => { let_go = ok; });
   await page.route(/\/assets\/pixels-/, async (r) => { await held; await r.continue(); });
-  await page.goto('/', { waitUntil: 'commit' }); await expect(page.locator('#splash')).toHaveCount(0); await expect(page.locator('.t-tools')).toBeVisible(); let_go();
+  await page.goto('/', { waitUntil: 'commit' }); await expect(page.locator('#splash')).toHaveCount(0); await expect(page.locator('.t-tools')).toBeVisible(); await expect(page.locator(canvas)).toHaveCount(0);
+  let_go(); await expect(page.locator(canvas)).toHaveCount(1);
 });
 
 test('a loading screen that stays gets them too', async ({ page }) => {

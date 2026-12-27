@@ -2,12 +2,16 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { toast } from '../../ui';
 import { uid } from './kit';
 import type { Op } from './merge';
+import { bundle, unbundle } from './pack';
 import { Crowd, Room, type Here, type Side } from './together';
 
 /* Projects of the studios, kept in this browser (IndexedDB) together with the files they use. Nothing is sent anywhere.
    A file is stored once, however many projects and earlier versions use it, and goes when the last of them does. */
 
-export type Kind = 'video' | 'audio';
+/** What the design studios make. */
+export type Design = 'image' | 'pdf' | 'vector' | 'write' | 'sheet' | 'slides';
+export type Kind = 'video' | 'audio' | Design;
+export const isDesign = (k: Kind): k is Design => k !== 'video' && k !== 'audio';
 /** An earlier version of a project. Its body has a record of its own. */
 export interface Back { at: number; files: Record<string, number>; length: number }
 export interface Meta { id: string; kind: Kind; name: string; made: number; changed: number; /** Seconds. */ length: number; thumb?: string; /** Such as its size in pixels. */ note?: string; /** Its files and how large each is. */ files: Record<string, number>; backs?: Back[] }
@@ -54,6 +58,8 @@ async function store(m: Meta, p: Pack): Promise<Meta> {
     }
     const meta: Meta = { ...m, made: old?.made ?? m.made, changed: Date.now(), files, length: p.length, thumb: p.thumb ?? old?.thumb, note: p.note, backs }; s('list').put(meta, m.id); s('body').put(p.body, m.id); return meta;
   });
+  // Painting makes a new picture with every stroke, so what no project needs any more goes at once.
+  if (isDesign(m.kind)) await go(['list', 'files'], 'readwrite', async (s) => { const keep = needed((await ask(s('list').getAll())) as Meta[]); for (const k of Object.keys(had.meta?.files ?? {})) if (!keep.has(k)) s('files').delete(k); });
   tell(); return next;
 }
 /** Deletes files nobody needs. New ones are spared: their project may still be on its way. */
@@ -74,21 +80,14 @@ export const read = (id: string) => go(['list', 'body', 'files'], 'readonly', as
   for (const k of Object.keys(meta.files)) { const f = (await ask(s('files').get(k))) as Stored | undefined; if (f) files.set(k, f.file instanceof File ? f.file : new File([f.file], k, { type: f.file.type })); } return { meta, body, files };
 });
 
-/* A project as one file: a line that says what it is, the project as text, and then the files and long lists of numbers one after the other. */
-export const MARK = 'JPXO project 1\n', LISTS = { Float32Array, Uint8Array, Uint16Array, Float64Array, Int16Array, Uint8ClampedArray }; type Listed = keyof typeof LISTS;
+/** A project as one file. */
 export async function toFile(id: string): Promise<{ blob: Blob; name: string }> {
-  const p = await read(id); if (!p) throw new Error('This project is gone'); const parts: Blob[] = [], put = (b: Blob) => parts.push(b) - 1, { backs: _, ...meta } = p.meta;
-  const body = JSON.stringify(p.body, (_k, v: unknown) => { const kind = ArrayBuffer.isView(v) && (Object.keys(LISTS) as Listed[]).find((n) => v instanceof LISTS[n]); return kind ? { $list: kind, at: put(new Blob([v as unknown as BlobPart])) } : v; }), files = [...p.files].map(([k, f]) => ({ id: k, name: f.name, type: f.type, at: put(f) }));
-  const text = new TextEncoder().encode(JSON.stringify({ meta, body, files, sizes: parts.map((b) => b.size) })), size = new Uint8Array(4); new DataView(size.buffer).setUint32(0, text.length); return { blob: new Blob([MARK, size, text, ...parts], { type: 'application/octet-stream' }), name: `${p.meta.name || 'project'}.jpxo` };
+  const p = await read(id); if (!p) throw new Error('This project is gone'); const { backs: _, ...meta } = p.meta, name = `${meta.name || 'project'}.jpxo`, { kind } = meta;
+  if (!isDesign(kind)) return { blob: bundle({ ...meta, kind }, p.body, p.files), name };
+  const body = p.body as { designs: { doc: { name: string } }[] }, mode = kind === 'image' || kind === 'vector' ? kind : 'pdf';
+  return { blob: bundle({ kind: 'image', mode, studio: kind, name: meta.name, changed: meta.changed }, { ...body, designs: body.designs.map((d, i) => (i ? d : { ...d, doc: { ...d.doc, name: meta.name } })) }, p.files), name };
 }
-/** Reads a project file. Its files stay on the disk until they are asked for. */
-export async function unpack(file: Blob): Promise<{ meta: Meta; body: unknown; files: Map<string, File> }> {
-  if ((await file.slice(0, MARK.length).text()) !== MARK) throw new Error('This is not a project file'); const at = MARK.length, n = new DataView(await file.slice(at, at + 4).arrayBuffer()).getUint32(0), head = JSON.parse(await file.slice(at + 4, at + 4 + n).text()) as { meta: Meta; body: string; files: { id: string; name: string; type: string; at: number }[]; sizes: number[] };
-  let from = at + 4 + n; const spots = head.sizes.map((s) => { const a = from; from += s; return [a, from] as const; }); if (from > file.size) throw new Error('This file is not complete');
-  const part = (i: number) => file.slice(...spots[i]), lists: Promise<unknown>[] = [], body = JSON.parse(head.body) as unknown;
-  const wake = (o: unknown): unknown => { if (!o || typeof o !== 'object') return o; const l = o as { $list?: Listed; at?: number }; if (l.$list && LISTS[l.$list]) return part(l.at!).arrayBuffer().then((b) => new LISTS[l.$list!](b)); for (const [k, v] of Object.entries(o)) { const w = wake(v); if (w instanceof Promise) lists.push(w.then((x) => { (o as Record<string, unknown>)[k] = x; })); } return o; }; wake(body); await Promise.all(lists);
-  return { meta: head.meta, body, files: new Map(head.files.map((f) => [f.id, new File([part(f.at)], f.name, { type: f.type })])) };
-}
+export const unpack = (file: Blob) => unbundle<Meta>(file);
 export async function fromFile(file: File): Promise<string> {
   const { meta, body, files: all } = await unpack(file);
   // The storage makes its own copy, piece by piece, so a film of many gigabytes never has to fit into memory.
@@ -101,6 +100,8 @@ const claim = (id: string) => new Promise<(() => void) | null>((ok) => { if (!na
 /** After a refresh the old page can hold on to it for a moment longer. */
 const claimed = async (id: string) => { for (let i = 0; i < 6; i++) { const free = await claim(id); if (free) return free; await new Promise((r) => setTimeout(r, 180)); } return null; };
 const spot = (kind: Kind) => `jpxo_open_${kind}`, begun = new WeakSet<File>();
+/** Keeps something that is not on the desk as a project of its own. With `front` it is what opens first here. */
+export async function keepNew(kind: Kind, name: string, p: Pack, front = false): Promise<void> { const t = Date.now(), id = uid(); await store({ id, kind, name, made: t, changed: t, length: p.length, files: {} }, p); if (front && !last(kind)) noted(kind, id); }
 const noted = (kind: Kind, id?: string) => { try { if (id) sessionStorage.setItem(spot(kind), id); else sessionStorage.removeItem(spot(kind)); } catch { /* private window */ } }, last = (kind: Kind) => { try { return sessionStorage.getItem(spot(kind)); } catch { return null; } };
 
 export type State = 'new' | 'saved' | 'saving' | 'full' | 'failed';
@@ -108,14 +109,14 @@ export interface Desk { id?: string; state: State; /** When it was last stored. 
 /** What a studio does so that a project can be open in several places at once. */
 export type Share = Pick<Side, 'take' | 'ready' | 'fits'> & { put: (ops: Op[]) => void };
 /** Keeps a studio's work stored while it goes on, as DaVinci Resolve does: there is nothing to press. */
-export function useProject(o: { kind: Kind; name: string; /** Whatever is worth storing when it changes. */ live: unknown[]; empty: boolean; pack: () => Pack; /** Puts a stored project on the desk, or an empty one. The last step has to happen at once. */ load: (p: { meta: Meta; body: unknown; files: Map<string, File> } | null) => Promise<() => void>; files: File[]; begin: (f: File[]) => void; share: Share }): Desk {
+export function useProject(o: { kind: Kind; name: string; /** Whatever is worth storing when it changes. */ live: unknown[]; empty: boolean; pack: () => Pack; /** Puts a stored project on the desk, or an empty one. The last step has to happen at once. */ load: (p: { meta: Meta; body: unknown; files: Map<string, File> } | null) => Promise<() => void>; files: File[]; begin: (f: File[]) => void; share: Share; /** False while the studio is still getting ready. */ ready?: boolean; /** True when nothing was changed since it was stored. */ calm?: () => boolean; /** Told what was stored. */ kept?: (p: Pack) => void }): Desk {
   const now = useRef(o); now.current = o; const { kind } = o;
   const [id, setId] = useState<string>(), [state, setState] = useState<State>('new'), [at, setAt] = useState(0), [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [epoch, setEpoch] = useState(0);
   const cur = useRef<Meta | null>(null), free = useRef<(() => void) | null>(null), dirty = useRef(0), timer = useRef(0), job = useRef<Promise<void> | null>(null), quiet = useRef(true), told = useRef(false), gone = useRef(false);
   const room = useRef<Room | null>(null), wait = useRef<AbortController | null>(null), [crowd] = useState(() => new Crowd()), want = useRef(0), [shown, setShown] = useState(0), seen = useRef(0); useLayoutEffect(() => { seen.current = shown; }, [shown]);
   /** From here on others can come in, or I am in with them. */
   const share = useCallback((r: Room, known?: Iterable<string>) => {
-    room.current = r; r.onPeers = () => { if (room.current === r) crowd.set([...r.peers.values()]); }; r.onKept = (k) => { if (room.current === r && !r.leads) { setState(k.state as State); setAt(k.at); } }; r.onPeers();
+    room.current = r; r.onPeers = () => { if (room.current !== r) return; crowd.set([...r.peers.values()]); /* The one who stored it is gone. Nothing counts as saved until I have done it. */ if (r.alone && !r.leads) { dirty.current ||= Date.now(); setState('saving'); } }; r.onKept = (k) => { if (room.current === r && !r.leads) { setState(k.state as State); setAt(k.at); } }; r.onPeers();
     r.start({ take: () => now.current.share.take(), ready: (ops, files) => now.current.share.ready(ops, files), fits: (a, b) => now.current.share.fits(a, b), settled: () => seen.current === want.current, put: (ops) => { want.current++; now.current.share.put(ops); setShown(want.current); } }, known);
   }, [crowd]);
   const look = useCallback((h: Here) => room.current?.look(h), []);
@@ -126,7 +127,7 @@ export function useProject(o: { kind: Kind; name: string; /** Whatever is worth 
       try {
         // What is handed over is taken before anything waits, so that it belongs together.
         const p = now.current.pack(), name = now.current.name; if (!meta) { const t = Date.now(); meta = { id: uid(), kind, name, made: t, changed: t, length: 0, files: {} }; cur.current = meta; noted(kind, meta.id); setId(meta.id); void navigator.storage?.persist?.().catch(() => false); free.current = await claim(meta.id); if (free.current) share(new Room(meta.id, uid(), true)); }
-        const next = await store({ ...meta, name }, p); if (cur.current?.id === next.id) cur.current = next; told.current = false; setAt(next.changed); setState(dirty.current ? 'saving' : 'saved');
+        const next = await store({ ...meta, name }, p); if (cur.current?.id === next.id) cur.current = next; now.current.kept?.(p); told.current = false; setAt(next.changed); setState(dirty.current ? 'saving' : 'saved');
       } catch (e) {
         console.warn('Could not store the project', e); dirty.current ||= Date.now(); const full = e instanceof DOMException && e.name === 'QuotaExceededError'; setState(full ? 'full' : 'failed'); if (!told.current) { told.current = true; toast(full ? 'There is no room left, so this project is not being saved. Delete old projects, or save this one as a file.' : 'This project could not be saved. It will be tried again.', 'bad', 9000); }
         if (!full && !gone.current) timer.current = window.setTimeout(() => void save(), 8000);
@@ -136,7 +137,7 @@ export function useProject(o: { kind: Kind; name: string; /** Whatever is worth 
   }, [kind, share]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (quiet.current) { quiet.current = false; return; } if (room.current) { room.current.poke(); if (!room.current.leads) return; } if (now.current.empty && !cur.current) return; const t = Date.now(); if (!dirty.current) dirty.current = t; setState((s) => (s === 'full' || s === 'failed' ? s : 'saving'));
+    if (quiet.current) { quiet.current = false; return; } if (room.current) { room.current.poke(); if (!room.current.leads) return; } if (now.current.calm?.()) return; if (now.current.empty && !cur.current) return; const t = Date.now(); if (!dirty.current) dirty.current = t; setState((s) => (s === 'full' || s === 'failed' ? s : 'saving'));
     clearTimeout(timer.current); timer.current = window.setTimeout(() => void save(), t - dirty.current > 4000 ? 0 : 700); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...o.live, o.name, epoch, save]);
   // Something of the others is on the screen now, and what was done here in the meantime can go out.
@@ -161,7 +162,7 @@ export function useProject(o: { kind: Kind; name: string; /** Whatever is worth 
     try { if (!(await left())) return; let got = await claim(to), known: string[] | undefined; if (!got) { await new Promise((r) => setTimeout(r, 180)); got = await claim(to); }
       // Another tab has it, so this one joins in. If nobody answers, that tab may just be closing.
       for (let i = 0; i < 3 && !got; i++) {
-        const r = new Room(to, uid(), false), p = await r.join(); if (!p) { r.shut(); got = await claim(to); continue; } const m = (await all(kind)).find((x) => x.id === to), name = (p.body as { name?: string }).name;
+        const r = new Room(to, uid(), false), p = await r.join(); if (!p) { r.shut(); got = await claim(to); continue; } const m = (await all(kind)).find((x) => x.id === to), name = (p.body as { name?: string }).name ?? (p.body as { designs?: { doc?: { name?: string } }[] }).designs?.[0]?.doc?.name;
         try { await put({ meta: { ...(m ?? { id: to, kind, made: Date.now(), changed: Date.now(), length: 0, files: {} }), name: name ?? m?.name ?? 'Untitled' }, body: p.body, files: p.files }); } catch (e) { r.shut(); throw e; } share(r, p.files.keys()); heir(r); return;
       }
       if (!got) { if (!confirm('This project is open in another tab that does not answer. Open a copy of it here?')) return; const m = (await all(kind)).find((x) => x.id === to); to = await copyOf(to, `${m?.name || 'Untitled'} copy`); got = await claimed(to); } const p = await read(to); if (!p) { got?.(); toast('This project is gone', 'bad'); return; } known = [...p.files.keys()]; free.current = got; await put(p); share(new Room(to, uid(), true), known); }
@@ -173,14 +174,14 @@ export function useProject(o: { kind: Kind; name: string; /** Whatever is worth 
   const started = useRef(false), out = useRef(0);
   useEffect(() => {
     clearTimeout(out.current); gone.current = false;
-    if (!started.current) { started.current = true; void sweep().catch(() => undefined); void (async () => {
+    if (!started.current && now.current.ready !== false) { started.current = true; void sweep().catch(() => undefined); void (async () => {
       const files = now.current.files.filter((f) => !begun.has(f)); files.forEach((f) => begun.add(f)); if (files.length) { noted(kind); now.current.begin(files); return; }
       const list = await all(kind).catch((e) => { console.warn(e); return [] as Meta[]; }), had = last(kind); if (had && list.some((m) => m.id === had)) { await open(had); if (!cur.current) setPicking(true); return; } if (list.length && !cur.current && !dirty.current) setPicking(true);
     })(); }
     const flush = () => { if (dirty.current) void save(); }, bye = () => { flush(); room.current?.flush(); room.current?.shut(); }, hide = () => { if (document.hidden) flush(); }, stay = (e: BeforeUnloadEvent) => { if (dirty.current || job.current) { flush(); e.preventDefault(); } };
     document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', bye); window.addEventListener('beforeunload', stay);
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', bye); window.removeEventListener('beforeunload', stay); out.current = window.setTimeout(() => { gone.current = true; clearTimeout(timer.current); noted(kind); void save().finally(() => { clearTimeout(timer.current); void part().finally(() => { free.current?.(); free.current = null; }); }); }, 0); };
-  }, [kind, open, save, part]);
+  }, [kind, open, save, part, o.ready]);
   // Files that are handed over later, such as from the workspace while the studio is open.
   useEffect(() => { if (!started.current) return; const l = o.files.filter((f) => !begun.has(f)); if (!l.length) return; l.forEach((f) => begun.add(f)); setPicking(false); now.current.begin(l); }, [o.files]);
   return { id, state, at, picking, busy, pick: setPicking, open, create, saveNow: save, kind, crowd, look };
