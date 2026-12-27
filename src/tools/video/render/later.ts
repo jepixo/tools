@@ -14,6 +14,9 @@ export const bends = (t: Thing) => (t.stuff.clear ?? 0) > 0.5 && !t.flat && !t.c
 export const gathers = (s: Scene, t: Thing) => (s.caustics ?? 0) > 0 && bends(t) && !(s.drawn && t.liquid);
 export const MOST = 32;
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** Drawn looks work light out in a smaller picture and only cut it into shapes in the large one, so their edges stay as sharp as the screen. Of the four points there around a place, those on the same surface count. */
+export const NEAR4 = `vec4 near4(sampler2D S,sampler2D D,vec2 at,vec3 g,float d){vec2 z=vec2(textureSize(S,0)),q=at*z-.5,f=fract(q);ivec2 i=ivec2(floor(q)),m=ivec2(z)-1;vec4 a=vec4(0.);float w=0.;for(int k=0;k<4;k++){ivec2 e=ivec2(k&1,k>>1),p=clamp(i+e,ivec2(0),m);vec4 h=texelFetch(D,p,0);float n=max(dot(h.xyz,g),0.),x=(e.x>0?f.x:1.-f.x)*(e.y>0?f.y:1.-f.y)*(n*n+1e-3)*exp(-abs(h.w-d)/(d*.02))+1e-7;a+=texelFetch(S,p,0)*x;w+=x;}return a/w;}
+`;
 /** How far a thing reaches from its middle, in metres. */
 const reach = new WeakMap<ArrayLike<number>, [number, number]>();
 export const large = (t: Thing) => { const { x, moved } = t.net, had = reach.get(x); let r = had?.[0] === moved ? had[1] : -1; if (r < 0) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < x.length; i += 4) for (let k = 0; k < 3; k++) { const v = x[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } r = Math.max(...lo.map((v, k) => hi[k] - v)) / 2; reach.set(x, [moved, r]); } const m = placed(t); return r * Math.max(...[0, 4, 8].map((k) => Math.hypot(m[k], m[k + 1], m[k + 2]))); };

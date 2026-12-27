@@ -89,8 +89,11 @@ export class Traced {
     s.things.slice(0, MOST).forEach((t, i) => { if (t.seen === false) return; const p = gpu.prog(VERT, FIRST(isCloth(t))); if (!p) return; gpu.use(p, { ...at.vals, ...stuffed(t.stuff), ...(isCloth(t) ? stage.woven(t.stuff) : {}), zV: V, zB: placed(t), THIN: t.thin ? 1 : 0, SEED: i, ID: i, PASS: this.passes }); stage.draw(t); }); g.disable(g.DEPTH_TEST);
   }
   /** Whether there is room for another piece: two may wait, so that the graphics card never stands still. Learns how large they may be, to take about `ms` each. */
+  /** Waits here until the last piece is done, for an export. A browser never says so by itself before a page has let go of its turn, but reading a point back waits for everything before it. */
+  settle(ms: number, h: number) { const g = this.gpu.g; this.gpu.into([this.now[0]]); g.readPixels(0, 0, 1, 1, g.RGBA, g.FLOAT, new Float32Array(4)); this.gpu.tidy(); const now = performance.now(); for (const x of this.fences.splice(0)) { g.deleteSync(x.f); this.pieced(ms, h, Math.max(0.5, now - Math.max(x.at, this.done)), x.rows); } this.done = now; }
+  private pieced(ms: number, h: number, took: number, rows: number) { const each = took / rows; this.pace = this.pace ? this.pace * 0.9 + each * h * 0.1 : each * h; this.rows = Math.max(4, Math.min(4096, Math.round(this.rows * Math.min(1.6, Math.max(0.35, ms / took))))); }
   private idle(ms: number, h: number): boolean {
-    const g = this.gpu.g; while (this.fences.length) { const [x] = this.fences, r = g.clientWaitSync(x.f, 0, 0); if (r === g.TIMEOUT_EXPIRED) break; const now = performance.now(), took = Math.max(0.5, now - Math.max(x.at, this.done)); this.done = now; g.deleteSync(x.f); this.fences.shift(); const each = took / x.rows; this.pace = this.pace ? this.pace * 0.9 + each * h * 0.1 : each * h; this.rows = Math.max(4, Math.min(4096, Math.round(this.rows * Math.min(1.6, Math.max(0.35, ms / took))))); }
+    const g = this.gpu.g; while (this.fences.length) { const [x] = this.fences, r = g.clientWaitSync(x.f, 0, 0); if (r === g.TIMEOUT_EXPIRED) break; const now = performance.now(), took = Math.max(0.5, now - Math.max(x.at, this.done)); this.done = now; g.deleteSync(x.f); this.fences.shift(); this.pieced(ms, h, took, x.rows); }
     return this.fences.length < 2;
   }
   /** Goes on for one piece. \`ms\` is how long the graphics card may be busy with it; 0 finishes the pass. Says whether there is something new to show. */

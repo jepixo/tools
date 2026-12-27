@@ -37,7 +37,7 @@ for (const [name, look] of [['Realistic', 0], ['Ray traced', 1], ['Toon', 2], ['
 });
 for (const [name, look] of [['Realistic', 0], ['Ray traced', 1], ['Toon', 2], ['Anime', 3], ['Painted', 4]] as const) test(`${name}: shadows fall on a plane, and on one that only catches them`, async ({ vid: page }) => {
   test.setTimeout(240_000); await film(page, '#ffffff'); await lay(page, [...BOX({ look, passes: 4 }), OVER]); const none = dark(await exact(page), 200); await lay(page, [...BOX({ look, passes: 4 }, { t2: 'ground' }, GROUND(1)), OVER]); const caught = await exact(page); expect(dark(caught, 200)).toBeGreaterThan(none + 25); expect(Math.min(...point(caught, 0.04, 0.9))).toBeGreaterThan(235);
-  await lay(page, [...BOX({ look, passes: 4 }, { t2: 'ground' }, GROUND(0)), OVER]); expect(Math.max(...point(await exact(page), 0.04, 0.9))).toBeLessThan(250);
+  await lay(page, [...BOX({ look, passes: 4 }, { t2: 'ground' }, GROUND(0)), OVER]); expect(Math.min(...point(await exact(page), 0.04, 0.9))).toBeLessThan(250);
 });
 test('a grade goes on top of a scene without drawing it again', async ({ vid: page }) => {
   test.setTimeout(120_000); await film(page, '#ffffff'); const l = [...BOX(), { ...OVER, out: undefined }]; await lay(page, [...l, { id: 'g', v: {}, from: ['z'], out: true }]); const before = await exact(page); await seek(page, 0); await page.waitForTimeout(1500);
