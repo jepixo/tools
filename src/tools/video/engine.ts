@@ -8,6 +8,7 @@ import { getAudioContext } from '../../utils/audioCore';
 import { Clock, clamp } from '../media/kit';
 import { frameAt } from '../media/open';
 import { Fires, type Baked, type Shot } from './fire/fires';
+import { isGroup } from './group';
 import { isFire, showsUsed } from './fire/nodes';
 import { Grader, active, deepen, grader, seeThrough, touched } from './grader';
 import { NATIVE, drawLook } from './looks';
@@ -253,7 +254,7 @@ export class Engine {
   /** What a fire has to know about its layer. A film that was cut in two burns on in its second half, for as long as it takes to look the same. */
   fireOf(clip: Layer) {
     const raw = layerOf(this.project, clip.id) ?? clip; let k = this.burning.get(raw);
-    if (!k) { const own = new Set(fullOf(raw).filter(isFire).map((n) => n.id)), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1])), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
+    if (!k) { const own = new Set([...fullOf(raw).filter(isFire), ...(raw.nodes ?? []).filter(isGroup)].map((n) => n.id)), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1])), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
     return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', ...k };
   }
   /** Where the film of a source node stands. It starts over at its end. */

@@ -1,14 +1,16 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
-import { IconArrowsLeftRight, IconArrowsHorizontal, IconChevronDown, IconFlame, IconMinus, IconPlus, IconRotateClockwise2, IconX } from '@tabler/icons-react';
+import { IconFolderOpen, IconLogout2, IconArrowsLeftRight, IconArrowsHorizontal, IconChevronDown, IconFlame, IconMinus, IconPlus, IconRotateClockwise2, IconX } from '@tabler/icons-react';
 import { cx, toast } from '../../ui';
 import { menu, type Acts } from '../media/Ctx';
 import { clamp } from '../media/kit';
 import { Select } from '../media/Select';
-import { CurveBody, afresh, useGrade, usePicture } from './colour';
+import { CurveBody, afresh, useGrade, usePicture, type Grade } from './colour';
+import { FIRE_LOOKS, lookNode } from './fire/presets';
+import { above, plainRef, portName, shown } from './group';
 import { fires } from './engine';
 import { scripts } from './grader';
 import { inside, valueOf, type Dial, type Layer, type Selection } from './model';
-import { named, type ColourNode, type CurveId } from './nodes';
+import { NONE, labelOf, named, type ColourNode, type CurveId } from './nodes';
 import { RAMP, dialId, shaderOf, type SockKind } from './shaders';
 import { OPEN, momentIn, type ShadeLine } from './sockets';
 import type { Studio } from './studio';
@@ -64,10 +66,18 @@ const Bake: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; fl
   return <div className="nr-bake"><button type="button" disabled={at === -2} title="Works it out once, so that it plays smoothly and exports faster" onClick={() => { stopped.current = false; void go(); }}><IconFlame size={13} /><span>{!n.baked ? 'Bake' : fits ? 'Baked' : 'Changed, bake again'}</span></button>{n.baked && <button type="button" title="Burn live again" aria-label="Burn live again" onClick={() => flip({ baked: undefined })}><IconX size={13} /></button>}</div>;
 };
 
+/** Looks that a group offers for a node inside. Choosing one fills in that node, and everything in it stays open to change. */
+const LISTS: Record<string, { id: string; name: string; to: (n: ColourNode) => ColourNode }[]> = { fire: FIRE_LOOKS.map((k) => ({ id: k.id, name: k.name.replace(/ look$/, ''), to: (n) => ({ ...n, ...lookNode(k), id: n.id }) })) };
+const Pick: React.FC<{ g: Grade; n: ColourNode; name: string }> = ({ g, n, name }) => { const p = n.face!.pick!, l = LISTS[p.list] ?? [], now = g.nodes.find((x) => x.id === p.node), on = l.find((k) => now && Object.keys({ ...k.to(now).v, ...now.v }).every((q) => k.to(now).v[q] === now.v[q])); return <label className="nr-pick"><span>{name}</span><Select<string> label={name} value={on?.id ?? ''} items={[...(on ? [] : [['', 'Its own'] as const]), ...l.map((k) => [k.id, k.name] as const)]} onChange={(v) => { const k = l.find((x) => x.id === v); if (k) g.edit((q) => q.map((x) => (x.id === p.node ? k.to(x) : x))); }} /></label>; };
+
 export const ShadeRow: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; line: ShadeLine; high: number; port?: React.ReactNode; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ s, sel, n, line: x, high, port, flip }) => {
   const g = useGrade(), own = n.tiles ?? [], turn = () => flip({ tiles: x.open ? own.filter((k) => k !== x.id) : [...own, x.id] }), ids = (x.dials ?? []).map((d) => named(n.id, d.id)), style = { height: high };
-  const acts = (): Acts => [x.open !== undefined && { name: x.open ? 'Fold' : 'Unfold', run: turn }, !!ids.length && { name: 'Reset', icon: <IconRotateClockwise2 size={17} />, run: () => afresh({ ...g, node: n, at: g.nodes.findIndex((q) => q.id === n.id) }, x.dials!.map((d) => d.id), (q) => q) }];
-  if (x.shade === 'out') return <div className="nr nr-sock is-out" style={style}><span>{x.name}</span>{port}</div>;
+  /** The group this node is in, which can show this socket on its outside. */
+  const [home] = above(g.nodes, x.door ? x.door.node : n.id), key = x.sock && (x.door || home) ? (x.shade === 'out' ? (x.door ? x.id : plainRef(g.nodes, `${n.id}:${x.id}`)) : x.door ? x.id : portName(n.id, `ins:${x.id}`)) : '', side = x.shade === 'out' ? 'outs' as const : 'ins' as const, outer = g.nodes.find((q) => q.id === (x.door ? n.id : home)), stays = !!outer?.face?.[side]?.includes(key);
+  const acts = (): Acts => [!!key && !!outer && { name: stays ? `Take it off the outside of ${labelOf(outer, g.nodes)}` : `Put it on the outside of ${labelOf(outer, g.nodes)}`, off: !!x.door && x.fed, icon: <IconLogout2 size={17} />, run: () => g.edit((l) => shown(l, outer.id, side, key)) }, x.open !== undefined && { name: x.open ? 'Fold' : 'Unfold', run: turn }, !!ids.length && { name: 'Reset', icon: <IconRotateClockwise2 size={17} />, run: () => afresh({ ...g, node: n, at: g.nodes.findIndex((q) => q.id === n.id) }, x.dials!.map((d) => d.id), (q) => q) }];
+  if (x.shade === 'pick') return <div className="nr-extra is-line" style={style}><Pick g={g} n={n} name={x.name} /></div>;
+  if (x.shade === 'enter') return <div className="nr-extra is-line" style={style}><button type="button" className="nr-act" onClick={() => { s.setColour({ into: n.id, node: NONE }); }}><IconFolderOpen size={13} />Open the group</button></div>;
+  if (x.shade === 'out') return <div className="nr nr-sock is-out" style={style} {...(key ? menu(acts, x.name) : {})}><span>{x.name}</span>{port}</div>;
   if (x.shade === 'fold') return <button type="button" className={cx('nr-tile', x.used && 'is-used')} data-tile={x.id} aria-expanded={x.open} style={{ paddingLeft: 9 }} onPointerDown={(e) => e.stopPropagation()} onClick={turn} {...menu(acts, x.name)}><IconChevronDown size={13} /><span>{x.name}</span>{x.used && <i />}</button>;
   if (x.shade === 'ramp') return <div className="nr-extra is-ramp" style={style} {...menu(acts, x.name)}><Ramp s={s} sel={sel} n={n} dials={x.dials!} at={Number(x.id)} flip={flip} /></div>;
   if (x.shade === 'curve') return <div className="nr-extra is-curve" style={style}><Bend n={n} high={high} /></div>;
