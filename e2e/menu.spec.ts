@@ -23,8 +23,8 @@ for (const [name, use] of [['desktop', {}], ['phone', PHONE]] as const) test.des
   });
 });
 
-test('the number is written in the language of the page', async ({ page }) => {
-  for (const [l, word] of [['hi', 'टूल'], ['mr', 'टूल्स'], ['ta', 'கருவிகள்'], ['de', 'Tools'], ['es', 'herramientas'], ['ml', 'ടൂളുകൾ']]) { await page.goto('/'); await page.evaluate((v) => localStorage.setItem('jpxo_locale', v), l); await page.reload(); await page.locator('.toolbox, .landing-links button').locator('visible=true').first().click(); await expect(page.locator('.sheet-tools header .sheet-count'), l).toHaveText(new RegExp(`^\\S+ ${word}$`)); }
+for (const [l, word] of [['hi', 'टूल'], ['mr', 'टूल्स'], ['ta', 'கருவிகள்'], ['de', 'Tools'], ['es', 'herramientas'], ['ml', 'ടൂളുകൾ']]) test(`the number is written in ${l}`, async ({ page }) => {
+  await page.addInitScript((v) => localStorage.setItem('jpxo_locale', v), l); await page.goto('/'); await page.locator('.toolbox').click(); await expect(page.locator('.sheet-tools header .sheet-count')).toHaveText(new RegExp(`^\\S+ ${word}$`));
 });
 
 test.describe('a finger on the names', () => {
