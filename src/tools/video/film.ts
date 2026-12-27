@@ -47,15 +47,15 @@ export async function film(want: Want, seconds: number, picture: HTMLCanvasEleme
   const total = Math.max(1, Math.round(seconds * want.fps));
   try {
     for (let i = 0; i < total; i++) {
-      await frame(i / want.fps); if (off()) return null; if (bad) throw bad;
+      await file.ready(); await frame(i / want.fps); if (off()) return null; if (bad) throw bad;
       const when = { timestamp: Math.round((i * 1e6) / want.fps), duration: Math.round(1e6 / want.fps) }, keyFrame = i % Math.max(1, Math.round(want.fps * 2)) === 0;
       if (split && he) { const h = new VideoFrame(split.holes(picture), { ...when, format: 'I420', codedWidth: want.w, codedHeight: want.h }); he.encode(h, { keyFrame }); h.close(); }
       const f = new VideoFrame(split ? split.colours(picture) : picture, when); ve.encode(f, { keyFrame }); f.close();
       do await breathe(); while ((ve.encodeQueueSize > 6 || (he?.encodeQueueSize ?? 0) > 6) && !bad);
     }
     await ve.flush(); await he?.flush(); if (bad) throw bad;
-    return file.end(total / want.fps, setup);
-  } finally { if (ve.state !== 'closed') ve.close(); if (he && he.state !== 'closed') he.close(); }
+    return await file.end(total / want.fps, setup);
+  } finally { file.stop(); if (ve.state !== 'closed') ve.close(); if (he && he.state !== 'closed') he.close(); }
 }
 
 /** Takes a see-through picture apart. The colours run on a little past their edges, or the black next to them would shine through. */

@@ -38,7 +38,7 @@ const worklet = (name: string, meter = false, beat = false) => (ctx: BaseAudioCo
   const n = node(ctx, name, d); return { input: n, output: n, meter: meter ? n : undefined, set: (p, first) => { n.parameters.forEach((a, k) => { if (k in p) turn(ctx, a, p[k], first); }); }, data: (x) => n.port.postMessage({ data: x }), clock: beat ? (zero, at) => n.port.postMessage({ zero, at }) : undefined, stop: () => n.port.postMessage('die') };
 };
 const filter = (ctx: BaseAudioContext, type: BiquadFilterType, f = 1000, q = 0.707, g = 0) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = g; return b; };
-const lfo = (ctx: BaseAudioContext, type: OscillatorType = 'sine') => { const o = ctx.createOscillator(); o.type = type; o.start(); return o; };
+const lfo = (ctx: BaseAudioContext, type: OscillatorType = 'sine') => { const o = ctx.createOscillator(); o.type = type; o.start(); /* In an export it ends just before the mix does, or the browser never lets go of the mix. */ if (ctx instanceof OfflineAudioContext) o.stop((ctx.length - 256) / ctx.sampleRate); return o; };
 /** How a stage bends a sound. Everything past 8 is flat, so the drive only has to turn the sound up before it. */
 const HOT = 8, bend = (x: number, how: number) => (
   how === 0 ? Math.tanh(x) : how === 1 ? (x > 0 ? 1 - Math.exp(-x) : -Math.tanh(-x * 0.8) * 0.9) : how === 2 ? Math.max(-0.9, Math.min(0.9, x)) : Math.sin(Math.max(-HOT, Math.min(HOT, x)) * 1.2) * 0.9);

@@ -4,7 +4,7 @@ import { cx, toast } from '../../../ui';
 import { assets } from '../../../studio/assets';
 import { newPage } from '../../../studio/boards';
 import { intoFrame } from '../../../studio/ops';
-import { make, moveBy, unionBox, walk, type Node } from '../../../studio/model';
+import { find, make, moveBy, unionBox, walk, type Node } from '../../../studio/model';
 import { fitPage, viewCentre } from '../../../studio/Stage';
 import { add, curPage, edit, get, patch, redraw, selected, set, useStudio } from '../../../studio/store';
 import { insertBlock, nearest, written } from '../../../studio/write';
@@ -25,6 +25,9 @@ import type { PaneProps } from '../../media/panes';
 import { useDoc } from './bits';
 import { shelf, takesEffects, thumbOf } from './bridge';
 import { useImage } from './context';
+import { Starts, fresh } from './builds';
+import { onSlides } from '../../../studio/deck';
+import { peek } from '../../../studio/present';
 
 const T = (x: number, y: number, w: number, size: number, text: string, p: object = {}): Node => fit(make.text({ x, y, w, h: size }, text, { size, auto: false, ...p }), text);
 const B = (x: number, y: number, w: number, h: number, fill: string, p: object = {}) => make.rect({ x, y, w, h }, { fill, ...p }), F = (x: number, y: number, w: number, h: number, p: object = {}) => make.image({ x, y, w, h }, '', { name: 'Picture frame', ...p }), O = (x: number, y: number, w: number, h: number, fill: string) => make.ellipse({ x, y, w, h }, { fill });
@@ -69,9 +72,10 @@ function dressed(l: TextLook) {
 const newText = () => { const p = curPage(); drop([T(0, 0, 100, Math.max(6, Math.round((p.loose ? 1 : Math.min(p.w, p.h) / 1080) * 80)), 'Your text', { auto: true, fill: '#141414' })]); };
 /** Gives the selected layers a movement, or changes the one they have, and shows it once. */
 function move(ids: string[], kind: keyof Show, p: Play | undefined, picked: boolean) {
-  if (p && !begin()) { toast('Movements need a page. Put the layer on one first.', 'info'); return; }
-  rekey(ids, (n) => { const s = { ...n.show, [kind]: p }; if (!p) delete s[kind]; return { ...n, show: Object.keys(s).length ? s : undefined }; }, picked ? '' : `show${kind}`);
-  const n = selected()[0], len = timeOf()?.len ?? 0; if (p && picked && n) { const a = n.span?.[0] ?? 0, b = n.span?.[1] ?? len; if (kind === 'out') glimpse(Math.max(a, b - p.long - 0.3), b, Math.max(a, b - p.long - 0.02)); else glimpse(a, Math.min(b, a + (kind === 'in' ? p.long + 0.3 : (n.show?.in?.long ?? 0) + Math.max(2, p.long * 2)))); }
+  const waits = !!p && (!!p.on || (picked && onSlides() && !curPage().time) || (!curPage().time && !!get().sel.length && ids.every((id) => find(curPage().nodes, id)?.show?.[kind]?.on)));
+  if (p && curPage().loose) { toast('Movements need a page. Put the layer on one first.', 'info'); return; } if (p && !waits && !begin(true)) { toast('Movements need a page. Put the layer on one first.', 'info'); return; }
+  rekey(ids, (n) => { const s = { ...n.show, [kind]: p && picked ? fresh(p, n.show?.[kind]) : p }; if (!p) delete s[kind]; return { ...n, show: Object.keys(s).length ? s : undefined }; }, picked ? '' : `show${kind}`);
+  const n = selected()[0], len = timeOf()?.len ?? 0; if (p && picked && n?.show?.[kind]?.on) { peek(ids, kind); return; } if (p && picked && n) { const a = n.span?.[0] ?? 0, b = n.span?.[1] ?? len; if (kind === 'out') glimpse(Math.max(a, b - p.long - 0.3), b, Math.max(a, b - p.long - 0.02)); else glimpse(a, Math.min(b, a + (kind === 'in' ? p.long + 0.3 : (n.show?.in?.long ?? 0) + Math.max(2, p.long * 2)))); }
 }
 const WARM = 'filter-warm', EDGE = 'filter-edge';
 /** What filter a layer wears, read back from its dials. */
@@ -85,7 +89,7 @@ const nope = () => undefined;
 /** Finished text styles, on their own as well as in the Library. */
 export const WordsPane: React.FC<PaneProps> = () => { useStudio((x) => x.rev); return <TextLooks chosen={selected().find(isText)?.id} onPick={dressed} onNew={newText} />; };
 /** How the selected layers come in, leave and keep moving. */
-export const MovesPane: React.FC<PaneProps> = () => { useStudio((x) => x.rev); return selected().length ? <Moves show={selected()[0].show} text={isText(selected()[0])} onShow={(k, p, picked) => move(selected().map((x) => x.id), k, p, picked)} /> : <p className="ms-note im-none">Select a layer, then choose how it comes in, how it leaves or how it keeps moving.</p>; };
+export const MovesPane: React.FC<PaneProps> = () => { useStudio((x) => x.rev); return selected().length ? <Moves show={selected()[0].show} text={isText(selected()[0])} onShow={(k, p, picked) => move(selected().map((x) => x.id), k, p, picked)} more={(k, p) => <Starts n={selected()[0]} kind={k} play={p} up={(f, tag) => { const l = selected().map((x) => x.id); if (l.some((id) => { const s = find(curPage().nodes, id)?.show?.[k]; return s && !f(s, id).on; }) && !onSlides()) begin(); rekey(l, (n) => (n.show?.[k] ? { ...n, show: { ...n.show, [k]: f(n.show[k]!, n.id) } } : n), tag ? `show${k}${tag}` : ''); }} />} /> : <p className="ms-note im-none">Select a layer, then choose how it comes in, how it leaves or how it keeps moving.</p>; };
 export const Library: React.FC<PaneProps> = (props) => {
   const { opt, set: put, w, h } = props, { doc } = useDoc(), { pictures } = useImage(), s = useClips(), was = opt.tab === 'pictures' ? 'media' : opt.tab, tab = (TABS.some((x) => x.id === was) ? was : 'media') as Shelf, tight = w < 340 || h < 230;
   useStudio((x) => x.rev); const chosen = selected().filter((n) => takesEffects(n)), n = chosen.at(-1), used = new Set<string>(); doc.pages.forEach((p) => walk(p.nodes, (x) => { if (x.type === 'image' && x.asset) used.add(x.asset); }));

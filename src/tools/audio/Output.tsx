@@ -6,8 +6,8 @@ import { formatBytes, triggerDownload } from '../../utils/format';
 import { Choose, Pick } from '../media/kit';
 import type { Editor } from '../media/panes';
 import { RATE, canSing, song } from '../video/film';
-import { loudness, peakOf, toDb, wav } from './dsp';
-import { LOUD, RATES, SET, leveled, mixdown, totalOf, type Project, type Settings } from './mixer';
+import { meter, peakOf, toDb, wavOf } from './dsp';
+import { LOUD, RATES, SET, mixdown, ring, stretched, totalOf, type Project, type Settings } from './mixer';
 import type { Range } from './studio';
 import { FormulasBody } from '../media/formulas';
 
@@ -23,15 +23,16 @@ export const DeskContext = createContext<Desk>(null as unknown as Desk);
 /** Mixes and writes the file. Returns what to say about it. */
 export async function write(o: Out, project: Project, range: Range | null, name: string): Promise<{ file: string; size: number; word: string }> {
   const set = { ...SET, ...project.set }, small = o.ext !== 'wav', rate = small ? RATE : o.rate || set.rate, bits = (o.bits || set.bits) as 16 | 24 | 32, title = name.trim() || 'mix', part = o.part === 'range' && range, total = totalOf(project.tracks);
-  const make = async (b: AudioBuffer) => { if (o.ext === 'wav') return wav(b, bits); const f = await song(o.ext, b, o.kbps * 1000); if (!f) throw new Error('Nothing was written'); return f; };
+  const make = async (b: AsyncIterable<AudioBuffer>) => { if (o.ext === 'wav') return wavOf(b, bits); const f = await song(o.ext, b, o.kbps * 1000); if (!f) throw new Error('Nothing was written'); return f; };
   if (o.part === 'tracks') {
     const { default: JSZip } = await import('jszip'), zip = new JSZip(), list = project.tracks.filter((k) => !k.bus && k.clips.length); let i = 0;
     // The buses stay on, so what a track sends to them is in its file.
-    for (const k of list) { const mix = await mixdown({ tracks: project.tracks.map((x) => (x.id === k.id ? { ...x, solo: true, muted: false } : { ...x, solo: false })), master: { gain: 1, fx: [] } }, 0, total, rate); zip.file(`${String(++i).padStart(2, '0')} ${k.name.replace(/[\\/:*?"<>|]/g, ' ')}.${o.ext}`, await make(mix)); }
+    for (const k of list) { const one = { tracks: project.tracks.map((x) => (x.id === k.id ? { ...x, solo: true, muted: false } : { ...x, solo: false })), master: { gain: 1, fx: [] } }, mix = stretched((a, z) => mixdown(one, a, z, rate), { from: 0, to: total, rate, lead: () => ring(one) }); zip.file(`${String(++i).padStart(2, '0')} ${k.name.replace(/[\\/:*?"<>|]/g, ' ')}.${o.ext}`, await make(mix)); }
     const b = await zip.generateAsync({ type: 'blob' }), file = `${title} tracks.zip`; triggerDownload(b, file); return { file, size: b.size, word: `${list.length} ${list.length === 1 ? 'track' : 'tracks'}` };
   }
-  const mix = await leveled(await mixdown(project, part ? part.a : 0, part ? part.b : undefined, rate), o.loud ?? set.loud), b = await make(mix), file = `${title}.${o.ext}`; triggerDownload(b, file);
-  const l = loudness(mix), top = toDb(peakOf(mix)); return { file, size: b.size, word: `${Number.isFinite(l) ? `${l.toFixed(1)} LUFS, ` : ''}peak ${top.toFixed(1)} dB${top > 0.05 && (small || bits !== 32) ? '. Over 0 dB is cut off, so turn the master down or pick a loudness.' : ''}` };
+  const m = meter(rate); let high = 0; const mix = stretched((a, z) => mixdown(project, a, z, rate), { from: part ? part.a : 0, to: part ? part.b : total + ring(project), rate, lead: () => ring(project), loud: o.loud ?? set.loud, ...(!part && { least: total }) });
+  const b = await make((async function* () { for await (const x of mix) { m.add(x); high = Math.max(high, peakOf(x)); yield x; } })()), file = `${title}.${o.ext}`; triggerDownload(b, file);
+  const l = m.value(), top = toDb(high); return { file, size: b.size, word: `${Number.isFinite(l) ? `${l.toFixed(1)} LUFS, ` : ''}peak ${top.toFixed(1)} dB${top > 0.05 && (small || bits !== 32) ? '. Over 0 dB is cut off, so turn the master down or pick a loudness.' : ''}` };
 }
 
 const DEPTHS: [number, string][] = [[16, '16 bit'], [24, '24 bit'], [32, '32 bit float']], rateName = (n: number) => `${n / 1000} kHz`;

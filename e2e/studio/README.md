@@ -11,7 +11,8 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 | `films` | Opening, playing and jumping in long and large films |
 | `hours` | Films of 5 and 8 hours with films, texts, keyframes, keying and graphs on top |
 | `exports` | Finished films, sound files and GIFs, measured after they are made |
-| `projects` | Saving by itself, project files, moving between the studios |
+| `projects` | Saving by itself, one kind of project file for every studio, older design files, moving between the studios |
+| `desks` | The image, vector, PDF and office studios: projects that save by themselves, one design in several tabs, older work brought over, files from the home page |
 | `nodes` | The node graph of a layer: wiring, undo, effects, keyframes |
 | `graph` | The rules of a graph without the page, with hundreds of made-up graphs |
 | `graph-ui` | The graph editor: buttons, menus, wires, keys, fingers |
@@ -22,6 +23,11 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 | `heavy` | Slow ones: 128 nodes, 300 clips with a graph each, graphs by chance |
 | `texts` | Texts: looks, movement, effects |
 | `drawings` | Design files, pictures and effects inside a drawing |
+| `office` | Word, Excel and PowerPoint files: opening, changing, presenting, and what is in the file that goes out |
+| `clips` | The rules of clips without the page: starting from where a layer is, waiting, Override, backwards, Next, older files |
+| `clips-ui` | Clips in the Timeline, on a click, while presenting, and in the file |
+| `states` | The rules of the state graph without the page: arrows, waiting, Override, Next, Back, routers, variables, splits, and that pages without a graph run as before |
+| `states-ui` | The state graph in a real slideshow: mouse, keys, Tab and Enter, pen, three sizes |
 | `solver` | 3D tracking, on a made-up camera path with a known answer |
 | `audio` | Mixer, sends, automation, plug-ins, clips |
 | `touch` | Scrubbing, swiping and menus with a finger |
@@ -29,4 +35,4 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 
 Most run at three sizes: desktop, phone upright, phone sideways.
 
-Helpers: `kit.ts` opens a studio and reads it from inside (`window.S()` the video, `window.A()` the sound). `films.ts` makes the test films, so nothing is downloaded. `sound.ts` measures level, pitch and loudness. `files.ts` saves a project as a file.
+Helpers: `kit.ts` opens a studio and reads it from inside (`window.S()` the video, `window.A()` the sound). `films.ts` makes the test films, so nothing is downloaded. `sound.ts` measures level, pitch and loudness. `files.ts` saves a project as a file. `designs.ts` opens a design studio and reads what is drawn.

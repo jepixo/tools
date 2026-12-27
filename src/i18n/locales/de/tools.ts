@@ -3,6 +3,9 @@ import type { ToolMessages } from '../..';
 const tools: ToolMessages = {
   'unified-studio': ['Studio', 'Eine Arbeitsfläche für PDFs, Bilder und Vektorgrafik, mit Seiten, Ebenen, Tabellen und Formularfeldern'],
   'pdf-studio': ['PDF-Studio', 'PDF öffnen, beschriften, unterschreiben, zeichnen, markieren, Formulare ausfüllen, schwärzen und Seiten ordnen oder ganz neu gestalten'],
+  'document-studio': ['Dokument-Studio', 'Word-, Markdown-, RTF- und Webdokumente schreiben und bearbeiten und als Word oder PDF speichern'],
+  'sheet-studio': ['Tabellen-Studio', 'Excel- und CSV-Dateien öffnen oder eine neue Tabelle beginnen, mit Formeln, Filtern, Sortierung und Formatierung'],
+  'slides-studio': ['Folien-Studio', 'PowerPoint-Dateien öffnen oder Folien mit Zeichnungen, Effekten, Filtern und Animationen erstellen'],
   'svg-editor': ['SVG-Editor', 'Punkte verschieben, zeichnen und Formen umfärben auf einer endlosen Zeichenfläche, oder dieselbe Zeichnung als Code bearbeiten'],
   'vector-studio': ['Vektorstudio', 'Mit Zeichenfeder, Formen und Punkten zeichnen, Formen kombinieren und als sauberes SVG oder PDF exportieren'],
   'audio-studio': ['Audiostudio (Mehrspur-DAW)', 'Mehrspur-Editor: Aufnehmen, Trimmen, Schneiden, Crossfade, EQ, Hall, Echo und Stimm-Presets'],

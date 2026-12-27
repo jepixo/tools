@@ -19,7 +19,7 @@ const span = ([r, c, h, w]: Span) => (h === 1 && w === 1 ? ref(r, c) : `${ref(r,
 const fixed = ([r, c, h, w]: Span) => `$${colName(c)}$${r + 1}:$${colName(c + w - 1)}$${r + h}`;
 const quoted = (s: string) => (/^[\p{L}_][\p{L}\p{N}_]*$/u.test(s) && !/^([a-z]{1,3}\d+|r\d*(c\d*)?|c\d*|true|false)$/i.test(s) ? s : `'${s.replace(/'/g, "''")}'`);
 const argb = (c: string) => { const h = c.replace('#', ''); return `FF${(h.length === 3 ? [...h].map((x) => x + x).join('') : h.slice(0, 6)).toUpperCase()}`; };
-const REAL: Record<string, string> = { Carlito: 'Calibri', Caladea: 'Cambria', Arimo: 'Arial', Tinos: 'Times New Roman', Cousine: 'Courier New', Gelasio: 'Georgia' }, real = (f: string) => REAL[f] ?? f;
+const REAL: Record<string, string> = { Helvetica: 'Arial', Times: 'Times New Roman', Courier: 'Courier New', Carlito: 'Calibri', Caladea: 'Cambria', Arimo: 'Arial', Tinos: 'Times New Roman', Cousine: 'Courier New', Gelasio: 'Georgia' }, real = (f: string) => REAL[f] ?? f;
 const ERRORS = /^#(DIV\/0!|N\/A|NAME\?|NULL!|NUM!|REF!|VALUE!)$/;
 
 /** What Excel can reckon as well. The second list came later and has to be marked. */

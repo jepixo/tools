@@ -1,6 +1,10 @@
-import { save } from './files';
+import fs from 'node:fs/promises';
+import JSZip from 'jszip';
+import { type Page } from '@playwright/test';
+import { got, save } from './files';
+import { design, drawn, forget, inside, keep, type File } from './designs';
 import { file } from '../fixtures';
-import { ALL, at, enter, expect, give, lay, still, test } from './kit';
+import { ALL, at, dropOn, enter, expect, give, lay, still, test } from './kit';
 
 /* One kind of project file for all studios, and work that is still there after a reload. */
 const open = async (page: import('@playwright/test').Page, tool: 'S' | 'A', f: { name: string; b: Buffer }) => { await page.locator('.ms input[type=file][multiple]').first().setInputFiles({ name: f.name, mimeType: '', buffer: f.b }); await page.waitForTimeout(1500); void tool; };
@@ -27,4 +31,35 @@ test('a design becomes clips, one for each page', async ({ page, into }) => {
 });
 test('what is no project is turned away with words, and nothing is lost', async ({ vid: page }) => {
   await still(page); await page.locator('.pj-open').first().click(); await page.locator('.pj input[type=file]').setInputFiles({ name: 'no.jpxo', mimeType: '', buffer: Buffer.from('this is not a project') }); await expect(page.getByText('no.jpxo is not a project file')).toBeVisible(); await page.locator('.pj').getByRole('button', { name: 'Close' }).click(); expect(await page.evaluate(() => window.S().project.clips.length)).toBe(1);
+});
+
+/* Designs: the same kind of file, whichever studio made it. */
+type File = { name: string; b: Buffer };
+/** What a project file holds, read from its bytes. */
+/** The same design the way it was saved before: a zip, with lists of numbers written as text. */
+const older = async (f: File, name = 'old.jpxo'): Promise<File> => {
+  const { meta, design: d, files } = inside(f.b), z = new JSZip(); z.file('project.json', JSON.stringify({ doc: { ...d.doc, name: 'From before', list: { $: 'f32', d: Buffer.from(new Float32Array([0.5, 2, -3]).buffer).toString('base64') } }, mode: meta.mode, assets: d.pictures }));
+  for (const p of d.pictures) z.file(`assets/${p.id}`, files.get(`~pic/${p.id}`)!); return { name, b: await z.generateAsync({ type: 'nodebuffer' }) };
+};
+at(ALL, () => {
+  test('a design comes back whole from its file', async ({ page }) => {
+    const one = await drawn(page), a = inside(one.b); expect(one.name).toMatch(/\.jpxo$/); expect(a.meta).toMatchObject({ kind: 'image', mode: 'image' }); await forget(page, 'image-studio');
+    await design(page, one); await expect.poll(async () => inside((await keep(page)).b).design.doc.id).toBe(a.design.doc.id); const b = inside((await keep(page)).b); expect(b.design.doc.pages).toEqual(a.design.doc.pages); expect([...b.files]).toEqual([...a.files]);
+  });
+});
+test('a design saved the old way still opens, and is saved the new way', async ({ page }) => {
+  const one = await drawn(page), a = inside(one.b), old = await older(one); await forget(page, 'image-studio'); await design(page, old);
+  await expect.poll(async () => inside((await keep(page)).b).design.doc.name).toBe('From before'); const b = inside((await keep(page)).b), { $list, at: i } = b.design.doc.list; expect(b.design.doc.pages).toEqual(a.design.doc.pages); expect([...b.files]).toEqual([...a.files]);
+  expect($list).toBe('Float32Array'); expect([0, 4, 8].map((o) => b.parts[i].readFloatLE(o))).toEqual([0.5, 2, -3]);
+});
+test('a design dropped on the home page opens in the studio it was made in', async ({ page }) => {
+  for (const [slug, mode] of [['image-studio', 'image'], ['pdf-studio', 'pdf']]) { const f = await drawn(page, slug); expect(inside(f.b).meta.mode).toBe(mode); for (const g of [f, await older(f)]) { await forget(page, ''); await dropOn(page, 'body', { name: g.name, type: '', bytes: g.b }); await expect(page).toHaveURL(new RegExp(`#/${slug}`)); await expect(page.locator('.ms')).toBeVisible(); await expect.poll(async () => [...inside((await keep(page)).b).files]).toEqual([...inside(f.b).files]); } }
+});
+test('a design from the image studio opens in a video, and has no sound for the audio studio', async ({ page, into }) => {
+  const f = await drawn(page), old = await older(f); await into('video'); await page.reload(); await enter(page, 'video-studio');
+  for (const [i, g] of [f, old].entries()) { await open(page, 'S', g); await expect.poll(() => page.evaluate(() => window.S().assets.filter((a: any) => a.design).length)).toBe(i + 1); }
+  await enter(page, 'audio-studio'); await page.reload(); await enter(page, 'audio-studio'); await open(page, 'A', f); await expect(page.getByText('is a design and has no sound in it')).toBeVisible();
+});
+test('a design cut short is turned away with words', async ({ page }) => {
+  const f = await drawn(page), n = inside(f.b).design.doc.id; await design(page, { name: 'cut.jpxo', b: f.b.subarray(0, f.b.length - 50) }); await expect(page.getByText(/cut\.jpxo.*not complete/)).toBeVisible(); expect(inside((await keep(page)).b).design.doc.id).toBe(n);
 });

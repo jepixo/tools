@@ -298,7 +298,7 @@ const APART: Record<string, React.FC> = {
 };
 const SCENES: Record<string, React.FC> = {
   ...SOUNDS, ...DOCS, ...PHOTOS, ...FILMS, ...APART,
-  studio: () => <Studio />, 'pdf-studio': () => <Studio />, 'vector-studio': () => <Studio kind="pen" />, 'svg-editor': () => <Studio kind="pen" />, 'image-studio': () => <Studio kind="photo" />, 'audio-studio': Knobs,
+  studio: () => <Studio />, 'pdf-studio': () => <Studio />, 'document-studio': () => <Convert from="page" to="page" a="DOCX" b="PDF" />, 'sheet-studio': () => <Convert from="grid" to="grid" a="XLSX" b="CSV" />, 'slides-studio': () => <Convert from="slide" to="slide" a="PPTX" b="PDF" />, 'vector-studio': () => <Studio kind="pen" />, 'svg-editor': () => <Studio kind="pen" />, 'image-studio': () => <Studio kind="photo" />, 'audio-studio': Knobs,
   'trim-audio': Trim, 'merge-audio': () => <Merge of="wave" />, 'audio-effects': Knobs, 'voice-changer': Voice, 'convert-audio': () => <Convert from="wave" to="wave" a="WAV" b="MP3" />,
   'merge-pdfs': () => <Merge />, 'interleave-pdfs': () => <Merge of="mix" />, 'split-pdf-into-files': Split, 'split-pdf-by-ranges': Split, 'split-pdf-by-size': Split, 'extract-pdf-pages': () => <Pick />, 'remove-pdf-pages': () => <Pick drop />, 'remove-blank-pdf-pages': () => <Pick drop />,
   'reorder-pdf-pages': () => <Shuffle />, 'reverse-pdf-pages': () => <Shuffle all />, 'rotate-pdf': () => <Turn />, 'duplicate-pdf-pages': () => <Copy />, 'insert-blank-pdf-pages': () => <Copy blank />, 'crop-pdf-pages': () => <Crop of="page" />, 'resize-pdf-pages': () => <Resize of="page" />, 'nup-pdf-sheet': () => <Sheet of="page" />,
