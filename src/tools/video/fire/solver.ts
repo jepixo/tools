@@ -1,0 +1,149 @@
+import { Card, gridOf, type Grid, type Pair, type Tex, type V3, type Val } from './grid';
+
+/** Fire and smoke in a box of air. Each step carries everything along with the air, burns fuel, pushes the air around, and then takes
+ *  out every bit of flow that would pile air up somewhere. That last part decides how real it looks, so it is solved on finer and
+ *  coarser boxes in turn (multigrid) instead of many small steps on the fine one.
+ *  Metres and seconds. The floor of the box is at 0, its middle at x = z = 0, up is y. */
+export type ShapeKind = 'ball' | 'box' | 'tube' | 'ring' | 'cone' | 'picture';
+export const SHAPE_KINDS: ShapeKind[] = ['ball', 'box', 'tube', 'ring', 'cone', 'picture'];
+export interface Shape { kind: ShapeKind; pos: V3; /** Degrees round x, y and z. */ turn: V3; /** Half of its width, height and depth. */ size: V3; soft: number; /** How far noise eats into its edge, how fine the noise is, and how fast it changes. */ rough: number; grain: number; pace: number }
+export interface Emitter { shape: Shape; smoke: number; fuel: number; heat: number; /** Metres a second. */ push: V3; /** Blows the air apart. */ blast: number; /** 0 while a burst rests. */ on: number }
+export type ForceKind = 'wind' | 'point' | 'twist' | 'noise' | 'drag';
+export const FORCE_KINDS: ForceKind[] = ['wind', 'point', 'twist', 'noise', 'drag'];
+export interface Force { kind: ForceKind; pos: V3; dir: V3; power: number; radius: number; /** Noise: how fine and how fast. */ grain: number; pace: number }
+export interface Solid { shape: Shape; /** How fast it moves. */ vel: V3 }
+export interface Box { size: V3; /** Cubes along the longest side. */ detail: number; /** The smoke has this many times finer cubes than the air. */ fine: 1 | 2; floor: boolean; sides: boolean; top: boolean }
+export interface Physics { lift: number; weight: number; /** How fast heat is lost. */ cool: number; /** Share of the smoke that fades each second. */ fade: number; burn: number; ignite: number; warm: number; soot: number; /** How much burning blows the air up. */ gas: number; /** Seconds a flame lives on. */ life: number; swirl: number; shred: number; drag: number; sharp: number; /** How often the pressure is solved a step. */ rounds: number }
+export interface Scene { box: Box; physics: Physics; emitters: Emitter[]; forces: Force[]; solids: Solid[]; /** Picture for shapes made from one: how much is in it, in its alpha. */ picture?: Tex; seed: number }
+
+export const MOST_EMITTERS = 6, MOST_FORCES = 6, MOST_SOLIDS = 4;
+const ROWS = 6;
+/** Whether a place is in a shape, from 0 to 1. A shape is six rows of numbers. */
+const BODY = `uniform vec3 SZ;uniform float TI,H;uniform int SEED;uniform sampler2D PIC;
+float body(vec4 s[ROWS],vec3 x){vec3 d=x-s[1].xyz,q=vec3(dot(d,s[2].xyz),dot(d,s[3].xyz),dot(d,s[4].xyz)),r=max(s[5].xyz,vec3(1e-3));int k=int(s[0].x);float e,m=min(r.x,min(r.y,r.z));
+  if(k==0)e=(length(q/r)-1.)*m;else if(k==1){vec3 a=abs(q)-r;e=length(max(a,0.))+min(max(a.x,max(a.y,a.z)),0.);}
+  else if(k==2){vec2 a=vec2((length(q.xz/r.xz)-1.)*min(r.x,r.z),abs(q.y)-r.y);e=length(max(a,0.))+min(max(a.x,a.y),0.);}
+  else if(k==3){float w=r.y;vec2 a=vec2((length(q.xz/r.xz)-1.)*min(r.x,r.z),q.y);e=length(a)-w;m=w;}
+  else if(k==4){float t=clamp(.5-q.y/(2.*r.y),0.,1.);vec2 a=vec2((length(q.xz/r.xz)-t)*min(r.x,r.z),abs(q.y)-r.y);e=length(max(a,0.))+min(max(a.x,a.y),0.);}
+  else{vec2 c=q.xy/r.xy*.5+.5;float a=min(c.x,c.y)<0.||max(c.x,c.y)>1.?0.:textureLod(PIC,c,0.).a;e=max((.5-a)*s[0].y*2.+(a<.02?H:0.),abs(q.z)-r.z);m=.1;}
+  if(s[0].z>0.)e+=s[0].z*m*(noise(q*s[0].w+vec3(0.,-TI*s[1].w,TI*s[1].w*.37),SEED)*.8+noise(q*s[0].w*2.3+vec3(TI*s[1].w*.6,0.,0.),SEED+1)*.4);
+  float w=max(s[0].y,H*.75);return clamp(.5-e/w,0.,1.);}`.replace(/ROWS/g, String(ROWS));
+/** How much fuel burns in a step. In the middle of thick fuel there is no air, so flames are sheets around it. */
+const BURNS = 'float burns(float heat,float fuel){float air=clamp(1.15-fuel,0.,1.);return heat>B1.y?min(fuel,B1.x*DT*(.3+heat)*air*(fuel*3.+.05)):0.;}';
+const LIST = (name: string, most: number, rows: number) => `uniform vec4 ${name}[${most * rows}];uniform int ${name}N;`;
+const SHAPE_OF = (name: string, i: string, rows: number) => `vec4 s[${ROWS}];for(int k=0;k<${ROWS};k++)s[k]=${name}[${i}*${rows}+k];`;
+/** Follows the air back or on through a step. `MID` holds how fast it goes in the middle of each cube, in cubes. */
+const TRACE = 'uniform sampler2D MID;uniform Grid N;uniform float DT;vec3 trace(vec3 p,float s){vec3 a=tri(MID,p,N).xyz*s*DT;return p+tri(MID,p+a*.5,N).xyz*s*DT;}';
+const SOLIDS = `
+#ifdef SOLID
+uniform sampler2D SO;bool shut(ivec3 c,Grid g){return get(SO,c,g).a>.5;}
+#else
+bool shut(ivec3 c,Grid g){return false;}
+#endif
+`;
+
+const MIDDLE = `uniform sampler2D V;uniform Grid N;uniform float H;uniform vec3 HI;out vec4 o;void main(){ivec3 c=cell(N);vec3 a=get(V,c,N).xyz;ivec3 e=c+1;vec3 b=vec3(get(V,ivec3(e.x,c.yz),N).x,get(V,ivec3(c.x,e.y,c.z),N).y,get(V,ivec3(c.xy,e.z),N).z);b=mix(b,b*HI,vec3(equal(c,N.n-1)));o=vec4((a+b)*.5/H,0.);}`;
+/** The first look back: where did what is here now come from? */
+const CARRY = `${TRACE}uniform sampler2D D;uniform Grid M;uniform float UP;out vec4 o;void main(){vec3 p=vec3(cell(M))+.5,q=trace(p/UP,-1.)*UP;o=tri(D,q,M);}`;
+/** Undoes most of the blur of looking between cubes: goes the same way back again, sees what is lost, and adds half of it. Then fuel, heat and smoke come in and burn. */
+const BURN = `${TRACE}${BODY}${LIST('EM', MOST_EMITTERS, ROWS + 2)}${SOLIDS}uniform sampler2D D,A;uniform Grid M;uniform float UP,SHARP;uniform vec4 B1,B2;uniform vec3 LO,HI;${BURNS}out vec4 o;
+void main(){ivec3 c=cell(M);vec3 p=vec3(c)+.5,q=trace(p/UP,-1.)*UP;vec4 x=get(A,c,M);
+  if(SHARP>0.){vec4 w=tri(A,trace(p/UP,1.)*UP,M);ivec3 b=ivec3(floor(q-.5));vec4 l=vec4(1e9),h=vec4(-1e9);for(int i=0;i<8;i++){vec4 v=get(D,b+ivec3(i&1,(i>>1)&1,i>>2),M);l=min(l,v);h=max(h,v);}vec4 e=x+.5*SHARP*(get(D,c,M)-w);x=mix(x,e,vec4(greaterThanEqual(e,l))*vec4(lessThanEqual(e,h)));}
+  vec3 n=vec3(M.n),lo=q/UP,hi=(n-q)/UP;if(any(lessThan(mix(vec3(1.),lo,LO),vec3(0.)))||any(lessThan(mix(vec3(1.),hi,HI),vec3(0.))))x=vec4(0.);
+  vec3 w=(p/UP)*H-vec3(SZ.x*.5,0.,SZ.z*.5);float k=1.-exp(-14.*DT);
+  for(int i=0;i<EMN;i++){vec4 e=EM[i*${ROWS + 2}+${ROWS}];if(e.w<=0.)continue;${SHAPE_OF('EM', 'i', ROWS + 2)}float m=body(s,w)*e.w;if(m<=0.)continue;x.xzy=max(x.xzy,mix(x.xzy,vec3(e.x,e.y,e.z),m*k));}
+  float b=burns(x.y,x.z);x.z-=b;x.y=min(x.y+b*B1.z,3.);x.x+=b*B1.w;x.w=min(x.w*exp(-DT/B2.z)+b*7.,1.6);
+  x.y=x.y/pow(1.+3.*B2.x*DT*x.y*x.y*x.y,1./3.)*exp(-B2.x*.12*DT);x.x*=B2.y;x.z*=exp(-DT*.15);
+  vec3 rim=min(mix(vec3(9.),p/UP,LO),mix(vec3(9.),(n-p)/UP,HI));x*=smoothstep(0.,3.,min(rim.x,min(rim.y,rim.z)));
+  if(shut(ivec3(p/UP),N))x=vec4(0.);o=max(x,vec4(0.));}`;
+/** The air carries itself along. Each side of a cube has its own speed, so each is followed from its own place. */
+const FLOW = `${TRACE}uniform sampler2D V;out vec4 o;void main(){vec3 c=vec3(cell(N));o=vec4(0.);for(int i=0;i<3;i++){vec3 f=vec3(.5);f[i]=0.;vec3 q=trace(c+f,-1.);f=vec3(0.);f[i]=.5;o[i]=tri(V,q+f,N)[i];}}`;
+const CURL = `uniform sampler2D MID;uniform Grid N;out vec4 o;void main(){ivec3 c=cell(N);const ivec2 e=ivec2(1,0);vec3 x=get(MID,c+e.xyy,N).xyz-get(MID,c-e.xyy,N).xyz,y=get(MID,c+e.yxy,N).xyz-get(MID,c-e.yxy,N).xyz,z=get(MID,c+e.yyx,N).xyz-get(MID,c-e.yyx,N).xyz;vec3 w=vec3(y.z-z.y,z.x-x.z,x.y-y.x)*.5;o=vec4(w,length(w));}`;
+/** Everything that pushes the air, in the middle of each cube. */
+const PUSH = `uniform sampler2D MID,D,CU;uniform Grid N,M;uniform float UP,SWIRL,SHRED,LIFT,WEIGHT,DRAG;${BODY}${LIST('EM', MOST_EMITTERS, ROWS + 2)}${LIST('FO', MOST_FORCES, 3)}out vec4 o;
+vec3 storm(vec3 p,int s){return vec3(noise(p,s),noise(p+vec3(31.4,0.,0.),s+3),noise(p+vec3(0.,17.7,0.),s+5));}
+void main(){ivec3 c=cell(N);vec3 p=vec3(c)+.5,x=p*H-vec3(SZ.x*.5,0.,SZ.z*.5),v=get(MID,c,N).xyz*H,f=vec3(0.);vec4 d=tri(D,p*UP,M);
+  f.y+=LIFT*d.y-WEIGHT*d.x;f-=v*DRAG;float here=clamp(d.x*2.+d.y*3.+d.w*3.,0.,1.);
+  if(SWIRL>0.){const ivec2 e=ivec2(1,0);vec3 n=vec3(get(CU,c+e.xyy,N).w-get(CU,c-e.xyy,N).w,get(CU,c+e.yxy,N).w-get(CU,c-e.yxy,N).w,get(CU,c+e.yyx,N).w-get(CU,c-e.yyx,N).w);f+=SWIRL*H*cross(n/(length(n)+1e-4),get(CU,c,N).xyz)*min(here*4.,1.);}
+  if(SHRED>0.){float hot=clamp(d.w*1.5+d.y*(1.5-d.y)*1.2,0.,1.);if(hot>.01)f+=SHRED*hot*storm(x*(5./max(SZ.y,.01))*3.+vec3(0.,-TI*2.6,0.),SEED+11);}
+  for(int i=0;i<EMN;i++){vec4 e=EM[i*${ROWS + 2}+${ROWS + 1}];float on=EM[i*${ROWS + 2}+${ROWS}].w;if(on<=0.||dot(e.xyz,e.xyz)==0.)continue;${SHAPE_OF('EM', 'i', ROWS + 2)}f+=body(s,x)*on*(e.xyz-v)*14.;}
+  for(int i=0;i<FON;i++){vec4 a=FO[i*3],b=FO[i*3+1],g=FO[i*3+2];int k=int(a.w);vec3 r=x-a.xyz;float far=length(r),w=b.w>0.?smoothstep(b.w,0.,far):1.;
+    if(k==0)f+=(b.xyz*g.x-v)*2.*w*(b.w>0.?1.:max(here,.25));else if(k==1)f+=r/(far+1e-3)*g.x*w;
+    else if(k==2){vec3 n=normalize(b.xyz+1e-6),q=r-n*dot(r,n);float l=length(q);w=b.w>0.?smoothstep(b.w,0.,l):1.;f+=(cross(n,q/(l+1e-3))*g.x-q/(l+1e-3)*abs(g.x)*.35)*w;}
+    else if(k==3)f+=storm(x*g.y+vec3(0.,-TI*g.z,TI*g.z*.3),SEED+23+i)*g.x*w*max(here,.05);else f-=v*g.x*w;}
+  o=vec4(f,0.);}`;
+/** Puts the push on the sides of the cubes, and stops the air at walls and things. */
+const APPLY = `uniform sampler2D V,F;uniform Grid N;uniform float DT,H;uniform vec3 LO;${SOLIDS}out vec4 o;void main(){ivec3 c=cell(N);vec3 v=get(V,c,N).xyz,a=get(F,c,N).xyz;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;v[i]+=.5*(a[i]+get(F,c-e,N)[i])*DT;if(c[i]==0)v[i]*=LO[i];
+#ifdef SOLID
+  vec4 s=get(SO,c,N),t=get(SO,c-e,N);if(s.a>.5||t.a>.5)v[i]=s.a>.5?s[i]:t[i];
+#endif
+  }o=vec4(clamp(v,-H*8./DT,H*8./DT),0.);}`;
+/** How much air piles up in each cube: this is what the pressure has to undo. Burning wants some of it. */
+const PILE = `uniform sampler2D V,D;uniform Grid N,M;uniform float UP,DT,GAS;uniform vec4 B1;uniform vec3 HI;${BURNS}${BODY}${LIST('EM', MOST_EMITTERS, ROWS + 2)}${SOLIDS}uniform sampler2D P;out vec4 o;void main(){ivec3 c=cell(N);vec3 a=get(V,c,N).xyz;float s=0.;for(int i=0;i<3;i++){ivec3 e=c;e[i]++;s+=(e[i]==N.n[i]?a[i]*HI[i]:get(V,e,N)[i])-a[i];}
+  vec4 d=tri(D,(vec3(c)+.5)*UP,M);float b=burns(d.y,d.z)/DT;s-=GAS*b*H;vec3 x=(vec3(c)+.5)*H-vec3(SZ.x*.5,0.,SZ.z*.5);
+  for(int i=0;i<EMN;i++){float w=EM[i*${ROWS + 2}+${ROWS + 1}].w*EM[i*${ROWS + 2}+${ROWS}].w;if(w==0.)continue;${SHAPE_OF('EM', 'i', ROWS + 2)}s-=w*body(s,x)*H;}
+  if(shut(c,N))s=0.;o=vec4(get(P,c,N).x*.9,s,0.,0.);}`.replace('s-=w*body(s,x)*H', 'pile-=w*body(s,x)*H').replace('float s=0.;for', 'float pile=0.;for').replace('s+=(e[i]', 'pile+=(e[i]').replace('s-=GAS*b*H', 'pile-=GAS*b*H').replace('if(shut(c,N))s=0.;', 'if(shut(c,N))pile=0.;').replace('.x*.9,s,', '.x*.9,pile,');
+/** The six cubes next to one. Behind an open side the pressure is none, behind a wall it is the same as here. */
+const NEXT = `uniform vec3 LO,HI;${SOLIDS}
+void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(c[i]==0)d+=2.*LO[i];else if(!shut(c-e,N)){s+=get(P,c-e,N).x;d+=1.;}if(c[i]==N.n[i]-1)d+=2.*HI[i];else if(!shut(c+e,N)){s+=get(P,c+e,N).x;d+=1.;}}}`;
+const SMOOTH = `uniform sampler2D P;uniform Grid N;uniform int ODD;${NEXT}out vec4 o;void main(){ivec3 c=cell(N);o=get(P,c,N);if(((c.x+c.y+c.z)&1)!=ODD||shut(c,N))return;float s,d;next(P,c,N,s,d);if(d>0.)o.x=(s-o.y)/d;}`;
+/** What is still wrong on the finer box is the task for the coarser one. */
+const LESS = `uniform sampler2D P;uniform Grid N,C;${NEXT}out vec4 o;void main(){ivec3 c=cell(C)*2;float r=0.;for(int i=0;i<8;i++){ivec3 q=c+ivec3(i&1,(i>>1)&1,i>>2);if(shut(q,N))continue;float s,d;next(P,q,N,s,d);vec2 v=get(P,q,N).xy;r+=v.y-(s-v.x*d);}o=vec4(0.,r*.5,0.,0.);}`;
+const MORE = `uniform sampler2D P,Q;uniform Grid N,C;${SOLIDS}uniform vec3 LO,HI;out vec4 o;void main(){ivec3 c=cell(N),b=c>>1,e=(c&1)*2-1;o=get(P,c,N);if(shut(c,N))return;float s=0.;for(int i=0;i<8;i++){ivec3 t=ivec3(i&1,(i>>1)&1,i>>2),q=b+t*e;vec3 w=mix(vec3(.75),vec3(.25),vec3(t));float k=w.x*w.y*w.z;for(int j=0;j<3;j++){if(q[j]<0)k*=1.-2.*LO[j];if(q[j]>=C.n[j])k*=1.-2.*HI[j];}s+=k*get(Q,q,C).x;}o.x+=s*1.08;}`;
+const COARSE = 'uniform sampler2D SO;uniform Grid N,C;out vec4 o;void main(){ivec3 c=cell(C)*2;vec4 s=vec4(0.);for(int i=0;i<8;i++)s+=get(SO,c+ivec3(i&1,(i>>1)&1,i>>2),N);o=vec4(0.,0.,0.,s.a>4.5?1.:0.);}';
+/** Takes the pressure out of the flow. */
+const FREE = `uniform sampler2D V,P;uniform Grid N;uniform vec3 LO;${SOLIDS}out vec4 o;void main(){ivec3 c=cell(N);vec3 v=get(V,c,N).xyz;float p=get(P,c,N).x;bool in_=shut(c,N);for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(c[i]==0)v[i]=LO[i]>0.?v[i]-2.*p:0.;else if(!in_&&!shut(c-e,N))v[i]-=p-get(P,c-e,N).x;}o=vec4(v,0.);}`;
+const THINGS = `uniform Grid N;${BODY}${LIST('SD', MOST_SOLIDS, ROWS + 1)}out vec4 o;void main(){vec3 x=(vec3(cell(N))+.5)*H-vec3(SZ.x*.5,0.,SZ.z*.5);o=vec4(0.);for(int i=0;i<SDN;i++){${SHAPE_OF('SD', 'i', ROWS + 1)}if(body(s,x)>=.5)o=vec4(SD[i*${ROWS + 1}+${ROWS}].xyz,1.);}}`;
+/** What is left over after solving, for tests. */
+export const LEFT = `uniform sampler2D V;uniform Grid N;uniform vec3 HI;${SOLIDS}out vec4 o;void main(){ivec3 c=cell(N);vec3 a=get(V,c,N).xyz;float s=0.;for(int i=0;i<3;i++){ivec3 e=c;e[i]++;s+=(e[i]==N.n[i]?a[i]*HI[i]:get(V,e,N)[i])-a[i];}o=vec4(shut(c,N)?0.:s,0.,0.,1.);}`;
+
+const turned = (d: V3): number[][] => { const [a, b, c] = d.map((x) => (x * Math.PI) / 180), [sa, ca, sb, cb, sc, cc] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(c), Math.cos(c)]; return [[cb * cc, cb * sc, -sb], [sa * sb * cc - ca * sc, sa * sb * sc + ca * cc, sa * cb], [ca * sb * cc + sa * sc, ca * sb * sc - sa * cc, ca * cb]]; };
+const rows = (s: Shape): number[] => { const r = turned(s.turn); return [SHAPE_KINDS.indexOf(s.kind), s.soft, s.rough, s.grain, ...s.pos, s.pace, ...r[0], 0, ...r[1], 0, ...r[2], 0, ...s.size, 0]; };
+const list = (most: number, each: number, l: number[][]) => { const d = new Float32Array(most * each * 4); l.slice(0, most).forEach((x, i) => d.set(x, i * each * 4)); return d; };
+/** Cubes in the air, for a box and how fine it is. Always a multiple of 8, so the coarser boxes fit. */
+export const cubesOf = (b: Box): V3 => { const long = Math.max(...b.size), eight = (x: number) => Math.max(16, Math.round((x / long) * b.detail / 8) * 8); return b.size.map(eight) as V3; };
+
+type Level = { g: Grid; p: Pair; solid?: Tex };
+export class Solver {
+  readonly n: Grid; readonly m: Grid; readonly h: number; readonly size: V3; private v: Pair; private d: Pair; private carried: Tex; private mid: Tex; private f: Tex; private curl: Tex; private levels: Level[] = []; private blank: Tex; /** Steps made since the start. */ steps = 0; time = 0;
+  constructor(readonly card: Card, readonly box: Box) {
+    const n = cubesOf(box); this.n = gridOf(n); this.m = gridOf(n.map((x) => x * box.fine) as V3); this.h = Math.max(...box.size) / Math.max(...n); this.size = n.map((x) => x * this.h) as V3;
+    const { w, h } = this.n, m = this.m; this.v = card.pair(w, h); this.d = card.pair(m.w, m.h); this.carried = card.tex(m.w, m.h); this.mid = card.tex(w, h); this.f = card.tex(w, h); this.curl = card.tex(w, h); this.blank = card.tex(1, 1);
+    for (let g = this.n; ; g = gridOf(g.n.map((x) => x / 2) as V3)) { this.levels.push({ g, p: card.pair(g.w, g.h, 'rg32') }); if (g.n.some((x) => x % 2 || x <= 4)) break; }
+  }
+  /** Smoke, heat, fuel and flame in each fine cube. */
+  get smoke() { return this.d.a; } get flow() { return this.v.a; }
+  /** Bytes it takes up on the graphics card. */
+  get bytes() { return (this.n.w * this.n.h * 5 + this.m.w * this.m.h * 3) * 8 + this.levels.reduce((a, l) => a + l.g.w * l.g.h * 16, 0); }
+  reset() { this.card.clear(this.v.a, this.v.b, this.d.a, this.d.b, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.steps = 0; this.time = 0; }
+  drop() { this.card.free(this.v, this.d, this.carried, this.mid, this.f, this.curl, this.blank, ...this.levels.flatMap((l) => [l.p, l.solid])); }
+
+  step(s: Scene, dt: number) {
+    const c = this.card, { n, m, h } = this, ph = s.physics, b = s.box, on = Number, LO = [on(!b.sides), on(!b.floor), on(!b.sides)], HI = [on(!b.sides), on(!b.top), on(!b.sides)], UP = b.fine, solid = s.solids.length > 0, D = solid ? '#define SOLID\n' : '';
+    const base = { N: n, M: m, H: h, DT: dt, UP, SZ: this.size, TI: this.time, SEED: { i: Math.round(s.seed) }, PIC: s.picture ?? this.blank, LO, HI }, use = (...k: (keyof typeof base)[]) => Object.fromEntries(k.map((x) => [x, base[x]])) as Record<string, Val>;
+    const EM = { EM: list(MOST_EMITTERS, ROWS + 2, s.emitters.map((e) => [...rows(e.shape), e.smoke, e.fuel, e.heat, e.on, ...e.push, e.blast])), EMN: { i: Math.min(MOST_EMITTERS, s.emitters.length) } }, body = use('SZ', 'TI', 'H', 'SEED', 'PIC'), B1 = [ph.burn, ph.ignite, ph.warm, ph.soot], B2 = [ph.cool, Math.exp(-ph.fade * dt), Math.max(0.01, ph.life), 0];
+    if (solid) this.things(s, body); const so: Record<string, Val> = solid ? { SO: this.levels[0].solid! } : {};
+    c.run(MIDDLE, [this.mid], { ...use('N', 'H', 'HI'), V: this.v.a });
+    c.run(CARRY, [this.carried], { ...use('N', 'M', 'UP', 'DT'), MID: this.mid, D: this.d.a });
+    c.turn(D + BURN, this.d, 'D', { ...body, ...use('N', 'M', 'UP', 'DT', 'LO', 'HI'), ...EM, ...so, MID: this.mid, A: this.carried, SHARP: ph.sharp, B1, B2 });
+    c.turn(FLOW, this.v, 'V', { ...use('N', 'DT'), MID: this.mid });
+    c.run(MIDDLE, [this.mid], { ...use('N', 'H', 'HI'), V: this.v.a }); if (ph.swirl > 0) c.run(CURL, [this.curl], { N: n, MID: this.mid });
+    c.run(PUSH, [this.f], { ...body, ...use('N', 'M', 'UP'), ...EM, MID: this.mid, D: this.d.a, CU: this.curl, SWIRL: ph.swirl, SHRED: ph.shred, LIFT: ph.lift, WEIGHT: ph.weight, DRAG: ph.drag, FO: list(MOST_FORCES, 3, s.forces.map((f) => [...f.pos, FORCE_KINDS.indexOf(f.kind), ...f.dir, f.radius, f.power, f.grain, f.pace, 0])), FON: { i: Math.min(MOST_FORCES, s.forces.length) } });
+    c.turn(D + APPLY, this.v, 'V', { ...use('N', 'DT', 'H', 'LO'), ...so, F: this.f });
+    const top = this.levels[0]; c.turn(D + PILE, top.p, 'P', { ...body, ...use('N', 'M', 'UP', 'DT', 'HI'), ...EM, ...so, V: this.v.a, D: this.d.a, GAS: ph.gas, B1 });
+    for (let i = 0; i < Math.max(1, Math.round(ph.rounds)); i++) this.round(0, D, LO, HI);
+    c.turn(D + FREE, this.v, 'V', { ...use('N', 'LO'), ...so, P: top.p.a }); this.steps++; this.time += dt;
+  }
+  private things(s: Scene, body: Record<string, Val>) {
+    const c = this.card; this.levels.forEach((l, i) => { l.solid ??= c.tex(l.g.w, l.g.h, 'rgba16', false); if (!i) c.run(THINGS, [l.solid], { ...body, N: l.g, SD: list(MOST_SOLIDS, ROWS + 1, s.solids.map((x) => [...rows(x.shape), ...x.vel, 0])), SDN: { i: Math.min(MOST_SOLIDS, s.solids.length) } }); else { const up = this.levels[i - 1]; c.run(COARSE, [l.solid], { SO: up.solid!, N: up.g, C: l.g }); } });
+  }
+  /** Once down to the coarsest box and up again. */
+  private round(i: number, D: string, LO: number[], HI: number[]) {
+    const c = this.card, l = this.levels[i], so: Record<string, Val> = l.solid && D ? { SO: l.solid } : {}, smooth = (k: number, turn = 0) => { for (let j = 0; j < k * 2; j++) c.turn(D + SMOOTH, l.p, 'P', { ...so, N: l.g, LO, HI, ODD: { i: (j + turn) & 1 } }); }, low = this.levels[i + 1];
+    if (!low) { smooth(12); return; } smooth(i ? 2 : 1);
+    c.run(D + LESS, [low.p.a], { ...so, P: l.p.a, N: l.g, C: low.g, LO, HI }); this.round(i + 1, D, LO, HI);
+    c.turn(D + MORE, l.p, 'P', { ...so, Q: low.p.a, N: l.g, C: low.g, LO, HI }); smooth(i ? 2 : 1);
+  }
+  /** The most and the average that still piles up, for tests. */
+  left(s: Scene): Record<string, Val> { return { V: this.v.a, N: this.n, HI: [Number(!s.box.sides), Number(!s.box.top), Number(!s.box.sides)], ...(this.levels[0].solid && s.solids.length ? { SO: this.levels[0].solid } : {}) }; }
+}
