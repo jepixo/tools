@@ -1,6 +1,6 @@
 # Cloth
 
-Cloth inside the node graph of the Video Studio: it falls, folds, touches itself, stretches, tears and is sewn. It runs live, and it can be baked like fire and water.
+Cloth inside the node graph of the Video Studio: it falls, folds, touches itself, stretches, tears and is sewn. It runs live, and it can be baked like fire and water. While somebody watches, a worker takes the steps beside the picture. Exports and exact pictures take them in order on the page, so they are always the same.
 
 ## Nodes
 Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams sew two pieces together, Forces and Solids are those of fire, and so are Lights, Camera and Shapes.
@@ -9,6 +9,7 @@ Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams se
 - The Cloth Picture has four outputs: the finished picture, Shadow, Light and Tension.
 - A Mannequin is a person made of one mesh that bones move. Cloth lies on the mesh itself.
 - `cloth/presets.ts` holds whole cloths. Each arrives as one group with its few dials.
+- No ready-made cloth has a floor. A shadow falls only on what is drawn, like a table or a stage, and scraps that tear off fall out of the frame. The Cloth Simulation can still have a floor, where a scene has something to be one.
 
 ## The solver (`cloth/solver.ts`, `cloth/core/cloth.c`)
 - It runs on the processor in WebAssembly with SIMD, sixty steps a second, each made of many small steps (XPBD). `build.sh` turns the C into `core.ts`.
