@@ -12,6 +12,26 @@ const rest = (sim: Piece, more: Record<string, Piece>, look: { dye?: Record<stri
 /** Hot yellow, orange where it cools, dark red at the tips, and a hint of blue where the fuel is fresh. */
 const REAL = { kelvin: 2200, contrast: 2, bright: 8, blue: 0.25, 'smoke.r': 0.55, 'smoke.g': 0.54, 'smoke.b': 0.54 };
 const stops = (l: number[][]) => Object.assign({ n: l.length }, ...l.map(([p, r, g, b], i) => ({ [`p${i}`]: p, [`r${i}`]: r, [`g${i}`]: g, [`b${i}`]: b }))) as Record<string, number>;
+/** Ready-made looks: Fire Colours that are already set. Heat, flame and smoke of each place decide what it shows, as with a VDB file in a 3D program, and every slider stays open.
+ *  A contrast of 2.4 is what the eye sees of real glowing things: at these heats twice as hot is some four thousand times as bright. */
+export interface FireLook { id: string; name: string; words: string; v: Record<string, number> }
+const grey = (x: number, g = x, b = x) => ({ 'smoke.r': x, 'smoke.g': g, 'smoke.b': b }), tint = (k: string, [r, g, b]: number[]) => ({ [`${k}.r`]: r, [`${k}.g`]: g, [`${k}.b`]: b });
+export const FIRE_LOOKS: FireLook[] = [
+  { id: 'wood', name: 'Wood fire look', words: 'real realistic blackbody temperature natural campfire', v: { kelvin: 2150, contrast: 2.4, bright: 9, thick: 2.5, blue: 0.2, dense: 4, ...grey(0.45, 0.44, 0.43) } },
+  { id: 'candle', name: 'Candle look', words: 'real realistic soft small warm', v: { kelvin: 1950, contrast: 1.6, bright: 5, thick: 2, blue: 0.8, dense: 1, ...grey(0.7) } },
+  { id: 'petrol', name: 'Petrol fire look', words: 'real realistic fuel oil gasoline soot dirty black', v: { kelvin: 2050, contrast: 2.8, bright: 14, thick: 6, dense: 16, lit: 1.6, ...grey(0.1, 0.09, 0.085) } },
+  { id: 'fireball', name: 'Fireball look', words: 'real realistic explosion blast film hot bright', v: { kelvin: 2500, contrast: 2.8, bright: 34, thick: 7, dense: 7, lit: 1.5, ...grey(0.22, 0.2, 0.185) } },
+  { id: 'gas', name: 'Gas flame look', words: 'real realistic blue burner stove clean', v: { kelvin: 2300, contrast: 3, bright: 9, thick: 1.6, blue: 2, dense: 0.4, ...grey(0.7) } },
+  { id: 'torch', name: 'White-hot look', words: 'welding cutting jet thruster plasma blue white', v: { kelvin: 9000, contrast: 0.7, bright: 6, thick: 3, dense: 1.5, ...grey(0.75) } },
+  { id: 'embers', name: 'Dying embers look', words: 'glow coal ash red dark', v: { kelvin: 1450, contrast: 1.8, bright: 5, thick: 4, dense: 6, lit: 1.5, ...grey(0.3, 0.29, 0.28) } },
+  { id: 'steam', name: 'Steam look', words: 'white cloud vapour fog mist clean smoke', v: { bright: 0, dense: 9, ...grey(0.95, 0.96, 0.98) } },
+  { id: 'soot', name: 'Black smoke look', words: 'oil dark thick smoke soot', v: { kelvin: 1900, contrast: 2.6, bright: 8, dense: 24, ...grey(0.045, 0.042, 0.04) } },
+  { id: 'dust', name: 'Dust look', words: 'sand desert dirt brown', v: { bright: 0, dense: 10, ...grey(0.72, 0.53, 0.35) } },
+  { id: 'spell', name: 'Green spell look', words: 'magic ghost poison toxic fantasy', v: { by: 1, ...tint('core', [0.85, 1, 0.8]), ...tint('middle', [0.12, 0.95, 0.35]), ...tint('edge', [0, 0.2, 0.14]), bright: 6, contrast: 1.3, dense: 3, ...grey(0.3, 0.4, 0.36) } },
+  { id: 'violet', name: 'Violet energy look', words: 'magic purple plasma power fantasy', v: { by: 1, ...tint('core', [1, 0.85, 1]), ...tint('middle', [0.62, 0.2, 1]), ...tint('edge', [0.12, 0.02, 0.5]), bright: 7, contrast: 1.3, dense: 3, ...grey(0.35, 0.3, 0.45) } },
+];
+/** A node with one of the looks. */
+export const lookNode = (k: FireLook): Partial<ColourNode> => ({ kind: 'shade', op: 'firedye', name: k.name, v: Object.fromEntries(Object.entries(k.v).map(([d, x]) => [`s.firedye.${d}`, x])) });
 export const FIRE_SETS: FireSet[] = [
   { id: 'camp', name: 'Campfire', words: 'camp bonfire flames', nodes: rest({ op: 'firesim', ins: { e1: 'emit' }, v: { curls: 0.3 } }, { shape: { op: 'fireshape' }, emit: { op: 'fireemit', ins: { shape: 'shape' } } }, { dye: REAL }) },
   { id: 'torch', name: 'Torch in the wind', words: 'torch candle wind', nodes: rest({ op: 'firesim', ins: { e1: 'emit', o1: 'wind' }, v: { ...v3('size', [2, 2, 1]), lift: 13, shred: 12, life: 0.16, fade: 0.9, curls: 0.3 } }, { shape: { op: 'fireshape', v: { ...v3('pos', [-0.45, 0.35, 0]), ...v3('size', [0.12, 0.05, 0.12]), kind: 2 } }, emit: { op: 'fireemit', ins: { shape: 'shape' }, v: { fuel: 1 } }, wind: { op: 'fireforce', v: { ...v3('dir', [1, 0, 0]), power: 2.2 } } }, { eye: { far: 1.1 }, dye: REAL }) },
