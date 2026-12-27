@@ -19,12 +19,12 @@ const ago = (t: number) => {
   return m > -60 ? f.format(m, 'minute') : m > -1440 ? f.format(Math.round(m / 60), 'hour') : f.format(Math.round(m / 1440), 'day');
 };
 
-const Sheet: React.FC<{ className: string; label: string; onClose: () => void; children: React.ReactNode }> = ({ className, label, onClose, children }) => {
+const Sheet: React.FC<{ className: string; label: string; /** How much is in it. */ count?: string; onClose: () => void; children: React.ReactNode }> = ({ className, label, count, onClose, children }) => {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); }, []);
   return (
     <dialog ref={ref} className={`sheet ${className}`} aria-label={label} onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="sheet-in"><header><h2>{label}</h2><button type="button" className="sheet-x" aria-label={S.close} onClick={onClose}><IconX size={22} /></button></header>{children}</div>
+      <div className="sheet-in"><header><h2>{label}</h2>{count && <span className="sheet-count">{count}</span>}<button type="button" className="sheet-x" aria-label={S.close} onClick={onClose}><IconX size={22} /></button></header>{children}</div>
     </dialog>
   );
 };
@@ -120,6 +120,8 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
   const row = (t: ToolDefinition, extra?: React.ReactNode, label = t.name) => <button key={t.id} type="button" className="sheet-row" style={hue(t)} onClick={() => onOpen(t)}><ToolIcon id={t.id} /><span>{label}</span>{extra}</button>;
   const cats = Object.keys(CATEGORY_HUE) as ToolCategory[];
   const studios = ['image-studio', 'audio-studio', 'video-studio', 'document-studio', 'sheet-studio', 'slides-studio'].map(byId).filter((t) => !!t);
+  // What the menu lists: the studios on top, then each category. The other name of PDF Studio is left out.
+  const shelves = cats.map((c) => ({ c, list: tools.filter((t) => t.category === c && !studios.includes(t) && t.id !== 'unified-studio') })), listed = studios.length + shelves.reduce((n, s) => n + s.list.length, 0);
 
   return (
     <div ref={root} className="landing" data-theme={theme} data-tool={tool ? '' : undefined} data-roomy={roomy ? (chat ? 'ask' : '') : undefined} data-one={held === 1 ? '' : undefined} data-empty={held ? undefined : ''} data-stage={pick && wide ? '' : undefined} data-picked={pick ? '' : undefined}>
@@ -170,10 +172,10 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
       {tool && <ToolView key={tool.id} tool={as(tool)} related={related} onClose={onClose} onOpen={onOpen} onAsk={roomy ? () => setChat(!chat) : undefined} asking={chat}>{body}</ToolView>}
 
       {sheet === 'tools' && (
-        <Sheet className="sheet-tools" label={S.navTools} onClose={close}>
+        <Sheet className="sheet-tools" label={S.navTools} count={tr('shell.count.tools', { count: listed })} onClose={close}>
           <div className="sheet-studios">{studios.map((t) => row(t, null, t.id === 'audio-studio' ? S.navAudio : t.id === 'video-studio' ? 'Video studio' : t.id === 'image-studio' ? S.navStudio : t.name))}</div>
           <div className="sheet-list">
-            {cats.map((c) => <section key={c} style={{ '--hue': CATEGORY_HUE[c] } as React.CSSProperties}><h3>{tr(`shell.category.${c}`)}</h3><div>{tools.filter((t) => t.category === c && !studios.includes(t) && t.id !== 'unified-studio' /* the same as PDF Studio */).map((t) => row(t))}</div></section>)}
+            {shelves.map(({ c, list }) => <section key={c} style={{ '--hue': CATEGORY_HUE[c] } as React.CSSProperties}><h3>{tr(`shell.category.${c}`)} <span className="sheet-count" aria-label={tr('shell.count.tools', { count: list.length })}>{list.length}</span></h3><div>{list.map((t) => row(t))}</div></section>)}
           </div>
           <footer>
             <div className="sheet-lang" role="group" aria-label={S.language}>{LOCALES.map((l) => <button key={l} type="button" lang={l} aria-pressed={l === locale} onClick={() => setLocale(l)}>{LOCALE_NAMES[l]}</button>)}</div>

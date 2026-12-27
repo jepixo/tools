@@ -99,6 +99,7 @@ const shell: Record<keyof typeof en, Message> = {
   'shell.count.pdf': '{count} PDF',
   'shell.count.audio': { one: '{count} ഓഡിയോ ഫയൽ', other: '{count} ഓഡിയോ ഫയലുകൾ' },
   'shell.count.video': { one: '{count} വീഡിയോ', other: '{count} വീഡിയോകൾ' },
+  'shell.count.tools': { one: '{count} ടൂൾ', other: '{count} ടൂളുകൾ' },
   'shell.filesMore': 'എല്ലാ ഫയലുകളും കാണിക്കുക',
   'shell.filesLess': 'കുറച്ച് ഫയലുകൾ കാണിക്കുക',
   'shell.close': 'അടയ്ക്കുക',

@@ -13,6 +13,8 @@
 }
 .landing button, .landing a { letter-spacing: inherit; color: inherit; }
 .landing button { border: 0; background: none; padding: 0; }
+/* Names and titles are pressed here, not read out of: a tap or a long press must not select them. */
+:is(.landing-title, .logo-home, .landing-links, .belt-stage, .toolbox, .ask-name, .ask-more, .sheet h2, .sheet h3, .sheet-row, .sheet-lang) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .landing-mark { position: absolute; top: 0; right: -1vw; width: 92vw; aspect-ratio: 947/297; background: var(--mark); -webkit-mask: url(/jpxo.svg) center / contain no-repeat; mask: url(/jpxo.svg) center / contain no-repeat; pointer-events: none; }
 
 /* Belts and lights */
@@ -106,12 +108,14 @@
 .sheet { position: fixed; inset: 0; margin: 0; padding: 0; border: 0; max-width: none; max-height: none; background: var(--ground); color: var(--text); letter-spacing: -.035em; font-size: 15px; box-shadow: 0 10px 50px rgba(0,0,0,.35); }
 .sheet::backdrop { background: rgba(31,31,31,.45); }
 .sheet-in { display: flex; flex-direction: column; height: 100%; } .sheet header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 12px 24px; } .sheet h2 { font: 400 52px/.8 'Micro 5', var(--indic-x), var(--pixel); letter-spacing: 0; color: var(--big); }
+.sheet-count { font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; } .landing[data-theme=dark] .sheet-count { color: #bfbfbf; } .sheet header .sheet-count { margin: 0 auto 0 14px; align-self: end; } .sheet h3 .sheet-count { margin-inline-start: 4px; opacity: .8; }
 .sheet-x { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; } .sheet-x:hover { background: var(--box) !important; }
 .sheet-tools { width: min(620px, 100vw); height: 100dvh; right: auto; animation: slide 260ms var(--ease); } @keyframes slide { from { transform: translateX(-40px); opacity: 0; } }
 .sheet-recents { width: min(420px, 94vw); height: min(560px, 70dvh); inset: auto 1.1% 2.6% auto; border-radius: 18px; animation: rise 220ms var(--ease); } @keyframes rise { from { transform: translateY(20px); opacity: 0; } }
 .sheet-studios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 4px 20px 14px; } .sheet-studios .sheet-row { background: var(--box); padding: 14px; font-size: 16px; font-weight: 500; }
 .sheet-studios .tool-glyph { color: var(--hue); font-size: 26px; }
 .sheet-list { flex: 1; min-height: 0; overflow: auto; padding: 0 20px 20px; } .sheet-list section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 0 10px; }
+/* Hundreds of icons: those out of sight are drawn when they come near. */ .sheet-list section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 .sheet h3 { margin: 18px 4px 6px; font-size: 14px; font-weight: 500; color: var(--soft); } .landing[data-theme=dark] .sheet :is(h3, small, .sheet-empty) { color: #bfbfbf; }
 .sheet-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 10px !important; border-radius: 12px; text-align: start; } .sheet-row .tool-glyph { font-size: 21px; transition: background-color 150ms, transform 300ms var(--back); } .sheet-row:hover, .sheet-row:focus-visible { background: var(--box) !important; } .sheet-row:hover .tool-glyph { background: var(--hue); transform: scale(1.12) rotate(-6deg); } .sheet-row small { margin-inline-start: auto; color: var(--soft); white-space: nowrap; } .sheet-row span:nth-child(2) { min-width: 0; }
 .sheet-empty { padding: 30px 10px; text-align: center; color: var(--soft); }
