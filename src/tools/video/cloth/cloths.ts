@@ -5,7 +5,7 @@ import { isFire, kinOf, opt } from '../fire/nodes';
 import { bringIn, type Kind, type Work } from '../water/runs';
 import { Tailor, type Moment, type Print, type Show } from './look';
 import { clothAt, clothLook, clothOf, clothTiming, clothWait, fitsOf, piecesOf } from './nodes';
-import { Solver } from './solver';
+import { Solver, type Hand } from './solver';
 import type { Order, Reply } from './cloth.worker';
 
 const SHOWN: Partial<Record<Ask['step']['show'], Show>> = { shade: 'shadow', light: 'light', taut: 'taut' };
@@ -15,6 +15,9 @@ const AHEAD = 4;
 export class ClothWork implements Work {
   steps = 0; away = false; due = 0; private crew?: Worker; private alone = typeof Worker === 'undefined'; private turn = 0; private last?: { m: Moment; time: number }; private again?: () => void; private cloth?: Solver; private tailor?: Tailor; private prints: { shot: Shot; tex: Tex }[] = []; private seen = 0; private now = 0;
   constructor(private card: Card) {}
+  /** What fingers in the player hold. It moves on for a while after they let go, also while the film stands still. */ private fingers: Hand[] = []; private until = 0;
+  pull(l: Hand[]) { this.fingers = l; if (!l.length) this.until = performance.now() + 2500; }
+  get held() { return this.fingers.length > 0 || performance.now() < this.until; }
   reset() { this.cloth = undefined; this.steps = 0; this.away = false; this.due = 0; this.turn++; }
   get full() { return this.away && this.due >= AHEAD; }
   private hire(): Worker | undefined {
@@ -24,13 +27,14 @@ export class ClothWork implements Work {
   }
   drop() { this.crew?.terminate(); this.crew = undefined; this.turn++; this.tailor?.drop(); this.card.free(...this.prints.map((p) => p?.tex)); this.cloth = undefined; }
   step(l: ColourNode[], q: Ask, time: number, dt: number) {
-    const sim = clothOf(l, q.step.id)!, first = !this.cloth && !this.away; if (first) this.sheets = piecesOf(l, sim, q.prints); this.now = time; const s = clothAt(l, sim, time, this.sheets); if (!s.pieces.length) { this.steps++; return; }
+    const sim = clothOf(l, q.step.id)!, first = !this.cloth && !this.away; if (first) this.sheets = piecesOf(l, sim, q.prints); this.now = time; const s = clothAt(l, sim, time, this.sheets); if (this.fingers.length && q.how !== 'exact') s.hands = [...(s.hands ?? []), ...this.fingers]; if (!s.pieces.length) { this.steps++; return; }
     // A film that runs fast takes several steps, so that none gets too long.
     const all = dt * 60, n = Math.max(1, Math.ceil(all / 1.3)), crew = q.how === 'exact' || this.cloth ? undefined : this.hire(); this.steps++;
     if (crew) { if (first) this.last = undefined; this.away = true; this.due++; this.again = q.again; crew.postMessage({ turn: this.turn, anew: first, scene: first ? s : { ...s, pieces: s.pieces.map((p) => ({ ...p, piece: { ...p.piece, mask: undefined } })) }, paces: Array.from({ length: n }, () => all / n), time } satisfies Order); return; }
     this.cloth ??= new Solver(s); for (let i = 0; i < n; i++) this.cloth.step({ ...s, pace: all / n });
   }
   private sheets: ReturnType<typeof piecesOf> = [];
+  /** The cloth as it is now. */ get moment(): Moment | undefined { return this.now_()?.m; }
   /** Where the cloth is now, and at which moment that was. */
   now_(): { m: Moment; time: number } | undefined { const { cloth } = this; return this.away ? this.last : cloth && { m: { mesh: cloth.m, x: cloth.x, taut: cloth.taut, sewn: cloth.sewn() }, time: this.now }; }
   paint(l: ColourNode[], q: Ask, w: number, h: number) {
@@ -40,7 +44,7 @@ export class ClothWork implements Work {
   }
 }
 /** Settings of a fabric that decide how it falls. The others only decide how it looks. */
-const FEEL = ['weight', 'stiff', 'give', 'slant', 'calm', 'thick', 'grip', 'tear', 'uneven', 'tears'].map((k) => `s.clothfabric.${k}`), PRINTED = ['many', 'fit'].map((k) => `s.clothpiece.${k}`);
+const FEEL = ['weight', 'stiff', 'give', 'slant', 'calm', 'thick', 'grip', 'tear', 'uneven', 'crook', 'tears'].map((k) => `s.clothfabric.${k}`), PRINTED = ['many', 'fit'].map((k) => `s.clothpiece.${k}`);
 const some = (v: Record<string, number>, on: (k: string) => boolean) => Object.fromEntries(Object.entries(v).filter(([k]) => on(k)));
 /** What decides how cloth moves. What is printed on it does so only where it is cut like its print. */
 const moves = (l: ColourNode[], sim: ColourNode) => { const cut = (n: ColourNode) => opt(n, 'kind') === 3, plain = l.map((n) => (n.op === 'clothpiece' && !cut(n) && n.ins?.print ? { ...n, ins: Object.fromEntries(Object.entries(n.ins).filter(([k]) => k !== 'print')) } : n)); return kinOf(plain, sim.id).map((n) => (n.op === 'clothfabric' ? { ...n, v: some(n.v, (k) => FEEL.includes(k)) } : n.op === 'clothpiece' ? { ...n, v: some(n.v, (k) => !PRINTED.includes(k)) } : n)); };

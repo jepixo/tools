@@ -1,14 +1,18 @@
 # Cloth
 
-Cloth inside the node graph of the Video Studio: it falls, folds, touches itself, stretches, tears and is sewn. It runs live, and it can be baked like fire and water.
+Cloth inside the node graph of the Video Studio: it falls, folds, touches itself, stretches, tears and is sewn. It runs live, and it can be baked like fire and water. While somebody watches, a worker takes the steps beside the picture. Exports and exact pictures take them in order on the page, so they are always the same.
 
 ## Nodes
-Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams sew two pieces together, Forces and Solids are those of fire, and so are Lights, Camera and Shapes.
-- A Cloth Piece takes a picture, a film or a text as its Print. Cut like its print takes away what is see-through there. Blown up pushes it out to its front, as air in a cushion does.
-- A Fabric holds how cloth falls and how it looks. `cloth/fabrics.ts` has eight ready ones.
+Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams sew two pieces together, Tear Lines say where one gives way, Forces and Solids are those of fire, and so are Lights, Camera and Shapes.
+- A Cloth Piece takes a picture, a film or a text as its Print. Cut like its print takes away what is see-through there. Blown up pushes it out to its front, as wind in a sail does.
+- A Fabric holds how cloth falls and how it looks. `cloth/fabrics.ts` has the ready ones, among them a net with holes that light and eyes go through.
+- Pins hold an edge, corners, points or what is in a Shape. A hand takes hold of one place at some time and pulls it to another. Points, to the mannequin, go where the person goes, as a cape does.
+- A Tear Line is weak, holds, or opens by itself: at a time, or by its slider.
+- Filled gives pieces that are sewn into a bag their air: about 0.6 is a bean bag, 0.85 a pillow, 1.25 a foil balloon.
 - The Cloth Picture has four outputs: the finished picture, Shadow, Light and Tension.
 - A Mannequin is a person made of one mesh that bones move. Cloth lies on the mesh itself.
 - `cloth/presets.ts` holds whole cloths. Each arrives as one group with its few dials.
+- No ready-made cloth has a floor. A shadow falls only on what is drawn, like a table or a stage, and scraps that tear off fall out of the frame. The Cloth Simulation can still have a floor, where a scene has something to be one.
 
 ## The solver (`cloth/solver.ts`, `cloth/core/cloth.c`)
 - It runs on the processor in WebAssembly with SIMD, sixty steps a second, each made of many small steps (XPBD). `build.sh` turns the C into `core.ts`.
@@ -16,7 +20,10 @@ Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams se
 - Long threads over 8 and 32 points stop what is left of the stretch. Points close to pins, or to what the cloth lies on, count as heavier there.
 - Finer cloth gets more small steps, so that a dress that holds at 48 points also holds at 128.
 - It feels itself point against triangle. Points that lie together are looked up once a step.
-- Tears start where a thread is pulled past what it can take, go on along the threads from the end of the last tear, and stop when the pull is gone. A Shape can cut it.
+- Tears start where a thread is pulled past what it can take, go on from the end of the last tear, and stop when the pull is gone. A Shape can cut it. No two threads are equally strong, and thin places lie next to each other, so a tear wanders. Tears crooked says how often it turns.
+- The net can only come apart along its own lines. The picture hides that: see below.
+- Air: what is sewn shut all around is found from its seams. Its room is kept as large as Filled says in each small step. A tear lets the air out.
+- A hand that pulls in the player moves the same points as a Pins node with A hand. Kept in the film, it becomes that node with keyframes.
 - Only + - * / and square roots, so the same cloth makes the same film on every device.
 
 ## The mannequin (`cloth/person.ts`, `cloth/person.bin`)
@@ -29,3 +36,26 @@ Each point of the cloth finds the closest piece of its skin once a step, and tre
 - Soft light comes from sixteen sides, each with its own small shadow map, so folds are dark inside. Light that goes from fold to fold takes on the colour of the cloth.
 - Silk shines along its threads in its own colour, velvet at its edge, and thin cloth lets light through.
 - Hems have a turned edge and stitches.
+- A torn edge ends along a line of its own that wanders inside the last row of squares, with loose threads that stand out of it. `cloth/fray.ts` makes a small map of how close each place is to a tear, and the graphics card draws the rest. Frays says how long the threads are; leather has none.
+
+## What people use cloth for
+| Use | Here |
+| --- | --- |
+| Flag, banner, curtain, tablecloth, bedsheet, drape over a thing | Ready-made |
+| Pillow, bean bag, foil balloon | Ready-made, sewn and filled |
+| Cover pulled off a layer or a thing | Ready-made |
+| Tears, rags, cloth that opens along a line | Ready-made, Tear Line |
+| Dress, T-shirt, long sleeves, cape | Ready-made. A wider shirt has longer sleeves |
+| Sail, tent roof, net | Ready-made |
+| Trousers, jacket, collar, pockets, buttons | Not yet. Trousers need a cut of their own; the rest needs more than four pieces and several layers on top of each other |
+| Clothes on somebody's own 3D model | Waits for the Object node of the renderer |
+| Rope, cable, string, chain | Not yet. A line of points that also turns round itself, not a sheet |
+| Tent or bouncy castle out of many inflated parts | Not yet, more pieces are needed |
+| A Tear Line drawn as a picture | Not yet. A Shape cuts today, and a line can wander |
+| Skin, muscle, jelly, rubber | Not cloth. They keep their volume inside and need a soft body simulation of their own |
+| Wet cloth, cloth that burns | Not yet. Needs the simulations of water and fire to touch this one |
+
+## Known
+- An MP4 out of Chrome on a computer with no graphics card can show small specks of an older picture on a background that stands still. They stay until the next key frame, which comes every 60 pictures. It was seen on GitHub's computers, where Chrome makes H.264 on the processor. A WebM of the same film has none, and what goes into the encoder is clean. It has not been seen on a computer with a graphics card, but nobody has looked for it there yet. The exporter was left as it is.
+- A net is one sheet: wind and water push it as if it had no holes. Threads of a net cannot tear one by one.
+- The upper edge of a sail gathers a little, because its squares get narrow there.

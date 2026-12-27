@@ -12,9 +12,11 @@ export class Fine {
     let n = m.n, quads = m.quads.slice(0, m.count * 4), nb = m.nb.slice(0, n * 4), uv = m.uv.slice(0, n * 2), of = m.of.slice(0, n) as Uint8Array; const all: { n: number; start: Int32Array; from: Int32Array; share: Float32Array }[] = []; this.coarse = quads;
     for (let l = 0; l < this.level; l++) {
       const many = quads.length / 4, most = n + many * 5, start = new Int32Array(most + 1), from = new Int32Array(n * 9 + many * 28), share = new Float32Array(from.length), uv2 = new Float32Array(most * 2), of2 = new Uint8Array(most); let c = 0, k = 0; uv2.set(uv.subarray(0, n * 2)); of2.set(of.subarray(0, n));
+      // Where an edge turns inwards, three squares meet. Such a point stays too, or the edge would come off the piece that it is sewn to.
+      const corner = new Uint8Array(n); for (let i = 0; i < quads.length; i++) corner[quads[i]]++;
       // Along a line of points: three make the place of an old point smooth, two make a new one between them. The ends of a line stay where they are. The core adds up what comes more than once.
-      const along = (i: number, a: number, w: number) => { const p = nb[i * 4 + a], q = nb[i * 4 + a + 1]; if (p < 0 || q < 0) { from[k] = i; share[k++] = w; return; } from[k] = p; share[k++] = w * 0.125; from[k] = i; share[k++] = w * 0.75; from[k] = q; share[k++] = w * 0.125; };
-      for (let i = 0; i < n; i++) { const p = nb[i * 4], q = nb[i * 4 + 1]; if (p < 0 || q < 0) along(i, 2, 1); else { along(p, 2, 0.125); along(i, 2, 0.75); along(q, 2, 0.125); } start[++c] = k; }
+      const along = (i: number, a: number, w: number) => { const p = nb[i * 4 + a], q = nb[i * 4 + a + 1]; if (p < 0 || q < 0 || corner[i] === 3) { from[k] = i; share[k++] = w; return; } from[k] = p; share[k++] = w * 0.125; from[k] = i; share[k++] = w * 0.75; from[k] = q; share[k++] = w * 0.125; };
+      for (let i = 0; i < n; i++) { const p = nb[i * 4], q = nb[i * 4 + 1]; if (p < 0 || q < 0 || corner[i] === 3) along(i, 2, 1); else { along(p, 2, 0.125); along(i, 2, 0.75); along(q, 2, 0.125); } start[++c] = k; }
       // A line to the right and one up from each point, and a second one where a tear ends.
       const far = new Int32Array(n * 4).fill(-1), here = new Int32Array(n * 4), mid = (a: number, b: number, up: number) => { let o = a * 4 + up; if (far[o] >= 0 && far[o] !== b) o++; if (far[o] === b) return here[o]; far[o] = b; along(a, up ? 0 : 2, 0.5); along(b, up ? 0 : 2, 0.5); uv2[c * 2] = (uv[a * 2] + uv[b * 2]) / 2; uv2[c * 2 + 1] = (uv[a * 2 + 1] + uv[b * 2 + 1]) / 2; of2[c] = of[a]; here[o] = c; start[++c] = k; return c - 1; }, q2 = new Int32Array(many * 16);
       for (let i = 0, z = 0; i < quads.length; i += 4) {

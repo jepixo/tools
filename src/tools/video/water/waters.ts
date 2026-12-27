@@ -9,7 +9,7 @@ import { Runs, bringIn, type Kind, type Work } from './runs';
 import { Sea } from './sea';
 import { Water, cubesOf } from './solver';
 import { isClothPicture } from '../cloth/nodes';
-import { CLOTH } from '../cloth/cloths';
+import { CLOTH, type ClothWork } from '../cloth/cloths';
 import { isScenePicture } from '../render/nodes';
 import { SPACE } from '../render/space';
 
@@ -66,6 +66,8 @@ export class Sims {
   /** Why there is no picture of a node, if there is none. */
   troubleOf(n: ColourNode) { return isWaterPicture(n) ? this.water.trouble : isClothPicture(n) ? this.cloth.trouble : isScenePicture(n) ? this.space.trouble : this.fire.trouble; }
   ask(q: Ask) { return this.of(q).ask(q); }
+  /** A cloth that is there, so that a finger can pull at it. */
+  hold(key: string) { return this.cloth.hold(key) as ClothWork | undefined; }
   fits(q: Parameters<Fires['fits']>[0], b: Baked) { return this.of(q).fits(q, b); }
   sign(q: Parameters<Fires['fits']>[0]) { return this.of(q).sign(q); }
   made(layer: string, id: string, show: Show) { return this.fire.made(layer, id, show) ?? this.water.made(layer, id, show) ?? this.cloth.made(layer, id, show) ?? this.space.made(layer, id, show); }

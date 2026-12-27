@@ -3,7 +3,7 @@ import { CLEAR, isCloth, large, ways } from './later';
 import { BOUNCE, FILM, GRAIN, LAMPS, POINT, ROOM } from './light';
 import { SURFACE } from './real';
 import type { Around } from './room';
-import type { Scene, Thing } from './scene';
+import type { Net, Scene, Thing } from './scene';
 import { placed, SHADOWS, stuffed, VERT, type Sight, type Stage } from './stage';
 
 /** As an animator would draw it. A drawing leaves things out: small folds melt into a few clear shapes, each shape has one flat colour, and its edge is sharp and round.
@@ -22,16 +22,17 @@ const EDGE = `uniform sampler2D B,N,S,M;uniform float INK,SEED_,H;${NOISE}out ve
     /* A jump in how far it is: a fold that hides what is behind it. */
     float jump=(m.w+l.w-2.*n.w)/n.w;if(jump>.012)out_=max(out_,smoothstep(.012,.03,jump));if(kind<.5||kind>3.5){ivec2 f=d*max(2,int(H*.003));vec4 u=texelFetch(M,clamp(p+f,ivec2(0),z),0),v=texelFetch(M,clamp(p-f,ivec2(0),z),0);float c=1.-dot(u.xyz,v.xyz);fold=max(fold,smoothstep(.55,1.2,c));}}
   vec2 u=gl_FragCoord.xy/H;float light=texelFetch(S,p,0).x,swell=.72+.45*wave(u*7.+SEED_*13.)+.25*wave(u*19.+SEED_*5.);swell*=mix(1.35,.62,smoothstep(-.25,.55,light));o=vec4(max(out_*max(swell,.22),fold*max(swell-.35,0.)*.75)*INK,0.,0.,1.);}`;
-const PAINT = `in vec2 u;uniform sampler2D B,N,S,E,UNDER;uniform int OVER,BEHIND;uniform float SEED_,H,WOB,RANGE;uniform vec3 SHADE,LINE,TOP,LOW,EYE,AX,AY,AZ,LAMP;${NOISE}${CLEAR}out vec4 o;
+const PAINT = `in vec2 u;uniform sampler2D B,N,S,E,UNDER;uniform int OVER,BEHIND;uniform float SEED_,H,WOB,RANGE;uniform vec3 SHADE,LINE,EYE,AX,AY,AZ,LAMP;uniform vec4 LC[4];uniform int MANY;uniform float EXPO;${NOISE}${CLEAR}${ROOM}${FILM}out vec4 o;
 vec3 rich(vec3 c,float k){float l=dot(c,vec3(.3,.59,.11));return max(mix(vec3(l),c,k),0.);}
 /** An edge as sharp as a drawn one. */
 float cut(float x,float at){float w=max(fwidth(x)*.75,1e-4);return smoothstep(at-w,at+w,x);}
 void main(){vec2 px=gl_FragCoord.xy,q=px/H,z=vec2(textureSize(B,0));vec2 hand=vec2(wave(q*5.+SEED_*3.7),wave(q*5.+40.+SEED_*3.7))*WOB+vec2(wave(q*23.+SEED_),wave(q*23.+80.+SEED_))*WOB*.3;
-  ivec2 p=clamp(ivec2(px+hand*.6),ivec2(0),ivec2(z)-1);vec4 b=texelFetch(B,p,0),n=texelFetch(N,p,0),f=texture(S,(px+hand*.6)/z);f.w=texelFetch(S,p,0).w;vec3 back=mix(LOW,TOP,smoothstep(.45,1.,u.y+wave(q*vec2(3.,6.))*.05));vec4 was=OVER>0?texture(UNDER,u):vec4(back,1.)*float(BEHIND);float see=b.a>0.?1.:was.a;vec3 c=was.a>0.?was.rgb/was.a:back;
+  ivec2 p=clamp(ivec2(px+hand*.6),ivec2(0),ivec2(z)-1);vec4 b=texelFetch(B,p,0),n=texelFetch(N,p,0),f=texture(S,(px+hand*.6)/z);f.w=texelFetch(S,p,0).w;/* The same surroundings as in every look, painted in one wash. */vec2 z_=u*2.-1.;vec3 way=normalize(AZ+AX*z_.x*.35+AY*(z_.y+wave(q*vec2(3.,6.))*.12));vec3 back=rich(srgb(film(backdrop(way)*EXPO)),1.3);
+  /* The colour of the light and of what lies in shade, as white paper would show them. */vec3 fill=sky(vec3(0.,1.,0.))*.55+sky(normalize(-AZ+vec3(0.,.3,0.)))*.45,sun=vec3(0.);for(int i=0;i<MANY;i++)sun+=LC[i].rgb;vec3 white=srgb(film((min(sun,vec3(3.))*.8+fill)*EXPO)),gloom=srgb(film(fill*EXPO));white=mix(vec3(1.),white,.85)*1.04;gloom/=max(dot(gloom,vec3(.3,.59,.11)),.05);gloom=mix(vec3(1.),gloom,.55)*mix(1.,dot(white,vec3(.3,.59,.11)),.5);vec4 was=OVER>0?texture(UNDER,u):vec4(back,1.)*float(BEHIND);float see=b.a>0.?1.:was.a;vec3 c=was.a>0.?was.rgb/was.a:back;
   float grit=wave(q*90.)*.5+wave(q*170.)*.5,wash=wave(q*2.3)*.6+wave(q*6.)*.4;
   if(b.a>0.){vec3 a=b.rgb;float kind=f.w,far=f.x;
-    vec3 lit=rich(a*1.06+.03,1.12),dim=rich(a*SHADE,1.3),deep=rich(a*SHADE*SHADE*.9,1.25);
-    if(kind>2.5&&kind<3.5){/* The ground is painted: washes of colour and one sharp shadow. */c=lit*(1.+wash*.045+grit*.012);float t=cut(f.x,.22);vec3 sh=rich(lit*SHADE*vec3(.92,.92,1.06),1.35)*(1.+wash*.05);c=mix(sh,c,t);}
+    vec3 lit=rich((a*1.06+.03)*white,1.12),dim=rich(a*SHADE*gloom,1.3),deep=rich(a*SHADE*SHADE*.9*gloom,1.25);a*=white;
+    if(kind>2.5&&kind<3.5){/* The ground is painted: washes of colour and one sharp shadow. */c=lit*(1.+wash*.045+grit*.012);float t=cut(f.x,.22);vec3 sh=rich(b.rgb*1.06*SHADE*gloom*vec3(.94,.92,1.04),1.35)*(1.+wash*.05);c=mix(sh,c,t);}
     else if(kind>.5&&kind<1.5){/* Metal: hard bands, dark along the horizon and white where the lamp is. */float e=f.z;vec3 dark=rich(a*a*vec3(.4,.3,.42),1.35),mid=rich(a*vec3(.84,.74,.72),1.35),high=mix(rich(a,1.1),vec3(1.),.35);c=mix(mid,rich(a*vec3(.95,.9,.9),1.2),cut(-e,.62));c=mix(c,dark,cut(e,-.2));c=mix(c,mid,cut(e,.06));c=mix(c,high,cut(e,.2));c=mix(c,rich(a,1.15),cut(e,.62));c=mix(c,vec3(1.,1.,.97),cut(f.y,.978));}
     else if(kind>1.5&&kind<2.5){/* Glass shows the finished drawing behind it, bent. */vec4 g=texelFetch(S,p,0);vec2 e=(px+hand*.6)/z*2.-1.;vec3 d=normalize(AZ+AX*e.x+AY*e.y),P=EYE+d*n.w;vec4 o_=glass(texture(UNDER,bent(P,-d,n.xyz,g.z,1.5,EYE,AX,AY,AZ)),a,P,vec3(0.),-d,n.xyz,LAMP,g.y,g.z,AX,AY);see=o_.a;c=o_.rgb/max(see,.01);}
     else{float t=cut(far,.16),t2=cut(far,-.22);c=mix(deep,dim,t2);c=mix(c,lit,t);/* A thin line of full colour where light turns into shade. */float w=fwidth(far)*2.4+1e-4;c=mix(c,rich(a*vec3(.98,.72,.72),1.7),(1.-smoothstep(0.,1.,abs(far-.16+w*.4)/w))*.55);
@@ -56,8 +57,26 @@ export class Anime {
       /* What only catches shadows hides what is behind it. */ g.colorMask(false, false, false, false); for (const t of s.things) if (t.catch && t.seen !== false) lay(t); g.colorMask(true, true, true, true);
       if (over) g.colorMask(false, false, false, false); seen.forEach((t) => { if (!clear(t)) lay(t); }); if (over) { g.colorMask(true, true, true, true); seen.forEach((t) => { if (clear(t)) lay(t); }); } g.disable(g.DEPTH_TEST);
       let [a, b] = [S0, S1]; gpu.run(EVEN, [even], { S: N, B, N, W: Math.max(1, Math.round(2 * k)) }); for (const W of [1, 2, 4, 6, 3]) { gpu.run(EVEN, [b], { S: a, B, N, W: Math.max(1, Math.round(W * k)) }); [a, b] = [b, a]; }
-      gpu.run(EDGE, [E], { B, N, M: even, S: a, INK: ink, SEED_: drawing, H: h }); gpu.run(PAINT, [any && !over ? under : to], { ...ways(at), EYE: at.view.eye, LAMP: at.vals.LP ? [...(at.vals.LP as Float32Array).slice(0, 3)] : [0.3, 1, 0.3], B, N, S: a, E, UNDER: over ? under : undefined, OVER: over ? 1 : 0, BEHIND: s.behind ? 1 : 0, SEED_: drawing, H: h, WOB: h * 0.0016, RANGE: Math.min(8, Math.ceil(ink * 1.6)), SHADE: s.toon.shade.map((x) => x ** (1 / 2.2)), LINE: s.toon.line.map((x) => x ** (1 / 2.2) * 0.75), TOP: [0.4, 0.68, 0.93], LOW: [0.93, 0.95, 0.9] });
+      gpu.run(EDGE, [E], { B, N, M: even, S: a, INK: ink, SEED_: drawing, H: h }); gpu.run(PAINT, [any && !over ? under : to], { ...at.vals, ...ways(at), ROOM: all.blur, SOFT: all.soft, EYE: at.view.eye, LAMP: at.vals.LP ? [...(at.vals.LP as Float32Array).slice(0, 3)] : [0.3, 1, 0.3], B, N, S: a, E, UNDER: over ? under : undefined, OVER: over ? 1 : 0, BEHIND: s.behind ? 1 : 0, SEED_: drawing, H: h, WOB: h * 0.0016, RANGE: Math.min(8, Math.ceil(ink * 1.6)), SHADE: s.toon.shade.map((x) => x ** (1 / 2.2)), LINE: s.toon.line.map((x) => x ** (1 / 2.2) * 0.75) });
     }
     gpu.tidy();
   }
+}
+
+/** How many drawings a second there are. The camera moves on in every picture all the same. */
+export const DRAWINGS = 12;
+/** What moves fast is not drawn sharp but drawn long: it is pulled back to where it was in the drawing before, in streaks. `before` are the things of that drawing. */
+export function smear(things: Thing[], before: Thing[], much: number, count: () => number): Thing[] {
+  if (much <= 0) return things; const had = new Map(before.map((t) => [t.id, t]));
+  return things.map((t) => {
+    const b = had.get(t.id); if (!b || t.flat || t.catch || t.seen === false) return t; const m = placed(t), o = placed(b), r = Math.max(1e-3, large(t));
+    if (t.net !== b.net && t.net.x.length === b.net.x.length && t.net.uv && t.thin) {
+      const { x, uv } = t.net, y = b.net.x, n = x.length / 4, mid = [0, 0, 0], go = [0, 0, 0]; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { mid[k] += x[i * 4 + k] / n; go[k] += (x[i * 4 + k] - y[i * 4 + k]) / n; } const v = Math.hypot(...go); if (v < r * 0.02) return t; let moved = false; const z = x.slice();
+      for (let i = 0; i < n; i++) { const j = i * 4, d = [x[j] - y[j], x[j + 1] - y[j + 1], x[j + 2] - y[j + 2]], far = Math.hypot(...d) / r; if (far < 0.09) continue; const behind = -((x[j] - mid[0]) * go[0] + (x[j + 1] - mid[1]) * go[1] + (x[j + 2] - mid[2]) * go[2]) / (v * r), a = uv[i * 2], e = uv[i * 2 + 1], rim = Math.max(Math.abs(a - 0.5), Math.abs(e - 0.5)) * 2, lane = Math.sin(a * 41 + 1) * 0.5 + Math.sin(a * 97 + e * 31) * 0.3 + Math.sin(e * 53 + 2) * 0.4, k = Math.min(1, Math.max(0, behind) * 0.8 + rim ** 6) * (0.45 + 0.55 * Math.max(0, lane)) * Math.min(1, (far - 0.09) * 8) * much * 0.9; for (let c = 0; c < 3; c++) z[j + c] -= d[c] * k; moved ||= k > 0; }
+      if (!moved) return t; const net: Net = { ...t.net, x: z, moved: count() }; return { ...t, net };
+    }
+    const d = [12, 13, 14].map((k) => m[k] - o[k]), far = Math.hypot(...d), k = Math.min(0.9, Math.max(0, far / r - 0.45) * 0.4) * much; if (k <= 0.01) return t;
+    const u = d.map((x) => x / far), a = 1 + k, q = 1 / Math.sqrt(a), at = Float32Array.from(m); for (const c of [0, 4, 8]) { const w = u[0] * m[c] + u[1] * m[c + 1] + u[2] * m[c + 2]; for (let e = 0; e < 3; e++) at[c + e] = q * m[c + e] + (a - q) * w * u[e]; } for (let e = 0; e < 3; e++) at[12 + e] = m[12 + e] - u[e] * r * k * 0.5;
+    return { ...t, at: Float32Array.from([0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14].map((e) => at[e])) };
+  });
 }

@@ -7,12 +7,15 @@ import { Fine } from '../cloth/fine';
 import { stitchOf, WEAVES } from '../cloth/look';
 import { fitsOf, wornBy } from '../cloth/nodes';
 import { bringIn, type Work } from '../water/runs';
-import { PLASTER, both, clothIn, sceneIn } from './nodes';
+import { PLASTER, both, clothIn, sceneIn, type Shown } from './nodes';
 import type { Net, Stuff, Thing, V3 } from './scene';
 import { ball, block, cone, ring, stretch, tube } from './shapes';
+import { DRAWINGS, smear } from './anime';
 import { Renderer } from './show';
 
 const small = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+/** A net as it is right now, for later. */
+const kept = (n: Net): Net => ({ ...n, x: Float32Array.from(n.x), face: Float32Array.from(n.face) });
 /** Squares as triangles. */
 const halves = (q: ArrayLike<number>, a = 0, b = q.length / 4): Uint32Array => { const t = new Uint32Array((b - a) * 6); for (let i = a * 4, k = 0; i < b * 4; i += 4) { t[k++] = q[i]; t[k++] = q[i + 1]; t[k++] = q[i + 2]; t[k++] = q[i]; t[k++] = q[i + 2]; t[k++] = q[i + 3]; } return t; };
 /** The net of a shape that simulations know, around its middle. */
@@ -22,7 +25,7 @@ const shapeNet = (kind: string, [a, b, c]: V3): Net | undefined => (kind === 'ba
 export class SceneWork implements Work {
   private made = 0; private renderer: Renderer; private cloth?: ClothWork; private fine?: Fine; private low = new Fine(0); private nets: { net: Net; low: Net }[] = []; private people: Net[] = []; private solids = new Map<string, Net>(); private prints: { shot: Shot; tex: Tex; made: number; mean: V3 }[] = []; private count = 1; private seen?: object; private seenAt = -1; private stood: string[] = []; open = false; rough = false;
   constructor(private card: Card) { this.renderer = new Renderer(card.g, small()); }
-  get steps() { return this.made; } get away() { return !!this.cloth?.away; } get due() { return this.cloth?.due ?? 0; } get full() { return !!this.cloth?.full; }
+  get steps() { return this.made; } get away() { return !!this.cloth?.away; } get due() { return this.cloth?.due ?? 0; } get full() { return !!this.cloth?.full; } get held() { return !!this.cloth?.held; }
   reset() { this.made = 0; this.cloth?.reset(); }
   drop() { this.cloth?.drop(); this.renderer.drop(); this.card.free(...this.prints.map((p) => p?.tex)); }
   step(l: ColourNode[], q: Ask, time: number, dt: number) { this.made++; if (clothIn(l, q.step.id)) (this.cloth ??= new ClothWork(this.card)).step(l, q, time, dt); else { this.cloth?.drop(); this.cloth = undefined; } }
@@ -42,8 +45,15 @@ export class SceneWork implements Work {
     if (p?.shot !== shot) { const { d } = shot, one = d instanceof Float32Array ? 1 : 255, sum = [0, 0, 0, 1e-6], step = Math.max(4, Math.floor(d.length / 4 / 400) * 4); for (let k = 0; k + 3 < d.length; k += step) { const a = d[k + 3] / one; for (let e = 0; e < 3; e++) sum[e] += (d[k + e] / one) ** 2.2 * a; sum[3] += a; } this.prints[i] = p = { shot, tex: bringIn(this.card, p?.tex, shot, true), made: ++this.count, mean: sum.slice(0, 3).map((x) => x / sum[3]) as V3 }; }
     const a = wide[0] / wide[1] / (shot.w / shot.h), cover = how.fit === 'cover', fit = how.fit === 'stretch' || !(a > 0) ? [1, 1] : a > 1 === cover ? [1, 1 / a] : [a, 1]; return { tex: { ...p.tex, form: 'rgba8' }, fit: [fit[0], fit[1], how.many, 0], cut: how.cut, made: p.made, mean: p.mean };
   }
+  private drawing?: { n: number; things: Thing[]; was: Thing[] };
+  /** An animator makes a new drawing for every second picture of a film, and holds it. Only the camera moves on. */
+  private hold(s: Shown, q: Ask) {
+    const n = Math.floor((q.t - q.from) * DRAWINGS + 1e-6), when = (n: number) => { const l = q.at(q.from + Math.max(0, n) / DRAWINGS), x = sceneIn(l, q.step.id); return { l, x }; }, now = when(n), had = this.drawing;
+    if (had?.n !== n || q.how === 'still') { const cloth = this.worn(now.l, q, s.all, s.solids).map((t) => (t.thin ? { ...t, net: kept(t.net), low: t.low && kept(t.low) } : t)); this.drawing = { n, things: cloth, was: had?.n === n - 1 ? had.things : had?.n === n ? had.was : cloth }; }
+    const { things, was } = this.drawing!; s.scene.things = smear([...now.x.scene.things, ...things], [...when(n - 1).x.scene.things, ...was], s.smear, () => ++this.count); s.scene.lamps = now.x.scene.lamps;
+  }
   paint(l: ColourNode[], q: Ask, w: number, h: number): boolean {
-    const s = sceneIn(l, q.step.id), { renderer: r } = this, g = this.card.g; s.scene.things.push(...this.worn(l, q, s.all, s.solids)); const was = r.version, live = q.how === 'live', traced = s.look === 'traced', o = r.paint(s.scene, { look: traced && live && !s.live ? 'real' : s.look, w, h, drawing: Math.floor(q.t * 12 + 1e-6), loose: s.loose, relief: s.relief, ...(traced ? (live ? { live: 1, clean: s.clean } : q.how === 'exact' ? { passes: s.passes, clean: s.clean } : { ms: 22, passes: s.passes, clean: s.clean }) : {}) });
+    const s = sceneIn(l, q.step.id), { renderer: r } = this, g = this.card.g; if (s.look === 'anime') this.hold(s, q); else s.scene.things.push(...this.worn(l, q, s.all, s.solids)); const was = r.version, live = q.how === 'live', traced = s.look === 'traced', o = r.paint(s.scene, { look: traced && live && !s.live ? 'real' : s.look, w, h, drawing: Math.floor(q.t * 12 + 1e-6), loose: s.loose, relief: s.relief, ...(traced ? (live ? { live: 1, clean: s.clean } : q.how === 'exact' ? { passes: s.passes, clean: s.clean } : { ms: 22, passes: s.passes, clean: s.clean }) : {}) });
     this.open = traced && !live && !o.done; this.rough = traced && live; if (r.said) this.card.said ||= r.said; g.bindFramebuffer(g.FRAMEBUFFER, null); r.onto(o.tex, w, h); return was !== r.version;
   }
 }
