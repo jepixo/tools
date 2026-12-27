@@ -1,0 +1,30 @@
+import { Gpu, type Tex } from './gpu';
+import { earthOf, Real } from './real';
+import { roomOf, type Around } from './room';
+import type { LookKind, Scene } from './scene';
+import { Stage } from './stage';
+import { Traced } from './trace';
+
+/** Draws a scene in one of the three looks. Keeps what it made, so nothing is drawn again that has not changed. */
+export interface Ask { look: LookKind; w: number; h: number; /** How long the graphics card may be busy with one piece of a ray traced picture. 0 does all `passes` at once, for an export. */ ms?: number; passes?: number; /** While a film plays a traced picture has no time to get clean: then this many passes make a picture. 0 shows the realistic one until it stands still. */ live?: number; clean?: number }
+const COPY = 'in vec2 u;uniform sampler2D S;out vec4 o;void main(){o=texture(S,u);}';
+/** Everything but the nets, in words, to see whether something has changed. */
+const words = (s: Scene) => JSON.stringify([s.lamps, { ...s.room, picture: 0 }, s.ground, s.eye, s.stage, s.exposure, s.behind, s.bounces, s.toon, s.things.map((t) => [t.id, t.stuff, t.at && [...t.at], t.thin, t.seen, t.net.moved, t.net.made])]);
+export class Renderer {
+  readonly gpu: Gpu; readonly stage: Stage; private real: Real; private traced: Traced; private all?: Around; private out?: Tex; private made = ''; /** Counts up with every new picture, so that whoever goes on with it knows when to. */ version = 0;
+  constructor(g: WebGL2RenderingContext, readonly small = false) { this.gpu = new Gpu(g); this.stage = new Stage(this.gpu, small); this.real = new Real(this.gpu, this.stage); this.traced = new Traced(this.gpu, this.stage); }
+  drop() { this.real.drop(); this.traced.drop(); this.stage.drop(); this.gpu.drop(); this.all = this.out = undefined; this.made = ''; }
+  get said() { return this.gpu.said; } /** Passes of a traced picture that are done. */ get passes() { return this.traced.passes; } get pace() { return this.traced.pace; } get tris() { return this.traced.forest.tris; } get fitting() { return this.traced.forest.took; }
+  /** Gives the picture as a texture, see-through where nothing is, and whether it is as good as was asked for. */
+  paint(s: Scene, q: Ask): { tex: Tex; done: boolean } {
+    const { gpu } = this, { w, h } = q; if (this.out && (this.out.w !== w || this.out.h !== h)) { gpu.free(this.out); this.out = undefined; } this.out ??= gpu.tex(w, h, 'rgba8'); const out = this.out, sig = `${w}x${h}/${words(s)}`, most = q.passes ?? 256;
+    if (this.made === `${q.look}/${sig}/done`) return { tex: out, done: true }; this.all = roomOf(gpu, s.room, this.all, earthOf(s)); this.stage.sweep(); const at = this.stage.see(s, w, h, this.all.from), end = (tag: string) => { this.made = tag; this.version++; };
+    if (q.look !== 'traced') { this.real.paint(s, at, this.all, out, q.look === 'toon'); end(`${q.look}/${sig}/done`); return { tex: out, done: true }; }
+    if (q.live) { for (let i = 0; i < q.live; i++) this.traced.go(s, at, this.all, w, h, sig); this.traced.show(s, out, q.clean ?? 1); end(`live/${sig}`); return { tex: out, done: false }; }
+    if (!q.ms) { do this.traced.go(s, at, this.all, w, h, sig); while (this.traced.passes < most); this.traced.show(s, out, q.clean ?? 1); end(`traced/${sig}/done`); return { tex: out, done: true }; }
+    // The realistic picture stands in until the first pass is there.
+    const before = this.made.startsWith('traced/') && this.made.includes(sig); if (!before) { this.real.paint(s, at, this.all, out); end(`traced/${sig}/0`); } if (this.traced.go(s, at, this.all, w, h, sig, q.ms)) { const n = this.traced.passes, done = n >= most; if (done || n < 8 || (n < 40 ? n % 4 : n % 12) === 0) { this.traced.show(s, out, q.clean ?? 1); end(`traced/${sig}/${done ? 'done' : n}`); } if (done) return { tex: out, done }; } return { tex: out, done: false };
+  }
+  /** Puts a picture onto the canvas of the context. */
+  onto(t: Tex, w: number, h: number) { const { g } = this.gpu; g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, w, h); this.gpu.pass(COPY, { S: t }); this.gpu.tidy(); }
+}
