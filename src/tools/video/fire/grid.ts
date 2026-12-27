@@ -28,9 +28,7 @@ float noise(vec3 p,int s){vec3 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);ivec3
 /** The same for programs that say where things are, and what stands before the code that only gives them colour. */
 const BEFORE = HEAD.replace('in vec2 u;', '').replace(/^ivec3 cell.*$/m, ''), PLAIN = '#version 300 es\nprecision highp float;precision highp int;';
 /** A block is this many cubes wide, high and deep. */
-export const BLOCK = 8;
-/** One square for each layer of each block. Those of empty blocks lie outside the picture. */
-const TILES = `uniform sampler2D ON;uniform Grid BK,OV;uniform vec2 OW;void main(){int i=gl_InstanceID,k=i&${BLOCK - 1};i>>=3;ivec3 b=ivec3(i%BK.n.x,(i/BK.n.x)%BK.n.y,i/(BK.n.x*BK.n.y));if(texelFetch(ON,at(b,BK),0).x<=0.){gl_Position=vec4(3.,3.,0.,1.);return;}vec2 e=vec2(at(b*${BLOCK}+ivec3(0,0,k),OV))+vec2(ivec2(gl_VertexID&1,gl_VertexID>>1)*${BLOCK});gl_Position=vec4(e/OW*2.-1.,0.,1.);}`;
+export const BLOCK = 4;
 /** Draws into flat textures. Everything the simulation and its picture need from WebGL2. */
 export class Card {
   readonly ok: boolean; readonly fine: boolean; /** What does not compile here is only tried once. */ private progs = new Map<string, Prog | undefined>(); private frames = new Map<string, WebGLFramebuffer>(); private all = new Set<Tex>(); /** What went wrong, for the person at the screen. */ said = '';
@@ -55,7 +53,7 @@ export class Card {
   }
   clear(...l: (Tex | number[])[]) { const g = this.g, [r, q, b, a] = (l.find(Array.isArray) as number[] | undefined) ?? [0, 0, 0, 0]; for (const x of l) { if (Array.isArray(x)) continue; this.frame([x]); g.viewport(0, 0, x.w, x.h); g.clearColor(r, q, b, a); g.clear(g.COLOR_BUFFER_BIT); } }
   private prog(code: string, vert?: string): Prog | undefined {
-    const key = vert ? `${vert}\n//\n${code}` : code; let p = this.progs.get(key); if (p || this.progs.has(key)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert === TILES ? HEAD.replace('in vec2 u;', '') + code : vert ? PLAIN + code : HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
+    const key = vert ? `${vert}\n//\n${code}` : code; let p = this.progs.get(key); if (p || this.progs.has(key)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert ? PLAIN + code : HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
     g.bindAttribLocation(x, 0, 'p'); g.linkProgram(x); if (!g.getProgramParameter(x, g.LINK_STATUS)) { if (!g.isContextLost()) this.said ||= g.getProgramInfoLog(x) ?? 'link'; this.progs.set(key, undefined); return undefined; } p = { p: x, at: new Map() }; this.progs.set(key, p); return p;
   }
   /** Runs a program over whole textures, or over the canvas. */
@@ -63,10 +61,8 @@ export class Card {
     const g = this.g, p = this.prog(code); if (!p) return; if (to) { this.frame(to); g.viewport(0, 0, to[0].w, to[0].h); } else { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, size![0], size![1]); }
     this.fill(p, vals); g.drawArrays(g.TRIANGLES, 0, 3); g.activeTexture(g.TEXTURE0);
   }
-  /** Runs a program only where there is something: `on` holds for each block of eight cubes whether there is. All else becomes nothing. */
-  part(code: string, to: Tex, over: Grid, blocks: Grid, on: Tex, vals: Record<string, Val>) { const g = this.g, p = this.prog(code, TILES); if (!p) return; this.clear(to); this.fill(p, { ...vals, ON: on, BK: blocks, OV: over, OW: [to.w, to.h] }); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, blocks.n[0] * blocks.n[1] * blocks.n[2] * BLOCK); g.activeTexture(g.TEXTURE0); }
   /** Draws many small squares into a texture and adds their light to it. `vert` says where each one is. */
-  dots(vert: string, code: string, many: number, to: Tex, vals: Record<string, Val>) { const g = this.g, p = this.prog(code, vert); if (!p) return; this.frame([to]); g.viewport(0, 0, to.w, to.h); this.fill(p, vals); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, many); g.disable(g.BLEND); g.activeTexture(g.TEXTURE0); }
+  dots(vert: string, code: string, many: number, to: Tex, vals: Record<string, Val>, corners = 4) { const g = this.g, p = this.prog(code, vert); if (!p) return; this.frame([to]); g.viewport(0, 0, to.w, to.h); this.fill(p, vals); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, corners, many); g.disable(g.BLEND); g.activeTexture(g.TEXTURE0); }
   private fill(p: Prog, vals: Record<string, Val>) {
     const g = this.g; g.useProgram(p.p); const at = (n: string) => { let l = p.at.get(n); if (l === undefined) p.at.set(n, (l = g.getUniformLocation(p.p, n))); return l; }; let unit = 0;
     for (const [k, v] of Object.entries(vals)) {
