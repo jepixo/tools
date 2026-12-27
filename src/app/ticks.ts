@@ -5,7 +5,7 @@ import { extOf } from '../utils/suggest';
 /** What a tool makes: one PDF or one file out of all of them, or a file for each. The rest work on a single file, or on two to compare. */
 const PDF = new Set(['pdf-merge', 'pdf-interleave', 'img2pdf', 'scan2pdf']);
 const ONE = new Set(['audio-merge', 'gif-maker', 'apng-maker', 'sprite-sheet', 'video-merge', 'video-music', 'video-green', 'video-logo', 'video-pip', 'video-slideshow', 'video-still', 'slides-video']);
-const EACH = new Set(['pdf-compress', 'pdf-protect', 'pdf-unlock', 'pdf-repair', 'pdf-wm', 'pdf-num', 'pdf-bates', 'pdf2img', 'ocr-text', 'ocr-pdf']);
+const EACH = new Set(['pdf-compress', 'pdf-protect', 'pdf-unlock', 'pdf-repair', 'pdf-wm', 'pdf-num', 'pdf-bates', 'pdf2img', 'ocr-text', 'ocr-pdf', 'word2pdf', 'ppt2pdf', 'xlsx2pdf']);
 export const makes = (id: string): 'pdf' | 'one' | 'each' | 'compare' | 'single' =>
   PDF.has(id) ? 'pdf' : ONE.has(id) ? 'one' : id === 'pdf-compare' ? 'compare' : id === 'gif-frames' || id === 'audio-convert' || id === 'audio-converter' || id === 'extract-audio' || id === 'heic2jpg' || id === 'raw2jpg' || EACH.has(id) || (id.startsWith('photo-') && id !== 'photo-retouch' && id !== 'photo-text') || (id.startsWith('img-') && id !== 'img-crop') ? 'each' : 'single';
 /** How many files a tool takes, and how many it needs. */

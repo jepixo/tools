@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, Download, FileUp, Play, Scan, Square, Undo2 } from 'lucide-react';
+import { ChevronDown, Download, FileUp, Play, Plus, Scan, Square, Trash2, Undo2 } from 'lucide-react';
 import { DropZone } from '../../../components/DropZone';
 import { IntakeContext } from '../../../components/intake';
 import { useI18n, type I18n, type MessageKey } from '../../../i18n';
@@ -25,7 +25,7 @@ import { follow, thin, windowKeys } from '../track';
 import { lettered } from '../words';
 import { WEIGHT, Writer, finished, type Ext } from './export';
 import { load, loadSlides, type Loaded } from './load';
-import { GIFS, LETTERS, RECIPES, boxOf, cropOf, fromP, knobsOf, looked, nameOf, partsOf, perBy, rateBy, said, shortBy, startOf, toP, windowOf, type Knob, type Made, type Recipe, type Stuff, type Values } from './recipes';
+import { GIFS, LETTERS, RECIPES, boxOf, cropOf, fromP, knobsOf, looked, nameOf, partsOf, perBy, rateBy, said, shortBy, startOf, toP, windowOf, type Knob, type Made, type Recipe, type Stuff, type Values, type Worded } from './recipes';
 import './small.css';
 
 const met = new WeakSet<HTMLVideoElement>();
@@ -161,8 +161,10 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const [playing, setPlaying] = useState(false), [part, setPart] = useState<number | null>(null), [out, setOut] = useResult<{ files: Out[]; of: object; note?: string } | null>(id, null);
   /* What was found out about the film: how it shakes, or where the marked part goes. */
   const [shake, setShake] = useResult<Shake | null>(a?.id, null), [path, setPath] = useResult<Keys | null>(a?.id, null), [lost, setLost] = useResult<number | null>(a?.id, null), [eye, setEye] = useState<number | null>(null), looks = useRef(0);
-  const lines = useMemo(() => (r.asks === 'lines' ? subtitles(`${text.trim()}\n`) : []), [text]), it: Stuff = { files: films, other, lut, text, colour, lines, letters, shake, path }, made: Made = { v, picked, it }, clear = !!r.clear?.(made);
-  const project = useMemo<Project | null>(() => (ready ? r.build(made, false) : null), [ready, v, picked, id, films.map((f) => f.id).join(), other?.id, lut, text, colour, letters, shake, path]);
+  /* Several texts: the one being worked on lives in the fields above, the others wait here. */
+  const [pile, setPile] = useState<Worded[]>([]), [cur, setCur] = useState(0), live: Worded = { text, letters, colour, v }, texts = pile.length ? pile.map((x, i) => (i === cur ? live : x)) : [live];
+  const lines = useMemo(() => (r.asks === 'lines' ? subtitles(`${text.trim()}\n`) : []), [text]), it: Stuff = { files: films, other, lut, text, colour, lines, letters, shake, path, texts: r.asks === 'text' ? texts : undefined }, made: Made = { v, picked, it }, clear = !!r.clear?.(made);
+  const project = useMemo<Project | null>(() => (ready ? r.build(made, false) : null), [ready, v, picked, id, films.map((f) => f.id).join(), other?.id, lut, text, colour, letters, shake, path, pile, cur]);
   const assets = useMemo(() => new Map([...films, ...(other ? [other] : [])].map((x) => [x.id, x])), [films.map((f) => f.id).join(), other?.id]);
   const total = project ? endOf(project) : 0, span: [number, number] | undefined = r.span ? cut ?? [0, Math.min(total, r.span)] : undefined, spanned = useRef(span); spanned.current = span;
   const fps = Math.min(60, Math.max(10, ...got.map((x) => x?.fps ?? 0).filter(Boolean).concat(of === 'photo-and-sound' ? [] : many && films.every((f) => f.kind === 'image') ? [30] : [])));
@@ -207,7 +209,7 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const tinted = typeof r.colour === 'function' ? r.colour(v) : !!r.colour;
 
   /* What will come out. */
-  const missing = !ready ? '' : r.must && r.other && !other ? t(r.other === 'sound' ? 'vid.need-sound' : r.other === 'film' ? 'vid.need-film' : 'vid.need-picture') : r.other === 'picture' && !r.must && Math.round(v['o.back']) === 1 && !other ? t('vid.need-picture') : r.asks === 'lut' && !lut ? t('vid.need-lut') : r.asks === 'lines' && !lines.length ? t('vid.need-lines') : r.asks === 'text' && !text.trim() ? t('vid.need-text') : of === 'films' && films.length < 2 ? t('vid.need-more') : '';
+  const missing = !ready ? '' : r.must && r.other && !other ? t(r.other === 'sound' ? 'vid.need-sound' : r.other === 'film' ? 'vid.need-film' : 'vid.need-picture') : r.other === 'picture' && !r.must && Math.round(v['o.back']) === 1 && !other ? t('vid.need-picture') : r.asks === 'lut' && !lut ? t('vid.need-lut') : r.asks === 'lines' && !lines.length ? t('vid.need-lines') : r.asks === 'text' && !texts.some((x) => x.text.trim()) ? t('vid.need-text') : of === 'films' && films.length < 2 ? t('vid.need-more') : '';
   const kind = r.gif?.(v) ? 'gif' : r === RECIPES.clear ? (['film', 'gif', 'frames'] as const)[Math.round(v['o.as'])] : r.makes ?? 'film', ext: Ext = clear ? 'webm' : w.ext, last = useMemo(() => (ready ? r.build(made, true) : null), [project]);
   const per = r.makes === 'frames' ? perBy(v['o.per']) || fps : fps, [from, to] = span ?? [0, total], count = Math.max(1, Math.round((to - from) * per)), short = r.sized ? shortBy(v['o.short']) : r.writes ? w.short : 0, rate = r.sized ? rateBy(v['o.fps']) || fps : (r.writes && w.fps) || fps;
   const aim = Math.min(v['o.mb'] * 1e6, a?.file?.size ?? Infinity), fitted = last && r.sized && !short ? fitting(last, aim, total, rate) : short, size = last ? (kind === 'gif' ? sizeOf(last, gifShort(r, v, last)) : finished(last, fitted)) : { w: 0, h: 0 }, parts = kind === 'parts' ? partsOf(v, total) : [], old = got[0]?.made;
@@ -241,6 +243,14 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   };
   const drag = (e: React.PointerEvent<HTMLCanvasElement>) => { const h = held.current; if (!h || !Array.isArray(r.drags)) return; const b = e.currentTarget.getBoundingClientRect(), d = [(e.clientX - b.left) / b.width - h.x, (e.clientY - b.top) / b.height - h.y], next: Values = {}; r.drags.forEach((k, i) => { const q = r.own!.find((o) => o.id === k)!; if (Math.abs(h.by[i]) > 1e-4) next[k] = Math.min(q.max, Math.max(q.min, h.v[k] + d[i] / h.by[i])); }); turn(next); };
 
+  const hold = (l: Worded[], i: number) => { const x = l[i]; setPile(l.length > 1 ? l : []); setCur(i); setText(x.text); setLetters(x.letters); setColour(x.colour); setVals((all) => ({ ...all, [picked]: x.v })); }, ends = (x: Worded) => Math.min(total, x.v['o.from'] + x.v['o.long']);
+  const lookAt = (x: Worded) => { engine.pause(); if (engine.clock.t < x.v['o.from'] || engine.clock.t >= ends(x)) engine.seek(Math.min(x.v['o.from'] + 0.6, (x.v['o.from'] + ends(x)) / 2)); };
+  /** The next text begins at the place in the film that is shown, or once this one is over. Where neither leaves room, it stands under it. */
+  const another = () => {
+    const here = Math.min(engine.clock.t, total), a = v['o.from'], b = ends(live), at = b < total - 0.3 ? b : here > a + 0.3 && here < total - 0.3 ? here : -1, long = at < 0 ? total - a : total - at;
+    const l = texts.map((x, i) => (i === cur && at >= 0 && at < b ? { ...x, v: { ...x.v, 'o.long': at - a } } : x)), next: Worded = { text: '', letters, colour, v: { ...v, 'o.from': at < 0 ? a : at, 'o.long': long, ...(at < 0 && { 'o.y': v['o.y'] > 0.2 ? v['o.y'] - 0.18 : v['o.y'] + 0.18 }) } }; hold([...l, next], l.length); if (at >= 0) lookAt(next); setTimeout(() => field.current?.focus(), 30);
+  };
+  const field = useRef<HTMLTextAreaElement>(null), setTime = (x: number, y: number) => { const s = Math.max(0, Math.min(x, total - 0.1)), e = Math.max(s + 0.1, Math.min(total, y)); turn({ 'o.from': s, 'o.long': e >= total - 0.02 ? 600 : e - s }); };
   const pickRatio = (n: number) => { setRatio(n); if (!n || !a) return; const s = a.w / a.h, w = Math.min(1, n / s), h = Math.min(1, s / n); turn({ 'o.l': (1 - w) / 2, 'o.t': (1 - h) / 2, 'o.w': w, 'o.h': h }); };
   const links = fresh?.files.map((f) => <button key={f.name} type="button" className="dl-link" onClick={() => triggerDownload(f.blob, f.name)}><Download size={15} /> {t('common.download', { name: f.name })} ({formatBytes(f.blob.size)})</button>), crowd = (fresh?.files.length ?? 0) > 2, styles = r.styles ?? {}, busy = part !== null, setSpan = (x: number, y: number) => setCut([Math.max(0, x), Math.min(total, y)]);
   const readLut = async (f?: File) => { if (!f) return; setErr(''); try { setLut(readCube(await f.text(), f.name.replace(/\.cube$/i, ''))); } catch (e) { console.warn(e); setErr(t('vid.bad-lut', { name: f.name })); } }, readLines = async (f?: File) => { if (!f) return; setErr(''); const s = await plain(f); if (!subtitles(`${s}\n`).length) { setErr(t('vid.bad-lines', { name: f.name })); return; } setText(s.replace(/\r/g, '').replace(/^\uFEFF/, '').trim()); };
@@ -270,8 +280,13 @@ export const VideoTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
         {r.asks === 'lut' && <Hand label={t('vid.pick-lut')} accept=".cube" note={lut?.name} on={(f) => void readLut(f)} />}
         {r.asks === 'lines' && <Hand label={t('vid.pick-lines')} accept=".srt,.vtt" note={lines.length ? t('vid.lines', { count: lines.length }) : undefined} on={(f) => void readLines(f)} />}
       </div>}
-      {(r.asks === 'lines' || r.asks === 'text') && <><label className="field"><span className="field-label">{t(r.asks === 'text' ? 'vid.your-text' : 'vid.subtitles')}</span><textarea className="textarea" rows={r.asks === 'text' ? 2 : 5} value={text} placeholder={r.asks === 'lines' ? LINES : undefined} onChange={(e) => setText(e.target.value)} /></label>
+      {(r.asks === 'lines' || r.asks === 'text') && <>{texts.length > 1 && <div className="vid-styles" role="group" aria-label={t('q.txt.all')}>{texts.map((x, i) => <button key={i} type="button" className={`btn-ghost btn-sm vid-said${i === cur ? ' btn-ye' : ''}`} aria-pressed={i === cur} onClick={() => { if (i !== cur) { hold(texts, i); lookAt(texts[i]); } }}><span>{x.text.trim().split('\n')[0] || t('q.txt.n', { n: i + 1 })}</span><small>{formatAudioTime(x.v['o.from'])}</small></button>)}</div>}
+        <label className="field"><span className="field-label">{t(r.asks === 'text' ? 'vid.your-text' : 'vid.subtitles')}</span><textarea ref={field} className="textarea" rows={r.asks === 'text' ? 2 : 5} value={text} placeholder={r.asks === 'lines' ? LINES : undefined} onChange={(e) => setText(e.target.value)} /></label>
         <div className="snd-styles vid-styles" role="group" aria-label={t('vid.style')}>{LETTERS.map((n) => <button key={n} type="button" className={`btn-ghost btn-sm${letters === n ? ' btn-ye' : ''}`} aria-pressed={letters === n} onClick={() => { setLetters(n); setColour(TEXT_STYLES.find((s) => s.name === n)!.style.color); }}>{word(t, n)}</button>)}</div></>}
+      {r.asks === 'text' && project && <><div className="grid-3">
+        <label className="field"><span className="field-label">{t('au.start', { time: formatAudioTime(Math.min(total, v['o.from'])) })}</span><input type="range" min={0} max={Math.max(0.1, total)} step={0.01} value={Math.min(total, v['o.from'])} onChange={(e) => { const x = Number(e.target.value), y = ends(live); setTime(Math.min(x, y - 0.1), y); engine.seek(Math.min(x, y - 0.1)); }} /></label>
+        <label className="field"><span className="field-label">{t('au.end', { time: formatAudioTime(ends(live)) })}</span><input type="range" min={0} max={Math.max(0.1, total)} step={0.01} value={ends(live)} onChange={(e) => { const y = Math.max(Number(e.target.value), v['o.from'] + 0.1); setTime(v['o.from'], y); engine.seek(Math.max(v['o.from'], y - 0.05)); }} /></label></div>
+        <div className="row"><button type="button" className="btn-ghost btn-sm" disabled={!text.trim()} onClick={another}><Plus size={15} /> {t('q.txt.more')}</button>{texts.length > 1 && <button type="button" className="btn-ghost btn-sm" onClick={() => { const l = texts.filter((_, i) => i !== cur); hold(l, Math.max(0, cur - 1)); lookAt(l[Math.max(0, cur - 1)]); }}><Trash2 size={15} /> {t('q.txt.drop')}</button>}</div></>}
       {r.pick && r.thumbs && project && <Thumbs engine={engine} clip={project.clips[0]} list={r.pick} on={picked} onPick={(n) => { setVals((all) => ({ ...all, [n]: { ...all[picked] } })); setPicked(n); }} />}
       {r.pick && !r.thumbs && <div className="field"><span className="field-label">{t('vid.effect')}</span><Select label={t('vid.effect')} value={picked} onChange={setPicked}>{r.pick.map((k) => <option key={k} value={k}>{word(t, effectOf(k)!.name)}</option>)}</Select></div>}
       {r.drags === 'crop' && <div className="vid-styles" role="group" aria-label={t('vid.shape')}>{RATIOS.map(([n, x]) => <button key={n} type="button" className={`btn-ghost btn-sm${ratio === x ? ' btn-ye' : ''}`} aria-pressed={ratio === x} onClick={() => pickRatio(x)}>{word(t, n)}</button>)}</div>}

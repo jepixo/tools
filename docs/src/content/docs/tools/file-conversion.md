@@ -23,7 +23,7 @@ title: "File Conversion"
 | PDF to Text | Extract all readable text from a PDF document |
 | PDF to Word (.docx) | A Word file with its headings, bold words, lists, tables and pictures |
 | Word Viewer | Open and read a Word document without Word, page by page |
-| Word to PDF | Turn a Word document into a PDF with its pages, tables and pictures |
+| Word to PDF | Word documents as PDFs with their pages, tables and pictures, one or many at once |
 | Word to Text, HTML & Markdown | Take the words out of a Word document as plain text, HTML, Markdown or RTF |
 | Word to JPG & PNG | Save every page of a Word document as a picture |
 | Markdown Viewer & Converter | Write or open Markdown, see it laid out, and save it as PDF, Word or HTML |
@@ -34,16 +34,16 @@ title: "File Conversion"
 | PSD, AI & Figma Viewer | Look into PSD, AI, Figma, Sketch, XD and IDML files without their apps |
 | Design File to PNG & PDF | Save PSD, AI, Figma, Sketch, XD or IDML files as pictures, PDF or SVG |
 | PowerPoint Viewer | Open a PowerPoint presentation without PowerPoint and look through its slides |
-| PowerPoint to PDF | Turn every slide of a presentation into a page of a PDF |
+| PowerPoint to PDF | Slides as a PDF, 1, 2, 4 or 6 on a page, from one file or many |
 | PowerPoint to JPG & PNG | Save every slide of a presentation as a picture, up to 4 times its size |
 | PowerPoint Speaker Notes | Read the speaker notes of a presentation and save them as text, Word or Markdown |
 | Play Slides Full Screen | Present a PowerPoint or a PDF on the whole screen, with keys, clicks, swipes and a timer |
-| Excel Viewer | Open an Excel file without Excel, with its sheets, formulas and colours |
-| CSV Viewer | See a CSV or TSV file as a table, however long it is |
+| Excel Viewer | Open and search an Excel file without Excel, with its sheets, formulas and colors |
+| CSV Viewer | A CSV as a table to search, sort and filter, and save like that |
 | CSV to Excel | Turn a CSV into an Excel file that keeps leading zeros and long numbers |
 | Flip Rows & Columns | Turn the rows of a sheet into columns and the columns into rows, with formulas and formatting kept |
 | Excel to CSV | Save one sheet or every sheet of an Excel file as CSV |
-| Excel to PDF | Turn a spreadsheet into PDF pages with every column on the page |
+| Excel to PDF | Spreadsheets as PDF pages with every column on the page, one or many at once |
 | XLS & ODS to Excel | Bring old XLS, OpenDocument ODS and XLSB sheets into today’s XLSX |
 | SVG to PDF | Turn an SVG into a PDF that stays sharp at any size |
 | Clean Up SVG | Make an SVG smaller by taking out what editors leave behind, without changing how it looks |

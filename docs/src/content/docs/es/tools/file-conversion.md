@@ -23,7 +23,7 @@ title: "Conversión de archivos"
 | PDF a texto | Extrae todo el texto legible |
 | PDF a Word (.docx) | Un archivo de Word con sus títulos, negritas, listas, tablas e imágenes |
 | Visor de Word | Abre y lee un documento de Word sin Word, página a página |
-| Word a PDF | Convierte un documento de Word en PDF con sus páginas, tablas e imágenes |
+| Word a PDF | Documentos de Word en PDF con sus páginas, tablas e imágenes, uno o varios a la vez |
 | Word a texto, HTML y Markdown | Saca el texto de un documento de Word como texto, HTML, Markdown o RTF |
 | Word a JPG y PNG | Guarda cada página de un documento de Word como imagen |
 | Visor y conversor de Markdown | Escribe o abre Markdown, míralo maquetado y guárdalo como PDF, Word o HTML |
@@ -34,16 +34,16 @@ title: "Conversión de archivos"
 | Visor de PSD, AI y Figma | Mira archivos PSD, AI, Figma, Sketch, XD e IDML sin sus programas |
 | Archivo de diseño a PNG y PDF | Guarda archivos PSD, AI, Figma, Sketch, XD o IDML como imagen, PDF o SVG |
 | Visor de PowerPoint | Abre una presentación de PowerPoint sin PowerPoint y recorre sus diapositivas |
-| PowerPoint a PDF | Convierte cada diapositiva de una presentación en una página de PDF |
+| PowerPoint a PDF | Diapositivas en PDF, 1, 2, 4 o 6 por página, de uno o varios archivos |
 | PowerPoint a JPG y PNG | Guarda cada diapositiva como imagen, hasta 4 veces su tamaño |
 | Notas del orador de PowerPoint | Lee las notas del orador de una presentación y guárdalas como texto, Word o Markdown |
 | Ver diapositivas a pantalla completa | Presenta un PowerPoint o un PDF a pantalla completa, con teclas, clics, gestos y reloj |
-| Visor de Excel | Abre un archivo de Excel sin Excel, con sus hojas, fórmulas y colores |
-| Visor de CSV | Mira un archivo CSV o TSV como tabla, por largo que sea |
+| Visor de Excel | Abre y busca en un archivo de Excel sin Excel, con sus hojas, fórmulas y colores |
+| Visor de CSV | Un CSV como tabla para buscar, ordenar y filtrar, y guardarlo así |
 | CSV a Excel | Convierte un CSV en Excel sin perder los ceros iniciales ni los números largos |
 | Intercambiar filas y columnas | Convierte las filas de una hoja en columnas y las columnas en filas, con fórmulas y formato |
 | Excel a CSV | Guarda una hoja o todas las hojas de un archivo de Excel como CSV |
-| Excel a PDF | Convierte una hoja de cálculo en páginas PDF con todas las columnas |
+| Excel a PDF | Hojas de cálculo en PDF con todas las columnas en la página, una o varias a la vez |
 | XLS y ODS a Excel | Pasa hojas antiguas XLS, OpenDocument ODS y XLSB al XLSX de hoy |
 | SVG a PDF | Convierte un SVG en un PDF nítido a cualquier tamaño |
 | Limpiar SVG | Reduce un SVG quitando lo que dejan los editores, sin cambiar su aspecto |
