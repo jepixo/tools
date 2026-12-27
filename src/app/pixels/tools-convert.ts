@@ -31,7 +31,7 @@ export const CONVERT: Act[] = [
     },
   },
   {
-    id: 'word-for-word', title: 'Word for word', tier: 'common', tools: ['pdf-to-word'], about: ['pdf', 'text'], seconds: 6,
+    id: 'word-for-word', title: 'Word for word', tier: 'common', tools: ['pdf-to-word', 'document-studio'], about: ['pdf', 'text'], seconds: 6,
     start: () => (g, t) => {
       // The same word: bold, slanted, underlined, in another colour.
       const n = Math.floor((t - .5) / .85), live = t > .5 && t < 4.75, slant = live && n === 1 ? .22 : 0, p = Math.min(1, ((t - .5) % .85) / .2); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const l = letterAt(Math.round(x + (y - 20) * slant * p), y); if (l >= 0) g.dot(x, y, live && n === 3 ? LAMPS[l % 4] : t > 2.2 && t < 5.3 ? mix(g.ink, C.blue, n === 2 ? p : 1 - over(t, 4.75, 5.3)) : g.ink); } if (live && n === 0) for (const d of [1, 2]) for (let y = 0; y < H; y++) for (let x = W - 1; x > 0; x--) if (d <= 2 * p && letterAt(x - d, y) >= 0 && letterAt(x, y) < 0) g.dot(x, y, g.ink); if (live && n === 2) { g.rect(0, 35, 116 * p, 5, NONE); g.rect(0, 37, 116 * p, 2, C.red); }
@@ -39,7 +39,7 @@ export const CONVERT: Act[] = [
     },
   },
   {
-    id: 'cells', title: 'Into cells', tier: 'common', tools: ['pdf-to-excel'], about: ['pdf', 'number'], seconds: 6,
+    id: 'cells', title: 'Into cells', tier: 'common', tools: ['pdf-to-excel', 'sheet-studio'], about: ['pdf', 'number'], seconds: 6,
     start: () => (g, t) => {
       const p = stay(t, .2, 5.6, .8), lines = over(t, .3, 1.3); g.word((x, y) => (dither(x, y, p) ? mix(g.ink, C.leaf, .85) : g.ink)); if (p <= 0) return; const grid_ = g.dark ? 0x8a8a8a : 0xbdbdbd;
       for (let x = 0; x <= W; x += 23) for (let y = 0; y < H * lines * (p === 1 ? 1 : p); y++) g.dot(Math.min(W - 1, x), y, grid_); for (let y = 0; y <= H; y += 10) for (let x = 0; x < W * lines * p; x++) g.dot(x, Math.min(H - 1, y), grid_);
@@ -47,7 +47,7 @@ export const CONVERT: Act[] = [
     },
   },
   {
-    id: 'next-slide', title: 'Next slide', tier: 'common', tools: ['pdf-to-powerpoint'], about: ['pdf'], seconds: 6.2,
+    id: 'next-slide', title: 'Next slide', tier: 'common', tools: ['pdf-to-powerpoint', 'slides-studio'], about: ['pdf'], seconds: 6.2,
     start: () => (g, t) => {
       // Each slide pushes the one before it out: the word, a chart, a pie, and the word again.
       const at = over(t, .5, 1) + over(t, 2, 2.5) + over(t, 3.5, 4) + over(t, 5, 5.5), off = (n: number) => Math.round((n - at) * W); for (const n of [0, 4]) if (Math.abs(off(n)) < W) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (letterAt(x, y) >= 0) g.dot(x + off(n), y, g.ink);

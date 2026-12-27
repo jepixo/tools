@@ -1,5 +1,5 @@
 import type { Acting } from './show';
-import { putKey, run, type Fn, type Key, type Keys, type Span } from '../tools/media/keys';
+import { keyNear, putKey, run, type Fn, type Key, type Keys, type Span } from '../tools/media/keys';
 import { onPage, within } from '../tools/media/links';
 import { nodeDial, nodeValue, partsOf } from '../tools/video/nodes';
 import { withNode } from '../tools/video/model';
@@ -10,8 +10,9 @@ import { fit } from './text';
 import { NO_ADJUST, setBox, walk, type Adjust, type Doc, type Field, type GroupNode, type Node, type Page } from './model';
 
 /** Where the playhead stands, in seconds. The layers of a page always hold the values of this moment, so every tool works on what is seen. */
-export const moment = { t: 0, /** The moment that is drawn, which runs ahead while it plays. */ live: 0, /** How long the page that is drawn lasts, 0 if it stands still. */ len: 0, playing: false, /** How many frames before and after shine through. */ onion: 0, /** Moving a layer moves all of its points along. */ whole: false, /** While pages are shown, clicks and not the timeline say what moves. */ cues: null as ((n: Node) => Acting | null) | null };
-export interface Time { len: number; fps: number; loop?: boolean; onion?: number }
+export const moment = { /** A movement that is tried out while working: what each layer does, on the page one works on only. */ peek: null as ((n: Node) => import('./show').Acting | null) | null, t: 0, /** The moment that is drawn, which runs ahead while it plays. */ live: 0, /** How long the page that is drawn lasts, 0 if it stands still. */ len: 0, playing: false, /** How many frames before and after shine through. */ onion: 0, /** Moving a layer moves all of its points along. */ whole: false, /** While pages are shown, clicks and not the timeline say what moves. */ cues: null as ((n: Node) => Acting | null) | null, /** What clips say about a layer while pages are shown, by dial. `hidden` is 0 or 1. */ over: null as ((n: Node) => Record<string, number> | null) | null };
+export interface Time { len: number; fps: number; loop?: boolean; /** It came by itself, with the first thing that moved, and goes with the last one. */ auto?: boolean; onion?: number; /** Where playing begins. */ start?: number; /** Its layers go back at the end, instead of staying. */ back?: boolean; /** Named moments. */ marks?: Mark[] }
+export interface Mark { id: string; name: string; t: number }
 export const TIME: Time = { len: 3, fps: 24, loop: true };
 /** How the layers in a group take turns. */
 export interface Reel { /** Frames each one stays. */ hold: number; way: 'loop' | 'once' | 'back'; from?: number }
@@ -62,7 +63,7 @@ export function turnOf(g: GroupNode, t: number, fps: number): number {
 }
 const valueNow = (l: Key[], t: number, c: Channel) => run(l, undefined, 0, t, c);
 /** The value of one dial at a moment, before it is put in its place. `moves` counts its points too. */
-export function dialNow(n: Node, id: string, t: number, moves: boolean): number | undefined { const c = channel(id), raw = c?.get(n); if (!c || raw === undefined) return undefined; const k = moves ? n.keys?.[id] : undefined, f = n.fns?.[id]; return k?.length || f?.length ? run(k, f, n.rest?.[id] ?? raw, t, c) : raw; }
+export function dialNow(n: Node, id: string, t: number, moves: boolean): number | undefined { const c = channel(id), raw = c?.get(n); if (!c || raw === undefined) return undefined; const w = moment.over?.(n); if (w && id in w) return run(undefined, n.fns?.[id], w[id], t, c); const k = moves ? n.keys?.[id] : undefined, f = n.fns?.[id]; return k?.length || f?.length ? run(k, f, n.rest?.[id] ?? raw, t, c) : raw; }
 /** Whether formulas or functions set something in here, or its words. */
 const held = new WeakMap<Node, boolean>();
 export const driven = (n: Node): boolean => { let v = held.get(n); if (v === undefined) held.set(n, (v = !!n.fns || (n.type === 'text' && formed(n.text)) || (n.type === 'group' && n.kids.some(driven)))); return v; };
@@ -72,23 +73,27 @@ export const timed = (n: Node) => !!(n.keys || n.span || n.show || (n.type === '
 export const restless = (n: Node) => !!(n.drives || n.fns || stirs(n) || [...(n.nodes ?? []), ...(n.comp ?? [])].some((x) => x.when || x.magic || x.shapes));
 const same = (id: string, v: number, was: number) => near(id === 'rot' ? ((v % 360) + 360) % 360 : /^(fill|stroke)\./.test(id) ? Math.round(v) : v, was);
 export function poseNode(n: Node, t: number, time?: Time, fields: Field[] = []): Node {
-  if (!time && !driven(n)) return n;
+  if (!time && !driven(n) && !moment.over) return n;
   let o = n; if (n.type === 'group') { const now = n.reel && time ? turnOf(n, t, time.fps) : -1; let hit = false; const kids = n.kids.map((k, i) => { let q = poseNode(k, t, time, fields); if (now >= 0 && !!q.hidden !== (i !== now)) q = { ...q, hidden: i !== now || undefined }; if (q !== k) hit = true; return q; }); if (hit) o = { ...n, kids }; }
-  if (time && n.keys) for (const [id, l] of Object.entries(n.keys)) { const c = channel(id), was = c?.get(o); if (!c || was === undefined || !l.length || n.fns?.[id]?.length) continue; const v = valueNow(l, t, c); if (!same(id, v, was)) o = c.put(o, v); }
+  const w = moment.over?.(n);
+  if (time && n.keys) for (const [id, l] of Object.entries(n.keys)) { if (w && id in w) continue; const c = channel(id), was = c?.get(o); if (!c || was === undefined || !l.length || n.fns?.[id]?.length) continue; const v = valueNow(l, t, c); if (!same(id, v, was)) o = c.put(o, v); }
   if (n.fns) for (const id of Object.keys(n.fns)) { const c = channel(id), was = c?.get(o), v = dialNow(n, id, t, !!time); if (c && was !== undefined && v !== undefined && !same(id, v, was)) o = c.put(o, v); }
+  if (w) for (const id of Object.keys(w)) { if (n.fns?.[id]?.length) continue; const c = channel(id), was = c?.get(o); if (c && was !== undefined && !same(id, w[id], was)) o = c.put(o, w[id]); }
   if (o.type === 'text' && formed(o.text)) { const q = fit(o, show(o.text, fields)); if (Math.abs(q.w - o.w) > 0.01 || Math.abs(q.h - o.h) > 0.01) o = q; }
-  if (time && n.span) { const off = t < n.span[0] - 1e-4 || t >= n.span[1] - 1e-4; if (!!o.hidden !== off) o = { ...o, hidden: off || undefined }; }
+  if (w && 'hidden' in w) { const off = !!w.hidden; if (!!o.hidden !== off) o = { ...o, hidden: off || undefined }; } else if (time && n.span) { const off = t < n.span[0] - 1e-4 || t >= n.span[1] - 1e-4; if (!!o.hidden !== off) o = { ...o, hidden: off || undefined }; }
   return o;
 }
 /** The last frame still shows what is there at the very end. */
 const clip = (t: number, time: Time) => Math.min(Math.max(0, t), Math.max(0, time.len - 0.5 / time.fps));
-export function posePage(p: Page, t: number, fields?: Field[]): Page { const time = p.time; if (!time && !p.nodes.some(driven)) return p; const at = time ? clip(t, time) : t; let hit = false; const nodes = onPage(p.id, () => p.nodes.map((n) => { const q = poseNode(n, at, time, fields); if (q !== n) hit = true; return q; })); return hit ? { ...p, nodes } : p; }
+export function posePage(p: Page, t: number, fields?: Field[]): Page { const time = p.time; if (!time && !moment.over && !p.nodes.some(driven)) return p; const at = time ? clip(t, time) : t; let hit = false; const nodes = onPage(p.id, () => p.nodes.map((n) => { const q = poseNode(n, at, time, fields); if (q !== n) hit = true; return q; })); return hit ? { ...p, nodes } : p; }
 /** Documents whose dials already show what their points and formulas say. */
 const posed = new WeakSet<Doc>();
 export function poseDoc(d: Doc, t = moment.t): Doc { const o = poseAll(d, t); posed.add(o); return o; }
 function poseAll(d: Doc, t: number): Doc { return within(docBook(d, t), () => { let hit = false; const pages = d.pages.map((p) => { const q = posePage(p, t, d.fields); if (q !== p) hit = true; return q; }); return hit ? { ...d, pages } : d; }); }
 
 /* ---------- changes become points ---------- */
+/** Moving the start of a clip takes along the points that are steps from it. */
+export const putPoint = (l: Key[], t: number, v: number): Key[] => { const f = l[0]; if (!f?.live || keyNear(l, t) !== f) return putKey(l, t, v, 'smooth'); return l.map((k) => (k === f ? { ...k, v } : k.by ? { ...k, v: k.v + v - f.v } : k)); };
 /** A change made by any tool to something that has points already becomes a point at this moment. */
 function keyNode(n: Node, was: Node | undefined, t: number, moves: boolean, done: boolean): Node {
   let o = n; if (n === was) return n; if (n.type === 'group') { const old = was?.type === 'group' ? new Map(was.kids.map((k) => [k.id, k])) : undefined; let hit = false; const kids = n.kids.map((k) => { const q = keyNode(k, old?.get(k.id), t, moves, done); if (q !== k) hit = true; return q; }); if (hit) o = { ...n, kids }; }
@@ -96,7 +101,7 @@ function keyNode(n: Node, was: Node | undefined, t: number, moves: boolean, done
   for (const [id, l] of Object.entries(n.keys)) {
     if (n.fns?.[id]?.length) continue; const c = channel(id), v = c?.get(n); if (!c || v === undefined || !l.length) continue; const now = valueNow(l, t, c); let next = v;
     if (id === 'rot') { next = v + 360 * Math.round((now - v) / 360); } else if (/^(fill|stroke)\./.test(id) && Math.round(now) === v) continue; if (near(next, now)) continue;
-    keys ??= { ...n.keys }; keys[id] = moment.whole ? l.map((k) => ({ ...k, v: k.v + next - now })) : putKey(l, t, next, 'smooth');
+    keys ??= { ...n.keys }; keys[id] = moment.whole ? l.map((k) => ({ ...k, v: k.v + next - now })) : putPoint(l, t, next);
   }
   return keys ? { ...o, keys } : o;
 }
@@ -110,7 +115,7 @@ function restNode(n: Node, was: Node | undefined, t: number, moves: boolean, don
   for (const id of new Set([...Object.keys(n.fns ?? {}), ...Object.keys(n.rest ?? {})])) {
     const c = channel(id), v = c?.get(n); if (!c || v === undefined) continue; const on = !!n.fns?.[id]?.length, before = was && was.rest?.[id] !== undefined ? c.get(was) : undefined, base = n.rest?.[id]; const l = moves ? keys?.[id] : undefined; let by = done || before === undefined || same(id, v, before) ? 0 : v - before; if (id === 'rot') by -= 360 * Math.round(by / 360); if (by && on) by *= gives(id, l, n.fns![id], base ?? v, t, c);
      if (!on) { if (base !== undefined && !l?.length && !by) o = c.put(o, base); continue; } rest[id] = base === undefined ? (done && was && c.get(was)) ?? v : base + (l?.length ? 0 : by);
-    if (l?.length && by) keys = { ...keys, [id]: moment.whole ? l.map((k) => ({ ...k, v: k.v + by })) : putKey(l, t, valueNow(l, t, c) + by, 'smooth') };
+    if (l?.length && by) keys = { ...keys, [id]: moment.whole ? l.map((k) => ({ ...k, v: k.v + by })) : putPoint(l, t, valueNow(l, t, c) + by) };
   }
   const some = Object.keys(rest).length > 0, had = n.rest ?? {}; if (some ? Object.keys(rest).length !== Object.keys(had).length || Object.keys(rest).some((k) => rest[k] !== had[k]) : !!n.rest) o = { ...o, rest: some ? rest : undefined }; return keys === n.keys ? o : { ...o, keys };
 }

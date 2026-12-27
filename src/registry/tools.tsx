@@ -88,6 +88,8 @@ const withPreset = (
   return (props) => <Comp {...props} preset={{ ...fixedPreset, ...props.preset }} />;
 };
 
+/** What Word, Excel and PowerPoint write, and their open cousins. */
+const WORD = ['docx', 'docm', 'dotx', 'dotm', 'rtf'], BOOK = ['xlsx', 'xlsm', 'xltx', 'xltm', 'xls', 'xlsb', 'ods'], DECK = ['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm'];
 /** One studio, opened on a workspace with a tool already in hand. `studio` tells the shell to give it the whole window. */
 const studio = (workspace: 'pdf' | 'image' | 'vector', mode?: string) =>
   Object.assign(withPreset(ImageStudio, { studio: workspace, ...(mode && { mode }) }), { studio: true });
@@ -116,8 +118,48 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['pdf studio', 'pdf editor', 'full pdf', 'gui pdf'],
     phrases: ['open full pdf studio', 'edit pdf in gui'],
     accepts: ['pdf'],
+    opens: [...WORD, ...BOOK, ...DECK],
     popular: true,
     component: studio('pdf'),
+  },
+  {
+    id: 'document-studio',
+    slug: 'document-studio',
+    name: 'Document Studio',
+    category: 'Text',
+    categories: ['Text', 'Student'],
+    description: 'Write and edit Word, Markdown, RTF and web documents, and save them as Word or PDF',
+    keywords: ['word', 'docx', 'word editor', 'open docx', 'rich text', 'markdown editor', 'rtf', 'writer', 'docx to pdf', 'word to pdf', 'document editor'],
+    phrases: ['open a word document', 'edit docx', 'write a document', 'convert word to pdf'],
+    opens: WORD,
+    popular: true,
+    component: studio('pdf', 'write'),
+  },
+  {
+    id: 'sheet-studio',
+    slug: 'sheet-studio',
+    name: 'Spreadsheet Studio',
+    category: 'Calculators',
+    categories: ['Calculators', 'Student'],
+    description: 'Open Excel and CSV files or start a new sheet, with formulas, filters, sorting and formatting',
+    keywords: ['excel', 'xlsx', 'xls', 'csv editor', 'spreadsheet', 'sheets', 'formulas', 'open excel', 'ods', 'excel to pdf', 'excel to csv'],
+    phrases: ['open an excel file', 'edit xlsx', 'make a spreadsheet', 'convert excel to csv'],
+    opens: BOOK,
+    popular: true,
+    component: studio('pdf', 'sheets'),
+  },
+  {
+    id: 'slides-studio',
+    slug: 'slides-studio',
+    name: 'Slides Studio',
+    category: 'Images',
+    categories: ['Images', 'Student'],
+    description: 'Open PowerPoint files or make slides with drawing, effects, filters and animation',
+    keywords: ['powerpoint', 'pptx', 'slides', 'presentation', 'slideshow', 'deck', 'open pptx', 'powerpoint to pdf'],
+    phrases: ['open a powerpoint', 'edit pptx', 'make a presentation', 'convert powerpoint to pdf'],
+    opens: DECK,
+    popular: true,
+    component: studio('pdf', 'slides'),
   },
   {
     id: 'svg-editor',

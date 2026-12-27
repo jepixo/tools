@@ -7,7 +7,7 @@ import { CATEGORY_HUE, hueOf, ToolIcon } from './ToolIcon';
 import { Scene } from './Scene';
 import { Shelf, type ShelfProps } from './Shelf';
 import { ToolStage, ToolView } from './ToolView';
-import { idlePixels } from './pixels';
+import { idlePixels, tapPixels } from './pixels';
 import { S } from './strings';
 import { useTheme } from './theme';
 import './home.css';
@@ -119,7 +119,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
   const go = () => { if (pick) onOpen(pick); else if (tool && !typed) setSheet('tools'); else onGo(); };
   const row = (t: ToolDefinition, extra?: React.ReactNode, label = t.name) => <button key={t.id} type="button" className="sheet-row" style={hue(t)} onClick={() => onOpen(t)}><ToolIcon id={t.id} /><span>{label}</span>{extra}</button>;
   const cats = Object.keys(CATEGORY_HUE) as ToolCategory[];
-  const studios = ['image-studio', 'audio-studio', 'video-studio'].map(byId).filter((t) => !!t);
+  const studios = ['image-studio', 'audio-studio', 'video-studio', 'document-studio', 'sheet-studio', 'slides-studio'].map(byId).filter((t) => !!t);
 
   return (
     <div ref={root} className="landing" data-theme={theme} data-tool={tool ? '' : undefined} data-roomy={roomy ? (chat ? 'ask' : '') : undefined} data-one={held === 1 ? '' : undefined} data-empty={held ? undefined : ''} data-stage={pick && wide ? '' : undefined} data-picked={pick ? '' : undefined}>
@@ -130,7 +130,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
 
       <h1 className="landing-title" aria-hidden={!!tool}>
         <span className="t-lead">{S.homeLead} <em>{S.homeMy}</em></span>{' '}
-        <span ref={word} className="t-tools" data-for={(inUse ?? now)?.slug}>TOOLs<i className="t-base" /></span>{' '}
+        <span ref={word} className="t-tools" onClick={(e) => tapPixels(e.currentTarget)} data-for={(inUse ?? now)?.slug}>TOOLs<i className="t-base" /></span>{' '}
         <span className="t-rest"><span className="t-in">{S.homeRest}</span></span>
       </h1>
       {working && <button type="button" className="logo-home" aria-label={S.navHome} onClick={onHome} />}
@@ -171,7 +171,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
 
       {sheet === 'tools' && (
         <Sheet className="sheet-tools" label={S.navTools} onClose={close}>
-          <div className="sheet-studios">{studios.map((t) => row(t, null, t.id === 'audio-studio' ? S.navAudio : t.id === 'video-studio' ? 'Video studio' : S.navStudio))}</div>
+          <div className="sheet-studios">{studios.map((t) => row(t, null, t.id === 'audio-studio' ? S.navAudio : t.id === 'video-studio' ? 'Video studio' : t.id === 'image-studio' ? S.navStudio : t.name))}</div>
           <div className="sheet-list">
             {cats.map((c) => <section key={c} style={{ '--hue': CATEGORY_HUE[c] } as React.CSSProperties}><h3>{tr(`shell.category.${c}`)}</h3><div>{tools.filter((t) => t.category === c && !studios.includes(t) && t.id !== 'unified-studio' /* the same as PDF Studio */).map((t) => row(t))}</div></section>)}
           </div>

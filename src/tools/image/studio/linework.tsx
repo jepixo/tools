@@ -7,6 +7,7 @@ import { canPath } from '../../../studio/commands';
 import { fit } from '../../../studio/text';
 import { endGesture, patch, selected } from '../../../studio/store';
 import { Fader } from '../../media/kit';
+import { Select } from '../../media/Select';
 import { Pop } from '../../media/panes';
 import { Nr, Sect, useDoc } from './bits';
 
@@ -22,7 +23,7 @@ const Widths: React.FC<{ value: number[]; onChange: (v: number[]) => void }> = (
 /** Everything about how an outline is drawn. */
 export const LineSect: React.FC<{ n: Node }> = ({ n }) => {
   const { sel } = useDoc(), e = n.edge ?? {}, isPath = n.type === 'path', up = (p: LineLook, key = '') => patch(sel, (x) => (canPath(x) || x.type === 'image' ? { ...x, edge: { ...x.edge, ...p } } : x), key); if (!n.stroke || !n.strokeW || n.ink) return null;
-  const open = canPath(n) && isOpen(n), d = n.dash ?? [], kind = !d.length ? 'solid' : d[0] < n.strokeW * 0.2 ? 'dots' : 'dash', w = n.strokeW, heads = (which: 'start' | 'end') => <label className="ms-line"><span>{which === 'start' ? 'Start' : 'End'}</span><div><select className="ms-field" value={e[which] ?? (which === 'end' && isPath && n.arrow ? 'arrow' : 'none')} onChange={(q) => up({ [which]: q.target.value as Head })}>{HEADS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div></label>;
+  const open = canPath(n) && isOpen(n), d = n.dash ?? [], kind = !d.length ? 'solid' : d[0] < n.strokeW * 0.2 ? 'dots' : 'dash', w = n.strokeW, heads = (which: 'start' | 'end') => <label className="ms-line"><span>{which === 'start' ? 'Start' : 'End'}</span><div><Select className="ms-field" label={which === 'start' ? 'Start' : 'End'} value={e[which] ?? (which === 'end' && isPath && n.arrow ? 'arrow' : 'none')} onChange={(v) => up({ [which]: v as Head })} items={HEADS} /></div></label>;
   return <Sect name="Line">
     {!open && <Three label="Lies" value={e.side ?? 'mid'} list={[['in', 'Inside'], ['mid', 'Middle'], ['out', 'Outside']]} onChange={(side) => up({ side })} />}
     <Three label="Pattern" value={kind} list={[['solid', 'Solid'], ['dash', 'Dashes'], ['dots', 'Dots']]} onChange={(k) => patch(sel, (x) => ({ ...x, dash: k === 'solid' ? undefined : k === 'dash' ? [w * 4, w * 3] : [0.1, w * 2], ...(k === 'dots' && { edge: { ...x.edge, cap: 'round' as const } }) }))} />
@@ -30,7 +31,7 @@ export const LineSect: React.FC<{ n: Node }> = ({ n }) => {
     {(open || d.length > 0) && <Three label="Ends" value={e.cap ?? (isPath ? 'round' : 'butt')} list={[['butt', 'Flat'], ['round', 'Round'], ['square', 'Square']]} onChange={(cap) => up({ cap })} />}
     <Three label="Corners" value={e.join ?? (isPath ? 'round' : 'miter')} list={[['miter', 'Sharp'], ['round', 'Round'], ['bevel', 'Cut']]} onChange={(join) => up({ join })} />
     {open && <>{heads('start')}{heads('end')}{((e.start && e.start !== 'none') || (e.end && e.end !== 'none') || (isPath && n.arrow)) && <Fader label="Size of the ends" value={e.size ?? 1} min={0.2} max={5} digits={2} reset={1} onChange={(size) => up({ size }, 'headsize')} />}</>}
-    {canPath(n) && <><label className="ms-line"><span>Width along it</span><div><select className="ms-field" value={WIDE.find(([, v]) => String(v) === String(e.wide))?.[0] ?? 'Own'} onChange={(q) => { const hit = WIDE.find(([l]) => l === q.target.value); if (hit) up({ wide: hit[1] }); }}>{WIDE.map(([l]) => <option key={l}>{l}</option>)}{!WIDE.some(([, v]) => String(v) === String(e.wide)) && <option>Own</option>}</select></div></label>{e.wide && <><Widths value={e.wide} onChange={(wide) => up({ wide }, 'wide')} /><div className="im-wrap"><Chip run={() => up({ wide: Array.from({ length: Math.min(15, e.wide!.length + 2) }, (_, i) => Math.round(wideAt(e.wide!, i / (Math.min(15, e.wide!.length + 2) - 1)) * 100) / 100) })} off={e.wide.length > 13}>More points</Chip><Chip run={() => up({ wide: [...e.wide!].reverse() })}>Turn around</Chip></div></>}</>}</Sect>;
+    {canPath(n) && <><label className="ms-line"><span>Width along it</span><div><Select className="ms-field" label="Width along it" value={WIDE.find(([, v]) => String(v) === String(e.wide))?.[0] ?? 'Own'} onChange={(v) => { const hit = WIDE.find(([l]) => l === v); if (hit) up({ wide: hit[1] }); }} items={[...WIDE.map(([l]) => [l, l] as const), ...(WIDE.some(([, v]) => String(v) === String(e.wide)) ? [] : [['Own', 'Own'] as const])]} /></div></label>{e.wide && <><Widths value={e.wide} onChange={(wide) => up({ wide }, 'wide')} /><div className="im-wrap"><Chip run={() => up({ wide: Array.from({ length: Math.min(15, e.wide!.length + 2) }, (_, i) => Math.round(wideAt(e.wide!, i / (Math.min(15, e.wide!.length + 2) - 1)) * 100) / 100) })} off={e.wide.length > 13}>More points</Chip><Chip run={() => up({ wide: [...e.wide!].reverse() })}>Turn around</Chip></div></>}</>}</Sect>;
 };
 /** What can be done with the shape itself. */
 export const PathSect: React.FC<{ n: Node }> = ({ n }) => {

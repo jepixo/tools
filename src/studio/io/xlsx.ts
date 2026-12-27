@@ -205,5 +205,5 @@ async function sound(f: Blob): Promise<Uint8Array> {
 /** Older and other workbooks go through a library that knows them, which writes them as a new one. */
 export async function readBook(name: string, f: Blob): Promise<Doc> {
   const X = await import('xlsx'), w = X.read(await sound(f), { cellNF: true, cellStyles: true, cellFormula: true, cellDates: false }); if (!w.SheetNames.length) throw new Error('This workbook has no sheets that can be read.');
-  const d = await readXlsx(name, new Blob([X.write(w, { bookType: 'xlsx', type: 'array', cellStyles: true, compression: false }) as ArrayBuffer])); notes.add('From this kind of file come values, formulas and number formats, but no colours, fonts or lines. Save it as .xlsx to bring those too.'); return d;
+  const d = await readXlsx(name, new Blob([X.write(w, { bookType: 'xlsx', type: 'array', cellStyles: true, compression: false }) as ArrayBuffer])); notes.add(`From this kind of file come values${/\.ods$/i.test(name) ? ' and formulas, but no number formats,' : ', formulas and number formats, but no'} colours, fonts or lines. Save it as .xlsx to bring those too.`); return d;
 }

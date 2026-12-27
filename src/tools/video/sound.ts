@@ -2,9 +2,9 @@ import { HUE } from '../../app/ToolIcon';
 import { getAudioContext } from '../../utils/audioCore';
 import { varied } from '../audio/auto';
 import { freshOf, newDevice, type Device } from '../audio/devices';
-import { ampOf, leveled, mixdown, ring, type Piece, type Project as Desk, type Track } from '../audio/mixer';
+import { ampOf, mixdown, ring, stretched, type Piece, type Project as Desk, type Track } from '../audio/mixer';
 import { fileOf } from '../audio/keep';
-import { meter, slice, wav } from '../audio/dsp';
+import { wav } from '../audio/dsp';
 import { tapOf, type Tap } from '../media/listen';
 import { peaksOf, uid } from '../media/kit';
 import { moveKeys, type Fn, type Key } from '../media/keys';
@@ -143,21 +143,8 @@ export function deskOf(p: Project, reels: Reels, assets: Map<string, Asset>, par
   for (const a of p.audios) { const f = assets.get(a.asset), part = parts?.get(a.id), buffer = part?.buffer ?? reels.get(a.asset); if (!buffer) continue; const dry = a.voice && reels.get(a.voice.asset); add(its.some((t) => t.id === a.track) ? a.track! : its.find((t) => !isFilm(t.id) && !t.bus)?.id ?? 'video', { id: nameIn(p, a), name: a.name ?? f?.name ?? 'Sound', buffer, ...(part && { zero: part.at }), start: a.start, from: a.from, to: Math.max(a.from + 0.01, part ? a.to : Math.min(a.to, buffer.duration)), fadeIn: a.fadeIn, fadeOut: a.fadeOut, gain: a.volume, plain: true, off: a.muted, fx: a.sfx ?? [], ...gainFrom(a, 1), ...(a.voice && dry && { voice: { id: a.voice.id, buffer: dry, from: a.voice.from, to: a.voice.to } }) }); }
   return { master: p.sound?.master ?? FLAT, tracks: its.filter((t) => !isFilm(t.id) || on.has(t.id) || empty.has(t.id)).map((t) => ({ ...t, muted: t.muted || (p.quiet && isFilm(t.id)), clips: on.get(t.id) ?? [] })) };
 }
-/** Seconds of sound that are made in one go. */
-const PART = 300;
-/** All that can be heard between two times, brought to a loudness. A long stretch comes in parts, or hours of sound would have to fit into memory at once. */
-export async function* mixed(p: Project, reels: Reels, assets: Map<string, Asset>, from: number, to: number, loud: number, off: () => boolean): AsyncGenerator<AudioBuffer> {
-  const total = Math.max(1, Math.ceil((to - from) * RATE)), long = to - from > PART * 2, step = long ? PART * RATE : total, join = long ? 960 : 0, lead = long ? Math.max(2, ring(deskOf(p, reels, assets))) : 0;
-  // Every part starts a little early, so that echoes and compressors are where they would be, and fades over into the next.
-  const make = async (at: number, n: number, now?: number) => { const x = from + at / RATE, pre = Math.min(lead, x), y = x + n / RATE, mix = await mixdown(deskOf(p, reels, assets, await reels.parts(p, x - pre, y + 1)), x - pre, y, RATE), even = long && now === undefined ? mix : await leveled(mix, loud, now), skip = Math.round(pre * RATE) / RATE; return slice(even, skip, Math.min(even.duration, skip + n / RATE)); };
-  let now: number | undefined; if (long && loud) { const m = meter(RATE); for (let at = 0; at < total; at += step) { if (off()) return; m.add(await make(at, Math.min(step, total - at))); } now = m.value(); }
-  let tail: Float32Array[] | undefined;
-  for (let at = 0; at < total; at += step) {
-    if (off()) return; const n = Math.min(step, total - at), more = at + n < total ? join : 0, b = await make(at, n + more, now), out = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: RATE }), next: Float32Array[] = [];
-    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c), o = out.getChannelData(c); o.set(d.subarray(0, n)); if (tail) for (let i = 0; i < Math.min(join, n); i++) { const w = (i + 0.5) / join; o[i] = o[i] * w + tail[c][i] * (1 - w); } next.push(d.slice(n, n + more)); }
-    tail = more ? next : undefined; yield out;
-  }
-}
+/** All that can be heard between two times, brought to a loudness. It comes in stretches, or hours of sound would have to fit into memory at once. */
+export const mixed = (p: Project, reels: Reels, assets: Map<string, Asset>, from: number, to: number, loud: number, off: () => boolean) => stretched(async (a, z) => mixdown(deskOf(p, reels, assets, await reels.parts(p, a, z + 1)), a, z, RATE), { from, to, rate: RATE, lead: () => ring(deskOf(p, reels, assets)), loud, off });
 /** What of the video plays through the mixer. The rest plays from its file. */
 export const voicedOf = (p: Project, d: Desk) => new Set(d.tracks.flatMap((t) => t.clips.map((c) => itemOf(p, c.id)?.id ?? c.id)));
 /** Which track the sound of an item goes to. */

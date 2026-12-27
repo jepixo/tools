@@ -6,6 +6,10 @@ export const WORDY = { docx: ['Word', 'application/vnd.openxmlformats-officedocu
 export type Wordy = keyof typeof WORDY;
 export const WORDS = Object.keys(WORDY) as Wordy[];
 export const isWordy = (f: string): f is Wordy => f in WORDY;
+/** The kinds that hold slides. */
+export const SLIDES = { pptx: ['PowerPoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'] } as const;
+export type Slides = keyof typeof SLIDES;
+export const isSlides = (f: string): f is Slides => f in SLIDES;
 /** The kinds that hold tables. */
 export const GRIDS = { xlsx: 'Excel', csv: 'CSV' } as const;
 export type Gridded = keyof typeof GRIDS;

@@ -2,11 +2,14 @@ import { boxOf, find, make, mapNodes, moveBy, reId, uid, unionBox, walk, type Bo
 import { curPage, edit, get, set } from './store';
 import { freshPage } from './write';
 import { copied } from './written';
+import { addSlide } from './deck';
 import { freeName, newSheet, sheetIn } from './sheet/make';
 import { cellsOf } from './cells';
 
 /** A file can hold several canvases. Each has pages lying where one likes, and room around them for anything loose. */
 const GAP = 64;
+/** What a page is called where it stands. */
+export const pageWord = (d: Doc, page: string) => { const k = boardOf(d, page)?.kind; return k === 'sheet' ? 'sheet' : k === 'slides' ? 'slide' : 'page'; };
 export const boardOf = (d: Doc, page: string): Board | undefined => { if (!d.boards) return undefined; const p = d.pages.find((q) => q.id === page); return d.boards.find((b) => b.id === p?.board) ?? d.boards[0]; };
 const memo = new WeakMap<Page[], Map<string, Page[]>>();
 /** The pages of one canvas, the loose layer first so that it lies underneath. */
@@ -37,8 +40,10 @@ export function addBoard(kind: 'pages' | 'sketch', size: { w: number; h: number;
   const id = uid('b'), d0 = get().doc, name = `${kind === 'sketch' ? 'Sketchboard' : 'Canvas'} ${(d0.boards?.length ?? 0) + 1}`, l = kind === 'sketch' ? [] : Array.from({ length: size.n ?? 1 }, (_, i) => make.page(size.w, size.h, `Page ${i + 1}`, { board: id, margin: size.n && size.n > 1 ? 36 : 0 })), loose = loosePage(id), was = boardOf(d0, get().page); if (was) views.set(was.id, get().view);
   edit((d) => ({ ...d, boards: [...(d.boards ?? []), { id, name, flow: (size.n ?? 1) > 1 ? 'spread' : 'free' }], pages: [...d.pages, ...l, loose] }), '', { page: (l[0] ?? loose).id, sel: [], mask: null }); return id;
 }
+/** An empty spreadsheet: its canvas, one sheet and the room around it. */
+export function bookOf(name = 'Spreadsheet'): { board: Board; pages: Page[] } { const id = uid('b'); return { board: { id, name, flow: 'free', kind: 'sheet' }, pages: [{ ...newSheet('Sheet1'), board: id }, loosePage(id)] }; }
 /** A new spreadsheet, with one empty sheet. */
-export function newBook() { const id = uid('b'), no = (get().doc.boards ?? []).filter((b) => b.kind === 'sheet').length + 1, p = { ...newSheet('Sheet1'), board: id }, was = boardOf(get().doc, get().page); if (was) views.set(was.id, get().view); edit((d) => ({ ...d, boards: [...(d.boards ?? []), { id, name: `Spreadsheet${no > 1 ? ` ${no}` : ''}`, flow: 'free', kind: 'sheet' }], pages: [...d.pages, p, loosePage(id)] }), '', { page: p.id, sel: [], mask: null, cell: { r: 0, c: 0 }, picks: undefined }); return id; }
+export function newBook() { const no = (get().doc.boards ?? []).filter((b) => b.kind === 'sheet').length + 1, { board, pages } = bookOf(`Spreadsheet${no > 1 ? ` ${no}` : ''}`), id = board.id, p = pages[0], was = boardOf(get().doc, get().page); if (was) views.set(was.id, get().view); edit((d) => ({ ...d, boards: [...(d.boards ?? []), board], pages: [...d.pages, ...pages] }), '', { page: p.id, sel: [], mask: null, cell: { r: 0, c: 0 }, picks: undefined }); return id; }
 export const patchBoard = (id: string, p: Partial<Board>) => edit((d) => ({ ...d, boards: d.boards?.map((b) => (b.id === id ? { ...b, ...p } : b)) }), `board${id}`);
 export function removeBoard(id: string) { const d = get().doc; if (!d.boards || d.boards.length < 2) return; const boards = d.boards.filter((b) => b.id !== id), pages = d.pages.filter((p) => (p.board ?? d.boards![0].id) !== id), here = pages.find((p) => p.id === get().page) ?? pages[0]; edit((o) => ({ ...o, boards, pages }), '', { page: here.id, sel: [], mask: null }); }
 export function copyBoard(id: string) { const d = get().doc, b = d.boards?.find((x) => x.id === id); if (!b) return; const to = uid('b'), l = pagesOf(d, id).map((p) => ({ ...p, id: uid('p'), board: to, nodes: copied(p.nodes) })); edit((o) => ({ ...o, boards: [...o.boards!, { ...b, id: to, name: `${b.name} copy` }], pages: [...o.pages, ...l] }), '', { page: l[l.length - 1].id, sel: [] }); }
@@ -48,7 +53,7 @@ export const loosen = (d: Doc, board: string): Doc => { const b = d.boards?.find
 export function placePages(at: Map<string, { x: number; y: number }>, key: string) { edit((d) => { const b = boardOf(d, [...at.keys()][0]); if (!b) return d; const o = loosen(d, b.id); return { ...o, pages: o.pages.map((p) => (at.has(p.id) ? { ...p, at: at.get(p.id) } : p)) }; }, key); }
 /** Adds a page on the canvas in view: at a place, or next to the page worked on. */
 export function newPage(w: number, h: number, at?: { x: number; y: number }, more: Partial<Page> = {}) {
-  const s = get(), b = boardOf(s.doc, s.page); if (b?.kind === 'text' && !at && !more.nodes) return freshPage(); if (b?.kind === 'sheet' && !more.nodes) more = newSheet(freeName(pagesOf(s.doc, b.id).map((p) => p.name))); const all = pagesOf(s.doc, b?.id), real = all.filter((p) => !p.loose), cur = curPage(); const p = make.page(w, h, `Page ${real.length + 1}`, { margin: cur.loose ? 0 : cur.margin, ...more, board: b?.id, ...(b?.kind === 'sheet' && more.nodes && { id: uid('p'), margin: 0, w: more.w ?? w, h: more.h ?? h }) });
+  const s = get(), b = boardOf(s.doc, s.page); if (b?.kind === 'text' && !at && !more.nodes) return freshPage(); if (b?.kind === 'slides' && !at && !more.nodes) return addSlide('content', more); if (b?.kind === 'sheet' && !more.nodes) more = newSheet(freeName(pagesOf(s.doc, b.id).map((p) => p.name))); const all = pagesOf(s.doc, b?.id), real = all.filter((p) => !p.loose), cur = curPage(); const p = make.page(w, h, `Page ${real.length + 1}`, { margin: cur.loose ? 0 : cur.margin, ...more, board: b?.id, ...(b?.kind === 'sheet' && more.nodes && { id: uid('p'), margin: 0, w: more.w ?? w, h: more.h ?? h }) });
   edit((d) => { let o = d, place = at; if (b && (at || b.flow === 'free')) { o = loosen(d, b.id); if (!place) { const l = layout(pagesOf(o, b.id)).filter((r) => pagesOf(o, b.id).some((q) => q.id === r.id && !q.loose)), c = l.find((r) => r.id === cur.id) ?? l[l.length - 1]; let x = c ? c.x + c.w + GAP : 0; const y = c?.y ?? 0; for (let i = 0; i < 200; i++) { const hit = l.find((r) => x < r.x + r.w + 1 && x + w > r.x - 1 && y < r.y + r.h + 1 && y + h > r.y - 1); if (!hit) break; x = hit.x + hit.w + GAP; } place = { x, y }; } } const i = o.pages.findIndex((q) => q.id === cur.id), n = place ? { ...p, at: place } : p; return { ...o, pages: [...o.pages.slice(0, i + 1), n, ...o.pages.slice(i + 1)] }; }, '', { page: p.id, sel: [], ...(b?.kind === 'sheet' && { cell: { r: 0, c: 0 }, picks: null, draft: null }) }); return p.id;
 }
 export function copyPage(id: string) { const p = get().doc.pages.find((q) => q.id === id); if (!p || p.loose) return; set({ page: id }); return newPage(p.w, p.h, undefined, { ...p, id: uid('p'), at: undefined, name: sheetIn(p) ? freeName(pagesOf(get().doc, p.board).map((q) => q.name), `${p.name} `, 2) : `${p.name} copy`, nodes: copied(p.nodes) }); }

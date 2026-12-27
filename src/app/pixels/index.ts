@@ -5,5 +5,7 @@ const later = (host: HTMLElement | null | undefined, ms: number, how: 'idle' | '
   return () => { over = true; clearTimeout(timer); end?.(); };
 };
 export const idlePixels = (host: HTMLElement | null) => later(host, 3000, 'idle');
+/** Shows another one at once. */
+export const tapPixels = (host: HTMLElement) => void import('./play').then((m) => m.tap(host)).catch((e) => console.warn('No pixel animations', e));
 /** Most loads are over before this starts. */
 export const loadingPixels = (host: HTMLElement | null | undefined) => later(host, 900, 'loop');

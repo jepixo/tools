@@ -3,6 +3,7 @@ import { HashRouter, useLocation, useNavigate } from 'react-router-dom';
 import { IconLayoutGrid, IconMovie, IconVector, IconWaveSine } from '@tabler/icons-react';
 import { TOOLS, findToolByIdOrSlug } from './registry/tools';
 import { classifyFile, matchTools } from './utils/matcher';
+import { studioFor } from './utils/suggest';
 import type { ToolDefinition, ToolContextProps } from './types/tool';
 import { Home } from './app/Home';
 import { loadHistory, record, saveHistory } from './app/history';
@@ -21,7 +22,7 @@ const LiveTool: React.FC<ToolContextProps & { tool: ToolDefinition }> = ({ tool,
   const [first] = useState({ attachedText, initialQuery, preset });
   return <Suspense fallback={<div className="loading"><Loader label={S.loading} /></div>}><tool.component {...first} {...rest} /></Suspense>;
 };
-const STUDIO = new Set(['unified-studio', 'pdf-studio', 'image-studio', 'vector-studio', 'audio-studio', 'video-studio']);
+const STUDIO = new Set(['unified-studio', 'pdf-studio', 'image-studio', 'vector-studio', 'audio-studio', 'video-studio', 'document-studio', 'sheet-studio', 'slides-studio']);
 /** A project of one of the studios. What it holds says which one. */
 const PROJECT = /\.jpx(o|video|audio)$/i;
 const DESIGN = /\.(fig|pen|sketch|xd|ait?|eps|idml|ind[dt]|psb|ora|kra|xcf|afdesign|afphoto|afpub|af|cdr|bbc)$/i;
@@ -90,7 +91,7 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
     for (const f of every) {
       const kind = classifyFile(f);
       if (PROJECT.test(f.name)) { const made = await import('./tools/media/jpxo').then((m) => m.kindOfJpxo(f)).then(async (k) => (k === 'image' ? (await import('./studio/io/files')).modeOf(f) : k)).catch((e) => { console.warn(e); return null; }); if (made) { studio ||= `${made}-studio`; fresh.push(f); } else toast(`${f.name} is damaged or not a project`, 'bad', 5000); }
-      else if (DESIGN.test(f.name)) fresh.push(f);
+      else if (DESIGN.test(f.name) || studioFor(TOOLS, f)) fresh.push(f);
       else if (kind === 'text') { setText((await f.text()).slice(0, 500_000)); setTextName(f.name); setFed((n) => n + 1); }
       else if (kind === 'other') bad.push(f.name);
       else fresh.push(f);
@@ -101,8 +102,11 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
       setFiles((p) => [...p, ...fresh]);
     }
     if (bad.length) toast(`${S.unsupported} ${bad.slice(0, 4).join(', ')}${bad.length > 4 ? ` … (${bad.length})` : ''}`, 'bad', 5000);
+    // A file from an office program goes to its own studio. Several kinds of them share one file in the PDF Studio.
+    const office = [...new Set(fresh.map((f) => studioFor(TOOLS, f)?.id))];
     if (studio) openId(studio);
     else if (fresh.some((f) => DESIGN.test(f.name))) openId('image-studio');
+    else if (office.some(Boolean)) openId(office.length === 1 ? office[0]! : 'pdf-studio');
     else if ((fresh.length || every.some((f) => classifyFile(f) === 'text')) && !live.current.slug) navigate('/files');
   };
   const live = useRef({ add, isStudio, slug, tool, files, ticks }); live.current = { add, isStudio, slug, tool, files, ticks };
@@ -177,7 +181,7 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
   };
   const body = tool && !own ? runTool(tool) : tool && (
     <Suspense fallback={<div className="loading"><Loader full label={S.loading} /></div>}>
-      <tool.component key={tool.id} attachedFiles={isStudio && !handed ? [] : files} attachedText={text} initialQuery={asked} preset={preset} onClearFiles={clearFiles} onOpenTool={openId} />
+      <tool.component key={tool.id} attachedFiles={isStudio && !handed ? [] : text && !files.length && /^(document|sheet)-studio$/.test(tool.id) ? [new File([text], textName || (tool.id === 'sheet-studio' ? `${S.pasted}.csv` : `${S.pasted}.md`))] : files} attachedText={text} initialQuery={asked} preset={preset} onClearFiles={clearFiles} onOpenTool={openId} />
     </Suspense>
   );
   const picked = <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files?.length) add(e.target.files); e.target.value = ''; }} />;

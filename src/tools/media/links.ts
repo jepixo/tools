@@ -5,10 +5,10 @@ export type V = string | number | boolean | V[];
 export interface Prop { /** As the thing knows it. */ id: string; name: string; unit?: string; /** Can be driven by a formula, not only read. */ dial?: boolean }
 export interface Thing {
   id: string; name: string; kind: string; /** The page, track or part of the file it is in. */ where?: { id: string; name: string };
-  props: () => Prop[]; /** What it holds at the moment of the book, in the units that are shown. Nothing if there is no such property. */ read: (id: string) => V | undefined; /** The property its name alone stands for. */ main?: string; /** What its dials do by themselves. */ fns?: () => Fns | undefined;
+  props: () => Prop[]; /** What it holds at the moment of the book, in the units that are shown. Nothing if there is no such property. */ read: (id: string) => V | undefined; /** The property its name alone stands for. */ main?: string; /** What its dials do by themselves. */ fns?: () => Fns | undefined; /** What it has only while pages are shown. */ also?: () => Prop[];
 }
 export interface Sheet { cells: { t: string }[][]; where?: string; /** A spreadsheet, which reckons as Excel does. */ endless?: boolean }
-export interface Book { /** The project it was made from, and the studio that made it. */ of: object; by: 'doc' | 'video' | 'audio'; /** Seconds into the file. */ time: number; fields: { name: string; type: string; value: string }[]; sheet: (name: string, here?: string) => Sheet | undefined; things: () => Thing[]; /** Which page of how many this is. */ leaf?: (id?: string) => { no: number; of: number }; /** The same file at another moment. */ at: (t: number) => Book }
+export interface Book { /** The project it was made from, and the studio that made it. */ of: object; by: 'doc' | 'video' | 'audio'; /** Seconds into the file. */ time: number; fields: { name: string; type: string; value: string }[]; sheet: (name: string, here?: string) => Sheet | undefined; things: () => Thing[]; /** What is only known while pages are shown, by its name alone. Pickers do not list it. */ also?: (name: string) => Thing | undefined; /** Which page of how many this is. */ leaf?: (id?: string) => { no: number; of: number }; /** The same file at another moment. */ at: (t: number) => Book }
 /** What stops a formula. The message is shown in place of the result. */
 export class FormulaError extends Error {}
 
@@ -45,7 +45,7 @@ const byName = (b: Book, name: string) => { let m = index.get(b); if (!m) { inde
 export function thing(b: Book, name: string, on = here()): Thing | undefined {
   const l = byName(b, name); if (l) return l.find((t) => t.where && t.where.id === on) ?? l[0]; const m = /^(.+)~(\d+)$/.exec(name); return m ? byName(b, m[1])?.[+m[2] - 1] : undefined;
 }
-const idOf = (t: Thing, name: string): string | undefined => { const l = t.props(); if (l.some((p) => p.id === name)) return name; const k = plain(name), hit = l.find((p) => plain(p.name) === k || plain(p.id) === k); if (hit) return hit.id; const a = Object.hasOwn(ALSO, k) ? ALSO[k] : undefined; return a && l.some((p) => p.id === a) ? a : undefined; };
+const idOf = (t: Thing, name: string): string | undefined => { const l = t.also ? [...t.props(), ...t.also()] : t.props(); if (l.some((p) => p.id === name)) return name; const k = plain(name), hit = l.find((p) => plain(p.name) === k || plain(p.id) === k); if (hit) return hit.id; const a = Object.hasOwn(ALSO, k) ? ALSO[k] : undefined; return a && l.some((p) => p.id === a) ? a : undefined; };
 /** Follows a path such as Title, Title.x, Title.fill.r or 'Slide 2'.Title.x. */
 export function refer(path: string[], b = book()): V {
   const said = path.join('.'); if (!b) throw new FormulaError('#NAME');
@@ -53,6 +53,7 @@ export function refer(path: string[], b = book()): V {
   // Names may hold dots themselves, and a page may be named before what is on it.
   for (let i = path.length; !t && i > 1; i--) { t = thing(b, path.slice(0, i).join('.')); rest = path.slice(i); }
   if (path.length > 1 && (!t || (rest.length && idOf(t, rest.join('.')) === undefined))) { const w = b.things().find((x) => x.where?.name.toLowerCase() === path[0].toLowerCase())?.where, q = w && b.things().find((x) => x.where?.id === w.id && x.name.toLowerCase() === path[1].toLowerCase()); if (q) { t = q; rest = path.slice(2); } }
+  if (!t && b.also) { t = b.also(path[0]); rest = path.slice(1); }
   const far = t ? undefined : outer(); if (far && far !== b) return within(far, () => refer(path, far));
   if (!t) throw new FormulaError(path.length > 1 || /\s/.test(said) ? `#REF` : '#NAME');
   const id = rest.length ? idOf(t, rest.join('.')) : t.main; if (id === undefined) throw new FormulaError('#REF'); const v = within(b, () => read(b, t, id), t.where?.id); if (v === undefined) throw new FormulaError('#REF'); return v;
@@ -62,7 +63,7 @@ export const read = (b: Book, t: Thing, id: string) => once(b, `${t.id}\n${id}`,
 let work: (text: string) => V = (t) => t;
 export const setWork = (f: typeof work) => { work = f; };
 export function fieldOf(l: Book['fields'], name: string): V {
-  const f = l.find((x) => x.name === name) ?? book()?.fields.find((x) => x.name === name) ?? outer()?.fields.find((x) => x.name === name); if (!f) throw new FormulaError('#FIELD'); if (!f.value.startsWith('=') || f.value.length < 2) return f.value;
+  const f = l.find((x) => x.name === name) ?? book()?.fields.find((x) => x.name === name) ?? outer()?.fields.find((x) => x.name === name); if (!f) throw new FormulaError('#FIELD'); if (f.type === 'bool' && !f.value.startsWith('=')) return f.value === 'yes'; if (!f.value.startsWith('=') || f.value.length < 2) return f.value;
   const b = book(); return b ? once(b, `@${name}`, () => work(f.value)) ?? '' : work(f.value);
 }
 /** Written as a formula has to say it. */

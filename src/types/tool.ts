@@ -30,6 +30,8 @@ export interface ToolDefinition {
   keywords: string[];
   phrases: string[];
   accepts?: ('pdf' | 'image' | 'audio' | 'text')[];
+  /** Files it opens beyond those kinds, by their ending. */
+  opens?: string[];
   popular?: boolean;
   badge?: string;
   component: ComponentType<ToolContextProps>;

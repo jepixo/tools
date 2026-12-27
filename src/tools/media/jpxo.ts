@@ -2,15 +2,14 @@ import type { Project as Desk } from '../audio/mixer';
 import type { Body as Sounds } from '../audio/keep';
 import type { Body as Film } from '../video/keep';
 import type { Doc } from '../../studio/model';
-import { MARK, unpack } from './vault';
+import { labelOf, type Studio } from './pack';
+import { unpack } from './vault';
 
-/* One ending for the projects of every studio. Which studio made a file shows in its first bytes:
-   a design is a zip, and a video or a sound project starts with a line of its own. */
+/* One ending and one format for the projects of every studio. Designs were zips before, and those still open. */
 export const PROJECTS = /\.jpx(o|video|audio)$/i;
 
-export async function kindOfJpxo(file: Blob): Promise<'image' | 'video' | 'audio' | null> {
-  const head = new Uint8Array(await file.slice(0, MARK.length).arrayBuffer()); if (head[0] === 0x50 && head[1] === 0x4b) return 'image';
-  return new TextDecoder().decode(head) === MARK ? (await unpack(file)).meta.kind : null;
+export async function kindOfJpxo(file: Blob): Promise<Studio | null> {
+  const head = new Uint8Array(await file.slice(0, 2).arrayBuffer()); return head[0] === 0x50 && head[1] === 0x4b ? 'image' : ((await labelOf(file))?.kind ?? null);
 }
 
 /** The designs inside a video project, still as designs, and the pictures and films' stills that are not one. The pictures of a design are ready to be drawn. */

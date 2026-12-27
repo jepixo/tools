@@ -19,10 +19,16 @@ function likely(kinds: Set<string>, exts: Set<string>, count: number): string[] 
   return ['img-png', 'img-jpg', 'img2pdf', 'img-compress', 'img-resize', 'image-studio'];
 }
 
+/** Whether a tool names this file's ending as one it opens. */
+export const opens = (t: ToolDefinition, f: File) => !!t.opens?.includes(extOf(f));
+/** The studio made for a file from an office program: the one that opens the fewest other kinds. */
+export const studioFor = (tools: ToolDefinition[], f: File) => tools.filter((t) => opens(t, f)).sort((a, b) => a.opens!.length - b.opens!.length)[0];
+
 /** The tools that can open these files, the most fitting first. Goes by the real file type and by how many there are. */
 export function suggest(tools: ToolDefinition[], files: File[]): ToolDefinition[] {
   // Different kinds together: first what uses all of them, then the best for each kind in turn. A tool ticks the files it is meant for.
-  const groups = (['image', 'pdf', 'audio'] as const).map((k) => files.filter((f) => classifyFile(f) === k)).filter((g) => g.length);
+  const office = files.filter((f) => tools.some((t) => opens(t, f))), groups = [...(['image', 'pdf', 'audio'] as const).map((k) => files.filter((f) => classifyFile(f) === k)), office].filter((g) => g.length);
+  if (groups.length === 1 && office.length) return tools.filter((t) => office.every((f) => opens(t, f))).sort((a, b) => a.opens!.length - b.opens!.length);
   if (groups.length > 1) {
     const each = groups.map((g) => suggest(tools, g)), both = files.every((f) => ['image', 'pdf'].includes(classifyFile(f))) ? ['img2pdf', 'unified-studio'] : [];
     const turns = Array.from({ length: Math.max(...each.map((l) => l.length)) }, (_, i) => each.flatMap((l) => l[i] ?? [])).flat();

@@ -71,10 +71,13 @@
 .toolbox .tool-glyph { transition: transform 400ms var(--back); } .toolbox:hover .tool-glyph { transform: rotate(-14deg) scale(1.1); }
 
 /* Title */
-.landing-title { --t: min(2.75vw, 6vh); position: absolute; top: 5.5%; right: 2vw; display: grid; grid-template-columns: auto auto; column-gap: .22em; justify-items: end; font-size: var(--t); font-weight: 400; line-height: 1.15; letter-spacing: -.06em; pointer-events: none; }
+.landing-title { --t: min(2.75vw, 6vh); position: absolute; top: 5.5%; right: 2vw; display: grid; grid-template-columns: auto auto; column-gap: .4em; justify-items: end; font-size: var(--t); font-weight: 400; line-height: 1.15; letter-spacing: -.06em; pointer-events: none; }
 .t-lead { max-width: 40vw; text-align: end; color: var(--lead); } .t-lead em { font-style: normal; color: var(--my); }
-.landing .landing-title .t-tools { font: 400 min(33.4vw, 58vh)/.47 'Micro 5', var(--pixel); letter-spacing: -.08em !important; color: var(--big); }
-.t-base { display: inline-block; width: 0; height: 0; }
+.landing .landing-title .t-tools { font: 400 min(33.4vw, 58vh)/.47 'Micro 5', var(--pixel); letter-spacing: -.08em !important; color: var(--big); } .landing[data-phase=home] .t-tools { pointer-events: auto; cursor: pointer; }
+.t-base { position: relative; display: inline-block; width: 0; height: 0; }
+/* While something happens to the letters, the canvas draws them itself, exactly where the text is: 14.5 by 5 of the font's pixels, 11 of them to an em, each 8 of the canvas's. It reaches past them by the SIDE, TOP and BASE of wordmark/draw.ts. */
+.t-scene { position: absolute; right: calc(.0109em - 14em / 88); bottom: calc(-12em / 88); width: calc(144em / 88); height: calc(76em / 88); max-width: none; image-rendering: pixelated; pointer-events: none; }
+.t-hit { position: absolute; right: .0109em; bottom: 0; width: calc(116em / 88); height: calc(40em / 88); pointer-events: auto; cursor: pointer; } .t-tools[data-play] { -webkit-text-fill-color: transparent; }
 .t-rest { grid-column: 1 / -1; margin-top: .35em; color: var(--rest); }
 .landing-links { display: none; }
 

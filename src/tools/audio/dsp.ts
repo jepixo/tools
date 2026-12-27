@@ -1,4 +1,5 @@
 import { getAudioContext } from '../../utils/audioCore';
+import { spool } from '../media/spool';
 
 export const FRAME = 2048;
 const HOP = 512, HALF = FRAME / 2;
@@ -95,11 +96,12 @@ function wavHead(ch: number, rate: number, bits: Bits, frames: number): Uint8Arr
   return new Uint8Array(v.buffer);
 }
 function wavBody(b: AudioBuffer, bits: Bits): ArrayBuffer {
-  const ch = Math.min(2, b.numberOfChannels), by = bits / 8, v = new DataView(new ArrayBuffer(b.length * ch * by)), d = Array.from({ length: ch }, (_, c) => b.getChannelData(c)); let o = 0;
-  for (let i = 0; i < b.length; i++) for (let c = 0; c < ch; c++, o += by) { const s = Math.max(-1, Math.min(1, d[c][i])); if (bits === 32) v.setFloat32(o, d[c][i], true); else if (bits === 16) v.setInt16(o, Math.max(-32768, Math.min(32767, Math.round(s * 32767 + Math.random() - Math.random()))), true); else { const n = Math.round(s * 8388607); v.setUint8(o, n & 255); v.setUint8(o + 1, (n >> 8) & 255); v.setInt8(o + 2, n >> 16); } }
-  return v.buffer as ArrayBuffer;
+  const ch = Math.min(2, b.numberOfChannels), n = b.length, d = Array.from({ length: ch }, (_, c) => b.getChannelData(c));
+  if (bits === 32) { const v = new Float32Array(n * ch); for (let c = 0; c < ch; c++) for (let i = 0, o = c, s = d[c]; i < n; i++, o += ch) v[o] = s[i]; return v.buffer; }
+  if (bits === 16) { const v = new Int16Array(n * ch); for (let c = 0; c < ch; c++) for (let i = 0, o = c, s = d[c]; i < n; i++, o += ch) v[o] = Math.max(-32768, Math.min(32767, Math.round(Math.max(-1, Math.min(1, s[i])) * 32767 + Math.random() - Math.random()))); return v.buffer; }
+  const v = new Uint8Array(n * ch * 3); for (let c = 0; c < ch; c++) for (let i = 0, o = c * 3, s = d[c]; i < n; i++, o += ch * 3) { const x = Math.round(Math.max(-1, Math.min(1, s[i])) * 8388607); v[o] = x; v[o + 1] = x >> 8; v[o + 2] = x >> 16; } return v.buffer;
 }
 /** WAV at 16 or 24 bits, or 32-bit float. */
 export const wav = (b: AudioBuffer, bits: Bits): Blob => new Blob([wavHead(Math.min(2, b.numberOfChannels), b.sampleRate, bits, b.length), wavBody(b, bits)], { type: 'audio/wav' });
 /** The same for stereo that comes in stretches. */
-export async function wavOf(sound: AsyncIterable<AudioBuffer>, bits: Bits): Promise<Blob> { const out: Blob[] = []; let n = 0, rate = 48000; for await (const b of sound) { out.push(new Blob([wavBody(b, bits)])); n += b.length; rate = b.sampleRate; } return new Blob([wavHead(2, rate, bits, n), ...out], { type: 'audio/wav' }); }
+export async function wavOf(sound: AsyncIterable<AudioBuffer>, bits: Bits, off = () => false): Promise<Blob> { const out = spool(); let n = 0, rate = 48000; try { for await (const b of sound) { out.push(new Uint8Array(wavBody(b, bits))); n += b.length; rate = b.sampleRate; await out.ready(); } if (off()) throw new Error('Stopped'); return await out.end([wavHead(2, rate, bits, n)], 'audio/wav'); } finally { out.stop(); } }

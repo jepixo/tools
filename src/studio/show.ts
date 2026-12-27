@@ -86,13 +86,16 @@ export const playOf = (a: Act): Play => ({ id: a.id, long: a.long, by: a.by, gap
 export const actedAt = (n: Node, now: number, from: number | null, to: number | null): Acting | null => { const s = n.show; if (!s) return null; const li = s.in?.long || 0.001, lo = s.out?.long || 0.001, a = from === null ? (s.in ? 0 : 1) : max(0, min(1, (now - from) / li)), b = to === null ? 1 : 1 - max(0, min(1, (now - to) / lo)); return a < 1 || b < 1 || s.loop ? { in: a, out: b, at: now - (from ?? 0), show: s } : null; };
 
 /* ---------- when ---------- */
-export interface Acting { in: number; out: number; at: number; show: Show; /** Where the paragraphs of a text move one after another: what each of them is doing. */ parts?: (par: number) => { in: number; out: number; at: number } }
+export interface Acting { in: number; out: number; at: number; show: Show; /** Not there at all: it has yet to come, or has left. */ gone?: boolean; /** Where the paragraphs of a text move one after another: what each of them is doing. */ parts?: (par: number) => { in: number; out: number; at: number; gone?: boolean } }
 const free = new WeakMap<Show, { s: Show | null }>();
 /** The movements that follow the timeline. Those that something sets off wait until the pages are shown. */
 const untied = (s: Show): Show | null => { let v = free.get(s); if (!v) { const o = Object.fromEntries(Object.entries(s).filter(([, p]) => p && !p.on)) as Show; free.set(s, (v = { s: Object.keys(o).length ? o : null })); } return v.s; };
 /** What a layer is doing right now, or nothing while it rests. */
 export function acting(n: Node, t = moment.live, len = moment.len): Acting | null {
-  if (moment.cues) return moment.cues(n);
+  return moment.cues ? moment.cues(n) : onTimeline(n, t, len);
+}
+/** What the timeline alone makes a layer do. */
+export function onTimeline(n: Node, t: number, len: number): Acting | null {
   const s = n.show && untied(n.show); if (!s || !len) return null; const from = n.span?.[0] ?? 0, to = min(n.span?.[1] ?? len, len), li = s.in?.long ?? 0, lo = s.out?.long ?? 0, k = li + lo > to - from ? (to - from) / (li + lo) : 1;
   const a = li ? (t - from) / (li * k) : 1, b = lo ? (to - t) / (lo * k) : 1; return a < 1 || b < 1 || s.loop ? { in: max(0, min(1, a)), out: max(0, min(1, b)), at: t - from, show: s } : null;
 }
@@ -137,8 +140,8 @@ function written(n: Node & { type: 'text' }, e: Way, k: number, p: Piece, text: 
   });
 }
 /** Draws a layer while it moves. The canvas already stands in the layer's box, with its strength and shadow set. */
-export function drawShow(c: CanvasRenderingContext2D, n: Node, e: Way, w: Acting, filter: string) {
-  const apart = !!w.parts && n.type === 'text', by = n.styles?.hollow && n.styles.plate ? 'whole' : cutOf(w), alpha = c.globalAlpha, base = filter && filter !== 'none' ? `${filter} ` : '', shade = c.shadowColor, k = grain(n, e.scale, e.edit); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+export function drawShow(c: CanvasRenderingContext2D, n: Node, e: Way, w: Acting, filter: string, /** A picture made already, in place of the layer's own. */ made?: Sprite) {
+  if (w.gone) return; const apart = !!w.parts && n.type === 'text', by = n.styles?.hollow && n.styles.plate ? 'whole' : cutOf(w), alpha = c.globalAlpha, base = filter && filter !== 'none' ? `${filter} ` : '', shade = c.shadowColor, k = grain(n, e.scale, e.edit); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
   const worded = n.type === 'text' && !!e.words && !n.nodes && !n.comp && !n.mask && !n.cut && (by !== 'whole' || apart), em = n.type === 'text' ? n.size : max(8, min(n.w, n.h) * 0.4);
   /** One picture, moved. */
   const put = (s: Sprite, l: Look, cell: { x: number; y: number; w: number; h: number }, from?: { x: number; y: number; w: number; h: number }) => {
@@ -154,11 +157,11 @@ export function drawShow(c: CanvasRenderingContext2D, n: Node, e: Way, w: Acting
     if (l.split && l.split > 0.005) { const deep = 'grayscale(1) brightness(0.55) sepia(1) saturate(9) '; paint(-l.split, 0, a * 0.7, `${deep}hue-rotate(-50deg) `); paint(l.split, 0, a * 0.7, `${deep}hue-rotate(140deg) `); } paint(0, 0, a);
   };
   if (worded) {
-    const t = n as Node & { type: 'text' }, l = piecesOf(t, e, by === 'whole' ? 'line' : by), rich = hasStyles(n.styles && { ...n.styles, plate: undefined }), of = apart ? groups(l) : null, now = l.map((p, i) => { const g = of?.get(p.par ?? 0), x = g ? { ...w, ...w.parts!(p.par ?? 0) } : w; return lookNow(x, by === 'whole' ? 0 : g ? i - g.at : i, by === 'whole' ? 1 : g ? g.n : l.length, p.text, (p.x + p.w / 2) / max(1, n.w), (p.y + p.h / 2) / max(1, n.h)); });
+    const t = n as Node & { type: 'text' }, l = piecesOf(t, e, by === 'whole' ? 'line' : by), rich = hasStyles(n.styles && { ...n.styles, plate: undefined }), of = apart ? groups(l) : null, now = l.map((p, i) => { const g = of?.get(p.par ?? 0), x = g ? { ...w, ...w.parts!(p.par ?? 0) } : w; return 'gone' in x && x.gone ? { a: 0 } : lookNow(x, by === 'whole' ? 0 : g ? i - g.at : i, by === 'whole' ? 1 : g ? g.n : l.length, p.text, (p.x + p.w / 2) / max(1, n.w), (p.y + p.h / 2) / max(1, n.h)); });
     if (n.styles?.plate) { c.save(); const q = min(w.show.in ? w.in : 1, w.show.out ? w.out : 1), r = out(min(1, q * 2)); c.globalAlpha = alpha * min(1, q * 4); drawPlate(c, n.styles.plate, { x: 0, y: 0, w: n.w, h: n.h }, r); c.restore(); }
     for (const part of rich ? (['back', 'front'] as const) : (['front'] as const)) { l.forEach((p, i) => { const q = now[i], as = q.as && q.as !== p.text ? q.as : undefined; const s = written(t, e, k, p, as ?? p.text, part); put(as ? { ...s, x: s.x + (p.w - (s.w - (p.x - s.x) * 2)) / 2 } : s, q, by === 'whole' && of ? of.get(p.par ?? 0)!.box : p, p); }); if (part === 'back') c.shadowColor = 'transparent'; } c.shadowColor = shade; return;
   }
-  const s = finish(n, e); if (by === 'whole') { put(s, lookNow(w, 0, 1, '', 0.5, 0.5), { x: 0, y: 0, w: n.w, h: n.h }); return; }
+  if (w.parts) w = { ...w, ...w.parts(0) }; const s = made ?? finish(n, e); if (by === 'whole') { put(s, lookNow(w, 0, 1, '', 0.5, 0.5), { x: 0, y: 0, w: n.w, h: n.h }); return; }
   const cols = by === 'line' ? 1 : by === 'word' ? 9 : max(2, min(14, Math.round(Math.sqrt((36 * n.w) / n.h)))), rows = by === 'word' ? 1 : by === 'line' ? 9 : max(2, min(14, Math.round(36 / cols))), all = cols * rows, W = s.w / cols, H = s.h / rows;
   for (let i = 0; i < all; i++) { const x = s.x + (i % cols) * W, y = s.y + floor(i / cols) * H, q = { x, y, w: W, h: H }; put(s, lookNow(w, i, all, '', (i % cols + 0.5) / cols, (floor(i / cols) + 0.5) / rows), q, q); }
 }

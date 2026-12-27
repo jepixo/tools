@@ -6,6 +6,7 @@ import { effectOf } from './effects';
 import { firm } from './graph';
 import { AUDIO_DIALS, CLIP_DIALS, GRADE_DIALS, TEXT_DIALS, dialOf, inside, layerOf, listOf, type Clip, said, valueOf, type Dial, type Selection } from './model';
 import { DETAIL, HDR, WARP, KEYER, LUTMIX, MIX, MIXER, NODE_DIALS, OP_DIALS, PRIMARY, ROTO_IDS, SOURCE_DIALS, WINDOW, joins, labelOf, named, nodeDial, partsOf, restOf, shapeAt, type ColourNode, type CurveId, type FormId, type Shape } from './nodes';
+import { shadeDials } from './shaders';
 import { numOf } from './numbers';
 import { bake, feedOf, nameOf } from './sockets';
 import { useStudio, type Studio } from './studio';
@@ -24,6 +25,7 @@ export function lanesOf(s: Studio, sel: Selection, also = '', all = false): Lane
   { const list = firm(listOf(item as Clip, 'nodes')); for (const n of list) {
     let name = labelOf(n, list, s.byId); const no = list.filter((x) => !joins(x)).indexOf(n) + 1; if (no && name !== `Node ${no}`) name = `${no} ${name}`; for (let i = 2, was = name; names.has(name); i++) name = `${was} ${i}`; names.add(name); if (n.kind === 'masks') continue;
     const home = [all4 ? 'Whole video' : 'Nodes', name], e = effectOf(n.fx), put = (l: Dial[], part: string | null, on: boolean) => l.forEach((d) => { const id = named(n.id, d.id); if (all ? on || d.id in n.v || item.keys?.[id] || item.fns?.[id] : d.id in n.v || item.keys?.[id] || item.fns?.[id] || id === also) out.push(lane(nodeDial(id), part ? [...home, part] : home)); });
+    if (n.kind === 'shade') { put(shadeDials(n.op), null, true); continue; }
     if (n.kind !== 'source') put([MIX], null, true); else put(SOURCE_DIALS, null, true); if (n.how && OP_DIALS[n.how]) put(OP_DIALS[n.how]!, null, true); if (e) put(e.dials, e.name, true); if (n.kind) continue; if (n.lut) put([LUTMIX], null, true);
     for (const [part, l] of PARTS) {
       put(l, part, part === 'Colour mask' ? !!n.key : part === 'Window' ? !!n.window && n.window !== 'magic' : !e && part !== 'Colour warper');
