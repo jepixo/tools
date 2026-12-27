@@ -77,3 +77,5 @@ export const kinOf = (l: ColourNode[], id: string): ColourNode[] => { const by =
 /** The shape whose picture counts. There is room for one. */
 export const pictured = (l: ColourNode[], id: string): { ref: string; by: number } | undefined => { for (const n of kinOf(l, id)) if (n.op === 'fireshape' && !n.off && opt(n, 'kind') === 5) return { ref: n.ins?.pic ?? 'in', by: opt(n, 'by') }; return undefined; };
 export const showOf = (port: string): Show => SHOWS[Math.max(0, ['pic', 'flame', 'smoke', 'heat'].indexOf(port))];
+/** Which pictures of a fire the graph makes use of. */
+export const showsUsed = (l: ColourNode[], id: string): Show[] => { const refs = l.flatMap((n) => [...(n.from ?? []), ...Object.values(n.ins ?? {}), n.mask ?? '', n.out ? `${n.id}:${n.port ?? ''}` : '']); return [...new Set(refs.filter((r) => bare(r) === id).map((r) => showOf(r.split(':')[1] ?? '')))]; };

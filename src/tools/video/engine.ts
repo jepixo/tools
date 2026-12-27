@@ -7,8 +7,8 @@ import { deskOf, mixed, routeOf, voicedOf, type Reels } from './sound';
 import { getAudioContext } from '../../utils/audioCore';
 import { Clock, clamp } from '../media/kit';
 import { frameAt } from '../media/open';
-import { Fires, type Shot } from './fire/fires';
-import { isFire } from './fire/nodes';
+import { Fires, type Baked, type Shot } from './fire/fires';
+import { isFire, showsUsed } from './fire/nodes';
 import { Grader, active, deepen, grader, seeThrough, touched } from './grader';
 import { NATIVE, drawLook } from './looks';
 import { nodeValue, type ColourNode } from './nodes';
@@ -17,7 +17,7 @@ import { before, upTo } from './graph';
 import { videoBook } from './book';
 import { usedIn } from './lines';
 import { within } from '../media/links';
-import { BLANK, PLAIN, cssFilter, easel, endOf, inside, layerOf, lengthOf, fullOf, placesOf, sizeOf, stackOf, still, wholeOf, type Asset, type AudioItem, type Clip, type Layer, type Place, type Project, type Selection, type TextItem } from './model';
+import { BLANK, PLAIN, cssFilter, easel, endOf, inside, layerOf, lengthOf, fullOf, placesOf, setOf, shortOf, sizeOf, stackOf, still, wholeOf, type Asset, type AudioItem, type Clip, type Layer, type Place, type Project, type Selection, type TextItem } from './model';
 
 /** The fires of all layers. They burn on when a panel closes, and go when the studio does. */
 let fires_: Fires | undefined; export const fires = () => (fires_ ??= new Fires(touched)); let engines = 0;
@@ -143,9 +143,9 @@ export class Engine {
     if (!this.playing) return; cancelAnimationFrame(this.raf); this.hush(); this.playing = false; this.halt(); this.onState(); this.draw();
   }
   /** Lets go of everything before another project comes. */
-  clear(t = 0) { this.stopExport?.(false); this.pause(); this.quit(); easel.clear?.(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
+  clear(t = 0) { this.stopExport?.(false); this.pause(); this.quit(); if (!this.outer) fires_?.quit(); easel.clear?.(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
   /** Leaving the studio. */
-  dispose() { this.late?.(); this.late = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.halt(); const rig = this.rig; if (!rig) return; rig.hush(); rig.units.forEach((u) => u.die()); rig.gain.disconnect(); rig.loud?.port.postMessage('die'); this.rig = undefined; }
+  dispose() { this.late?.(); this.late = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.halt(); if (!this.outer) fires_?.quit(); const rig = this.rig; if (!rig) return; rig.hush(); rig.units.forEach((u) => u.die()); rig.gain.disconnect(); rig.loud?.port.postMessage('die'); this.rig = undefined; }
 
   private tick = (now: number) => {
     if (!this.playing) return;
@@ -254,7 +254,7 @@ export class Engine {
   fireOf(clip: Layer) {
     const raw = layerOf(this.project, clip.id) ?? clip; let k = this.burning.get(raw);
     if (!k) { const own = new Set(fullOf(raw).filter(isFire).map((n) => n.id)), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1])), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
-    return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), ...k };
+    return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', ...k };
   }
   /** Where the film of a source node stands. It starts over at its end. */
   private when(n: ColourNode, a: Asset, clip: Layer, local: number) {
@@ -369,12 +369,12 @@ export class Engine {
     const px = (x.size / 720) * Math.min(W, H), lines = x.text.split('\n'); if (isRich(x)) { const n = nodeOf(x), k = Math.min(W, H) / 720, room = roomOf(x, n); return { px, lines, w: n.w * k, h: n.h * k, room }; } g.font = this.font(x, px);
     return { px, lines, w: Math.max(px * 0.4, ...lines.map((l) => g.measureText(l).width)), h: lines.length * px * 1.25, room: 0 };
   }
-  /** The room a text gets for its effects: its box and some space around it, where a glow or a shadow can go. */
-  private frame(m: { px: number; w: number; h: number; room: number }) { return { w: m.w + m.px * (2.44 + m.room * 2), h: m.h + m.px * (1.96 + m.room * 2) }; }
+  /** The room a text gets for its effects: its box and some space around it, where a glow or a shadow can go. Fire gets as much as the whole picture. */
+  private frame(m: { px: number; w: number; h: number; room: number }, x: TextItem) { const all = x.nodes?.some(isFire) ? this.picture : undefined; return { w: Math.max(all?.width ?? 0, m.w + m.px * (2.44 + m.room * 2)), h: Math.max(all?.height ?? 0, m.h + m.px * (1.96 + m.room * 2)) }; }
   private pages = new Map<string, { c: HTMLCanvasElement; key: string }>();
   /** A text on a see-through picture of its own. Drawn again only when it looks different. */
   private sheet(raw: TextItem, m: ReturnType<Engine['measure']>, budget: number, local: number) {
-    const x = told(raw), f = this.frame(m), q = Math.min(1, 4096 / Math.max(f.w, f.h)), w = Math.max(1, Math.ceil(f.w * q)), h = Math.max(1, Math.ceil(f.h * q)), slot = `${x.id}${this.exporting}`, key = [x.text, x.font, x.color, x.box, x.outline, x.align, m.px, w, h, budget, document.fonts?.status, isRich(x) && [made(nodeOf(x)), x.show && local]].join('|'); let p = this.pages.get(slot);
+    const x = told(raw), f = this.frame(m, raw), q = Math.min(1, 4096 / Math.max(f.w, f.h)), w = Math.max(1, Math.ceil(f.w * q)), h = Math.max(1, Math.ceil(f.h * q)), slot = `${x.id}${this.exporting}`, key = [x.text, x.font, x.color, x.box, x.outline, x.align, m.px, w, h, budget, document.fonts?.status, isRich(x) && [made(nodeOf(x)), x.show && local]].join('|'); let p = this.pages.get(slot);
     if (!p) { p = { c: document.createElement('canvas'), key: '' }; this.pages.set(slot, p); if (this.pages.size > 24) this.pages.delete(this.pages.keys().next().value!); }
     if (p.key !== key) { p.key = key; p.c.width = w; p.c.height = h; const g = p.c.getContext('2d')!; g.setTransform(q, 0, 0, q, w / 2, h / 2); this.letters(g, x, m, budget, local, q); touched(p.c); } return { src: p.c, w: f.w, h: f.h };
   }
@@ -400,7 +400,7 @@ export class Engine {
   /** Where a layer's whole picture is: for a text that is more than the box around its letters. */
   frameOf(sel: Selection): Box | null {
     if (sel?.kind === 'whole') return { x: this.picture.width / 2, y: this.picture.height / 2, w: this.picture.width, h: this.picture.height, turn: 0 };
-    const b = this.boxOf(sel); if (!b || sel?.kind !== 'text') return b; const raw = this.project.texts.find((x) => x.id === sel.id)!, x = still(raw, this.clock.t - raw.start), g = this.picture.getContext('2d')!; g.save(); const m = this.measure(g, this.picture.width, this.picture.height, x); g.restore(); return { ...b, ...this.frame(m) };
+    const b = this.boxOf(sel); if (!b || sel?.kind !== 'text') return b; const raw = this.project.texts.find((x) => x.id === sel.id)!, x = still(raw, this.clock.t - raw.start), g = this.picture.getContext('2d')!; g.save(); const m = this.measure(g, this.picture.width, this.picture.height, x); g.restore(); return { ...b, ...this.frame(m, raw) };
   }
 
   boxOf(sel: Selection): Box | null {
@@ -443,6 +443,22 @@ export class Engine {
     } finally { this.reels.trim(); this.stopExport = undefined; this.exact = undefined; this.clear_ = false; this.short = PREVIEW; this.exporting = false; this.clock.set(Math.min(back, this.total)); this.draw(); this.onState(); }
   }
 
+  /** The fire whose pictures are being made ahead, and how much of it is done. */ baking?: { node: string; share: number };
+  /** Makes the pictures of a fire ahead, so that it plays and exports without burning again. It goes through the film as an export does, because a fire can be made of what the film shows. */
+  async bake(sel: NonNullable<Selection>, node: string): Promise<Baked | undefined> {
+    const its = inside(this.project, sel), layer = layerOf(this.project, sel.id); if (!its || !layer || this.exporting) return undefined; this.pause(); const back = this.clock.t, same = { ...this.fireOf(layer), step: { id: node, show: 'picture' as const, pics: [] } }, wanted = showsUsed(fullOf(layer), node), shows: Baked['shows'] = {}; let off = false, kind = '', w = 0, h = 0;
+    const fps = Math.min(setOf(this.project).fps, 60), all = Math.max(1, Math.ceil((its.to - its.from) * fps - 1e-3)), from = its.of(its.from), fast = (its.of(its.to) - from) / Math.max(1e-6, its.to - its.from); this.stopExport = () => { off = true; }; this.exporting = true; this.exact = 'draw'; this.short = Math.min(1080, shortOf(this.project)); fires().anew = node; this.baking = { node, share: 0 }; this.onState();
+    try {
+      for (let i = 0; i < all && !off; i++) {
+        this.clock.set(Math.min(its.from + i / fps, this.total)); this.exact = 'find'; this.compose(false); this.exact = 'draw'; for (let k = 0; k < 1500 && !off && this.finding(); k++) await new Promise((ok) => setTimeout(ok, k < 100 ? 1 : 10)); this.compose(false); this.watchers.forEach((f) => f());
+        for (const show of wanted) { const c = fires().made(same.layer, node, show), f = c && (await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/webp', 0.92))); if (!f) return undefined; kind = f.type; w = c.width; h = c.height; (shows[show] ??= []).push(new Uint8Array(await f.arrayBuffer())); }
+        this.baking = { node, share: (i + 1) / all }; await new Promise((ok) => setTimeout(ok));
+      }
+      return off || !wanted.length ? undefined : { sig: fires().sign(same), from, fps: fps / fast, w, h, kind, shows };
+    } finally { fires().anew = ''; this.baking = undefined; this.stopExport = undefined; this.exact = undefined; this.short = PREVIEW; this.exporting = false; this.clock.set(Math.min(back, this.total)); this.draw(); this.onState(); }
+  }
+  /** Whether a fire still looks like the pictures of it that were made ahead. */
+  bakedFits(sel: NonNullable<Selection>, n: ColourNode) { const layer = layerOf(this.project, sel.id); return !!n.baked && !!layer && fires().fits({ ...this.fireOf(layer), step: { id: n.id, show: 'picture', pics: [] } }, n.baked); }
   /** The finished picture at a time, once everything in it is there. For an engine nobody looks at. */
   async shown_(t: number): Promise<HTMLCanvasElement> {
     this.seek(t); const wait = (e: Engine): boolean => e.finding() || [...e.media.values()].some((el) => el instanceof HTMLVideoElement && !el.error && el.readyState < 2) || [...e.inner.values()].some((x) => x.turn === e.turn && wait(x.e));

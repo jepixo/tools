@@ -1,10 +1,11 @@
-import React, { useState, useSyncExternalStore } from 'react';
-import { IconArrowsLeftRight, IconArrowsHorizontal, IconChevronDown, IconMinus, IconPlus, IconRotateClockwise2 } from '@tabler/icons-react';
-import { cx } from '../../ui';
+import React, { useRef, useState, useSyncExternalStore } from 'react';
+import { IconArrowsLeftRight, IconArrowsHorizontal, IconChevronDown, IconFlame, IconMinus, IconPlus, IconRotateClockwise2, IconX } from '@tabler/icons-react';
+import { cx, toast } from '../../ui';
 import { menu, type Acts } from '../media/Ctx';
 import { clamp } from '../media/kit';
 import { Select } from '../media/Select';
 import { CurveBody, afresh, useGrade, usePicture } from './colour';
+import { fires } from './engine';
 import { scripts } from './grader';
 import { inside, valueOf, type Dial, type Layer, type Selection } from './model';
 import { named, type ColourNode, type CurveId } from './nodes';
@@ -46,6 +47,15 @@ const Ramp: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; di
 const CHANNELS: Record<string, [CurveId, string][]> = { curves: [['y', 'All'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']], vcurves: [['r', 'X'], ['g', 'Y'], ['b', 'Z']], fcurve: [['y', 'Value']] };
 const Bend: React.FC<{ n: ColourNode; high: number }> = ({ n, high }) => { const l = CHANNELS[n.op!] ?? CHANNELS.curves, [which, setWhich] = useState<CurveId>(l[0][0]); return <>{l.length > 1 && <Select<string> label="Curve" value={which} items={l.map(([v, name]) => [v, `${name}${n.curves?.[v] ? ' •' : ''}`] as const)} onChange={(v) => setWhich(v as CurveId)} />}<CurveBody w={OPEN} h={high - (l.length > 1 ? 24 : 0)} opt={{}} set={() => {}} id="" which={which} /></>; };
 
+/** Makes the pictures of a fire ahead, says how far that is, and takes them off again. */
+const Bake: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ s, sel, n, flip }) => {
+  const e = s.engine, at = useSyncExternalStore(e.clock.sub, () => (e.baking ? (e.baking.node === n.id ? Math.floor(e.baking.share * 100) : -2) : -1)), [bad, setBad] = useState(''); usePicture(() => setBad(fires().trouble), [n.id]);
+  const go = async () => { const b = await e.bake(sel, n.id).catch((x) => { console.warn(x); return undefined; }); if (b) s.onNodes(sel.id, (l) => l.map((q) => (q.id === n.id ? { ...q, baked: b } : q))); else if (!stopped.current) toast('There is no picture to bake. Wire this node to the end of the graph first.', 'bad'); }, stopped = useRef(false);
+  if (at >= 0) return <button type="button" className="nr-bake is-on" style={{ '--p': `${at}%` } as React.CSSProperties} onClick={() => { stopped.current = true; e.cancel(); }}><span>{`Baking ${at}%`}</span><em>Stop</em></button>; if (bad) return <p className="nr-bake is-bad" role="status" title={bad}>{bad}</p>;
+  const fits = !!n.baked && e.bakedFits(sel, n);
+  return <div className="nr-bake"><button type="button" disabled={at === -2} title="Works it out once, so that it plays smoothly and exports faster" onClick={() => { stopped.current = false; void go(); }}><IconFlame size={13} /><span>{!n.baked ? 'Bake' : fits ? 'Baked' : 'Changed, bake again'}</span></button>{n.baked && <button type="button" title="Burn live again" aria-label="Burn live again" onClick={() => flip({ baked: undefined })}><IconX size={13} /></button>}</div>;
+};
+
 export const ShadeRow: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; line: ShadeLine; high: number; port?: React.ReactNode; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ s, sel, n, line: x, high, port, flip }) => {
   const g = useGrade(), own = n.tiles ?? [], turn = () => flip({ tiles: x.open ? own.filter((k) => k !== x.id) : [...own, x.id] }), ids = (x.dials ?? []).map((d) => named(n.id, d.id)), style = { height: high };
   const acts = (): Acts => [x.open !== undefined && { name: x.open ? 'Fold' : 'Unfold', run: turn }, !!ids.length && { name: 'Reset', icon: <IconRotateClockwise2 size={17} />, run: () => afresh({ ...g, node: n, at: g.nodes.findIndex((q) => q.id === n.id) }, x.dials!.map((d) => d.id), (q) => q) }];
@@ -54,6 +64,7 @@ export const ShadeRow: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: Col
   if (x.shade === 'ramp') return <div className="nr-extra is-ramp" style={style} {...menu(acts, x.name)}><Ramp s={s} sel={sel} n={n} dials={x.dials!} at={Number(x.id)} flip={flip} /></div>;
   if (x.shade === 'curve') return <div className="nr-extra is-curve" style={style}><Bend n={n} high={high} /></div>;
   if (x.shade === 'code') return <div className="nr-extra is-code" style={style}><Code n={n} name={x.name} say={x.say!} flip={flip} /></div>;
+  if (x.shade === 'bake') return <div className="nr-extra is-bake" style={style}><Bake s={s} sel={sel} n={n} flip={flip} /></div>;
   if (x.shade === 'say') return <div className="nr nr-sock" style={style}><Words n={n} name={x.name} say={x.say!} flip={flip} /></div>;
   const dye = x.shade === 'dye' || x.sock?.t === 'c', opens = x.open !== undefined && !x.fed;
   return <div className={cx('nr nr-sock', x.fed && 'is-wired')} style={style} data-tile={opens ? x.id : undefined} {...menu(acts, x.name)}>{port}{x.say ? <Words n={n} name={x.name} say={x.say} flip={flip} /> : opens ? <button type="button" className="nr-open" aria-expanded={x.open} aria-label={x.name} onClick={turn}><IconChevronDown size={13} /><span>{x.name}</span>{!dye && !x.open && <Numbers s={s} sel={sel} ids={ids} />}</button> : <span>{x.name}</span>}{opens && dye && <Swatch s={s} sel={sel} name={x.name} ids={ids} />}</div>;
