@@ -1,26 +1,18 @@
-name: Colour check (scratch branch, never merged)
+name: Colour files (scratch branch, never merged)
 on:
   push:
-    branches: [colour-check, colour-fix]
+    branches: [colour-files]
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.ref }}
-  cancel-in-progress: true
 env:
   E2E_CHANNEL: chrome
 jobs:
-  probe:
+  files:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { what: ['studio/colour-probe', 'studio/pictures studio/exports', 'small-video --shard=1/2', 'small-video --shard=2/2', 'studio/lines studio/clips-ui'] } }
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run test:e2e -- ${{ matrix.what }}
-        shell: bash
-      - uses: actions/upload-artifact@v7
-        if: matrix.what == 'studio/colour-probe'
-        with: { name: shots, path: shots, retention-days: 3 }
+      - run: npm run test:e2e -- studio/colour-files
