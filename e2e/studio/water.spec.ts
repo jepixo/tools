@@ -1,0 +1,52 @@
+import { type Page } from '@playwright/test';
+import { ALL, at, choose, expect, menu, seek, shut, still, test, undo } from './kit';
+
+/* Water in the node editor: every ready-made one runs, it is the same every time, liquids can be changed, what is behind is seen through it, and it can be made ahead.
+   A machine for tests has no graphics card, so the boxes are small. */
+type Node = { id: string; [k: string]: any };
+const sh = (id: string, op: string, ins: Record<string, string> = {}, v: Record<string, number> = {}, more: object = {}): Node => ({ id, kind: 'shade', op, ins, from: [], v: Object.fromEntries(Object.entries(v).map(([k, x]) => [`s.${op}.${k}`, x])), ...more });
+/** Calm water, and a ball of it that falls in. */
+const WATER = (sim: Record<string, number> = {}, look: Record<string, number> = {}): Node[] => [sh('ball', 'fireshape', {}, { kind: 0, 'pos.y': 0.75, 'size.x': 0.16, 'size.y': 0.16, 'size.z': 0.16 }), sh('still', 'wateremit', {}, { kind: 3, high: 0.4 }), sh('drop', 'wateremit', { shape: 'ball' }), sh('sim', 'watersim', { e1: 'still', e2: 'drop' }, { 'size.x': 1.2, 'size.y': 1, 'size.z': 0.8, detail: 24, foam: 0, rate: 0, ...sim }), sh('look', 'waterlook', {}, look), sh('water', 'water', { sim: 'sim', look: 'look' }, { smooth: 1 })];
+const OVER: Node = { id: 'z', v: {}, kind: 'merge', how: 'over', from: ['in', 'water'], out: true };
+const lay = async (page: Page, l: Node[]) => { await page.evaluate((l) => { const s = window.S(); s.onNodes(s.project.clips.at(-1).id, () => l, `l${Math.random()}`, 'nodes'); }, l); await page.waitForTimeout(300); };
+const nodes = (page: Page): Promise<Node[]> => page.evaluate(() => (window.S().project.clips.at(-1)?.nodes ?? []).map(({ baked, ...n }: any) => ({ ...n, baked: baked && Object.fromEntries(Object.entries(baked.shows).map(([k, l]: any) => [k, l.length])) })));
+const show = async (page: Page) => { await page.evaluate(() => window.S().show('nodes', { mode: 'nodes' })); await page.locator('.ng-view:visible').first().waitFor(); await page.waitForTimeout(500); };
+const box = (page: Page, id: string) => page.locator(`.ng-node[data-node="${id}"]`).first();
+/** The picture at a time, once the water has flowed up to there. */
+const exact = async (page: Page, t: number): Promise<number[]> => { await seek(page, t); return page.evaluate(async () => { const b = await createImageBitmap(await window.S().engine.photo()), c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d')!; g.drawImage(b, 0, 0, 64, 36); return [...g.getImageData(0, 0, 64, 36).data]; }); };
+const apart = (a: number[], b: number[]) => a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length;
+/** Red, green and blue of a part of such a picture, on the average. */
+const part = (d: number[], x0: number, y0: number, x1: number, y1: number) => { const o = [0, 0, 0]; let n = 0; for (let y = Math.round(y0 * 36); y < y1 * 36; y++) for (let x = Math.round(x0 * 64); x < x1 * 64; x++, n++) for (let k = 0; k < 3; k++) o[k] += d[(y * 64 + x) * 4 + k]; return o.map((v) => v / n); };
+const start = async (page: Page, colour = '#808080') => { test.setTimeout(150_000); page.setDefaultTimeout(15_000); await still(page, colour); };
+/** Makes the ready-made one small enough for a machine without a graphics card. */
+const tiny = (l: Node[]) => l.map((n) => (n.op === 'watersim' ? { ...n, v: { ...n.v, 's.watersim.detail': 24, 's.watersim.flakes': 2, 's.watersim.before': 0 } } : n.op === 'watersea' ? { ...n, v: { ...n.v, 's.watersea.fine': 6, 's.watersea.before': 0.2 } } : n));
+
+at(ALL, () => {
+  test('"New water" lays a tap that runs into a pool over the video', async ({ vid: page }) => {
+    await start(page, '#000000'); await page.evaluate(() => { const s = window.S(); s.engine.seek(0); s.water(); }); await expect.poll(async () => (await nodes(page)).map((n) => n.op).filter(Boolean).sort()).toEqual(['firelamp', 'fireshape', 'water', 'wateremit', 'wateremit', 'waterlook', 'watersim']); expect((await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Tap into a pool']);
+    await lay(page, tiny(await nodes(page))); const d = await exact(page, 0.4); const [r, , b] = part(d, 0.3, 0.6, 0.7, 1); expect(b).toBeGreaterThan(40); expect(b).toBeGreaterThan(r);
+  });
+  test('the Add menu has whole waters in it, and one step takes them back', async ({ vid: page }) => {
+    await start(page); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await show(page); await menu(page, box(page, 'z')); await choose(page, 'Add a node', 'Water', 'Splash'); await expect.poll(async () => (await nodes(page)).filter((n) => n.op === 'watersim').length).toBe(1); await shut(page); await undo(page); await expect.poll(async () => (await nodes(page)).length).toBe(1);
+  });
+});
+for (const [id, t] of [['beach', 0.3], ['sea', 0.3], ['drop', 0.4], ['honey', 0.5]] as const) test(`the ready-made ${id} runs and can be seen`, async ({ vid: page }) => {
+  await start(page); const plain = await exact(page, t); await page.evaluate((id) => { const s = window.S(); s.engine.seek(0); s.water(id); }, id); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'water')).toBe(true); await lay(page, tiny(await nodes(page))); const d = await exact(page, t); expect(apart(d, plain)).toBeGreaterThan(3);
+});
+test('water is the same every time it gets to a moment', async ({ vid: page }) => {
+  await start(page); await lay(page, [...WATER(), OVER]); const a = await exact(page, 0.4); await exact(page, 0.1); const b = await exact(page, 0.4); expect(apart(a, b)).toBeLessThan(0.5);
+});
+test('a layer turns to liquid in the shape of its own picture', async ({ vid: page }) => {
+  await start(page); await lay(page, [sh('ball', 'fireshape', { pic: 'in' }, { kind: 5, deep: 0.1 }), sh('fill', 'wateremit', { shape: 'ball' }), sh('sim', 'watersim', { e1: 'fill' }, { 'size.x': 1.6, 'size.y': 0.9, 'size.z': 0.4, detail: 32, foam: 0, gravity: 0, rate: 0 }), sh('look', 'waterlook', {}, { metal: 1, 'body.r': 1, 'body.g': 0.1, 'body.b': 0.1 }), sh('water', 'water', { sim: 'sim', look: 'look' }), { id: 'z', v: {}, kind: 'merge', how: 'over', from: ['water'], out: true }]); const d = await exact(page, 0.1), [r, g] = part(d, 0.4, 0.4, 0.6, 0.6); expect(r).toBeGreaterThan(20); expect(r).toBeGreaterThan(g * 1.5);
+});
+test('what lies under the water is seen through it, and milk hides it', async ({ vid: page }) => {
+  await start(page, '#d02020'); await lay(page, [...WATER(), OVER]); const clear = part(await exact(page, 0.1), 0.35, 0.7, 0.65, 0.85); expect(clear[0]).toBeGreaterThan(clear[1] * 1.5); await lay(page, [...WATER({}, { murk: 80 }), OVER]); const milk = part(await exact(page, 0.1), 0.35, 0.7, 0.65, 0.85); expect(milk[1]).toBeGreaterThan(milk[0] * 0.7);
+});
+test('a look from the menu turns the water that is there into another liquid', async ({ vid: page }) => {
+  await start(page); await lay(page, [...WATER(), OVER]); await show(page); await menu(page, box(page, 'water')); await choose(page, 'Add a node', 'Water', 'Water looks', 'Honey look'); await expect.poll(async () => { const l = await nodes(page), k = l.find((n) => n.op === 'water')!.ins.look; return l.find((n) => n.id === k)?.name; }).toBe('Honey look');
+});
+test('water is made ahead, plays from its pictures, and says when it changed', async ({ vid: page }) => {
+  await start(page); test.setTimeout(200_000); await page.evaluate(() => { const s = window.S(); s.onClip(s.project.clips[0].id, { to: 0.4 }); }); await lay(page, [...WATER(), OVER]); const live = await exact(page, 0.3); await show(page); const b = box(page, 'water'), un = b.getByRole('button', { name: 'Unfold', exact: true }).first(); if (await un.count()) await un.evaluate((x) => (x as HTMLElement).click()); await page.waitForTimeout(300);
+  await b.getByRole('button', { name: 'Bake', exact: true }).evaluate((x) => (x as HTMLElement).click()); await expect(b.getByRole('button', { name: 'Baked', exact: true })).toBeAttached({ timeout: 120_000 }); await seek(page, 0.3); await page.waitForTimeout(500); expect(apart(live, await exact(page, 0.3))).toBeLessThan(4);
+  await page.evaluate(() => { const s = window.S(); s.turn({ kind: 'clip', id: s.project.clips[0].id }, { 'n:sim:s.watersim.gravity': 3 }); }); await expect(b.getByRole('button', { name: 'Changed, bake again' })).toBeAttached();
+});
