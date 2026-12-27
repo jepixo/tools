@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { type Page } from '@playwright/test';
-import { test } from './kit';
+import { give, test } from './kit';
 fs.mkdirSync('out', { recursive: true });
 /** A night with some ground, made here. */
 const night = async (page: Page) => { await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d')!, a = g.createLinearGradient(0, 0, 0, 720); a.addColorStop(0, '#0a1020'); a.addColorStop(0.72, '#26324a'); a.addColorStop(0.86, '#4a4650'); a.addColorStop(0.861, '#14120f'); a.addColorStop(1, '#0b0a09'); g.fillStyle = a; g.fillRect(0, 0, 1280, 720); await window.S().take([new File([await new Promise<Blob>((r) => c.toBlob((b) => r(b!)))], 'night.png', { type: 'image/png' })], true); }); await page.waitForTimeout(1500); };
@@ -35,4 +35,16 @@ test('groups', async ({ vid: page }) => {
   test.setTimeout(900_000); page.setDefaultTimeout(30_000); await over(page, 'Campfire'); await page.waitForTimeout(1500); const snap = async (name: string) => { await page.screenshot({ path: `out/${name}.png` }); }, fit = () => page.locator('button[aria-label="Show all nodes"]:visible').first().evaluate((b) => (b as HTMLElement).click());
   await page.evaluate(async () => { const e = window.S().engine; e.seek(1.6); await e.photo(); }); await fit(); await page.waitForTimeout(800); await snap('groups-closed'); const id = await page.evaluate(() => window.S().project.clips.at(-1).nodes.find((n: any) => n.kind === 'group').id), open = () => page.locator(`.ng-node[data-node="${id}"]`).getByRole('button', { name: 'Open the group' }).first().evaluate((b) => (b as HTMLElement).click());
   await open(); await page.waitForTimeout(1200); await snap('groups-open'); await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(1500); await page.evaluate(() => window.S().show('nodes', { mode: 'nodes' })); await page.waitForTimeout(1700); await snap('groups-phone-open'); await page.locator('.ng-way:visible button').first().evaluate((b) => (b as HTMLElement).click()); await page.waitForTimeout(1200); await fit(); await page.waitForTimeout(500); await snap('groups-phone-closed');
+});
+/* The whole shot, made in the studio by its own tools: a film, letters that burn, the tracker on the car, the camera in space, a fire on the hill, wind, grade, export. */
+test('car', async ({ vid: page }) => {
+  test.setTimeout(3_000_000); page.setDefaultTimeout(60_000); await page.setViewportSize({ width: 1440, height: 900 }); const log = (...x: unknown[]) => { console.log(...x); fs.appendFileSync('out/car.txt', `${x.join(' ')}\n`); }, snap = (n: string) => page.screenshot({ path: `out/${n}.png` }), frame = async (n: string, t: number) => { const b64 = await page.evaluate(async (t) => { const e = window.S().engine; e.seek(t); const b = await e.photo(); const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }, t); fs.writeFileSync(`out/${n}.png`, Buffer.from(b64, 'base64')); };
+  await give(page, 'clip/car.mp4'); await page.waitForTimeout(1500); const clip = await page.evaluate(() => window.S().project.clips[0].id);
+  // Dusk
+  await page.evaluate((id) => { const s = window.S(); s.onNodes(id, () => [{ id: 'dusk', name: 'Dusk', v: { 'gain.y': 0.42, temp: -0.42, sat: 0.62, con: 1.12, 'low.b': 0.03 }, from: ['in'], out: true }], undefined, 'nodes'); }, clip);
+  // The camera in space
+  await page.evaluate((id) => { const s = window.S(); s.engine.seek(2.6); s.select({ kind: 'clip', id }); s.show('track'); }, clip); await page.waitForTimeout(800); let t0 = Date.now(); await page.getByRole('button', { name: 'Work out the camera' }).first().click(); await page.getByRole('button', { name: 'Tap a place in the picture' }).first().waitFor({ timeout: 600_000 }); log('camera', Date.now() - t0, 'ms', await page.locator('.ms-note', { hasText: 'points' }).first().innerText()); await snap('car-1-camera');
+  const over = (await page.locator('.cg-frame.tk:visible').first().boundingBox())!; log(JSON.stringify(over)); await page.mouse.click(over.x + over.width * 0.945, over.y + over.height * 0.5); await page.waitForTimeout(500); await snap('car-2-place');
+  const size = page.getByRole('slider', { name: 'Size' }).last(); await size.focus().catch(() => log('no size')); await page.getByRole('button', { name: 'Put a fire there' }).first().click(); await page.waitForTimeout(300); await page.getByRole('button', { name: 'Campfire', exact: true }).last().click(); await page.waitForTimeout(1500); await snap('car-3-hill'); log(JSON.stringify(await page.evaluate(() => { const c = window.S().project.clips[0]; return { nodes: c.nodes.map((n: any) => [n.id, n.op ?? n.kind ?? 'c', n.within ? 1 : 0]), keys: Object.keys(c.keys ?? {}) }; })));
+  await frame('car-hill', 2.6);
 });

@@ -31,8 +31,8 @@ jobs:
   studio:
     if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2'
     runs-on: ubuntu-latest
-    timeout-minutes: 22
-    strategy: { fail-fast: false, matrix: { include: [{ name: groups4, what: 'studio/groups' }, { name: gshots4, what: 'studio/shots -g groups' }] } }
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { include: [{ name: car1, what: 'studio/shots -g car' }, { name: ride1, what: 'studio/ride studio/tracker studio/solver studio/measure studio/groups' }, { name: fire11, what: 'studio/fire' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
