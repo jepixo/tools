@@ -1,0 +1,2 @@
+camera 10455 ms 80 points, 0.8 px off. Lens about 36 mm.
+[{"nodes":[["dusk","c",0]],"keys":{}}]
