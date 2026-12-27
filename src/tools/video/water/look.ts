@@ -1,0 +1,101 @@
+import { Card, gridOf, type Grid, type Pair, type Tex, type V3, type Val } from '../fire/grid';
+import { spaceOf, towards, viewOf, type Body, type Eye, type Lamp } from '../fire/look';
+import type { Water } from './solver';
+
+/** Makes a picture of the water in a box. The particles become one smooth surface, and then one light ray for each point of the picture goes through it: it bends where it enters and where it
+ *  leaves, is thrown back where the surface is flat to it, loses colour on its way through the water, and lands on the picture behind. */
+export interface Stuff { /** What is left of white light after a metre of it. */ tint: V3; /** How quickly it takes that colour. */ deep: number; /** How strongly it bends light: 1.33 is water. */ bend: number; /** Light that something in it throws back, as in milk. */ murk: number; body: V3; /** How blurred reflections are. */ rough: number; /** 1 is a mirror, like mercury. */ metal: number; /** It gives light of its own. */ glow: V3; shine: number }
+export interface View { stuff: Stuff; lamps: Lamp[]; sky: V3; eye: Eye; body: Body; /** How far the picture behind is from the middle of the box, in metres. */ behind: number; /** How often the surface is smoothed. */ smooth: number; /** How big a drop is that is on its own. */ drop: number; exposure: number }
+export type WaterShow = 'picture' | 'cover' | 'depth' | 'foam';
+export const WATER_SHOWS: WaterShow[] = ['picture', 'cover', 'depth', 'foam'];
+
+/** The surface has cubes half as wide as those of the flow. */
+export const FINER = 2;
+/** How far a particle reaches, in fine cubes, and how many layers that is. */
+const REACH = 2.45, LAYERS = 5;
+const DROP = `uniform sampler2D P;uniform Grid M;uniform int SIDE;flat out vec3 r;flat out ivec3 b;
+void main(){int i=gl_VertexID/${LAYERS},k=gl_VertexID-i*${LAYERS}-${(LAYERS - 1) / 2};vec4 p=texelFetch(P,ivec2(i%SIDE,i/SIDE),0);gl_PointSize=${LAYERS}.;gl_Position=vec4(9.,9.,9.,1.);r=vec3(0.);b=ivec3(0);if(p.w<0.)return;
+  vec3 q=p.xyz*${FINER}.;ivec3 c=ivec3(floor(q)),l=c+ivec3(0,0,k);if(l.z<0||l.z>=M.n.z||any(lessThan(c.xy,ivec2(${(LAYERS - 1) / 2})))||any(greaterThan(c.xy,M.n.xy-${1 + (LAYERS - 1) / 2})))return;ivec2 a=at(l,M);r=q-vec3(c)-.5;b=ivec3(a,k);gl_Position=vec4((vec2(a)+.5)/vec2(M.n.xy*M.t)*2.-1.,0.,1.);}`;
+/** Where the particles near each cube are on the average, seen from it. */
+const LAND = `flat in vec3 r;flat in ivec3 b;out vec4 o;void main(){vec3 d=r-vec3(ivec2(gl_FragCoord.xy)-b.xy,b.z);float k=max(0.,1.-dot(d,d)*${(1 / REACH ** 2).toFixed(5)});k*=k*k;o=vec4(d*k,k);}`;
+/** How far each cube is from the surface, in fine cubes: below 0 is water (Zhu and Bridson, 2005). */
+const FAR = `uniform sampler2D S;uniform Grid M;uniform float R;out vec4 o;void main(){
+  // Beside a wall it is as it is a little further in, so that water lies flat against it.
+  vec4 s=get(S,clamp(cell(M),ivec3(${FINER + 1}),M.n-${FINER + 2}),M);o=vec4(s.w>1e-4?min(length(s.xyz/s.w)-R*mix(1.,.86,smoothstep(.3,2.5,s.w)),1.):1.,s.w,0.,0.);}`;
+/** Smooths bumps that single particles leave. Drops and thin sheets, where there are few, keep their shape. */
+const SOFT = `uniform sampler2D F;uniform Grid M;uniform float WIDE;out vec4 o;void main(){ivec3 c=cell(M);o=get(F,c,M);vec3 p=vec3(c)+.5;float s=0.,n=0.;for(int i=0;i<8;i++){vec2 q=tri(F,p+(vec3(ivec3(i&1,(i>>1)&1,i>>2))*2.-1.)*WIDE,M).xy;s+=q.x;n+=q.y;}o.x=mix(o.x,s*.125,smoothstep(.25,1.1,n*.125));}`;
+/** Which way the surface faces, once for each cube. */
+const FACE = `uniform sampler2D F;uniform Grid M;out vec4 o;void main(){ivec3 c=cell(M);const ivec2 e=ivec2(1,0);float f=get(F,c,M).x;o=vec4(f,vec3(get(F,c+e.xyy,M).x-get(F,c-e.xyy,M).x,get(F,c+e.yxy,M).x-get(F,c-e.yxy,M).x,get(F,c+e.yyx,M).x-get(F,c-e.yyx,M).x)*.5);}`;
+
+const RAY = `uniform sampler2D F,PIC;uniform Grid M;uniform vec3 EYE,AX,AY,AZ,SZ,TINT,MILK,GLOWS,SKYC,BZ,BX,BY,BO,OPEN;uniform float ASP,H,DEEP,BEND,MURK,ROUGH,METAL,SHINE,FARB,TALL,HAS,PXR,EXPO;uniform vec4 LP[4],LC[4];uniform int LAMPS,SHOW;out vec4 o;
+/** A smooth curve through the sixty-four cubes around a place, made of eight looks between cubes. */
+vec4 cubic(vec3 p){vec3 q=p-.5,f=fract(q),i=q-f+.5,a=(1.-f)*(1.-f)*(1.-f)/6.,d=f*f*f/6.,b=2./3.-f*f*(1.-f*.5),c=1.-a-b-d,g=a+b,h=c+d,x=i-1.+b/g,y=i+1.+d/h;
+  return ((tri(F,x,M)*g.x+tri(F,vec3(y.x,x.yz),M)*h.x)*g.y+(tri(F,vec3(x.x,y.y,x.z),M)*g.x+tri(F,vec3(y.xy,x.z),M)*h.x)*h.y)*g.z+((tri(F,vec3(x.xy,y.z),M)*g.x+tri(F,vec3(y.x,x.y,y.z),M)*h.x)*g.y+(tri(F,vec3(x.x,y.yz),M)*g.x+tri(F,y,M)*h.x)*h.y)*h.z;}
+vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
+vec3 shot(vec2 q,float l){q=1.-abs(1.-mod(q,2.));vec4 c=textureLod(PIC,q,l);return lin(c.a>0.?c.rgb/max(c.a,1e-3):vec3(0.))*c.a;}
+/** What is all around: a sky over a darker ground, in the colours of the picture behind, with soft lamps. */
+vec3 round_(vec3 d,float blur){float up=d.y;vec3 s=mix(SKYC*.35,SKYC,smoothstep(-.35,.6,up));s+=SKYC*1.6*smoothstep(.5+blur,1.,up);if(HAS>.5)s=mix(s,shot(vec2(dot(d,BX),dot(d,BY))*.45+.5,5.)*1.25+s*.25,.65);
+  for(int i=0;i<LAMPS;i++){vec3 l=LP[i].xyz;float k=max(dot(d,l),0.),e=mix(900.,30.,blur);s+=LC[i].rgb*(pow(k,e)*mix(22.,1.6,blur)+pow(k,14.)*.22);}return s;}
+/** Where a ray lands: on the picture behind, or around it. The third number says how much of it is the picture. */
+vec3 land(vec3 p,vec3 d){float z=dot(d,BZ);if(HAS<.5||z<=.02)return vec3(.5,.5,0.);vec3 x=p+d*(FARB-dot(p-BO,BZ))/z-BO;float far=dot(x,BZ);vec2 q=vec2(dot(x,BX)/ASP,dot(x,BY))/(far*TALL)*.5+.5,e=max(abs(q-.5)-.5,0.);return vec3(q,(1.-smoothstep(0.,.9,length(e))*.85)*smoothstep(.02,.25,z));}
+float mirror(float c,float n){float g=sqrt(max(0.,n*n-1.+c*c)),a=(g-c)/(g+c),b=(c*(g+c)-1.)/(c*(g-c)+1.);return clamp(.5*a*a*(1.+b*b),0.,1.);}
+vec3 sum=vec3(0.),through=vec3(1.),last=vec3(0.),to=vec3(0.);float cover=0.,deep=0.;
+void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=vec3(M.n),lo=vec3(2.),hi=n3-2.,org=(EYE+vec3(SZ.x*.5,0.,SZ.z*.5))/H+2.,v=1./(d+vec3(equal(d,vec3(0.)))*1e-6),a=(lo-org)*v,b=(hi-org)*v,mn=min(a,b),mx=max(a,b);
+  float t0=max(max(mn.x,max(mn.y,mn.z)),0.),t1=min(mx.x,min(mx.y,mx.z));if(t1<=t0)return;
+  vec3 p=org+d*t0,wall=t0>0.?-sign(d)*step(vec3(t0-1e-4),mn):vec3(0.);float f=tri(F,p,M).x,way=0.,near=1e3,where=t0;bool in_=false,hit=false;int turns=0;
+  for(int i=0;i<260;i++){
+    // Outside, how far the surface is says how far it can go at once.
+    bool wet=f<0.;vec3 n=vec3(0.);bool edge=false;
+    if(wet==in_){if(!in_&&!hit)near=min(near,f/(PXR*(where+1.)));float w=clamp(abs(f)*.8,in_?.8:.35,in_?1.2:1.6);vec3 e=((step(0.,d)*(hi-lo)+lo)-p)/(d+vec3(equal(d,vec3(0.)))*1e-6);float out_=min(e.x,min(e.y,e.z));
+      if(w>=out_){p+=d*out_;where+=out_;if(in_)way+=out_;if(!in_)break;edge=true;n=sign(d)*step(e,vec3(out_+1e-4));}
+      else{vec3 q=p+d*w;float g=tri(F,q,M).x;if((g<0.)==in_){p=q;where+=w;if(in_)way+=w;f=g;continue;}
+        float x=0.,y=w,fx=f,fy=g;for(int k=0;k<4;k++){float m=x+(y-x)*clamp(fx/(fx-fy),.08,.92),z=tri(F,p+d*m,M).x;if((z<0.)==in_){x=m;fx=z;}else{y=m;fy=z;}}w=mix(x,y,clamp(fx/(fx-fy),0.,1.));p+=d*w;where+=w;if(in_)way+=w;}}
+    else edge=!in_;
+    if(!edge){n=normalize(cubic(p).yzw+1e-6);}else if(!in_)n=dot(wall,wall)>0.?normalize(wall):normalize(cubic(p).yzw+1e-6);
+    vec3 face=in_?-n:n;if(dot(face,d)>-.02)face=normalize(face-d*(dot(face,d)+.02));float c=-dot(face,d);
+    if(!in_){
+      float k=mirror(c,BEND);vec3 r=reflect(d,face);if(!hit){hit=true;cover=1.;}
+      vec3 light=round_(r,ROUGH);if(METAL>0.){vec3 m=MILK+(1.-MILK)*pow(1.-c,5.);sum+=through*light*m*METAL;through*=1.-METAL;}
+      sum+=through*light*k*SHINE;through*=1.-k;
+      if(MURK>0.){vec3 g=SKYC*(.55+.45*face.y);for(int j=0;j<LAMPS;j++)g+=LC[j].rgb*max(0.,(dot(face,LP[j].xyz)+.35)/1.35)*.8;vec3 q=p,w=vec3(0.);float th=0.;for(int j=1;j<9;j++){float z=tri(F,p+d*float(j)*1.4-face*.0,M).x;th+=clamp(.5-z,0.,1.)*1.4;}float m=1.-exp(-MURK*th*H);sum+=through*MILK*g*m;through*=1.-m;}
+      sum+=through*GLOWS;d=refract(d,face,1./BEND);in_=true;way=0.;
+    }else{
+      vec3 lost=exp(-DEEP*way*H*(1.-TINT)*3.);through*=lost;deep+=way;way=0.;vec3 e=refract(d,face,BEND);turns++;
+      if(dot(e,e)<.01){d=reflect(d,face);if(turns>4){sum+=through*round_(d,.6)*.5;through=vec3(0.);break;}}
+      else{float k=mirror(-dot(face,e)>0.?-dot(face,e):c,BEND);sum+=through*k*round_(reflect(d,face),.7)*.6;through*=1.-k;d=e;in_=false;if(edge)break;}
+    }
+    p+=d*.12;where+=.12;f=tri(F,p,M).x;if(!in_)f=max(f,1e-3);else f=min(f,-1e-3);if(max(through.x,max(through.y,through.z))<.01)break;}
+  if(!hit)cover=clamp(1.-near,0.,1.);last=p;to=d;}
+void main(){go();vec3 x=(last-2.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),l=cover>0.?land(x,to):vec3(u,0.);
+  // Where neighbours land far apart, each stands for a wider piece of the picture. Without that it would be grainy.
+  vec2 z=vec2(textureSize(PIC,0));float wide=max(length(dFdx(l.xy)*z),length(dFdy(l.xy)*z)),blur=clamp(log2(max(wide,1.))-.5,ROUGH*4.,5.);o=vec4(0.);if(cover<=0.)return;
+  if(SHOW==1){o=vec4(vec3(cover),1.);return;}if(SHOW==2){o=vec4(vec3(1.-exp(-deep*H*3.)),1.);return;}
+  if(HAS>.5){o=vec4((sum+through*mix(round_(to,ROUGH),shot(l.xy,blur),l.z))*cover,cover);return;}
+  float bright=max(sum.r,max(sum.g,sum.b)),see=dot(through,vec3(.3333)),al=clamp(1.-see*.92+bright*.6,0.,1.);o=vec4((sum+through*round_(to,.5)*.35)*cover,al*cover);}`;
+/** Light to what a screen shows. The picture behind has to come out as it went in, so only what is brighter than white rolls off. */
+const FILM = `uniform sampler2D S;uniform float EXPO;uniform int SHOW,MANY;out vec4 o;vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c));}
+vec4 one(vec4 s){vec3 c=s.a>0.?s.rgb/s.a*EXPO:vec3(0.);float m=max(c.r,max(c.g,c.b));if(m>.8){float k=.8+.2*(1.-exp(-(m-.8)/.2));c=mix(c/m*k,vec3(k),smoothstep(1.,6.,m)*.8);}return vec4(clamp(srgb(c),0.,1.)*s.a,s.a);}
+void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_FragCoord.xy)*MANY;o=vec4(0.);for(int y=0;y<MANY;y++)for(int x=0;x<MANY;x++)o+=one(texelFetch(S,a+ivec2(x,y),0));o/=float(MANY*MANY);}`;
+
+/** A surface over the particles, and the pictures of it. */
+export class WaterPainter {
+  private m: Grid; private sum: Tex; private f: Pair; private made = ''; private raw?: Tex; private none: Tex;
+  constructor(private card: Card, private s: Water) { this.m = gridOf(s.n.n.map((x) => x * FINER) as V3); this.sum = card.tex(this.m.w, this.m.h); this.f = card.pair(this.m.w, this.m.h); this.none = card.tex(1, 1); }
+  drop() { this.card.free(this.sum, this.f, this.raw, this.none); }
+  get bytes() { return this.m.w * this.m.h * 24; }
+  /** Only worked out again when the water has moved. */
+  private skin(k: View) {
+    const sig = `${this.s.steps}/${k.smooth}/${k.drop}`; if (sig === this.made) return; this.made = sig; const c = this.card, M = this.m;
+    c.clear(this.sum); c.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, M, SIDE: { i: this.s.side } }); c.run(FAR, [this.f.a], { S: this.sum, M, R: k.drop }); for (const WIDE of [1.5, 1, 0.5, 0.5, 1, 0.5].slice(0, Math.round(k.smooth))) c.turn(SOFT, this.f, 'F', { M, WIDE }); c.turn(FACE, this.f, 'F', { M });
+  }
+  /** Draws onto the canvas. `pic` is what is behind, as large as the canvas. */
+  paint(k: View, w: number, h: number, pic?: Tex, show: WaterShow = 'picture', rays = 1) {
+    this.skin(k); const W = Math.round(w * rays), T = Math.round(h * rays); const c = this.card, s = this.s, o = k.stuff, see = viewOf(k.eye, s.size), space = spaceOf(k.body, s.size), eye = space.into(see.eye), [x, y, z] = [see.x, see.y, see.z].map(space.back), mul = (v: V3, q: number) => v.map((n) => n * q) as V3, four = (fn: (l: Lamp) => number[]) => { const d = new Float32Array(16); k.lamps.slice(0, 4).forEach((l, i) => d.set(fn(l), i * 4)); return d; };
+    if (this.raw?.w !== W || this.raw.h !== T) { c.free(this.raw); this.raw = c.tex(W, T); }
+    const H = s.h / FINER, dist = Math.hypot(...eye.map((q, i) => q - [0, s.size[1] / 2, 0][i]));
+    c.run(RAY, [this.raw], { F: this.f.a, M: this.m, PIC: pic ?? this.none, HAS: pic ? 1 : 0, EYE: eye, AX: mul(x, see.tall), AY: mul(y, see.tall), AZ: z, BX: x, BY: y, BZ: z, BO: eye, TALL: see.tall, FARB: dist + k.behind / k.body.scale, SZ: s.size, H, ASP: w / h, PXR: (2 * see.tall) / T, TINT: o.tint, DEEP: o.deep, BEND: Math.max(1.0001, o.bend), MURK: o.murk, MILK: o.body, ROUGH: o.rough, METAL: o.metal, SHINE: o.shine, GLOWS: o.glow, SKYC: k.sky, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: four((l) => [...space.back(l.kind === 'sun' ? towards(l.round, l.up) : unit(space.into(l.pos).map((q, i) => q - [0, s.size[1] / 2, 0][i]) as V3)), 0]), LC: four((l) => [...mul(l.colour, l.power), 0]), SHOW: { i: WATER_SHOWS.indexOf(show) }, EXPO: k.exposure });
+    c.run(FILM, null, { S: this.raw, EXPO: k.exposure, MANY: { i: Math.max(1, Math.round(rays)) }, SHOW: { i: WATER_SHOWS.indexOf(show) } }, [w, h]);
+  }
+}
+const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l) as V3; };
+export type { Val };
