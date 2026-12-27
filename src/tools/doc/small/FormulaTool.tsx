@@ -3,7 +3,7 @@ import { Copy, RotateCcw } from 'lucide-react';
 import { useI18n, type MessageKey } from '../../../i18n';
 import type { ToolContextProps } from '../../../types/tool';
 import type { Cell } from '../../../studio/model';
-import { colName, show, value } from '../../../studio/sheet/formula';
+import { colName, value } from '../../../studio/sheet/formula';
 import './paper.css';
 
 const FIRST = [['Item', 'City', 'Units', 'Price', 'Date'], ['Apple', 'Pune', '12', '40', '2026-01-15'], ['Pear', 'Goa', '8', '55', '2026-02-03'], ['Mango', 'Pune', '20', '90', '2026-02-20'], ['Apple', 'Delhi', '5', '42', '2026-03-09'], ['Plum', 'Goa', '16', '30', '2026-03-28']];
@@ -13,11 +13,13 @@ const MOST = { r: 200, c: 26 };
 /** Rows copied from a spreadsheet, a CSV or a table. */
 const pasted = (s: string) => { const rows = s.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n'); return rows.map((r) => r.split('\t')); };
 
+const told = (v: string | number | boolean) => (typeof v === 'number' ? (Number.isFinite(v) ? String(+v.toPrecision(15)) : '#NUM!') : typeof v === 'boolean' ? String(v).toUpperCase() : v);
+
 /** A formula with a little table to try it on. */
 export const FormulaTool: React.FC<ToolContextProps> = ({ attachedText }) => {
   const { t, intlLocale } = useI18n(), given = attachedText.trim(), [formula, setFormula] = useState(given.startsWith('=') ? given : TRY[0][1]), [grid, setGrid] = useState<string[][]>(() => (given && !given.startsWith('=') && given.includes('\t') ? pasted(given).slice(0, MOST.r).map((r) => r.slice(0, MOST.c)) : FIRST)), [on, setOn] = useState<string | null>(null), field = useRef<HTMLTextAreaElement>(null), table = useRef<HTMLDivElement>(null);
   const wide = Math.max(6, ...grid.map((r) => r.length)), high = Math.max(8, grid.length + 1), cells = useMemo<Cell[][]>(() => Array.from({ length: high }, (_, r) => Array.from({ length: wide }, (_, c) => ({ t: grid[r]?.[c] ?? '' }))), [grid]);
-  const own = formula.trim(), asked = own && !own.startsWith('=') ? `=${own}` : own, got = useMemo(() => (asked.length < 2 ? null : value(asked, [], cells)), [asked, cells]), said = got === null ? '' : typeof got === 'number' ? (Number.isFinite(got) ? String(+got.toPrecision(15)) : '#NUM!') : typeof got === 'boolean' ? String(got).toUpperCase() : got, wrong = typeof got !== 'string' && said !== '#NUM!' ? undefined : WRONG.find(([x]) => x.test(said))?.[1];
+  const own = formula.trim(), asked = own && !own.startsWith('=') ? `=${own}` : own, got = useMemo(() => (asked.length < 2 ? null : value(asked, [], cells, undefined, true)), [asked, cells]), said = got === null ? '' : told(got), wrong = typeof got !== 'string' && said !== '#NUM!' ? undefined : said === '#NAME?' && value(asked, [], cells) === '#SYNTAX' ? 'sm.err-syntax' : WRONG.find(([x]) => x.test(said))?.[1];
   const kind: MessageKey | null = got === null || wrong ? null : typeof got === 'number' ? 'sm.a-number' : typeof got === 'boolean' ? 'sm.a-yes-no' : 'sm.a-text';
   const put = (r: number, c: number, v: string[][]) => setGrid((g) => { const rows = Math.min(MOST.r, Math.max(g.length, r + v.length)); return Array.from({ length: rows }, (_, y) => { const row = [...(g[y] ?? [])]; v[y - r]?.forEach((x, i) => { if (c + i < MOST.c) { while (row.length < c + i) row.push(''); row[c + i] = x; } }); return row; }); });
   const move = (r: number, c: number) => (table.current?.querySelector(`[data-at="${r}:${c}"]`) as HTMLElement | null)?.focus();
@@ -28,7 +30,7 @@ export const FormulaTool: React.FC<ToolContextProps> = ({ attachedText }) => {
       <textarea ref={field} className="textarea mono" rows={2} spellCheck={false} autoCapitalize="off" aria-label={t('sm.formula')} placeholder="=SUM(C2:C6)" value={formula} onChange={(e) => setFormula(e.target.value.replace(/[\u201c\u201d]/g, '"'))} />
       <div className={`pap-answer${wrong ? ' is-wrong' : ''}`} role="status" aria-label={t('sm.comes-to')}><b>{said || (got === null ? '' : '""')}</b><span>{wrong ? t(wrong) : kind ? t(kind) : t('sm.type-formula')}{typeof got === 'number' && !wrong && Math.abs(got) >= 1000 ? ` (${got.toLocaleString(intlLocale, { maximumFractionDigits: 10 })})` : ''}</span></div>
       <div className="pap-picks" role="group" aria-label={t('sm.examples')}>{TRY.map(([name, f]) => <button key={name} type="button" className={`btn-ghost btn-sm${own === f ? ' btn-ye' : ''}`} aria-pressed={own === f} onClick={() => { setFormula(f); }}>{name}</button>)}</div>
-      <div ref={table} className="pap-try" tabIndex={-1}><table><thead><tr><th aria-hidden />{Array.from({ length: wide }, (_, c) => <th key={c} scope="col">{colName(c)}</th>)}</tr></thead><tbody>{cells.map((row, r) => <tr key={r}><th scope="row">{r + 1}</th>{row.map((k, c) => { const at = `${r}:${c}`, seen = on !== at && k.t.startsWith('=') ? show(k.t, [], cells, `${colName(c)}${r + 1}`) : k.t; return <td key={c} className={lit.has(at) ? 'is-lit' : undefined}><input data-at={at} aria-label={`${colName(c)}${r + 1}`} value={seen} onFocus={() => setOn(at)} onBlur={() => setOn(null)} onChange={(e) => put(r, c, [[e.target.value]])}
+      <div ref={table} className="pap-try" tabIndex={-1}><table><thead><tr><th aria-hidden />{Array.from({ length: wide }, (_, c) => <th key={c} scope="col">{colName(c)}</th>)}</tr></thead><tbody>{cells.map((row, r) => <tr key={r}><th scope="row">{r + 1}</th>{row.map((k, c) => { const at = `${r}:${c}`, seen = on !== at && k.t.startsWith('=') ? told(value(k.t, [], cells, `${colName(c)}${r + 1}`, true)) : k.t; return <td key={c} className={lit.has(at) ? 'is-lit' : undefined}><input data-at={at} aria-label={`${colName(c)}${r + 1}`} value={seen} onFocus={() => setOn(at)} onBlur={() => setOn(null)} onChange={(e) => put(r, c, [[e.target.value]])}
         onPaste={(e) => { const s = e.clipboardData.getData('text/plain'); if (/[\t\n]/.test(s.trimEnd())) { e.preventDefault(); put(r, c, pasted(s)); } }}
         onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); move(r + 1, c); } else if (e.key === 'ArrowUp') { e.preventDefault(); move(r - 1, c); } }} /></td>; })}</tr>)}</tbody></table></div>
       <div className="row">

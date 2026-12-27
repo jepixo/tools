@@ -59,6 +59,8 @@ export interface Frame { /** 0 to 50, in hundredths of the shorter side, as are 
 export async function framed(photo: HTMLCanvasElement, f: Frame): Promise<HTMLCanvasElement> {
   const s = Math.min(photo.width, photo.height), w = f.square ? s : photo.width, h = f.square ? s : photo.height, k = s / 100, e = f.edge * k, foot = f.foot * k, m = f.room * k, a = addCanvas(photo, 'photo'), r = f.round * k, crop = f.square ? { x: (photo.width - s) / 2 / photo.width, y: (photo.height - s) / 2 / photo.height, w: s / photo.width, h: s / photo.height } : undefined;
   const shadow = f.shade ? { x: 0, y: f.shade * k * 0.12, blur: f.shade * k * 0.3, color: '#00000080' } : undefined, out: Rect = { x: m, y: m, w: w + e * 2, h: h + e * 2 + foot }, outer = f.round >= 50 && !foot ? Math.min(out.w, out.h) / 2 : r ? r + e : 0, nodes: Node[] = [];
-  if (e || foot) nodes.push({ ...make.rect(out, { fill: f.edgeColour, radius: outer }), shadow }); nodes.push(make.image({ x: m + e, y: m + e, w, h }, a.id, { radius: r, crop, ...(!nodes.length && { shadow }) }));
+  if (e || foot) nodes.push({ ...make.rect(out, { fill: f.edgeColour, radius: outer }), shadow }); const own = make.image({ x: m + e, y: m + e, w, h }, a.id, { radius: r, crop });
+  // The rounding of a photo would cut its shadow off, so the shadow belongs to a group around it.
+  nodes.push(shadow && !nodes.length ? { ...make.group([own]), shadow } : own);
   try { return await rasterPage(make.page(out.w + m * 2, out.h + m * 2, 'Frame', { margin: 0, bg: f.ground, nodes }), [], 1); } finally { assets.delete(a.id); }
 }
