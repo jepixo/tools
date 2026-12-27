@@ -72,7 +72,9 @@ export const ImageStudio: React.FC<ToolContextProps> = ({ attachedFiles, onClear
   const setOn = (id: string, p: Record<string, unknown>) => setPhone((o) => ({ ...o, [id]: { ...o[id], ...p } }));
   const show: Studio['show'] = (kind, opt = {}, calm) => { if (kind === 'layers') kind = 'outliner'; if (!EDITORS[kind]) return; if (compact) { if (calm) return; setOn(kind, opt); setSheet(kind); return; } const root = spaces.now.root, all = leavesOf(root); const here = all.some((l) => l.kind === kind); if (calm && !here) return; const c = here || kind === 'time' ? undefined : all.find((l) => l.kind === 'canvas'); spaces.setRoot(c ? beside(root, c.id, leaf(kind, opt)) : reveal(root, kind, opt)); };
   const password = (retry: boolean) => new Promise<string | null>((ok) => setAsk({ retry, done: (v) => { setAsk(null); ok(v); } }));
-  const pour = (fs: File[], at?: { x: number; y: number }) => withToast('Opening…', 'Opened', 'That file could not be opened', async () => { const n = get().doc.pages.length, was = get().page; try { await openFiles(fs, password, at); } finally { set({ saved: false }); if (get().doc.pages.length !== n || get().page !== was) requestAnimationFrame(() => fitFirst()); } });
+  const pour = (fs: File[], at?: { x: number; y: number }) => withToast('Opening…', 'Opened', 'That file could not be opened', async () => { const n = get().doc.pages.length, was = get().page; try { await openFiles(fs, password, at); } finally { set({ saved: false, ...(scope?.stay && { tool: scope.tool }) }); if (get().doc.pages.length !== n || get().page !== was) requestAnimationFrame(() => fitFirst()); } });
+  /** A small tool finds a new page the way it needs it. Nothing was drawn yet, so there is nothing to undo or to store. */
+  const prepare = () => { if (!scope?.begin && !scope?.stay) return; scope.begin?.(); open(get().doc, kind.id, { tool: scope.tool, sel: get().sel }); };
   const desk = useRef<Desk>(null!), making = useRef(false);
   /** A project that cannot be read is turned away before anything is put aside for it. */
   const sound = async (fs: File[]) => { for (const f of fs) if (PROJECTS.test(f.name) && !(await readable(f))) return false; return true; };
@@ -83,7 +85,7 @@ export const ImageStudio: React.FC<ToolContextProps> = ({ attachedFiles, onClear
 
   const project = useProject({
     kind: designOf(kind), name, live: [doc, saved], empty: pristine(), ready, calm, kept, pack, share, files: attachedFiles, begin: (f) => { onClearFiles(); void begin(f); },
-    load: async (p) => { if (!p) return () => { open(kind.blank(), kind.id); requestAnimationFrame(() => fitPage()); }; const show = await unpack(p, kind); return () => { show(); if (scope?.sheet) setSheet(scope.sheet); requestAnimationFrame(() => fitFirst()); }; },
+    load: async (p) => { if (!p) return () => { open(kind.blank(), kind.id); prepare(); requestAnimationFrame(() => fitPage()); }; const show = await unpack(p, kind); return () => { show(); if (scope?.stay) set({ tool: scope.tool }); if (scope?.sheet) setSheet(scope.sheet); requestAnimationFrame(() => fitFirst()); }; },
   }), { look, id: opened, picking, crowd } = project; desk.current = project;
   useEffect(() => look({ sel, place: page }), [look, opened, sel, page]);
   const others = useMemo(() => ({ crowd, place: page }), [crowd, page]);
@@ -95,7 +97,7 @@ export const ImageStudio: React.FC<ToolContextProps> = ({ attachedFiles, onClear
   // Boot once: fonts, then what was kept here before there were projects. The projects do the rest.
   useEffect(() => {
     if (booted.current) return; booted.current = true;
-    void (async () => { await loadFonts(); try { await bringOver(kind); } catch (e) { console.error(e); toast('Your last file could not be brought back', 'bad', 6000); } open(kind.blank(), kind.id); setReady(true); redraw(); if (scope) { spaces.go(scope.space); if (scope.tool) set({ tool: scope.tool }); if (scope.own) requestAnimationFrame(() => fitPage()); } })();
+    void (async () => { await loadFonts(); try { await bringOver(kind); } catch (e) { console.error(e); toast('Your last file could not be brought back', 'bad', 6000); } open(kind.blank(), kind.id); setReady(true); redraw(); if (scope) { spaces.go(scope.space); if (scope.tool) set({ tool: scope.tool }); prepare(); if (scope.own) requestAnimationFrame(() => fitPage()); } })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Files from elsewhere know nothing of canvases yet.
   useEffect(() => { if (doc.boards) return; set({ doc: withBoards(doc) }); requestAnimationFrame(() => fitPage()); }, [doc]);
