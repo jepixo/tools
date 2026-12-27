@@ -30,7 +30,7 @@ struct Net {
   I *c4; F *cs; I *o4; F *os;
   I *cell, *list, *key; F *flat; I cells;
   F *shapes; I stale; I back;
-  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain;
+  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls;
 };
 struct Net net;
 struct Net *at(void) { return &net; }
@@ -177,6 +177,9 @@ static void hits(struct Net *s, I k) {
       V t = SUB(go, MUL(m, ALL(dot(go, m)))); F tl = root(dot(t, t)); if (tl > 1e-12f) x[j] = SUB(x[j], MUL(t, ALL(least(rough * -d / tl, 1))));
     }
   }
+  /* A body made of a mesh. Each point has the piece of its skin that is closest, as a flat wall that moves: where it is at the end of the step (and how rough), which way is out (0 if there is none), and how far it goes in the step. */
+  if (s->walls) { V *at = s->wall, *out = s->out, *way = s->go; V left = ALL((F)k / (F)s->fine - 1), one = ALL(1 / (F)s->fine); for (I j = 0; j < s->n; j++) { V n = out[j]; if (GET(n, 3) == 0 || w[j] == 0) continue; V q = SUB(x[j], ADD(at[j], MUL(way[j], left))); n = wasm_f32x4_replace_lane(n, 3, 0); F d = dot(q, n) - s->coat; if (d >= 0 || d < -.09f) continue;
+    x[j] = SUB(x[j], MUL(n, ALL(d))); if (k == s->fine) s->lain[j] = 1; V go = SUB(SUB(x[j], p[j]), MUL(way[j], one)), t = SUB(go, MUL(n, ALL(dot(go, n)))); F tl = root(dot(t, t)); if (tl > 1e-12f) x[j] = SUB(x[j], MUL(t, ALL(least(GET(at[j], 3) * -d / tl, 1)))); } }
   if (s->floor) for (I j = 0; j < s->n; j++) { F d = GET(x[j], 1) - s->coat; if (d >= 0 || w[j] == 0) continue; V go = wasm_f32x4_replace_lane(SUB(x[j], p[j]), 1, 0); F tl = root(dot(go, go)); x[j] = wasm_f32x4_replace_lane(x[j], 1, s->coat); if (tl > 1e-12f) x[j] = SUB(x[j], MUL(go, ALL(least(s->floorRough * -d / tl, 1)))); }
 }
 
@@ -185,7 +188,7 @@ void run(void) {
   for (I k = 1; k <= N; k++) {
     push(s, h, k & 1 ? 2 : 0); F part = (F)k / (F)N;
     for (I i = 0; i < s->n; i++) { p[i] = x[i]; x[i] = w[i] > 0 ? ADD(x[i], MUL(v[i], hh)) : ADD(x[i], MUL(SUB(aim[i], x[i]), ALL(1 / (F)(N - k + 1)))); } (void)part;
-    sews(s, h, 1); longs(s); threads(s, k > N - 4); bends(s); sews(s, h, 0); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor) hits(s, k);
+    sews(s, h, 1); longs(s); threads(s, k > N - 4); bends(s); sews(s, h, 0); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor || s->walls) hits(s, k);
     for (I i = 0; i < s->n; i++) v[i] = MUL(SUB(x[i], p[i]), e);
   }
 }

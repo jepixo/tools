@@ -6,7 +6,7 @@ export interface Piece {
   /** Points on its longest side. */ detail: number;
   /** Flat, in folds like a curtain, bent round into a tube, or crumpled. */ form: 'flat' | 'folds' | 'tube' | 'crumpled'; /** How much of that. */ much: number;
   /** For a sheet that is cut like a picture: how much is there, the lowest row first. */ mask?: { w: number; h: number; d: Uint8Array };
-  /** For a panel of a garment: how wide it is at the bottom, below the sleeve and at the top as shares of its width, and how far the shoulders slope and the neck dips as shares of its height, with how wide the neck is. */ cutout?: { hem: number; chest: number; at: number; top: number; slope: number; neck: number; dip: number };
+  /** For a panel of a garment: how wide it is at the bottom, below the sleeve and at the top as shares of its width, and how far the shoulders slope and the neck dips as shares of its height, with how wide the neck is. */ cutout?: { hem: number; /** How wide it is at the waist, and how high up that is. */ waist?: [number, number]; chest: number; at: number; top: number; slope: number; neck: number; dip: number };
   /** Thickness of its fabric in metres. */ thick: number;
 }
 /** Sides of a sheet, in the order that the menus have them. */
@@ -40,7 +40,7 @@ export function sheet(pieces: Piece[], seed: number): Mesh {
       // The edge of a round sheet follows the circle.
       if (p.kind === 'round') { let a = (u / w) * 2 - 1, b = (v / h) * 2 - 1; const l = Math.sqrt(a * a + b * b); if (l > 1) { a /= l; b /= l; u = ((a + 1) / 2) * w; v = ((b + 1) / 2) * h; } }
       if (p.kind === 'panel' && p.cutout) {
-        const { hem, chest, at, top, slope, neck, dip } = p.cutout, f = u / w, z = Math.abs(f * 2 - 1), e = v / h, soft = (t: number) => t * t * (3 - 2 * t), broad = e < at ? hem + (chest - hem) * (e / at) : chest + (top - chest) * soft((e - at) / (1 - at)), in_ = z / Math.max(0.05, neck), low = slope * z + (in_ < 1 ? dip * (1 - in_ * in_) ** 0.6 : 0); u = w / 2 + (f - 0.5) * w * broad; v = h * e * (1 - low * e ** 3);
+        const { hem, waist, chest, at, top, slope, neck, dip } = p.cutout, f = u / w, z = Math.abs(f * 2 - 1), e = v / h, soft = (t: number) => t * t * (3 - 2 * t), broad = e < at ? (!waist ? hem + (chest - hem) * (e / at) : e < waist[1] ? waist[0] + (hem - waist[0]) * (1 - e / waist[1]) ** 1.25 : waist[0] + (chest - waist[0]) * soft((e - waist[1]) / (at - waist[1]))) : chest + (top - chest) * soft((e - at) / (1 - at)), in_ = z / Math.max(0.05, neck), low = slope * z + (in_ < 1 ? dip * (1 - in_ * in_) ** 0.6 : 0); u = w / 2 + (f - 0.5) * w * broad; v = h * e * (1 - low * e ** 3);
       }
       const a = u - w / 2, b = v - h / 2, m = Math.min(1, Math.max(0, p.much)); let q: V3 = [a, b, 0];
       if (p.form === 'folds') { const wave = Math.max(2, Math.round(w / 0.16)), deep = (w / wave) * 0.32 * m * 2, t = (u / w) * wave * Math.PI * 2; q = [a * (1 - m * 0.55), b, deep * Math.sin(t) + deep * 0.15 * Math.sin(t * 0.37 + 1)]; }
