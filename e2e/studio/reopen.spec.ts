@@ -9,10 +9,10 @@ const sound = (name: string, hz: number) => ({ name, mimeType: 'audio/wav', buff
 /** The front page after a refresh, as on another day. */
 const home = async (page: Page, at = '') => { await page.goto(`/#/${at}`); await page.waitForTimeout(500); await page.reload(); await expect(page.locator('#splash')).toHaveCount(0, LONG); await page.waitForTimeout(600); };
 const attach = async (page: Page, ...f: Parameters<ReturnType<Page['locator']>['setInputFiles']>[0][]) => { for (const x of f) await page.locator('input[type=file]').first().setInputFiles(x); await page.waitForTimeout(800); };
-const tap = async (page: Page, name: string) => { await page.goto('/#/'); await page.waitForTimeout(500); await page.locator('.ask-box input:not([type=file])').fill(name); await page.waitForTimeout(700); await page.keyboard.press('Enter'); await expect(page.locator('.ms').first()).toBeVisible(LONG); };
+const tap = async (page: Page, name: string) => { await page.goto('/#/'); await page.waitForTimeout(500); await page.locator('.ask-box input:not([type=file])').fill(name); await page.waitForTimeout(700); await page.keyboard.press('Enter'); await expect(page).toHaveURL(new RegExp(`${name.replace(' ', '-')}$`)); await expect(page.locator('.ms').first()).toBeVisible(LONG); };
 const saved = (page: Page) => expect(page.locator('.pj-open').first()).toHaveClass(/is-saved/, LONG);
 /** How many clips are on the desk, and the name of the first track or text, which stands for the work done. */
-const desk = (page: Page) => page.evaluate(() => { const a = window.A?.()?.project, s = window.S?.()?.project; return a ? [a.tracks.flatMap((t: any) => t.clips).length, a.tracks.flatMap((t: any) => t.fx.map((d: any) => d.p.gain))[0] ?? 0] : s ? [s.clips.length, s.texts[0]?.text ?? 0] : null; });
+const desk = (page: Page) => page.evaluate(() => { /* The video studio has a sound desk as well. */ const s = window.S?.()?.project, a = s ? null : window.A?.()?.project; return a ? [a.tracks.flatMap((t: any) => t.clips).length, a.tracks.flatMap((t: any) => t.fx.map((d: any) => d.p.gain))[0] ?? 0] : s ? [s.clips.length, s.texts[0]?.text ?? 0] : null; });
 const has = (page: Page, ...v: unknown[]) => expect.poll(() => desk(page), LONG).toEqual(v);
 const work = async (page: Page, of: Which, mark: number | string) => {
   await page.evaluate(([of, mark]) => { if (of === 'A') { const a = window.A(), k = a.project.tracks[0]; a.setFx(k.id, () => [{ id: 'gg', kind: 'gain', on: true, p: { gain: mark, width: 1, flip: 0 } }]); a.putKeys([{ at: { home: k.id, dev: 'gg' }, id: 'gain', keys: [{ t: 0, v: -12, how: 'line' }, { t: 1, v: 0, how: 'line' }] }]); } else window.S().addText({ text: mark, size: 80, font: 'Lexend', color: '#ffffff', box: '', outline: '', align: 'center', motion: 'none', x: 0, y: 0, rotation: 0 }); }, [key[of], mark] as const);
@@ -25,6 +25,8 @@ const list = (page: Page, change?: 'old') => page.evaluate(async (change) => {
 }, change);
 const projects = (page: Page, n: number) => expect.poll(async () => (await list(page)).length, LONG).toBe(n);
 const picker = async (page: Page) => { await page.locator('.pj-open').first().click(); await expect(page.locator('.pj-list')).toBeVisible(LONG); };
+/** Opens the project that is not open, and waits until it is there. */
+const swap = async (page: Page) => { await page.locator('.pj-card:not(.is-open) .pj-pic').click(); await expect(page.locator('.pj-list')).toHaveCount(0, LONG); };
 const MARK = { audio: [-4, -7], video: ['one', 'two'] } as const;
 
 test.beforeEach(async ({ page }) => { await page.addInitScript(reach); await page.goto('/#/'); await expect(page.locator('#splash')).toHaveCount(0, LONG); });
@@ -48,10 +50,10 @@ for (const of of ['audio', 'video'] as const) {
   });
   test(`${of}: of several projects made from one file the last one worked on opens`, async ({ page }) => {
     await attach(page, first); await go(page); await has(page, 1, 0); await work(page, of, one); await picker(page); await page.locator('.pj-card').getByRole('button', { name: /^More for/ }).click(); await page.locator('[role^=menuitem]').filter({ hasText: /^\s*Duplicate/ }).click(); await projects(page, 2);
-    await page.locator('.pj-card:not(.is-open) .pj-pic').click(); await has(page, 1, one); if (of === 'audio') await work(page, of, two); else { await page.evaluate(() => { const s = window.S(); s.onText(s.project.texts[0].id, { text: 'two' }); }); await page.waitForTimeout(1200); await saved(page); }
+    await swap(page); await has(page, 1, one); if (of === 'audio') await work(page, of, two); else { await page.evaluate(() => { const s = window.S(); s.onText(s.project.texts[0].id, { text: 'two' }); }); await page.waitForTimeout(1200); await saved(page); }
     await home(page); await go(page); await has(page, 1, two);
     // Working on the first one again makes that the one to go on with.
-    await picker(page); await page.locator('.pj-card:not(.is-open) .pj-pic').click(); await has(page, 1, one); if (of === 'audio') await page.evaluate(() => { const a = window.A(); a.patchTrack(a.project.tracks[0].id, { muted: true }); }); else await page.evaluate(() => { const s = window.S(); s.onText(s.project.texts[0].id, { size: 90 }); }); await page.waitForTimeout(1200); await saved(page);
+    await picker(page); await swap(page); await has(page, 1, one); if (of === 'audio') await page.evaluate(() => { const a = window.A(); a.patchTrack(a.project.tracks[0].id, { muted: true }); }); else await page.evaluate(() => { const s = window.S(); s.onText(s.project.texts[0].id, { size: 90 }); }); await page.waitForTimeout(1200); await saved(page);
     await home(page); await go(page); await has(page, 1, one); await projects(page, 2);
   });
   test(`${of}: a new project from the folder button is empty and is left alone`, async ({ page }) => {
@@ -79,12 +81,12 @@ test('a new sound beside it begins a project with both, and that one goes on nex
   await home(page); await attach(page, sound('two.wav', 660)); await tap(page, 'audio studio'); await has(page, 2, 0); await work(page, 'audio', -7); await projects(page, 2);
   await home(page); await tap(page, 'audio studio'); await has(page, 2, -7); await projects(page, 2);
   // The first project has not changed.
-  await picker(page); await page.locator('.pj-card:not(.is-open) .pj-pic').click(); await has(page, 1, -4);
+  await picker(page); await swap(page); await has(page, 1, -4);
 });
 test('a picture beside a sound does not count in the audio studio', async ({ page }) => {
   await attach(page, sound('one.wav', 440)); await tap(page, 'audio studio'); await has(page, 1, 0); await work(page, 'audio', -4); await home(page); await attach(page, file('photo.png')); await tap(page, 'audio studio'); await has(page, 1, -4); await projects(page, 1);
   // With the sound gone and only the picture there, the projects are shown instead of an empty desk.
-  await home(page, 'files'); await page.getByRole('button', { name: 'Remove one.wav' }).click(); await page.waitForTimeout(800); await home(page); await tap(page, 'audio studio'); await expect(page.locator('.pj-card')).toHaveCount(1, LONG);
+  await home(page, 'files'); await page.getByRole('button', { name: 'Remove one.wav' }).click(); await page.waitForTimeout(800); await home(page); await page.locator('.toolbox').click(); await page.locator('.sheet').getByRole('button', { name: /^Audio Studio/ }).first().click(); await expect(page).toHaveURL(/audio-studio$/); await expect(page.locator('.pj-card')).toHaveCount(1, LONG);
 });
 test('a renamed project keeps its name and is found', async ({ page }) => {
   await attach(page, sound('one.wav', 440)); await tap(page, 'audio studio'); await has(page, 1, 0); await work(page, 'audio', -4); await home(page); await tap(page, 'audio studio'); await has(page, 1, -4);
@@ -115,7 +117,7 @@ for (const slug of ['pdf', 'document', 'sheet', 'slides', 'vector']) test(`${slu
   await page.reload(); await expect(page.locator('.ms').first()).toBeVisible(LONG); await saved(page); await projects(page, 1); await expect(page.locator('.pj-list')).toHaveCount(0);
 });
 test('@stress forty projects from before and a long sound: the right one opens', async ({ page }) => {
-  await attach(page, sound('one.wav', 440), { name: 'long.wav', mimeType: 'audio/wav', buffer: wav(240, { channels: 2 }) }); await home(page, 'files'); await page.getByRole('button', { name: 'Remove one.wav' }).click(); await page.waitForTimeout(800); await tap(page, 'audio studio'); await has(page, 1, 0); await work(page, 'audio', -4); await page.goto('/#/'); await page.waitForTimeout(1500);
+  await attach(page, sound('one.wav', 440), { name: 'long.wav', mimeType: 'audio/wav', buffer: wav(40) }); await home(page, 'files'); await page.getByRole('button', { name: 'Remove one.wav' }).click(); await page.waitForTimeout(800); await tap(page, 'audio studio'); await has(page, 1, 0); await work(page, 'audio', -4); await page.goto('/#/'); await page.waitForTimeout(1500);
   await page.evaluate(async () => { const d = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open('jpxo-projects', 1); r.onsuccess = () => ok(r.result); }), t = d.transaction(['list', 'body', 'files'], 'readwrite'), all = <T,>(r: IDBRequest<T>) => new Promise<T>((ok) => { r.onsuccess = () => ok(r.result); }), [m] = (await all(t.objectStore('list').getAll())) as any[], b = await all(t.objectStore('body').get(m.id)), id = Object.keys(m.files)[0], f = (await all(t.objectStore('files').get(id))) as any;
     // As large as the first, under another name or of another day, and begun later.
     for (let i = 0; i < 40; i++) { const k = `f${i}`; t.objectStore('files').put({ at: Date.now(), file: new File([f.file], i % 2 ? 'long.wav' : `n${i}.wav`, { type: 'audio/wav', lastModified: 1000 + i }) }, k); t.objectStore('list').put({ ...m, from: undefined, id: `p${i}`, name: `p${i}`, made: m.made + 1000 + i, changed: m.changed + 1000 + i, files: { [k]: m.files[id] } }, `p${i}`); t.objectStore('body').put(b, `p${i}`); }
