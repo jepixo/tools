@@ -1,8 +1,7 @@
 import type { ColourNode } from '../nodes';
-import { hash } from '../keep/clock';
 import { clothNews } from '../cloth/news';
-import { Film, shelf } from '../keep/films';
-import { Packer, type Pack } from '../keep/pictures';
+import type { Pack } from '../keep/pictures';
+import { beatOf, Rolls } from '../keep/rolls';
 import type { Ask, Baked, Shot } from '../fire/fires';
 import { Card, type Tex } from '../fire/grid';
 import type { Show } from '../fire/look';
@@ -25,8 +24,8 @@ export class Runs {
   private canvas = document.createElement('canvas'); private card?: Card; private runs = new Map<string, Run>(); private turn = 0; private lost = false; private fence?: WebGLSync; private since = 0; private batch = 2; private waiting = false; private pics = 0;
   /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out>();
   /** How the last picture came about: 0 it was kept, 1 it was made, 2 it is still being made and the film has to wait for it. */ pace: 0 | 1 | 2 = 0;
-  /** Finished pictures of what plays, one film for each node and what it shows. */ private films = new Map<string, Film>(); private packer?: Packer; private last = new Map<string, string>(); /** What is waiting to be made while the film stands still. */ private dressed = new WeakMap<Film, string>(); private took = 0; private filling?: { q: Ask; key: string; name: string; at: number; todo: number; turn: number }; private clock_?: ReturnType<typeof setTimeout>;
-  constructor(private kind: Kind, private touch: (c: HTMLCanvasElement) => void = () => {}) { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.films.clear(); shelf().spare(); this.packer = undefined; this.runs.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
+  /** Finished pictures of what plays. */ private rolls = new Rolls(() => this.card!.g); /** What is waiting to be made while the film stands still. */ private took = 0; private filling?: { q: Ask; key: string; name: string; at: number; todo: number; turn: number }; private clock_?: ReturnType<typeof setTimeout>;
+  constructor(private kind: Kind, private touch: (c: HTMLCanvasElement) => void = () => {}) { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.rolls.lost(); this.runs.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
   get trouble() { return this.lost ? 'The graphics card stopped for a moment' : this.card && !this.card.ok ? this.kind.sorry : this.card?.said || [...this.runs.values()].map((b) => b.work.said).find((x) => x) || ''; }
   get finding() { return this.opening > 0; }
   private start(): Card | undefined { if (this.lost) return undefined; if (!this.card) { const g = this.canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, alpha: true }); if (!g) return undefined; this.card = new Card(g); } return this.card.ok ? this.card : undefined; }
@@ -42,7 +41,7 @@ export class Runs {
   hold(key: string): Work | undefined { return this.runs.get(key)?.work; }
   ask(q: Ask): HTMLCanvasElement | undefined {
     // While a film plays it shows the pictures that an export has, and nothing between them. So each one is made once.
-    const beat = q.how === 'live' && q.fps ? Math.floor(q.t * q.fps + 1e-3) : -1; if (beat >= 0) q = { ...q, t: Math.max(q.from, beat / q.fps!) };
+    const beat = beatOf(q); if (beat >= 0) q = { ...q, t: Math.max(q.from, beat / q.fps!) };
     const { kind } = this, now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = kind.sim(now, q.step.id); if (!node || !sim) return undefined;
     const name = `${node.id}/${q.step.show}`, key = `${q.layer}/${sim.id}`, baked = node.baked, l = baked?.shows[q.step.show]; if (baked && l && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (l.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
     let b = this.runs.get(key); const had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const wait = kind.wait?.(now, sim); if (wait) { this.opening++; void wait.catch(() => {}).finally(() => { this.opening--; this.later(q.again); }); return had?.canvas; } const card = this.start(); if (!card) return undefined;
@@ -53,7 +52,7 @@ export class Runs {
     const step = () => { const i = work.steps + run.skip - pre, m = q.at(q.from + Math.max(0, i) / time.rate), s = kind.sim(m, q.step.id); if (s) work.step(m, q, i / time.rate + time.before, kind.timing(m, s).speed / time.rate); };
     const keep = beat >= 0 && !q.under && !q.picture && !work.held && (time.rate < 1e-3 || b.jumps || q.every) ? this.filmOf(q, now, name, beat, sig, frame) : undefined, had_ = keep?.film.find(keep.n, keep.word); if (had_) return this.replay(b, name, had_, `kept/${keep!.n}/${keep!.word}`);
     // Standing still it draws the full one, but what is kept has to know of a change right away.
-    if (q.how === 'still' && q.fps && this.films.has(`${q.layer}/${name}`)) this.filmOf({ ...q, how: 'live' }, now, name, Math.floor(q.t * q.fps + 1e-3), sig, frame)?.film.check();
+    if (q.how === 'still' && q.fps && this.rolls.has(q.layer, name)) this.filmOf({ ...q, how: 'live' }, now, name, Math.floor(q.t * q.fps + 1e-3), sig, frame)?.film.check();
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else over(true); }
     const film = q.how === 'exact' ? undefined : work.film?.(now, q, sig); if (film?.all && (!live || !work.held)) { b.skip = want - work.steps; b.clean = false; } b.jumps = !!film?.all;
     // The film waits for its cloth. Meanwhile it shows what there is.
@@ -75,7 +74,7 @@ export class Runs {
     return this.draw(b, q, now, name, left > 0, film && `${film.mark}@${want}`, film && !film.mark, keep && (!film || film.sure) && (b.jumps || time.rate < 1e-3 || (b.clean && work.steps === want)) ? (w, h) => keep.film.put(keep.n, keep.word, w, h, 1) : undefined);
   }
   private draw(b: Run, q: Ask, now: ColourNode[], name: string, busy: boolean, mark = '', empty = false, keep?: (w: number, h: number) => void): HTMLCanvasElement {
-    const [w, h] = this.sizeOf(q, now), stamp = q.under ? `${++this.pics}` : `${b.sig}#${b.work.steps}/${mark}/${w}x${h}/${this.kind.words(q, now).look}/${[q.behind, ...(q.prints ?? [])].map((s) => this.nameOf(s))}`; let o = b.outs.get(name); if (empty && o?.stamp) return o.canvas;
+    const [w, h] = this.sizeOf(q, now), stamp = q.under ? `${++this.pics}` : `${b.sig}#${b.work.steps}/${mark}/${w}x${h}/${this.kind.words(q, now).look}/${[q.behind, ...(q.prints ?? [])].map((s) => this.rolls.nameOf(s))}`; let o = b.outs.get(name); if (empty && o?.stamp) return o.canvas;
     if (o && ((o.stamp === stamp && !(o.rough && q.how !== 'live') && !(b.work.open && q.how === 'exact')) || (busy && o.stamp))) return o.canvas; if (!o) { const canvas = document.createElement('canvas'); o = { canvas, g: canvas.getContext('2d')!, stamp: '' }; b.outs.set(name, o); }
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } if (o.canvas.width !== w || o.canvas.height !== h) { o.canvas.width = w; o.canvas.height = h; }
     const out = o, copy = () => { out.g.globalCompositeOperation = 'copy'; out.g.drawImage(this.canvas, 0, 0); this.touch(out.canvas); }; b.work.paint(now, q, w, h); copy(); if (keep && !busy) keep(w, h); o.stamp = busy ? '' : stamp; o.rough = b.work.rough;
@@ -83,14 +82,7 @@ export class Runs {
     if (b.work.open && !busy && q.how !== 'live') { const on = () => { if (this.lost || out.stamp !== stamp || !b.work.open || b.outs.get(name) !== out || ![...this.runs.values()].includes(b)) return; if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } if (b.work.paint(now, q, w, h) !== false) { copy(); q.again(); } requestAnimationFrame(on); }; requestAnimationFrame(on); } return o.canvas;
   }
   private sizeOf(q: Ask, now: ColourNode[]): [number, number] { const k = Math.min(1, (q.how === 'exact' ? 4096 : this.kind.most?.(q, now) ?? 1280) / Math.max(q.w, q.h)); return [Math.max(2, Math.round(q.w * k)), Math.max(2, Math.round(q.h * k))]; }
-  /** Where the pictures of a node are kept, which one this is, and how it has to look. Nothing is kept of what changes with every picture that comes from outside, as footage on cloth does: nobody could say later whether it is still the same. */
-  private filmOf(q: Ask, now: ColourNode[], name: string, beat: number, sig: string, frame: string): { film: Film; n: number; word: string } | undefined {
-    const { kind } = this, fps = q.fps!, first = Math.ceil(q.from * fps - 1e-3), n = beat - first, of = `${q.layer}/${name}`, outside = [q.behind, ...(q.prints ?? []), ...(q.looks ?? [])].map((s) => this.nameOf(s)).join(); const was = this.last.get(of); this.last.set(of, outside); if (n < 0 || (was !== undefined && was !== outside)) return undefined;
-    let film = this.films.get(of); if (!film) { this.packer ??= new Packer(this.card!.g); film = new Film(of, this.packer, fps); this.films.set(of, film); } const still = { ...q, moving: undefined }, all = `${frame}|${fps}|${q.from}|`, one = q.moving ? '' : all + kind.words(still, now).run; film.set(`${sig}|${all}`, q.moving ? (m) => all + kind.words(still, q.at((m + first) / fps)).run : () => one);
-    const size = this.sizeOf(q, now).join(), look = `${size}|${outside}`, word = (l: ColourNode[]) => { const w = kind.words(still, l); return hash(`${w.look}|${w.stuff}|${look}`); };
-    if (film.graph !== q.at || this.dressed.get(film) !== look) { film.graph = q.at; this.dressed.set(film, look); const w = kind.words(q, q.at(q.from)); film.dress(`${w.look}|${w.stuff}|${look}`, (m) => word(q.at((m + first) / fps))); }
-    shelf().at(q.t - q.from, (q.till ?? q.t + 10) - q.from, true); return { film, n, word: word(now) };
-  }
+  private filmOf(q: Ask, now: ColourNode[], name: string, beat: number, sig: string, frame: string) { return this.rolls.place(q, now, name, beat, sig, frame, this.sizeOf(q, now).join(), (q, l) => this.kind.words(q, l)); }
   /** While nobody plays or turns anything, the pictures that are still missing are made, from the playhead on and then from the start. */
   private fillSoon(q: Ask, key: string, name: string) { const at = Math.floor(q.t * q.fps! + 1e-3), first = Math.ceil(q.from * q.fps! - 1e-3), end = Math.ceil((q.till ?? 0) * q.fps! - 1e-3); if (end <= first) return; this.filling = { q, key, name, at, todo: Math.min(end - first, 18000), turn: this.turn }; clearTimeout(this.clock_); this.clock_ = setTimeout(() => this.fill(), 500); }
   private fill() {
@@ -106,15 +98,14 @@ export class Runs {
   /** Shows a picture that is kept. */
   private replay(b: Run, name: string, p: Pack, stamp: string): HTMLCanvasElement {
     let o = b.outs.get(name); if (o?.stamp === stamp) return o.canvas; if (!o) { const canvas = document.createElement('canvas'); o = { canvas, g: canvas.getContext('2d')!, stamp: '' }; b.outs.set(name, o); }
-    if (this.canvas.width !== p.w || this.canvas.height !== p.h) { this.canvas.width = p.w; this.canvas.height = p.h; } if (o.canvas.width !== p.w || o.canvas.height !== p.h) { o.canvas.width = p.w; o.canvas.height = p.h; } this.packer!.show(p); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = stamp; o.rough = true; this.touch(o.canvas); return o.canvas;
+    if (this.canvas.width !== p.w || this.canvas.height !== p.h) { this.canvas.width = p.w; this.canvas.height = p.h; } if (o.canvas.width !== p.w || o.canvas.height !== p.h) { o.canvas.width = p.w; o.canvas.height = p.h; } this.rolls.show(p); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = stamp; o.rough = true; this.touch(o.canvas); return o.canvas;
   }
   /** What is ready to be played without any work, for a layer: rows of film time, in seconds from where it begins. */
-  rows(layer: string): [number, number][] { return [...this.films].filter(([k]) => k.startsWith(`${layer}/`)).flatMap(([, f]) => f.rows); }
-  private names = new WeakMap<Shot, number>(); private nameOf(s?: Shot) { if (!s) return 0; let n = this.names.get(s); if (!n) this.names.set(s, (n = ++this.pics)); return n; }
+  rows(layer: string) { return this.rolls.rows(layer); }
   private drop(key: string) { const b = this.runs.get(key); if (b) clothNews.delete(b); b?.work.drop(); this.runs.delete(key); }
   private few() { if (this.runs.size <= MOST_RUNS) return; const [k] = [...this.runs].sort((a, b) => a[1].used - b[1].used)[0]; this.drop(k); }
   /** Lets go of everything, when the studio is left. */
-  quit() { this.filling = undefined; clearTimeout(this.clock_); this.films.forEach((x) => x.drop()); this.films.clear(); for (const k of [...this.runs.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }
+  quit() { this.filling = undefined; clearTimeout(this.clock_); this.rolls.drop(); for (const k of [...this.runs.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }
 
   /** A picture that was made ahead. The next ones are opened before their turn. */
   private kept(q: Ask, b: Baked): HTMLCanvasElement | undefined {
