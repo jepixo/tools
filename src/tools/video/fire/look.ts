@@ -52,7 +52,10 @@ void main(){vec3 k=vec3(M.n)/vec3(L.n),p=(vec3(cell(L))+.5)*k;float len=float(ma
 /** The light the flames give, on a coarse box. */
 const EMBER = (s?: Skin) => `${LOOKING(s)}uniform sampler2D D;uniform Grid M,E;${NEAR}out vec4 o;void main(){vec3 k=vec3(M.n)/vec3(E.n),p=vec3(cell(E))*k;o=vec4(0.);if(!some(p+k*.5))return;for(int i=0;i<8;i++){vec3 q=p+k*(vec3(ivec3(i&1,(i>>1)&1,i>>2))*.5+.25);vec4 d=tri(D,q,M);if(d.w<.001)continue;skin(q,d,vec3(0.,0.,-1.));o.rgb+=cF*cB*d.w*.125;}}`;
 /** Spreads it a little further each time. */
-const SPREAD = `uniform sampler2D E0,A;uniform Grid E;uniform int W;uniform float G;layout(location=0) out vec4 o;layout(location=1) out vec4 all;void main(){ivec3 c=cell(E);vec4 s=get(E0,c,E)*.4;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=W;ivec3 a=c-e,b=c+e;if(a[i]>=0)s+=get(E0,a,E)*.1;if(b[i]<E.n[i])s+=get(E0,b,E)*.1;}o=s;all=get(A,c,E)+s*G;}`;
+/** Two rings in one go, the second made of the first. On a phone every pass costs more to set up than these few places take to read. */
+const SPREAD = `uniform sampler2D E0,A;uniform Grid E;uniform ivec3 W;uniform vec3 G;layout(location=0) out vec4 o;layout(location=1) out vec4 all;
+vec4 ring(ivec3 c,int w){vec4 s=get(E0,c,E)*.4;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=w;ivec3 a=c-e,b=c+e;if(a[i]>=0)s+=get(E0,a,E)*.1;if(b[i]<E.n[i])s+=get(E0,b,E)*.1;}return s;}
+void main(){ivec3 c=cell(E);vec4 one=ring(c,W.x),s=one*.4;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=W.y;ivec3 a=c-e,b=c+e;if(a[i]>=0)s+=ring(a,W.x)*.1;if(b[i]<E.n[i])s+=ring(b,W.x)*.1;}o=s;all=get(A,c,E)+one*G.x+s*G.y;}`;
 /** One ray for each point. Thin smoke covers little, so it is dimmed to match on a screen, or it would have a pale rim. Between two looks it counts with the middle of both, or thin flames would be grainy. Towards the open sides of the box it all fades, so that nothing is cut off. Smoke takes light away and throws the lamps, the sky and the flames back; flames add their own. */
 const RAY = (s: Skin | undefined, many: boolean) => `${LOOKING(s)}uniform sampler2D D,LI,LJ,GL,BU;uniform Grid M,L,E,K;uniform vec3 EYE,AX,AY,AZ,SKYC;uniform vec4 LP[4],LC[4],LG[4],LA[4];uniform float ASP,STEP,GLOW;uniform vec2 OPEN;uniform int SHOW,LAMPS;out vec4 o;
 float phase(float c,float g){float q=1.+g*g-2.*g*c;return (1.-g*g)/(q*sqrt(q));}
@@ -122,7 +125,7 @@ export class Painter {
     c.run(this.code(many ? 'light4' : 'light', undefined, () => LIGHT(many)), many ? [this.light!, this.light2!] : [this.light!], { D, M: m, L: this.l!, AR: base.AR, Q: base.Q, LP: base.LP, LAMPS: base.LAMPS, ...UP.reduce((o, d, i) => ({ ...o, [`UP[${i}]`]: spaceOf(k.body, this.s.size).back(d) }), {}), DENSE: thick ? 1 : k.colours.dense, H: base.H });
     let [x, y, sum, next] = this.glow; const E = this.e!; c.run(this.code('ember', skin, () => EMBER(skin)), [x], base); c.clear(sum);
     // Rings that get wider and weaker, added up: close by it is bright, far away it is dim.
-    for (const [w, g] of [[1, 0.9], [1, 0.8], [2, 0.7], [2, 0.5], [4, 0.35], [6, 0.2]]) { c.run(SPREAD, [y, next], { E0: x, A: sum, E, W: { i: w }, G: g }); [x, y] = [y, x]; [sum, next] = [next, sum]; }
+    for (const [w, g, v, f] of [[1, 0.9, 1, 0.8], [2, 0.7, 2, 0.5], [4, 0.35, 6, 0.2]]) { c.run(SPREAD, [y, next], { E0: x, A: sum, E, W: { i: [w, v, 0] }, G: [g, f, 0] }); [x, y] = [y, x]; [sum, next] = [next, sum]; }
     this.glow = [x, y, sum, next];
   }
   /** Draws onto the canvas, with fewer rays while it `moves`. `flat` leaves the colours of see-through parts as they are, for files. */
