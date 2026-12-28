@@ -237,12 +237,17 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
 @fragment fn fs(@builtin(position) at:vec4f)->@location(0) vec4f{let M=vec3i(${grid.n});let B=vec3i(${this.b});let f=vec2i(at.xy);let t=f/M.xy;let c=vec3i(f-t*M.xy,t.y*${grid.t[0]}+t.x);var v=vec2f(1.,0.);if(c.z<M.z){let e=c>>vec3u(1u);let q=e>>vec3u(2u);let l=e&vec3i(3);let o=c&vec3i(1);let y=Y[((q.x+B.x*(q.y+B.y*q.z))*64+l.x+4*l.y+16*l.z)*8+o.x+2*o.y+4*o.z];if(y!=0u){v=unpack2x16float(y);}}let n=u32(clamp(v.x*.5+.5,0.,1.)*65535.+.5);return vec4f(f32(n>>8u)/255.,f32(n&255u)/255.,min(v.y/8.,1.),1.);}` }), pipe = d.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] } }); this.screen = { pipe, group: d.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.buffer('Y') } }] }) }; }
     const e = d.createCommandEncoder(), p = e.beginRenderPass({ colorAttachments: [{ view: c.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] }); p.setPipeline(this.screen.pipe); p.setBindGroup(0, this.screen.group); p.draw(3); p.end(); d.queue.submit([e.finish()]);
   }
+  private told?: { pipe: GPURenderPipeline; group: GPUBindGroup };
+  /** Draws the bubbles into a canvas as numbers, two points for each: across and up, then deep and how big, as shares of the box and of 8 mm. */
+  list(c: GPUCanvasContext, wide: number) {
+    const { d } = this; if (!this.told) { const module = d.createShaderModule({ code: `struct Bub{x:vec3f,r:f32,v:vec3f,age:f32};@group(0) @binding(0) var<storage,read> BUB:array<Bub>;@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.,0.,1.);}
+fn two(x:f32)->vec2f{let n=u32(clamp(x,0.,1.)*65535.+.5);return vec2f(f32(n>>8u),f32(n&255u))/255.;}@fragment fn fs(@builtin(position) at:vec4f)->@location(0) vec4f{let f=vec2u(at.xy);let i=f.y*${wide}u+f.x;let b=BUB[i/2u];if((i&1u)==0u){return vec4f(two(b.x.x/${this.n[0]}.),two(b.x.y/${this.n[1]}.));}return vec4f(two(b.x.z/${this.n[2]}.),two(b.r/.008));}` }), pipe = d.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] } }); this.told = { pipe, group: d.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.buffer('BUB') } }] }) }; }
+    const e = d.createCommandEncoder(), p = e.beginRenderPass({ colorAttachments: [{ view: c.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] }); p.setPipeline(this.told.pipe); p.setBindGroup(0, this.told.group); p.draw(3); p.end(); d.queue.submit([e.finish()]);
+  }
   private ways(p: GPUComputePassEncoder) {
     const go: Go = (q, x, y = 1, z = 1) => { p.setPipeline(q.pipe); p.setBindGroup(0, q.group); p.dispatchWorkgroups(Math.ceil(x), Math.ceil(y), Math.ceil(z)); }, by: By = (q, at) => { p.setPipeline(q.pipe); p.setBindGroup(0, q.group); p.dispatchWorkgroupsIndirect(this.args, at * 4); };
     return { go, by, wide: (many: number, q: Kernel) => { const a = Math.ceil(many / 64); go(q, Math.min(a, 4096), Math.ceil(a / 4096)); } };
   }
-  /** Bubbles as they are now, for whoever can wait: the place in metres and how big. */
-  get bubbles(): GPUBuffer { return this.buffer('BUB'); }
   /** Whether water drags air in. */ bubbly = true; /** From what speed on air is dragged in, in metres a second. A smooth stream goes in without a bubble where a rough one foams. 0 is never. */ air = 0;
   /** Whether what is deep under water is left to the grid. */ band = true;
   /** Lets water in, as a list of how many each source brings now. */
