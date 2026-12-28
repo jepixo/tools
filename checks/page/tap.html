@@ -8605,6 +8605,10 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
         seen;
         made = 0;
         owed = 0;
+        /** Seconds of water so far, how many when it was last drawn, and how many from one picture to the next. */
+        ran = 0;
+        drawn = -1;
+        frame = 0;
         /** Steps made of one that is asked for. */
         turns = 1;
         /** On a phone two short steps are made as one long one. */
@@ -14940,7 +14944,7 @@ ${id}`, () => t2.read(id));
             const l2 = [...T3.all].sort((x, y) => y[1].ms - x[1].ms), all2 = l2.reduce((a, x) => a + x[1].ms, 0) / 5;
             parts += ` Parts at ${d2}, ${all2.toFixed(1)} in all: ${l2.slice(0, 22).map(([k, x]) => `${k} ${(x.ms / 5).toFixed(2)}${x.n > 5 ? `x${x.n / 5}` : ""}`).join(", ")}.`;
             T3.drop();
-          } else parts = " No timer for the parts.";
+          } else if (d2 === 48) parts += " No timer for the parts.";
         }
         await wait();
       }
@@ -14996,8 +15000,8 @@ ${id}`, () => t2.read(id));
     $("slow").textContent = "Finding out how fine this device can do it";
     look2 = "fast";
     try {
-      const at = small5 ? 40 : 56, { one: one2, whole: whole3 } = await measure(at, false), left = (d2) => (one2 * 2 + whole3) * (d2 / at) ** 2.6;
-      detail = [...FINE6].reverse().find((d2) => left(d2) < 30) ?? FINE6[0];
+      const at = small5 ? 40 : 56, { one: one2, whole: whole3 } = await measure(at, false), left = (d2) => one2 * 2 * (d2 / at) ** 2.6 + whole3 * (d2 / at) ** 0.7, l = [...FINE6].reverse();
+      detail = l.find((d2) => left(d2) < 30) ?? l.find((d2) => left(d2) < left(FINE6[0]) * 1.3) ?? FINE6[0];
     } catch {
       detail = small5 ? 40 : 56;
     }
