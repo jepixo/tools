@@ -38,7 +38,10 @@ vec4 glass(vec4 back,vec3 tint,vec3 p,vec3 mid,vec3 v,vec3 n,vec3 l,float flat_,
   on=mix(on,vec3(1.),shine);k=mix(k,1.,shine);k=max(k,.06);float see=back.a+(1.-back.a)*k;return vec4(mix(c,on,k),see);}
 `;
 /** Close up is not needed there. */
-export const TABLE = `uniform vec4 GR0,GR1;uniform float HIGH0,FADE;uniform vec3 MID;uniform int GROUND;
+export const TABLE = `uniform sampler2D FLAME;uniform vec4 FLAMEM;uniform vec2 FLAMEW;
+/** The fire, where a ray goes through it before it has gone this far. */
+vec4 burning(vec3 p,vec3 d,float far){if(FLAMEM.w<=0.)return vec4(0.);vec3 n=p-FLAMEM.xyz;n.y=0.;float l=length(n);if(l<FLAMEW.x*.3)return vec4(0.);n/=l;float k=dot(d,n);if(k>-1e-3)return vec4(0.);float t=-l/k;if(t>far)return vec4(0.);vec3 q=p+d*t-FLAMEM.xyz;vec2 c=vec2(dot(q,vec3(n.z,0.,-n.x)),q.y)/FLAMEW;if(max(abs(c.x),abs(c.y))>=1.)return vec4(0.);vec4 s=textureLod(FLAME,c*.5+.5,0.);return vec4(s.rgb*FLAMEM.w,clamp(s.a,0.,1.));}
+uniform vec4 GR0,GR1;uniform float HIGH0,FADE;uniform vec3 MID;uniform int GROUND;
 Pt made(int i){Pt s;s.base=TT(0,i).rgb;s.warp=s.base;s.rough=TT(0,i).a;s.metal=TT(1,i).x;s.coat=TT(1,i).y;s.fuzz=TT(1,i).z;s.silk=TT(1,i).w;s.through=TT(2,i).x;s.sheer=0.;s.clear=TT(2,i).y;s.high=1.;return s;}
 Pt earth(){Pt s;s.base=GR0.rgb;s.warp=s.base;s.rough=GR0.a;s.metal=GR1.x;s.coat=GR1.y;s.fuzz=s.silk=s.through=s.sheer=s.clear=0.;s.high=1.;return s;}
 /** Where a ray meets the ground. */
@@ -52,5 +55,5 @@ export const tabled = (s: Scene, at: Sight, all: Around, f: Forest): Record<stri
     const m = t.stuff, cloth = isCloth(t), c = cloth && m.second ? (m.colour.map((x, k) => (x * 0.7 + m.second![k] * 0.3) * 0.95) as number[]) : m.colour; put(0, i, [...(m.print?.mean ?? c), m.rough]); put(1, i, [m.metal ?? 0, m.coat ?? 0, m.fuzz ?? 0, m.silk ?? 0]); put(2, i, [m.through ?? 0, m.clear ?? 0, m.bend ?? 1.5, t.catch ? -t.catch : m.deep ?? 1]); put(3, i, [...(m.glow ?? [0, 0, 0]), t.low ? 0.6 : 0.03]); put(4, i, [...m.colour.map((x) => Math.sqrt(Math.max(x, 1e-3)) * 0.96), (m.clear ?? 0) > 0.5 ? (t.flat ? 0 : -1) : m.net ? 0.2 : 1 - (m.sheer ?? 0) * 0.85]);
     if (t.ball) { const p = placed(t), [a, b, d] = [0, 1, 2].map((k) => [p[k * 4] * t.ball![k], p[k * 4 + 1] * t.ball![k], p[k * 4 + 2] * t.ball![k]]), n = [cross(b, d), cross(d, a), cross(a, b)], det = a[0] * n[0][0] + a[1] * n[0][1] + a[2] * n[0][2] || 1; n.forEach((r, k) => { const q = r.map((x) => x / det); put(5 + k, i, [...q, -(q[0] * p[12] + q[1] * p[13] + q[2] * p[14])]); }); }
   });
-  const e = s.ground.stuff; return { ...at.vals, ...ways(at), ROOM: all.blur, ROOM0: all.map, PICKS: all.picks, SOFT: all.soft, TAB: f.table(T), GR0: [...e.colour, e.rough], GR1: [e.metal ?? 0, e.coat ?? 0, 0, 0], HIGH0: s.ground.high, FADE: at.R * 9, MID: at.mid, GROUND: s.ground.kind === 'none' ? 0 : 1, CATCH: s.ground.kind === 'catch' ? 1 : 0, DARK: s.ground.shadow, BEHIND: s.behind ? 1 : 0, TIMES: s.bounces, BOXES: f.boxes, WAYS: f.ways, CORNERS: f.corners, BOXED: s.things.some((t) => !t.catch) ? 1 : 0 };
+  const e = s.ground.stuff, f_ = s.flames; return { FLAMEM: f_ ? [...f_.mid, f_.gain] : [0, 0, 0, 0], ...(f_ ? { FLAME: f_.tex, FLAMEW: f_.half } : {}), ...at.vals, ...ways(at), ROOM: all.blur, ROOM0: all.map, PICKS: all.picks, SOFT: all.soft, TAB: f.table(T), GR0: [...e.colour, e.rough], GR1: [e.metal ?? 0, e.coat ?? 0, 0, 0], HIGH0: s.ground.high, FADE: at.R * 9, MID: at.mid, GROUND: s.ground.kind === 'none' ? 0 : 1, CATCH: s.ground.kind === 'catch' ? 1 : 0, DARK: s.ground.shadow, BEHIND: s.behind ? 1 : 0, TIMES: s.bounces, BOXES: f.boxes, WAYS: f.ways, CORNERS: f.corners, BOXED: s.things.some((t) => !t.catch) ? 1 : 0 };
 };

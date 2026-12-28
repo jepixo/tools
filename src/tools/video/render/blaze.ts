@@ -4,7 +4,12 @@ import { BLOCK, type Card, type Tex, type V3 } from '../fire/grid';
 import { flames, Painter, RAMP, spaceOf, type Lamp as FireLamp, type Look, type View } from '../fire/look';
 import { bodyOf, glowsOf, lookOf, plain, sceneOf, timingOf } from '../fire/nodes';
 import { Solver, cubesOf } from '../fire/solver';
+import { shiny } from './real';
 import type { Lamp, Scene } from './scene';
+import { placed } from './stage';
+
+/** A phone. */
+const small_ = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /** How much flame there is at each height of the box, how hot it looks, and where its middle is. */
 const TELL = `uniform sampler2D D,BU;uniform Grid M,K;out vec4 o;void main(){int y=int(gl_FragCoord.x);o=vec4(0.);for(int z=0;z<K.n.z;z++)for(int x=0;x<K.n.x;x++){ivec3 b=ivec3(x,y,z);if(texelFetch(BU,at(b,K),0).x<=0.)continue;for(int i=0;i<8;i++){vec3 p=(vec3(b)+vec3(ivec3(i&1,(i>>1)&1,i>>2))*.5+.25)*${BLOCK}.;vec4 d=tri(D,p,M);float w=d.w*d.w*.125,h=clamp(d.y*.42+d.w*.28,0.,1.);o+=vec4(w,w*h,w*p.x,w*p.z);}}}`;
@@ -21,8 +26,8 @@ const POOL = `uniform sampler2D FAR;uniform vec3 EYE,AX,AY,AZ,AT,COL;uniform flo
 export class Blaze {
   private solver?: Solver; private painter?: Painter; private boxed = ''; private owed = 0; private told?: Tex; private sums = new Float32Array(0); private glow?: Lamp; private store?: { b: WebGLBuffer; sync?: WebGLSync; n: number }; private to?: Tex; private flat?: Tex; private toldAt = -1;
   constructor(private card: Card) {}
-  drop() { const { g } = this.card; this.painter?.drop(); this.solver?.drop(); this.card.free(this.told, this.to, this.flat, this.rings); this.rings = undefined; if (this.store) { g.deleteBuffer(this.store.b); if (this.store.sync) g.deleteSync(this.store.sync); } this.solver = this.painter = this.told = this.to = this.flat = this.store = this.glow = undefined; this.boxed = this.held = ''; this.owed = 0; this.toldAt = -1; }
-  reset() { this.solver?.reset(); this.held = ''; this.owed = 0; this.toldAt = -1; this.glow = undefined; if (this.store?.sync) { this.card.g.deleteSync(this.store.sync); this.store.sync = undefined; } }
+  drop() { const { g } = this.card; this.painter?.drop(); this.solver?.drop(); this.card.free(this.told, this.to, this.flat, this.rings, this.void_, this.seen); this.void_ = this.seen = this.mirrored = undefined; this.rings = undefined; if (this.store) { g.deleteBuffer(this.store.b); if (this.store.sync) g.deleteSync(this.store.sync); } this.solver = this.painter = this.told = this.to = this.flat = this.store = this.glow = undefined; this.boxed = this.held = ''; this.owed = 0; this.toldAt = -1; }
+  reset() { this.solver?.reset(); this.mirrored = undefined; this.held = ''; this.owed = 0; this.toldAt = -1; this.glow = undefined; if (this.store?.sync) { this.card.g.deleteSync(this.store.sync); this.store.sync = undefined; } }
   step(l: ColourNode[], sim: ColourNode, time: number, dt: number) {
     const { card } = this, own = timingOf(l, sim), s = sceneOf(l, sim, time - own.before, { half: [1, 1], at: [0, 1, 0] }), boxed = JSON.stringify([s.box, card.most]); if (cubesOf(s.box).some((x) => !(x > 0))) return;
     if (this.boxed !== boxed) { this.drop(); this.boxed = boxed; const box = { ...s.box }; for (let i = 0; i < 6; i++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } this.solver = new Solver(card, box); this.painter = new Painter(card, this.solver); }
@@ -40,7 +45,7 @@ export class Blaze {
       const { sums: d } = this, H = s.h / s.box.fine, V = (BLOCK * H) ** 3; let w = 0, h = 0, x = 0, y = 0, z = 0; for (let i = 0; i < n; i++) { const a = d[i * 4]; if (!(a > 0)) continue; w += a; h += d[i * 4 + 1]; x += d[i * 4 + 2]; z += d[i * 4 + 3]; y += a * (i + 0.5) * BLOCK; } if (!(w * V > 1e-7)) return undefined;
       const k = this.look(l, id, scene, all), ramp = flames(k.colours), at = Math.min(RAMP - 1, Math.round((h / w) * (RAMP - 1))) * 4, c = [ramp[at], ramp[at + 1], ramp[at + 2]], top = Math.max(...c, 1e-4), space = spaceOf(k.body, s.size), size = Math.cbrt(w * V) * k.body.scale;
       // What it sends to every side, held back by how thick the flames themselves are.
-      const all_ = w * V * k.colours.bright * Math.max(0.2, k.colours.thick) * k.body.scale ** 2, power = (all_ * top * 9) / (1 + all_ * 0.5); return { kind: 'lamp', round: 0, up: 0, pos: space.out([(x / w) * H - s.size[0] / 2, (y / w) * H * 2.2 + size * 0.5, (z / w) * H - s.size[2] / 2]), aim: [0, 0, 0], cone: 40, edge: 0.3, colour: c.map((q) => q / top) as V3, power, wide: Math.max(0.03, size * 0.5) } as Lamp;
+      const all_ = w * V * k.colours.bright * Math.max(0.2, k.colours.thick) * k.body.scale ** 2, power = (all_ * top * 9) / (1 + all_ * 0.5); return { kind: 'lamp', round: 0, up: 0, pos: space.out([(x / w) * H - s.size[0] / 2, (y / w) * H * 2.2 + size * 0.5, (z / w) * H - s.size[2] / 2]), aim: [0, 0, 0], cone: 40, edge: 0.3, colour: c.map((q) => q / top) as V3, power, wide: Math.max(0.03, size * 0.5), flames: true } as Lamp;
     };
     if (!wait && this.store?.sync) { const st = g.clientWaitSync(this.store.sync, 0, 0); if (st === g.TIMEOUT_EXPIRED) return this.glow; g.deleteSync(this.store.sync); this.store.sync = undefined; if (this.store.n === n) { g.bindBuffer(g.PIXEL_PACK_BUFFER, this.store.b); g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, this.sums); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); this.glow = count(); } }
     card.run(TELL, [this.told], { D: s.smoke, BU: s.busy, M: s.m, K: s.k }); this.toldAt = s.steps; if (wait) { g.readPixels(0, 0, n, 1, g.RGBA, g.FLOAT, this.sums); return (this.glow = count()); }
@@ -52,6 +57,17 @@ export class Blaze {
     const { card } = this, W = view.tall * (w / h); if (this.rings?.w !== w || this.rings.h !== h) { card.free(this.rings); this.rings = card.tex(w, h, 'rgba8'); } const top = Math.max(...lamp.colour), col = lamp.colour.map((c) => Math.min(1, (c / top) * 0.9 + 0.06)) as V3;
     card.run(POOL, [this.rings], { FAR: far, EYE: view.eye, AX: view.x.map((c) => c * W), AY: view.y.map((c) => c * view.tall), AZ: view.z, AT: lamp.pos, COL: col, POW: lamp.power, FLICK: Math.sin((this.solver?.steps ?? 0) * 2.4) * 0.08 }); return this.rings;
   }
+  private void_?: Tex; private mirrored?: { at: string; is: NonNullable<Scene['flames']> };
+  /** The fire as the things see it that mirror it, from beside it: a small picture that stands where it burns. */
+  mirror(l: ColourNode[], id: string, scene: Scene, all: Float32Array, live: boolean): Scene['flames'] {
+    const { solver: s, painter: p, card } = this; if (!s || !p) return undefined; const { scale, turn } = bodyOf(l, id), space = spaceOf({ place: [all[9], all[10], all[11]], turn, scale, foot: true }, s.size), mid = space.out([0, s.size[1] / 2, 0]), half: [number, number] = [(Math.hypot(s.size[0], s.size[2]) / 2) * scale, (s.size[1] / 2) * scale];
+    // From where the closest shiny thing is.
+    let near = 1e9, z: V3 = [0, 0, -1]; for (const t of scene.things) { if (!shiny(t) || t.catch || t.flat) continue; const m = placed(t), d = [m[12] - mid[0], m[14] - mid[2]], far = Math.hypot(...d); if (far < near && far > 1e-3) { near = far; z = [-d[0] / far, 0, -d[1] / far]; } }
+    const far = Math.max(...half) * 6, tall = half[1] / far, h = small_ ? 128 : 224, w = Math.max(16, Math.round((h * half[0]) / half[1] / 8) * 8), at = JSON.stringify([s.steps, z.map((x) => x.toFixed(2)), mid, half, scene.lamps, l.find((x) => x.id === id)?.v]); if (this.mirrored?.at === at || (live && this.mirrored && s.steps % 2)) return this.mirrored!.is;
+    this.void_ ??= card.tex(1, 1); this.seen ??= card.tex(w, h, 'rgba8'); if (this.seen.w !== w || this.seen.h !== h) { card.free(this.seen); this.seen = card.tex(w, h, 'rgba8'); } const look = this.look(l, id, scene, all); p.paint({ ...look, bloom: 0 }, w, h, 'picture', false, live, { view: { eye: mid.map((x, i) => x - z[i] * far) as V3, x: [-z[2], 0, z[0]], y: [0, 1, 0], z, tall }, far: this.void_, to: this.seen });
+    const is = { tex: { ...p.bare, form: 'rgba16' as const }, mid, half, gain: look.exposure / Math.max(scene.exposure, 1e-3) }; this.mirrored = { at, is }; return is;
+  }
+  private seen?: Tex;
   /** The fire alone, with see-through parts. `far` says how far away the closest thing is at each point. */
   paint(l: ColourNode[], q: Ask, id: string, scene: Scene, all: Float32Array, view: View, far: Tex, w: number, h: number, drawn: boolean, /** The drawing this is, where one is held for more than one picture. */ n?: number): Tex | undefined {
     const { solver: s, painter: p, card } = this; if (!s || !p) return undefined; const held = n === undefined ? '' : `${n}/${w}x${h}/${q.how}${q.how === 'still' ? s.steps : ''}/${JSON.stringify([view, l.find((x) => x.id === id)?.v])}`; if (held && held === this.held && this.flat) return this.flat; this.held = held; if (this.to?.w !== w || this.to.h !== h) { card.free(this.to, this.flat); this.flat = undefined; this.to = card.tex(w, h, 'rgba8'); } const me = l.find((x) => x.id === id), sim = me?.ins?.fire ? l.find((x) => x.id === me.ins!.fire.split(':')[0]) : undefined; if (sim) for (const [k, glow] of glowsOf(l, sim)) { const x = s.sparks.get(k); if (x) x.glow = glow; }
