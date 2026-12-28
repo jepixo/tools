@@ -34,7 +34,7 @@ pre{margin:12px 0;padding:12px;background:light-dark(#eef4f4,#0a2a32);font:14px/
 <section id="desk"><div class="row" role="group" aria-label="Look"><button type="button" data-look="fast" aria-pressed="true">Fast</button><button type="button" data-look="space" aria-pressed="false">3D, Realistic</button><button type="button" data-look="traced" aria-pressed="false">3D, Ray traced</button></div>
 <p class="quiet"><span id="slow">At real speed</span>. <span id="about"></span></p>
 <div class="row"><button type="button" id="pause" aria-pressed="false">Pause</button><button type="button" id="again">Start over</button><select id="fine" aria-label="How fine"></select></div>
-<div id="dials"><label><span>How far the tap is open</span><output id="pushsays">1.2 m/s</output><input id="push" type="range" min="0.5" max="2" step="0.1" value="1.2"></label><label><span>How rough the stream is</span><output id="wildsays">like most taps</output><input id="wild" type="range" min="0" max="2" step="0.1" value="0.8"></label></div>
+<div id="dials"><label><span>How wide the opening is</span><output id="opensays">10 mm</output><input id="open" type="range" min="2" max="12" step="1" value="10"></label><label><span>How far the tap is open</span><output id="pushsays">94 ml a second</output><input id="push" type="range" min="0" max="1.05" step="0.01" value="0.89"></label><label><span>How rough the stream is</span><output id="wildsays">like most taps</output><input id="wild" type="range" min="0" max="2" step="0.1" value="0.8"></label></div>
 <div><h2>How fast is it here?</h2><p class="quiet" style="margin:6px 0 12px">It times every part of the work. Lower is better.</p><button type="button" id="test">Run the test</button>
 <div id="result" hidden><table style="margin-top:14px"><thead><tr><th>Milliseconds</th><th>A step</th><th>A picture</th></tr></thead><tbody id="rows"></tbody></table><pre id="text"></pre><div class="row"><button type="button" id="copy">Copy this line</button></div></div><p id="note" class="quiet" role="status"></p></div></section></main>
 <script>
@@ -1313,8 +1313,8 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
           return { kind: k, pos: fills ? [view2.at[0], view2.at[1], p[2]] : p, turn: fills ? [0, 0, 0] : r.v(s2, "turn"), size: fills ? [view2.half[0], view2.half[1], r.f(s2, "deep")] : r.v(s2, "size").map((x) => Math.max(1e-3, Math.abs(x))), soft: r.f(s2, "soft"), rough: 0, grain: 1, pace: 0 };
         }, of2 = (n) => shape2(r.at(n, "shape", "fireshape") ?? plain3("fireshape"));
         const sources = wires2("e", 4, "wateremit").map((n) => {
-          const late2 = r.f(n, "late"), kind = opt(n, "kind"), flows = kind === 1;
-          return { shape: of2(n), kind: ["fill", "flow", "wave", "pool"][kind], beat: r.f(n, "beat"), push: r.v(n, "push"), much: r.f(n, kind === 3 ? "high" : "much"), air: flows ? r.f(n, "air") : 0, wild: flows ? r.f(n, "wild") : 0, melt: kind ? 0 : r.f(n, "melt"), on: kind === 2 ? time2 >= late2 : flows ? burning(time2, opt(n, "time"), late2, r.f(n, "long"), r.f(n, "rest")) > 0 : late2 > 0 ? time2 - late2 >= -1e-6 && time2 - late2 < dt - 1e-6 : first };
+          const late2 = r.f(n, "late"), kind = opt(n, "kind"), flows2 = kind === 1;
+          return { shape: of2(n), kind: ["fill", "flow", "wave", "pool"][kind], beat: r.f(n, "beat"), push: r.v(n, "push"), much: r.f(n, kind === 3 ? "high" : "much"), air: flows2 ? r.f(n, "air") : 0, wild: flows2 ? r.f(n, "wild") : 0, melt: kind ? 0 : r.f(n, "melt"), on: kind === 2 ? time2 >= late2 : flows2 ? burning(time2, opt(n, "time"), late2, r.f(n, "long"), r.f(n, "rest")) > 0 : late2 > 0 ? time2 - late2 >= -1e-6 && time2 - late2 < dt - 1e-6 : first };
         });
         const forces = wires2("o", 4, "fireforce").map((n) => ({ kind: FORCE_KINDS[opt(n, "kind")], pos: r.v(n, "pos"), dir: r.v(n, "dir"), power: r.f(n, "power"), radius: r.f(n, "radius"), grain: r.f(n, "grain"), pace: r.f(n, "pace") })).filter((x) => x.kind !== "tornado");
         return { tank: { size: size2, detail: Math.round(r.f(sim, "detail") / 4) * 4, slope: r.f(sim, "slope"), floor: opt(sim, "floor") === 1, sides: opt(sim, "walls") === 1, top: opt(sim, "top") === 1, most: Math.round(r.f(sim, "most") * 1e3), flakes: Math.round(r.f(sim, "flakes") * 1e3) }, flow: { gravity: r.f(sim, "gravity"), lively: r.f(sim, "lively") * (1 - 0.85 * Math.min(1, r.f(sim, "thick") * 4)), thick: thickOf(r.f(sim, "thick")), tension: r.f(sim, "tension") * 72e-6, angle: r.f(sim, "angle"), drag: r.f(sim, "drag"), rounds: r.f(sim, "rounds") }, sources, forces, blocks: wires2("x", 4, "firesolid").map((n) => ({ id: n.id, shape: of2(n) })), drains: wires2("d", 2, "fireshape").map((n) => ({ shape: shape2(n) })), froth: frothOf(r, sim), seed: r.f(sim, "seed") };
@@ -1622,7 +1622,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         const a = u - w5 / 2, b = v6 - h / 2, m2 = Math.min(1, Math.max(0, p.much));
         let q = [a, b, 0];
         if (p.form === "folds") {
-          const wave = Math.max(2, Math.round(w5 / 0.16)), deep2 = w5 / wave * 0.32 * m2 * 2, t2 = u / w5 * wave * Math.PI * 2;
+          const wave2 = Math.max(2, Math.round(w5 / 0.16)), deep2 = w5 / wave2 * 0.32 * m2 * 2, t2 = u / w5 * wave2 * Math.PI * 2;
           q = [a * (1 - m2 * 0.55), b, deep2 * Math.sin(t2) + deep2 * 0.15 * Math.sin(t2 * 0.37 + 1)];
         } else if (p.form === "tube") {
           const t2 = u / w5 * Math.PI * 2 * m2, r = m2 > 0.01 ? w5 / (Math.PI * 2 * m2) : 0;
@@ -1661,7 +1661,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
     const name = (a, b) => {
       const { at, of: of2 } = m, i = at[a * 2] + at[a * 2 + 1] < at[b * 2] + at[b * 2 + 1] ? a : b;
       return ((of2[i] * 256 + at[i * 2 + 1]) * 256 + at[i * 2]) * 2 + (at[a * 2 + 1] === at[b * 2 + 1] ? 0 : 1);
-    }, open2 = () => {
+    }, open3 = () => {
       const sides = /* @__PURE__ */ new Map(), q = m.quads;
       for (let k = 0; k < m.count * 4; k += 4) for (let e = 0; e < 4; e++) {
         const a = q[k + e], b = q[k + (e + 1 & 3)], key = a < b ? a * m.room + b : b * m.room + a, s2 = sides.get(key);
@@ -1689,7 +1689,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         if (tornAt === m.version || untouched(m)) return torn;
         tornAt = m.version;
         const l = [], had = /* @__PURE__ */ new Set(), full = around(), { uv, of: of2 } = m;
-        for (const [a, b, n] of open2().values()) {
+        for (const [a, b, n] of open3().values()) {
           if (n > 1) continue;
           const k = name(a, b);
           if (whole3.has(k) && !had.has(k)) {
@@ -1845,7 +1845,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
     };
     near2();
     const whole3 = /* @__PURE__ */ new Set();
-    for (const [a, b, n] of open2().values()) if (n > 1) whole3.add(name(a, b));
+    for (const [a, b, n] of open3().values()) if (n > 1) whole3.add(name(a, b));
     return m;
   }
   var SIDES, SPAN, made, untouched, mix32, round9;
@@ -6114,6 +6114,403 @@ ${code2.replace("fn main(", `@compute @workgroup_size(${size2}) fn main(`)}`;
     }
   });
 
+  // ../ray/src/tools/video/water/thread.ts
+  var PI, HARD, wave, Thread, LINES2, Stream;
+  var init_thread = __esm({
+    "../ray/src/tools/video/water/thread.ts"() {
+      PI = Math.PI;
+      HARD = 0.05;
+      wave = (t2, seed) => {
+        const i = Math.floor(t2), f6 = t2 - i, h = (n) => {
+          const x = Math.sin((n + seed * 57.31) * 127.1) * 43758.5453;
+          return (x - Math.floor(x)) * 2 - 1;
+        }, s2 = f6 * f6 * (3 - 2 * f6);
+        return h(i) * (1 - s2) + h(i + 1) * s2;
+      };
+      Thread = class _Thread {
+        pieces = [];
+        balls = [];
+        time = 0;
+        /** How long a slice is at the least, as a share of the mouth. Shorter ones follow a neck closer and take more turns. */
+        least = 0.22;
+        /** How thin a neck may get before it breaks, as a share of the mouth. */
+        hair = 0.06;
+        turns = 0;
+        /** `turns` counts how many slices were moved, how often. */
+        reset() {
+          this.pieces = [];
+          this.balls = [];
+          this.time = 0;
+        }
+        /** How thick slice `i` is. */
+        static thick(p, i) {
+          return Math.sqrt(p.v[i] / (PI * Math.max(p.z[i + 1] - p.z[i], 1e-7)));
+        }
+        /** Each piece takes turns as long as it can bear. A long thread goes in few, and only the small drops that shake need many. */
+        step(f6, dt) {
+          const parts = Math.max(1, Math.ceil(dt * 480)), t2 = dt / parts;
+          for (let k = 0; k < parts; k++) {
+            if (f6.speed > 0 && !this.pieces.some((p) => p.held)) this.pieces.unshift(this.mouth(f6));
+            const done3 = [], todo = this.pieces.map((p) => ({ p, left: t2 }));
+            for (let q = todo.pop(); q; q = todo.pop()) {
+              let { p, left } = q, k2 = 0;
+              while (left > 1e-9) {
+                const h = Math.min(left, this.calm(p, f6));
+                if (p.held) this.feed(p, f6);
+                this.pull(p, f6, h, f6.speed * (1 + f6.rough * wave((this.time + t2 - left) * f6.speed / (f6.r * 2.2), 3)));
+                p.age += h;
+                left -= h;
+                this.turns += p.v.length;
+                if (++k2 % 3 && left > 1e-9) continue;
+                this.even(p, f6);
+                const l = this.cut(p, f6);
+                p = l[0];
+                for (const x of l.slice(1)) todo.push({ p: x, left });
+              }
+              done3.push(p);
+            }
+            this.pieces = this.meet(done3);
+            this.time += t2;
+            for (const b of this.balls) {
+              b.u += f6.gravity * t2;
+              b.z += b.u * t2;
+              b.age += t2;
+              const w5 = Math.sqrt(8 * f6.tension / b.r ** 3), m = Math.max(1, Math.ceil(w5 * t2 * 3)), h = t2 / m;
+              for (let i = 0; i < m; i++) {
+                b.swing += (-w5 * w5 * b.long - (10 * f6.thick / b.r ** 2 + 3) * b.swing) * h;
+                b.long += b.swing * h;
+              }
+            }
+          }
+        }
+        mouth(f6) {
+          const each3 = f6.r * 0.32, whole3 = PI * f6.r * f6.r * each3, u = f6.speed;
+          return { z: [-2 * each3, -each3, 0, each3 * 0.5], u: [u, u, u, u], v: [whole3, whole3, whole3 / 2], held: true, in: 3, age: 0 };
+        }
+        /** New slices come from inside the mouth, all equally long, so that nothing but the flow itself unsettles the thread. */
+        feed(p, f6) {
+          const each3 = f6.r * 0.32;
+          while (p.z[0] > -each3) {
+            p.z.unshift(p.z[0] - each3);
+            p.u.unshift(f6.speed);
+            p.v.unshift(PI * f6.r * f6.r * each3);
+            p.in++;
+          }
+          while (p.in > 1 && p.z[p.in - 1] > 0) p.in--;
+        }
+        /** The longest turn that stays calm, by the quickest ripple that slices of this length can carry. */
+        calm(p, f6) {
+          let m = 1e-6;
+          const { z, u, v: v6 } = p, n = v6.length;
+          let l0 = 1, a = 0, b = 0, v0 = v6[0];
+          for (let i = 0; i < n; i++) {
+            const l = z[i + 1] - z[i], c6 = v6[i] / (PI * l), q = Math.max(c6, l * l * 0.09), shut = u[i] - u[i + 1], e = l * l;
+            m = Math.min(m, 0.02 * e * e / (f6.tension * Math.sqrt(q)), 0.013 * Math.min(l, l0) * (v6[i] + v0) / (f6.tension * Math.sqrt(Math.max(a, b, c6))));
+            if (shut > 0) m = Math.min(m, 0.1 * e / (shut * shut));
+            a = b;
+            b = c6;
+            l0 = l;
+            v0 = v6[i];
+          }
+          return Math.sqrt(Math.max(m, 4e-12));
+        }
+        g = new Float64Array(64);
+        rr = new Float64Array(64);
+        /** One turn: how the surface pulls, how the inside resists, and the fall. */
+        pull(p, f6, h, comes) {
+          const n = p.v.length, { z, u, v: v6 } = p;
+          if (this.g.length < n) {
+            this.g = new Float64Array(n * 2);
+            this.rr = new Float64Array(n * 2);
+          }
+          const { g, rr } = this;
+          for (let j = 0; j < p.in; j++) u[j] = comes;
+          for (let i = 0; i < n; i++) {
+            rr[i] = Math.sqrt(v6[i] / (PI * Math.max(z[i + 1] - z[i], 1e-7)));
+            g[i] = 0;
+          }
+          for (let i = 0; i + 1 < n; i++) {
+            const a = rr[i], b = rr[i + 1], l = z[i + 1] - z[i], m = z[i + 2] - z[i + 1], w5 = l + m, c6 = (a * l + b * m) / w5, s2 = Math.sqrt((a - c6) ** 2 + l * l / 4), t2 = Math.sqrt((b - c6) ** 2 + m * m / 4), x = (a + c6) * (a - c6) / s2, y = (b + c6) * (b - c6) / t2, k = s2 - x + t2 - y;
+            g[i] += PI * ((a + c6) * l / (4 * s2) + k * (a - c6) / w5 - a / (2 * l) * (s2 + x + k * l / w5));
+            g[i + 1] += PI * ((b + c6) * m / (4 * t2) + k * (b - c6) / w5 - b / (2 * m) * (t2 + y + k * m / w5));
+          }
+          const end = (i) => {
+            const l = z[i + 1] - z[i], r = rr[i], s2 = Math.sqrt(r * r + l * l / 4);
+            g[i] += PI * (r * l / (4 * s2) - r / (2 * l) * (s2 + r * r / s2));
+          };
+          end(n - 1);
+          if (!p.held) end(0);
+          for (let i = 0; i < n; i++) {
+            const l = z[i + 1] - z[i], r = rr[i];
+            g[i] = f6.tension * g[i] + (3 * f6.thick + HARD * l * Math.sqrt(f6.tension / r)) * PI * r * r * ((u[i + 1] - u[i]) / l);
+          }
+          for (let j = p.in; j <= n; j++) {
+            const m = ((j ? v6[j - 1] : 0) + (j < n ? v6[j] : 0)) / 2;
+            u[j] += (f6.gravity + ((j < n ? g[j] : 0) - (j ? g[j - 1] : 0)) / m) * h;
+          }
+          for (let j = 0; j <= n; j++) z[j] += u[j] * h;
+          for (let j = Math.max(1, p.in); j <= n; j++) if (z[j] < z[j - 1] + 1e-6) {
+            const w5 = (u[j] + u[j - 1]) / 2;
+            if (j > p.in) {
+              z[j - 1] = (z[j] + z[j - 1]) / 2 - 5e-7;
+              u[j - 1] = w5;
+            }
+            z[j] = z[j - 1] + 1e-6;
+            u[j] = Math.max(w5, u[j - 1]);
+          }
+        }
+        /** Keeps slices about as long as they should be: those that got long are halved, those that got short are joined. Water and its push stay the same. */
+        even(p, f6) {
+          const { z, u, v: v6 } = p;
+          for (const top of [false, true]) while (v6.length > 1 + p.in && !(top && p.held) && _Thread.thick(p, top ? 0 : v6.length - 1) < 0.5 * _Thread.thick(p, top ? 1 : v6.length - 2)) {
+            const k = top ? 1 : v6.length - 1, e = top ? 0 : v6.length, o6 = top ? 1 : v6.length - 2, w5 = top ? v6[0] : v6[e - 1];
+            z.splice(k, 1);
+            u.splice(k, 1);
+            v6[o6] += w5;
+            v6.splice(top ? 0 : e - 1, 1);
+            const i = top ? 0 : z.length - 1, far = top ? 1 : z.length - 2;
+            u[i] = u[far] + (u[i] - u[far]) * Math.min(1, w5 / v6[top ? 0 : v6.length - 1]);
+          }
+          const want = (i) => Math.min(0.45 * f6.r, Math.max(0.4 * _Thread.thick(p, i), this.least * f6.r));
+          for (let i = Math.max(0, p.in - 1); i < v6.length; i++) {
+            const l = z[i + 1] - z[i], w5 = want(i);
+            if (l > w5 * 1.5) {
+              const a = i ? _Thread.thick(p, i - 1) ** 2 : 0, b = i + 1 < v6.length ? _Thread.thick(p, i + 1) ** 2 : 0, own = _Thread.thick(p, i) ** 2, s2 = i && i + 1 < v6.length ? Math.max(-0.4, Math.min(0.4, (b - a) / (8 * own))) : i ? -0.1 : 0;
+              z.splice(i + 1, 0, (z[i] + z[i + 1]) / 2);
+              u.splice(i + 1, 0, (u[i] + u[i + 1]) / 2);
+              const all2 = v6[i];
+              v6.splice(i, 1, all2 * (1 - s2) / 2, all2 * (1 + s2) / 2);
+              i++;
+            } else if (l < w5 * 0.45 && v6.length > 4 + p.in) {
+              const k = i + 1 < v6.length && (i <= p.in || z[i + 2] - z[i + 1] < z[i] - z[i - 1]) ? i + 1 : i;
+              if (k < Math.max(1, p.in) || k >= v6.length) continue;
+              const mass = (j) => ((j ? v6[j - 1] : 0) + (j < v6.length ? v6[j] : 0)) / 2, m = mass(k), a = mass(k - 1), b = mass(k + 1), push2 = m * u[k], sa = v6[k - 1] / 2, sb = v6[k] / 2, pa = push2 * (sb / (sa + sb)), pb = push2 - pa;
+              void m;
+              const na = a + sb, nb = b + sa;
+              if (k - 1 >= p.in) u[k - 1] = (a * u[k - 1] + pa) / na;
+              u[k + 1] = (b * u[k + 1] + pb) / nb;
+              v6[k - 1] += v6[k];
+              v6.splice(k, 1);
+              z.splice(k, 1);
+              u.splice(k, 1);
+              i = Math.max(p.in - 1, 0, i - 1) - 1;
+            }
+          }
+        }
+        /** Where a neck has become thinner than a hair it breaks. */
+        cut(p, f6) {
+          const least = Math.min(2e-4, Math.max(2e-5, this.hair * f6.r)), out = [];
+          let from = 0;
+          const n = p.v.length;
+          for (let i = 2 + p.in; i < n - 2; i++) {
+            if (i - from < 2) continue;
+            const r = _Thread.thick(p, i);
+            if (r > least || r > _Thread.thick(p, i - 1) || r > _Thread.thick(p, i + 1)) continue;
+            p.v[i - 1] += p.v[i] / 2;
+            p.v[i + 1] += p.v[i] / 2;
+            out.push({ z: p.z.slice(from, i + 1), u: p.u.slice(from, i + 1), v: p.v.slice(from, i), held: p.held && from === 0, in: from ? 0 : p.in, age: from ? 0 : p.age });
+            from = i + 1;
+          }
+          if (!from) return [p];
+          out.push({ z: p.z.slice(from), u: p.u.slice(from), v: p.v.slice(from), held: false, in: 0, age: 0 });
+          return out;
+        }
+        /** Pieces that touch become one, and those that have pulled themselves together go on as drops. */
+        meet(l) {
+          l.sort((a, b) => a.z[0] - b.z[0]);
+          const out = [];
+          for (const p of l) {
+            const q = out.at(-1);
+            if (q && q.z.at(-1) > p.z[0]) {
+              const join = (Math.min(q.z.at(-1), p.z.at(-1)) + Math.max(p.z[0], q.z[0])) / 2, most = 1e-5;
+              while (p.v.length > 1 && p.z[1] < join + most) {
+                p.v[1] += p.v[0];
+                p.v.shift();
+                p.z.shift();
+                p.u.shift();
+              }
+              while (q.v.length > 1 + q.in && q.z[q.z.length - 2] > join - most) {
+                const w5 = q.v.pop();
+                q.v[q.v.length - 1] += w5;
+                q.z.pop();
+                q.u.pop();
+              }
+              const a = q.v.at(-1), b = p.v[0], at = Math.max(join, q.z[q.z.length - 2] + most);
+              q.z[q.z.length - 1] = at;
+              q.u[q.u.length - 1] = (q.u.at(-1) * a + p.u[0] * b) / (a + b);
+              for (let k = 1; k < p.z.length; k++) p.z[k] = Math.max(p.z[k], at + most * k);
+              q.z.push(...p.z.slice(1));
+              q.u.push(...p.u.slice(1));
+              q.v.push(...p.v);
+            } else out.push(p);
+          }
+          return out.filter((p) => {
+            if (p.held) return true;
+            const all2 = p.v.reduce((a, x) => a + x, 0), r = Math.cbrt(3 * all2 / (4 * PI)), long = p.z.at(-1) - p.z[0];
+            if (long > 3.2 * r && r > 3e-4) return true;
+            let z = 0, u = 0;
+            for (let i = 0; i < p.v.length; i++) {
+              z += p.v[i] * (p.z[i] + p.z[i + 1]) / 2;
+              u += p.v[i] * (p.u[i] + p.u[i + 1]) / 2;
+            }
+            if (r > 5e-5) this.balls.push({ z: z / all2, u: u / all2, r, long: Math.max(-0.5, Math.min(0.6, long / (2 * r) - 1)), swing: 0, age: 0 });
+            return false;
+          });
+        }
+        /** Takes out all that has fallen further than `z`, and says what it was: how far, how fast, how thick and how much. */
+        below(z) {
+          const out = [];
+          this.balls = this.balls.filter((b) => {
+            if (b.z < z) return true;
+            out.push({ z: b.z, u: b.u, r: b.r, v: 4 / 3 * PI * b.r ** 3, ball: true });
+            return false;
+          });
+          this.pieces = this.pieces.filter((p) => {
+            while (p.v.length > 3 + p.in && p.z[p.z.length - 2] > z) {
+              const i = p.v.length - 1;
+              out.push({ z: (p.z[i] + p.z[i + 1]) / 2, u: (p.u[i] + p.u[i + 1]) / 2, r: _Thread.thick(p, i), v: p.v[i] });
+              p.v.pop();
+              p.z.pop();
+              p.u.pop();
+            }
+            if (!p.held && p.z[0] > z) {
+              for (let i = 0; i < p.v.length; i++) out.push({ z: (p.z[i] + p.z[i + 1]) / 2, u: (p.u[i] + p.u[i + 1]) / 2, r: _Thread.thick(p, i), v: p.v[i] });
+              return false;
+            }
+            return true;
+          });
+          return out;
+        }
+      };
+      LINES2 = 1024;
+      Stream = class _Stream {
+        constructor(fine3) {
+          this.fine = fine3;
+          if (!fine3) {
+            this.thread.least = 0.5;
+            this.thread.hair = 0.2;
+          }
+        }
+        fine;
+        thread = new Thread();
+        launched = 0;
+        /** What has joined the rest already is still drawn until it is under water, for the cubes show so little water badly. */
+        last = [];
+        /** Whether a source is one: round, pointing down, of something as runny as water, and too thin for the cubes to follow it well. */
+        static fits(q, f6, h) {
+          const { shape: s2, push: p } = q, down2 = -p[1];
+          return q.kind === "flow" && s2.kind === "tube" && !s2.turn.some((x) => Math.abs(x) > 1) && Math.abs(s2.size[0] - s2.size[2]) < 0.05 * s2.size[0] && s2.size[0] < 6 * h && down2 > 0 && Math.hypot(p[0], p[2]) < 0.2 * down2 && f6.gravity > 0 && f6.thick < 1e-4 && f6.tension > 0 && !(q.air ?? 0);
+        }
+        /** In a thin or slow stream nothing swirls: it is as smooth as glass below a Reynolds number of about 2000, and swirls all through above 4000. */
+        static unrest(q, f6) {
+          const x = Math.min(1, Math.max(0, (-q.push[1] * q.much * 2 * q.shape.size[0] / Math.max(1e-6, f6.thick) - 1500) / 3e3));
+          return (q.wild ?? 0) * (0.12 + 0.88 * x * x * (3 - 2 * x));
+        }
+        flow(q, f6) {
+          const w5 = _Stream.unrest(q, f6);
+          return { r: q.shape.size[0], speed: -q.push[1] * q.much, gravity: f6.gravity, tension: f6.tension, thick: Math.max(1e-6, f6.thick), rough: Math.min(0.03, 2e-5 * 10 ** (2.5 * w5)) };
+        }
+        /** Where the thread is that falls at `u`: how far aside, and how oval it is, along x and along the diagonal. All of it follows from when that water left the mouth. */
+        aside(q, f6, wild2, u) {
+          const fall = Math.max(0, (u - f6.speed) / f6.gravity), left = this.launched - fall, w5 = Math.min(2, wild2), beat = left * Math.max(f6.speed, 0.05) / (9 * f6.r), swing = 0.045 * w5 * f6.speed * fall, turn2 = beat * 1.7, k = Math.sqrt(6 * f6.tension / f6.r ** 3), oval = 0.16 * w5 * Math.sin(Math.min(k * fall, 40)) * Math.exp(-fall * 2) * (0.7 + 0.3 * wave(beat * 1.3, 9));
+          return [q.push[0] * fall + swing * wave(beat, 5), q.push[2] * fall + swing * wave(beat, 6), oval * Math.cos(turn2), oval * Math.sin(turn2)];
+        }
+        /** Goes on by `dt`, and gives what has come down to `floor` metres above the floor. */
+        step(q, pool2, dt, floor, under) {
+          const f6 = this.flow(q, pool2), w5 = _Stream.unrest(q, pool2), mouth = q.shape.pos[1] - q.shape.size[1], deep2 = mouth - floor;
+          if (deep2 <= 0) return [];
+          if (q.on) this.thread.step(f6, dt);
+          else {
+            this.thread.step({ ...f6, speed: 0 }, dt);
+          }
+          this.launched += dt;
+          const out = [];
+          for (const x of this.last) {
+            x.z += (x.u + f6.gravity * dt / 2) * dt;
+            x.u += f6.gravity * dt;
+          }
+          this.last = this.last.filter((x) => x.z < deep2 + under);
+          for (const x of this.thread.below(deep2)) {
+            this.last.push({ ...x });
+            const [ax, az] = this.aside(q, f6, w5, x.u);
+            out.push({ x: [q.shape.pos[0] + ax, mouth - x.z, q.shape.pos[2] + az], v: [q.push[0], -x.u, q.push[2]], much: x.v, r: Math.min(x.r, 0.02) });
+          }
+          return out;
+        }
+        /** Its shape for whoever draws it: at each of `LINES` heights of the box how thick it is, how far aside, and how oval, eight numbers each, in small cubes. `h` is how wide one of those is, `high` the height of the box in them. The first two of them are walls. */
+        shape(q, pool2, h, high, middle, to) {
+          to.fill(0);
+          const f6 = this.flow(q, pool2), wild2 = _Stream.unrest(q, pool2), mouth = q.shape.pos[1] - q.shape.size[1], each3 = high / LINES2, line = (z) => ((mouth - z) / h + 2) / each3 - 0.5;
+          let most = 0, low2 = high;
+          const put2 = (z, r, u) => {
+            const i = Math.round(line(z));
+            if (i < 0 || i >= LINES2 || to[i * 8] >= r / h) return;
+            const [x, y, a, b] = this.aside(q, f6, wild2, u);
+            to[i * 8] = r / h;
+            to[i * 8 + 1] = middle[0] + x / h;
+            to[i * 8 + 2] = middle[1] + y / h;
+            to[i * 8 + 4] = a;
+            to[i * 8 + 5] = b;
+            most = Math.max(most, (Math.hypot(x, y) + r * 1.3) / h);
+            low2 = Math.min(low2, i * each3);
+          }, zOf = (i) => mouth - ((i + 0.5) * each3 - 2) * h;
+          for (const p of this.thread.pieces) {
+            const n = p.v.length, mid = (i2) => (p.z[i2] + p.z[i2 + 1]) / 2, from = Math.ceil(line(p.z[n])), end = Math.floor(line(Math.max(p.z[0], p.held ? 0 : -1)));
+            let i = n - 1;
+            for (let k = Math.max(0, from); k <= Math.min(LINES2 - 1, end); k++) {
+              const z = zOf(k);
+              while (i > 0 && mid(i) > z) i--;
+              const a = Thread.thick(p, i), c6 = mid(i);
+              let r = a;
+              if (z >= c6) {
+                if (i + 1 < n) {
+                  const w6 = (z - c6) / (mid(i + 1) - c6);
+                  r = a * (1 - w6) + Thread.thick(p, i + 1) * w6;
+                } else r = a * Math.sqrt(Math.max(0, 1 - ((z - c6) / (p.z[n] - c6)) ** 2));
+              } else if (!p.held) r = a * Math.sqrt(Math.max(0, 1 - ((c6 - z) / (c6 - p.z[0])) ** 2));
+              const w5 = Math.min(1, Math.max(0, (z - p.z[i]) / (p.z[i + 1] - p.z[i])));
+              put2(z, r, p.u[i] * (1 - w5) + p.u[i + 1] * w5);
+            }
+          }
+          for (const b of this.thread.balls) {
+            const long = Math.min(0.6, Math.max(-0.5, b.long)), l = b.r * (1 + long), w5 = b.r / Math.sqrt(1 + long);
+            for (let k = Math.max(0, Math.ceil(line(b.z + l))); k <= Math.min(LINES2 - 1, Math.floor(line(b.z - l))); k++) {
+              const z = zOf(k);
+              put2(z, w5 * Math.sqrt(Math.max(0, 1 - ((z - b.z) / l) ** 2)), b.u);
+            }
+          }
+          const ball2 = (z0, u, l, w5) => {
+            for (let k = Math.max(0, Math.ceil(line(z0 + l))); k <= Math.min(LINES2 - 1, Math.floor(line(z0 - l))); k++) {
+              const z = zOf(k);
+              put2(z, w5 * Math.sqrt(Math.max(0, 1 - ((z - z0) / l) ** 2)), u);
+            }
+          };
+          const gone = this.last.filter((x) => !x.ball).sort((a, b) => a.z - b.z), tail = this.thread.pieces.reduce((a, p) => !a || p.z.at(-1) > a.z.at(-1) ? p : a, void 0);
+          if (tail && gone.length) {
+            const i = tail.v.length - 1;
+            gone.unshift({ z: (tail.z[i] + tail.z[i + 1]) / 2, u: tail.u[i], r: Thread.thick(tail, i), v: 0 });
+          }
+          gone.forEach((a, i) => {
+            const b = gone[i + 1];
+            if (!b || b.z - a.z > 8 * Math.max(a.r, b.r)) return;
+            for (let k = Math.max(0, Math.ceil(line(b.z))); k <= Math.min(LINES2 - 1, Math.floor(line(a.z))); k++) {
+              const z = zOf(k), w5 = Math.min(1, Math.max(0, (z - a.z) / Math.max(1e-7, b.z - a.z)));
+              put2(z, a.r * (1 - w5) + b.r * w5, a.u * (1 - w5) + b.u * w5);
+            }
+          });
+          for (const x of this.last) if (x.ball) ball2(x.z, x.u, x.r, x.r);
+          if (this.thread.pieces.some((p) => p.held)) for (let k = Math.max(0, Math.ceil(line(0))); k <= Math.min(LINES2 - 1, Math.floor(line(-2 * q.shape.size[1]))); k++) put2(zOf(k), f6.r, f6.speed);
+          return { r: most, low: low2 };
+        }
+        reset() {
+          this.thread.reset();
+          this.launched = 0;
+          this.last = [];
+        }
+      };
+    }
+  });
+
   // ../ray/src/tools/video/water/foam.ts
   var FINE4, FLOW2, AIR, WIDE2, MOVE2, LIE, LAIN, CARRY2, RING, DENT, DENTED, FLAKE, SOFT2, NETS2, TURN, Foam;
   var init_foam = __esm({
@@ -6671,12 +7068,13 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
   });
 
   // ../ray/src/tools/video/water/core.ts
-  var PICTURE, ROWS4, SRC, SOURCES, WAVES, BLOCKS, DRAINS, FORCES, SPEED2, SHARE, BLOCKED, BUBBLES, PARAMS, BODY3, SWIRL2, SOLID5, WORLD, Core, rows4;
+  var PICTURE, ROWS4, SRC, SOURCES, WAVES, BLOCKS, DRAINS, FORCES, SPEED2, SHARE, BLOCKED, JOINS, BUBBLES, LINE_, PARAMS, BODY3, SWIRL2, SOLID5, WORLD, Core, rows4;
   var init_core2 = __esm({
     "../ray/src/tools/video/water/core.ts"() {
       init_look();
       init_solver();
       init_gpu();
+      init_thread();
       init_solver3();
       PICTURE = 512;
       ROWS4 = 6;
@@ -6689,7 +7087,10 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
       SPEED2 = 4096;
       SHARE = 262144;
       BLOCKED = "let id=wg.y*4096u+wg.x;if(id>=META[1]){return;}let first=i32(LIST[id])*64;let k=first+i32(li);let c=cellOf(k,B);";
+      JOINS = 8191;
       BUBBLES = 8192;
+      LINE_ = `fn line(p:vec3f)->f32{let y=p.y*${LINES2}./f32(N.y*2)-.5;let i=clamp(i32(floor(y)),0,${LINES2 - 2});let t=clamp(y-f32(i),0.,1.);let a=LINE[i*2];let b=LINE[i*2+2];if(max(a.x,b.x)<=0.){return 9.;}var m=mix(a,b,t);if(a.x<=0.){m=vec4f(m.x,b.yzw);}else if(b.x<=0.){m=vec4f(m.x,a.yzw);}let e=mix(LINE[i*2+1],LINE[i*2+3],t);let d=p.xz-m.yz;let q=max(dot(d,d),1e-6);return sqrt(q)-m.x*(1.+e.x*(d.x*d.x-d.y*d.y)/q+e.y*2.*d.x*d.y/q);}
+`;
       PARAMS = `struct Params{G:vec3f,DT:f32,LO:vec3f,H:f32,HI:vec3f,TI:f32,SZ:vec3f,SEED:i32,LIVELY:f32,DRAG:f32,PULL:f32,CROWD:f32,REST:f32,WETS:f32,STILL:f32,AIRY:f32,BORN:u32,SON:i32,WAN:i32,FON:i32,DRN:i32,BLN:i32,SOFTER:f32,SPREAD:f32,THICK:f32,PUSHED:f32,KEPT:f32,CALM:f32,SO:array<vec4f,${SOURCES * SRC}>,WA:array<vec4f,${WAVES * (ROWS4 + 1)}>,FO:array<vec4f,${FORCES * 3}>,DR:array<vec4f,${DRAINS * ROWS4}>,BL:array<vec4f,${BLOCKS * (ROWS4 + 2)}>};
 struct Bub{x:vec3f,r:f32,v:vec3f,age:f32};
 struct Drop{x:vec3f,air:f32,v:vec3f,age:f32,c:vec4u};
@@ -6762,6 +7163,8 @@ fn rim(c:vec3i)->bool{return any(c<=vec3i(0))||any(c>=N-1);}`;
           kit2.store("BUB", BUBBLES, "Bub", 32);
           kit2.store("PIC", PICTURE ** 2 / 4, "u32", 4);
           kit2.store("BUBN", 4, "atomic<u32>", 4);
+          kit2.store("LINE", LINES2 * 2, "vec4f", 16);
+          kit2.store("NEW", JOINS + 1, "Drop", 48);
           this.args = kit2.store("ARGS", 16, "u32", 4, GPUBufferUsage.INDIRECT);
           this.build();
           this.reset();
@@ -6814,6 +7217,9 @@ fn rim(c:vec3i)->bool{return any(c<=vec3i(0))||any(c>=N-1);}`;
           this.stood.clear();
           this.solid = "";
           this.sorted = false;
+          this.thread?.reset();
+          this.thread = void 0;
+          this.joined = 0;
           this.shown = -9;
           this.heard = void 0;
           this.era++;
@@ -6857,6 +7263,10 @@ fn main(${EACH_}){let m=g.y*262144u+g.x;if(m>=Q.BORN){return;}var o=0;var left=i
   // What melts comes loose from its lower edge up. Until then its air says below 0 for how long it still waits.
   let melt=Q.SO[o+7].w;if(melt>0.){d.v=vec3f(0.);d.air=-melt*clamp(.1+.42*(q.y/r.y*.5+.5)+.55*(.5+.9*noise(vec3f(x.x*9.,x.y*2.,x.z*4.),25)),.01,1.);}
   if(dot(x,level.xyz)>level.w||W[at(vec3i(p))].w<-.3||any(p<vec3f(1.01))||any(p>vec3f(N)-1.01)||D[at1(vec3i(p))+DN*2]>2.5){return;}let to=atomicAdd(&METAS[0],1u);if(to<CAP){P[to]=d;}}`);
+          both2("joins", `// writes P
+fn main(${EACH_}){let i=g.x;if(i>=NEW[0].c.x){return;}let to=atomicAdd(&METAS[0],1u);if(to<CAP){P[to]=NEW[i+1u];}}`);
+          one2("stamp", `// writes Y
+${LINE_}fn main(${EACH_}){let low=NEW[0].x;let c=vec3i(g)+vec3i(low);let M=N*2;if(any(c<vec3i(0))||any(c>=M)||f32(g.x)>=NEW[0].v.x||f32(g.z)>=NEW[0].v.x){return;}let e=c>>vec3u(1u);let o=c&vec3i(1);let k=at(e)*8+o.x+2*o.y+4*o.z;let l=line(vec3f(c)+.5);if(l>=1.){return;}let y=Y[k];let was=select(unpack2x16float(y),vec2f(1.,0.),y==0u);Y[k]=pack2x16float(vec2f(clamp(l,-1.,was.x),60.));}`, "4,4,4");
           one2("still", `// writes D
 ${WORLD}fn main(${EACH_}){let t=vec3i(g);if(any(t>=DC*4)){return;}for(var j=0;j<Q.SON;j++){let o=j*${SRC};if(Q.SO[o+9].z<.5){continue;}let l=Q.SO[o+8];let deep=(l.w-dot(world(vec3f(t*2)+1.),l.xyz))/Q.H;let solid=W[at(t*2)].w;D[of_(t,DC)+DN*2]=select(0.,select(2.,3.,deep>8.&&solid>8.),deep>6.&&solid>6.);}}`, "4,4,4");
           both2("again", `// writes P
@@ -7027,7 +7437,7 @@ ${GO}const R2=${(1 / 2.45 ** 2).toFixed(6)};fn main(${IN2}){${BLOCK3}if(D[at1(c)
   var some=0;var full=true;for(var j=0;j<27;j++){let q=at(c+vec3i(j%3,(j/3)%3,j/9)-1);some+=SUMS[q]-SUMS[q+CELLS];full=full&&F[q]>.6;}
   for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);if(some==0&&!rim(c)){Y[k*8+j]=pack2x16float(vec2f(1.,0.));continue;}if(full&&!rim(c)){Y[k*8+j]=pack2x16float(vec2f(-1.,2.));continue;}
     let p=clamp((vec3f(c)+(vec3f(o)+.5)*.5),vec3f(1.75),vec3f(N)-1.75);let m=vec3i(p);var s=vec4f(0.);for(var n=0;n<27;n++){let q=at(m+vec3i(n%3,(n/3)%3,n/9)-1);for(var i=SUMS[q+CELLS];i<SUMS[q];i++){let d=(P[IDX[i]].x-p)*2.;var w=max(0.,1.-dot(d,d)*R2);w*=w*w;s+=vec4f(d*w,w);}}
-    Y[k*8+j]=pack2x16float(vec2f(select(1.,min(length(s.xyz/max(s.w,1e-6))-min(Q.SOFTER*mix(${LONE},.88,smoothstep(.4,2.6,s.w)),1.5),1.),s.w>1e-4),min(s.w,60.)));}}`);
+    Y[k*8+j]=pack2x16float(vec2f(select(1.,min(length(s.xyz/max(s.w,1e-6))-min(Q.SOFTER*mix(${LONE},.88,smoothstep(.4,2.6,s.w)),1.5),1.),s.w>1e-4),min(s.w,50.)));}}`);
           one2("things", `// writes W
 ${WALL}${AXIS}${WORLD}${BODY3("BL", "block")}fn near(p:vec3f)->f32{var r=1e3;let x=world(p);for(var i=0;i<Q.BLN;i++){r=min(r,block(i*${ROWS4 + 2},x)/Q.H);}return r;}
 fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k,B);let p=vec3f(c);var o=vec4f(1.,1.,1.,near(p+.5));for(var i=0;i<3;i++){if(wall(c)||wall(c-AX[i])){o[i]=0.;continue;}var f=vec3f(.5);f[i]=0.;if(o.w<3.){o[i]=clamp(near(p+f)+.5,0.,1.);}if(o[i]<.02){o[i]=0.;}}W[k]=o;}`);
@@ -7127,6 +7537,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
             wide(BUBBLES, k.fizz);
           }
           if (born && this.lets.some((l) => l.fresh > 0)) wide(born, two2("flows"));
+          if (this.some) go(two2("joins"), this.some / 64);
           if (levels.length > 1 && this.band && this.deep) {
             const n = size2(levels[1]);
             go(k.deep0, ...n);
@@ -7178,7 +7589,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
           this.d.queue.submit([e.finish()]);
         }
         /** Works out the surface as it is now, into `Y`: two halves for each small cube, how far the surface is in small cubes, below 0 in the water, and how many particles say so. */
-        skin(drop = 1) {
+        skin(drop = 1, whole3 = true) {
           const { d: d2, k, twice } = this;
           d2.queue.writeBuffer(this.params, 120, new Float32Array([drop]));
           const e = d2.createCommandEncoder();
@@ -7198,6 +7609,10 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
           w5.by(k.begin, 4);
           w5.by(twice.put[this.turn], 0);
           w5.by(twice.skin[this.turn], 4);
+          if (whole3 && this.line) {
+            const x = Math.ceil(Math.ceil(this.line.r + 2) * 2 / 4);
+            w5.go(k.stamp, x, this.n[1] / 2, x);
+          }
           p.end();
           d2.queue.submit([e.finish()]);
         }
@@ -7207,7 +7622,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
           const { d: d2 } = this;
           if (!this.screen) {
             const module = d2.createShaderModule({ code: `@group(0) @binding(0) var<storage,read> Y:array<u32>;@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.,0.,1.);}
-@fragment fn fs(@builtin(position) at:vec4f)->@location(0) vec4f{let M=vec3i(${grid.n});let B=vec3i(${this.b});let f=vec2i(at.xy);let t=f/M.xy;let c=vec3i(f-t*M.xy,t.y*${grid.t[0]}+t.x);var v=vec2f(1.,0.);if(c.z<M.z){let e=c>>vec3u(1u);let q=e>>vec3u(2u);let l=e&vec3i(3);let o=c&vec3i(1);let y=Y[((q.x+B.x*(q.y+B.y*q.z))*64+l.x+4*l.y+16*l.z)*8+o.x+2*o.y+4*o.z];if(y!=0u){v=unpack2x16float(y);}}let n=u32(clamp(v.x*.5+.5,0.,1.)*65535.+.5);return vec4f(f32(n>>8u)/255.,f32(n&255u)/255.,min(v.y/8.,1.),1.);}` }), pipe = d2.createRenderPipeline({ layout: "auto", vertex: { module, entryPoint: "vs" }, fragment: { module, entryPoint: "fs", targets: [{ format: "rgba8unorm" }] } });
+@fragment fn fs(@builtin(position) at:vec4f)->@location(0) vec4f{let M=vec3i(${grid.n});let B=vec3i(${this.b});let f=vec2i(at.xy);let t=f/M.xy;let c=vec3i(f-t*M.xy,t.y*${grid.t[0]}+t.x);var v=vec2f(1.,0.);if(c.z<M.z){let e=c>>vec3u(1u);let q=e>>vec3u(2u);let l=e&vec3i(3);let o=c&vec3i(1);let y=Y[((q.x+B.x*(q.y+B.y*q.z))*64+l.x+4*l.y+16*l.z)*8+o.x+2*o.y+4*o.z];if(y!=0u){v=unpack2x16float(y);}}let n=u32(clamp(v.x*.5+.5,0.,1.)*65535.+.5);return vec4f(f32(n>>8u)/255.,f32(n&255u)/255.,select(min(v.y/8.4,.95),1.,v.y>55.),1.);}` }), pipe = d2.createRenderPipeline({ layout: "auto", vertex: { module, entryPoint: "vs" }, fragment: { module, entryPoint: "fs", targets: [{ format: "rgba8unorm" }] } });
             this.screen = { pipe, group: d2.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.buffer("Y") } }] }) };
           }
           const e = d2.createCommandEncoder(), p = e.beginRenderPass({ colorAttachments: [{ view: c6.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store" }] });
@@ -7307,16 +7722,67 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
         stood = /* @__PURE__ */ new Map();
         /** Lets water in, as a list of how many each source brings now. */
         lets = [];
+        /** The source that is a thread now, and that thread. */
+        spun;
+        thread;
+        joined = 0;
+        some = 0;
+        /** Whether a thin stream is a thread of its own, and how wide it is in small cubes, where it stands and how far down it reaches. */
+        threads = true;
+        line;
+        /** Lets a thin stream fall by itself, down to a little above the water, where its drops join the rest. */
+        stream(s2, dt) {
+          const q = this.threads ? s2.sources.find((x) => Stream.fits(x, s2.flow, this.h)) : void 0;
+          this.spun = q;
+          this.some = 0;
+          if (!q) {
+            this.thread = void 0;
+            this.line = void 0;
+            return;
+          }
+          const { h, d: d2 } = this, pool2 = s2.sources.reduce((a2, x) => x.kind === "pool" ? Math.max(a2, x.much) : a2, 0), over = Math.max(4 * h, 8e-3);
+          const top = s2.blocks.reduce((a2, b) => {
+            const e = Math.hypot(...b.shape.size);
+            return Math.hypot(b.shape.pos[0] - q.shape.pos[0], b.shape.pos[2] - q.shape.pos[2]) < e + q.shape.size[0] ? Math.max(a2, b.shape.pos[1] + e) : a2;
+          }, pool2);
+          this.thread ??= new Stream(!this.quick);
+          const l = this.thread.step(q, s2.flow, dt, top + over, over + (top === pool2 && pool2 > 0 ? Math.min(0.012, pool2 / 2) : 0)), a = new ArrayBuffer((Math.min(JOINS, 64 + Math.ceil(l.reduce((x, y) => x + y.much, 0) / h ** 3) * EACH3 * 2) + 1) * 48), f6 = new Float32Array(a), i = new Uint32Array(a);
+          let n = 0;
+          const most = a.byteLength / 48 - 1;
+          for (const x of l) {
+            this.joined += x.much / h ** 3 * EACH3;
+            const many = Math.min(most - n, Math.floor(this.joined));
+            this.joined -= Math.floor(this.joined);
+            for (let j = 0; j < many; j++) {
+              this.born++;
+              const u = (k) => {
+                const v6 = this.born * k % 1;
+                return v6;
+              }, w5 = Math.sqrt(u(0.7548776662)) * x.r, t2 = 2 * Math.PI * u(0.569840291), o6 = ++n * 12, e = (u(0.6180339887) - 0.5) * h;
+              f6.set([(x.x[0] + w5 * Math.cos(t2) + this.size[0] / 2) / h + 1, (x.x[1] + e) / h + 1, (x.x[2] + w5 * Math.sin(t2) + this.size[2] / 2) / h + 1, 0, ...x.v.map((y) => y / h), 0], o6);
+            }
+          }
+          const M2 = this.n.map((x) => x * 2), mid = [(q.shape.pos[0] + this.size[0] / 2) / (h / 2) + 2, (q.shape.pos[2] + this.size[2] / 2) / (h / 2) + 2], to = new Float32Array(LINES2 * 8), { r, low: low2 } = this.thread.shape(q, s2.flow, h / 2, M2[1], mid, to);
+          this.line = { x: mid[0], z: mid[1], r, low: low2 };
+          this.some = n;
+          this.came += n;
+          const wide = Math.ceil(r + 2) * 2;
+          f6.set([Math.floor(mid[0]) - wide / 2, 0, Math.floor(mid[1]) - wide / 2, 0, wide], 0);
+          i[8] = n;
+          d2.queue.writeBuffer(this.buffer("LINE"), 0, to);
+          d2.queue.writeBuffer(this.buffer("NEW"), 0, a);
+        }
         pour(s2, dt) {
           const t2 = this.tank, lean = (t2.slope ?? 0) * Math.PI / 180, up = [Math.sin(lean), Math.cos(lean)];
           this.lets = [];
           let all2 = 0;
+          this.stream(s2, dt);
           if (s2.sources.some((q) => q.kind === "fill" && q.melt)) this.band = false;
           for (const q of s2.sources) if (q.on && q.kind === "pool") this.deep = this.quick ? Math.min(q.much, this.size[1]) / this.h > 20 : dt * Math.sqrt(2 * s2.flow.gravity * this.size[1]) / this.h < 10;
           const rough = s2.sources.reduce((a, q) => q.on && q.kind === "flow" ? Math.max(a, (q.wild ?? 0) * 0.09) : q.on && q.kind !== "pool" ? 1 : a, 0);
           this.air = this.bubbly ? 0.785 * (1 + 3.375 * Math.exp(-70 * rough)) : 0;
           s2.sources.forEach((q, i) => {
-            if (!q.on || q.kind === "wave" || this.lets.length >= SOURCES) return;
+            if (!q.on || q.kind === "wave" || q === this.spun || this.lets.length >= SOURCES) return;
             const pool2 = q.kind === "pool", shape2 = pool2 ? this.still(q.much) : q.kind === "flow" ? this.stout(q.shape) : q.shape, filled = pool2 ? 1 : s2.filled ?? 1, room = roomOf2(shape2, filled) / this.h ** 3 * EACH3, layers = pool2 && !lean ? Math.max(1, Math.round(Math.min(q.much, this.size[1]) / this.h * 2)) : 0, many = layers ? layers * 4 * (this.n[0] - 2) * (this.n[2] - 2) : pool2 ? room : q.kind === "fill" ? room * Math.min(1, q.much) : room * Math.hypot(...q.push) * dt * q.much / Math.max(this.h, longOf(shape2, q.push, filled));
             this.owed[i] = (this.owed[i] ?? 0) + many;
             const now3 = Math.min(this.cap, Math.floor(this.owed[i]));
@@ -7337,7 +7803,7 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
           return { kind: "box", pos: [0, top / 2, 0], size: [x / 2, top / 2, z / 2], turn: [0, 0, 0], soft: 0, rough: 0, grain: 1, pace: 0 };
         }
         ask(s2, dt, G, born, T3) {
-          const { flow } = s2, t2 = this.tank, a = new ArrayBuffer(4096), f6 = new Float32Array(a), i = new Int32Array(a), waves = s2.sources.filter((q) => q.on && (q.kind === "wave" || q.kind === "flow" && q.shape.kind !== "picture")).slice(0, WAVES);
+          const { flow } = s2, t2 = this.tank, a = new ArrayBuffer(4096), f6 = new Float32Array(a), i = new Int32Array(a), waves = s2.sources.filter((q) => q.on && q !== this.spun && (q.kind === "wave" || q.kind === "flow" && q.shape.kind !== "picture")).slice(0, WAVES);
           const thick = flow.thick * dt / this.h ** 2, low2 = 1 / Math.sqrt(1 + 8 * thick), high = Math.sqrt(3);
           const pull = flow.tension > 0 ? Math.min(flow.tension, this.free * this.h ** 3 / (10 * Math.PI * dt * dt)) * dt / this.h ** 3 : 0;
           f6.set([...G, dt, T3(t2.sides), T3(t2.floor), T3(t2.sides), this.h, T3(t2.sides), T3(t2.top), T3(t2.sides), this.time, ...this.size], 0);
@@ -7391,8 +7857,9 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
   var MEETS, SEE, SMALL, SENT, WALK, Sight;
   var init_sight = __esm({
     "../ray/src/tools/video/water/sight.ts"() {
+      init_core2();
       MEETS = 5;
-      SEE = `struct Look{org:vec3f,seen:f32,ax:vec3f,sides:f32,ay:vec3f,floor_:f32,az:vec3f,bend:f32,lo:vec3f,px:f32,hi:vec3f,asp:f32,w:f32,h:f32,a:f32,b:f32};
+      SEE = `struct Look{org:vec3f,seen:f32,ax:vec3f,sides:f32,ay:vec3f,floor_:f32,az:vec3f,bend:f32,lo:vec3f,px:f32,hi:vec3f,asp:f32,w:f32,h:f32,a:f32,b:f32,line_:vec4f};
 `;
       SMALL = `fn small(c:vec3i)->i32{let q=clamp(c,vec3i(0),N*2-1);let o=q&vec3i(1);return at(q>>vec3u(1u))*8+o.x+2*o.y+4*o.z;}
 `;
@@ -7400,15 +7867,22 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
 fn got(u:u32)->vec3f{let o=unpack2x16unorm(u)*2.-1.;var n=vec3f(o,1.-abs(o.x)-abs(o.y));if(n.z<0.){n=vec3f((1.-abs(n.yx))*select(vec2f(-1.),vec2f(1.),n.xy>=vec2f(0.)),n.z);}return normalize(n);}
 `;
       WALK = `${SMALL}${SENT}fn far_(c:vec3i)->f32{let y=FINE[small(c)];return select(unpack2x16float(y).x,1.,y==0u);}
-fn soft(p:vec3f)->f32{let q=p-.5;let i0=floor(q);let t=q-i0;let c=vec3i(i0);let e=vec2i(0,1);let a=mix(vec4f(far_(c),far_(c+e.xyx),far_(c+e.xxy),far_(c+e.xyy)),vec4f(far_(c+e.yxx),far_(c+e.yyx),far_(c+e.yxy),far_(c+e.yyy)),t.x);let b=mix(a.xz,a.yw,t.y);return mix(b.x,b.y,t.z);}
-fn face(p:vec3f)->vec3f{let q=p-.5;let i0=floor(q);let t=q-i0;let c=vec3i(i0);var s=vec3f(0.);for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);let y=NORM[small(c+o)];if(y!=0u){let w=mix(1.-t,t,vec3f(o));s+=got(y)*(w.x*w.y*w.z);}}return normalize(s+vec3f(0.,1e-5,0.));}
+${LINE_}fn grid(p:vec3f)->f32{let q=p-.5;let i0=floor(q);let t=q-i0;let c=vec3i(i0);let e=vec2i(0,1);let a=mix(vec4f(far_(c),far_(c+e.xyx),far_(c+e.xxy),far_(c+e.xyy)),vec4f(far_(c+e.yxx),far_(c+e.yyx),far_(c+e.yxy),far_(c+e.yyy)),t.x);let b=mix(a.xz,a.yw,t.y);return mix(b.x,b.y,t.z);}
+/** The surface of the cubes and that of a thin stream, whichever is closer. */
+fn soft(p:vec3f)->f32{let g=grid(p);if(L.line_.z<=0.){return g;}let d=p.xz-L.line_.xy;let m=L.line_.z+2.;if(dot(d,d)>m*m){return g;}return min(g,line(p));}
+fn face(p:vec3f)->vec3f{if(L.line_.z>0.){let d=p.xz-L.line_.xy;let m=L.line_.z+2.;if(dot(d,d)<m*m){let l=line(p);if(l<grid(p)+.05){let e=vec2f(.25,0.);return normalize(vec3f(line(p+e.xyy)-line(p-e.xyy),clamp((line(p+vec3f(0.,1.1,0.))-line(p-vec3f(0.,1.1,0.)))*.227,-1.5,1.5),line(p+e.yyx)-line(p-e.yyx))+vec3f(1e-6,0.,0.));}}}let q=p-.5;let i0=floor(q);let t=q-i0;let c=vec3i(i0);var s=vec3f(0.);for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);let y=NORM[small(c+o)];if(y!=0u){let w=mix(1.-t,t,vec3f(o));s+=got(y)*(w.x*w.y*w.z);}}return normalize(s+vec3f(0.,1e-5,0.));}
 struct Met{w:f32,kind:u32,near:f32};
 fn walk(p0:vec3f,d:vec3f,inside:bool,end:f32,wide:f32,way:f32)->Met{let by=1./(d+vec3f(d==vec3f(0.))*1e-6);let up=vec3f(d>=vec3f(0.));var t=0.;var near=1e3;var last=-1;var m=vec4u(0u);
-  for(var n=0;n<150;n++){if(t>=end){break;}let p=p0+d*(t+2e-3);let c=clamp(vec3i(floor(p*.5)),vec3i(0),N-1);let q=c>>vec3u(2u);let b=q.x+B.x*(q.y+B.y*q.z);if(b!=last){last=b;m=MASK[b];}
-    let whole=(m.x|m.y)==0u&&((inside&&(m.z&m.w)==0xffffffffu)||(!inside&&(m.z|m.w)==0u));if(whole){let z=((vec3f(q)+up)*8.-p0)*by;t=max(min(z.x,min(z.y,z.z)),t)+2e-3;continue;}
-    let l=c&vec3i(3);let k=u32(l.x+4*l.y+16*l.z);let bit=1u<<(k&31u);let some=(select(m.x,m.y,k>31u)&bit)!=0u;let wet=(select(m.z,m.w,k>31u)&bit)!=0u;let z=((vec3f(c)+up)*2.-p0)*by;let out=max(min(z.x,min(z.y,z.z)),t)+2e-3;
+  // Where the ray passes a thin stream it goes in small steps, for that is thinner than the cubes.
+  var ta=1e9;var tb=-1.;if(L.line_.z>0.){let o=p0.xz-L.line_.xy;let a=max(dot(d.xz,d.xz),1e-6);let b=dot(o,d.xz);let q=b*b-a*(dot(o,o)-L.line_.z*L.line_.z);if(q>0.){let s=sqrt(q);ta=max(0.,(-b-s)/a);tb=min(end,(-b+s)/a);if(d.y*1.>0.){ta=max(ta,(L.line_.w-1.-p0.y)/d.y);}else if(d.y<0.){tb=min(tb,(L.line_.w-1.-p0.y)/d.y);}if(tb<=ta){ta=1e9;}}}
+  for(var n=0;n<190;n++){if(t>=end){break;}
+    if(t>=ta&&t<tb){var a=soft(p0+d*t);if((a<0.)!=inside){if(t>.2){return Met(t,4u,near);}a=select(1e-3,-1e-3,inside);}let to=min(t+clamp(abs(a)*.7,.22,2.5),tb+.01);let e=soft(p0+d*to);if(!inside){near=min(near,max(e,0.)/(wide*(way+to+1.)));}
+      if((e<0.)!=inside){var x=t;var y=to;var fx=a;var fy=e;for(var i=0;i<4;i++){let g=x+(y-x)*clamp(fx/(fx-fy),.08,.92);let f=soft(p0+d*g);if((f<0.)==inside){x=g;fx=f;}else{y=g;fy=f;}}return Met(mix(x,y,clamp(fx/(fx-fy),0.,1.)),4u,near);}t=to;continue;}
+    let end_=select(end,min(end,ta),t<ta);let p=p0+d*(t+2e-3);let c=clamp(vec3i(floor(p*.5)),vec3i(0),N-1);let q=c>>vec3u(2u);let b=q.x+B.x*(q.y+B.y*q.z);if(b!=last){last=b;m=MASK[b];}
+    let whole=(m.x|m.y)==0u&&((inside&&(m.z&m.w)==0xffffffffu)||(!inside&&(m.z|m.w)==0u));if(whole){let z=((vec3f(q)+up)*8.-p0)*by;t=min(max(min(z.x,min(z.y,z.z)),t)+2e-3,max(end_,t+2e-3));continue;}
+    let l=c&vec3i(3);let k=u32(l.x+4*l.y+16*l.z);let bit=1u<<(k&31u);let some=(select(m.x,m.y,k>31u)&bit)!=0u;let wet=(select(m.z,m.w,k>31u)&bit)!=0u;let z=((vec3f(c)+up)*2.-p0)*by;let out=min(max(min(z.x,min(z.y,z.z)),t)+2e-3,max(end_,t+2e-3));
     if(!some){if(wet!=inside){return Met(t,2u,near);}t=out;continue;}
-    var a=soft(p0+d*t);if((a<0.)!=inside){if(t>.2){return Met(t,4u,near);}a=select(1e-3,-1e-3,inside);}let stop=min(out,end);
+    var a=soft(p0+d*t);if((a<0.)!=inside){if(t>.2){return Met(t,4u,near);}a=select(1e-3,-1e-3,inside);}let stop=min(out,end_);
     for(var j=0;j<6&&t<stop;j++){let to=min(t+.75,stop);let e=soft(p0+d*to);if(!inside){near=min(near,max(e,0.)/(wide*(way+to+1.)));}if((e<0.)!=inside){var x=t;var y=to;var fx=a;var fy=e;for(var i=0;i<2;i++){let g=x+(y-x)*clamp(fx/(fx-fy),.08,.92);let f=soft(p0+d*g);if((f<0.)==inside){x=g;fx=f;}else{y=g;fy=f;}}return Met(mix(x,y,clamp(fx/(fx-fy),0.,1.)),4u,near);}t=to;a=e;}}
   return Met(end,3u,near);}
 fn told(m:Met,n:u32)->vec2u{return vec2u(min(u32(m.w*128.+.5),65535u)|(m.kind<<16u)|(u32(clamp(m.near,0.,1.)*255.+.5)<<24u),n);}
@@ -7422,14 +7896,14 @@ fn told(m:Met,n:u32)->vec2u{return vec2u(min(u32(m.w*128.+.5),65535u)|(m.kind<<1
             kit2.store("MASK", core2.room / 64, "vec4u", 16);
             kit2.store("NORM", core2.room * 8, "u32", 4);
             kit2.kernelAs("even_", `// writes FINE
-${SMALL}fn main(${IN2}){${BLOCK3}for(var j=0;j<8;j++){let o=c*2+vec3i(j&1,(j>>1u)&1,j>>2u);let y0=Y[k*8+j];let own=select(unpack2x16float(y0),vec2f(1.,0.),y0==0u);var s=vec2f(0.);{for(var i=0;i<27;i++){let e=vec3i(i%3,(i/3)%3,i/9)-1;let v=vec3f(2-abs(e));let y=Y[small(o+e)];s+=select(unpack2x16float(y),vec2f(1.,0.),y==0u)*(v.x*v.y*v.z);}s/=64.;}FINE[k*8+j]=pack2x16float(vec2f(own.x+clamp((s.x-own.x)*max(.6,smoothstep(.25,1.1,s.y)),-.34,.34),own.y));}}`);
+${SMALL}fn main(${IN2}){${BLOCK3}for(var j=0;j<8;j++){let o=c*2+vec3i(j&1,(j>>1u)&1,j>>2u);let y0=Y[k*8+j];let own=select(unpack2x16float(y0),vec2f(1.,0.),y0==0u);var s=vec2f(0.);{for(var i=0;i<27;i++){let e=vec3i(i%3,(i/3)%3,i/9)-1;let v=vec3f(2-abs(e));let y=Y[small(o+e*2)];s+=select(unpack2x16float(y),vec2f(1.,0.),y==0u)*(v.x*v.y*v.z);}s/=64.;}FINE[k*8+j]=pack2x16float(vec2f(own.x+clamp((s.x-own.x)*max(.6,smoothstep(.25,1.1,s.y)),-.34,.34),own.y));}}`);
             kit2.kernelAs("faces", `// writes NORM
 ${SMALL}${SENT}fn d_(c:vec3i)->f32{let y=FINE[small(c)];return select(unpack2x16float(y).x,1.,y==0u);}fn main(${IN2}){${BLOCK3}for(var j=0;j<8;j++){let y=FINE[k*8+j];var n=0u;if(y!=0u&&abs(unpack2x16float(y).x)<.999){let o=c*2+vec3i(j&1,(j>>1u)&1,j>>2u);let e=vec2i(1,0);let g=vec3f(d_(o+e.xyy)-d_(o-e.xyy),d_(o+e.yxy)-d_(o-e.yxy),d_(o+e.yyx)-d_(o-e.yyx));let l=length(g);if(l>1e-4){n=max(1u,sent(g/l));}}NORM[k*8+j]=n;}}`);
             kit2.kernelAs("marks", `// writes MASK
 ${SMALL}var<workgroup> w:array<atomic<u32>,4>;fn main(${IN2}){let id=wg.y*4096u+wg.x;let off=id>=META[1];if(!off){let first=i32(LIST[id])*64;let k=first+i32(li);let c=cellOf(k,B);var wet=true;var dry=true;for(var j=0;j<64&&(wet||dry);j++){let y=FINE[small(c*2+vec3i(j&3,(j>>2u)&3,j>>4u)-1)];if(y==0u||unpack2x16float(y).x>=0.){wet=false;}else{dry=false;}}
   let bit=1u<<(li&31u);let half=li>>5u;if(!wet&&!dry){atomicOr(&w[half],bit);}else if(wet){atomicOr(&w[2u+half],bit);}}workgroupBarrier();if(li==0u&&!off){MASK[LIST[id]]=vec4u(atomicLoad(&w[0]),atomicLoad(&w[1]),atomicLoad(&w[2]),atomicLoad(&w[3]));}}`);
           });
-          this.view = d2.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+          this.view = d2.createBuffer({ size: 144, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         }
         core;
         at = [0, 0];
@@ -7450,11 +7924,11 @@ ${SMALL}var<workgroup> w:array<atomic<u32>,4>;fn main(${IN2}){let id=wg.y*4096u+
           this.meets = d2.createBuffer({ size: all2 * 8, usage: GPUBufferUsage.STORAGE });
           this.wide = Math.max(w5, x);
           this.size = [this.wide * 2, h * MEETS + z];
-          const head = `${this.core.head}${SEE}@group(0) @binding(0) var<uniform> L:Look;@group(0) @binding(1) var<storage,read> FINE:array<u32>;@group(0) @binding(2) var<storage,read> MASK:array<vec4u>;@group(0) @binding(4) var<storage,read> NORM:array<u32>;@group(0) @binding(3) var<storage,read_write> MEET:array<vec2u>;
+          const head = `${this.core.head}${SEE}@group(0) @binding(0) var<uniform> L:Look;@group(0) @binding(1) var<storage,read> FINE:array<u32>;@group(0) @binding(2) var<storage,read> MASK:array<vec4u>;@group(0) @binding(4) var<storage,read> NORM:array<u32>;@group(0) @binding(5) var<storage,read> LINE:array<vec4f>;@group(0) @binding(3) var<storage,read_write> MEET:array<vec2u>;
 ${WALK}`;
           const make3 = (code2) => {
             const module2 = d2.createShaderModule({ code: head + code2 }), pipe2 = d2.createComputePipeline({ layout: "auto", compute: { module: module2, entryPoint: "main" } });
-            return { pipe: pipe2, group: d2.createBindGroup({ layout: pipe2.getBindGroupLayout(0), entries: [this.view, this.core.buffer("FINE"), this.core.buffer("MASK"), this.meets, this.core.buffer("NORM")].map((buffer, binding) => ({ binding, resource: { buffer } })) }) };
+            return { pipe: pipe2, group: d2.createBindGroup({ layout: pipe2.getBindGroupLayout(0), entries: [this.view, this.core.buffer("FINE"), this.core.buffer("MASK"), this.meets, this.core.buffer("NORM"), this.core.buffer("LINE")].map((buffer, binding) => ({ binding, resource: { buffer } })) }) };
           };
           this.groups = [
             make3(`@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) g:vec3u){let W=u32(L.w);let H=u32(L.h);if(g.x>=W||g.y>=H){return;}let me=g.y*W+g.x;for(var i=0u;i<${MEETS}u;i++){MEET[me+i*W*H]=vec2u(0u);}
@@ -7466,7 +7940,7 @@ ${WALK}`;
     var f=select(n,-n,inside);if(dot(f,d)>-.02){f=normalize(f-d*(dot(f,d)+.02));}
     if(!inside){d=refract(d,f,1./L.bend);inside=true;}else{let r=refract(d,f,L.bend);turns++;if(dot(r,r)<.01){d=reflect(d,f);if(turns>4){return;}}else{d=r;inside=false;if(edge){return;}}}p+=d*.12;way+=.12;}}`),
             /** Seen from above: how high the water stands in each column, for the light that it gathers on the floor. */
-            make3(`@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) g:vec3u){let M=vec3u(N*2);if(g.x>=M.x||g.y>=M.z){return;}let me=u32(L.w*L.h)*${MEETS}u+g.y*M.x+g.x;let p=vec3f(f32(g.x)+.5,f32(M.y)-2.5,f32(g.y)+.5);let d=vec3f(0.,-1.,0.);var m=walk(p,d,false,p.y-2.,1.,0.);if(m.kind==3u){MEET[me]=vec2u(0u);return;}let y=p.y-m.w;m.w=y;MEET[me]=told(m,sent(face(vec3f(p.x,y,p.z))));}`)
+            make3(`@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) g:vec3u){let M=vec3u(N*2);if(g.x>=M.x||g.y>=M.z){return;}let me=u32(L.w*L.h)*${MEETS}u+g.y*M.x+g.x;let p=vec3f(f32(g.x)+.5,f32(M.y)-2.5,f32(g.y)+.5);let d=normalize(vec3f(1e-4,-1.,1e-4));var m=walk(p,d,false,p.y-2.,1.,0.);if(m.kind==3u){MEET[me]=vec2u(0u);return;}let y=p.y-m.w;m.w=y;MEET[me]=told(m,sent(face(vec3f(p.x,y,p.z))));}`)
           ];
           const module = d2.createShaderModule({ code: `@group(0) @binding(0) var<storage,read> MEET:array<vec2u>;@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.,0.,1.);}
 @fragment fn fs(@builtin(position) at:vec4f)->@location(0) vec4f{let f=vec2u(at.xy);let x=f.x>>1u;var i=0u;if(f.y<${h * MEETS}u){if(x>=${w5}u){return vec4f(0.);}i=f.y*${w5}u+x;}else{if(x>=${x}u){return vec4f(0.);}i=${w5 * h * MEETS}u+(f.y-${h * MEETS}u)*${x}u+x;}let m=MEET[i];return unpack4x8unorm(select(m.x,m.y,(f.x&1u)==1u));}` });
@@ -7477,7 +7951,7 @@ ${WALK}`;
         take(w5, h, k, fresh2, to) {
           this.fit(w5, h);
           const { core: core2, view: view2, groups, screen } = this, { d: d2 } = core2;
-          d2.queue.writeBuffer(view2, 0, new Float32Array([...k.org, k.seen, ...k.ax, k.sides ? 1 : 0, ...k.ay, k.floor ? 1 : 0, ...k.az, k.bend, ...k.lo, k.px, ...k.hi, k.asp, w5, h, 0, 0]));
+          d2.queue.writeBuffer(view2, 0, new Float32Array([...k.org, k.seen, ...k.ax, k.sides ? 1 : 0, ...k.ay, k.floor ? 1 : 0, ...k.az, k.bend, ...k.lo, k.px, ...k.hi, k.asp, w5, h, 0, 0, ...core2.line && core2.line.r > 0 ? [core2.line.x, core2.line.z, core2.line.r, core2.line.low] : [0, 0, 0, 0]]));
           if (fresh2) core2.sees(["even_", "faces", "marks"], "MASK");
           const e = d2.createCommandEncoder(), p = e.beginComputePass(), [x, , z] = core2.n;
           groups.forEach((q, i) => {
@@ -7615,7 +8089,7 @@ ${WALK}`;
           if (fresh2) {
             a.got = sig;
             this.got = -1;
-            this.core.skin(drop);
+            this.core.skin(drop, false);
           }
           a.s.take(w5, h, k, fresh2, ([W3, H2]) => {
             if (a.c.width !== W3 || a.c.height !== H2) {
@@ -7752,7 +8226,7 @@ void main(){int i=gl_VertexID/${LAYERS},k=gl_VertexID-i*${LAYERS}-${(LAYERS - 1)
   if(SOLID>.5){vec3 p=(vec3(c)+.5)/${FINER}.;float d=tri(WS,p,N).w;if(d<.8){if(d<-1.2){o=vec4(1.,0.,0.,0.);return;}vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(WS,p+e,N).w-tri(WS,p-e,N).w;}c+=ivec3(round(normalize(g+1e-5)*(.8-d)*${FINER}.));}}
   // Beside a wall or a solid it is as it is a little further in, so that water lies flat against it.
   vec4 s=get(S,clamp(c,ivec3(${FINER + 1}),M.n-${FINER + 2}),M);o=vec4(s.w>1e-4?min(length(s.xyz/s.w)-R*mix(1.4,.88,smoothstep(.4,2.6,s.w)),1.):1.,s.w,0.,0.);}`;
-      SOFT3 = `uniform sampler2D F;uniform Grid M;uniform float WIDE,ALL;out vec4 o;void main(){ivec3 c=cell(M);o=get(F,c,M);vec3 p=vec3(c)+.5;float s=0.,n=0.;for(int i=0;i<8;i++){vec2 q=tri(F,p+(vec3(ivec3(i&1,(i>>1)&1,i>>2))*2.-1.)*WIDE,M).xy;s+=q.x;n+=q.y;}o.x+=clamp((s*.125-o.x)*max(ALL,smoothstep(.25,1.1,n*.125)),-.16,.16);}`;
+      SOFT3 = `uniform sampler2D F;uniform Grid M;uniform float WIDE,ALL;out vec4 o;void main(){ivec3 c=cell(M);o=get(F,c,M);if(o.y>55.)return;/* A thin stream is as it should be already. */vec3 p=vec3(c)+.5;float s=0.,n=0.;for(int i=0;i<8;i++){vec2 q=tri(F,p+(vec3(ivec3(i&1,(i>>1)&1,i>>2))*2.-1.)*WIDE,M).xy;s+=q.x;n+=q.y;}o.x+=clamp((s*.125-o.x)*max(ALL,smoothstep(.25,1.1,n*.125)),-.16,.16);}`;
       TORN = `uniform sampler2D F,BF;uniform Grid M,N;uniform float NOW,H;out vec4 o;void main(){ivec3 c=cell(M);o=get(F,c,M);if(abs(o.x)>1.6)return;vec3 p=vec3(c)+.5;vec2 a=tri(BF,p/${FINER}.,N).zw;float k=a.y>.01?smoothstep(.3,.65,a.x/a.y):0.;if(k<=0.)return;p.y+=NOW*2.4/H;o.x+=k*(noise(p*vec3(.42,.16,.42),41)*.75+noise(p*vec3(.8,.35,.8),42)*.75);}`;
       FACE = `uniform sampler2D F;uniform Grid M;out vec4 o;void main(){ivec3 c=cell(M);const ivec2 e=ivec2(1,0);float f=get(F,c,M).x;o=vec4(f,vec3(get(F,c+e.xyy,M).x-get(F,c-e.xyy,M).x,get(F,c+e.yxy,M).x-get(F,c-e.yxy,M).x,get(F,c+e.yyx,M).x-get(F,c-e.yyx,M).x)*.5);}`;
       WET2 = "uniform sampler2D T,L;uniform float KEEP;out vec4 o;void main(){ivec2 f=ivec2(gl_FragCoord.xy);float n=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)n+=step(2.2,texelFetch(T,f+ivec2(x,y),0).x);o=vec4(max(texelFetch(L,f,0).x*KEEP,smoothstep(1.,6.,n)));}";
@@ -7954,7 +8428,7 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
           this.made = sig;
           const c6 = this.card, M2 = this.m;
           const made2 = this.s.skin;
-          if (made2) c6.run("uniform sampler2D S;uniform float NUMB;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);if(NUMB>.5)o=vec4((o.r*65280.+o.g*255.)/65535.*2.-1.,o.b*8.,0.,0.);}", [this.f.a], { S: made2, NUMB: made2.form === "rgba8" ? 1 : 0 });
+          if (made2) c6.run("uniform sampler2D S;uniform float NUMB;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);if(NUMB>.5)o=vec4((o.r*65280.+o.g*255.)/65535.*2.-1.,o.b>.98?60.:o.b*8.4,0.,0.);}", [this.f.a], { S: made2, NUMB: made2.form === "rgba8" ? 1 : 0 });
           else {
             this.deep ??= c6.tex(this.s.n.w, this.s.n.h, "rgba8", false);
             c6.run(DEEP, [this.deep], { B: this.s.full, N: this.s.n });
@@ -9928,7 +10402,7 @@ void main(){Pt s=surface();s.t=vec3(1.,0.,0.);float far=smoothstep(FADE*.35,FADE
         }
         /** Draws a scene into a texture. `part` is how large the picture is that the toon look works out light in. `easy` is for a film that plays. */
         paint(s2, at, all2, to, toon2 = false, rays = true, part = 1, easy = false) {
-          const { gpu, stage } = this, g = gpu.g, inked = toon2 && part < 1 && s2.toon.ink / 2e3 * to.h > 1.5 && !s2.things.some((t2) => t2.seen !== false && (t2.stuff.net || t2.stuff.sheer || t2.flat && (t2.stuff.clear ?? 0) > 0.5)) && s2.ground.kind !== "catch", marks = inked ? this.marked(to.w, to.h) : void 0, open2 = () => {
+          const { gpu, stage } = this, g = gpu.g, inked = toon2 && part < 1 && s2.toon.ink / 2e3 * to.h > 1.5 && !s2.things.some((t2) => t2.seen !== false && (t2.stuff.net || t2.stuff.sheer || t2.flat && (t2.stuff.clear ?? 0) > 0.5)) && s2.ground.kind !== "catch", marks = inked ? this.marked(to.w, to.h) : void 0, open3 = () => {
             g.viewport(0, 0, to.w, to.h);
             g.clearColor(0, 0, 0, 0);
             g.clearDepth(1);
@@ -9952,7 +10426,7 @@ void main(){Pt s=surface();s.t=vec3(1.,0.,0.);float far=smoothstep(FADE*.35,FADE
             }
           }, soft2 = toon2 ? { WHOLE: [to.w, to.h], ...this.dim(s2, at, to.w, to.h, Math.min(part, to.h > 900 ? 0.5 : 0.75)) } : this.haze(s2, at, to.w, to.h, few ? gloss : void 0), room = marks ? gpu.into([to, marks[0]], marks[1]) : this.space(to.w, to.h).f;
           g.bindFramebuffer(g.FRAMEBUFFER, room);
-          open2();
+          open3();
           const base = { PUNCH: s2.punch, ...at.vals, ...lit, ...soft2, ROOM: all2.blur, SOFT: all2.soft, ...toon2 ? { STEPS: Math.max(2, Math.round(s2.toon.steps)), SOFTLY: s2.toon.soft, SHADE: s2.toon.shade, RIM: s2.toon.rim } : {} };
           if (s2.behind) gpu.pass(BEHIND((s2.room.clouds ?? 0) > 0, inked), { ...base, HARD: toon2 ? 1 : 0, ...ways(at) });
           g.enable(g.DEPTH_TEST);
@@ -14108,14 +14582,16 @@ ${id}`, () => t2.read(id));
       return ask_.call(this, { ...x, requiredLimits: l, requiredFeatures: [...x?.requiredFeatures ?? [], ...this.features.has("timestamp-query") ? ["timestamp-query"] : []] });
     };
   }
-  var nodes = (look3, detail2, wild2, push2) => {
+  var nodes = (look3, detail2, wild2, push2, open3) => {
     const set2 = SETS[look3], made2 = ignite([newNode()], set2, false), v6 = (n, x) => ({ ...n, v: { ...n.v, ...Object.fromEntries(Object.entries(x).map(([k, y]) => [`s.${n.op}.${k}`, y])) } });
-    return settled(made2.list).map((n) => n.op === "watersim" ? v6(n, { detail: detail2, rate: 1 }) : n.op === "scene3d" ? v6(n, { look: look3 === "traced" ? 1 : 0, passes: 200 }) : n.op === "wateremit" && n.v["s.wateremit.kind"] === 1 ? v6(n, { wild: wild2, "push.y": -push2 }) : n);
+    const mouth = made2.list.find((n) => n.op === "wateremit" && n.v["s.wateremit.kind"] === 1)?.ins?.shape;
+    return settled(made2.list).map((n) => n.id === mouth ? v6(n, { "size.x": open3 / 2e3, "size.z": open3 / 2e3 }) : n.op === "watersim" ? v6(n, { detail: detail2, rate: 1 }) : n.op === "scene3d" ? v6(n, { look: look3 === "traced" ? 1 : 0, passes: 200 }) : n.op === "wateremit" && n.v["s.wateremit.kind"] === 1 ? v6(n, { wild: wild2, "push.y": -push2 }) : n);
   };
   var look2 = "fast";
   var detail = small5 ? 48 : 64;
   var wild = 0.8;
   var push = 1.2;
+  var open2 = 10;
   var list4 = [];
   var pic = "";
   var work2;
@@ -14142,7 +14618,7 @@ ${id}`, () => t2.read(id));
   var ask = (how) => ({ how, layer: "page", t: time, from: 0, at: () => list4, moving: void 0, step: { id: pic, show: "picture" }, stuff: "", w: view.width, h: view.height, again() {
   } });
   var build = () => {
-    list4 = nodes(look2, detail, wild, push);
+    list4 = nodes(look2, detail, wild, push, open2);
     pic = list4.find((n) => n.op === (look2 === "fast" ? "water" : "scene3d")).id;
   };
   var drawn2 = 0;
@@ -14321,9 +14797,18 @@ ${id}`, () => t2.read(id));
     build();
     if (look2 === "traced") pick2("space");
   });
+  var flows = () => {
+    const ml = Math.PI * (open2 / 2) ** 2 * push;
+    $("pushsays").textContent = `${ml < 10 ? ml.toFixed(1) : ml.toFixed(0)} ml a second`;
+    $("opensays").textContent = `${open2.toFixed(0)} mm`;
+  };
   turn("push", (x) => {
-    push = x;
-    $("pushsays").textContent = `${x.toFixed(1)} m/s`;
+    push = 0.02 * 100 ** x;
+    flows();
+  });
+  turn("open", (x) => {
+    open2 = x;
+    flows();
   });
   turn("wild", (x) => {
     wild = x;
@@ -14494,6 +14979,11 @@ ${id}`, () => t2.read(id));
     },
     get busy() {
       return busy2;
+    },
+    tap(mm, ms2) {
+      open2 = mm;
+      push = ms2;
+      build();
     },
     /** In how many rows of the upper half something stands out in the middle. */
     stream() {
