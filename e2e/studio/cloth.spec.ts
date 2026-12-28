@@ -2,6 +2,9 @@ import { type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { FABRICS } from '../../src/tools/video/cloth/fabrics';
 import { dress, sewShirt, shirtOf, weigh } from '../../src/tools/video/cloth/dress';
+import { clothAt, piecesOf } from '../../src/tools/video/cloth/nodes';
+import type { ColourNode } from '../../src/tools/video/nodes';
+import '../../src/tools/video/render/nodes';
 import { pose, readBody, skin } from '../../src/tools/video/cloth/person';
 import { Solver, type Scene } from '../../src/tools/video/cloth/solver';
 import { ALL, at, choose, expect, menu, seek, shut, still, test, undo } from './kit';
@@ -95,4 +98,10 @@ test('sleeves stay on the arms while a person in a shirt walks', () => {
   for (let i = 0; i <= 200; i++) { const p = pose(i / 60, { pace: 0.6, dressed: 1.1 }); skin(b, p, who.x, who.n); s.gravity = weigh(i / 60); c ??= new Solver(s); c.step(s); at = p.at; }
   // The seam above each arm is still outside of the arm, close to it.
   const { m, x } = c!, top = m.edge(0, 0); for (const [end, upper, elbow] of [[top[0], 13, 14], [top[top.length - 1], 6, 7]]) { const a = at[upper], e = at[elbow], q = [0, 1, 2].map((k) => x[end * 4 + k]), l = e.map((v, k) => v - a[k]), t = l.reduce((r, v, k) => r + v * (q[k] - a[k]), 0) / l.reduce((r, v) => r + v * v, 0); expect(t).toBeGreaterThan(0.4); expect(Math.hypot(...q.map((v, k) => v - a[k] - l[k] * t))).toBeLessThan(0.16); }
+});
+test('cloth falls on every shape of a 3D Object, right where it is seen', () => {
+  for (const [kind, name] of ['box', 'ball', 'tube', 'cone', 'ring', 'plane', 'round plane', 'prism'].entries()) {
+    const l = [sh('fab', 'clothfabric', {}, { tear: 0 }), sh('sheet', 'clothpiece', { fabric: 'fab' }, { wide: 0.9, high: 0.9, detail: 28, 'pos.y': 0.75, 'turn.x': -90 }), sh('thing', 'object3d', {}, { kind, 'size.x': 0.5, 'size.y': 0.4, 'size.z': 0.5, 'pos.y': kind === 5 || kind === 6 ? 0.4 : 0 }), sh('sim', 'clothsim', { p1: 'sheet', x1: 'thing:x' }, { floor: 1 })] as ColourNode[], s = clothAt(l, l[3], 0, piecesOf(l, l[3])), c = new Solver(s); expect(s.solids.length).toBeGreaterThan(0.5); for (let i = 0; i < 100; i++) c.step(s);
+    let top = 0; for (let i = 0; i < c.m.n; i++) top = Math.max(top, c.x[i * 4 + 1]); expect(top, name).toBeGreaterThan(0.39); expect(top, name).toBeLessThan(0.45);
+  }
 });
