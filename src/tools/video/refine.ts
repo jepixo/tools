@@ -5,10 +5,12 @@ import { away, back, cholesky, looks, project, seen, slackOf, spin, spot, times,
 const mid = (l: number[]) => (l.length ? [...l].sort((a, b) => a - b)[l.length >> 1] : 0), eyeOf = (s: Shot): V3 => back(s.r, [-s.t[0], -s.t[1], -s.t[2]]), flip = (r: M3): M3 => [r[0], r[3], r[6], r[1], r[4], r[7], r[2], r[5], r[8]];
 /** The turn that takes one camera to another, as an axis with its length. */
 const between = (a: M3, b: M3): V3 => { const d = times(b, flip(a)), c = Math.min(1, Math.max(-1, (d[0] + d[4] + d[8] - 1) / 2)), w = Math.acos(c), k = w < 1e-5 ? 0.5 : w / (2 * Math.sin(w)); return [(d[7] - d[5]) * k, (d[2] - d[6]) * k, (d[3] - d[1]) * k]; };
+/** Where a piece of the film is missing: one step that is far longer than those on both sides of it. A picture that merely sits wrong has a long step before it and one after it. */
+const holes = (eyes: V3[]): boolean[] => { const s = eyes.slice(1).map((e, i) => Math.hypot(e[0] - eyes[i][0], e[1] - eyes[i][1], e[2] - eyes[i][2])); return s.map((v, i) => { const by = [i - 3, i - 2, i - 1, i + 1, i + 2, i + 3].filter((j) => j >= 0 && j < s.length).map((j) => s[j]); return by.length > 2 && v > 2.5 * Math.max(...by) + 1e-9; }); };
 /** Pictures that stand out from the ones before and after them go between those. */
 function jolts(shots: Shot[]): Shot[] {
-  const eyes = shots.map(eyeOf), out = [...shots], far = shots.map((_, k) => (k && k < shots.length - 1 ? Math.hypot(...[0, 1, 2].map((i) => eyes[k][i] - (eyes[k - 1][i] + eyes[k + 1][i]) / 2)) : 0)), usual = mid(far.slice(1, -1));
-  for (let k = 1; k < shots.length - 1; k++) if (far[k] > 8 * usual + 1e-9 && far[k] >= far[k - 1] && far[k] >= far[k + 1]) { const w = between(out[k - 1].r, out[k + 1].r), r = times(spin(w[0] / 2, w[1] / 2, w[2] / 2), out[k - 1].r), c = [0, 1, 2].map((i) => (eyes[k - 1][i] + eyes[k + 1][i]) / 2) as V3; out[k] = { r, t: turned(r, [-c[0], -c[1], -c[2]]) }; }
+  const eyes = shots.map(eyeOf), out = [...shots], far = shots.map((_, k) => (k && k < shots.length - 1 ? Math.hypot(...[0, 1, 2].map((i) => eyes[k][i] - (eyes[k - 1][i] + eyes[k + 1][i]) / 2)) : 0)), usual = mid(far.slice(1, -1)), gone = holes(eyes);
+  for (let k = 1; k < shots.length - 1; k++) if (!gone[k - 1] && !gone[k] && far[k] > 8 * usual + 1e-9 && far[k] >= far[k - 1] && far[k] >= far[k + 1]) { const w = between(out[k - 1].r, out[k + 1].r), r = times(spin(w[0] / 2, w[1] / 2, w[2] / 2), out[k - 1].r), c = [0, 1, 2].map((i) => (eyes[k - 1][i] + eyes[k + 1][i]) / 2) as V3; out[k] = { r, t: turned(r, [-c[0], -c[1], -c[2]]) }; }
   return out;
 }
 export interface Fine { shots: Shot[]; points: { id: number; p: V3 }[]; focal: number; /** How much the lens bends straight lines: a spot at `r` lens lengths from the middle is seen at `r(1 + bend r²)`. */ bend: number; /** How far off the spots are in the middle, as a share of the width. */ off: number }
@@ -26,8 +28,8 @@ export async function refine(from: Shot[], paths: Path[], f0: number, turns: boo
   let obs = watched();
   const see = (s: Shot, p: V3, f_: number, b: number): V3 => { const [x, y, z] = project(s, p, 1), g = f_ * (1 + b * (x * x + y * y)); return [x * g, y * g, z]; };
   const misses = (S: Shot[], P: V3[], f_: number, b: number) => obs.flatMap((o, i) => o.map((x) => { const [u, v, z] = see(S[x.c], P[i], f_, b); return z > 1e-4 ? Math.hypot(u - x.u, v - x.v) : 1; }));
-  let near = Math.max(1.5e-4, 2.5 * mid(misses(shots, pts, f, bend))), pull = 0; const bumps = (S: Shot[]) => { const e = S.map(eyeOf); return e.slice(1, -1).map((c, i): V3 => [0, 1, 2].map((j) => e[i][j] - 2 * c[j] + e[i + 2][j]) as V3); };
-  const weigh = () => { if (turns || !calm) return; const b = bumps(shots).map((x) => Math.hypot(...x)), usual = Math.max(mid(b), 1e-9); pull = (calm * near / 2.5 / usual) ** 2 * 3; };
+  let near = Math.max(1.5e-4, 2.5 * mid(misses(shots, pts, f, bend))), pull = 0, gone: boolean[] = []; const bumps = (S: Shot[]) => { const e = S.map(eyeOf); return e.slice(1, -1).map((c, i): V3 => (gone[i] || gone[i + 1] ? [0, 0, 0] : ([0, 1, 2].map((j) => e[i][j] - 2 * c[j] + e[i + 2][j]) as V3))); };
+  const weigh = () => { if (turns || !calm) return; gone = holes(shots.map(eyeOf)); const b = bumps(shots).map((x) => Math.hypot(...x)), usual = Math.max(mid(b), 1e-9); pull = (calm * near / 2.5 / usual) ** 2 * 3; };
   // Spots count less the further off they are, and a bump in the way counts less the bigger it is, so that a real one is not ironed out.
   const cost = (S: Shot[], P: V3[], f_: number, b: number) => { let s = 0; for (const e of misses(S, P, f_, b)) s += near * near * Math.log(1 + (e / near) ** 2); if (pull) for (const x of bumps(S)) s += pull * (x[0] ** 2 + x[1] ** 2 + x[2] ** 2); return s + (lens ? obs.length * 1e-8 * (b / 0.1) ** 2 + obs.length * tight * Math.log(f_ / aim) ** 2 : 0); };
   for (const pass of [0, 1, 2]) {
@@ -50,7 +52,7 @@ export async function refine(from: Shot[], paths: Path[], f0: number, turns: boo
         const Y3 = W.map(([, w]) => { const y = new Float64Array(w.length); for (let i = 0; i < w.length; i += 3) { y[i] = inv[0] * w[i] + inv[1] * w[i + 1] + inv[2] * w[i + 2]; y[i + 1] = inv[1] * w[i] + inv[3] * w[i + 1] + inv[4] * w[i + 2]; y[i + 2] = inv[2] * w[i] + inv[4] * w[i + 1] + inv[5] * w[i + 2]; } return y; });
         for (let s = 0; s < W.length; s++) { const [i0] = W[s], y = Y3[s], a = y.length / 3; for (let i = 0; i < a; i++) { const y0 = y[i * 3], y1 = y[i * 3 + 1], y2 = y[i * 3 + 2], row = (i0 + i) * N; g[i0 + i] -= y0 * b[0] + y1 * b[1] + y2 * b[2]; for (let q = 0; q <= s; q++) { const j0 = W[q][0], w = W[q][1], c = q === s ? i + 1 : w.length / 3; for (let j = 0; j < c; j++) S[row + j0 + j] -= y0 * w[j * 3] + y1 * w[j * 3 + 1] + y2 * w[j * 3 + 2]; } } }
       });
-      if (pull) bumps(shots).forEach((x, i) => { // an even way: where the camera is, against the middle of before and after
+      if (pull) bumps(shots).forEach((x, i) => { if (gone[i] || gone[i + 1]) return; // an even way: where the camera is, against the middle of before and after
         const js = [0, 1, 2].map((q) => { const s = shots[i + q], c = q === 1 ? -2 : 1, t = s.t, R = flip(s.r), X: M3 = [0, -t[2], t[1], t[2], 0, -t[0], -t[1], t[0], 0], RX = times(R, X); return { k: i + q, j: [0, 1, 2].map((r) => [-c * RX[r * 3], -c * RX[r * 3 + 1], -c * RX[r * 3 + 2], -c * R[r * 3], -c * R[r * 3 + 1], -c * R[r * 3 + 2]]) }; }).filter((q) => q.k > 0);
         for (let r = 0; r < 3; r++) for (const a of js) for (let p = 0; p < 6; p++) { const u = a.j[r][p]; g[at(a.k) + p] -= pull * u * x[r]; for (const b of js) if (b.k <= a.k) for (let q = 0; q < (b.k === a.k ? p + 1 : 6); q++) S[(at(a.k) + p) * N + at(b.k) + q] += pull * u * b.j[r][q]; }
       });

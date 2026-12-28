@@ -1,5 +1,6 @@
 /** Works out how the camera moved from a video alone. Many small spots are followed through all pictures, and then one set of places in space and one path of the camera are looked for that explain all of them at once. */
 import { filled, refine, thinned } from './refine';
+import { around, pairs } from './leap';
 import { goTo } from './track';
 
 export const WIDE = 512;
@@ -15,13 +16,14 @@ const half = (a: Level): Level => { const w = a.w >> 1, h = a.h >> 1, d = new Fl
 export const pyramid = (d: Grey, w: number, h: number): Level[] => { const l = [{ d, w, h }]; while (l.length < 4 && l.at(-1)!.w > 60) l.push(half(l.at(-1)!)); return l; };
 const look = ({ d, w }: Level, x: number, y: number) => { const i = x | 0, j = y | 0, a = x - i, b = y - j, o = j * w + i; return (d[o] * (1 - a) + d[o + 1] * a) * (1 - b) + (d[o + w] * (1 - a) + d[o + w + 1] * a) * b; };
 const R = 7, SIDE = 2 * R + 1, N = SIDE * SIDE, T = new Float32Array(N), GX = new Float32Array(N), GY = new Float32Array(N);
-/** Moves a spot of picture `a` to where it is in picture `b`, starting from a guess. Gives nothing where it does not settle. */
-function step(a: Level, b: Level, x: number, y: number, gx: number, gy: number, rounds: number): [number, number, number] | null {
+/** Moves a spot of picture `a` to where it is in picture `b`, starting from a guess. Gives nothing where it does not settle. With `m` the spot is known to be turned and stretched in `b`. */
+function step(a: Level, b: Level, x: number, y: number, gx: number, gy: number, rounds: number, m?: [number, number, number, number]): [number, number, number] | null {
   if (x < R + 1 || y < R + 1 || x > a.w - R - 3 || y > a.h - R - 3) return null; let xx = 0, xy = 0, yy = 0, mean = 0, k = 0;
-  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++, k++) { const X = x + i, Y = y + j; T[k] = look(a, X, Y); mean += T[k]; GX[k] = (look(a, X + 1, Y) - look(a, X - 1, Y)) / 2; GY[k] = (look(a, X, Y + 1) - look(a, X, Y - 1)) / 2; xx += GX[k] ** 2; yy += GY[k] ** 2; xy += GX[k] * GY[k]; }
+  if (m) { const D = m[0] * m[3] - m[1] * m[2]; if (!(D > 0.2)) return null; const p = m[3] / D, q = -m[1] / D, r = -m[2] / D, t = m[0] / D, far = R * 1.5 * (Math.max(Math.abs(p) + Math.abs(q), Math.abs(r) + Math.abs(t))) + 2; if (x < far || y < far || x > a.w - far - 2 || y > a.h - far - 2) return null; const see = (i: number, j: number) => look(a, x + p * i + q * j, y + r * i + t * j); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++, k++) { T[k] = see(i, j); mean += T[k]; GX[k] = (see(i + 1, j) - see(i - 1, j)) / 2; GY[k] = (see(i, j + 1) - see(i, j - 1)) / 2; xx += GX[k] ** 2; yy += GY[k] ** 2; xy += GX[k] * GY[k]; } }
+  else for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++, k++) { const X = x + i, Y = y + j; T[k] = look(a, X, Y); mean += T[k]; GX[k] = (look(a, X + 1, Y) - look(a, X - 1, Y)) / 2; GY[k] = (look(a, X, Y + 1) - look(a, X, Y - 1)) / 2; xx += GX[k] ** 2; yy += GY[k] ** 2; xy += GX[k] * GY[k]; }
   mean /= N; const det = xx * yy - xy * xy; if (det < 1) return null; let q = 0;
   for (let n = 0; n < rounds; n++) {
-    if (gx < R + 1 || gy < R + 1 || gx > b.w - R - 3 || gy > b.h - R - 3) return null; let m = 0, ex = 0, ey = 0; const V = new Float32Array(N); k = 0; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++, k++) { V[k] = look(b, gx + i, gy + j); m += V[k]; } m /= N; q = 0; for (k = 0; k < N; k++) { const e = T[k] - mean - V[k] + m; ex += e * GX[k]; ey += e * GY[k]; q += e * e; }
+    if (gx < R + 1 || gy < R + 1 || gx > b.w - R - 3 || gy > b.h - R - 3) return null; let mean2 = 0, ex = 0, ey = 0; const V = new Float32Array(N); k = 0; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++, k++) { V[k] = look(b, gx + i, gy + j); mean2 += V[k]; } mean2 /= N; q = 0; for (k = 0; k < N; k++) { const e = T[k] - mean - V[k] + mean2; ex += e * GX[k]; ey += e * GY[k]; q += e * e; }
     const dx = (yy * ex - xy * ey) / det, dy = (xx * ey - xy * ex) / det; gx += dx; gy += dy; if (Math.abs(dx) + Math.abs(dy) < 0.01) break;
   }
   let var1 = 0; for (k = 0; k < N; k++) var1 += (T[k] - mean) ** 2; return [gx, gy, 1 - q / Math.max(1, var1)];
@@ -40,10 +42,12 @@ export function spotter(high: number, most = 180, within?: (x: number, y: number
   };
   return { paths, next(d: Grey, w: number) {
     const now = pyramid(d, w, Math.round(w * high)), a = now[0];
-    if (was) { const old = was; live = live.filter((l) => {
+    if (was) { const old = was, before = live; live = live.filter((l) => {
       const f = chase(old, now, l.x, l.y, l.vx, l.vy) ?? chase(old, now, l.x, l.y, 0, 0); if (!f || f[2] < 0.55) return false; const b = chase(now, old, f[0], f[1], l.x - f[0], l.y - f[1]); if (!b || Math.hypot(b[0] - l.x, b[1] - l.y) > 0.8) return false;
       let [x, y] = f; const fine = step(l.home, a, l.hx, l.hy, x, y, 14); if (fine && fine[2] > 0.72 && Math.hypot(fine[0] - x, fine[1] - y) < 2) { x = fine[0]; y = fine[1]; } if (!fine || fine[2] < 0.82) { l.home = a; l.hx = x; l.hy = y; }
-      if (x < R + 2 || y < R + 2 || x > a.w - R - 4 || y > a.h - R - 4) return false; l.vx = x - l.x; l.vy = y - l.y; l.x = x; l.y = y; l.path.at.push(...share(x, y, a.w, a.h)); return true; }); }
+      if (x < R + 2 || y < R + 2 || x > a.w - R - 4 || y > a.h - R - 4) return false; l.vx = x - l.x; l.vy = y - l.y; l.x = x; l.y = y; l.path.at.push(...share(x, y, a.w, a.h)); return true; });
+      // Most of them are gone at once: a gap in the film, or a whip of the camera. What was there is looked for in the whole picture.
+      if (!within && before.length >= 40 && live.length < before.length * 0.5) { const l2 = pairs(old[0].d, a.d, a.w, a.h), kept = new Set(live); if (l2.length >= 12) for (const l of before) { if (kept.has(l)) continue; const g = around(l2, l.x, l.y), f = g && step(old[0], a, l.x, l.y, g.x, g.y, 20, g.m); if (!f || f[2] < 0.7 || Math.hypot(f[0] - g.x, f[1] - g.y) > 5) continue; const [x, y] = f; if (x < R + 2 || y < R + 2 || x > a.w - R - 4 || y > a.h - R - 4) continue; l.vx = l.vy = 0; l.x = l.hx = x; l.y = l.hy = y; l.home = a; l.path.at.push(...share(x, y, a.w, a.h)); live.push(l); } } }
     if (!k || (!within && live.length < most * 0.75) || k % 5 === 0) plant(a); was = now; k++; return live.length;
   } };
 }

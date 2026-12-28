@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { valueAt } from '../../src/tools/media/keys';
 import { again, groundOf, moved, onPicture, sheet, warped, weak, cleared, held, project, solve, times, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
 import { layoutOf } from '../../src/tools/video/planes';
+import { around, pairs } from '../../src/tools/video/leap';
 
 /* The camera is found again from made-up scenes where the right answer is known. */
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
@@ -76,4 +77,19 @@ test('a long film: every picture gets its own place, bumps between two of the pi
   for (let i = 0; i < 700; i++) { const z = 3 + rnd() * 110, side = rnd() < 0.5 ? -1 : 1, p: V3 = rnd() < 0.45 ? [0.0002 * (z * 4) ** 2 + (rnd() - 0.5) * 10, 1.4, z] : [0.0002 * (z * 4) ** 2 + side * (3 + rnd() * 6), 1.2 - rnd() * 5, z]; let cur: Path | null = null; for (let k = 0; k < n; k++) { const [u, v, d] = project(cam(k), p, f); if (!(d > 1 && d < 40 && Math.abs(u) < 0.48 && Math.abs(v) < 0.275)) { cur = null; continue; } if (!cur) { paths.push((cur = { from: k, at: [] })); where.push(p); } cur.at.push(u + noise() * 0.0002, v + noise() * 0.0002); } }
   const r = (await solve(paths, n, () => true, 0.5625, f))!; expect(r).not.toBeNull(); expect(r.shots).toHaveLength(n); const s = { ...r, times: r.shots.map((_, i) => i / 25), every: 1 / 25, paths, high: 0.5625 }, w = weak(s).shots.map((x) => x.off), odd = w.filter((_, k) => k % 2), even = w.filter((_, k) => !(k % 2)), most = (l: number[]) => Math.max(...l); expect(most(odd)).toBeLessThan(1.2);
   const b = (await again(s, { lens: f }))!; expect(b.shots).toHaveLength(n); expect(most(weak(b).shots.map((x) => x.off))).toBeLessThan(1.2);
+});
+
+test('a film with a piece missing: the camera after it is where it was, not where an even way would put it', async () => {
+  test.setTimeout(90_000); seed = 12; const f = 0.9, gone = 14, at = Array.from({ length: 70 }, (_, i) => (i < 35 ? i : i + gone)), cam = (k: number): Shot => shot(spin(0.003 * k), [0.0006 * k * k, 0.02 * Math.sin(k * 1.7), 0.12 * k]), paths: Path[] = [];
+  for (let i = 0; i < 420; i++) { const p: V3 = rnd() < 0.4 ? [(rnd() - 0.4) * 12, 1.5, 3 + rnd() * 25] : [(rnd() - 0.4) * 22, 1.4 - rnd() * 6, 7 + rnd() * 25]; let cur: Path | null = null; at.forEach((k, j) => { const [u, v, d] = project(cam(k), p, f); if (!(d > 0.5 && Math.abs(u) < 0.48 && Math.abs(v) < 0.275)) { cur = null; return; } if (!cur) paths.push((cur = { from: j, at: [] })); cur.at.push(u + noise() * 0.0002, v + noise() * 0.0002); }); }
+  const r = (await solve(paths, at.length, () => true, 0.5625, f))!; expect(r).not.toBeNull(); const eye = (s: Shot) => [0, 1, 2].map((i) => -(s.r[i] * s.t[0] + s.r[3 + i] * s.t[1] + s.r[6 + i] * s.t[2])), far = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i])), mine = r.shots.map(eye), real = at.map((k) => eye(cam(k))), size = far(real[0], real[34]) / far(mine[0], mine[34]);
+  // The step over the gap is as long as it really was, and nobody pulled the pictures next to it into it.
+  expect((far(mine[34], mine[35]) * size) / far(real[34], real[35])).toBeCloseTo(1, 1); expect((far(mine[33], mine[34]) * size) / far(real[33], real[34])).toBeGreaterThan(0.9); expect((far(mine[33], mine[34]) * size) / far(real[33], real[34])).toBeLessThan(1.1); expect(r.error).toBeLessThan(1);
+});
+
+test('the same places are found again after a jump, nearer and turned', () => {
+  seed = 4; const w = 320, h = 200, big = 520, wall = new Float32Array(big * big); for (let n = 0; n < 900; n++) { const x = rnd() * big, y = rnd() * big, r = 3 + rnd() * 14, v = rnd() * 120 - 60; for (let j = Math.max(0, (y - r) | 0); j < Math.min(big, y + r); j++) for (let i = Math.max(0, (x - r) | 0); i < Math.min(big, x + r); i++) if ((i - x) ** 2 + (j - y) ** 2 < r * r || (n % 3 === 0)) wall[j * big + i] += v; }
+  const spotOf = (k: number, x: number, y: number) => (k ? [250 + ((x - 160) * Math.cos(0.12) - (y - 100) * Math.sin(0.12)) / 1.3, 240 + ((x - 160) * Math.sin(0.12) + (y - 100) * Math.cos(0.12)) / 1.3] : [180 + x - 160 + 40, 230 + y - 100]), see = (k: number) => { const o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [X, Y] = spotOf(k, x, y), i = X | 0, j = Y | 0, a = X - i, b = Y - j; o[y * w + x] = 120 + (wall[j * big + i] * (1 - a) + wall[j * big + i + 1] * a) * (1 - b) + (wall[(j + 1) * big + i] * (1 - a) + wall[(j + 1) * big + i + 1] * a) * b; } return o; };
+  const l = pairs(see(0), see(1), w, h), off = l.map(([a, b, c, d]) => { const p = spotOf(0, a, b), q = spotOf(1, c, d); return Math.hypot(p[0] - q[0], p[1] - q[1]); }); expect(l.length).toBeGreaterThan(40); expect(off.filter((x) => x < 2.5).length / off.length).toBeGreaterThan(0.95);
+  const g = around(l, 170, 100)!, p = spotOf(0, 170, 100), q = spotOf(1, g.x, g.y); expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeLessThan(2); expect(Math.hypot(g.m[0], g.m[2])).toBeCloseTo(1.3, 0);
 });
