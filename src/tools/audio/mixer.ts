@@ -73,7 +73,7 @@ class Chain {
     next.reduce<AudioNode>((a, u) => { a.connect(u.input); return u.output; }, this.input).connect(this.output); this.units = next;
   }
   /** Every plugin anew, so that nothing is left ringing in it. */
-  flush() { clearTimeout(this.timer); this.timer = 0; if (!this.units.length) return; const now = this.ctx.currentTime, g = this.output.gain; this.input.disconnect(); this.units.forEach((u) => { u.die(); for (const [k, v] of this.all) if (v === u) this.all.delete(k); }); this.units = []; this.wire(); g.cancelScheduledValues(now); g.setValueAtTime(1, now); }
+  flush() { clearTimeout(this.timer); this.timer = 0; if (!this.units.length && !this.next.length) return; const now = this.ctx.currentTime, g = this.output.gain; this.input.disconnect(); this.units.forEach((u) => { u.die(); for (const [k, v] of this.all) if (v === u) this.all.delete(k); }); this.units = []; this.wire(); g.cancelScheduledValues(now); g.setValueAtTime(1, now); }
   die() { clearTimeout(this.timer); this.units.forEach((u) => { u.die(); for (const [k, v] of this.all) if (v === u) this.all.delete(k); }); this.units = []; this.input.disconnect(); this.output.disconnect(); }
 }
 
@@ -281,6 +281,13 @@ export const laid = (p: Project) => p.tracks.map((t) => `${t.id}:${t.clips.filte
 export interface Loudness { m: number; s: number; i: number; top: number; l: number; r: number; alike: number }
 /** Which instruments a track has. One that joins has to be told what is playing. */
 const of1 = (t: Track) => t.inst?.map((d) => d.id).join() ?? '';
+/** Whether a track holds recordings. */
+export const recorded = (k: Track) => k.clips.some((c) => !c.notes) || Object.values(k.cells ?? {}).some((c) => c.buffer);
+/** Only for the compiler: a check that fails says nothing about there being a track. */ interface Checked extends Track { readonly _: true }
+/** Whether notes can go on a track: one that has some or an instrument, or one that is still empty. */
+export const forNotes = (k?: Track): k is Checked => !!k && !k.bus && (!!k.inst || !recorded(k));
+/** Whether a track is waiting for an instrument. Nobody gets one without asking for it. */
+export const unplayed = (k?: Track): k is Checked => forNotes(k) && !k.inst?.length;
 /** A pattern on a track: `until` is how far its notes are handed out. */
 export interface Cue { scene: string | null; start: number; until: number }
 export class Player {

@@ -99,3 +99,11 @@ at(ALL, () => {
     await show(page, 'keys'); await over('.ky-pads button, .ky-keys', 'the drum pads', 60, 40); void press;
   });
 });
+
+at(['desktop'], () => {
+  test('pausing a film ends its echoes as well', async ({ vid: page }) => {
+    await page.evaluate(async () => { const c = new OfflineAudioContext(2, 48000 * 6, 48000), o = c.createOscillator(); o.frequency.value = 220; o.connect(c.destination); o.start(); const b = await c.startRendering(), d = b.getChannelData(0), v = new DataView(new ArrayBuffer(44 + d.length * 2)), s = (at: number, t: string) => [...t].forEach((x, i) => v.setUint8(at + i, x.charCodeAt(0))); s(0, 'RIFF'); v.setUint32(4, 36 + d.length * 2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 48000, true); v.setUint32(28, 96000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, d.length * 2, true); d.forEach((x, i) => v.setInt16(44 + i * 2, x * 20000, true)); await window.S().take([new File([v.buffer], 'tone.wav', { type: 'audio/wav' })], true); });
+    await expect.poll(() => page.evaluate(() => window.S().project.audios.length)).toBe(1); await page.evaluate(() => window.A().setFx('master', (l: any[]) => [...l, { id: 'hall', kind: 'reverb', on: true, p: { decay: 9, size: 1, pre: 40, damp: 0.1, low: 60, wide: 1, mix: 0.7 } }, { id: 'echo', kind: 'delay', on: true, p: { time: 420, back: 0.9, ping: 1, low: 60, high: 12000, mix: 0.6 } }])); await page.waitForTimeout(300);
+    for (let i = 0; i < 2; i++) { await page.evaluate(() => window.S().engine.play()); await page.waitForTimeout(1600); expect(await loudest(page, 300), 'the film is heard').toBeGreaterThan(0.02); await page.evaluate(() => window.S().engine.pause()); await still(page, 'the paused film'); }
+  });
+});

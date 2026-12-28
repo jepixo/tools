@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { IconArrowsMaximize, IconBrush, IconBulb, IconChevronDown, IconEraser, IconGhost2, IconLine, IconMagnet, IconPencil, IconPlayerPlayFilled, IconPlayerStopFilled, IconPointer, IconSlice, IconVolumeOff, IconWand } from '@tabler/icons-react';
-import { PickTrack } from './PickTrack';
+import { PickSound, PickTrack } from './PickTrack';
 import { cx } from '../../ui';
 import { HUE } from '../../app/ToolIcon';
 import { openMenu, type Acts } from '../media/Ctx';
@@ -9,7 +9,7 @@ import { Pop, type PaneProps } from '../media/panes';
 import { combo, keyFor, useWay, type NoteAsk } from './hands';
 import { IDEAS, SHAPINGS, STAMPS, chordName, stamped, type IdeaKind } from './ideas';
 import { INSTRUMENTS } from './synth/instruments';
-import { endOf } from './mixer';
+import { forNotes, unplayed, endOf } from './mixer';
 import { sheet as fresh, tint, useFrame, useStudio, type Studio } from './studio';
 import { KEYS, SCALES, barOf, beatOf, fits, inBars, keyOf, noteName, type Note } from './time';
 
@@ -57,13 +57,13 @@ export const NotesBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
   const s = useStudio(), way = useWay(), b = s.band, sh = useSheet(s), hands = way.hands;
   if (!b) return <p className="au-none">Open the Audio studio to write notes.</p>;
   if (!sh) return <NoSheet s={s} />;
-  return <Roll key={sh.track} s={s} sh={sh} hands={hands} opt={opt} set={set} w={w} h={h} />;
+  const k = s.project.tracks.find((x) => x.id === sh.track); return <><Roll key={sh.track} s={s} sh={sh} hands={hands} opt={opt} set={set} w={w} h={h} />{unplayed(k) && <div className="nt-mute" role="status"><span>No sound on this track yet</span><PickSound k={k} /></div>}</>;
 };
 /** Nothing to write on yet: one press puts it there. */
 const NoSheet: React.FC<{ s: Studio }> = ({ s }) => {
-  const k = s.track, b = s.band!; if (!k?.inst && s.project.tracks.some((x) => x.inst && !x.bus)) return <PickTrack only="notes" say="Tap a track to see its notes." />;
-  return <div className="au-none nt-none"><p>{k?.inst ? 'No notes on this track yet.' : 'Notes are played by an instrument.'}</p>
-    <button type="button" className="ms-btn is-main" onClick={() => { const id = k?.inst ? k.id : b.cast({ kind: 'wave', name: 'Soft poly' }); b.write(id, 'Notes', [], barOf(s.project), 0); }}>{k?.inst ? 'Write some' : 'Start with one'}</button></div>;
+  const k = s.track, b = s.band!; if (!forNotes(k) && s.project.tracks.some(forNotes)) return <PickTrack only="notes" say="Tap a track to see its notes." />;
+  return <div className="au-none nt-none"><p>{forNotes(k) ? `No notes on ${k.name} yet.` : 'Notes go on a track of their own.'}</p>
+    <button type="button" className="ms-btn is-main" onClick={() => { const id = forNotes(k) ? k.id : b.newTrack(); b.write(id, 'Notes', [], barOf(s.project), 0); }}>{forNotes(k) ? 'Write some' : 'Start a track'}</button></div>;
 };
 
 const Roll: React.FC<{ s: Studio; sh: NonNullable<ReturnType<typeof useSheet>>; hands: ReturnType<typeof useWay>['hands'] } & Pick<PaneProps, 'opt' | 'set' | 'w' | 'h'>> = ({ s, sh, hands, opt, set, w, h }) => {

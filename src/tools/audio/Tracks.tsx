@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { IconArrowAutofitWidth, IconArrowsJoin, IconChevronRight, IconCopy, IconCut, IconFileMusic, IconMagnet, IconMicrophone, IconMusicPlus, IconPiano, IconPlugConnected, IconScissors, IconSlice, IconTrash, IconZoomScan } from '@tabler/icons-react';
+import { IconPlus, IconArrowAutofitWidth, IconArrowsJoin, IconChevronRight, IconCopy, IconCut, IconFileMusic, IconMagnet, IconMicrophone, IconMusicPlus, IconPiano, IconPlugConnected, IconScissors, IconSlice, IconTrash, IconZoomScan } from '@tabler/icons-react';
 import { useI18n } from '../../i18n';
 import { cx } from '../../ui';
 import { Others } from '../media/Others';
@@ -11,7 +11,7 @@ import { VOLUME } from './auto';
 import { HOW, Moves, lanesOf, putLanes, spotOf, touch } from './Automation';
 import { Channels, type Folds } from '../media/Channels';
 import { Strips } from './Strips';
-import { MASTER, ampOf, endOf, lengthOf, notesPiece, pieceOf, totalOf, type Piece, type Track } from './mixer';
+import { forNotes, MASTER, ampOf, endOf, lengthOf, notesPiece, pieceOf, totalOf, type Piece, type Track } from './mixer';
 import { cargo, receive, useStudio, type Studio } from './studio';
 import { Mini } from './Steps';
 import { PresetList } from './Inst';
@@ -41,7 +41,7 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
   const scroller = useRef<HTMLDivElement>(null), drag = useRef<Drag | null>(null), mark = useRef<number | null>(null);
   const [ghost, setGhost] = useState<{ track: string; clip: Piece } | null>(null);
   const { w: view } = useSize(scroller);
-  const played = !!band && tracks.some((k) => k.inst), side = compact ? (played ? 124 : 92) : 190, head = side, high = compact ? 76 : played ? 86 : 80, total = totalOf(tracks), width = PAD + total * pps + Math.max(200, view * 0.4);
+  const played = !!band && tracks.some(forNotes), side = compact ? (played ? 124 : 92) : 190, head = side, high = compact ? 76 : played ? 86 : 80, total = totalOf(tracks), width = PAD + total * pps + Math.max(200, view * 0.4);
   const timeAt = (x: number) => { const box = scroller.current!; return Math.max(0, (x - box.getBoundingClientRect().left - head + box.scrollLeft - PAD) / pps); };
   const left = (s: number) => PAD + s * pps;
 
@@ -76,13 +76,13 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
 
   /** Puts the open pattern, or a new clip for notes, where nothing lies yet. */
   const lay = (e: React.MouseEvent, id: string) => {
-    const k = tracks.find((x) => x.id === id), el = e.target as Element; if (!band || !k?.inst || el.closest('.ms-item, .ms-head')) return false; const at = Math.floor(timeAt(e.clientX) / bar + 1e-6) * bar; if (k.clips.some((c) => c.start < at + bar - 1e-3 && endOf(c) > at + 1e-3)) return false;
+    const k = tracks.find((x) => x.id === id), el = e.target as Element; if (!band || !forNotes(k) || el.closest('.ms-item, .ms-head')) return false; const at = Math.floor(timeAt(e.clientX) / bar + 1e-6) * bar; if (k.clips.some((c) => c.start < at + bar - 1e-3 && endOf(c) > at + 1e-3)) return false;
     const cell = k.cells?.[band.scene]; if (way.hands.patterns && cell?.notes) { edit((l) => l.map((x) => (x.id === id ? { ...x, clips: [...x.clips, { ...notesPiece(p0.scenes?.find((y) => y.id === band.scene)?.name ?? k.name, cell.notes!, cell.span, at, beat), cell: band.scene }] } : x))); onPick(id, ''); } else if (!way.hands.patterns) band.write(id, k.name, [], barOf(p0), at); else return false; return true;
   };
   /** Takes in whatever is dropped on the timeline. */
   const take = async (c: NonNullable<typeof cargo.now>, row: string | undefined, at: number) => {
     const k = tracks.find((x) => x.id === row), start = near(at, ''); if (c.type === 'sound') s0.lay([pieceOf(c.sound.name, c.sound.buffer, start)], row); else if (c.type === 'made') { const x = await c.get(); s0.lay([pieceOf(x.name, x.buffer, start)], k && !k.inst ? k.id : undefined); }
-    else if (c.type === 'preset') band?.cast(c.ready, k?.inst ? k.id : undefined); else if (c.type === 'idea') { player.seek(start); band?.idea(c.name, k?.id); } else if (c.type === 'scene') band?.place(c.id.split('/')[1] ?? c.id, start);
+    else if (c.type === 'preset') band?.cast(c.ready, forNotes(k) ? k.id : undefined); else if (c.type === 'idea') { player.seek(start); band?.idea(c.name, k?.id); } else if (c.type === 'scene') band?.place(c.id.split('/')[1] ?? c.id, start);
   };
   /** Pointing at a track beside its clips. A finger may be about to scroll, so for one this waits until it lifts. */
   const blank = (e: React.MouseEvent, id: string) => { if (way.hands.lane === 'click' && lay(e, id)) return; const el = e.target as Element; if (el.closest('.ms-item')) return; onPick(id, ''); onRange(null); if (!el.closest('.ms-head')) player.seek(timeAt(e.clientX)); };
@@ -130,7 +130,7 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
           {open(k.id) && (compact ? <Strips home={k.id} own={k.name} clips={k.clips} pps={pps} pad={PAD} /> : <Rows id={k.id} own={k.name} clip={k.clips.find((c) => c.id === clip)} pps={pps} head={!compact} folds={folds} setFolds={setFolds} />)}</React.Fragment>
         ))}
         {strips && [...s0.project.tracks.filter((k) => k.bus), { id: MASTER, name: 'Master', hue: 'var(--text)' }].map((k) => <React.Fragment key={k.id}><div className="ms-row is-out" style={{ '--c': k.hue } as React.CSSProperties}><b><i />{k.name}</b></div><Strips home={k.id} own={k.name} pps={pps} pad={PAD} /></React.Fragment>)}
-        <div className="ms-row is-new">{band && played ? <NewTrack /> : <><button type="button" className="ms-btn" aria-label={t('daw.addTrack')} onClick={s0.browse}><IconMusicPlus size={18} />{compact ? 'Track' : t('daw.addTrack')}</button>{band && <Pop tip="Add an instrument" wide className="ms-inst-b" button={<><IconPiano size={18} />Instrument</>}>{(shut) => <PresetList onPick={(x) => { shut(); band.cast(x); }} />}</Pop>}</>}</div>
+        <div className="ms-row is-new">{band ? <NewTrack /> : <><button type="button" className="ms-btn" aria-label={t('daw.addTrack')} onClick={s0.browse}><IconMusicPlus size={18} />{compact ? 'Track' : t('daw.addTrack')}</button></>}</div>
         <Playhead clock={player.clock} scroller={scroller} pps={pps} pad={PAD} head={head} playing={playing} /><Others pps={pps} left={head + PAD} mark="data-clip" />
       </div>
     </div>
@@ -138,7 +138,7 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
 };
 
 /** One button for every kind of new track. */
-const NewTrack: React.FC = () => { const s = useStudio(), b = s.band!, [list, setList] = useState(false); return <Pop tip="Add a track" wide className="ms-inst-b" button={<><IconMusicPlus size={18} />Add a track</>}>{(shut) => list ? <PresetList onPick={(x) => { shut(); setList(false); b.cast(x); }} /> : <><button type="button" onClick={() => setList(true)}><IconPiano size={17} />An instrument</button><button type="button" onClick={() => { shut(); s.browse(); }}><IconFileMusic size={17} />A sound file</button><button type="button" onClick={() => { shut(); b.newTrack('Recordings'); }}><IconMicrophone size={17} />An empty one to record on</button></>}</Pop>; };
+const NewTrack: React.FC = () => { const s = useStudio(), b = s.band!, [list, setList] = useState(false); return <Pop tip="Add a track" wide className="ms-inst-b" button={<><IconMusicPlus size={18} />Add a track</>}>{(shut) => list ? <PresetList onPick={(x) => { shut(); setList(false); b.cast(x); }} /> : <><button type="button" onClick={() => { shut(); b.newTrack(); }}><IconPlus size={17} />An empty track</button><button type="button" onClick={() => setList(true)}><IconPiano size={17} />One with an instrument</button><button type="button" onClick={() => { shut(); s.browse(); }}><IconFileMusic size={17} />One from a sound file</button></>}</Pop>; };
 
 export const TracksHead: React.FC<PaneProps> = ({ opt, set, w }) => {
   const { t } = useI18n(), s = useStudio(), total = totalOf(s.project.tracks), pps = (opt.pps as number) ?? 80, [cross, setCross] = useState(1), many = s.project.tracks.filter((k) => k.clips.length).length;

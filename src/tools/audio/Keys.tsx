@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { PresetList } from './Inst';
+import { unplayed } from './mixer';
 import { IconChevronLeft, IconChevronRight, IconKeyboard, IconPlugConnected } from '@tabler/icons-react';
-import { PickTrack } from './PickTrack';
+import { PickSound, PickTrack } from './PickTrack';
 import { cx } from '../../ui';
 import { HUE } from '../../app/ToolIcon';
 import { IconButton, clamp } from '../media/kit';
@@ -28,7 +30,7 @@ export const KeysBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
   const s = useStudio(), b = s.band, down = useDown(), held = useRef(new Map<number, { key: number; out: number[] }>()), low = (opt.low as number) ?? 48, stamp = (opt.stamp as number) ?? 0, fit = !!opt.fit, box = useRef<HTMLDivElement>(null), [mod, setMod] = useState(0), [bend, setBend] = useState(0);
   /* Lets go when the keys go away, and not with every change of the song while a key is held. */ const last = useRef(b); last.current = b; useEffect(() => () => { held.current.forEach((x) => x.out.forEach((p) => last.current?.release(p))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!b) return <p className="au-none">Open the Audio studio to play.</p>;
-  const all = s.project.tracks.filter((k) => k.inst && !k.bus), to = s.track?.inst ? s.track : all.length === 1 ? all[0] : undefined; if (!to && all.length) return <PickTrack only="notes" say="Tap the track you want to play." />; if (!to) return <div className="au-none nt-none"><p>There is no instrument to play yet.</p><button type="button" className="ms-btn is-main" onClick={() => b.cast({ kind: 'fm', name: 'Suitcase glow' })}>Add one</button></div>;
+  if (unplayed(s.track)) return <div className="au-none nt-none"><p>{s.track.name} has no sound yet.</p><PickSound k={s.track} /></div>; const all = s.project.tracks.filter((k) => k.inst?.length && !k.bus), to = s.track?.inst ? s.track : all.length === 1 ? all[0] : undefined; if (!to && all.length) return <PickTrack only="notes" say="Tap the track you want to play." />; if (!to) return <div className="au-none nt-none"><p>There is no instrument to play yet.</p><Pop tip="Pick a sound" wide className="ms-btn is-main" button="Pick a sound">{(shut) => <PresetList onPick={(x) => { shut(); b.cast(x); }} />}</Pop></div>;
   const drums = drumKeys(s, to.id), key = keyOf(s.project), sizes = s.compact ? 40 : 34, room = w - (s.compact ? 0 : 74), whites = Math.max(7, Math.floor(room / sizes));
   const keys: number[] = []; if (drums) keys.push(...Object.keys(drums).map(Number)); else for (let p = low, n = 0; n < whites && p < 128; p++) { keys.push(p); if (!isBlack(p)) n++; }
   const plays = (p: number) => { if (drums) return [p]; const q = fit ? pulled(key, p) : p; return stamped(key, q, stamp).filter((x) => x >= 0 && x < 128); };

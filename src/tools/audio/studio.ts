@@ -45,7 +45,7 @@ export interface Sheet { key: string; track: string; name: string; notes: Note[]
 export interface Band {
   /** Tempo, bars, key and scale. */ tune: (p: Partial<Settings>, tag?: string) => void;
   /** Gives a track an instrument, a new one if there is none to give it to. Returns the track. */ cast: (r: Ready, into?: string) => string;
-  /** A track without an instrument, for recordings. Returns it. */ newTrack: (name: string) => string; /** Whether a track plays drums. */ isKit: (track: string) => boolean;
+  /** A track with nothing on it, for whatever comes. Returns it. */ newTrack: (name?: string) => string; /** Whether a track plays drums. */ isKit: (track: string) => boolean;
   /** A recording as an instrument on a track of its own. */ sampled: (x: Sound) => void; /** Lets an idea be heard. */ tryIdea: (name: string) => void;
   /** Puts an idea into a pattern, on a track that suits it or a new one. */ idea: (name: string, track?: string, scene?: string) => void;
   setInst: (track: string, fn: (l: Device[]) => Device[], tag?: string) => void;
