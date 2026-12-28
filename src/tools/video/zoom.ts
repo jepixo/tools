@@ -25,5 +25,7 @@ function explained(paths: Path[], a: { shots: Shot[]; focal: number }): number {
 export function uneven(shots: Shot[]): number {
   const e = shots.map((s) => back(s.r, s.t)), w = Math.max(2, Math.round(e.length / 16)), v = e.slice(w).map((x, k) => x.map((q, j) => q - e[k][j])), all = v.reduce((a, x) => a + Math.hypot(...x), 0); return all ? v.slice(w).reduce((a, x, k) => a + Math.hypot(...x.map((q, j) => q - v[k][j])), 0) / all : 0;
 }
+/** Whether a camera that stands still and zooms explains it as well as one that moves. Then it stood still: to look the same without a zoom, everything would have to lie on one flat wall that the camera goes straight at. */
+export const stood = (paths: Path[], a: { shots: Shot[]; focal: number; turns: boolean }, moved: { shots: Shot[]; focal: number; turns: boolean }) => a.turns && !moved.turns && explained(paths, a) > 0.85 * explained(paths, moved);
 /** Which of two answers to believe: the one that explains more, with a camera that goes more evenly. */
 export const merit = (paths: Path[], a: { shots: Shot[]; focal: number; turns: boolean }) => explained(paths, a) * (0.02 + (a.turns ? 0.1 : uneven(a.shots))) ** -0.25;
