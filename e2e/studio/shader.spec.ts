@@ -66,6 +66,18 @@ test('code in a Script node draws, and a mistake says what is wrong', async ({ v
   await start(page, [sh('last', 'script', {}, {}), END]); const code = box(page, 'last').locator('textarea'), line = box(page, 'last').locator('.is-code p'); await code.fill('vec3(0., 1., 0.)'); await code.press('Control+Enter'); await comes(page, [0, 255, 0]); await code.fill('vec3(0., oops, 0.)'); await code.press('Control+Enter'); await expect(line).toHaveClass(/is-bad/); await expect(line).toContainText('oops');
   await code.fill('vec3(0., 0., 1.)'); await code.press('Control+Enter'); await comes(page, [0, 0, 255]); await expect(line).not.toHaveClass(/is-bad/);
 });
+test('code in a Script node cannot freeze the studio: loops end, tricks are refused, and what was too much is not run again', async ({ vid: page }) => {
+  await start(page, [sh('last', 'script', {}, {}), END]); const code = box(page, 'last').locator('textarea'), line = box(page, 'last').locator('.is-code p'), put = async (c: string) => { await code.fill(c); await code.press('Control+Enter'); };
+  await put('float n = 0.; for (int i = 0; i < 10; i++) n += .1; return vec3(0., n, 0.);'); await comes(page, [0, 255, 0]);
+  await put('float n = 0.; for (;;) n += 1.; return vec3(n > 4000. && n < 5000. ? 1. : 0., 0., 0.);'); await comes(page, [255, 0, 0]);
+  await put('float n = 0.; while /* a */ (true) { do { n += 1.; } while (true); } return vec3(0., 0., n > 4000. ? 1. : 0.);'); await comes(page, [0, 0, 255]);
+  await put('#define W while\nW (true) {} return vec3(1.);'); await expect(line).toHaveClass(/is-bad/); await expect(line).toContainText('hash');
+  await put('vec3(0., 1., 0.)'); await comes(page, [0, 255, 0]); await expect(line).not.toHaveClass(/is-bad/);
+  await page.evaluate(() => { const P = WebGL2RenderingContext.prototype, was = P.drawArrays, all = new Set<WebGL2RenderingContext>(); (window as unknown as { gl: typeof all }).gl = all; P.drawArrays = function (...a) { all.add(this); was.apply(this, a); }; });
+  await put('vec3(1., 1., 0.)'); await comes(page, [255, 255, 0]);
+  await page.evaluate(async () => { const x = [...(window as unknown as { gl: Set<WebGL2RenderingContext> }).gl].map((g) => g.getExtension('WEBGL_lose_context')!); x.forEach((y) => y.loseContext()); await new Promise((r) => setTimeout(r, 300)); x.forEach((y) => y.restoreContext()); });
+  await expect(line).toContainText('too much', { timeout: 15000 }); await put('vec3(0., 0., 1.)'); await comes(page, [0, 0, 255]); await expect(line).not.toHaveClass(/is-bad/);
+});
 test('a slider of a shader node takes keyframes, and the picture follows', async ({ vid: page }) => {
   await start(page, [sh('last', 'ramp', {}, { fac: 0 }), END]); await page.evaluate(() => { const s = window.S(), id = s.project.clips.at(-1).id; s.setMany({ kind: 'clip', id }, { 'n:last:s.ramp.fac': { keys: [{ t: 0, v: 0 }, { t: 2, v: 1 }] } }); }); await comes(page, [0, 0, 0]);
   await page.evaluate(() => window.S().engine.seek(2)); await comes(page, [255, 255, 255]); await page.evaluate(() => window.S().engine.seek(0)); await comes(page, [0, 0, 0]);

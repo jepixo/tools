@@ -16,6 +16,7 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 | `nodes` | The node graph of a layer: wiring, undo, effects, keyframes |
 | `graph` | The rules of a graph without the page, with hundreds of made-up graphs |
 | `graph-ui` | The graph editor: buttons, menus, wires, keys, fingers |
+| `shader` | Shader nodes: adding, wires, colour stops, code, keyframes, saving |
 | `pictures` | The picture every effect, slider and merge makes, in the player and in the export |
 | `lines` | Timelines inside timelines: making, opening, taking apart, saving, the finished film, 14 deep |
 | `old` | Films from old cameras and editors: DivX, Xvid, ProRes, ADPCM sound |
