@@ -106,7 +106,7 @@ export function recut(l: Laid, all: Flat[], c: Cutting): Laid {
     // Rows that keep their height stay as they are. The others are laid out anew, as far apart as they were.
     const V = [0], odd = (j: number) => !(kept.has(`${g}:${j}`) && kept.has(`${g}:${j + 1}`)) && (long[j] > old[j] * 1.15 || long[j] < old[j] * 0.85); for (let j = 0; j < ny;) { if (!odd(j)) { V.push(++j / ny); continue; } let e = j, sum = 0, was = 0; while (e < ny && odd(e)) { sum += long[e]; was += old[e]; e++; } const many = Math.max(1, Math.min(200, Math.round((sum / was) * (e - j)))); let q = j, before = 0; for (let i = 1; i < many; i++) { const s = (sum * i) / many; while (q < e - 1 && before + long[q] < s) before += long[q++]; V.push((q + Math.min(1, (s - before) / Math.max(1e-9, long[q]))) / ny); } V.push(e / ny); j = e; }
     rows.set(g, V); }
-  const x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], ease: number[] = [], rim: number[] = [], flat: number[] = [], panels: Panel[] = []; let cols = 0;
+  const x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], ease: number[] = [], rim: number[] = [], flat: number[] = [], spans: number[] = [], panels: Panel[] = []; let cols = 0;
   own.forEach(({ p, f, lies, go, drawn, to }, k) => {
     const V = rows.get(find(k))!, { nx } = p, ny = V.length - 1, o = x.length / 3, X = between(l.x, 3, p), UV = between(l.uv, 2, p), base = (i: number, j: number) => p.o + j * (p.nx + 1) + i, T = V.map((v) => Array.from({ length: nx + 1 }, (_, i) => to(i / nx, v)));
     // How much more or less cloth there is than the flat piece says, because no body is flat.
@@ -122,6 +122,12 @@ export function recut(l: Laid, all: Flat[], c: Cutting): Laid {
       const pull = above && high < above * 1.6 ? drawn(vAt(all_ - high)) : below && low < below * 1.6 ? drawn(vAt(low)) : above || below ? 1 : drawn(v), wide = (left + right) / nx, tall = (gone(T[Math.max(0, j - 1)][i], q) + gone(q, T[Math.min(ny, j + 1)][i])) / (j && j < ny ? 2 : 1); ease.push(more(u, v, 0) * pull, more(u, v, 1), wide, tall);
       const knit = whole || (below && low < below - 1e-4) || (above && high < above - 1e-4); rim.push(knit ? RIB : Math.min(left * p.soft, right * p.soft, low - below, high - above, ...bands.map((h) => Math.abs(high - h))));
     }
+    // Every thread is as much longer or shorter than its line on the flat piece as the one that was there before. So what was not changed keeps its lengths exactly.
+    const from = (i: number, j: number): number => { if (below && Math.abs(gone(to(0.5, 0), to(0.5, p.rib![1] / p.ny)) / below - 1) > 0.08) { let low = 0; for (let e = 0; e < j; e++) low += gone(T[e][i], T[e + 1][i]); return low < below ? vAt(low) * p.ny : Math.max(p.rib![1], V[j] * p.ny); } if (above && Math.abs(gone(to(0.5, 1), to(0.5, p.rib![0] / p.ny)) / above - 1) > 0.08) { let high = 0; for (let e = j; e < ny; e++) high += gone(T[e][i], T[e + 1][i]); return high < above ? vAt(all_ - high) * p.ny : Math.min(p.rib![0], V[j] * p.ny); } return V[j] * p.ny; };
+    const R = T.map((l_, j) => l_.map((_, i) => from(i, j))), span = (i: number, j: number, c: number, r: number): number => {
+      if (i + c < 0 || i + c > nx || j + r > ny) return 0; let a = Math.round(R[j][i]), b = Math.round(R[j + r][i + c]); if (r && a === b) { if (R[j + r][i + c] > b && b < p.ny) b++; else if (a) a--; else b++; } if (!r) b = a;
+      const g = (i: number, j: number): P2 => [lies(i / p.nx, j / p.ny, 0), lies(i / p.nx, j / p.ny, 1)]; return (gone(T[j][i], T[j + r][i + c]) * reach(base(i, a), base(i + c, b))) / Math.max(1e-6, gone(g(i, a), g(i + c, b)));
+    }; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) spans.push(span(i, j, 1, 0), span(i, j, 0, 1), span(i, j, 1, 1), span(i, j, -1, 1));
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = o + j * (nx + 1) + i; quads.push(a, a + 1, a + nx + 2, a + nx + 1); } cols += nx + 2; void f; panels.push({ ...p, o, nx, ny });
   });
   // Seams go along with the edges they are on. Where one side has more points, some of them share a stitch, so that the longer edge is gathered into the shorter one.
@@ -130,7 +136,7 @@ export function recut(l: Laid, all: Flat[], c: Cutting): Laid {
   const sewn = new Map<string, [number, number]>(), tie = (a: number, b: number) => { if (a !== b) sewn.set(`${a}/${b}`, [a, b]); };
   for (const l_ of lines.values()) for (let q = 0; q < l_.length; q++) { const [a, b] = l_[q], A = spot(a), B = spot(b); tie(nearest(A), nearest(B)); const next = l_[q + 1]; if (!next) continue; const C = spot(next[0]), D = spot(next[1]), steps = Math.max(...[[A, C], [B, D]].map(([s, e]) => { const { o, nx } = panels[s[0]], a = nearest(s) - o, b = nearest(e) - o; return s[0] === e[0] ? Math.max(Math.abs((a % (nx + 1)) - (b % (nx + 1))), Math.abs(Math.floor(a / (nx + 1)) - Math.floor(b / (nx + 1)))) : 0; })); if (Math.abs(A[1] - C[1]) * P[A[0]].nx > 1.5 || Math.abs(A[2] - C[2]) * P[A[0]].ny > 1.5) continue; for (let z = 1; z < Math.min(steps, 12); z++) { const t = z / Math.min(steps, 12), m = (s: [number, number, number], e: [number, number, number]): [number, number, number] => [s[0], s[1] + (e[1] - s[1]) * t, s[2] + (e[2] - s[2]) * t]; tie(nearest(m(A, C)), nearest(m(B, D))); } }
   const ends = l.ends.map((l_, up) => { const on = new Set(l_); return panels.flatMap((p, k) => { const q = P[k], first = q.o + (up ? q.ny : 0) * (q.nx + 1); return on.has(first + (q.nx >> 1)) ? Array.from({ length: p.nx + 1 }, (_, i) => p.o + (up ? p.ny : 0) * (p.nx + 1) + i) : []; }); }) as Laid['ends'];
-  return { ...l, x, uv, at, quads, ease, rim, flat, panels, ends, sewn: [...sewn.values()], corners: (l.corners ?? []).map((i) => nearest(spot(i))) };
+  return { ...l, x, uv, at, quads, ease, rim, flat, spans, panels, ends, sewn: [...sewn.values()], corners: (l.corners ?? []).map((i) => nearest(spot(i))) };
 }
 
 /** Reads what was saved. Whatever is not as it should be counts as unchanged. */
