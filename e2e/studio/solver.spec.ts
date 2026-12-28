@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { valueAt } from '../../src/tools/media/keys';
 import { again, groundOf, moved, onPicture, sheet, warped, weak, cleared, held, project, solve, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
+import { layoutOf } from '../../src/tools/video/planes';
 
 /* The camera is found again from made-up scenes where the right answer is known. */
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
@@ -58,4 +59,14 @@ test('camera: a known lens, spots by hand, weak places and the ground', async ()
   // The ground is found from one place on the road, and holds as far as one can see: heights over it are right against the height of the camera.
   const on = project(cam(0.2), [0.5, 1.4, 14], f), quad = sheet(b, 12 / 25, [on[0] + 0.5, on[1] / 0.5625 + 0.5], [], 'on', 0.1, 0, 1)!; expect(quad).not.toBeNull(); const g = groundOf(b, 12 / 25, [on[0] + 0.5, on[1] / 0.5625 + 0.5])!, over = (p: V3) => (p[0] - g.o[0]) * g.n[0] + (p[1] - g.o[1]) * g.n[1] + (p[2] - g.o[2]) * g.n[2], x = b.shots[0], eye = over([0, 1, 2].map((i) => -(x.r[i] * x.t[0] + x.r[3 + i] * x.t[1] + x.r[6 + i] * x.t[2])) as V3);
   for (const [at, z] of [[0.1, 12], [0.5, 24], [0.9, 36]] as const) { const k = Math.round(at * (n - 1)), p: V3 = [1 + 2 * at * at, 1.4, z], [u, v] = project(cam(k / (n - 1)), p, f), q = sheet(b, k / 25, [u + 0.5, v / 0.5625 + 0.5], [], 'on', 0.1, 0, 1, g)!, mid = [0, 1, 2].map((j) => (q[0][j] + q[2][j]) / 2) as V3; expect(Math.abs(over(mid) / eye)).toBeLessThan(0.01); const later = Math.min(n - 1, k + 5), [u2, v2] = project(cam(later / (n - 1)), p, f), seen2 = onPicture(b, b.shots[later], mid); expect(Math.hypot(seen2[0] - 0.5 - u2, (seen2[1] - 0.5) * 0.5625 - v2) * 1920).toBeLessThan(6); }
+});
+
+test('the ground and the walls are found without pointing at them', async () => {
+  test.setTimeout(90_000); seed = 3; const n = 75, f = 1, cam = (k: number) => shot(spin(0.25 * k - 0.1), [0.6 * k, 0, 7 * k]), paths: Path[] = [], kinds: string[] = [];
+  // A street: the road, a house to the left, one across the end, and trees and people in between that lie on nothing.
+  const make = (): [string, V3] => { const q = rnd(); return q < 0.3 ? ['road', [(rnd() - 0.5) * 7, 1.6, 2 + rnd() * 18]] : q < 0.55 ? ['left', [-4, 1.6 - rnd() * 5, 4 + rnd() * 16]] : q < 0.75 ? ['end', [-3 + rnd() * 9, 1.6 - rnd() * 6, 21]] : ['none', [(rnd() - 0.2) * 7, 1.4 - rnd() * 4, 5 + rnd() * 15]]; };
+  for (let i = 0; i < 520; i++) { const [kind, p] = make(); let cur: Path | null = null; for (let k = 0; k < n; k++) { const [u, v, z] = project(cam(k / (n - 1)), p, f); if (!(z > 0.1 && Math.abs(u) < 0.48 && Math.abs(v) < 0.275)) { cur = null; continue; } if (!cur) { paths.push((cur = { from: k, at: [] })); kinds.push(kind); } cur.at.push(u + noise() * 0.0003, v + noise() * 0.0003); } }
+  const r = (await solve(paths, n, () => true))!, s = { ...r, times: r.shots.map((_, i) => i / 25), every: 1 / 25, paths, high: 0.5625 }, l = layoutOf(s), true_ = (d: V3) => { const c = turned(cam(0).r, d); const q = s.shots[0].r; return [0, 1, 2].map((i) => q[i] * c[0] + q[3 + i] * c[1] + q[6 + i] * c[2]) as V3; }, angle = (a: V3, b: V3) => Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 57.3, share = (ids: number[], kind: string) => ids.filter((i) => kinds[i] === kind).length / ids.length;
+  expect(l.ground).toBeTruthy(); expect(angle(l.ground!.n, true_([0, 1, 0]))).toBeLessThan(1.5); expect(share(l.ground!.ids, 'road')).toBeGreaterThan(0.8); console.log(l.walls.map((w) => [w.ids.length, share(w.ids, 'left').toFixed(2), share(w.ids, 'end').toFixed(2), angle(w.n, true_([1, 0, 0])).toFixed(1), angle(w.n, true_([0, 0, 1])).toFixed(1)].join(' ')));
+  const left = l.walls.find((w) => share(w.ids, 'left') > 0.8)!, end = l.walls.find((w) => share(w.ids, 'end') > 0.8)!; expect(left).toBeTruthy(); expect(end).toBeTruthy(); expect(angle(left.n, true_([1, 0, 0]))).toBeLessThan(3); expect(angle(end.n, true_([0, 0, 1]))).toBeLessThan(3); expect(l.walls.length).toBeLessThan(4);
 });
