@@ -3,8 +3,8 @@ import type { Force, Shape } from '../fire/solver';
 
 export type { Force, Shape, V3 };
 /** What cloth can lie on: every shape there is, and limbs. A limb is round at both ends, `size` is how thick it is at its top, half its length, and how thick it is at its bottom. */
-export type Thing = Omit<Shape, 'kind'> & { kind: Shape['kind'] | 'limb'; /** Seen in this colour instead of plaster. */ colour?: V3 };
-export const THINGS: Thing['kind'][] = ['ball', 'box', 'tube', 'ring', 'cone', 'picture', 'limb'];
+export type Thing = Omit<Shape, 'kind'> & { kind: Shape['kind'] | 'limb' | 'prism'; /** Seen in this colour instead of plaster. */ colour?: V3 };
+export const THINGS: Thing['kind'][] = ['ball', 'box', 'tube', 'ring', 'cone', 'picture', 'limb', 'prism'];
 /** Places on every device to the same last digit, though sine is not. */
 const same = (x: number) => Math.round(x * 1e9) / 1e9, sin = (x: number) => same(Math.sin(x)), cos = (x: number) => same(Math.cos(x));
 /** Degrees round x, y and z as three rows, turned the same way as everything that burns. */
@@ -26,6 +26,7 @@ export const dents = (s: Pick<Thing, 'kind' | 'size'>, to: Pose, p: V3): { d: nu
   if (s.kind === 'ball') { const l = hyp(q[0] / a, q[1] / b, q[2] / c), g = hyp(q[0] / (a * a), q[1] / (b * b), q[2] / (c * c)); if (l < 1e-6) d = -Math.min(a, b, c); else { d = ((l - 1) * l) / g; n = [q[0] / (a * a) / g, q[1] / (b * b) / g, q[2] / (c * c) / g]; } }
   else if (s.kind === 'tube' || s.kind === 'cone') { const soft = Math.min(a, b, c) * 0.1, t = s.kind === 'tube' ? 1 : Math.min(1, Math.max(0, 0.5 - q[1] / (2 * b))), r = round(t), k = s.kind === 'cone' ? hyp(1, Math.min(a, c) / (2 * b)) : 1, up = k > 1 ? Math.min(a, c) / (2 * b) / k : 0; ({ d, n } = meet(r.e / k, [r.x / k, up, r.z / k], Math.abs(q[1]) - b, [0, q[1] < 0 ? -1 : 1, 0], soft)); }
   else if (s.kind === 'limb') { const u = Math.max(-b, Math.min(b, q[1])), l = hyp(q[0], q[1] - u, q[2]); d = l - (c + ((a - c) * (u + b)) / (2 * b)); n = l < 1e-6 ? [1, 0, 0] : [q[0] / l, (q[1] - u) / l, q[2] / l]; }
+  else if (s.kind === 'prism') { let e = -1e9, u: V3 = [0, 0, 1]; for (const [x, z] of [[0.8660254, 0.5], [0, -1], [-0.8660254, 0.5]]) { const g = hyp(x / a, z / c), f = ((x * q[0]) / a + (z * q[2]) / c - 0.5) / g; if (f > e) { e = f; u = [x / a / g, 0, z / c / g]; } } ({ d, n } = meet(e, u, Math.abs(q[1]) - b, [0, q[1] < 0 ? -1 : 1, 0], Math.min(a, b, c) * 0.05)); }
   else if (s.kind === 'ring') { const r = round(1), l = hyp(r.e, q[1]); d = l - b; n = l < 1e-9 ? [0, 1, 0] : [(r.x * r.e) / l, q[1] / l, (r.z * r.e) / l]; }
   else { const soft = Math.min(a, b, c) * 0.08, e: V3 = [Math.abs(q[0]) - a + soft, Math.abs(q[1]) - b + soft, Math.abs(q[2]) - c + soft], g = q.map((x) => (x < 0 ? -1 : 1)), o = e.map((x) => Math.max(0, x)), l = hyp(...o); if (l > 1e-9) { d = l - soft; n = o.map((x, i) => (x / l) * g[i]) as V3; } else { const k = e[0] > e[1] ? (e[0] > e[2] ? 0 : 2) : e[1] > e[2] ? 1 : 2; d = e[k] - soft; n = [0, 0, 0]; n[k] = g[k]; } }
   return { d, n: to.way(n) };
