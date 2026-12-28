@@ -4,7 +4,7 @@ import type { V3 } from './things';
 export interface Laid {
   /** Places in the room, three numbers a point. */ x: number[]; /** Metres along and across, as for a sheet. */ uv: number[]; /** Column and row. */ at: number[]; quads: number[];
   /** Ropes: the points of each in order, with -1 after every one, and how thick each is. */ strands: number[]; girths: number[]; /** Points at the start and at the end. */ ends: [number[], number[]];
-  /** Metres between points. */ gap: number; /** It comes back to its shape: threads are as long as they are here, and not as on a flat sheet. */ shaped?: boolean; /** Neighbours, four a point, where rows and columns do not say it. */ nb?: number[];
+  /** Metres between points. */ gap: number; /** It comes back to its shape: threads are as long as they are here, and not as on a flat sheet. */ shaped?: boolean; /** It has no edge at all. */ closed?: boolean; /** How far each point is from the edge of its panel, in metres. */ rim?: number[]; /** Points that are sewn together. */ sewn?: [number, number][]; /** Neighbours, four a point, where rows and columns do not say it. */ nb?: number[];
   /** Kilograms a metre of rope. */ heavy?: number; /** Boards, so thick. */ board?: number; /** Where the middle of what it holds was at the start, for each end. */ held?: [V3, V3];
 }
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], far = (a: V3, b: V3) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
@@ -56,7 +56,7 @@ export function balloon(mid: V3, wide: number, detail: number): Laid {
   // Who is across from whom at each point: those after the next, going round it.
   const n = x.length / 3, next = Array.from({ length: n }, () => new Map<number, number>()); for (let k = 0; k < quads.length; k += 4) for (let e = 0; e < 4; e++) next[quads[k + e]].set(quads[k + ((e + 1) & 3)], quads[k + ((e + 3) & 3)]);
   const nb: number[] = []; next.forEach((m) => { if (m.size !== 4) { nb.push(-1, -1, -1, -1); return; } const a = m.keys().next().value!, b = m.get(a)!, c = m.get(b)!, d = m.get(c)!; nb.push(a, c, b, d); });
-  let end = 0; for (let i = 0; i < n; i++) if (x[i * 3 + 1] < x[end * 3 + 1]) end = i; return { x, uv, at, quads, strands: [], girths: [], ends: [[end], [end]], gap: (R * 1.57) / N, shaped: true, nb, held: [mid, mid] };
+  let end = 0; for (let i = 0; i < n; i++) if (x[i * 3 + 1] < x[end * 3 + 1]) end = i; return { x, uv, at, quads, strands: [], girths: [], ends: [[end], [end]], gap: (R * 1.57) / N, shaped: true, closed: true, nb, held: [mid, mid] };
 }
 /** Where a balloon ends below, so that a string can be tied there. */
 export const knotOf = (mid: V3, wide: number): V3 => [mid[0], mid[1] - (wide / 2) * 1.36, mid[2]];
