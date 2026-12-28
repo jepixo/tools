@@ -21,6 +21,20 @@ Shape → Water Emitter → Water Simulation → Water Picture. Shapes, Forces, 
 - Air: each particle carries how much air is in it. A tap mixes it in, breaking water stirs more in, and it leaves again as bubbles rise. Water full of bubbles is lighter.
 - A fill can melt: until its turn comes, from the lower edge up, each part of it waits where it is.
 
+## The finer water (`water/core.ts`, WebGPU)
+Used wherever the browser has WebGPU. The solver above is for the others, and for a stream with "Air in it" or a solid in the shape of a picture. `fine.ts` hands its surface over to WebGL.
+- Particles lie sorted in blocks of four cubes, only blocks with water are worked on, and what is deep is left to the grid (narrow band, Ferstl and others, 2016). They know how the flow turns around them (APIC, Jiang and others, 2015) and keep their own speed as well (Fei and others, 2021).
+- Pressure: multigrid as above, but a joined cube counts how much water is in it. Its middle is where its water is, so how strongly it hangs on to its neighbours and to the air follows from real distances. One round leaves about a tenth of the error. Without this rounds made the error larger in shallow and wide water, and still water trembled.
+- Drops that crowd are moved apart by a flow of their own that gives them no speed (density projection, Kugelstadt and others, 2019).
+- Surface tension counts on where the surface will be at the end of a step (after Hysing, 2006). What is smaller than a cube is pulled in by the particles themselves, in the time that surface tension takes for that size, unless it is quick enough to tear off.
+- A pipe holds water still at its rim. So a stream leaves it smooth, and swirls from inside reach its surface on the way down. A free stream gets thinner as gravity asks for, within three hundredths, and necks as Rayleigh (1879) says.
+- Air: a stream drags air in from about 0.8 metres a second on when it is rough and from 3.4 when it is smooth (Kiger and Duncan, 2012, equation 6), and more the faster it falls (Bin, 1993). Bubbles are about a millimetre in radius, rise and burst. In a 3D scene they are holes in the net of the water, so nothing paints them white: they bend and mirror light.
+- Thick liquids: the whole stress, so that what only turns is not held back (Batty and Bridson, 2008), solved in rounds that go on in the way the last ones went. A turning block keeps turning, a sheared one loses the shear and keeps the turn, as theory says. Honey folds and coils.
+- Solids push with the speed they have at each place, also when they turn.
+- White water runs in `foam.ts` as before. The core draws its speeds and some of its drops into a canvas as numbers, and WebGL reads them from there.
+- Where cubes are wider than about a centimetre, lone drops stand for a spray and are drawn small. As one drop they would look like balls of glass.
+- In an export every step is worked out the same way each time. While a film plays, the pressure is solved a block at a time, which is not.
+
 ## White water (`water/foam.ts`)
 - Drops and bubbles come in all sizes, ten times fewer at twice the size. Bubbles under breaking waves fall off with the power 3/2 below about a millimetre and 10/3 above it (Deane and Stokes, 2002). Drops torn from a splash are as uneven (Villermaux and Bossa).
 - A jet that falls more than about twenty times its width is rough by up to a third of that width, and takes along as much air as water or more (arXiv 2411.05426). So a tap's stream has holes and uneven speeds.
@@ -37,6 +51,7 @@ Waves gather light on the floor: light goes down through every column of the sur
 
 ## The sea (`water/sea.ts`)
 Waves of every length, as strong as the wind makes them, added up by a Fourier transform (Tessendorf, 2001), in two patches whose sizes do not divide. Crests that fold over leave foam.
+
 
 ## Keeping it going (`water/runs.ts`)
 `Runs` does what `Fires` does for fire: play, pause, jump back, export, bake. It knows nothing about water, so other simulations can use it.

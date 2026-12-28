@@ -15,7 +15,7 @@ const o = (id: string, name: string, names: string[], reset = 0, when?: Choice['
 const node = (id: string, name: string, ins: Sock[], outs: Sock[], opts: Choice[], help: string, keys = ''): Shader => ({ id, name, group: SPACE_GROUP, keys: `3d three dimensional space render blender ${keys}`, ins, outs, opts, help, code: () => Object.fromEntries(outs.map((x) => [x.id, x.t === 'c' ? 'vec3(0.)' : '0.'])) });
 const THING = 'T', STUFF = 'M', ROOM = 'R', EYE = 'y', LAMP = 'u', CLOTH = 'z', WATER = 'a', WET = 'g', SOLID = 'x', FIRE = 'm', DYE = 'd';
 /** Things that a scene has room for, besides simulations. */
-export const THINGS = 12;
+export const THINGS = 30;
 export const LOOKS: LookKind[] = ['real', 'traced', 'toon', 'anime', 'painted'];
 const toon = (q: Record<string, number>) => q.look === 2, drawn = (q: Record<string, number>) => q.look === 2 || q.look === 3, painted = (q: Record<string, number>) => q.look === 4, traced = (q: Record<string, number>) => q.look === 1;
 

@@ -36,6 +36,8 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(F,f,0),v=texelFetch
     {vec2 z=vec2(N.n.xz),e=vec2(1.3,0.),q=p.xz/z;vec2 g=vec2(texture(LAY,q+e.xy/z).x-texture(LAY,q-e.xy/z).x,texture(LAY,q+e.yx/z).x-texture(LAY,q-e.yx/z).x);float m=length(g);if(m>1e-3)to.xz+=g/m*min(m*.35,.1)*(1.-smoothstep(.7,1.5,texture(LAY,q).x)*1.6)/H;}
    v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
   else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.3+.7*big),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
+  // What drifts back to where a paddle pushes would pile up there.
+  if(all(greaterThan(p.xyz,QA))&&all(lessThan(p.xyz,QB)))p.w-=DT*3.;
   p.xyz+=v.xyz*DT;float d=tri(W,p.xyz,N).w;if(d<0.){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}p.xyz+=normalize(g+1e-5)*-d;v.xyz*=.5;if(full<.3)p.w-=DT*5.;}
   vec3 lo=vec3(1.02),hi=vec3(N.n)-1.02;for(int i=0;i<3;i++){if(p[i]<lo[i]){if(LO[i]>.5){p[i]=lo[i];v[i]=max(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}if(p[i]>hi[i]){if(HI[i]>.5){p[i]=hi[i];v[i]=min(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}}
   o=p;o2=v;}`;
@@ -74,7 +76,9 @@ const SOFT = `flat in vec4 col;flat in vec4 way;flat in vec4 sun;flat in float s
 /** A picture of a net of bubbles that repeats: bright where walls of bubbles are, dark in the holes. Big holes with small ones between them. */
 const NETS = `out vec4 o;vec2 at2(ivec2 c,int m,int s){c=(c%m+m)%m;return vec2(h13(ivec3(c,s),3),h13(ivec3(c,s),4));}
 float net(vec2 p,int m,int s){vec2 i=floor(p),f=p-i;float a=9.,b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),r=g+at2(ivec2(i+g),m,s)-f;float d=length(r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return b-a;}
-void main(){vec2 q=u;float a=net(q*16.,16,1),b=net(q*40.,40,2),c=net(q*96.,96,5);float w=max(1.-smoothstep(.0,.55,a),(1.-smoothstep(0.,.5,b))*.8);o=vec4(clamp(w*.85+(1.-smoothstep(0.,.5,c))*.3,0.,1.));}`;
+float all_(vec2 q){float a=net(q*16.,16,1),b=net(q*40.,40,2),c=net(q*96.,96,5);float w=max(1.-smoothstep(.0,.55,a),(1.-smoothstep(0.,.5,b))*.8);return clamp(w*.85+(1.-smoothstep(0.,.5,c))*.3,0.,1.);}
+// The pattern, and which way it leans.
+void main(){float a=all_(u);vec2 e=vec2(1./256.,0.);o=vec4(a,vec2(all_(u+e)-a,all_(u+e.yx)-a)*.5+.5,1.);}`;
 /** Seconds after which the pattern of the foam starts anew. */
 const TURN = 3;
 export class Foam {
