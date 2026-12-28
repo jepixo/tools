@@ -81,6 +81,19 @@ A phone draws in small tiles, and every trip between its memory and a tile costs
 - On a phone the same, with rests, and with one picture that never changes at the start, in between and at the end. It shows how much the phone itself slows down when it gets warm.
 - Dec 28, on such a Mac, that morning's version against the one after these changes, pictures a second, view moves and everything moves: Toon 92 to 96 and 88 to 91, Anime 38 to 66 and 39 to 58, Realistic 75 to 76 and 40 to 61, Painted 50 to 49 and 35 to 37, light through glass 35 to 72.
 
+- Dec 28, on a phone with a Mali-G610 MC6, in the studio's own preview at 1280x720, Realistic, pictures a second. The first column is an earlier build of the same day, the second the one without two copies that every finished picture made on its way to the screen:
+
+| Scene | first play | again from the cache |
+|---|---|---|
+| Hero in a cape | 21 to 21 | 45 to 53 |
+| Pillow | 19 to 30 | 40 to 55 |
+| Over a box and ball | 16 to 19 | 38 to 48 |
+| Bean bag | 18 to 23 | 37 to 54 |
+| Flag | 30 | 53 |
+| T-shirt | 26 to 27 | 43 to 44 |
+
+An empty scene went from 34 to 60, which is what the screen shows at most (61 without any scene). A picture on its way to the screen took 5.8 ms before and 3.5 ms after. From start to end the phone kept its speed (28, 28, 29). So copies between passes cost a phone more than what is drawn, and there is nothing fixed left to save.
+
 ## Fire in a scene
 The flames are drawn on top of the picture, up to the closest thing at each point. Their light becomes a lamp. What mirrors them sees a small picture of the fire that stands upright where it burns and always looks at who looks at it.
 
