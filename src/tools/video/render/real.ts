@@ -24,7 +24,9 @@ vec4 LIT_=vec4(1.),APART_=vec4(1.);
 vec4 aura(Pt s,vec3 r,out float open){if(HAS>0&&s.sheer<=0.){vec2 z=vec2(textureSize(HAZE,0)),q=gl_FragCoord.xy*.5-.5,f=fract(q);ivec2 i=ivec2(floor(q));float d=length(s.p-EYE),w=0.;vec4 a=vec4(0.),l=a,lo=vec4(1.),hi=a;float o=0.;for(int k=0;k<4;k++){ivec2 e=ivec2(k&1,k>>1),p=clamp(i+e,ivec2(0),ivec2(z)-1);vec4 g=texelFetch(HAZED,p,0);float m=max(dot(g.xyz,s.g),0.);m*=m;m*=m;float x=((e.x>0?f.x:1.-f.x)*(e.y>0?f.y:1.-f.y)+.01)*(m+1e-4)*exp(-abs(g.w-d)/(d*.012))+1e-9;a+=texelFetch(HAZE,p,0)*x;o+=texelFetch(HAZE2,p,0).r*x;vec4 q=texelFetch(HAZEL,p,0);l+=q*x;if(x>1e-6){lo=min(lo,q);hi=max(hi,q);}w+=x;}LIT_=l/w;APART_=w>1e-3?hi-lo:vec4(1.);open=o/w;return a/w;}return heaven(s.p,s.g,r,vec2(0.),open);}
 /** Only along the edges of a shadow every point has to look for itself. */
 float reaches(int i,Pt s,float fl){return HAS>0&&s.sheer<=0.&&APART_[i]<.22?LIT_[i]:seen(i,s.p+s.g*SLIP*(.5+1.5*(1.-fl)));}
-vec3 lit(Pt s){vec3 sum=vec3(0.),shine=vec3(0.);float nv=max(dot(s.n,s.v),0.),open;vec3 r=reflect(-s.v,s.n);vec4 h=aura(s,r,open);
+vec3 lit(Pt s){vec3 sum=vec3(0.),shine=vec3(0.);float nv=max(dot(s.n,s.v),0.),open;
+  /* At the outline of a fold everything shines, but only in a sliver of a point. Taken for the whole point it made light specks. So nobody looks more along a surface than it turns within a point. */
+  nv=max(nv,min(.4,length(fwidth(normalize(zN)))));vec3 r=reflect(-s.v,s.n);vec4 h=aura(s,r,open);
   for(int i=0;i<MANY;i++){float far;vec4 l=lamp(i,s.p,far);float fl=dot(s.g,l.xyz);if(l.w<=0.||(fl<=0.&&s.through<=0.))continue;float more=LP[i].w<.5?LA[i].w*.5:.5*min(.25,LP[i].w>1.5?.02:LA[i].w/far);vec3 c=LC[i].rgb*l.w;
     if(fl>0.){float k=reaches(i,s,fl)*smoothstep(0.,.12,fl);vec3 z=k+gathered(i,s.p);if(z.r+z.g+z.b>0.){vec3 a,b;answer(s,l.xyz,more,a,b);/*OWN*/sum+=a*c*z*(1.-s.through*.35);shine+=b*c*z;}}
     else{float k=seen(i,s.p-s.g*SLIP*2.);sum+=c*k*-fl*s.through*s.base*mix(vec3(1.),s.base/max(max(s.base.r,max(s.base.g,s.base.b)),.05),.5);}}

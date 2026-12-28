@@ -147,6 +147,8 @@ They have no surface that strokes could stay on, so their layer is painted by it
 What a patch brings is judged by all that its ray carries, not by how bright it is after being blurred: under a soft lamp each is very faint, and there are a hundred thousand of them. Where they are blurred further than they lie apart, one in 4, 16 or more stands for its neighbours, and one white patch for all colours. Pictures that are kept add them up in full numbers where the graphics card can do that. Each patch is as slanted as what it lands on, so that the test for how deep it lies holds at its edges too.
 
 ### Exports of glass and water
+Everything shines when it is seen from the side, and at the outline of a fold that sliver is far thinner than a point. A point that is only partly covered is lit past the edge of its triangle, so it took that shine for all of it: light specks on cloth. Now nothing counts as seen from further aside than the surface turns within one point (`lit`, `nv`). A large ball keeps its rim. Specks along seams were something else: gaps between pieces with the body behind.
+
 Edges that are seen through water or in a mirror are found by rays, so the usual smoothing of edges does not know them. An export in Realistic with such things is drawn at twice the size and made smaller (`Ask.fine`). The preview is not.
 
 One such picture can keep a graphics chip busy for seconds, and then the browser takes the chip away and everything turns black. That happened on a Mac with the tank at 1280 wide. So whatever follows rays is drawn in sixteen pieces there, and the chip is let go after each.
