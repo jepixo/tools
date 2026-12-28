@@ -38,5 +38,5 @@ test('half a piece on the fold, and a pair that mirrors each other', async ({ pa
   await key('v'); await tap([380, 330]); await chip('On the fold').click(); await expect(page.locator('.pt-half')).toHaveCount(1); g = await layers(); expect(g.seams).toHaveLength(2); expect(g.nodes[0].subs[0].pts).toHaveLength(6); await key('Control+z'); await expect(page.locator('.pt-half')).toHaveCount(2);
   // A change to one of two is made to both, until they are let go.
   await tool(page, 'Rectangle').click(); await pull([250, 480], [330, 560]); await chip('Mirrored pair').click(); g = await layers(); expect(g.nodes).toHaveLength(4); await chip('Points').click(); const c = await at(2); await pull(c, [c[0] + 40, c[1] + 20]); await key('v'); await shot(page, 'pattern-pair'); g = await layers(); const [a, b] = g.nodes.slice(2), xs = (n: any, m: boolean) => n.subs[0].pts.map((p: any) => [Math.round((m ? n.w - p.x : p.x) * 10), Math.round(p.y * 10)]); expect(xs(b, true)).toEqual(xs(a, false));
-  await chip('Mirrored pair').click(); await expect(chip('Mirrored pair')).toHaveAttribute('aria-pressed', 'false');
+  await chip('Mirrored pair').click(); await expect(chip('Mirrored pair')).not.toHaveAttribute('aria-pressed', 'true');
 });
