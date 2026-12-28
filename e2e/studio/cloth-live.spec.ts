@@ -4,12 +4,13 @@ import { enter, reach, test } from './kit';
 /* Cloth in the player itself, not in an export: on a page as large as a phone, somebody adds a scene and presses play. */
 test.use({ size: 'upright' });
 interface Seen { /** Points of the cape and of the person's back. */ cape: number; person: number; /** Pictures that differ from the one before. */ news: number; said: string[] }
-for (const [how, silent] of [['beside the page', false], ['in the page when its worker stays silent', true]] as const) test(`a hero in a cape plays in the preview, worked out ${how}`, async ({ page }) => {
+for (const [how, silent, rests] of [['beside the page', false, false], ['beside the page after the film stood still', false, true], ['in the page when its worker stays silent', true, false]] as const) test(`a hero in a cape plays in the preview, worked out ${how}`, async ({ page }) => {
   test.setTimeout(240_000); page.setDefaultTimeout(60_000); if (silent) await page.context().route(/cloth\.worker/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'onmessage = () => {};' }));
   await page.addInitScript(reach); await enter(page, 'video-studio');
   await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d')!; g.fillStyle = '#9fb4c0'; g.fillRect(0, 0, 640, 360); await window.S().take([new File([await new Promise<Blob>((r) => c.toBlob((b) => r(b!)))], 'backdrop.png', { type: 'image/png' })], true); }); await expect.poll(() => page.evaluate(() => window.S().project.clips.length)).toBe(1);
   await page.evaluate(() => { const s = window.S(), id = s.project.clips[0].id; s.onClip(id, { to: 4 }); s.select({ kind: 'clip', id }); s.show('nodes', { mode: 'nodes' }); }); await page.locator('button[aria-label="Add a node"]:visible').first().click();
-  const find = page.getByPlaceholder('Find a node').last(); await find.fill('Hero in a cape'); await find.press('Enter'); await page.evaluate(() => { const s = window.S(); s.setLoop(true); s.engine.quality = 0.25; s.engine.seek(0); s.engine.play(); });
+  const find = page.getByPlaceholder('Find a node').last(); await find.fill('Hero in a cape'); await find.press('Enter'); await page.evaluate(() => { const s = window.S(); s.setLoop(true); s.engine.quality = 0.25; s.engine.seek(0); });
+  const play = () => page.evaluate(() => window.S().engine.play()); if (!rests) await play();
   const watch = (ms: number) => page.evaluate(async (ms) => {
     const c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d', { willReadFrequently: true })!, o: Seen = { cape: 0, person: 0, news: 0, said: [] }; let was: Uint8ClampedArray | undefined; const end = performance.now() + ms;
     while (performance.now() < end) {
@@ -19,6 +20,8 @@ for (const [how, silent] of [['beside the page', false], ['in the page when its 
       o.cape = Math.max(o.cape, red); o.person = Math.max(o.person, pale); if (diff > 40 && red > 8) o.news++; const said = document.querySelector('.ms-news')?.textContent; if (said && !o.said.includes(said)) o.said.push(said);
     } return o;
   }, ms) as Promise<Seen>;
+  // A picture that was made while the film stood still must not stay when it plays.
+  if (rests) { for (let i = 0; i < 20 && (await watch(1500)).cape < 20; i++); await page.waitForTimeout(6000); await play(); await page.waitForTimeout(1500); }
   const seen: Seen = { cape: 0, person: 0, news: 0, said: [] }; for (let i = 0; i < 12 && !(seen.news > 5 && seen.person > 3 && (!silent || seen.said.length)); i++) { const s = await watch(8000); seen.cape = Math.max(seen.cape, s.cape); seen.person = Math.max(seen.person, s.person); seen.news += s.news; seen.said.push(...s.said); }
   console.log('LIVE', how, JSON.stringify(seen)); expect(seen.cape, 'the cape is there').toBeGreaterThan(20); expect(seen.person, 'the person is there').toBeGreaterThan(3); expect(seen.news, 'and they move').toBeGreaterThan(5); if (silent) expect(seen.said.join(), 'and the player says why it is slow').toContain('in the page itself');
 });
