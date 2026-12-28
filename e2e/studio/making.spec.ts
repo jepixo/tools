@@ -5,7 +5,7 @@ import JSZip from 'jszip';
 import { open } from '../kit';
 import { got, save } from './files';
 import { wav } from '../fixtures';
-import { at, choose, enter, expect, finger, menu, press, reach, test, undo } from './kit';
+import { at, choose, dropOn, enter, expect, finger, menu, press, reach, test, undo } from './kit';
 import { level, wave } from './sound';
 
 const begin = async (page: Page, song: string) => { await page.getByRole('button', { name: new RegExp(`^${song}`) }).click(); await expect.poll(() => page.evaluate(() => window.A().project.tracks.length)).toBeGreaterThan(2); };
@@ -116,4 +116,23 @@ test('two tabs write in the same clip, and each undoes only their own', async ({
   await begin(page, 'House'); await expect(page.locator('.pj-open').first()).toHaveClass(/is-saved/, { timeout: 15_000 }); const other = await page.context().newPage(); await other.addInitScript(reach); await open(other, 'audio-studio'); await other.locator('.pj-card .pj-pic').first().click(); await expect(other.locator('.pj')).toHaveCount(0); await expect(other.locator('.pj-crowd')).toBeVisible();
   const count = (p: Page) => p.evaluate(() => window.A().project.tracks[1].clips[0].notes.length), add = (p: Page, n: number) => p.evaluate((n) => { const a = window.A(), k = a.project.tracks[1], c = k.clips[0]; a.band.setNotes({ track: k.id, clip: c }, (l: any[]) => [...l, { id: `x${n}`, p: n, t: 0, d: 1, v: 0.8 }]); }, n);
   const had = await count(page); expect(await count(other)).toBe(had); await add(page, 90); await expect.poll(() => count(other)).toBe(had + 1); await add(other, 91); await expect.poll(() => count(page)).toBe(had + 2); await undo(page); await expect.poll(async () => [await count(page), await count(other)]).toEqual([had + 1, had + 1]); expect(await other.evaluate(() => window.A().project.tracks[1].clips[0].notes.some((n: any) => n.id === 'x91'))).toBe(true);
+});
+
+at(['desktop', 'upright', 'sideways'], () => {
+  test('clips and scenes are started and stopped with a tap, in time', async ({ aud: page, size }) => {
+    await begin(page, 'House'); await page.evaluate(() => { const a = window.A(); a.band.tune({ bpm: 180 }); a.band.show('launch'); }); await page.waitForTimeout(500); const hit = async (l: ReturnType<Page['locator']>) => { await l.scrollIntoViewIfNeeded(); if (size === 'desktop') await l.click(); else await l.tap(); };
+    const on = () => page.evaluate(() => { const a = window.A(), q = a.band.player.stage; return a.project.tracks.map((k: any) => { const c = q.get(k.id); return c?.scene ? a.project.scenes.find((x: any) => x.id === c.scene).name : ''; }); }), cell = (r: number, c: number) => page.locator('.lp-row:not(.is-names)').nth(r).locator('.lp-cell').nth(c).locator('.lp-go');
+    await hit(cell(0, 0)); await expect.poll(async () => (await on())[0], { timeout: 8000 }).toBe('Intro'); await hit(page.locator('.lp-row:not(.is-names)').nth(1).locator('.is-scene .lp-go')); await expect.poll(on, { timeout: 8000 }).toEqual(['Verse', 'Verse', 'Verse', 'Verse']);
+    await hit(cell(1, 1)); await expect.poll(async () => (await on())[1], { timeout: 8000 }).toBe(''); expect((await on())[0]).toBe('Verse');
+  });
+  test('everything that is changed can be undone, down to the first step, and done again', async ({ aud: page }) => {
+    await begin(page, 'Lo-fi'); const state = () => page.evaluate(() => { const p = window.A().project; return JSON.stringify([p.set, p.scenes, p.master, p.tracks.map((k: any) => ({ ...k, clips: k.clips.map(({ buffer: _, ...c }: any) => c) }))]); }), seen = [await state()];
+    const does: ((a: any) => void)[] = [(a) => a.band.tune({ bpm: 101 }), (a) => a.band.cast({ kind: 'wave', name: 'Church', p: {} }, a.project.tracks[1].id), (a) => a.band.setNotes({ track: a.project.tracks[0].id, clip: a.project.tracks[0].clips[0] }, (l: any[]) => l.slice(2)), (a) => a.patchTrack(a.project.tracks[2].id, { gain: 0.4 }), (a) => a.band.setInst(a.project.tracks[1].id, (l: any[]) => l.map((d) => ({ ...d, p: { ...d.p, level: 0.3 } }))), (a) => a.setMaster(0.7), (a) => a.band.tune({ key: 5, scale: 1 }), (a) => a.edit((l: any[]) => l.slice(0, 2))];
+    for (const f of does) { await page.evaluate(`(${f.toString()})(window.A())`); await page.waitForTimeout(700); const now = await state(); expect(now, f.toString()).not.toBe(seen.at(-1)); seen.push(now); }
+    for (let i = seen.length - 2; i >= 0; i--) { await undo(page); expect(await state(), `undoing ${does[i]}`).toBe(seen[i]); } for (let i = 1; i < seen.length; i++) { await page.locator('button[aria-label^="Redo"]:visible').first().click(); await page.waitForTimeout(200); expect(await state(), `again ${does[i - 1]}`).toBe(seen[i]); }
+  });
+});
+test('a MIDI file dropped on the timeline becomes tracks with instruments', async ({ aud: page }) => {
+  await begin(page, 'House'); await press(page, 'Export', false); const box = page.locator('.is-project').filter({ has: page.locator('.is-go') }); await box.getByRole('radio', { name: 'MIDI' }).or(box.getByRole('button', { name: 'MIDI', exact: true })).first().click(); const [m] = await Promise.all([page.waitForEvent('download'), box.locator('.is-go button').click()]), bytes = (await got(m)).bytes;
+  await dropOn(page, '.ms-lines, .ms', { name: 'mine.mid', type: 'audio/midi', bytes }); await expect.poll(() => page.evaluate(() => window.A().project.tracks.filter((k: any) => k.inst?.length && k.clips.some((c: any) => c.notes)).length)).toBe(8);
 });
