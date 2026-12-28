@@ -7,7 +7,7 @@ import { bare, portOf } from './shade';
 /* Tracks as part of a project, and places on them. A place says where something is that was found in a film: on the ground, on a wall, on a car. What hangs on it is worked out anew for every picture, so nothing has to be placed again when the film is tracked again. */
 
 /** The ground or a wall. */
-export interface Side { o: V3; n: V3; right: V3; wide: number; tall: number; /** How sure it is, 0 to 1. */ sure: number; /** Somebody set it by hand, so that tracking again leaves it alone. */ hand?: boolean }
+export interface Side { o: V3; n: V3; right: V3; wide: number; tall: number; /** How sure it is, 0 to 1. */ sure: number; /** Somebody set it by hand, so that tracking again leaves it alone. */ hand?: boolean; /** Somebody drew it from where it meets the ground up to its top, so it is known where it ends. */ drawn?: boolean }
 /** Something flat that was followed, or a thing that moves by itself. */
 export interface Held { list: { t: number; p: Pt[] }[]; /** How long a picture of the film lasts, where every one of them was looked at. */ every?: number; at: number; shape?: Shape; sure: number; hand?: boolean }
 export interface Track {
@@ -89,13 +89,13 @@ export function spotAt(t: Track, c: Chain, now: number, tall = 1): Spot | undefi
   return { at: [mid[0], mid[1]], size: (size * f.far * long) / mid[2], turn: lean(shot) - lean(first), spin, eye, wide: (2 * half * s.focal * long) / mid[2], quad: q.every(ok) ? q.map((p): Pt => [p[0], p[1]]) : undefined, lay: (x, y) => { const p = corner(x * one * size, -y * one * size); return ok(p) ? [p[0], p[1]] : undefined; } };
 }
 /** What a fire on a place shines on, as the camera sees it at a moment: ahead is z, down is y, and one step is as long as the place is wide. `lens` is how far away one step is that fills the width of the picture. The sides are the ground and the walls, each as a direction and how far along it they lie. */
-export interface Around { lens: number; at: V3; up: V3; sides: [number, number, number, number][] }
+export interface Around { lens: number; at: V3; up: V3; sides: [number, number, number, number, /** How high it goes, along `up`. */ number][] }
 export function aroundAt(t: Track, c: Chain, now: number): Around | undefined {
   const s = cameraIn(t), g = s && !c.out.startsWith('thing') ? framed(t, c) : null, sides = [t.ground, ...t.walls].filter((x): x is Side => !!x);
   // Without a space of which something is known it shines on a wall just behind it, straight across.
-  if (!s || !g || s.turns || !sides.length) { const p = spotAt(t, c, now); return p && !p.behind ? { lens: 1, at: [(p.at[0] - 0.5) / p.wide, ((p.at[1] - 0.5) * t.high) / p.wide, 1 / p.wide], up: [0, -1, 0], sides: [[0, 0, -1, -1 / p.wide - 0.6]] } : undefined; }
-  const shot = shotAt(s, now), one = 2 * g.f.half, way = (d: V3): V3 => [0, 1, 2].map((i) => shot.r[i * 3] * d[0] + shot.r[i * 3 + 1] * d[1] + shot.r[i * 3 + 2] * d[2]) as V3, put = (p: V3): V3 => { const q = way(p); return [0, 1, 2].map((i) => (q[i] + shot.t[i]) / one) as V3; };
-  return { lens: lensAt(s, shot), at: put(g.f.o), up: way(t.ground?.n ?? g.f.n), sides: sides.map((x) => { const n = way(x.n); return [...n, dot(n, put(x.o))]; }) };
+  if (!s || !g || s.turns || !sides.length) { const p = spotAt(t, c, now); return p && !p.behind ? { lens: 1, at: [(p.at[0] - 0.5) / p.wide, ((p.at[1] - 0.5) * t.high) / p.wide, 1 / p.wide], up: [0, -1, 0], sides: [[0, 0, -1, -1 / p.wide - 0.6, 1e4]] } : undefined; }
+  const shot = shotAt(s, now), one = 2 * g.f.half, way = (d: V3): V3 => [0, 1, 2].map((i) => shot.r[i * 3] * d[0] + shot.r[i * 3 + 1] * d[1] + shot.r[i * 3 + 2] * d[2]) as V3, up = way(t.ground?.n ?? g.f.n), put = (p: V3): V3 => { const q = way(p); return [0, 1, 2].map((i) => (q[i] + shot.t[i]) / one) as V3; };
+  return { lens: lensAt(s, shot), at: put(g.f.o), up, sides: sides.map((x) => { const n = way(x.n), o = put(x.o); return [...n, dot(n, o), x.drawn ? dot(up, o) + x.tall / 2 / one : 1e4]; }) };
 }
 /** On something that was followed by itself. It has no space around it that is known, only its surface, and how far back its parts are. */
 function onThing(t: Track, c: Chain, now: number, tall: number): Spot | undefined {

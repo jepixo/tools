@@ -69,7 +69,7 @@ function shining(n: ColourNode, c: Chain, track: Track, v: View): ColourNode {
   const { on: _, ...ins } = n.ins ?? {}, a = aroundAt(track, c, v.now), s = spotAt(track, c, v.now); void _; if (!a || !s) return { ...n, ins };
   // From the layer's picture to the film's, which both are straight ways: three corners tell all.
   const o = v.put([0, 0]), u = v.put([1, 0]), w = v.put([0, 1]), [ax, ay, bx, by] = [u[0] - o[0], u[1] - o[1], w[0] - o[0], w[1] - o[1]], m = ax * by - ay * bx || 1, film = (X: number, Y: number): Pt => { const p = X - o[0], q = Y - o[1]; return [(p * by - q * bx) / m, (q * ax - p * ay) / m]; }, ray = (p: Pt): Pt => [(p[0] - 0.5) / a.lens, ((p[1] - 0.5) * track.high) / a.lens], r0 = ray(film(0, 0)), r1 = ray(film(1, 0)), r2 = ray(film(0, 1));
-  const high = 0.9 * (n.v['s.firelight.high'] ?? 1), at = a.at.map((x, i) => x + a.up[i] * high), sides = Array.from({ length: SIDES + 1 }, (_, i) => a.sides[i] ?? [0, 0, 0, 0]), foot = v.put(s.at), wide = s.wide * v.wide * 2, tall = (wide * 1.5) / v.high, val = [r0[0], r1[0] - r0[0], r2[0] - r0[0], r0[1], r1[1] - r0[1], r2[1] - r0[1], ...at, ...sides.flat(), foot[0], 1 - foot[1] + tall * 0.5, wide, tall, 1];
+  const high = 0.9 * (n.v['s.firelight.high'] ?? 1), at = a.at.map((x, i) => x + a.up[i] * high), sides = Array.from({ length: SIDES + 1 }, (_, i) => a.sides[i] ?? [0, 0, 0, 0, 0]), foot = v.put(s.at), wide = s.wide * v.wide * 2, tall = (wide * 1.5) / v.high, val = [r0[0], r1[0] - r0[0], r2[0] - r0[0], r0[1], r1[1] - r0[1], r2[1] - r0[1], ...at, ...sides.flat(), ...a.up, foot[0], 1 - foot[1] + tall * 0.5, wide, tall, 1];
   return { ...n, ins, v: { ...n.v, ...Object.fromEntries(LIT.map((k, i) => [`s.firelight.${k}`, val[i]])) } };
 }
 
