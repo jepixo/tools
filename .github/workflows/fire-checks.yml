@@ -32,7 +32,7 @@ jobs:
     if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2' || github.ref_name == 'fire-checks-3'
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 150
-    strategy: { fail-fast: false, max-parallel: 4, matrix: { include: [{ name: mac3, os: macos-15, what: 'studio/why' }] } }
+    strategy: { fail-fast: false, max-parallel: 4, matrix: { include: [{ name: road, what: 'studio/road' }, { name: track16, what: 'studio/tracker studio/places studio/solver' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -42,14 +42,14 @@ jobs:
       - run: npm ci
       - run: npm run test:e2e -- ${{ matrix.os && '-c mac.config.ts' || '' }} ${{ matrix.what }} 2>&1 | grep -v 'WebServer\|^$'
         shell: bash
-        env: { NAME: "${{ matrix.name }}", WHY: "1" }
+        env: { NAME: "${{ matrix.name }}" }
 
       - name: Lay the pictures on a branch of their own
         if: always()
         run: |
           [ -d out ] || exit 0
           git checkout -q --orphan fire-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/fire-out-$NAME
-        env: { NAME: "${{ matrix.name }}", WHY: "1" }
+        env: { NAME: "${{ matrix.name }}" }
   all:
     if: github.ref_name == 'fire-checks-all'
     runs-on: ubuntu-latest
