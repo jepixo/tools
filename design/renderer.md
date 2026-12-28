@@ -4,14 +4,14 @@ One renderer for everything that has a shape in the Video Studio: cloth, water, 
 The goal: it looks good as soon as it is added, it is fast on a phone, and every detail can be opened later.
 
 ## The three looks
-- **Toon**: light in steps, coloured shadows, a rim of light, ink lines. The lightest to draw. It makes the drawing cheaper, not the physics: a heavy simulation is as heavy as before and still needs baking.
+- **Toon**: light in steps, coloured shadows, a rim of light, ink lines that fade on what is only a few points thick. The lightest to draw. It makes the drawing cheaper, not the physics: a heavy simulation is as heavy as before and still needs baking.
 - **Realistic**: real materials, soft shadows, light from all around, reflections. Live, while the film plays.
 - **Ray traced**: follows light as it bounces. Also on a phone. It starts from the Realistic picture and gets cleaner for as long as nothing changes. An export takes as many passes as were asked for.
 
 All three read the same scene. An empty scene has no floor. Shadows only fall on things that are there: a plane, a floor, a box, or something that stands in for what is in the footage and only catches shadows.
 
 Two more are being tried (`anime.ts`, `paint.ts`), not in the studio yet:
-- **Anime**: as an animator would draw it. Light is gathered in a picture of its own, evened out within each thing, and only then cut into flat shapes. Lines swell, thin out and change a little with every drawing, and a drawing is held for two or three pictures. Everything in a drawing is from the one moment that it was made for (twelve a second), however late its picture comes: things, cloth, person and water. What flies fast is drawn long, but only solid things: cloth has a shape of its own in every moment. Fabric has no spot of light on it, only silk, foil, leather, metal and plastic do.
+- **Anime**: as an animator would draw it. Light is gathered in a picture of its own, evened out within each thing, and only then cut into flat shapes. Lines fade where a thing is only a few points thick in the picture, as in Toon: a rope far away would be all line, and flicker. How thick it is, is how much of the same surface lies around a point: smooth from picture to picture, and the same for ropes, fingers and folds. Lines swell, thin out and change a little with every drawing, and a drawing is held for two or three pictures. Everything in a drawing is from the one moment that it was made for (twelve a second), however late its picture comes: things, cloth, person and water. What flies fast is drawn long, but only solid things: cloth has a shape of its own in every moment. Fabric has no spot of light on it, only silk, foil, leather, metal and plastic do.
 - **Painted**: every stroke has a place of its own on a thing and stays there. It follows folds, or the lines of equal light around a body. Its colour, size and thickness come from the light at its place.
 
 All read the same scene. Changing the look changes no other setting.
@@ -85,7 +85,8 @@ A phone draws in small tiles, and every trip between its memory and a tile costs
 The flames are drawn on top of the picture, up to the closest thing at each point. Their light becomes a lamp. What mirrors them sees a small picture of the fire that stands upright where it burns and always looks at who looks at it.
 
 ## Light that glass and metal gather
-`focus.ts`. Seen from each lamp, a grid of rays goes to every thing of glass or bare metal, and each is followed until it lands. There it leaves a soft patch that is as wide as the gap to its neighbours and as bright as its light is then spread. All patches are added up in a map that lies on the scene like a shadow map, so whatever is lit only needs one look more. Realistic keeps the map until something moves. Ray traced makes one for each pass with other rays, so it gets finer.
+`focus.ts`. Seen from each lamp, a grid of rays goes to every thing of glass or bare metal, and each is followed until it lands. There it leaves a soft patch that is as wide as the gap to its neighbours and as bright as its light is then spread. All patches are added up in a map that lies on the scene like a shadow map, so whatever is lit only needs one look more. Realistic keeps the map until something moves. Ray traced makes one for each pass with other rays, and the patches get smaller from pass to pass, so lines get sharper without grain (progressive photon maps, Hachisuka and others, 2008). Standing still and in exports there are twice as many rays each way as while the film plays. The map starts at the lamp and not at the eye: light that comes through water outside of the picture lands in it all the same.
+Ray traced takes this light out before it takes out grain, and puts it back after, as it does with the colours of things. Behind glass and water, grain is taken out by what lies there and not by the surface in front of it. Without either, 32 passes showed a blur where there are lines and a box on the ground.
 For the rainbow, a red and a violet ray are followed, and all colours in between land between the two. Dials on 3D Scene: Light gathered by glass, Rainbow.
 
 ## How the others plug in
