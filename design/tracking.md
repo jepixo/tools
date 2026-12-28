@@ -138,10 +138,21 @@ Around a fox's head, 50 stills with gaps, where the camera is known from COLMAP:
 
 What does not work yet:
 
-- A drive at 100 km/h with only 6 pictures a second: no camera.
 - The lens, where the film hardly tells it. See below.
-- A real zoom during the shot. The lens is taken as one length, so a zoom comes out as a step forward. Marks stay put, near and far things do not fit together.
+- A zoom that goes on at one pace from the first to the last picture while the camera walks or drives on. It looks the same as going forward faster, so it comes out as that. Things stay where they are put. A zoom in a dense forest, where the spots are soon gone, is not found either.
 - A cut to another side of a thing ends the solve there.
+
+### A zoom during the shot (`zoom.ts`)
+
+In the picture a longer lens looks nearly like going forward. The joint solve alone does not tell them apart: started without a zoom it stays there, 38 to 42% off. But who drives or walks does so all the time, and a zoom begins and ends. So first the pace at which the picture grows is measured (`growth`), and what stands out from the pace before and after is taken for a zoom (`zooms`). Then the film is worked out once more without it, and the joint solve sets the lens of every picture (`refine` with `zoom`). Two things decide which answer counts (`merit`): how much of what was seen it explains, and how evenly the camera goes. A zoom that was taken for a move makes the camera rush forward for a moment. The answer with a zoom has to be a tenth better.
+
+A film only pays for this when something stands out, with one or two more solves. `Shot.z` says how many times as long the lens is as in the first picture, and is missing in a film without a zoom.
+
+Made-up zooms of 60% over real films, how far the way of the camera is off, before and after: drive 27% and 1%, walk 10% and 0.3%, along a wall 16% and 3%, zooming out along a wall 8%, another drive 3%, a street at night 10%, a robot with a camera that hardly moves 15 to 59% (its lens is 2 to 5% off). None of twelve films without a zoom got one.
+
+### Few pictures a second
+
+At six pictures a second the road in front of a car jumps and grows from one picture to the next. New spots now start with the movement of the ones around them, and a lost one is looked for where its surroundings went, turned and stretched like them. Every fourth picture of a drive at 25 a second: the way of the camera is 0.6% off (it was nonsense before), marks shake by 0.21 pixels as usual and 0.32 at most. Of thirteen films at 4 to 12 pictures a second, eleven are within 3% of what comes out with all pictures. The robot is 5% off, the forest road 17%.
 
 ### The lens
 

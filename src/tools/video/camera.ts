@@ -1,7 +1,7 @@
 /** Works out how the camera moved from a video alone. Many small spots are followed through all pictures, and then one set of places in space and one path of the camera are looked for that explain all of them at once. */
 import { filled, refine, thinned, unzoomed } from './refine';
 import { merit, zooms } from './zoom';
-import { around, pairs } from './leap';
+import { around, pairs, type Pair as Jump } from './leap';
 import { goTo } from './track';
 
 export const WIDE = 512;
@@ -34,7 +34,7 @@ const chase = (a: Level[], b: Level[], x: number, y: number, vx: number, vy: num
 interface Live { path: Path; x: number; y: number; vx: number; vy: number; /** The picture and the place it is compared with, so that small errors do not add up. */ home: Level; hx: number; hy: number }
 /** Follows spots through the pictures it is handed. */
 export function spotter(high: number, most = 180, within?: (x: number, y: number) => boolean, /** How much detail a spot needs. */ least = 700) {
-  const paths: Path[] = []; let live: Live[] = [], was: Level[] | null = null, k = 0;
+  const paths: Path[] = []; let live: Live[] = [], was: Level[] | null = null, k = 0, /** How the spots went last. */ flow: Jump[] = [];
   const share = (x: number, y: number, w: number, h: number) => [(x + 0.5 - w / 2) / w, (y + 0.5 - h / 2) / w];
   const plant = (a: Level) => {
     const cell = Math.sqrt((a.w * a.h) / most), cols = Math.ceil(a.w / cell), rows = Math.ceil(a.h / cell), full = new Uint8Array(cols * rows), best: ({ x: number; y: number; q: number } | undefined)[] = []; for (const l of live) full[Math.min(rows - 1, (l.y / cell) | 0) * cols + Math.min(cols - 1, (l.x / cell) | 0)] = 1;
@@ -43,12 +43,15 @@ export function spotter(high: number, most = 180, within?: (x: number, y: number
   };
   return { paths, next(d: Grey, w: number) {
     const now = pyramid(d, w, Math.round(w * high)), a = now[0];
-    if (was) { const old = was, before = live; live = live.filter((l) => {
+    if (was) { const old = was, before = live, stood = new Map(live.map((l) => [l, [l.x, l.y]])); if (flow.length >= 12) for (const l of live) if (l.path.at.length === 2) { const g = around(flow, l.x, l.y); if (g) { l.vx = g.x - l.x; l.vy = g.y - l.y; } } live = live.filter((l) => {
       const f = chase(old, now, l.x, l.y, l.vx, l.vy) ?? chase(old, now, l.x, l.y, 0, 0); if (!f || f[2] < 0.55) return false; const b = chase(now, old, f[0], f[1], l.x - f[0], l.y - f[1]); if (!b || Math.hypot(b[0] - l.x, b[1] - l.y) > 0.8) return false;
       let [x, y] = f; const fine = step(l.home, a, l.hx, l.hy, x, y, 14); if (fine && fine[2] > 0.72 && Math.hypot(fine[0] - x, fine[1] - y) < 2) { x = fine[0]; y = fine[1]; } if (!fine || fine[2] < 0.82) { l.home = a; l.hx = x; l.hy = y; }
       if (x < R + 2 || y < R + 2 || x > a.w - R - 4 || y > a.h - R - 4) return false; l.vx = x - l.x; l.vy = y - l.y; l.x = x; l.y = y; l.path.at.push(...share(x, y, a.w, a.h)); return true; });
-      // Most of them are gone at once: a gap in the film, or a whip of the camera. What was there is looked for in the whole picture.
-      if (!within && before.length >= 40 && live.length < before.length * 0.5) { const l2 = pairs(old[0].d, a.d, a.w, a.h), kept = new Set(live); if (l2.length >= 12) for (const l of before) { if (kept.has(l)) continue; const g = around(l2, l.x, l.y), f = g && step(old[0], a, l.x, l.y, g.x, g.y, 20, g.m); if (!f || f[2] < 0.7 || Math.hypot(f[0] - g.x, f[1] - g.y) > 5) continue; const [x, y] = f; if (x < R + 2 || y < R + 2 || x > a.w - R - 4 || y > a.h - R - 4) continue; l.vx = l.vy = 0; l.x = l.hx = x; l.y = l.hy = y; l.home = a; l.path.at.push(...share(x, y, a.w, a.h)); live.push(l); } } }
+      if (!within) {
+        // In a film with few pictures a second, near things jump and grow from one to the next. What was lost is looked for where the ones around it went, turned and stretched like them. Most of them gone at once is a gap in the film, or a whip of the camera: then the whole picture is searched.
+        const find = (l2: Jump[]) => { const kept = new Set(live); if (l2.length >= 12) for (const l of before) { if (kept.has(l)) continue; const [x0, y0] = stood.get(l)!, g = around(l2, x0, y0), f = g && step(old[0], a, x0, y0, g.x, g.y, 20, g.m); if (!f || f[2] < 0.7 || Math.hypot(f[0] - g.x, f[1] - g.y) > 5) continue; const [x, y] = f; if (x < R + 2 || y < R + 2 || x > a.w - R - 4 || y > a.h - R - 4) continue; l.vx = x - x0; l.vy = y - y0; l.x = l.hx = x; l.y = l.hy = y; l.home = a; l.path.at.push(...share(x, y, a.w, a.h)); live.push(l); } };
+        const went = (): Jump[] => live.map((l) => { const q = stood.get(l)!; return [q[0], q[1], l.x, l.y]; }); if (live.length < before.length) find(went()); if (before.length >= 40 && live.length < before.length * 0.5) { find(pairs(old[0].d, a.d, a.w, a.h)); find(went()); } flow = went();
+      } }
     if (!k || (!within && live.length < most * 0.75) || k % 5 === 0) plant(a); was = now; k++; return live.length;
   } };
 }
@@ -190,7 +193,7 @@ async function settled(paths: Path[], count: number, more: (share: number) => bo
 export async function solve(paths: Path[], count: number, more: (share: number) => boolean | Promise<boolean>, high = 0.5625, /** How long the lens is, in widths of the picture, for who knows it. */ lens = 0, /** The lens to expect where the film does not tell it. */ likely = 0.86 * Math.max(1, high)): Promise<Answer | null> {
   const step = Math.ceil(count / MOST); if (step > 1) { const a = await solve(thinned(paths, step), Math.ceil(count / step), more, high, lens, likely); return a && whole(a, paths, step, Math.min(count, a.shots.length * step)); }
   const stay = held(paths, count), kept = paths.map((p, id) => (stay.has(id) ? NONE : p)), l = zooms(kept, count), part = 1 / (l.length + 1), a = await settled(paths, count, (x) => more(x * part), high, lens, likely); if (!a || !l.length) return a; let best = a, most = merit(kept, a) * 1.1;
-  for (const [i, z] of l.entries()) { const b = await settled(unzoomed(paths, z), count, (x) => more((i + 1 + x) * part), high, lens, /* The usual lens is the short end of a zoom. */ likely * Math.exp(-Math.min(...z))); if (!b) { if (!(await more((i + 1) * part))) return null; continue; } const c = await touched({ ...b, shots: b.shots.map((x, k) => ({ ...x, z: Math.exp(z[k]) })), error: Math.max(1, b.error) * 2 }, kept, lens); if (!c) continue; const v = merit(kept, c); if (v > most) { most = v; best = { ...c, told: true }; } } return best;
+  for (const [i, z] of l.entries()) { const b = await settled(unzoomed(paths, z), count, (x) => more((i + 1 + x) * part), high, lens, /* The usual lens is the short end of a zoom. */ likely * Math.exp(-Math.min(...z))); if (!b) { if (!(await more((i + 1) * part))) return null; continue; } const c = await touched({ ...b, shots: b.shots.map((x, k) => ({ ...x, z: Math.exp(z[k]) })), error: Math.max(1, b.error) * 2 }, kept, lens); if (!c) continue; const v = merit(kept, c); if (v > most) { const sure = v > most * 1.2; most = v; best = { ...c, told: true }; if (sure) break; } } return best;
 }
 /** How far off the spots are in the worst picture, in pixels of a picture 1920 wide. */
 const worst = (a: Answer, paths: Path[]) => Math.max(...weak({ ...a, times: [], paths, high: 1 }).shots.map((x) => (x.n > 5 ? x.off : 0)));
