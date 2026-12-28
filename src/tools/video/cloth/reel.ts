@@ -23,8 +23,9 @@ class Crew {
   }
   private stay(why: string) { this.why = why; console.warn(`Cloth is worked out in the page itself. ${why}`); this.here = new Desk((r) => this.on(r)); }
   send(o: Order) { if (!this.here) { this.worker!.postMessage(o); return; } this.line.push(o); if (!this.busy) this.work(); }
-  /** One lot after the other, and the page may breathe between them. */
-  private work() { this.busy = true; setTimeout(() => { const o = this.line.shift(); if (o) this.here?.do(o); this.busy = false; if (this.line.length) this.work(); }, 4); }
+  /** The film plays, so the page needs time for its picture. */ playing = false; private took = 4;
+  /** One lot after the other, and the page may breathe between them: as long as the last one took, while the film plays. */
+  private work() { this.busy = true; setTimeout(() => { const o = this.line.shift(), t = performance.now(); if (o) this.here?.do(o); this.took = performance.now() - t; this.busy = false; if (this.line.length) this.work(); }, this.playing ? Math.min(60, Math.max(4, this.took)) : 4); }
   /** How much of a lot fits. The page has to draw the picture in between. */ get share() { return this.here ? 0.25 : 1; }
   drop() { clearTimeout(this.clock); this.worker?.terminate(); this.worker = undefined; this.here = undefined; this.line = []; }
 }
@@ -75,7 +76,7 @@ export class Reel {
 
   /** Hands over more work, as long as there is some and not much is waiting. */
   private feed() {
-    const { q } = this; if (!q || this.said) return; this.crew ??= new Crew((r) => this.back(r), () => this.restart()); const lot = LOT * this.crew.share;
+    const { q } = this; if (!q || this.said) return; this.crew ??= new Crew((r) => this.back(r), () => this.restart()); this.crew.playing = this.playing; const lot = LOT * this.crew.share;
     for (let turn = 0; turn < 6; turn++) {
       const { full, quick, at } = this, due = [full, quick].reduce((a, t) => a + (t ? t.due * (t.ms || 12) : 0), 0); if (due > lot * 1.5 || ([full, quick, this.hand].some((t) => t && !t.seen && t.due))) return; const most = Math.min(this.end, at + AHEAD), room = [full, quick].reduce((a, t) => a + (t?.bytes ?? 0), 0) < (small() ? 48e6 : 220e6), wants = (t: Take | undefined, to: number) => !!t && t.next <= to && (room || t.next < at + 60);
       const t = quick && full && full.done < this.end && wants(quick, Math.min(most, at + LEAD)) ? quick : wants(full, most) ? full : full && full.done < this.end && wants(quick, most) ? quick : !full && wants(quick, most) ? quick : undefined; if (!t) return; if (!room) this.thin(t);
