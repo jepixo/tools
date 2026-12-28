@@ -14,7 +14,7 @@ function jolts(shots: Shot[]): Shot[] {
 export interface Fine { shots: Shot[]; points: { id: number; p: V3 }[]; focal: number; /** How much the lens bends straight lines: a spot at `r` lens lengths from the middle is seen at `r(1 + bend r²)`. */ bend: number; /** How far off the spots are in the middle, as a share of the width. */ off: number }
 
 /** `calm` says how far the camera may leave an even way, against what is usual in this film. Real bumps stay: they show in all the spots, and turning is left alone. */
-export function refine(from: Shot[], paths: Path[], f0: number, turns: boolean, { rounds = 24, calm = 1, lens = true, most = 420, /** The length of the lens is known, so only how much it bends is looked for. */ known = 0 } = {}): Fine | null {
+export async function refine(from: Shot[], paths: Path[], f0: number, turns: boolean, { rounds = 24, calm = 1, lens = true, most = 420, /** The length of the lens is known, so only how much it bends is looked for. */ known = 0, /** Lets the page draw between the rounds, and says how far it is. False stops it. */ more = undefined as ((share: number) => boolean | Promise<boolean>) | undefined } = {}): Promise<Fine | null> {
   let shots = turns ? [...from] : jolts(from), f = f0, bend = 0, off = 0; const n = shots.length, far = away(shots), tight = known ? 1e-3 : 6e-8, aim = known || f0; if (n < 3) return null;
   // Spots that agree with the camera, the ones that are seen longest first, spread over the picture.
   const fits = (bent: number) => paths.flatMap((p, id) => { if (p.at.length < 12 || p.from >= n) return []; const l = looks(p, shots, 14); if (l.length < 4) return []; const x = spot(l, f, far); return x.e < 0.0016 * (bent ? 0.7 : 1) + 0.01 * slackOf(l) ? [{ id, p: x.p, m: Math.min(n - p.from, p.at.length >> 1), box: Math.floor((p.at[0] + 0.5) * 10) * 100 + Math.floor((p.at[1] + 1) * 12) }] : []; });
@@ -30,6 +30,7 @@ export function refine(from: Shot[], paths: Path[], f0: number, turns: boolean, 
   for (const pass of [0, 1, 2]) {
     weigh(); let e = cost(shots, pts, f, bend), damp = 1e-4;
     for (let round = 0; round < rounds / 3; round++) {
+      if (more && !(await more((pass + (round * 3) / rounds) / 3))) return null;
       const S = new Float64Array(N * N), g = new Float64Array(N), keep: { inv: number[]; b: number[]; w: [number, Float64Array][] }[] = [];
       obs.forEach((list, pi) => {
         const V = [0, 0, 0, 0, 0, 0], b = [0, 0, 0], W: [number, Float64Array][] = [], wf = new Float64Array(6);
