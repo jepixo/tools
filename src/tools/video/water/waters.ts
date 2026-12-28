@@ -53,7 +53,7 @@ class SeaWork implements Work {
 const half = (l: ColourNode[], q: Ask): { half: [number, number]; at: V3 } => { const sim = poolOf(l, q.step.id)!, z = sizeOf(l, sim), eye = waterEye(l, q.step.id), tall = Math.max(z[1], Math.max(z[0], z[2]) * 0.8) * 0.5 * eye.far; return { half: [(tall * q.w) / q.h, tall], at: [eye.aim[0] * z[0], (0.5 + eye.aim[1]) * z[1], 0] }; };
 const NONE = { half: [1, 1] as [number, number], at: [0, 1, 0] as V3 }, bare = (l: ColourNode[], sim: ColourNode) => poolAt(l, sim, 0, false, 1, NONE).tank, sizeOf = (l: ColourNode[], sim: ColourNode) => bare(l, sim).size;
 /** Whether the new core takes it: where the browser has WebGPU, and for what it can do. */
-const finer = (l: ColourNode[], sim: ColourNode) => ready() && canDo(poolAt(l, sim, 0, true, 1, NONE));
+const finer = (l: ColourNode[], sim: ColourNode) => !!ready() && canDo(poolAt(l, sim, 0, true, 1, NONE));
 const small = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 /** The box, as fine as the graphics card can take it. The surface has eight cubes for each of the flow. A film that plays has to keep up, an export has time: there the new core makes smaller cubes. */
 const tankOf = (l: ColourNode[], sim: ColourNode, q: Ask | undefined, card: Card) => { const t = { ...bare(l, sim) }, exact = q?.how === 'exact'; if (finer(l, sim)) { if (exact) t.detail *= bestOf(sim); const most = exact ? roomFor(small()) : small() ? 1.6e5 : 1.5e6; for (;;) { const n = cubesOf(t); if (n[0] * n[1] * n[2] < most || t.detail < 28) break; t.detail *= 0.95; } t.detail = Math.round(t.detail); } const least = finer(l, sim) && exact ? 1.2e8 : 34e6; for (let i = 0; i < 6; i++) { const n = cubesOf(t).map((x) => (x + 2) * 2), all = n[0] * n[1] * n[2]; if (all < (card.most * 0.9) ** 2 && all < least) break; t.detail = Math.max(24, Math.round(t.detail * 0.8)); } return t; };
@@ -64,7 +64,7 @@ export const WATER: Kind = {
     const l = q.moving ? q.at(q.from) : now, sim = poolOf(l, q.step.id), run = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []), word = (runs: boolean) => JSON.stringify([kinOf(l, q.step.id).filter((n) => run.has(n.id) === runs).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]), pic = pictured(l, q.step.id);
     return { run: word(true) + (pic && sim && !isSea(sim) ? JSON.stringify(waterEye(l, q.step.id)) : ''), look: word(false), stuff: q.stuff };
   },
-  frame: (l, sim, card, q) => (isSea(sim) ? 'sea' : JSON.stringify([bare(l, sim), card.most, finer(l, sim), finer(l, sim) && q?.how === 'exact' ? bestOf(sim) : 0])), make: (card, l, sim, q) => (isSea(sim) ? new SeaWork(card) : cubesOf(bare(l, sim)).some((x) => !(x > 0)) ? undefined : new WaterWork(card, l, sim, q)),
+  frame: (l, sim, card, q) => (isSea(sim) ? 'sea' : JSON.stringify([bare(l, sim), card.most, finer(l, sim) && ready(), finer(l, sim) && q?.how === 'exact' ? bestOf(sim) : 0])), make: (card, l, sim, q) => (isSea(sim) ? new SeaWork(card) : cubesOf(bare(l, sim)).some((x) => !(x > 0)) ? undefined : new WaterWork(card, l, sim, q)),
 };
 
 /** All simulations of the studio, whatever they are made of. Each question goes to those of its kind. */

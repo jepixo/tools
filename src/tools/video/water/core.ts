@@ -99,7 +99,7 @@ fn main(${EACH_}){let m=g.y*262144u+g.x;if(m>=Q.BORN){return;}var o=0;var left=i
   let go=Q.SO[o+6].xyz;
   // A stream comes in at the far end of its mouth and fills all of it on the way. Were it to start anywhere inside, its beginning would be full of holes.
   if(Q.SO[o+7].y>0.&&(k==1||k==2)){let l=vec3f(dot(go,Q.SO[o+2].xyz),dot(go,Q.SO[o+3].xyz),dot(go,Q.SO[o+4].xyz));let all=length(l)*.97;for(var i=0;i<3;i++){if(abs(l[i])>all&&(k==1||i==1)){q[i]=-sign(l[i])*r[i];}}}
-  let x=Q.SO[o+1].xyz+Q.SO[o+2].xyz*q.x+Q.SO[o+3].xyz*q.y+Q.SO[o+4].xyz*q.z;var p=(x+vec3f(Q.SZ.x*.5,0.,Q.SZ.z*.5))/Q.H+1.;p+=go*Q.SO[o+7].y*(f32(id*2313257605u)/4294967296.);let level=Q.SO[o+8];var d:Drop;d.x=p;d.v=go;d.air=Q.SO[o+7].z;d.age=0.;let wild=Q.SO[o+9].y;if(wild>0.){d.v+=swirl(p,go,min(r.x,r.z)/Q.H,wild,(x-Q.SO[o+1].xyz)/Q.H);}
+  let x=Q.SO[o+1].xyz+Q.SO[o+2].xyz*q.x+Q.SO[o+3].xyz*q.y+Q.SO[o+4].xyz*q.z;var p=(x+vec3f(Q.SZ.x*.5,0.,Q.SZ.z*.5))/Q.H+1.;/* A mouth that reaches out of the box begins at its edge, or a slow stream would never come in. */if(k==1||k==2){p=select(p,clamp(p,vec3f(1.02),vec3f(N)-1.02),abs(go)>vec3f(1e-4));}p+=go*Q.SO[o+7].y*(f32(id*2313257605u)/4294967296.);let level=Q.SO[o+8];var d:Drop;d.x=p;d.v=go;d.air=Q.SO[o+7].z;d.age=0.;let wild=Q.SO[o+9].y;if(wild>0.){d.v+=swirl(p,go,min(r.x,r.z)/Q.H,wild,(x-Q.SO[o+1].xyz)/Q.H);}
   // What melts comes loose from its lower edge up. Until then its air says below 0 for how long it still waits.
   let melt=Q.SO[o+7].w;if(melt>0.){d.v=vec3f(0.);d.air=-melt*clamp(.1+.42*(q.y/r.y*.5+.5)+.55*(.5+.9*noise(vec3f(x.x*9.,x.y*2.,x.z*4.),25)),.01,1.);}
   if(dot(x,level.xyz)>level.w||W[at(vec3i(p))].w<-.3||any(p<vec3f(1.01))||any(p>vec3f(N)-1.01)||D[at1(vec3i(p))+DN*2]>2.5){return;}let to=atomicAdd(&METAS[0],1u);if(to<CAP){P[to]=d;}}`);
@@ -110,9 +110,10 @@ fn main(${EACH_}){let m=g.y*262144u+g.x;if(m>=Q.BORN){return;}var o=0;var left=i
     /** Still water starts with particles near its surface only. */
     one('still', `// writes D\n${WORLD}fn main(${EACH_}){let t=vec3i(g);if(any(t>=DC*4)){return;}for(var j=0;j<Q.SON;j++){let o=j*${SRC};if(Q.SO[o+9].z<.5){continue;}let l=Q.SO[o+8];let deep=(l.w-dot(world(vec3f(t*2)+1.),l.xyz))/Q.H;let solid=W[at(t*2)].w;D[of_(t,DC)+DN*2]=select(0.,select(2.,3.,deep>8.&&solid>8.),deep>6.&&solid>6.);}}`, '4,4,4');
     /** Where the deep has come closer to the surface it gets its particles back. */
-    both('again', `// writes P\n${GO}${AXIS}${FLOW('2')}fn main(${IN}){${BLOCK}if(rim(c)){return;}let a=at1(c);if(D[a+DN*2]>2.5){return;}var many=8;
-  // Beside the deep, water comes up without drops and goes down with them, so what is short here is filled up.
-  if(D[a+DN*3]<2.5){var by=false;for(var i=0;i<6&&!by;i++){by=D[at1(c+AX[i>>1u]*((i&1)*4-2))+DN*2]>2.5;}if(!by){return;}many=8-i32(F[k+CELLS]);if(many<3){return;}}
+    both('again', `// writes P\n${GO}${AXIS}${FLOW('2')}fn main(${IN}){${BLOCK}if(rim(c)){return;}let a=at1(c);if(D[a+DN*2]>2.5){return;}let many=8;
+  // Water that has come out of the deep in the last step brought no drops along. What went in lost its own, so as much is born here as has come through each side, or water would be lost where it turns over.
+  if(D[a+DN*3]<2.5){for(var i=0;i<6;i++){let e=AX[i>>1u]*((i&1)*2-1);if(rim(c+e)||D[at1(c+e)+DN*3]<2.5){continue;}let into=min(-dot(flow2(vec3f(c)+.5+vec3f(e)*.5),vec3f(e))*Q.DT,1.);if(into<=0.){continue;}
+    let n=i32(into*8.+h13(c,Q.SEED+20+i));if(n<1){continue;}let to=atomicAdd(&METAS[0],u32(n));if(to+u32(n)>CAP){return;}for(var j=0;j<n;j++){let g=c*2+vec3i(j&1,(j>>1u)&1,j>>2u);var r=vec3f(h13(g,Q.SEED+31+i),h13(g,Q.SEED+42+i),h13(g,Q.SEED+53+i));let s=i>>1u;r[s]=select(r[s]*into,1.-r[s]*into,(i&1)==1);var d:Drop;d.x=vec3f(c)+clamp(r,vec3f(.001),vec3f(.999));d.v=flow2(d.x);d.air=0.;d.age=1.;P[to+u32(j)]=d;}}return;}
   let to=atomicAdd(&METAS[0],u32(many));if(to+u32(many)>CAP){return;}let turn=i32(h13(c,Q.SEED+4)*7.99);
   for(var i=0;i<many;i++){let j=(i*3+turn)&7;let o=vec3i(j&1,(j>>1u)&1,j>>2u);let r=vec3f(h13(c*2+o,Q.SEED+1),h13(c*2+o,Q.SEED+2),h13(c*2+o,Q.SEED+3));var d:Drop;d.x=vec3f(c)+(vec3f(o)+.1+.8*r)*.5;d.v=flow2(d.x);d.air=0.;d.age=1.;P[to+u32(i)]=d;}}`.replace(BLOCK, BLOCK.replace('META[1]', 'atomicLoad(&METAS[1])')));
     // Sorting: count, add up, put in place.
@@ -249,9 +250,12 @@ fn main(${EACH_}){${DROP_}var d=P[i];if(d.air<0.){d.air=min(d.air+Q.DT,0.);d.v=v
     both('skin', `// writes Y\n${GO}${BACK}const R2=${(1 / 2.45 ** 2).toFixed(6)};fn main(${IN}){${BLOCK}if(D[at1(c)+DN*2]>1.5){for(var j=0;j<8;j++){Y[k*8+j]=pack2x16float(vec2f(-1.,2.));}return;}
   // Beside a wall it is as it is a little further in, so that water lies flat against it.
   var some=0;var full=true;for(var j=0;j<27;j++){let q=at(c+vec3i(j%3,(j/3)%3,j/9)-1);some+=SUMS[q]-SUMS[q+CELLS];full=full&&F[q]>.6;}
+  // A sheet on the floor that is thinner than a cube has few drops, far from each other. How thick it is there follows from how many lie around, and not from where each of them is, so that it is whole.
+  var thin=0.;if(Q.LO.y>.5&&c.y<4&&!full&&Q.THICK<.02){var up=0;for(var j=0;j<9;j++){let q=at(vec3i(c.x+j%3-1,2,c.z+j/3-1));up+=SUMS[q]-SUMS[q+CELLS];}thin=1.-smoothstep(4.,20.,f32(up));}
+  var film=array<f32,4>(0.,0.,0.,0.);if(thin>.02){var near=0;for(var n=0;n<25;n++){let q=at(clamp(vec3i(c.x+n%5-2,1,c.z+n/5-2),vec3i(0),N-1));for(var i=SUMS[q+CELLS];i<SUMS[q];i++){near++;let x=at_(P[IDX[i]]).xz;for(var j=0;j<4;j++){let d=x-vec2f(c.xz)-vec2f(vec2i(j&1,j>>1u))*.5-.25;let w=max(0.,1.-dot(d,d)*.2);film[j]+=w*w*w*.0318;}}}some+=near;}
   for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);if(some==0&&!rim(c)){Y[k*8+j]=pack2x16float(vec2f(1.,0.));continue;}if(full&&!rim(c)){Y[k*8+j]=pack2x16float(vec2f(-1.,2.));continue;}
     let p=clamp((vec3f(c)+(vec3f(o)+.5)*.5),vec3f(1.75),vec3f(N)-1.75);let m=vec3i(p);var s=vec4f(0.);for(var n=0;n<27;n++){let q=at(m+vec3i(n%3,(n/3)%3,n/9)-1);for(var i=SUMS[q+CELLS];i<SUMS[q];i++){let d=(at_(P[IDX[i]])-p)*2.;var w=max(0.,1.-dot(d,d)*R2);w*=w*w;s+=vec4f(d*w,w);}}
-    Y[k*8+j]=pack2x16float(vec2f(select(1.,min(length(s.xyz/max(s.w,1e-6))-min(Q.SOFTER*mix(${LONE},.88,smoothstep(.4,2.6,s.w)),1.5),1.),s.w>1e-4),min(s.w,50.)));}}`);
+    var y=vec2f(select(1.,min(length(s.xyz/max(s.w,1e-6))-min(Q.SOFTER*mix(${LONE},.88,smoothstep(.4,2.6,s.w)),1.5),1.),s.w>1e-4),min(s.w,50.));if(thin>.02){let t=film[(j&1)+2*(j>>2u)];let l=(f32(c.y)+(f32(o.y)+.5)*.5-1.-t-.32*smoothstep(.015,.06,t))*2.+(1.-thin)*2.;if(l<y.x){y=vec2f(clamp(l,-1.,1.),max(y.y,8.));}}Y[k*8+j]=pack2x16float(y);}}`);
     /** Solids and walls: how open the three lower sides are, and how far the middle is from a solid, in cubes. */
     one('things', `// writes W\n${WALL}${AXIS}${WORLD}${BODY('BL', 'block')}fn near(p:vec3f)->f32{var r=1e3;let x=world(p);for(var i=0;i<Q.BLN;i++){r=min(r,block(i*${ROWS + 2},x)/Q.H);}return r;}
 fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k,B);let p=vec3f(c);var o=vec4f(1.,1.,1.,near(p+.5));for(var i=0;i<3;i++){if(wall(c)||wall(c-AX[i])){o[i]=0.;continue;}var f=vec3f(.5);f[i]=0.;if(o.w<3.){o[i]=clamp(near(p+f)+.5,0.,1.);}if(o[i]<.02){o[i]=0.;}}W[k]=o;}`);
