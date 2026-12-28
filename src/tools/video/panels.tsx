@@ -184,6 +184,11 @@ export const renewed = (s: Space): Space => { const kinds = leavesOf(s.root).map
 const single = (s: Space): Space => { const all = leavesOf(s.root), was = (l: Leaf) => l.kind === 'comp' || (l.kind === 'nodes' && !!l.opt.tools && l.opt.mode !== 'whole'), rest = all.filter((l) => l.kind === 'nodes' && !was(l) && l.opt.mode !== 'whole'), old = all.find(was); if (!old || !rest.length) return s; const go = (n: Tree): Tree => (isLeaf(n) ? (n.id === old.id ? { ...n, kind: 'tools', opt: {} } : n) : { ...n, a: go(n.a), b: go(n.b) }); return { ...s, root: go(s.root) }; };
 /** The colour panels, in the order a phone lists them. */
 export const COLOUR = ['colour', 'looks', 'wheels', 'hdr', 'huecurves', 'warper', 'raw', 'nodes', 'track', 'mask', 'window', 'mixer', 'detail'];
+/** The canvas with a sewing pattern on it, where the player can be seen as well: under it in place of the library, or next to it. */
+export const besidePlayer = (root: Tree): Tree => {
+  const l = leavesOf(root), canvas = l.find((x) => x.kind === 'd.canvas'), player = l.find((x) => x.kind === 'player'), shelf = l.find((x) => x.kind === 'library'), swap = (n: Tree, id: string, to: (was: Tree) => Tree): Tree => (n.id === id ? to(n) : isLeaf(n) ? n : { ...n, a: swap(n.a, id, to), b: swap(n.b, id, to) }), room = (n: Tree): Tree => (isLeaf(n) ? n : { ...n, a: room(n.a), b: room(n.b), ...(n.dir === 'x' && n.at < 0.5 && leavesOf(n.a).some((x) => x.kind === 'd.canvas') && leavesOf(n.a).some((x) => x.kind === 'player') ? { at: 0.5 } : {}) });
+  if (canvas && player) return root; if (canvas) return swap(root, canvas.id, (n) => split('x', 0.4, leaf('player'), n)); if (!player) return split('y', 0.62, split('x', 0.4, leaf('player'), leaf('d.canvas')), root); return room(shelf ? swap(root, shelf.id, () => leaf('d.canvas')) : swap(root, player.id, (n) => split('x', 0.45, n, leaf('d.canvas'))));
+};
 export const ship = (): Space[] => [
   { id: 'wide', name: 'Landscape', root: split('y', 0.58, split('x', 0.27, leaf('library'), split('x', 0.7, leaf('player'), leaf('props'))), leaf('timeline')) },
   { id: 'tall', name: 'Portrait', root: split('x', 0.67, split('y', 0.56, split('x', 0.52, leaf('library'), leaf('props')), leaf('timeline')), leaf('player')) },

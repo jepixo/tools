@@ -65,6 +65,14 @@ function reachesOf(p: Place, line: P2[]): { x: number; y: number } & Reaches {
   return { p, x, y, low: p.high - tall, high: p.high + tall, at: (h) => { const v = y + (arm ? p.high - h : h - p.high); let l = -Infinity, r = -Infinity; line.forEach((a, i) => { const b = line[(i + 1) % line.length]; if (a[1] === b[1] || Math.min(a[1], b[1]) > v || Math.max(a[1], b[1]) < v) return; const u = a[0] + ((b[0] - a[0]) * (v - a[1])) / (b[1] - a[1]) - x; r = Math.max(r, u); l = Math.max(l, -u); }); return r > -Infinity ? [l, r] : undefined; } };
 }
 
+/** The way every piece is bent around the part of the body that it is laid around, from its own metres. */
+function bends(o: Own): (k: number, p: P2) => V3 {
+  const reach = o.parts.map((p) => reachesOf(p.place, p.lines[0] ? drawn(p.lines[0].pts).at : [[0, 0]])), bent = new Map(BODIES.map((on) => { const l = reach.filter((q) => q.p.on === on && q.high > q.low); return [on, l.length ? wraps(on, l) : undefined] as const; }));
+  return (k, [a, e]) => { const { place } = o.parts[k], mine = reach[k]; return (bent.get(place.on) ?? (() => [0, place.high, 0] as V3))(place, a - mine.x, place.on.endsWith('arm') ? place.high - (e - mine.y) : place.high + e - mine.y); };
+}
+/** The outlines of all pieces as they stand around the body before they are sewn, in metres, with the middle of each. */
+export function standing(o: Own): { name: string; title: string; place: Place; line: V3[]; mid: V3 }[] { const put = bends(o); return o.parts.map((p, k) => { const { at } = drawn(p.lines[0]?.pts ?? [{ x: 0, y: 0 }]), xs = at.map((q) => q[0]), ys = at.map((q) => q[1]); return { name: p.name, title: p.title ?? p.name, place: p.place, line: at.map((q) => put(k, q)), mid: put(k, [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]) }; }); }
+
 /** What is wrong with a piece, for whoever draws it. */
 export type Trouble = { part: string; why: 'crossed' | 'thin' };
 const crosses = (l: P2[]) => { const side = (a: P2, b: P2, c: P2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), n = l.length; for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { if (!i && j === n - 1) continue; const a = l[i], b = l[(i + 1) % n], c = l[j], d = l[(j + 1) % n]; if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true; } return false; };
@@ -78,7 +86,7 @@ export function stitched(a: { i: number; t: number }[], b: { i: number; t: numbe
 export function sewnUp(o: Own, gap: number, bad: Trouble[] = []): Laid {
   const x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], flat: number[] = [], rim: number[] = [], trunk: number[] = [], sewn: [number, number][] = [], ties: [number, number, number][] = [], joins = joinsOf(o); let cols = 0, rows = 0, tall = 0, right = 0;
   const made = new Map<string, { net: FreeNet; o: number; of: number[][]; line: P2[][] }>();
-  const reach = o.parts.map((p) => reachesOf(p.place, p.lines[0] ? drawn(p.lines[0].pts).at : [[0, 0]])), bent = new Map(BODIES.map((on) => { const l = reach.filter((q) => q.p.on === on && q.high > q.low); return [on, l.length ? wraps(on, l) : undefined] as const; }));
+  const put = bends(o);
   for (const p of o.parts) {
     if (!p.lines.length || made.has(p.name)) continue; const lines = p.lines.map((l) => drawn(l.pts)), c = Math.cos((p.grain ?? 0) * rad), s = Math.sin((p.grain ?? 0) * rad), turned = ([a, b]: P2): P2 => [a * c + b * s, b * c - a * s], ends = p.lines.map((_, k) => new Set(joins.flatMap((q) => [q.a, q.b]).filter((e) => e.part === p.name && e.line === k).flatMap((e) => [e.from, e.to])));
     if (lines[0].at.length < 3 || crosses(lines[0].at)) { bad.push({ part: p.name, why: 'crossed' }); continue; }
@@ -87,8 +95,8 @@ export function sewnUp(o: Own, gap: number, bad: Trouble[] = []): Laid {
     // Darts, and edges next to each other that are sewn together, may be thinner than a square.
     const slits = joins.flatMap(({ a, b }): [P2, P2][] => { if (a.part !== p.name || b.part !== p.name || a.line !== b.line) return []; const l = loops[a.line].at, of = lines[a.line].of, [tip, u, v] = a.from === b.from ? [a.from, a.to, b.to] : a.to === b.to ? [a.to, a.from, b.from] : [-1, 0, 0]; if (tip < 0 || [tip, u, v].some((e) => of[e] === undefined)) return []; const t = l[of[tip]], m = [0, 1].map((e) => (l[of[u]][e] + l[of[v]][e]) / 2) as P2, d = u === v ? 0 : gap * 1.5, far = Math.sqrt((m[0] - t[0]) ** 2 + (m[1] - t[1]) ** 2) || 1; return [[t, [m[0] + ((m[0] - t[0]) / far) * d, m[1] + ((m[1] - t[1]) / far) * d]]]; });
     const net = freeNet(loops, gap, slits); if (!net || net.worst < 0.02) bad.push({ part: p.name, why: 'thin' }); if (!net) continue;
-    const base = x.length / 3, plain = lines[0].at, [l, r] = [Math.min(...plain.map((q) => q[0])), Math.max(...plain.map((q) => q[0]))], put = bent.get(p.place.on)!, mine = reach[o.parts.indexOf(p)], arm = p.place.on.endsWith('arm'); if (cols && cols + net.nx > 220) { cols = 0; rows += tall + 4; tall = 0; }
-    net.at.forEach(([u, v], i) => { const a = u * c - v * s, e = v * c + u * s; x.push(...put(p.place, a - mine.x, arm ? p.place.high - (e - mine.y) : p.place.high + e - mine.y)); uv.push(u + right, v); flat.push(u + right, v); trunk.push(arm ? 0 : 1); at.push(net.cell[i][0] + cols, net.cell[i][1] + rows); });
+    const base = x.length / 3, plain = lines[0].at, [l, r] = [Math.min(...plain.map((q) => q[0])), Math.max(...plain.map((q) => q[0]))], k_ = o.parts.indexOf(p), arm = p.place.on.endsWith('arm'); if (cols && cols + net.nx > 220) { cols = 0; rows += tall + 4; tall = 0; }
+    net.at.forEach(([u, v], i) => { const a = u * c - v * s, e = v * c + u * s; x.push(...put(k_, [a, e])); uv.push(u + right, v); flat.push(u + right, v); trunk.push(arm ? 0 : 1); at.push(net.cell[i][0] + cols, net.cell[i][1] + rows); });
     // How far each point is from the closest edge.
     const segs = loops.flatMap((q) => q.at.map((a, i): [P2, P2] => [a, q.at[(i + 1) % q.at.length]])); net.at.forEach(([u, v], i) => { if (net.edge.has(i)) { rim.push(0); return; } let d = Infinity; for (const [q, w] of segs) { const dx = w[0] - q[0], dy = w[1] - q[1], z = Math.min(1, Math.max(0, ((u - q[0]) * dx + (v - q[1]) * dy) / (dx * dx + dy * dy + 1e-15))); d = Math.min(d, (q[0] + dx * z - u) ** 2 + (q[1] + dy * z - v) ** 2); } rim.push(Math.sqrt(d)); });
     for (const q of net.quads) quads.push(q + base); cols += net.nx + 4; tall = Math.max(tall, net.ny); right += r - l + 0.1; made.set(p.name, { net, o: base, of: lines.map((q) => q.of), line: loops.map((q) => q.at) });

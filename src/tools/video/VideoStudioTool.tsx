@@ -37,7 +37,7 @@ import { layerOf, TEXT_STYLES, BLANK, PLAIN, endOf, inside, lifted, isTall, setO
 import { PeekSync } from './colour';
 import { NodeCrumb, NodeTools } from './NodeTools';
 import { LayerTray } from './NodeGraph';
-import { AUDIO, COLOUR, EDITORS, asNodes, mended, renewed, ship } from './panels';
+import { AUDIO, COLOUR, EDITORS, asNodes, besidePlayer, mended, renewed, ship } from './panels';
 import { isNamed, newNode, partsOf } from './nodes';
 import { FIRE_SETS, handheld, ignite, type FireSet } from './fire/presets';
 import { WATER_SETS } from './water/presets';
@@ -297,7 +297,7 @@ export const VideoStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   }).catch(() => toast('Drawing could not be opened', 'bad'));
 
   const pattern = (layer: string, node: string, how?: string, calm?: boolean) => void import('./cloth/bench').then(({ pointed }) => {
-    const x = layerOf(now.current.project, layer), got = x && pointed(x.nodes ?? [], node, assets, how); if (!got) return; engine.pause(); if (got.made) setAssets((l) => [...l, got.made!]); if (got.list !== x.nodes) onNodes(layer, () => got.list); if (calm) return; tell({ paper: { asset: got.asset, page: got.page, layer } }); showDraw(); setInDraw(true);
+    const x = layerOf(now.current.project, layer), got = x && pointed(x.nodes ?? [], node, assets, how); if (!got) return; engine.pause(); if (got.made) setAssets((l) => [...l, got.made!]); if (got.list !== x.nodes) onNodes(layer, () => got.list); if (calm) return; tell({ paper: { asset: got.asset, page: got.page, layer } }); if (compact) setSheet('d.canvas'); else spaces.setRoot(besidePlayer); setInDraw(true);
   }).catch((e) => { console.error(e); toast('The pattern could not be opened', 'bad'); });
 
   /** A see-through picture as large as the video, with a fire or water in its graph. */
