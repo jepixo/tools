@@ -40,6 +40,8 @@ What is not cut from a sheet is laid out point by point (`Laid`), and the solver
 - Threads of clothes are as long as they are around the body, plus some room, and not as on a flat sheet.
 - `round.ts` makes the surface: tubes for ropes, boards for planks, a finer closed skin for balloons (Catmull and Clark), and the bulges of quilting. Points say how far they are from the edge of their panel, and the fabric's shader stitches along it.
 
+The quick version for the preview has fewer points a side, but ropes keep all of theirs, because things hang on them. A balloon has an even number of squares a side, so there is always a point at the bottom for its string. Clothes with few points keep more distance from the body, or knees would look out between them. `e2e/studio/cloth.spec.ts` compares the quick version of each set with the fine one.
+
 ## The mannequin (`cloth/person.ts`, `cloth/person.bin`)
 The mesh, its joints and how much each point follows which bone come from [MakeHuman](https://github.com/makehumancommunity/makehuman), which gives its assets away under CC0 1.0. It is a mean of its shapes, its head was replaced by an egg, and chest and lap were smoothed.
 Each point of the cloth finds the closest piece of its skin once a step, and treats it as a small flat wall that moves.
