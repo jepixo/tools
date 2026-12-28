@@ -49,7 +49,7 @@ const settled = async (page: Page, t: number, /** Quarters of a second without a
   return { draws: was, d: await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d')!; g.drawImage(window.S().engine.picture, 0, 0, 64, 36); return [...g.getImageData(0, 0, 64, 36).data]; }) };
 };
 test('after a jump back water goes on from the last moment that was kept, and looks the same', async ({ vid: page }) => {
-  await start(page); await lay(page, [...WATER(), OVER]); await settled(page, 2.2, 24); const back = await settled(page, 1.3); await lay(page, [...WATER({ detail: 28 }), OVER]); const other = await settled(page, 1.3); await lay(page, [...WATER(), OVER]); const fresh = await settled(page, 1.3); console.log('jump back', back.draws, fresh.draws, 'apart', apart(back.d, fresh.d).toFixed(3), apart(back.d, other.d).toFixed(3));
+  await start(page); await lay(page, [...WATER(), OVER]); await settled(page, 2.2, 24); const back = await settled(page, 1.3); await lay(page, [...WATER({ detail: 28 }), OVER]); const other = await settled(page, 1.3); await settled(page, 0); await lay(page, [...WATER(), OVER]); const fresh = await settled(page, 1.3); console.log('jump back', back.draws, fresh.draws, 'apart', apart(back.d, fresh.d).toFixed(3), apart(back.d, other.d).toFixed(3));
   expect(apart(back.d, fresh.d)).toBeLessThan(0.05); expect(apart(back.d, other.d)).toBeGreaterThan(0.1); expect(back.draws).toBeGreaterThan(5); expect(back.draws).toBeLessThan(fresh.draws * 0.6);
 });
 test('a layer turns to liquid in the shape of its own picture', async ({ vid: page }) => {
