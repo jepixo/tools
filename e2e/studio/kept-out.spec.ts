@@ -1,0 +1,6 @@
+import fs from 'node:fs';
+import { openOld } from './older';
+import { expect, test } from './kit';
+for (const [mode, l] of [['image', ['PNG', 'SVG', 'PDF']], ['pdf', ['PDF', 'PNG']], ['vector', ['SVG', 'PDF']]] as const) test(`out ${mode} end`, async ({ page }) => { test.setTimeout(400_000); fs.mkdirSync('out', { recursive: true }); await openOld(page, mode);
+  for (const how of l) { const go = page.getByRole('button', { name: 'Export' }).first(); if ((await go.getAttribute('aria-expanded')) !== 'true') await go.click(); await page.getByRole('radio', { name: how, exact: true }).click(); const got = page.waitForEvent('download', { timeout: 120_000 }); await page.getByRole('button', { name: 'Save', exact: true }).last().click(); const d = await got; fs.copyFileSync(await d.path(), `out/${mode}-${how}-${d.suggestedFilename()}`); await page.waitForTimeout(500); }
+  for (const b of await page.locator('.im-boards button[role=tab]').all()) { await b.click({ force: true }); await page.waitForTimeout(900); const png = await page.evaluate(() => (document.querySelector('.stage > canvas') as HTMLCanvasElement).toDataURL().split(',')[1]); fs.writeFileSync(`out/${mode}-stage-${(await b.textContent())!.replace(/\W/g, '')}.png`, Buffer.from(png, 'base64')); } expect(1).toBe(1); });
