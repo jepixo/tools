@@ -33,7 +33,7 @@ test('a dress is opened as a pattern on the canvas, and is worn as it is drawn t
 
 test('a pattern that is laid on the canvas is the same cloth as before, and its seams say where its pieces belong', () => {
   for (const o of [tunic(), gown()]) {
-    const { nodes, seams, put } = drawnOut(o, (r, subs, name) => ({ ...make.path(r, []), ...pathFrom(subs), name }), uid), page = { ...make.page(1, 1), loose: true, nodes, seams } as Sheet, a = sewnUp(o, 0.02), b = sewnUp(ownOf(page, JSON.stringify(put))!, 0.02);
+    const { nodes, seams, put } = drawnOut(o, (r, subs, name) => ({ ...make.path(r, []), ...pathFrom(subs), name }), uid), page = { ...make.page(1, 1), loose: true, nodes, seams } as Sheet, gap = 0.9 / 80, a = sewnUp(o, gap), b = sewnUp(ownOf(page, JSON.stringify(put))!, gap);
     expect(b.x.length).toBe(a.x.length); expect(b.quads).toEqual(a.quads); expect(b.sewn).toHaveLength(a.sewn!.length); expect(a.x.reduce((m, v, i) => Math.max(m, Math.abs(v - b.x[i])), 0)).toBeLessThan(0.01);
     ownOf({ ...page })!.parts.forEach((p, i) => { const { on, turn, high } = o.parts[i].place; expect(p.place).toMatchObject({ on, turn }); expect(Math.abs(p.place.high - high)).toBeLessThan(0.03); });
   }
