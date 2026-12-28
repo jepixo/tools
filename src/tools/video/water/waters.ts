@@ -5,26 +5,28 @@ import type { Show } from '../fire/look';
 import { isFire, kinOf, pictured } from '../fire/nodes';
 import { FineWater, canDo, ready, roomFor, wake } from './fine';
 import { WaterPainter, type WaterShow } from './look';
-import { isSea, bestOf, isWaterPicture, poolAt, poolOf, viewIn, waterEye, waterTiming, windOf, shutterOf } from './nodes';
+import { isSea, bestOf, isWaterPicture, poolAt, poolOf, viewIn, waterEye, waterTiming, stormOf, windOf, shutterOf } from './nodes';
 import { Runs, bringIn, type Kind, type Work } from './runs';
 import { Sea } from './sea';
+import { Spout } from './spout';
 import { Water, cubesOf } from './solver';
 
 /** Water as a simulation that `Runs` can keep going. */
 class WaterWork implements Work {
-  private water: Water | FineWater; private painter: WaterPainter; private stuff?: Tex; private shot?: Shot; private filled = 1; private back?: Tex; private under?: Tex; private seen?: Shot; private made = 0; private owed = 0; /** Seconds of water so far, how many when it was last drawn, and how many from one picture to the next. */ private ran = 0; private drawn = -1; private frame = 0; /** Steps made of one that is asked for. */ private turns = 1; /** On a phone two short steps are made as one long one. */ private pairs = false;
+  private water: Water | FineWater; private painter: WaterPainter; /** The open sea around the box, with a whirl in it. */ private spout?: Spout; private stuff?: Tex; private shot?: Shot; private filled = 1; private back?: Tex; private under?: Tex; private seen?: Shot; private made = 0; private owed = 0; /** Seconds of water so far, how many when it was last drawn, and how many from one picture to the next. */ private ran = 0; private drawn = -1; private frame = 0; /** Steps made of one that is asked for. */ private turns = 1; /** On a phone two short steps are made as one long one. */ private pairs = false;
   constructor(private card: Card, l: ColourNode[], sim: ColourNode, q: Ask) { this.turns = q.how === 'exact' && finer(l, sim) ? Math.ceil(bestOf(sim)) : 1; this.pairs = q.how !== 'exact' && small() && finer(l, sim) && waterTiming(l, sim).rate > 60; const tank = tankOf(l, sim, q, card); this.water = finer(l, sim) ? new FineWater(card, tank) : new Water(card, tank); this.painter = new WaterPainter(card, this.water); }
   get steps() { return this.made; }
-  reset() { this.water.reset(); this.made = this.owed = this.ran = this.frame = 0; this.drawn = -1; }
-  drop() { this.painter.drop(); this.water.drop(); this.card.free(this.stuff, this.back, this.under); }
+  reset() { this.water.reset(); this.spout?.reset(); this.made = this.owed = this.ran = this.frame = 0; this.drawn = -1; }
+  drop() { this.painter.drop(); this.spout?.drop(); this.water.drop(); this.card.free(this.stuff, this.back, this.under); }
   /** The bubbles in it, four numbers each: place and size in metres. */ bubbles() { return this.water instanceof FineWater ? this.water.bubbles() : undefined; }
   step(l: ColourNode[], q: Ask, time: number, dt: number) {
     const sim = poolOf(l, q.step.id)!; if (q.picture && q.picture !== this.shot) { this.shot = q.picture; this.stuff = bringIn(this.card, this.stuff, q.picture); const { d } = q.picture; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++; this.filled = n / (d.length / 4); }
+    const storm = stormOf(l, sim); if (storm) (this.spout ??= new Spout(this.card)).step(storm, dt / waterTiming(l, sim).speed);
     if (this.water instanceof FineWater) this.water.quick = q.how === 'live'; this.made++; this.owed += dt; this.ran += dt; if (this.pairs && this.water.steps && this.made % 2) return; const all = this.owed; this.owed = 0; for (let i = 0; i < this.turns; i++) this.water.step({ ...poolAt(l, sim, time + (dt * i) / this.turns, this.water.steps === 0, all / this.turns, half(l, q)), tank: this.water.tank, picture: this.stuff, shot: this.shot, filled: this.filled }, all / this.turns);
   }
   paint(l: ColourNode[], q: Ask, w: number, h: number) {
     if (q.behind && q.behind !== this.seen) { this.seen = q.behind; this.back = bringIn(this.card, this.back, q.behind, true); } if (q.under) this.under = bringIn(this.card, this.under, q.under, true);
-    const see = viewIn(l, q.step.id), pics = { pic: q.behind && this.back, under: q.under && this.under }, show = q.step.show as WaterShow; if (q.how !== 'exact') { this.painter.paint(see, w, h, pics, show, 1, q.how === 'live'); return; }
+    const see = viewIn(l, q.step.id), pics = { pic: q.behind && this.back, under: q.under && this.under }, show = q.step.show as WaterShow, storm = this.spout && stormOf(l, poolOf(l, q.step.id)!); if (storm) { const t = waterTiming(l, poolOf(l, q.step.id)!), s = this.water; this.spout!.paint(see, storm, s instanceof FineWater && s.steps ? { full: s.full, n: s.n, h: s.h, size: s.size } : undefined, w, h, pics, Math.max(0, ['picture', 'cover', 'depth'].indexOf(show)), q.how === 'exact', q.how === 'live', q.how === 'exact' ? shutterOf(l, q.step.id) / 24 : 0); return; } if (q.how !== 'exact') { this.painter.paint(see, w, h, pics, show, 1, q.how === 'live'); return; }
     if (this.ran > this.drawn) this.frame = this.drawn >= 0 ? Math.min(0.1, this.ran - this.drawn) : 0; this.drawn = this.ran; this.painter.blur(see, w, h, pics, show, 2, this.frame * shutterOf(l, q.step.id));
   }
 }

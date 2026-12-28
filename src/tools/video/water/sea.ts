@@ -62,7 +62,7 @@ void main(){float la=max(0.,log2(max(length(dFdx(flat_)),length(dFdy(flat_)))*fl
   vec4 was_[2];float x_=length(flat_-WHI.xy)/WHI.z,streak=0.;{vec4 a_=vec4(0.),b_=vec4(0.);float all_=0.;for(int k=0;k<2;k++){vec2 w=turn_(k);vec3 z=before(flat_,w.x);float px=max(length(dFdx(z.xy)),length(dFdy(z.xy))),pull=2.*z.z,flat__=1./(1.+.03*pull*pull);vec4 c=textureLod(GA,z.xy/SA,max(0.,log2(px*float(textureSize(GA,0).x)/SA))),e=textureLod(GB,z.xy/SB,max(0.,log2(px*float(textureSize(GB,0).x)/SB)));c.xy=spin(c.xy,z.z)*flat__;e.xy=spin(e.xy,z.z)*flat__;c.z*=flat__;e.z*=flat__;a_+=c*w.y;b_+=e*w.y;all_+=w.y*w.y;vec2 y=spin(z.xy-WHI.xy,2.6*log(max(x_,.3)));was_[k]=vec4(y,w.y,z.z);streak+=w.y*(puffs(y*.09+float(k)*9.)*.55+puffs(y*.4+float(k)*5.)*.45);}
     all_=mix(1.,sqrt(all_),smoothstep(.3,1.5,omega(x_*WHI.z)*WP));a=vec4(a_.xyz/all_,a_.w);b=vec4(b_.xyz/all_,b_.w);float e=.35;vec2 g_=vec2(whirled(flat_+vec2(e,0.))-whirled(flat_-vec2(e,0.)),whirled(flat_+vec2(0.,e))-whirled(flat_-vec2(0.,e)))/(2.*e);a.xy+=g_;float arm=arms(flat_);
     // Foam gathers on the arms and is drawn out into streaks. Round the foot the sea is white.
-    a.w=a.w*.8+1.25*smoothstep(.5-.22*arm,.78-.2*arm,streak)*exp(-max(x_-1.,0.)*.16)+1.3*exp(-max(x_-.9,0.)*max(x_-.9,0.)*3.);}
+    a.w=a.w*.8+1.25*smoothstep(.52-.15*arm,.74-.14*arm,streak)*exp(-max(x_-1.,0.)*.16)+1.3*exp(-max(x_-.9,0.)*max(x_-.9,0.)*3.);}
 #endif
   vec3 to=at_-EYE,v=normalize(-to);float far=length(to);vec2 g=a.xy+b.xy;vec3 n=normalize(vec3(-g.x,1.,-g.y));float c=max(dot(n,v),.02);
   // Far out each point stands for many waves, and one sees the sides that face the eye. They mirror less than a flat sea would, and higher sky. So a sea keeps its own colour up to the horizon.
@@ -91,14 +91,14 @@ void main(){ivec2 a=ivec2(gl_FragCoord.xy)*MANY;o=vec4(0.);for(int y=0;y<MANY;y+
 
 type Patch = { start: Tex; sum: Pair; grad: Pair; size: number };
 export class Sea {
-  private l: Patch[] = []; private n = 0; private sig = ''; private raw?: Tex; private none: Tex; steps = 0; time = 0; private last?: SeaWind;
+  private l: Patch[] = []; private n = 0; private sig = ''; private raw?: Tex; private sum?: Pair; private none: Tex; steps = 0; time = 0; private last?: SeaWind;
   constructor(private card: Card) { this.none = card.tex(1, 1); }
   private room(n: number) { if (n === this.n) return; this.free(); this.n = n; this.l = [0, 1].map(() => ({ start: this.card.tex(n, n, 'rgba32'), sum: this.card.pair(n, n, this.card.fine ? 'rgba32' : 'rgba16'), grad: { a: this.even(n), b: this.even(n) }, size: 1 })); }
   /** A picture that repeats, with smaller copies of itself. */
   private even(n: number) { const g = this.card.g, t = this.card.tex(n, n); g.bindTexture(g.TEXTURE_2D, t.t); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.REPEAT); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.generateMipmap(g.TEXTURE_2D); return t; }
   private height: Tex[] = [];
   private free() { this.l.forEach((p) => this.card.free(p.start, p.sum, p.grad)); this.card.free(...this.height); this.height = []; this.l = []; }
-  drop() { this.free(); this.card.free(this.raw, this.none); }
+  drop() { this.free(); this.card.free(this.raw, this.sum, this.none); }
   reset() { this.steps = 0; this.time = 0; this.sig = ''; this.l.forEach((p) => this.card.clear(p.grad.a, p.grad.b)); }
   private small(t: Tex) { const g = this.card.g; g.bindTexture(g.TEXTURE_2D, t.t); g.generateMipmap(g.TEXTURE_2D); }
   step(s: SeaWind, dt: number) {
@@ -110,14 +110,21 @@ export class Sea {
     });
   }
   /** Draws onto the canvas. The camera stands `k.eye.far` high in metres and looks `k.eye.up` degrees down. */
-  paint(k: View, w: number, h: number, { pic, under }: { pic?: Tex; under?: Tex } = {}, show = 0, rays = 1, whirl?: Whirl, stand?: Stand, /** Draws something into the picture before it is developed. */ over?: (sea: Tex, vals: Record<string, Val>) => Tex) {
+  paint(k: View, w: number, h: number, { pic, under }: { pic?: Tex; under?: Tex } = {}, show = 0, rays = 1, whirl?: Whirl, stand?: Stand, /** Draws something into the picture before it is developed. */ over?: (sea: Tex, vals: Record<string, Val>, later: number) => Tex, /** For how long the shutter is open, and how many moments of that are added up. */ open = 0, moments = 1) {
     const c = this.card, s = this.last; if (!s || !this.l.length) return; const W = Math.round(w * rays), T = Math.round(h * rays); if (this.raw?.w !== W || this.raw.h !== T) { c.free(this.raw); this.raw = c.tex(W, T); } c.clear(this.raw);
     const rad = Math.PI / 180, tall = stand?.tall ?? Math.tan((k.eye.wide * rad) / 2), up = k.eye.up * rad, round = k.eye.round * rad, z: V3 = [Math.sin(round) * Math.cos(up), -Math.sin(up), -Math.cos(round) * Math.cos(up)], x: V3 = [Math.cos(round), 0, Math.sin(round)], y: V3 = [x[1] * z[2] - x[2] * z[1], x[2] * z[0] - x[0] * z[2], x[0] * z[1] - x[1] * z[0]], EYE = [k.body.place[0], Math.max(0.3, k.eye.far) + k.body.place[1], k.body.place[2]], mul = (v: V3, q: number) => v.map((n) => n * q) as V3, four = (fn: (l: Lamp) => number[]) => { const d = new Float32Array(16); k.lamps.slice(0, 4).forEach((l, i) => d.set(fn(l), i * 4)); return d; }, FAR = stand ? 2500 : 900;
     if (stand) { z.splice(0, 3, ...stand.z); x.splice(0, 3, ...stand.x); y.splice(0, 3, ...stand.y); EYE.splice(0, 3, ...stand.eye); }
     const W_: Record<string, Val> = whirl ? { WHI: [...whirl.at, whirl.wide, whirl.fast], WT: whirl.time, CLOUDS: whirl.clouds, HAZE: whirl.haze } : {}, HOR = -z[1] / Math.hypot(z[0], z[2]);
     const base: Record<string, Val> = { ...W_, A: this.height[0], B: this.height[1], GA: this.l[0].grad.a, GB: this.l[1].grad.a, SA: this.l[0].size, SB: this.l[1].size, CHOP: s.chop, EYE, AX: mul(x, tall), AY: mul(y, tall), AZ: z, ASP: w / h, TALL: tall, HOR: (stand ? HOR : Math.tan(up)) / tall, LOW: stand ? Math.min(-1.6, HOR / tall - 0.5) : -3.2, FAR, PIC: pic ?? this.none, LOW_: under ?? this.none, HAS: pic ? 1 : 0, UNDER: under ? 1 : 0, CLOUD: k.stuff.cloud, TINT: k.stuff.tint, BODY: k.stuff.body, SKYC: k.sky, SHINE: k.stuff.shine, ROUGH: k.stuff.rough, TI: this.time, EXPO: k.exposure, SHOW: show, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: four((l) => [...(l.kind === 'sun' ? towards(l.round, l.up) : towards(0, 60)), 0]), LC: four((l) => [...mul(l.colour, l.power), 0]) };
-    const D = whirl ? '\n#define WHIRL\n' : ''; if (whirl?.clouds) c.run(SKY, [this.raw], { ...W_, EYE, AX: base.AX, AY: base.AY, AZ: z, SKYC: k.sky, ASP: w / h });
-    c.strips(D + NET, D + SKIN, (ALONG + 1) * 2, ROWS, this.raw, base); const all = over?.(this.raw, base) ?? this.raw; c.run(FILM, null, { S: all, MANY: { i: Math.max(1, Math.round(rays)) }, SHOW: { i: show } }, [w, h]);
+    const D = whirl ? '\n#define WHIRL\n' : ''; let all: Tex = this.raw;
+    for (let i = 0; i < moments; i++) {
+      const raw = this.raw; if (i) { base.WT = whirl!.time + (open * i) / moments; W_.WT = base.WT; }
+      if (whirl?.clouds) c.run(SKY, [raw], { ...W_, EYE, AX: base.AX, AY: base.AY, AZ: z, SKYC: k.sky, ASP: w / h }); else if (i) c.clear(raw);
+      c.strips(D + NET, D + SKIN, (ALONG + 1) * 2, ROWS, raw, base); all = over?.(raw, base, (open * i) / moments) ?? raw;
+      if (moments > 1) { if (this.sum?.a.w !== W || this.sum.a.h !== T) { c.free(this.sum); this.sum = c.pair(W, T); } if (!i) c.clear(this.sum.a); c.turn(ADD, this.sum, 'A', { S: all, PART: 1 / moments }); all = this.sum.a; }
+    }
+    c.run(FILM, null, { S: all, MANY: { i: Math.max(1, Math.round(rays)) }, SHOW: { i: show } }, [w, h]);
   }
 }
+const ADD = 'uniform sampler2D S,A;uniform float PART;out vec4 o;void main(){ivec2 f=ivec2(gl_FragCoord.xy);o=texelFetch(A,f,0)+min(texelFetch(S,f,0),vec4(60.))*PART;}';
 const COPY = 'uniform sampler2D S;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);}';
