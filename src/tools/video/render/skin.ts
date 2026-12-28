@@ -16,7 +16,7 @@ export class Skin {
     if (!wait && this.store?.job && this.store.sync) { const st = g.clientWaitSync(this.store.sync, 0, 0); if (st === g.TIMEOUT_EXPIRED) return undefined; g.deleteSync(this.store.sync); this.store.sync = undefined; const { z: y, step: k, s: was } = this.store.job; this.room(y); g.bindBuffer(g.PIXEL_PACK_BUFFER, this.store.b); g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, this.bytes); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); old = this.weave(y, k, was); }
     if (this.at?.w !== w || this.at.h !== h) { card.free(this.at); this.at = card.tex(w, h, 'rgba8', false); }
     card.run(PACK, [this.at], { F: s.far, M: s.grid, Z: { i: z }, STEP: { i: step }, ACROSS: { i: w } }); /* It is still bound, so it can be read. */ g.pixelStorei(g.PACK_ALIGNMENT, 1);
-    if (wait) { this.room(z, w * h * 4); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, this.bytes); return this.weave(z, step, s); }
+    if (wait) { this.room(z, w * h * 4); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, this.bytes); const made = this.weave(z, step, s); /* While a film plays there is no time for that. */ made.net.face = even(made.net.face, made.net.tris); return made; }
     this.store ??= { b: g.createBuffer()! }; g.bindBuffer(g.PIXEL_PACK_BUFFER, this.store.b); g.bufferData(g.PIXEL_PACK_BUFFER, Math.max(w * h * 4, this.bytes.length), g.STREAM_READ); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, 0); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); this.store.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined; this.store.job = { z, step, s }; g.flush(); return old;
   }
   private room([a, b, c]: V3, much = Math.ceil((a * b * c) / 4) * 4) { if (this.bytes.length < much) this.bytes = new Uint8Array(much); if (this.index.length < a * b * c) this.index = new Int32Array(a * b * c); }
@@ -46,3 +46,8 @@ export function woven(d: Uint8Array, index: Int32Array, A: number, B: number, C:
   return { x: Float32Array.from(X), face: Float32Array.from(F), tris: Uint32Array.from(T), made: count, moved: count };
 }
 const four = (T: number[], a: number, b: number, c: number, d: number, wet: boolean) => { if (wet) T.push(a, b, c, a, c, d); else T.push(a, c, b, a, d, c); };
+/** Each corner knows which way the surface faces from its own cube alone, so that turns a little from cube to cube, and what is seen through water gets teeth. Corners that hang together agree on it, but not over an edge, like that of a tank. */
+const even = (f: Float32Array, T: ArrayLike<number>, laps = 2) => {
+  for (let lap = 0; lap < laps; lap++) { const g = f.slice(); for (let t = 0; t < T.length; t += 3) for (let i = 0; i < 3; i++) { const a = T[t + i] * 4, b = T[t + ((i + 1) % 3)] * 4, w = (f[a] * f[b] + f[a + 1] * f[b + 1] + f[a + 2] * f[b + 2] - 0.72) * 2; if (w > 0) for (let k = 0; k < 3; k++) { g[a + k] += f[b + k] * w; g[b + k] += f[a + k] * w; } } for (let i = 0; i < g.length; i += 4) { const l = Math.hypot(g[i], g[i + 1], g[i + 2]) || 1; g[i] /= l; g[i + 1] /= l; g[i + 2] /= l; } f = g; }
+  return f;
+};

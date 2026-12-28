@@ -15,9 +15,17 @@ export const gathers = (s: Scene, t: Thing) => (s.caustics ?? 0) > 0 && bends(t)
 export const MOST = 32;
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** Drawn looks work light out in a smaller picture and only cut it into shapes in the large one, so their edges stay as sharp as the screen. Of the four points there around a place, those on the same surface count. */
-/** Glass and water look for what lies behind them in the finished drawing. A bar right in front of them is in there too, so where one is hit the look goes straight on. `hid` says whether something at a place of the picture stands closer than `d`. */
-export const ASIDE = `bool hid4(vec2 q,vec2 one,float d){return hid(q+one*vec2(1.5,.5),d)||hid(q+one*vec2(-.5,1.5),d)||hid(q+one*vec2(-1.5,-.5),d)||hid(q+one*vec2(.5,-1.5),d);}
-vec2 aside(vec2 q,vec2 at,vec2 one,float d){return hid4(q,one,d)?at:q;}
+/** Glass and water look for what lies behind them in the finished drawing. A bar right in front of them is in there too, so where one is hit the look goes straight on. In front is what is closer than the place `p` and also on the outer side of the surface there: a thing on the bottom of a pool can be closer to the eye than water farther back. `far` is a picture that says in its last number how far things are. */
+export const ASIDE = (far: string) => `bool hid(vec2 q,vec3 p,vec3 n,float d){q=clamp(q,0.,.9999);float w=texelFetch(${far},ivec2(q*vec2(textureSize(${far},0))),0).w;if(w<=0.||w>=d*.998)return false;vec2 e=q*2.-1.;return dot(EYE+normalize(AZ+AX*e.x+AY*e.y)*w-p,n)>d*.004;}
+vec2 aside(vec2 q,vec2 at,vec3 p,vec3 n,float d){vec2 one=1./vec2(textureSize(${far},0));return hid(q+one*vec2(1.5,.5),p,n,d)||hid(q+one*vec2(-.5,1.5),p,n,d)||hid(q+one*vec2(-1.5,-.5),p,n,d)||hid(q+one*vec2(.5,-1.5),p,n,d)?at:q;}
+/** Where the look goes in water: along the bent way, up to the first thing that the drawing shows there. So a thing on the bottom is lifted a little, one just below the surface hardly at all, and each shows once. The first number says how far. */
+vec2 sunk(vec2 at,vec3 p,vec3 v,vec3 n,float most,float d){vec3 way=refract(-v,n,1./1.33);vec2 size=vec2(textureSize(${far},0)),q=at,e;float a=0.,b=-1.,l=texelFetch(${far},ivec2(at*size),0).w,s=clamp((l-d)*.6,most*.04,most*.3),t,over;bool lost=false;
+  #define LOOK_ {vec3 w=p+way*t-EYE;e=clamp(vec2(dot(w,AX)/dot(AX,AX),dot(w,AY)/dot(AY,AY))/max(dot(w,AZ),1e-4)*.5+.5,.002,.998);l=texelFetch(${far},ivec2(e*size),0).w;over=l>0.?length(w)-l:-most;}
+  /* What the way passes behind is not met: it would jump from far in front to far behind. */
+  for(int i=0;i<12&&a<most;i++){t=a+s;LOOK_ if(over<=0.){a=t;if(!lost)q=e;s=clamp(-over*.6,most*.04,most*.3);}else if(over<s*1.2&&!hid(e,p,n,d)){b=t;lost=true;break;}else{a=t;s=most*.05;lost=true;}}
+  if(b>0.)for(int i=0;i<4;i++){t=(a+b)*.5;LOOK_ if(over>0.)b=t;else a=t;if(abs(over)<most*.02){q=e;lost=false;}else if(over<=0.)q=e;}
+  /* It went behind something. What is there nobody has drawn, so it takes what is seen next to that, a little off its edge. */
+  if(lost)q=mix(q,at,.2);return aside(q,at,p,n,d);}
 `;
 export const NEAR4 = `vec4 near4(sampler2D S,sampler2D D,vec2 at,vec3 g,float d){vec2 z=vec2(textureSize(S,0)),q=at*z-.5,f=fract(q);ivec2 i=ivec2(floor(q)),m=ivec2(z)-1;vec4 a=vec4(0.);float w=0.;for(int k=0;k<4;k++){ivec2 e=ivec2(k&1,k>>1),p=clamp(i+e,ivec2(0),m);vec4 h=texelFetch(D,p,0);float n=max(dot(h.xyz,g),0.),x=(e.x>0?f.x:1.-f.x)*(e.y>0?f.y:1.-f.y)*(n*n+1e-3)*exp(-abs(h.w-d)/(d*.02))+1e-7;a+=texelFetch(S,p,0)*x;w+=x;}return a/w;}
 `;
