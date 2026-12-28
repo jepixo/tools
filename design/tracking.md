@@ -152,6 +152,8 @@ A film only pays for this when something stands out, with one or two more solves
 
 Made-up zooms of 60% over real films, how far the way of the camera is off, before and after: drive 27% and 1%, walk 10% and 0.3%, along a wall 16% and 3%, zooming out along a wall 8%, another drive 3%, a street at night 10%, a robot with a camera that hardly moves 15 to 59% (its lens is 2 to 5% off). None of twelve films without a zoom got one.
 
+A zoom at one pace through the whole film, from a tripod, looks exactly like a camera that goes straight at one flat wall on which everything lies. That is hardly ever so. So when a camera that stands still and zooms explains the film about as well (`stood`), it stood still. Made-up zooms of 30 to 150% in and out, with a little shake: the lens is less than 0.1% off in all but one, which is 0.6% off. None of thirteen films from a moving camera, walks and drives, is taken for one. Who walks or drives and zooms at one pace all the while still gets no zoom: the two add up to one steady pace, and what is put into the film still sticks to it nearly as well.
+
 ### Few pictures a second
 
 At six pictures a second the road in front of a car jumps and grows from one picture to the next. New spots now start with the movement of the ones around them, and a lost one is looked for where its surroundings went, turned and stretched like them. Every fourth picture of a drive at 25 a second: the way of the camera is 0.6% off (it was nonsense before), marks shake by 0.21 pixels as usual and 0.32 at most. Of thirteen films at 4 to 12 pictures a second, eleven are within 3% of what comes out with all pictures. The robot is 5% off, the forest road 17%.
