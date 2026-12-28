@@ -11,6 +11,9 @@ const INTRO = .45;
 /** Most of them begin with the plain word for a moment. One that somebody asked for leaves that out, but never more than this. */
 const LEAD = 1.2;
 
+/** Sound is for whoever asked for it, and only on the home page: a tool that is open has the sound for itself. */
+const loud = (host: HTMLElement) => { try { return localStorage.getItem('jpxo_pixels_sound') === '1' && !!host.closest('[data-phase=home], [data-loud]'); } catch { return false; } };
+
 interface Run { act: Act; host: HTMLElement; done: Promise<void>; stop: () => void; move: (to: HTMLElement) => void }
 let running: Run | undefined;
 
@@ -67,6 +70,7 @@ export function play(host: HTMLElement, id?: string, intro = false, wish?: Wish)
     move: (to) => { run.host.classList.remove('has-px'); run.host = to; to.classList.add('has-px'); canvas.style.top = `${foot(to) - BOX.height}em`; to.append(canvas); },
   };
   running = run; run.move(host); frame(born);
+  if (loud(host)) void import('./sound').then((m) => { if (running !== run) return; const hush = m.perform(act.id, head / FPS + (performance.now() - born) / 1000); if (hush) void done.then(hush); }).catch((e) => console.warn('No sound', e));
   return run;
 }
 
