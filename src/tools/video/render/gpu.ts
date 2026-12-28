@@ -58,7 +58,9 @@ export class Gpu {
   cover() { const g = this.g; g.bindVertexArray(this.whole()); g.drawArrays(g.TRIANGLES, 0, 3); }
   whole(): WebGLVertexArrayObject { const g = this.g; if (!this.flat) { this.flat = g.createVertexArray()!; g.bindVertexArray(this.flat); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); } return this.flat; }
   /** Runs a program over every point of some textures. */
-  run(frag: string, to: Tex[], vals: Record<string, Val>, level = 0): boolean { const p = this.prog(FULL, HEAD + frag); if (!p) return false; this.into(to, undefined, level); this.use(p, vals); this.cover(); return true; }
+  run(frag: string, to: Tex[], vals: Record<string, Val>, level = 0): boolean { const p = this.prog(FULL, HEAD + frag); if (!p) return false; this.into(to, undefined, level); /* All of it is drawn anew. A phone's chip works in small tiles, and this spares it from fetching the old picture into each of them. */ if (!this.part && to.length && !frag.includes('discard')) this.g.invalidateFramebuffer(this.g.FRAMEBUFFER, to.map((_, i) => this.g.COLOR_ATTACHMENT0 + i)); this.use(p, vals); this.cover(); return true; }
+  /** The depths of what was just drawn are not needed again, so they need not be written to memory. */
+  shallow() { this.g.invalidateFramebuffer(this.g.FRAMEBUFFER, [this.g.DEPTH_ATTACHMENT]); }
   /** The same into whatever is drawn into now. */
   pass(frag: string, vals: Record<string, Val>): boolean { const p = this.prog(FULL, HEAD + frag); if (!p) return false; this.use(p, vals); this.cover(); return true; }
   /** Leaves the context as others expect it. */
