@@ -1,0 +1,24 @@
+import { expect, test } from '@playwright/test';
+import { along, cut, flatten, shapeOf, type Quad } from '../../src/tools/video/flat';
+
+/* A made-up van, drawn point by point: its flat back with a sign on it, and a rack that stands on the roof a good way further to the front. It drives off, sways and turns a little in front of a street that rushes past, in noisy pictures. Where everything is, is known. */
+const W = 400, H = 225, N = 44, F = 420, BACK = 1.1; let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const hash = (i: number, j: number, s: number) => { let h = (i * 374761393 + j * 668265263 + s * 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }, grain = (x: number, y: number, s: number) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash(i, j, s) * (1 - a) + hash(i + 1, j, s) * a) * (1 - b) + (hash(i, j + 1, s) * (1 - a) + hash(i + 1, j + 1, s) * a) * b; };
+const van = (k: number) => { const t = k / (N - 1), a = -0.1 + 0.32 * t + 0.01 * Math.sin(k * 0.9); return { c: Math.cos(a), s: Math.sin(a), x: 0.7 - 1.3 * t + 0.03 * Math.sin(k * 1.7), y: 0.05 * Math.sin(k * 0.5) + 0.03 * Math.cos(k * 2.1), z: 5 + 2.4 * t }; };
+/** Where a place on the van is in a picture. `z` is how far in front of its back. */
+const at = (k: number, x: number, y: number, z: number): [number, number] => { const v = van(k), X = v.x + x * v.c + z * v.s, Z = v.z - x * v.s + z * v.c; return [(F * X) / Z + W / 2, (F * (v.y + y)) / Z + H / 2]; };
+const picture = (k: number) => {
+  const v = van(k), d = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const dx = (i - W / 2) / F, dy = (j - H / 2) / F, hit = (z: number) => { const t = (z + v.x * v.s + v.z * v.c) / (dx * v.s + v.c), X = dx * t - v.x, Z = t - v.z; return [X * v.c - Z * v.s, dy * t - v.y]; }; const [x, y] = hit(0), [p, q] = hit(BACK);
+    let c = 40 + 150 * grain((i + k * 7) / 9, j / 9, 3); if (Math.abs(p) < 0.95 && q > -0.95 && q < -0.4) c = 20 + 200 * grain(p * 9, q * 9, 9); if (Math.abs(x) < 1 && y > -0.6 && y < 0.6) c = Math.abs(x) < 0.7 && Math.abs(y) < 0.4 ? 30 + 190 * grain(x * 11, y * 11, 1) : 60 + 40 * grain(x * 5, y * 5, 2); d[j * W + i] = Math.min(255, Math.max(0, c * (1 + 0.1 * Math.sin(k * 0.3)) + (rnd() - 0.5) * 12)); }
+  return d;
+};
+test('a flat thing is held onto in all pictures together, and what is around it at its own depth', async () => {
+  test.setTimeout(120_000); const film = Array.from({ length: N }, (_, k) => picture(k)), real = film.map((_, k): Quad => [at(k, -0.7, -0.4, 0), at(k, 0.7, -0.4, 0), at(k, 0.7, 0.4, 0), at(k, -0.7, 0.4, 0)]), home = 6;
+  // What following from picture to picture gives: it wanders off slowly, and jumps where it changes its mind.
+  const first = real.map((q, k): Quad => (k === home ? q : q.map(([x, y]) => [x + 0.04 * (k - home) + (k > 25 ? 2.5 : 0) + (rnd() - 0.5) * 1.5, y - 0.03 * (k - home) + (k % 11 === 10 ? 2 : 0) + (rnd() - 0.5) * 1.5]))), cuts = film.map((d, k) => cut(d, W, H, first[k], 1.2));
+  const r = (await flatten(cuts, first, home))!; expect(r).not.toBeNull(); const off = (l: Quad[]) => l.map((q, k) => Math.max(...q.map((p, i) => Math.hypot(p[0] - real[k][i][0], p[1] - real[k][i][1])))).sort((a, b) => a - b); console.log('before', off(first)[N >> 1].toFixed(2), off(first)[N - 1].toFixed(2), 'after', off(r)[N >> 1].toFixed(2), off(r)[N - 1].toFixed(2)); expect(off(r)[N >> 1]).toBeLessThan(0.25); expect(off(r)[N - 1]).toBeLessThan(0.6);
+  const shape = (await shapeOf(cuts, r, home))!; expect(shape).not.toBeNull(); const list = r.map((q, t) => ({ t, p: q.map(([x, y]): [number, number] => [x / W, y / H]) })), flat = { list, at: home, shape: { slide: shape.slide, spots: shape.spots.map((s) => ({ x: s.x / W, y: s.y / W, back: s.back / W, sure: s.sure })) } };
+  // Something put on the rack stays on the rack, whichever picture it is put there in. Going by the back alone it would slide off.
+  for (const now of [0, 30]) for (const x of [-0.5, 0.4]) { const start = at(now, x, -0.75, BACK), way = (s: boolean) => along({ ...flat, ...(!s && { shape: undefined }) }, H / W, now, [start[0] / W, start[1] / H]).map((p, k) => { const [u, v] = at(k, x, -0.75, BACK); return Math.hypot(p.at[0] * W - u, p.at[1] * H - v); }); console.log(now, x, 'with its depth', Math.max(...way(true)).toFixed(2), 'without', Math.max(...way(false)).toFixed(2)); expect(Math.max(...way(true))).toBeLessThan(4); expect(Math.max(...way(false))).toBeGreaterThan(8); }
+  const on = along(flat, H / W, 0, [real[0][0][0] / W + 0.03, real[0][0][1] / H + 0.05]); expect(Math.hypot(on[0].at[0] * W - real[0][0][0] - 0.03 * W, on[0].at[1] * H - real[0][0][1] - 0.05 * H)).toBeLessThan(1e-6); expect(on.at(-1)!.size).toBeLessThan(0.8);
+});
