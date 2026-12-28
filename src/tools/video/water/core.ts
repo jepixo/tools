@@ -85,7 +85,10 @@ fn main(${EACH_}){let m=g.y*262144u+g.x;if(m>=Q.BORN){return;}var o=0;var left=i
   if(k==0){q=vec3f(c*sqrt(max(0.,1.-q.z*q.z)),q.z)*pow(e.y,.33333)*r;}else if(k==2){let w=c*sqrt(e.y);q=vec3f(w.x,q.z,w.y)*r;}else if(k==3){let s=6.2831853*e.z;let w=sqrt(e.y)*r.y;q=vec3f(c.x*(r.x+cos(s)*w),sin(s)*w,c.y*(r.z+cos(s)*w));}else if(k==4){let w=pow(e.z,.33333);q=vec3f(c.x*sqrt(e.y)*w,1.-2.*w,c.y*sqrt(e.y)*w)*r;}
   else if(k==5){var ok=false;for(var j=0u;j<24u;j++){let h=even(id*24u+j,u32(Q.SO[o+9].x)).xy;let a=vec2u(h*${PICTURE}.);let b=a.y*${PICTURE}u+a.x;if(((PIC[b/4u]>>((b&3u)*8u))&255u)>127u){q=vec3f(h*2.-1.,q.z)*r;ok=true;break;}}if(!ok){return;}}else{q*=r;}
   let rows=Q.SO[o+9].w;if(rows>0.){let w=vec3i(N-2)*2;let l=left/(w.x*w.z);let c=vec3i(left,l,7);let e=(vec3f(h13(c,1),h13(c,2),h13(c,3))-.5)*vec3f(.8,select(.5,0.,l==0),.8);q=vec3f((f32(left%w.x)+.5+e.x)*2./f32(w.x)-1.,1.-(f32(l)+.5+e.y)*2./rows,(f32((left/w.x)%w.z)+.5+e.z)*2./f32(w.z)-1.)*r;}
-  let go=Q.SO[o+6].xyz;let x=Q.SO[o+1].xyz+Q.SO[o+2].xyz*q.x+Q.SO[o+3].xyz*q.y+Q.SO[o+4].xyz*q.z;var p=(x+vec3f(Q.SZ.x*.5,0.,Q.SZ.z*.5))/Q.H+1.;p+=go*Q.SO[o+7].y*(f32(id*2313257605u)/4294967296.);let level=Q.SO[o+8];var d:Drop;d.x=p;d.v=go;d.air=Q.SO[o+7].z;d.age=0.;let wild=Q.SO[o+9].y;if(wild>0.){d.v+=swirl(p,go,min(r.x,r.z)/Q.H,wild,-mouth(o,x)/Q.H);}
+  let go=Q.SO[o+6].xyz;
+  // A stream comes in at the far end of its mouth and fills all of it on the way. Were it to start anywhere inside, its beginning would be full of holes.
+  if(Q.SO[o+7].y>0.&&(k==1||k==2)){let l=vec3f(dot(go,Q.SO[o+2].xyz),dot(go,Q.SO[o+3].xyz),dot(go,Q.SO[o+4].xyz));let all=length(l)*.97;for(var i=0;i<3;i++){if(abs(l[i])>all&&(k==1||i==1)){q[i]=-sign(l[i])*r[i];}}}
+  let x=Q.SO[o+1].xyz+Q.SO[o+2].xyz*q.x+Q.SO[o+3].xyz*q.y+Q.SO[o+4].xyz*q.z;var p=(x+vec3f(Q.SZ.x*.5,0.,Q.SZ.z*.5))/Q.H+1.;p+=go*Q.SO[o+7].y*(f32(id*2313257605u)/4294967296.);let level=Q.SO[o+8];var d:Drop;d.x=p;d.v=go;d.air=Q.SO[o+7].z;d.age=0.;let wild=Q.SO[o+9].y;if(wild>0.){d.v+=swirl(p,go,min(r.x,r.z)/Q.H,wild,-mouth(o,x)/Q.H);}
   // What melts comes loose from its lower edge up. Until then its air says below 0 for how long it still waits.
   let melt=Q.SO[o+7].w;if(melt>0.){d.v=vec3f(0.);d.air=-melt*clamp(.1+.42*(q.y/r.y*.5+.5)+.55*(.5+.9*noise(vec3f(x.x*9.,x.y*2.,x.z*4.),25)),.01,1.);}
   if(dot(x,level.xyz)>level.w||W[at(vec3i(p))].w<-.3||any(p<vec3f(1.01))||any(p>vec3f(N)-1.01)||D[at1(vec3i(p))+DN*2]>2.5){return;}let to=atomicAdd(&METAS[0],1u);if(to<CAP){P[to]=d;}}`);
@@ -230,7 +233,7 @@ fn main(${EACH_}){${DROP_}var d=P[i];if(d.air<0.){d.air=min(d.air+Q.DT,0.);d.v=v
   var some=0;var full=true;for(var j=0;j<27;j++){let q=at(c+vec3i(j%3,(j/3)%3,j/9)-1);some+=SUMS[q]-SUMS[q+CELLS];full=full&&F[q]>.6;}
   for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);if(some==0&&!rim(c)){Y[k*8+j]=pack2x16float(vec2f(1.,0.));continue;}if(full&&!rim(c)){Y[k*8+j]=pack2x16float(vec2f(-1.,2.));continue;}
     let p=clamp((vec3f(c)+(vec3f(o)+.5)*.5),vec3f(1.75),vec3f(N)-1.75);let m=vec3i(p);var s=vec4f(0.);for(var n=0;n<27;n++){let q=at(m+vec3i(n%3,(n/3)%3,n/9)-1);for(var i=SUMS[q+CELLS];i<SUMS[q];i++){let d=(P[IDX[i]].x-p)*2.;var w=max(0.,1.-dot(d,d)*R2);w*=w*w;s+=vec4f(d*w,w);}}
-    Y[k*8+j]=pack2x16float(vec2f(select(1.,min(length(s.xyz/max(s.w,1e-6))-Q.SOFTER*mix(${LONE},.88,smoothstep(.4,2.6,s.w)),1.),s.w>1e-4),min(s.w,60.)));}}`);
+    Y[k*8+j]=pack2x16float(vec2f(select(1.,min(length(s.xyz/max(s.w,1e-6))-min(Q.SOFTER*mix(${LONE},.88,smoothstep(.4,2.6,s.w)),1.5),1.),s.w>1e-4),min(s.w,60.)));}}`);
     /** Solids and walls: how open the three lower sides are, and how far the middle is from a solid, in cubes. */
     one('things', `// writes W\n${WALL}${AXIS}${WORLD}${BODY('BL', 'block')}fn near(p:vec3f)->f32{var r=1e3;let x=world(p);for(var i=0;i<Q.BLN;i++){r=min(r,block(i*${ROWS + 2},x)/Q.H);}return r;}
 fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k,B);let p=vec3f(c);var o=vec4f(1.,1.,1.,near(p+.5));for(var i=0;i<3;i++){if(wall(c)||wall(c-AX[i])){o[i]=0.;continue;}var f=vec3f(.5);f[i]=0.;if(o.w<3.){o[i]=clamp(near(p+f)+.5,0.,1.);}if(o[i]<.02){o[i]=0.;}}W[k]=o;}`);
