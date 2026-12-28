@@ -5,10 +5,11 @@ import { Foam } from './foam';
 import { Sight, type Look } from './sight';
 import { calmOf, type Pool, type Tank, type Water } from './solver';
 
-let device: GPUDevice | undefined, looked = false;
+let device: GPUDevice | undefined, looked = false, turn = 0;
 /** Asks for the device, so that it is there when the first water is made. `then` is called when it is known. */
-export const wake = (then?: () => void) => { if (looked) return; looked = true; void deviceOf().then((d) => { device = d; if (d) { void d.lost.then(() => { device = undefined; looked = false; }); then?.(); } }); };
-export const ready = () => !!device;
+export const wake = (then?: () => void) => { if (looked) return; looked = true; void deviceOf().then((d) => { device = d; if (d) { turn++; /* A phone takes the device away when someone looks at something else. */ void d.lost.then(() => { device = undefined; looked = false; if (turn < 6) setTimeout(wake, 1000); }); then?.(); } }); };
+/** Which device it is, counted from one, or none. Water made with an earlier one is gone. */
+export const ready = () => (device ? turn : 0);
 /** The most cubes that the device can hold on to, with room left for everything else. */
 export const roomFor = (small: boolean) => Math.min(small ? 1.3e6 : 9e6, Math.floor((device?.limits.maxStorageBufferBindingSize ?? 0) / 48 / 1.15));
 /** What the new core cannot do yet stays with the old one. */
