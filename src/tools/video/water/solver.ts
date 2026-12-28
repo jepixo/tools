@@ -140,6 +140,7 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(P,f,0),v=texelFetch
   if(p.w>=0.)for(int i=0;i<DRN;i++){${SHAPE_OF('DR', 'i', ROWS)}if(body(s,world(q))<0.)p.w=-1.;}
   if(p.w<0.){o=vec4(0.,0.,0.,-1.);o2=vec4(0.);return;}
   // Air is stirred in where the water breaks, mixes with what is around, and gets out again as the bubbles rise.
+  if(v.w>.3){float s=length(v.xyz)*H;vec3 r=vec3(h13(ivec3(f,SEED),51),h13(ivec3(f,SEED),52),h13(ivec3(f,SEED),53))-.5;v.xyz+=r*vec3(1.,.4,1.)*length(v.xyz)*min(v.w,1.)*sqrt(DT)*1.1*smoothstep(1.6,3.,s)*smoothstep(1.3,.8,full);}
   if(AIRY>0.){vec4 k=tri(B,q,N);if(k.w>.01)v.w=mix(v.w,k.z/k.w,1.-exp(-DT*5.));v.w+=(1.-v.w)*(1.-exp(-DT*7.*AIRY*tri(AE,q,N).x));v.w*=exp(-DT*1.1*smoothstep(.55,.95,k.x)*smoothstep(3.,1.,length(v.xyz)*H));}o=vec4(q,p.w+DT);o2=v;}`;
 /** Lets new particles in. They are spread evenly by a sequence that never clumps (Roberts, 2018), so fresh water has no lumps. */
 const BIRTH = `uniform int SIDE,CAP,FROM;uniform int FIRST;uniform vec4 LEVEL;uniform float FRESH,AIR,MELT;uniform vec3 GO;uniform vec4 SO[${ROWS}];uniform Grid N;${BODY}flat out vec4 a;flat out vec4 b;
@@ -225,8 +226,8 @@ export class Water {
   private still(t: Tank, high: number): Shape { const [x, y, z] = this.size, top = Math.min(y, high); return { kind: 'box', pos: [0, top / 2, 0], size: [x / 2, top / 2, z / 2], turn: [0, 0, 0], soft: 0, rough: 0, grain: 1, pace: 0 }; }
   /** Where a wave maker stands, with a little around it. */
   private calm(s: Pool): [V3, V3] | undefined { const w = s.sources.find((q) => q.on && q.kind === 'wave')?.shape; if (!w) return; const r = turned(w.turn), at = (k: number) => w.pos.map((x, i) => (x + k * 1.5 * (Math.abs(r[0][i]) * w.size[0] + Math.abs(r[1][i]) * w.size[1] + Math.abs(r[2][i]) * w.size[2]) + (i === 1 ? 0 : this.size[i] / 2)) / this.h + 1) as V3; return [at(-1), at(1)]; }
-  /** Wave makers, and mouths that something smooth flows out of: in there it goes as fast as they say. */
-  private waves(s: Pool): Record<string, Val> { const l = s.sources.filter((q) => q.on && (q.kind === 'wave' || (q.kind === 'flow' && !q.air && q.shape.kind !== 'picture'))).slice(0, MOST_WAVES); return { WA: list(MOST_WAVES, ROWS + 1, l.map((q) => [...rows(q.kind === 'flow' ? this.stout(q.shape) : q.shape), ...q.push.map((x) => (x * (q.kind === 'flow' ? 1 : q.much)) / this.h), q.kind === 'flow' ? 2 : Math.sin((this.time * 2 * Math.PI) / Math.max(0.05, q.beat ?? 2))])), WAN: { i: l.length } }; }
+  /** Wave makers, and mouths that something flows out of: in there it goes as fast as they say. */
+  private waves(s: Pool): Record<string, Val> { const l = s.sources.filter((q) => q.on && (q.kind === 'wave' || (q.kind === 'flow' && q.shape.kind !== 'picture'))).slice(0, MOST_WAVES); return { WA: list(MOST_WAVES, ROWS + 1, l.map((q) => [...rows(q.kind === 'flow' ? this.stout(q.shape) : q.shape), ...q.push.map((x) => (x * (q.kind === 'flow' ? 1 : q.much)) / this.h), q.kind === 'flow' ? 2 : Math.sin((this.time * 2 * Math.PI) / Math.max(0.05, q.beat ?? 2))])), WAN: { i: l.length } }; }
   /** Where solids and walls are. Only worked out again when something moved. */
   private things(s: Pool, dt: number, body: Record<string, Val>, LO: number[], HI: number[]) {
     const l = s.blocks.slice(0, MOST_BLOCKS), way = l.map((b): V3 => { const p = this.last.get(b.id); return p ? (b.shape.pos.map((x, i) => (x - p[i]) / dt / this.h) as V3) : [0, 0, 0]; }), sig = JSON.stringify([l.map((b) => rows(b.shape)), way, LO, HI]); this.last = new Map(l.map((b) => [b.id, b.shape.pos])); if (sig === this.solid) return; this.solid = sig;
