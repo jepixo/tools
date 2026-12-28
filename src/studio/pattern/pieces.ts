@@ -27,7 +27,14 @@ export const loose = (p: Page): Seam[] => { const l = new Set(sewnOn(wholePage(p
 /** The edge under a pointer, and how far away it is. */
 export function edgeNear(p: Page, x: number, y: number, reach: number): Way | undefined {
   let best: { n: Node; sub: number; i: number; far: number } | undefined; for (const n of piecesOf(p)) linesOf(n).forEach((s, sub) => { if (!s.closed) return; const q = nearest(s, x, y); if (q && q.far < (best?.far ?? reach)) best = { n, sub, i: q.i, far: q.far }; });
-  if (!best) return undefined; const [a, b] = edgeAt(linesOf(best.n)[best.sub], best.i); return wayOf(best.n, best.sub, a, b, false);
+  if (!best) return undefined; const [a, b] = edgeAt(linesOf(best.n)[best.sub], best.i, tied(p)); return wayOf(best.n, best.sub, a, b, false);
+}
+const holds = new WeakMap<Seam[], Set<string>>();
+/** Whether a seam begins or ends at a point. An edge goes no further than that, also where the line is smooth. */
+const tied = (p: Page) => { const l = p.seams; if (!l?.length) return undefined; let had = holds.get(l); if (!had) holds.set(l, (had = new Set(l.flatMap((s) => [s.a, s.b].flatMap((e) => [e.from, e.to]))))); const all = had; return (q: Pt) => !!q.id && all.has(q.id); };
+/** Every edge of a pattern that nothing is sewn to. */
+export function freeEdges(p: Page): Way[] {
+  const out: Way[] = [], stop = tied(p), sewn = sewnOn(p); for (const n of piecesOf(p)) { const fold = foldOn(n); linesOf(n).forEach((s, sub) => { if (!s.closed) return; const seen = new Set<number>(); for (let i = 0; i < s.pts.length; i++) { const [a, b] = edgeAt(s, i, stop); if (seen.has(a)) continue; seen.add(a); if (fold && fold.sub === sub && fold.from === a && fold.to === b) continue; const w = wayOf(n, sub, a, b, false); if (!sewn.some((q) => shares(q.a, w) || shares(q.b, w))) out.push(w); } }); } return out;
 }
 const stretches = (w: Way) => { const n = linesOf(w.n)[w.sub].pts.length, l = new Set<number>(), [a, b] = w.back ? [w.to, w.from] : [w.from, w.to]; let i = a; do { l.add(i); i = (i + 1) % n; } while (i !== b); return l; };
 /** Whether two edges have a part in common. */
