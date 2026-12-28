@@ -3,6 +3,7 @@ import { CLEAR, isCloth, large, NEAR4, ways } from './later';
 import { BOUNCE, FILM, GRAIN, LAMPS, POINT, ROOM } from './light';
 import { SURFACE } from './real';
 import type { Around } from './room';
+import { partsOf, ROOMY } from './toon';
 import type { Net, Scene, Thing } from './scene';
 import { placed, SHADOWS, stuffed, VERT, type Sight, type Stage } from './stage';
 
@@ -27,17 +28,17 @@ const MAYBE = `uniform sampler2D P,M;uniform float K;out vec4 o;void main(){ivec
   for(int y=0;y<n;y++)for(int x=0;x<n;x++){ivec2 e=clamp(b+ivec2(x,y),ivec2(0),z);vec4 h=texelFetch(P,e,0);if(id<0.){id=h.z;g=texelFetch(M,e,0).xyz;}else if(abs(h.z-id)>.5){o=vec4(1.);return;}if(id<.5)continue;lo=min(lo,h.w);hi=max(hi,h.w);if(dot(texelFetch(M,e,0).xyz,g)<.8){o=vec4(1.);return;}}if(id>.5&&hi>lo*1.012)o=vec4(1.);}`;
 /** The same with what lies next to it, as far as a line reaches. */
 const WIDER = `uniform sampler2D S;uniform int R;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(S,0)-1;o=vec4(0.);for(int y=-R;y<=R;y++)for(int x=-R;x<=R;x++)if(texelFetch(S,clamp(p+ivec2(x,y),ivec2(0),z),0).r>0.){o=vec4(1.);return;}}`;
-/** Ink spreads from its line as far as the line is thick there: first to the sides, and PAINT then goes up and down. Each point keeps the line that reaches it best, and how far to the side that is. */
-const SIDE = `in vec2 u;uniform sampler2D E,NEARINK;uniform int R;out vec4 o;void main(){o=vec4(0.);if(texelFetch(NEARINK,ivec2(gl_FragCoord.xy)/8,0).r<=0.)return;ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(E,0)-1;float best=-1e3;for(int x=-R;x<=R;x++){float w=texelFetch(E,clamp(p+ivec2(x,0),ivec2(0),z),0).r;if(w>0.&&w-abs(float(x))>best){best=w-abs(float(x));o=vec4(w,float(x),0.,1.);}}}`;
+/** Ink spreads from its line as far as the line is thick there: first to the sides, and PAINT then goes up and down. Each point keeps the line that reaches it best, and how far to the side that is, times two, with how strong it is behind the point. */
+const SIDE = `in vec2 u;uniform sampler2D E,NEARINK;uniform int R;out vec4 o;void main(){o=vec4(0.);if(texelFetch(NEARINK,ivec2(gl_FragCoord.xy)/8,0).r<=0.)return;ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(E,0)-1;float best=-1e3;for(int x=-R;x<=R;x++){vec4 v=texelFetch(E,clamp(p+ivec2(x,0),ivec2(0),z),0);float w=v.r;if(w>0.&&w-abs(float(x))>best){best=w-abs(float(x));o=vec4(w,float(x)*2.+v.y*.99,0.,1.);}}}`;
 /** What changes so slowly that a small picture of it is enough: how the hand shakes, washes of colour, and the surroundings. */
 const SLOW = `in vec2 u;uniform vec2 WH;uniform float SEED_,H,WOB,EXPO;uniform vec3 AX,AY,AZ;${NOISE}${ROOM}${FILM}layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;void main(){vec2 q=u*WH/H,z_=u*2.-1.;o0=vec4(vec2(wave(q*5.+SEED_*3.7),wave(q*5.+40.+SEED_*3.7))*WOB+vec2(wave(q*23.+SEED_),wave(q*23.+80.+SEED_))*WOB*.3,wave(q*2.3)*.6+wave(q*6.)*.4,1.);
   o1=vec4(backdrop(normalize(AZ+AX*z_.x*.35+AY*(z_.y+wave(q*vec2(3.,6.))*.12))),1.);}`;
-/** Where lines are, and how thick each is here. */
-const EDGE = `in vec2 u;uniform sampler2D B,N,S,M,NS,MAY;uniform float INK,SEED_,H;${NOISE}${NEAR4}out vec4 o;void main(){o=vec4(0.);if(texelFetch(MAY,ivec2(gl_FragCoord.xy)/8,0).r<=0.)return;ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(B,0)-1;vec4 n=texelFetch(N,p,0);float id=texelFetch(B,p,0).a,out_=0.,fold=0.;vec2 at_=gl_FragCoord.xy/vec2(z+1);vec4 s_=near4(S,NS,at_,n.xyz,max(n.w,1e-3));float kind=s_.w;
+/** Where lines are, how thick each is here, and how strong. */
+const EDGE = `in vec2 u;uniform sampler2D B,N,S,M,NS,MAY;uniform float INK,SEED_,H;${NOISE}${NEAR4}${ROOMY('B', '255.', 'N')}out vec4 o;void main(){o=vec4(0.);if(texelFetch(MAY,ivec2(gl_FragCoord.xy)/8,0).r<=0.)return;ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(B,0)-1;vec4 n=texelFetch(N,p,0);float id=texelFetch(B,p,0).a,out_=0.,fold=0.;vec2 at_=gl_FragCoord.xy/vec2(z+1);vec4 s_=near4(S,NS,at_,n.xyz,max(n.w,1e-3));float kind=s_.w;
   for(int k=0;k<4;k++){ivec2 d=k==0?ivec2(1,0):k==1?ivec2(0,1):k==2?ivec2(-1,0):ivec2(0,-1),q=clamp(p+d,ivec2(0),z),b=clamp(p-d,ivec2(0),z);float j=texelFetch(B,q,0).a;vec4 m=texelFetch(N,q,0),l=texelFetch(N,b,0);if(abs(j-id)>.001){if(id>0.&&(j<=0.||n.w<=m.w))out_=1.;continue;}if(id<=0.||abs(texelFetch(B,b,0).a-id)>.001)continue;
     /* A jump in how far it is: a fold that hides what is behind it. */
     float jump=(m.w+l.w-2.*n.w)/n.w;if(jump>.012)out_=max(out_,smoothstep(.012,.03,jump));if(kind<.5||kind>3.5){ivec2 f=d*max(2,int(H*.003));vec2 f_=vec2(f)/vec2(z+1);vec4 u=texture(M,at_+f_),v=texture(M,at_-f_);float c=1.-dot(u.xyz,v.xyz);fold=max(fold,smoothstep(.55,1.2,c));}}
-  if(out_+fold<=0.)return;vec2 q_=gl_FragCoord.xy/H;float light=s_.x,swell=.72+.45*wave(q_*7.+SEED_*13.)+.25*wave(q_*19.+SEED_*5.);swell*=mix(1.35,.62,smoothstep(-.25,.55,light));o=vec4(max(out_*max(swell,.22),fold*max(swell-.35,0.)*.75)*INK,0.,0.,1.);}`;
+  if(out_+fold<=0.)return;vec2 q_=gl_FragCoord.xy/H;float light=s_.x,swell=.72+.45*wave(q_*7.+SEED_*13.)+.25*wave(q_*19.+SEED_*5.);swell*=mix(1.35,.62,smoothstep(-.25,.55,light));o=vec4(max(out_*max(swell,.22),fold*max(swell-.35,0.)*.75)*INK,roomy(p,id,n.w,INK,H),0.,1.);}`;
 const PAINT_ = (cloudy: boolean) => `in vec2 u;uniform sampler2D B,N,S,E,UNDER,NS,NEARINK,SLOW0,SLOW1;uniform int OVER,BEHIND,SAME_;uniform float SEED_,H,RANGE;uniform vec3 SHADE,LINE,EYE,AX,AY,AZ,LAMP;uniform vec4 LC[4];uniform int MANY;uniform float EXPO;${NOISE}${CLEAR}${ROOM}${FILM}${NEAR4}out vec4 o;
 vec3 rich(vec3 c,float k){float l=dot(c,vec3(.3,.59,.11));return max(mix(vec3(l),c,k),0.);}
 /** An edge as sharp as a drawn one. */
@@ -51,12 +52,12 @@ void main(){vec2 px=gl_FragCoord.xy,q=px/H,z=vec2(textureSize(B,0));vec4 slow=te
     if(kind>2.5&&kind<3.5){/* The ground is painted: washes of colour and one sharp shadow. */c=lit*(1.+wash*.045+grit*.012);float t=cut(f.x,.22);vec3 sh=rich(b.rgb*1.06*SHADE*gloom*vec3(.94,.92,1.04),1.35)*(1.+wash*.05);c=mix(sh,c,t);}
     else if(kind>.5&&kind<1.5){/* Metal: hard bands, dark along the horizon and white where the lamp is. */float e=f.z;vec3 dark=rich(a*a*vec3(.4,.3,.42),1.35),mid=rich(a*vec3(.84,.74,.72),1.35),high=mix(rich(a,1.1),vec3(1.),.35);c=mix(mid,rich(a*vec3(.95,.9,.9),1.2),cut(-e,.62));c=mix(c,dark,cut(e,-.2));c=mix(c,mid,cut(e,.06));c=mix(c,high,cut(e,.2));c=mix(c,rich(a,1.15),cut(e,.62));c=mix(c,vec3(1.,1.,.97),cut(f.y,.978));}
     else if(kind>1.5&&kind<2.5){/* Glass shows the finished drawing behind it, bent. */vec4 g=f;vec2 e=(px+hand*.6)/z*2.-1.;vec3 d=normalize(AZ+AX*e.x+AY*e.y),P=EYE+d*n.w;vec4 o_=glass(texture(UNDER,bent(P,-d,n.xyz,g.z,1.5,EYE,AX,AY,AZ)),a,P,vec3(0.),-d,n.xyz,LAMP,g.y,g.z,AX,AY);see=o_.a;if(g.z<0.){vec3 r=reflect(d,n.xyz);o_=liquid(texture(UNDER,bent(P,-d,normalize(mix(-d,n.xyz,.55)),-g.z*.3,1.33,EYE,AX,AY,AZ)),a,-d,n.xyz,LAMP,srgb(film(room(vec3(r.x,abs(r.y)+.15,r.z),.5)*EXPO)));see=o_.a;}c=o_.rgb/max(see,.01);}
-    else{float t=cut(far,.16),t2=cut(far,-.22);c=mix(deep,dim,t2);c=mix(c,lit,t);/* A thin line of full colour where light turns into shade. */float w=fwidth(far)*2.4+1e-4;c=mix(c,rich(a*vec3(.98,.72,.72),1.7),(1.-smoothstep(0.,1.,abs(far-.16+w*.4)/w))*.55);
+    else{float t=cut(far,.16),t2=cut(far,-.22);c=mix(deep,dim,t2);c=mix(c,lit,t);/* A thin line of full colour where light turns into shade, if there is room for one: a thin rope would be all line. */float w=fwidth(far)*2.4+1e-4;c=mix(c,rich(a*vec3(.98,.72,.72),1.7),(1.-smoothstep(0.,1.,abs(far-.16+w*.4)/w))*.55*smoothstep(.45,.15,fwidth(far)));
       if(kind>4.5){float s=cut(f.y,.9+.0*far)*step(.0,1.);c=mix(c,rich(a*1.25+.1,1.05),cut(f.y*step(.3,far),.86));}else c=mix(c,mix(a,vec3(1.),.82),cut(f.y,.982)*t);
       /* Air: a soft brush over the flat colours, warm from above. */c*=1.+.06*n.y;c+=vec3(.05,.03,.0)*max(n.y,0.)*t;}
     c*=1.+grit*.008;}
   /* Ink: each point asks the lines close to it whether they are as thick as they are far. */
-  float ink=0.;vec3 tint=LINE;if(line_){int R=int(RANGE);vec2 at=px+hand;ivec2 m=ivec2(at),got=ivec2(-1),top=ivec2(z)-1;for(int y=-R;y<=R;y++){ivec2 e=clamp(m+ivec2(0,y),ivec2(0),top);vec2 h=texelFetch(E,e,0).xy;if(h.x<=0.)continue;e.x+=int(h.y);float k=clamp(h.x-length(vec2(e)+.5-at)+.5,0.,1.);if(k>ink){ink=k;got=e;}}if(got.x>=0)tint=texelFetch(B,clamp(got,ivec2(0),top),0).rgb;}
+  float ink=0.;vec3 tint=LINE;if(line_){int R=int(RANGE);vec2 at=px+hand;ivec2 m=ivec2(at),got=ivec2(-1),top=ivec2(z)-1;for(int y=-R;y<=R;y++){ivec2 e=clamp(m+ivec2(0,y),ivec2(0),top);vec2 h=texelFetch(E,e,0).xy;if(h.x<=0.)continue;float side=floor(h.y*.5),strong=(h.y-side*2.)/.99;e.x+=int(side);float k=clamp(h.x-length(vec2(e)+.5-at)+.5,0.,1.)*strong;if(k>ink){ink=k;got=e;}}if(got.x>=0)tint=texelFetch(B,clamp(got,ivec2(0),top),0).rgb;}
   vec3 pen=clamp(mix(LINE,rich(tint*.3,1.4),.45),0.,1.);o=vec4(clamp(c,0.,1.)*see*(1.-ink)+pen*ink,see*(1.-ink)+ink);}`;
 const PAINT = once(PAINT_);
 
@@ -80,7 +81,7 @@ export class Anime {
       };
       draw(LOOK, [B2, N2, S0, P], this.less ?? this.depth); if (two) draw(SHAPE, [B, N], this.depth);
       let [a, b] = [S0, S1]; gpu.run(EVEN, [even], { S: N2, P, W: Math.max(1, Math.round(2.5 * k)) }); for (const W of [1.5, 3, 6, 9, 5, 2]) { gpu.run(EVEN, [b], { S: a, P, W: Math.max(1, Math.round(W * k)) }); [a, b] = [b, a]; }
-      const range = Math.min(12, Math.ceil(ink * 1.6)), [may, wide] = this.near; gpu.run(MAYBE, [may], { P, M: even, K: W2 / w }); gpu.run(WIDER, [wide], { S: may, R: Math.ceil((range + h * 0.0025) / 8) }); gpu.run(EDGE, [E], { B, N, M: even, S: a, NS: N2, MAY: may, INK: ink, SEED_: drawing, H: h }); gpu.run(SIDE, [side], { E, NEARINK: wide, R: range });
+      const range = Math.min(12, Math.ceil(ink * 1.6)), [may, wide] = this.near; gpu.run(MAYBE, [may], { P, M: even, K: W2 / w }); gpu.run(WIDER, [wide], { S: may, R: Math.ceil((range + h * 0.0025) / 8) }); gpu.run(EDGE, [E], { B, N, M: even, S: a, NS: N2, MAY: may, MANYPARTS: partsOf(s.things), INK: ink, SEED_: drawing, H: h }); gpu.run(SIDE, [side], { E, NEARINK: wide, R: range });
       gpu.run(PAINT((s.room.clouds ?? 0) > 0), [to], { ...at.vals, ...ways(at), ROOM: all.blur, SOFT: all.soft, EYE: at.view.eye, LAMP: at.vals.LP ? [...(at.vals.LP as Float32Array).slice(0, 3)] : [0.3, 1, 0.3], B, N, S: a, NS: N2, E: side, NEARINK: wide, SLOW0: this.slow[0], SLOW1: this.slow[1], SAME_: two ? 0 : 1, UNDER: over ? under : undefined, OVER: over ? 1 : 0, BEHIND: s.behind ? 1 : 0, SEED_: drawing, H: h, RANGE: range, SHADE: s.toon.shade.map((x) => x ** (1 / 2.2)), LINE: s.toon.line.map((x) => x ** (1 / 2.2) * 0.75) });
     }
     gpu.tidy();

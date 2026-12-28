@@ -1,6 +1,7 @@
 import { HEAD, once } from './gpu';
 import { BARE, BOUNCE, FILM, GRAIN, LAMPS, POINT, ROOM } from './light';
-import { CLEAR, NEAR4 } from './later';
+import { CLEAR, isCloth, NEAR4 } from './later';
+import type { Thing } from './scene';
 import { SURFACE } from './real';
 import { SHADOWS } from './stage';
 
@@ -28,9 +29,15 @@ export const PLACE = once(PLACE_);
 /** Where ink can be at all, in an eighth of the size. Most of a picture is far from any line. */
 export const NEAR_INK = `uniform sampler2D G;uniform float WIDE;out vec4 o;vec3 un(vec2 q){vec3 n=vec3(q.x,1.-abs(q.x)-abs(q.y),q.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);return normalize(n);}
 void main(){ivec2 z=textureSize(G,0)-1;vec2 m=floor(gl_FragCoord.xy)*8.+3.5;float r=4.+WIDE+1.;vec4 c=texelFetch(G,min(ivec2(m),z),0);vec3 n=un(c.xy);o=vec4(0.);for(int y=0;y<6;y++)for(int x=0;x<6;x++){vec4 h=texelFetch(G,clamp(ivec2(m+(vec2(x,y)/2.5-1.)*r),ivec2(0),z),0);if(h.z!=c.z||(c.z>.5&&(dot(n,un(h.xy))<.8||abs(h.w-c.w)>c.w*.02))){o=vec4(1.);return;}}}`;
+/** How much of a line a thing can carry, by how thick it is in the picture. A rope or a finger far away is no thicker than two lines, and would be nothing but ink that flickers as it moves. It keeps its own colour instead, and its line comes back smoothly as it gets closer. Counts how much of the same surface lies around: half on the edge of something large, ever less on something thin. */
+export const ROOMY = (id: string, one: string, far: string) => `uniform int MANYPARTS;float roomy(ivec2 p,float id,float d,float wide,float high){float R=wide*13.,n=0.,all=0.;ivec2 z=textureSize(${id},0)-1;int i=int(id*${one}+.5)-1;/* Cloth, ropes and bodies lie in front of themselves, so there it also counts how far each point is. */bool parts=i>=0&&i<32&&(MANYPARTS>>i&1)>0;
+  for(int k=0;k<40;k++){float a=float(k)*2.3999632,q=(float(k)+.5)/40.,r=sqrt(q)*R,w=1.-q*q;ivec2 e=clamp(p+ivec2(round(vec2(cos(a),sin(a))*r)),ivec2(0),z);all+=w;if(abs(texelFetch(${id},e,0).${one==='1.'?'z':'a'}-id)<.001)n+=w*(parts?smoothstep(2.,1.,abs(texelFetch(${far},e,0).w-d)/(d*R/high)):1.);}return smoothstep(.15,.36,n/all);}`;
+/** Which things can lie in front of themselves. */
+export const partsOf = (things: Thing[]) => things.reduce((a, t, i) => (i < 32 && (isCloth(t) || t.id.startsWith('person')) ? a | (1 << i) : a), 0);
 /** Ink along the edge of things, and thinner where one part of a thing passes in front of another or bends sharply. Looks at rings of points around each one: the more of them lie on something else, the darker. */
 export const INK = `in vec2 u;uniform sampler2D G,NEAR_;uniform vec3 LINE;uniform float WIDE,INNER;out vec4 o;vec3 un(vec2 q){vec3 n=vec3(q.x,1.-abs(q.x)-abs(q.y),q.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);return normalize(n);}
-void main(){o=vec4(0.);if(texelFetch(NEAR_,ivec2(gl_FragCoord.xy)/8,0).r<=0.)return;vec2 z=vec2(textureSize(G,0));ivec2 p=ivec2(gl_FragCoord.xy);vec4 g=texelFetch(G,p,0);vec3 n=un(g.xy);float d=g.w>0.?g.w:1e3,out_=0.,in_=0.;for(int k=0;k<20;k++){float a=float(k)*2.3999632,r=sqrt((float(k)+.5)/20.)*WIDE;vec2 e=vec2(cos(a),sin(a))*r;vec4 h=texelFetch(G,clamp(p+ivec2(round(e)),ivec2(0),ivec2(z)-1),0);float q=h.w>0.?h.w:1e3;
+${ROOMY('G', '1.', 'G')}
+void main(){o=vec4(0.);if(texelFetch(NEAR_,ivec2(gl_FragCoord.xy)/8,0).r<=0.)return;vec2 z=vec2(textureSize(G,0));ivec2 p=ivec2(gl_FragCoord.xy);vec4 g=texelFetch(G,p,0);vec3 n=un(g.xy);float d=g.w>0.?g.w:1e3,out_=0.,in_=0.;vec4 top=g;for(int k=0;k<20;k++){float a=float(k)*2.3999632,r=sqrt((float(k)+.5)/20.)*WIDE;vec2 e=vec2(cos(a),sin(a))*r;vec4 h=texelFetch(G,clamp(p+ivec2(round(e)),ivec2(0),ivec2(z)-1),0);float q=h.w>0.?h.w:1e3;if(h.w>0.&&(top.w<=0.||h.w<top.w*.99))top=h;
     if(h.z!=g.z){/* The thing in front keeps its line inside of its own edge and gives half of it away. */out_+=1.;}
     else if(g.z>.5){vec4 b=texelFetch(G,clamp(p-ivec2(round(e)),ivec2(0),ivec2(z)-1),0);float bend=abs(q+(b.z==g.z?b.w:2.*d-q)-2.*d)/d;in_+=max(smoothstep(.006,.014,bend),smoothstep(.55,.2,dot(n,un(h.xy))));}}
-  float x=clamp(smoothstep(.02,.4,out_/20.)+smoothstep(.12,.5,in_/20.)*INNER,0.,1.);o=vec4(LINE*x,x);}`;
+  float x=clamp(smoothstep(.02,.4,out_/20.)+smoothstep(.12,.5,in_/20.)*INNER,0.,1.);if(x>0.&&top.w>0.)x*=roomy(p,top.z,top.w,WIDE,float(textureSize(G,0).y));o=vec4(LINE*x,x);}`;
