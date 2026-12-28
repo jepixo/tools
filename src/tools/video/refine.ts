@@ -17,10 +17,13 @@ export interface Fine { shots: Shot[]; points: { id: number; p: V3 }[]; focal: n
 export async function refine(from: Shot[], paths: Path[], f0: number, turns: boolean, { rounds = 24, calm = 1, lens = true, most = 420, /** The length of the lens is known, so only how much it bends is looked for. */ known = 0, /** Lets the page draw between the rounds, and says how far it is. False stops it. */ more = undefined as ((share: number) => boolean | Promise<boolean>) | undefined } = {}): Promise<Fine | null> {
   let shots = turns ? [...from] : jolts(from), f = f0, bend = 0, off = 0; const n = shots.length, far = away(shots), tight = known ? 1e-3 : 6e-8, aim = known || f0; if (n < 3) return null;
   // Spots that agree with the camera, the ones that are seen longest first, spread over the picture.
-  const fits = (bent: number) => paths.flatMap((p, id) => { if (p.at.length < 12 || p.from >= n) return []; const l = looks(p, shots, 14); if (l.length < 4) return []; const x = spot(l, f, far); return x.e < 0.0016 * (bent ? 0.7 : 1) + 0.01 * slackOf(l) ? [{ id, p: x.p, m: Math.min(n - p.from, p.at.length >> 1), box: Math.floor((p.at[0] + 0.5) * 10) * 100 + Math.floor((p.at[1] + 1) * 12) }] : []; });
-  let l = fits(0); if (l.length > most) { const boxes = new Map<number, typeof l>(); for (const x of l.sort((a, b) => b.m - a.m)) boxes.set(x.box, [...(boxes.get(x.box) ?? []), x]); const pick: typeof l = []; for (let i = 0; pick.length < most; i++) for (const b of boxes.values()) if (b[i] && pick.length < most) pick.push(b[i]); l = pick; } if (l.length < 12) return null;
+  const straight = (at: number[]) => at.map((_, i) => { const j = i & ~1, X = at[j] / f, Y = at[j + 1] / f; let x = X, y = Y; for (let q = 0; q < 8; q++) { const m = 1 + bend * (x * x + y * y); x = X / m; y = Y / m; } return (i & 1 ? y : x) * f; });
+  const fits = () => paths.flatMap((p, id) => { if (p.at.length < 12 || p.from >= n) return []; const l = looks(p, shots, 14); if (l.length < 4) return []; if (bend) { const u = straight(l.flatMap((o) => [o.u, o.v])); l.forEach((o, i) => { o.u = u[i * 2]; o.v = u[i * 2 + 1]; }); } const x = spot(l, f, far); return x.e < 0.0016 + 0.01 * slackOf(l) ? [{ id, p: x.p, m: Math.min(n - p.from, p.at.length >> 1), box: Math.floor((p.at[0] + 0.5) * 10) * 100 + Math.floor((p.at[1] + 1) * 12) }] : []; });
+  const chosen = () => { const l = fits(); if (l.length <= most) return l; const boxes = new Map<number, typeof l>(); for (const x of l.sort((a, b) => b.m - a.m)) boxes.set(x.box, [...(boxes.get(x.box) ?? []), x]); const pick: typeof l = []; for (let i = 0; pick.length < most; i++) for (const b of boxes.values()) if (b[i] && pick.length < most) pick.push(b[i]); return pick; };
+  const watched = () => l.map(({ id, m }) => { const p = paths[id], step = Math.max(1, Math.floor(m / 70)), o: { c: number; u: number; v: number }[] = []; for (let i = 0; i < m; i += step) o.push({ c: p.from + i, u: p.at[i * 2], v: p.at[i * 2 + 1] }); return o; });
+  let l = chosen(); if (l.length < 12) return null;
   let pts = l.map((x) => x.p); const D = turns ? 3 : 6, G = lens ? 2 : 0, N = (n - 1) * D + G, at = (k: number) => (k - 1) * D;
-  const obs = l.map(({ id, m }) => { const p = paths[id], step = Math.max(1, Math.floor(m / 70)), o: { c: number; u: number; v: number }[] = []; for (let i = 0; i < m; i += step) o.push({ c: p.from + i, u: p.at[i * 2], v: p.at[i * 2 + 1] }); return o; });
+  let obs = watched();
   const see = (s: Shot, p: V3, f_: number, b: number): V3 => { const [x, y, z] = project(s, p, 1), g = f_ * (1 + b * (x * x + y * y)); return [x * g, y * g, z]; };
   const misses = (S: Shot[], P: V3[], f_: number, b: number) => obs.flatMap((o, i) => o.map((x) => { const [u, v, z] = see(S[x.c], P[i], f_, b); return z > 1e-4 ? Math.hypot(u - x.u, v - x.v) : 1; }));
   let near = Math.max(1.5e-4, 2.5 * mid(misses(shots, pts, f, bend))), pull = 0; const bumps = (S: Shot[]) => { const e = S.map(eyeOf); return e.slice(1, -1).map((c, i): V3 => [0, 1, 2].map((j) => e[i][j] - 2 * c[j] + e[i + 2][j]) as V3); };
@@ -28,7 +31,8 @@ export async function refine(from: Shot[], paths: Path[], f0: number, turns: boo
   // Spots count less the further off they are, and a bump in the way counts less the bigger it is, so that a real one is not ironed out.
   const cost = (S: Shot[], P: V3[], f_: number, b: number) => { let s = 0; for (const e of misses(S, P, f_, b)) s += near * near * Math.log(1 + (e / near) ** 2); if (pull) for (const x of bumps(S)) s += pull * (x[0] ** 2 + x[1] ** 2 + x[2] ** 2); return s + (lens ? obs.length * 1e-8 * (b / 0.1) ** 2 + obs.length * tight * Math.log(f_ / aim) ** 2 : 0); };
   for (const pass of [0, 1, 2]) {
-    weigh(); let e = cost(shots, pts, f, bend), damp = 1e-4;
+    // The camera is better known after each pass, and spots that did not fit before may fit now.
+    if (pass) { const now = chosen(); if (now.length > l.length * 0.9) { const had = new Map(l.map((x, i) => [x.id, pts[i]])); l = now; pts = l.map((x) => had.get(x.id) ?? x.p); obs = watched(); } } weigh(); let e = cost(shots, pts, f, bend), damp = 1e-4;
     for (let round = 0; round < rounds / 3; round++) {
       if (more && !(await more((pass + (round * 3) / rounds) / 3))) return null;
       const S = new Float64Array(N * N), g = new Float64Array(N), keep: { inv: number[]; b: number[]; w: [number, Float64Array][] }[] = [];
@@ -60,4 +64,23 @@ export async function refine(from: Shot[], paths: Path[], f0: number, turns: boo
   }
   // A spot that is far off most of the time sits on something else.
   const good = obs.map((o, i) => mid(o.map((x) => { const [u, v, z] = see(shots[x.c], pts[i], f, bend); return z > 1e-4 ? Math.hypot(u - x.u, v - x.v) : 1; })) < Math.max(0.0008, 4 * off)); return { shots, points: l.flatMap((x, i) => (good[i] ? [{ id: x.id, p: pts[i] }] : [])), focal: f, bend, off };
+}
+
+/* Long films. The camera is worked out from every second or third picture, and the ones between are then placed one by one against the spots, whose places are known by now. */
+/** The paths as they are when only every `step`th picture is looked at. */
+export const thinned = (paths: Path[], step: number): Path[] => paths.map((p) => { const from = Math.ceil(p.from / step), at: number[] = []; for (let k = from * step - p.from; k * 2 < p.at.length; k += step) at.push(p.at[k * 2], p.at[k * 2 + 1]); return { from, at }; });
+/** Finds where the camera stood for all `count` pictures, when `few` holds every `step`th. Bumps between two of those are found, since each picture is held to what is seen in it. */
+export function filled(few: Shot[], points: { id: number; p: V3 }[], paths: Path[], f: number, bend: number, turns: boolean, step: number, count: number, near: number): Shot[] {
+  const seenAt: { u: number; v: number; p: V3 }[][] = Array.from({ length: count }, () => []); for (const { id, p } of points) { const w = paths[id]; if (w) for (let i = 0; i * 2 < w.at.length && w.from + i < count; i++) seenAt[w.from + i].push({ u: w.at[i * 2], v: w.at[i * 2 + 1], p }); }
+  return Array.from({ length: count }, (_, k): Shot => {
+    const i = Math.floor(k / step), a = few[Math.min(i, few.length - 1)], b = few[i + 1], share = (k % step) / step; if (!share && few[i]) return few[i]; let s = a;
+    if (b) { const w = between(a.r, b.r), r = times(spin(w[0] * share, w[1] * share, w[2] * share), a.r), p = eyeOf(a), q = eyeOf(b), c = [0, 1, 2].map((j) => p[j] + (q[j] - p[j]) * share) as V3; s = { r, t: turned(r, [-c[0], -c[1], -c[2]]) }; }
+    const D = turns ? 3 : 6, l = seenAt[k]; if (l.length < 10) return s; const first = s;
+    for (let round = 0; round < 8; round++) {
+      const S = new Float64Array(D * D), g = new Float64Array(D);
+      for (const o of l) { const q = turned(s.r, o.p), Z = q[2] + s.t[2]; if (Z < 1e-4) continue; const x = (q[0] + s.t[0]) / Z, y = (q[1] + s.t[1]) / Z, m = 1 + bend * (x * x + y * y), eu = o.u - f * x * m, ev = o.v - f * y * m, h = 1 / (1 + (eu * eu + ev * ev) / (near * near)), xx = f * (m + 2 * bend * x * x), xy = 2 * f * bend * x * y, yy = f * (m + 2 * bend * y * y), row = (A: V3) => [A[2] * q[1] - A[1] * q[2], A[0] * q[2] - A[2] * q[0], A[1] * q[0] - A[0] * q[1], ...A], ja = row([xx / Z, xy / Z, -(x * xx + y * xy) / Z]), jc = row([xy / Z, yy / Z, -(x * xy + y * yy) / Z]); for (let c = 0; c < D; c++) { g[c] += h * (ja[c] * eu + jc[c] * ev); for (let e = 0; e <= c; e++) S[c * D + e] += h * (ja[c] * ja[e] + jc[c] * jc[e]); } }
+      for (let c = 0; c < D; c++) S[c * D + c] *= 1 + 1e-6; if (!cholesky(S, g, D)) return first; const big = Math.hypot(g[0], g[1], g[2]); s = { r: times(spin(g[0], g[1], g[2]), s.r), t: turns ? s.t : [s.t[0] + g[3], s.t[1] + g[4], s.t[2] + g[5]] }; if (big < 1e-8) break;
+    }
+    const w = between(first.r, s.r); return Math.hypot(...w) < 0.2 && s.t.every(Number.isFinite) ? s : first;
+  });
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { valueAt } from '../../src/tools/media/keys';
-import { again, groundOf, moved, onPicture, sheet, warped, weak, cleared, held, project, solve, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
+import { again, groundOf, moved, onPicture, sheet, warped, weak, cleared, held, project, solve, times, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
 import { layoutOf } from '../../src/tools/video/planes';
 
 /* The camera is found again from made-up scenes where the right answer is known. */
@@ -69,4 +69,11 @@ test('the ground and the walls are found without pointing at them', async () => 
   const r = (await solve(paths, n, () => true))!, s = { ...r, times: r.shots.map((_, i) => i / 25), every: 1 / 25, paths, high: 0.5625 }, l = layoutOf(s), true_ = (d: V3) => { const c = turned(cam(0).r, d); const q = s.shots[0].r; return [0, 1, 2].map((i) => q[i] * c[0] + q[3 + i] * c[1] + q[6 + i] * c[2]) as V3; }, angle = (a: V3, b: V3) => Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 57.3, share = (ids: number[], kind: string) => ids.filter((i) => kinds[i] === kind).length / ids.length;
   expect(l.ground).toBeTruthy(); expect(angle(l.ground!.n, true_([0, 1, 0]))).toBeLessThan(1.5); expect(share(l.ground!.ids, 'road')).toBeGreaterThan(0.8); console.log(l.walls.map((w) => [w.ids.length, share(w.ids, 'left').toFixed(2), share(w.ids, 'end').toFixed(2), angle(w.n, true_([1, 0, 0])).toFixed(1), angle(w.n, true_([0, 0, 1])).toFixed(1)].join(' ')));
   const left = l.walls.find((w) => share(w.ids, 'left') > 0.8)!, end = l.walls.find((w) => share(w.ids, 'end') > 0.8)!; expect(left).toBeTruthy(); expect(end).toBeTruthy(); expect(angle(left.n, true_([1, 0, 0]))).toBeLessThan(3); expect(angle(end.n, true_([0, 0, 1]))).toBeLessThan(3); expect(l.walls.length).toBeLessThan(4);
+});
+
+test('a long film: every picture gets its own place, bumps between two of the pictures that are solved together included', async () => {
+  test.setTimeout(90_000); seed = 8; const n = 330, f = 0.9, cam = (k: number): Shot => shot(times(spin(0.004 * Math.sin(k * 2.7), 0, 0), spin(0.0006 * k)), [0.0002 * k * k, 0.03 * Math.sin(k * 2.1), 0.25 * k]), paths: Path[] = [], where: V3[] = [];
+  for (let i = 0; i < 700; i++) { const z = 3 + rnd() * 110, side = rnd() < 0.5 ? -1 : 1, p: V3 = rnd() < 0.45 ? [0.0002 * (z * 4) ** 2 + (rnd() - 0.5) * 10, 1.4, z] : [0.0002 * (z * 4) ** 2 + side * (3 + rnd() * 6), 1.2 - rnd() * 5, z]; let cur: Path | null = null; for (let k = 0; k < n; k++) { const [u, v, d] = project(cam(k), p, f); if (!(d > 1 && d < 40 && Math.abs(u) < 0.48 && Math.abs(v) < 0.275)) { cur = null; continue; } if (!cur) { paths.push((cur = { from: k, at: [] })); where.push(p); } cur.at.push(u + noise() * 0.0002, v + noise() * 0.0002); } }
+  const r = (await solve(paths, n, () => true, 0.5625, f))!; expect(r).not.toBeNull(); expect(r.shots).toHaveLength(n); const s = { ...r, times: r.shots.map((_, i) => i / 25), every: 1 / 25, paths, high: 0.5625 }, w = weak(s).shots.map((x) => x.off), odd = w.filter((_, k) => k % 2), even = w.filter((_, k) => !(k % 2)), most = (l: number[]) => Math.max(...l); expect(most(odd)).toBeLessThan(1.2);
+  const b = (await again(s, { lens: f }))!; expect(b.shots).toHaveLength(n); expect(most(weak(b).shots.map((x) => x.off))).toBeLessThan(1.2);
 });
