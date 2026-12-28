@@ -7,6 +7,8 @@ let device: GPUDevice | undefined, looked = false;
 /** Asks for the device, so that it is there when the first water is made. `then` is called when it is known. */
 export const wake = (then?: () => void) => { if (looked) return; looked = true; void deviceOf().then((d) => { device = d; if (d) { void d.lost.then(() => { device = undefined; looked = false; }); then?.(); } }); };
 export const ready = () => !!device;
+/** The most cubes that the device can hold on to, with room left for everything else. */
+export const roomFor = (small: boolean) => Math.min(small ? 1.3e6 : 9e6, Math.floor((device?.limits.maxStorageBufferBindingSize ?? 0) / 48 / 1.15));
 /** What the new core cannot do yet stays with the old one. */
 export const canDo = (s: Pool) => s.flow.thick <= 0 && !s.blocks.length && !(s.froth && s.froth.much > 0) && s.sources.every((q) => q.shape.kind !== 'picture' && !q.melt && !q.air);
 

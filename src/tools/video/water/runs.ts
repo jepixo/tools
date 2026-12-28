@@ -6,12 +6,20 @@ import type { Timing } from '../fire/nodes';
 
 /** Keeps simulations of one kind going. A simulation has no picture for a moment by itself: it has to run up to there. So each one remembers how far it is, goes on from there while the film plays, and starts anew when
  *  someone jumps back. What is simulated is not known here: a `Kind` says how to make one, how to step it, and how to draw it. */
+<<<<<<< HEAD
 export interface Work { /** Steps since its start. */ readonly steps: number; reset(): void; drop(): void; /** One step. `time` counts from when it starts, also before the film does. */ step(l: ColourNode[], q: Ask, time: number, dt: number): void; /** Draws onto the canvas of the card. `false` says that it is the same as before. */ paint(l: ColourNode[], q: Ask, w: number, h: number): void | boolean;
   /** For what is worked out beside the page, ahead of the film: which moment of it is there now, in a word that changes with the picture and is empty while there is nothing, and whether that is all it needs. Then no steps are taken here while somebody watches. */ film?(l: ColourNode[], q: Ask, sig: string): { mark: string; all: boolean } | undefined; /** The last picture came from there. */ readonly away?: boolean; /** What the user has to know. */ readonly said?: string; /** Its picture still gets better while nothing else changes. */ readonly open?: boolean; /** Somebody pulls at it in the player, so it moves on although the film stands still. */ readonly held?: boolean; /** The last picture was only a quick one: standing still, or in an export, it has to be made again. */ readonly rough?: boolean }
 export interface Kind { /** It is worked out on the processor, so it gets only so many milliseconds for each picture. */ slow?: number; /** Said when the device cannot do it. */ sorry: string; sim(l: ColourNode[], id: string): ColourNode | undefined; timing(l: ColourNode[], sim: ColourNode): Timing;
   /** What decides how it runs, and what only decides how it looks. */ words(q: Pick<Ask, 'at' | 'moving' | 'from' | 'step' | 'stuff'>, now: ColourNode[]): { run: string; look: string; /** What it is made of. */ stuff: string }; /** What it cannot change while it runs. */ frame(l: ColourNode[], sim: ColourNode, card: Card): string; make(card: Card, l: ColourNode[], sim: ColourNode, q: Ask): Work | undefined; /** What it has to fetch before it can start. Nothing once that is there. */ wait?(l: ColourNode[], sim: ColourNode): Promise<unknown> | undefined; /** How many points wide or high its picture may be in the player. 1280 where it does not say. */ most?(q: Ask, now: ColourNode[]): number }
 interface Out { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; stamp: string; /** Only a quick picture, as while a film plays. */ rough?: boolean }
 interface Run { work: Work; frame: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; outs: Map<string, Out>; used: number; /** When it last moved on by itself. */ beat?: number }
+=======
+export interface Work { /** Steps since its start. */ readonly steps: number; reset(): void; drop(): void; /** One step. `time` counts from when it starts, also before the film does. */ step(l: ColourNode[], q: Ask, time: number, dt: number): void; /** Draws onto the canvas of the card. */ paint(l: ColourNode[], q: Ask, w: number, h: number): void }
+export interface Kind { /** Said when the device cannot do it. */ sorry: string; sim(l: ColourNode[], id: string): ColourNode | undefined; timing(l: ColourNode[], sim: ColourNode): Timing;
+  /** What decides how it runs, and what only decides how it looks. */ words(q: Pick<Ask, 'at' | 'moving' | 'from' | 'step' | 'stuff'>, now: ColourNode[]): { run: string; look: string; /** What it is made of. */ stuff: string }; /** What it cannot change while it runs. */ frame(l: ColourNode[], sim: ColourNode, card: Card, q?: Ask): string; make(card: Card, l: ColourNode[], sim: ColourNode, q: Ask): Work | undefined }
+interface Out { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; stamp: string }
+interface Run { work: Work; frame: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; outs: Map<string, Out>; used: number }
+>>>>>>> water
 /** Steps in one go while the film plays. When it needs more, it runs slower than the film. */
 const MOST_LIVE = 4, MOST_RUNS = 3, MOST_BATCH = 32;
 
@@ -35,8 +43,13 @@ export class Runs {
   ask(q: Ask): HTMLCanvasElement | undefined {
     const { kind } = this, now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = kind.sim(now, q.step.id); if (!node || !sim) return undefined;
     const name = `${node.id}/${q.step.show}`, key = `${q.layer}/${sim.id}`, baked = node.baked, l = baked?.shows[q.step.show]; if (baked && l && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (l.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
+<<<<<<< HEAD
     let b = this.runs.get(key); const had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const wait = kind.wait?.(now, sim); if (wait) { this.opening++; void wait.catch(() => {}).finally(() => { this.opening--; this.later(q.again); }); return had?.canvas; } const card = this.start(); if (!card) return undefined;
     const time = kind.timing(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, frame = kind.frame(now, sim, card), sig = kind.words(q, now).run;
+=======
+    let b = this.runs.get(key); const had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const card = this.start(); if (!card) return undefined;
+    const time = kind.timing(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, frame = kind.frame(now, sim, card, q), sig = kind.words(q, now).run;
+>>>>>>> water
     if (b && b.frame !== frame) { this.drop(key); b = undefined; }
     if (!b) { const work = kind.make(card, now, sim, q); if (!work) return undefined; b = { work, frame, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: 0 }; this.runs.set(key, b); this.few(); }
     b.used = ++this.turn; const run = b, { work } = b, live = q.how === 'live', over = () => { work.reset(); run.skip = 0; run.clean = true; run.sig = sig; };
