@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconArrowAutofitWidth, IconArrowsJoin, IconChevronRight, IconCopy, IconCut, IconMagnet, IconMusicPlus, IconPlugConnected, IconScissors, IconSlice, IconTrash, IconZoomScan } from '@tabler/icons-react';
 import { useI18n } from '../../i18n';
 import { cx } from '../../ui';
+import { Others } from '../media/Others';
 import { NameBox, Fader, IconButton, UndoKeys, Playhead, Ruler, Wave, Zoom, clamp, peaksOf, useSize, widest } from '../media/kit';
 import { menu, openMenu } from '../media/Ctx';
 import { Pop, type PaneProps } from '../media/panes';
@@ -112,7 +113,7 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
         ))}
         {strips && [...s0.project.tracks.filter((k) => k.bus), { id: MASTER, name: 'Master', hue: 'var(--text)' }].map((k) => <React.Fragment key={k.id}><div className="ms-row is-out" style={{ '--c': k.hue } as React.CSSProperties}><b><i />{k.name}</b></div><Strips home={k.id} own={k.name} pps={pps} pad={PAD} /></React.Fragment>)}
         <div className="ms-row is-new"><button type="button" className="ms-btn" aria-label={t('daw.addTrack')} onClick={s0.browse}><IconMusicPlus size={18} />{compact ? 'Track' : t('daw.addTrack')}</button></div>
-        <Playhead clock={player.clock} scroller={scroller} pps={pps} pad={PAD} head={head} playing={playing} />
+        <Playhead clock={player.clock} scroller={scroller} pps={pps} pad={PAD} head={head} playing={playing} /><Others pps={pps} left={head + PAD} mark="data-clip" />
       </div>
     </div>
   );

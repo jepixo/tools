@@ -85,11 +85,13 @@ export function things(marks: Mark[], how = get().how, p = curPage(), Q = roomOf
   const r = Math.max(2, Math.round(1.6 / k)), mI = box(I, w, h, r), mP = box(P, w, h, r), mIP = box(IP, w, h, r), mII = box(II, w, h, r), A = new Float32Array(N), B = new Float32Array(N); for (let i = 0; i < N; i++) { A[i] = (mIP[i] - mI[i] * mP[i]) / (mII[i] - mI[i] * mI[i] + 1e-4); B[i] = mP[i] - A[i] * mI[i]; } const mA = box(A, w, h, r), mB = box(B, w, h, r), bits = new Uint8Array(N); for (let i = 0; i < N; i++) { const v = mA[i] * I[i] + mB[i]; bits[i] = Math.max(0, Math.min(255, (v - 0.35) * 850)); }
   choose(fromBits(bits, w, h, Q), how, p, Q);
 }
-/** Guesses the main thing: what is near the middle of a box and unlike its edges. */
-export function subject(r?: Rect) {
-  const p = curPage(), b = r ?? (p.loose && p.nodes.length ? unionBox(p.nodes) : roomOf(p)), m: Mark[] = []; for (let i = 0; i <= 14; i++) { const t = i / 14; m.push({ x: b.x + b.w * t, y: b.y + b.h * 0.015, out: true }, { x: b.x + b.w * 0.015, y: b.y + b.h * t * 0.8, out: true }, { x: b.x + b.w * 0.985, y: b.y + b.h * t * 0.8, out: true }); }
-  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, q = i % 2 ? 0.1 : 0.2; m.push({ x: b.x + b.w * (0.5 + Math.cos(a) * q), y: b.y + b.h * (0.55 + Math.sin(a) * q) }); } things(m, 'new', p, p.loose ? b : undefined);
+/** Marks on what is near the middle of a box, and beside it along the edges. */
+export function middle(b: Rect): Mark[] {
+  const m: Mark[] = []; for (let i = 0; i <= 14; i++) { const t = i / 14; m.push({ x: b.x + b.w * t, y: b.y + b.h * 0.015, out: true }, { x: b.x + b.w * 0.015, y: b.y + b.h * t * 0.8, out: true }, { x: b.x + b.w * 0.985, y: b.y + b.h * t * 0.8, out: true }); }
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, q = i % 2 ? 0.1 : 0.2; m.push({ x: b.x + b.w * (0.5 + Math.cos(a) * q), y: b.y + b.h * (0.55 + Math.sin(a) * q) }); } return m;
 }
+/** Guesses the main thing: what is near the middle of a box and unlike its edges. */
+export function subject(r?: Rect) { const p = curPage(), b = r ?? (p.loose && p.nodes.length ? unionBox(p.nodes) : roomOf(p)); things(middle(b), 'new', p, p.loose ? b : undefined); }
 /** Selects by brightness, softly: the lights, the darks, or what lies between two values from 0 to 1. */
 export function tones(lo: number, hi: number, soft: number, how = get().how) {
   const p = curPage(), b = roomOf(p), c = flat(p, 1800, b), w = c.width, h = c.height, d = g2(c).getImageData(0, 0, w, h).data, bits = new Uint8ClampedArray(w * h); for (let i = 0; i < w * h; i++) { const q = i * 4, y = (d[q] * 0.3 + d[q + 1] * 0.59 + d[q + 2] * 0.11) / 255; bits[i] = 255 * Math.min(lo <= 0 ? 1 : (y - lo) / soft + 0.5, hi >= 1 ? 1 : (hi - y) / soft + 0.5, d[q + 3] / 255); } choose(fromBits(bits, w, h, b), how, p, b);

@@ -13,6 +13,7 @@ import { nodeValue, type ColourNode } from './nodes';
 import { isRich, lettered, made, nodeOf, roomOf, showOf, told, writeRich } from './words';
 import { before, upTo } from './graph';
 import { videoBook } from './book';
+import { usedIn } from './lines';
 import { within } from '../media/links';
 import { BLANK, PLAIN, cssFilter, easel, endOf, inside, lengthOf, fullOf, placesOf, sizeOf, stackOf, still, wholeOf, type Asset, type AudioItem, type Clip, type Layer, type Place, type Project, type Selection, type TextItem } from './model';
 
@@ -24,6 +25,8 @@ export interface Box { x: number; y: number; w: number; h: number; turn: number 
 export interface Job { what: 'video' | 'gif' | 'frames' | 'sound'; ext: string; short: number; fps: number; bits: number; /** What pictures in a folder are called. */ name?: string; from?: number; to?: number; clear?: boolean; silent?: boolean; loud?: number; /** Bits of a WAV. */ depth?: number }
 export interface ExportOptions { short: number; fps: number; mime: string; bits: number }
 const PREVIEW = 720, EPS = 1e-4;
+/** The projects of all timelines used in one, at any depth. */
+const inside_ = (p: Project, assets: Map<string, Asset>, had = new Set<Project>()): Project[] => { for (const id of usedIn(p)) { const l = assets.get(id)?.line; if (l && !had.has(l)) { had.add(l); inside_(l, assets, had); } } return [...had]; };
 const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 
 /** Plays and draws a project. Each clip has a media element of its own, so two halves of one file can stand at different places. */
@@ -45,15 +48,52 @@ export class Engine {
   /** Whether the mixer sounds. */ private on = false; /** Sound clock minus film clock. */ private zero = 0; /** Where it set off, and whether the film waits there until it can be heard. */ private from = 0; private hold = false; /** When moving knobs were last turned. */ private turned = 0;
   private waiting = false; private begun = -1; private reels: Reels;
   constructor(reels: Reels) { this.reels = reels; }
+  /** A timeline used as a clip is drawn by an engine of its own, which is told by this one where it stands. */
+  private inner = new Map<string, { e: Engine; turn: number; of: string }>(); private outer?: Engine;
+  /** Set from outside for such an engine: how fast it runs, how loud, and whether at all. */ private rate = 1; private gain = 1; private mute = false;
+  /** Something was missing in the newest picture, and whether there has been a whole one yet. */ private lacking = false; private good = false;
+  private whose = new WeakMap<object, string>();
   private stopExport?: (done: boolean) => void;
 
   load(project: Project, assets: Map<string, Asset>, desk: Desk) {
-    this.project = project; this.assets = assets; this.places = placesOf(project.clips); this.overs = stackOf(project.clips).flat(); this.total = endOf(project);
-    const used = new Set([...project.clips, ...project.audios].map((x) => x.id)); [...project.clips, ...project.texts, wholeOf(project)].forEach((c) => [...(c.nodes ?? []), ...(c.comp ?? [])].forEach((n) => n.asset && used.add(`${c.id}/${n.id}`)));
-    for (const [id, el] of this.media) if (!used.has(id)) this.drop(id, el);
+    this.adopt(project, assets);
     const sig = laid(desk); this.desk = desk; this.voiced = voicedOf(project, desk); this.route = routeOf(project); if (sig !== this.sig) { this.sig = sig; this.hush(); } this.rig?.sync(allAt(desk, this.clock.t));
     if (this.clock.t > this.total) this.clock.set(this.total);
     if (!this.playing) this.draw();
+  }
+  /** Takes on a project and lets go of films it does not use. */
+  private adopt(project: Project, assets: Map<string, Asset>) {
+    if (project === this.project && assets === this.assets) return; this.project = project; this.assets = assets; this.places = placesOf(project.clips); this.overs = stackOf(project.clips).flat(); this.total = endOf(project);
+    const used = new Map([...project.clips, ...project.audios].map((x) => [x.id, x.asset])); [...project.clips, ...project.texts, wholeOf(project)].forEach((c) => [...(c.nodes ?? []), ...(c.comp ?? [])].forEach((n) => n.asset && used.set(`${c.id}/${n.id}`, n.asset)));
+    for (const [id, el] of this.media) if (used.get(id) !== this.whose.get(el)) this.drop(id, el);
+    for (const [id, x] of this.inner) if (used.get(id) !== x.of || !assets.get(x.of)?.line) { x.e.quit(); this.inner.delete(id); }
+  }
+  /** Draws a timeline that is used as a clip or in a graph, `at` seconds in. `need` is how large its shorter side is seen. */
+  private nest(id: string, a: Asset, at: number, live: boolean, rate: number, gain: number, need: number): HTMLCanvasElement | undefined {
+    let deep = 0; for (let e = this.outer; e; e = e.outer) deep++; if (deep > 64) return undefined; let x = this.inner.get(id);
+    if (!x) {
+      if (this.inner.size >= 8) { const idle = [...this.inner].filter(([, y]) => this.turn - y.turn > 3).sort((p, q) => p[1].turn - q[1].turn)[0]; if (idle) { idle[1].e.quit(); this.inner.delete(idle[0]); } }
+      x = { e: new Engine(this.reels), turn: 0, of: a.id }; x.e.outer = this; this.inner.set(id, x);
+    }
+    x.turn = this.turn; const { e } = x; e.adopt(a.line!, this.assets); e.exact = this.exact; e.exporting = this.exporting; e.exactly = this.exactly; e.quality = this.quality; e.playing = live;
+    e.rate = this.rate * rate; e.mute = this.mute || !gain; e.gain = this.gain * gain; e.short = this.exporting && need > this.short + 1 ? Math.min(4096, Math.round(2 ** (Math.ceil(Math.log2(need) * 2 - 0.02) / 2))) : this.short;
+    e.clock.set(clamp(at, 0, e.total)); e.lacking = false; e.compose(live); if (this.exact === 'find') return e.picture;
+    touched(e.picture); if (e.lacking) this.lacking = true; else e.good = true; return e.good || this.exact || this.exporting ? e.picture : undefined;
+  }
+  /** Stops every film, also those inside timelines. */
+  private halt() { this.media.forEach((el) => el.pause()); this.inner.forEach((x) => x.e.halt()); }
+  private quit() { this.media.forEach((el, id) => this.drop(id, el)); this.inner.forEach((x) => x.e.quit()); this.inner.clear(); this.images.clear(); this.pages.clear(); }
+  /** Draws anew once something has arrived. */
+  private again() { if (this.outer) this.outer.again(); else if (!this.playing && !this.exact) this.draw(); }
+  private top(): Engine { return this.outer?.top() ?? this; }
+  /** The film the picture hangs on now. */
+  private lead(): Playable | undefined { const at = this.places[this.index(this.clock.t)]; if (!at) return undefined; const x = this.inner.get(at.clip.id); return x ? x.e.lead() : this.media.get(at.clip.id); }
+  /** Whether a film or picture for the frame that is wanted is still on its way. */
+  private finding(): boolean { return [...this.media.values()].some((el) => el instanceof HTMLVideoElement && !el.error && (el.seeking || (el.readyState < 2 && el.currentTime > 0))) || [...this.images.values()].some((i) => !i.complete) || [...this.inner.values()].some((x) => x.turn === this.turn && x.e.finding()); }
+  /** A clip that comes soon finds its first frame before its turn. */
+  private ahead(clip: Clip) {
+    const a = this.assets.get(clip.asset); if (a?.line) { const x = this.inner.get(clip.id); if (x && !x.e.lacking && Math.abs(x.e.clock.t - clip.from) < 0.03) x.turn = this.turn; else this.nest(clip.id, a, clip.from, false, clip.speed, 0, this.short); return; }
+    const el = this.element(clip, 'video')!; if (!el.seeking && el.paused && Math.abs(el.currentTime - clip.from) > 0.03) el.currentTime = clip.from;
   }
   /** Starts the mixer. Without it, films still play their own sound. */
   async boot() { this.gone = false; const ctx = getAudioContext(); await ready(ctx); if (this.gone || this.rig) return; this.rig = new Rig(ctx, true, this.out()); this.rig.loud!.port.onmessage = (e) => { this.loudness = e.data as Loudness; }; this.rig.sync(allAt(this.desk, this.clock.t)); }
@@ -96,27 +136,27 @@ export class Engine {
     void getAudioContext().resume(); this.playing = true; this.shown = ''; this.last = performance.now(); this.held = 0; this.begun = -1; this.waiting = true; this.fresh = true; this.raf = requestAnimationFrame(this.tick); this.onState();
   }
   pause() {
-    if (!this.playing) return; cancelAnimationFrame(this.raf); this.hush(); this.playing = false; this.media.forEach((el) => el.pause()); this.onState(); this.draw();
+    if (!this.playing) return; cancelAnimationFrame(this.raf); this.hush(); this.playing = false; this.halt(); this.onState(); this.draw();
   }
   /** Lets go of everything before another project comes. */
-  clear(t = 0) { this.stopExport?.(false); this.pause(); this.media.forEach((el, id) => this.drop(id, el)); this.images.clear(); this.pages.clear(); easel.clear?.(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
+  clear(t = 0) { this.stopExport?.(false); this.pause(); this.quit(); easel.clear?.(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
   /** Leaving the studio. */
-  dispose() { this.late?.(); this.late = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.media.forEach((el) => el.pause()); const rig = this.rig; if (!rig) return; rig.hush(); rig.units.forEach((u) => u.die()); rig.gain.disconnect(); rig.loud?.port.postMessage('die'); this.rig = undefined; }
+  dispose() { this.late?.(); this.late = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.halt(); const rig = this.rig; if (!rig) return; rig.hush(); rig.units.forEach((u) => u.die()); rig.gain.disconnect(); rig.loud?.port.postMessage('die'); this.rig = undefined; }
 
   private tick = (now: number) => {
     if (!this.playing) return;
     let dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
     // The clock waits a moment for a clip that is still finding its place, so its first frames are not lost.
-    const at = this.places[this.index(this.clock.t)], el = at && this.media.get(at.clip.id);
-    if (el && this.shown === at.clip.id && !el.ended && (el.seeking || el.readyState < 2) && this.held < 1.5) { this.held += dt; dt = 0; } else if (dt) this.held = Math.max(0, this.held - dt);
+    const at = this.places[this.index(this.clock.t)], el = this.lead();
+    if (el && at && this.shown === at.clip.id && !el.ended && (el.seeking || el.readyState < 2) && this.held < 1.5) { this.held += dt; dt = 0; } else if (dt) this.held = Math.max(0, this.held - dt);
     // At the very start it waits until the clip is really running, so picture and sound set off together.
     if (this.waiting) { if (this.held < 0.5 && getAudioContext().state !== 'running') { this.held += dt; dt = 0; } else if (el instanceof HTMLVideoElement && this.held < 0.6 && (this.begun < 0 || el.paused || el.currentTime <= this.begun + 0.002)) { if (this.begun < 0 || el.seeking) this.begun = el.currentTime; this.held += dt; dt = 0; } else { this.waiting = false; this.held = 0; dt = 0; } }
     const was = this.clock.t; let t = this.heard(was + dt, dt); this.knobs(); const end = this.range && !this.stopExport ? Math.min(this.range.b, this.total) : this.total;
-    if (this.loop && this.range && !this.stopExport && was < end && t >= end && end < this.total) { t = Math.min(this.range.a, end); this.shown = ''; this.hush(); this.fresh = true; this.media.forEach((m) => m.pause()); }
+    if (this.loop && this.range && !this.stopExport && was < end && t >= end && end < this.total) { t = Math.min(this.range.a, end); this.shown = ''; this.hush(); this.fresh = true; this.halt(); }
     if (t >= this.total) {
       if (this.stopExport) { this.clock.set(this.total); this.draw(); const stop = this.stopExport; this.stopExport = undefined; setTimeout(() => stop(true), 150); this.pause(); return; }
       if (!this.loop) { this.clock.set(this.total); this.pause(); return; }
-      t = this.range && !this.stopExport ? Math.min(this.range.a, this.total) : 0; this.shown = ''; this.hush(); this.fresh = true; this.media.forEach((m) => m.pause());
+      t = this.range && !this.stopExport ? Math.min(this.range.a, this.total) : 0; this.shown = ''; this.hush(); this.fresh = true; this.halt();
     }
     this.clock.set(t); this.draw(true); this.raf = requestAnimationFrame(this.tick);
   };
@@ -128,11 +168,11 @@ export class Engine {
   private element(item: Clip | AudioItem, kind: 'video' | 'audio'): Playable | undefined {
     const had = this.media.get(item.id); if (had) { this.seen.set(had, this.turn); return had; }
     // A device can only keep so many films open, so those that have not been needed for longest are closed.
-    if (this.media.size >= 14) { const idle = [...this.media].filter(([, el]) => el.paused && this.turn - (this.seen.get(el) ?? 0) > 3).sort((a, b) => (this.seen.get(a[1]) ?? 0) - (this.seen.get(b[1]) ?? 0)); idle.slice(0, this.media.size - 13).forEach(([id, el]) => this.drop(id, el)); }
+    const most = this.outer ? 6 : 14; if (this.media.size >= most) { const idle = [...this.media].filter(([, el]) => el.paused && this.turn - (this.seen.get(el) ?? 0) > 3).sort((a, b) => (this.seen.get(a[1]) ?? 0) - (this.seen.get(b[1]) ?? 0)); idle.slice(0, this.media.size - most + 1).forEach(([id, el]) => this.drop(id, el)); }
     const a = this.assets.get(item.asset); if (!a) return undefined;
     const el = document.createElement(kind) as Playable; el.preload = 'auto'; if (el instanceof HTMLVideoElement) el.playsInline = true;
-    el.src = a.url; el.onseeked = el.onloadeddata = () => { this.keep(el); if (!this.playing && !this.exact) this.draw(); };
-    this.media.set(item.id, el); this.seen.set(el, this.turn); return el;
+    el.src = a.url; el.onseeked = el.onloadeddata = () => { this.keep(el); this.again(); };
+    this.whose.set(el, item.asset); this.media.set(item.id, el); this.seen.set(el, this.turn); return el;
   }
   private last_ = new WeakMap<object, { c: HTMLCanvasElement; at: number }>();
   /** Remembers what a film shows. While it looks for another place it has no picture of its own, and that would be black. */
@@ -147,17 +187,17 @@ export class Engine {
   private late?: () => void;
   /** `px` is how long the longer side of a design is drawn, and `paper` whether it shows the colour of its page. */
   private image(a: Asset, at = 0, px = 1280, paper = false): HTMLImageElement | HTMLCanvasElement | undefined {
-    if (a.design) { this.late ??= easel.watch?.(() => { if (!this.playing && !this.exporting) this.draw(); }); return easel.draw?.(a.design, at, px, paper); }
+    if (a.design) { const top = this.top(); top.late ??= easel.watch?.(() => { if (!top.playing && !top.exporting) top.draw(); }); return easel.draw?.(a.design, at, px, paper); }
     if (a.moving) { const c = frameAt(a.moving, at); if (!this.still.has(c)) { this.still.add(c); touched(c); } return c; }
-    let img = this.images.get(a.id); if (!img) { img = new Image(); img.onload = () => { if (!this.playing) this.draw(); }; img.src = a.url; this.images.set(a.id, img); if (a.deep) deepen(img, a.deep); }
+    let img = this.images.get(a.id); if (!img) { img = new Image(); img.onload = () => this.again(); img.src = a.url; this.images.set(a.id, img); if (a.deep) deepen(img, a.deep); }
     return img.complete && img.naturalWidth ? img : undefined;
   }
   private out(): GainNode {
-    if (this.master) return this.master; const ctx = getAudioContext(), m = (this.master = ctx.createGain()); m.channelCount = 2; m.channelCountMode = 'explicit'; this.speakers = ctx.createGain(); m.connect(this.speakers).connect(ctx.destination); return m;
+    if (this.outer) return this.outer.out(); if (this.master) return this.master; const ctx = getAudioContext(), m = (this.master = ctx.createGain()); m.channelCount = 2; m.channelCountMode = 'explicit'; this.speakers = ctx.createGain(); m.connect(this.speakers).connect(ctx.destination); return m;
   }
   /** Sends an element's sound through the mixer, where it can be louder than the file and be recorded. */
   private voice(el: Playable, volume: number, id: string) {
-    const quiet = this.voiced.has(id) || !volume, had = this.gains.get(el); if (el.muted !== quiet) el.muted = quiet; if (quiet && !had) return;
+    volume *= this.gain; const quiet = this.mute || this.voiced.has(id) || !volume, had = this.gains.get(el); if (el.muted !== quiet) el.muted = quiet; if (quiet && !had) return;
     const ctx = getAudioContext(), to = this.rig?.strips.get(this.route.get(id) ?? '')?.clips ?? this.out(); let x = had;
     if (!x) { x = { g: ctx.createGain(), to }; ctx.createMediaElementSource(el).connect(x.g).connect(to); this.gains.set(el, x); } else if (x.to !== to) { x.g.disconnect(); x.g.connect(to); x.to = to; }
     x.g.gain.value = quiet ? 0 : volume;
@@ -165,6 +205,7 @@ export class Engine {
 
   private follow(el: Playable, target: number, speed: number, volume: number, live: boolean, fresh: boolean, id = '') {
     if (!live) { const to = this.exact ? target + 0.004 : target; if (!el.paused) el.pause(); if (!el.seeking && Math.abs(el.currentTime - to) > (this.exact ? 5e-4 : 0.02)) { this.keep(el); el.currentTime = to; } return; } // A hair later, so that rounding never picks the frame before.
+    if (this.outer) { speed = clamp(speed * this.rate, 0.0625, 16); fresh ||= el.paused; }
     this.voice(el, volume, id); const late = target - el.currentTime, far = !el.seeking && Math.abs(late) > (fresh ? 0.05 : 0.25);
     // A little behind or ahead is made up by running slightly faster or slower; a jump would be heard and seen.
     const pull = fresh || far || el.paused || Math.abs(late) < (el.playbackRate === speed ? 0.03 : 0.012) ? 1 : 1 + clamp(Math.round(late * 75) / 50, -0.08, 0.08), rate = speed * pull; if (el.playbackRate !== rate) el.playbackRate = rate;
@@ -178,12 +219,14 @@ export class Engine {
   /** The picture of a clip `local` seconds after its start, or undefined while it loads. */
   private source(clip: Clip, local: number, live: boolean, hold = false): { src: CanvasImageSource; w: number; h: number } | undefined {
     const a = this.assets.get(clip.asset); if (!a) return undefined;
-    if (a.kind === 'image') { const src = this.image(a, clip.from + local * clip.speed, this.reach(clip, a), clip.paper ?? clip.over === undefined); return src && (a.design ? { src, w: src.width, h: src.height } : { src, w: a.w, h: a.h }); }
+    if (a.kind === 'image') { const src = this.image(a, clip.from + local * clip.speed, this.reach(clip, a), clip.paper ?? clip.over === undefined); if (!src && !this.images.get(a.id)?.complete) this.lacking = true; return src && (a.design ? { src, w: src.width, h: src.height } : { src, w: a.w, h: a.h }); }
+    const loud = clip.muted || this.project.quiet ? 0 : clip.volume * fade(local, lengthOf(clip), clip.fadeIn, clip.fadeOut);
+    if (a.line) { const { width: W, height: H } = this.picture, at = clamp(clip.from + local * clip.speed, clip.from, Math.max(clip.from, Math.min(clip.to, a.duration) - 0.001)), src = this.nest(clip.id, a, at, live && !hold, clip.speed, this.voiced.has(clip.id) ? 0 : loud, Math.min(a.w, a.h) * (clip.fill ? Math.max : Math.min)(W / a.w, H / a.h) * clip.scale); return src && { src, w: src.width, h: src.height }; }
     const el = this.element(clip, 'video') as HTMLVideoElement | undefined; if (!el) return undefined;
     const target = clamp(clip.from + local * clip.speed, clip.from, Math.max(clip.from, Math.min(clip.to, a.duration) - 0.03));
     if (hold && !this.exact) { if (!el.paused) el.pause(); if (!el.seeking && Math.abs(el.currentTime - target) > (live ? 0.3 : 0.02)) { this.keep(el); el.currentTime = target; } }
-    else this.follow(el, target, clip.speed, clip.muted || this.project.quiet ? 0 : clip.volume * fade(local, lengthOf(clip), clip.fadeIn, clip.fadeOut), live, clip.over === undefined ? this.shown !== clip.id : el.paused, clip.id);
-    const src = this.shot(el); return src && { src, w: el.videoWidth || src.width, h: el.videoHeight || src.height };
+    else this.follow(el, target, clip.speed, loud, live, clip.over === undefined ? this.shown !== clip.id : el.paused, clip.id);
+    const src = this.shot(el); if (!src && !el.error) this.lacking = true; return src && { src, w: el.videoWidth || src.width, h: el.videoHeight || src.height };
   }
 
   /** A layer's picture as it is, for panels that measure it. */
@@ -191,14 +234,23 @@ export class Engine {
     if ('text' in clip) { const its = inside(this.project, { kind: 'text', id: clip.id }), { w, h } = sizeOf(this.project, PREVIEW, 2560), x = its ? still(clip, its.of(this.clock.t)) : clip; return this.sheet(x, this.measure(this.picture.getContext('2d')!, w, h, x), Infinity, its ? its.of(this.clock.t) : 1); }
     if (!('asset' in clip)) return { src: this.plain ?? this.picture, w: this.picture.width, h: this.picture.height };
     const a = this.assets.get(clip.asset); if (!a) return undefined; if (a.kind === 'image') { const c = clip as Clip, src = this.image(a, inside(this.project, { kind: 'clip', id: c.id })?.of(this.clock.t) ?? c.from, a.design && this.reach(c, a), c.paper ?? c.over === undefined); return src && (a.design ? { src, w: src.width, h: src.height } : { src, w: a.w, h: a.h }); }
+    if (a.line) { const src = this.inner.get(clip.id)?.e.picture; return src && { src, w: src.width, h: src.height }; }
     const el = this.media.get(clip.id); const src = el instanceof HTMLVideoElement ? this.shot(el) : undefined; return src && { src, w: (el as HTMLVideoElement).videoWidth || src.width, h: (el as HTMLVideoElement).videoHeight || src.height };
   }
   /** The picture of the file a source node brings in. A film in it runs along with the clip, over and over. */
   private feeder = (clip: Layer, local?: number, live = false) => (n: ColourNode) => {
-    const a = n.asset ? this.assets.get(n.asset) : undefined; if (!a || a.kind === 'audio') return undefined; if (a.kind === 'image') return this.image(a, nodeValue(n, 's.hold') > 0.5 ? nodeValue(n, 's.at') : Math.max(0, (local ?? 0) * nodeValue(n, 's.speed') - nodeValue(n, 's.late')), this.exporting ? Math.min(4096, Math.max(this.picture.width, this.picture.height)) : 1280); const id = `${clip.id}/${n.id}`, el = this.element({ id, asset: a.id } as Clip, 'video') as HTMLVideoElement | undefined; if (!el) return undefined;
-    if (local !== undefined) { this.fed.add(id); const long = Math.max(0.1, a.duration - 0.05), fast = nodeValue(n, 's.speed') * ('speed' in clip ? clip.speed : 1), hold = nodeValue(n, 's.hold') > 0.5 || fast < 0.06, late = nodeValue(n, 's.late'), at = nodeValue(n, 's.hold') > 0.5 ? Math.max(0, late + nodeValue(n, 's.at')) : local * fast - late; this.follow(el, ((at % long) + long) % long, Math.min(16, Math.max(0.0625, fast)), 0, live && !hold, el.paused); } return this.shot(el);
+    const a = n.asset ? this.assets.get(n.asset) : undefined; if (!a || a.kind === 'audio') return undefined; if (a.kind === 'image') return this.image(a, nodeValue(n, 's.hold') > 0.5 ? nodeValue(n, 's.at') : Math.max(0, (local ?? 0) * nodeValue(n, 's.speed') - nodeValue(n, 's.late')), this.exporting ? Math.min(4096, Math.max(this.picture.width, this.picture.height)) : 1280); const id = `${clip.id}/${n.id}`; if (a.line) return this.inner.get(id)?.e.picture; const el = this.element({ id, asset: a.id } as Clip, 'video') as HTMLVideoElement | undefined; if (!el) return undefined;
+    if (local !== undefined) { this.fed.add(id); const { at, fast, hold } = this.when(n, a, clip, local); this.follow(el, at, Math.min(16, Math.max(0.0625, fast)), 0, live && !hold, el.paused); } return this.shot(el);
   };
-  private feedAll(x: Layer, local: number) { const of = this.feeder(x, local); [...(x.nodes ?? []), ...(x.comp ?? [])].forEach((n) => n.kind === 'source' && of(n)); }
+  /** Where the film of a source node stands. It starts over at its end. */
+  private when(n: ColourNode, a: Asset, clip: Layer, local: number) {
+    const long = Math.max(0.1, a.duration - 0.05), fast = nodeValue(n, 's.speed') * ('speed' in clip ? clip.speed : 1), held = nodeValue(n, 's.hold') > 0.5, late = nodeValue(n, 's.late'), at = held ? Math.max(0, late + nodeValue(n, 's.at')) : local * fast - late; return { at: ((at % long) + long) % long, fast, hold: held || fast < 0.06 };
+  }
+  /** Timelines in a graph are drawn before the graph runs, because they may have graphs of their own. */
+  private feedLines(x: Layer, local: number, live: boolean) {
+    for (const n of [...(x.nodes ?? []), ...(x.comp ?? [])]) { const a = n.kind === 'source' && n.asset ? this.assets.get(n.asset) : undefined; if (!a?.line) continue; const w = this.when(n, a, x, local); this.nest(`${x.id}/${n.id}`, a, w.at, live && !w.hold, w.fast, 0, this.short); }
+  }
+  private feedAll(x: Layer, local: number) { this.feedLines(x, local, false); const of = this.feeder(x, local); [...(x.nodes ?? []), ...(x.comp ?? [])].forEach((n) => n.kind === 'source' && of(n)); }
   private fed = new Set<string>();
   /** A small copy of a clip's picture after the given nodes. */
   small(clip: Layer, nodes: ColourNode[], max: number, into = document.createElement('canvas')): HTMLCanvasElement | null {
@@ -208,7 +260,7 @@ export class Engine {
   /** Runs a clip's colour nodes over its picture, as large as it is shown. */
   private graded(clip: Layer, s: { src: CanvasImageSource; w: number; h: number }, k: number, local: number, live: boolean): CanvasImageSource {
     const view = this.view?.clip === clip.id && !this.exporting ? this.view.id : ''; if (!clip.nodes && !clip.comp && this.peek?.clip !== clip.id) return s.src; const peek = this.peek?.clip === clip.id && !this.exporting ? this.peek : undefined; let l = this.before && !this.exporting ? [] : fullOf(clip); if (view && l.some((n) => n.id === view)) l = this.view!.into ? before(l, view) : upTo(l, view); if (!peek && !active(l)) return s.src;
-    const q = Math.min(1, k, 4096 / Math.max(s.w, s.h)) * (this.exporting || this.exactly ? 1 : this.quality); grader().feed = this.feeder(clip, local, live); grader().exact = !!this.exact; return grader().run(s.src as TexImageSource, s.w * q, s.h * q, l, this.clock.t, peek) ?? s.src;
+    const q = Math.min(1, k, 4096 / Math.max(s.w, s.h)) * (this.exporting || this.exactly ? 1 : this.quality); this.feedLines(clip, local, live); grader().feed = this.feeder(clip, local, live); grader().exact = !!this.exact; return grader().run(s.src as TexImageSource, s.w * q, s.h * q, l, this.clock.t, peek) ?? s.src;
   }
 
   private paint(g: CanvasRenderingContext2D, W: number, H: number, raw: Clip, local: number, live: boolean, hold = false, how: { alpha?: number; dx?: number; dy?: number; zoom?: number } = {}) {
@@ -216,7 +268,7 @@ export class Engine {
     const k = (clip.fill ? Math.max : Math.min)(W / s.w, H / s.h) * clip.scale * (how.zoom ?? 1), w = s.w * k, h = s.h * k, u = Math.min(W, H) / 720;
     s.src = this.graded(clip, s, k, local, live);
     const alpha = clamp((how.alpha ?? 1) * fade(local, lengthOf(clip), clip.fadeIn, clip.fadeOut), 0, 1);
-    const over = clip.over !== undefined, loose = over || clip.paper === false || seeThrough(clip.nodes) || seeThrough(clip.comp);
+    const over = clip.over !== undefined, loose = over || clip.paper === false || !!this.assets.get(clip.asset)?.line || seeThrough(clip.nodes) || seeThrough(clip.comp);
     if (this.project.back === 'blur' && !over && !(this.exporting && this.clear_)) {
       const c = Math.max(W / s.w, H / s.h) * 1.15; const x = (W - s.w * c) / 2 + (how.dx ?? 0) * W, y = (H - s.h * c) / 2 + (how.dy ?? 0) * H, px = Math.round(28 * u); g.save(); g.globalAlpha = alpha;
       if (NATIVE) { g.filter = `blur(${px}px) brightness(.7)`; g.drawImage(s.src, x, y, s.w * c, s.h * c); } else drawLook(g, s.src, x, y, s.w * c, s.h * c, { ...PLAIN, brightness: 0.7 }, px); g.restore();
@@ -245,11 +297,11 @@ export class Engine {
   /** Shows squares where there is nothing, in the player only. */ chess = false; private exactly = false;
   /** Paints what lies behind the clips, or leaves it see-through. */
   private clear_ = false;
-  private behind(g: CanvasRenderingContext2D, W: number, H: number) { const { back } = this.project; if (this.exporting ? this.clear_ : back === 'none' || (this.chess && !this.exactly)) { g.clearRect(0, 0, W, H); return; } g.fillStyle = back === 'blur' || back === 'none' ? '#000' : back; g.fillRect(0, 0, W, H); }
+  private behind(g: CanvasRenderingContext2D, W: number, H: number) { const { back } = this.project; if (this.outer ? back === 'none' || back === 'blur' || back === '#000000' : this.exporting ? this.clear_ : back === 'none' || (this.chess && !this.exactly)) { g.clearRect(0, 0, W, H); return; } g.fillStyle = back === 'blur' || back === 'none' ? '#000' : back; g.fillRect(0, 0, W, H); }
   draw(live = false) { this.compose(live); this.watchers.forEach((f) => f()); }
   /** While scrubbing onto a film that is only just being opened, the picture before stays instead of black. */
   private opening() {
-    if (this.exact || this.exporting || !this.shown) return false; const t = Math.min(this.clock.t, Math.max(0, this.total - EPS)), at = this.places[this.index(t)]; if (!at || this.assets.get(at.clip.asset)?.kind !== 'video') return false;
+    if (this.exact || this.exporting || !this.shown) return false; const t = Math.min(this.clock.t, Math.max(0, this.total - EPS)), at = this.places[this.index(t)]; const a = at && this.assets.get(at.clip.asset); if (a?.kind !== 'video') return false; if (a.line) return !this.inner.get(at.clip.id)?.e.good && !this.source(at.clip, t - at.start, false);
     const had = this.media.get(at.clip.id); if (had?.error || (had && this.shot(had as HTMLVideoElement))) return false; this.source(at.clip, t - at.start, false); return true;
   }
   /** Keeps the picture as it is before the clip that is drawn on goes over it. */
@@ -274,19 +326,19 @@ export class Engine {
       } else this.paint(g, W, H, clip, local, live);
       this.shown = clip.id;
       // The next clip finds its first frame before its turn comes.
-      const next = this.places[i + 1]; if (live && next && at.end - t < 1.2 && this.assets.get(next.clip.asset)?.kind === 'video') { busy.add(next.clip.id); const el = this.element(next.clip, 'video')!; if (!el.seeking && el.paused && Math.abs(el.currentTime - next.clip.from) > 0.03) el.currentTime = next.clip.from; }
+      const next = this.places[i + 1]; if (live && next && at.end - t < 1.2 && this.assets.get(next.clip.asset)?.kind === 'video') { busy.add(next.clip.id); this.ahead(next.clip); }
     }
     for (const x of this.overs) {
       if (t >= x.start && t < x.end) { if (x.clip.id === split) { had = true; this.keepBelow(); } busy.add(x.clip.id); this.paint(g, W, H, x.clip, t - x.start, live); }
-      else if (live && x.start > t && x.start - t < 1.2 && this.assets.get(x.clip.asset)?.kind === 'video') { busy.add(x.clip.id); const el = this.element(x.clip, 'video')!; if (!el.seeking && el.paused && Math.abs(el.currentTime - x.clip.from) > 0.03) el.currentTime = x.clip.from; }
+      else if (live && x.start > t && x.start - t < 1.2 && this.assets.get(x.clip.asset)?.kind === 'video') { busy.add(x.clip.id); this.ahead(x.clip); }
     }
     for (const a of this.project.audios) {
-      const local = t - a.start, len = a.to - a.from; if (local < 0 || local >= len || !live || this.voiced.has(a.id) || !this.assets.get(a.asset)?.url) continue; const vol = a.muted ? 0 : still(a, a.from + local).volume * fade(local, len, a.fadeIn, a.fadeOut);
+      const local = t - a.start, len = a.to - a.from; if (local < 0 || local >= len || !live || this.mute || this.voiced.has(a.id) || !this.assets.get(a.asset)?.url) continue; const vol = a.muted ? 0 : still(a, a.from + local).volume * fade(local, len, a.fadeIn, a.fadeOut);
       const el = this.element(a, 'audio'); if (!el) continue; busy.add(a.id); this.follow(el, a.from + local, 1, vol, true, el.paused, a.id);
     }
     this.media.forEach((el, id) => { if (!busy.has(id) && !this.fed.has(id) && !el.paused) el.pause(); });
     for (const x of this.project.texts) if (t >= x.start && t < x.start + x.duration) if (this.exact === 'find') this.feedAll(still(x, t - x.start), t - x.start); else this.write(g, W, H, this.playing || this.exporting || t - x.start > 0.02 ? x : { ...x, motion: 'none', show: x.show?.loop && { loop: x.show.loop } }, t - x.start, live); // Standing on its first moment, a text shows whole: there would be nothing to grab.
-    if (!had) this.keepBelow(); this.finish(g, W, H, t, live);
+    if (!had) this.keepBelow(); this.finish(g, W, H, t, live); this.inner.forEach((x) => { if (x.turn !== this.turn) x.e.halt(); });
   }
 
   /** The finished picture before the nodes of the whole video. Kept only while there are any. */
@@ -365,18 +417,23 @@ export class Engine {
     this.stopExport = () => { off = true; }; this.exporting = true; this.clear_ = clear; this.short = short; this.exact = 'draw'; this.onState();
     const frame = async (at: number) => {
       this.clock.set(Math.min(from + at, this.total)); this.exact = 'find'; this.compose(false); this.exact = 'draw';
-      for (let i = 0; i < 1500 && !off && [...this.media.values()].some((el) => el instanceof HTMLVideoElement && !el.error && (el.seeking || (el.readyState < 2 && el.currentTime > 0))); i++) await new Promise((ok) => setTimeout(ok, i < 100 ? 1 : 10));
+      for (let i = 0; i < 1500 && !off && this.finding(); i++) await new Promise((ok) => setTimeout(ok, i < 100 ? 1 : 10));
       this.compose(false); if (performance.now() - shown > 400) { shown = performance.now(); this.watchers.forEach((f) => f()); }
     };
     try {
       const hear = async () => { await this.reels.want(this.project, this.assets, true); if (off) return undefined; const all = deskOf(this.project, this.reels, this.assets); return this.reels.farHeard(this.project) || all.tracks.some((k) => k.clips.some((c) => !c.off)) ? mixed(this.project, this.reels, this.assets, from, to, job.loud ?? 0, () => off) : undefined; };
       if (what === 'sound') { const mix = await hear(); if (off) return null; if (!mix) throw new Error('There is no sound to export'); if (ext === 'wav') { const file = await wavOf(mix, (job.depth ?? 24) as 16 | 24 | 32); return off ? null : await this.whole(file); } return await this.whole(await song(ext as 'm4a' | 'opus', mix, 192_000, () => off)); }
-      await document.fonts?.ready; await lettered(this.project.texts); for (const a of this.assets.values()) if (a.design && !a.hidden) await easel.warm?.(a.design, Math.max(w, h)); await frame(0); await Promise.all(this.project.clips.map((c) => { const a = this.assets.get(c.asset); return a?.kind === 'image' && this.image(a) === undefined ? this.images.get(a.id)?.decode().catch(() => undefined) : undefined; }));
+      await document.fonts?.ready; await lettered([this.project, ...inside_(this.project, this.assets)].flatMap((p) => p.texts)); for (const a of this.assets.values()) if (a.design && !a.hidden) await easel.warm?.(a.design, Math.max(w, h)); await frame(0); await Promise.all(this.project.clips.map((c) => { const a = this.assets.get(c.asset); return a?.kind === 'image' && this.image(a) === undefined ? this.images.get(a.id)?.decode().catch(() => undefined) : undefined; }));
       if (what === 'gif') return await gifOf(fps, clear, to - from, this.picture, frame, () => off); if (what === 'frames') return await stillsOf(name, fps, to - from, this.picture, frame, () => off);
       const sound = job.silent ? undefined : await hear(); return off ? null : await this.whole(await film({ ext, w, h, fps, bits, clear }, to - from, this.picture, sound, frame, () => off));
     } finally { this.reels.trim(); this.stopExport = undefined; this.exact = undefined; this.clear_ = false; this.short = PREVIEW; this.exporting = false; this.clock.set(Math.min(back, this.total)); this.draw(); this.onState(); }
   }
 
+  /** The finished picture at a time, once everything in it is there. For an engine nobody looks at. */
+  async shown_(t: number): Promise<HTMLCanvasElement> {
+    this.seek(t); const wait = (e: Engine): boolean => e.finding() || [...e.media.values()].some((el) => el instanceof HTMLVideoElement && !el.error && el.readyState < 2) || [...e.inner.values()].some((x) => x.turn === e.turn && wait(x.e));
+    for (let i = 0; i < 60 && (i < 2 || wait(this)); i++) { await new Promise((ok) => setTimeout(ok, 40)); this.draw(); } this.exactly = true; this.compose(false); this.exactly = false; return this.picture;
+  }
   photo(): Promise<Blob | null> { this.exactly = true; this.compose(false); this.exactly = false; const p = new Promise<Blob | null>((ok) => this.picture.toBlob(ok, 'image/png')); this.draw(); return p; }
 
   /** A file larger than the browser has room for comes out broken without a word, so its end is read once. */
@@ -393,7 +450,7 @@ export class Engine {
     const master = this.out(), sink = ctx.createMediaStreamDestination(); master.connect(sink); this.speakers!.gain.value = 0;
     const stream = c.captureStream(fps); sink.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
     const loop = this.loop; this.loop = false; const parts: Blob[] = [];
-    const away = () => { if (document.hidden) { rec.pause(); cancelAnimationFrame(this.raf); this.hush(); this.media.forEach((el) => el.pause()); } else if (this.playing) { rec.resume(); this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); } };
+    const away = () => { if (document.hidden) { rec.pause(); cancelAnimationFrame(this.raf); this.hush(); this.halt(); } else if (this.playing) { rec.resume(); this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); } };
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bits, audioBitsPerSecond: 192_000 });
     try {
       return await new Promise<Blob | null>((ok, no) => {

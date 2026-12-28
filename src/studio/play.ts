@@ -4,6 +4,7 @@ import { curPage, edit, endGesture, get, redraw, selected, set, setNodes, setPag
 import { SETS, TIME, channel, channels, moment, poseDoc, posePage, turnOf, type Reel, type Time } from './time';
 import { putKey, SAME, type Fns, type How, type Key, type Keys } from '../tools/media/keys';
 import { toast } from '../ui';
+import { loaded, startOf, usesOf } from './clips';
 
 /* ---------- the playhead ---------- */
 const ears = new Set<() => void>(); const tell = () => ears.forEach((f) => f());
@@ -16,8 +17,8 @@ export function seek(t: number) { const time = timeOf(); moment.t = moment.live 
 let raf = 0, last = 0;
 export function pause() { if (!moment.playing) return; moment.playing = false; cancelAnimationFrame(raf); seek(moment.live); }
 export function play() {
-  const time = timeOf(); if (!time || moment.playing) return; endGesture(); if (moment.t >= time.len - 1.01 / time.fps) moment.live = 0; moment.playing = true; last = performance.now(); let shown = -1;
-  const step = (now: number) => { if (!moment.playing) return; const x = timeOf(); if (!x) return pause(); let t = moment.live + Math.min(0.25, (now - last) / 1000); last = now; if (t >= x.len) { if (!x.loop) { moment.live = x.len; return pause(); } t %= x.len; } moment.live = t; const f = Math.floor(t * x.fps); if (f !== shown) { shown = f; redraw(); } tell(); raf = requestAnimationFrame(step); };
+  const time = timeOf(); if (!time || moment.playing) return; endGesture(); if (moment.t >= time.len - 1.01 / time.fps || moment.t < startOf(time) - 1e-4) moment.live = startOf(time); moment.playing = true; last = performance.now(); let shown = -1;
+  const step = (now: number) => { if (!moment.playing) return; const x = timeOf(); if (!x) return pause(); let t = moment.live + Math.min(0.25, (now - last) / 1000); last = now; if (t >= x.len) { if (!x.loop) { moment.live = x.len; return pause(); } t = startOf(x) + ((t - x.len) % (x.len - startOf(x))); } moment.live = t; const f = Math.floor(t * x.fps); if (f !== shown) { shown = f; redraw(); } tell(); raf = requestAnimationFrame(step); };
   raf = requestAnimationFrame(step);
 }
 /** Plays one stretch and stops at `end`, to show a movement that was just chosen. */
@@ -28,22 +29,23 @@ export function glimpse(from: number, to: number, end = to) {
 export const toggle = () => (moment.playing ? pause() : play());
 // Whoever takes hold of the page or opens another one while it plays stops it there first.
 if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => { if (moment.playing && (e.target as Element | null)?.closest?.('.stage')) pause(); }, true);
-let page = ''; subscribe(() => { const id = get().page; if (page === id) return; page = id; if (moment.playing) pause(); else if (moment.t && timeOf()) queueMicrotask(() => seek(moment.t)); tell(); });
+let page = ''; subscribe(() => { const id = get().page; if (page === id) { if ((moment.t || moment.playing) && !timeOf()) { pause(); moment.t = moment.live = 0; tell(); redraw(); } return; } page = id; if (moment.playing) pause(); else if (moment.t && timeOf()) queueMicrotask(() => seek(moment.t)); tell(); });
 
 /* ---------- changing it ---------- */
-export const setTime = (x: Partial<Time> | null, tag = '') => { edit((d) => setPage(d, get().page, (p) => ({ ...p, time: x ? { ...TIME, ...p.time, ...x } : undefined })), tag); if (!x) { pause(); moment.t = moment.live = 0; } if (moment.t > (timeOf()?.len ?? 0)) seek(timeOf()?.len ?? 0); tell(); };
-export const begin = () => { if (!timeOf() && !curPage().loose) setTime({}); return !!timeOf(); };
+export const setTime = (x: Partial<Time> | null, tag = '') => { edit((d) => setPage(d, get().page, (p) => ({ ...p, time: x ? { ...TIME, ...p.time, auto: undefined, ...x } : undefined })), tag); if (!x) { pause(); moment.t = moment.live = 0; } if (moment.t > (timeOf()?.len ?? 0)) seek(timeOf()?.len ?? 0); tell(); };
+/** `auto` is for a movement that needs a timeline: it goes again with the last one. */
+export const begin = (auto = false) => { if (!timeOf() && !curPage().loose) setTime(auto ? { auto } : {}); return !!timeOf(); };
 /** The functions that do not depend on time: they go on working on a page that stands still. */
 const constant = (f: Fns): Fns | undefined => { const l = Object.entries(f).map(([k, v]) => [k, v.filter((x) => x.kind === 'formula' && !/\b(?:time|wiggle|noise|random|loopOut|valueAtTime|now)\b/i.test(x.text ?? ''))] as const).filter(([, v]) => v.length); return l.length ? Object.fromEntries(l) : undefined; };
 /** Takes every movement off the page; the layers stay as they are now. */
-export const still = () => { edit((d) => setPage(d, get().page, (p) => ({ ...p, time: undefined, nodes: mapNodes(p.nodes, (n) => (n.keys || n.fns || n.span || n.show || (n.type === 'group' && n.reel) ? { ...n, show: undefined, keys: undefined, fns: n.fns && constant(n.fns), span: undefined, ...(n.type === 'group' && { reel: undefined, kids: n.reel ? n.kids.filter((k) => !k.hidden) : n.kids }) } as Node : n)) }))); pause(); moment.t = moment.live = 0; tell(); };
+export const still = () => { const open = curPage().open; edit((d) => { const e = setPage(d, get().page, (g) => { const p = g.open === g.arrive ? g : loaded(d, g, undefined); return { ...p, arrive: undefined, open: undefined, time: undefined, nodes: mapNodes(p.nodes, (n) => (n.keys || n.fns || n.span || n.show || (n.type === 'group' && n.reel) ? { ...n, show: undefined, keys: undefined, fns: n.fns && constant(n.fns), span: undefined, ...(n.type === 'group' && { reel: undefined, kids: n.reel ? n.kids.filter((k) => !k.hidden) : n.kids }) } as Node : n)) }; }); return open && e.clips && !usesOf(e, open) ? { ...e, clips: e.clips.filter((c) => c.id !== open) } : e; }); pause(); moment.t = moment.live = 0; tell(); };
 /** Changes points themselves. What is seen follows them, instead of the other way round. */
 export const rekey = (ids: string[], fn: (n: Node) => Node, tag = '') => { const s = new Set(ids); edit((d) => poseDoc(setNodes(d, get().page, (l) => mapNodes(l, (n) => (s.has(n.id) ? fn(n) : n)))), tag); };
 const tidy = (k: Keys): Keys | undefined => { const l = Object.entries(k).filter(([, v]) => v.length); return l.length ? Object.fromEntries(l) : undefined; };
 const within = (ids: string[]) => { const l: Node[] = []; for (const id of ids) { const n = find(curPage().nodes, id); if (n) walk([n], (k) => l.push(k)); } return l; };
 /** Puts a point down for a set of values, at the playhead. */
 export function addPoints(what: string[], ids = get().sel, how: How = 'smooth') {
-  if (!ids.length) { toast('Select a layer first.'); return; } if (!begin()) { toast('Things can only move on a page. Move the layer onto one.'); return; } const t = moment.t, top = new Set(ids);
+  if (!ids.length) { toast('Select a layer first.'); return; } if (!begin(true)) { toast('Things can only move on a page. Move the layer onto one.'); return; } const t = moment.t, top = new Set(ids);
   // Groups have no place of their own: what is in them moves. Opacity belongs to the group.
   const l = within(ids).filter((n) => !what.every((id) => id === 'opacity') || top.has(n.id)); let some = false;
   rekey(l.map((n) => n.id), (n) => { const keys = { ...n.keys }; for (const id of what) { if (id === 'opacity' && !top.has(n.id)) continue; const v = channel(id)?.get(n); if (v === undefined) continue; some = true; keys[id] = putKey(keys[id], t, keepTurn(id, keys[id], v, t), how); } return { ...n, keys: tidy(keys) }; });
@@ -78,13 +80,13 @@ export const MOVES: Move[] = [
 ];
 /** Writes a movement down as points, so that it can be changed like any other. Several layers follow one another. */
 export function animate(m: Move, long = m.long, gap = 0) {
-  const s = get(), p = curPage(), top = selected().filter((n) => !n.locked); if (!top.length) { toast('Select a layer first.'); return; } if (p.loose) { toast('Things can only move on a page. Move the layer onto one.'); return; } const time = p.time ?? TIME, all = new Map<string, Keys>(); let end = 0;
+  const s = get(), p = curPage(), top = selected().filter((n) => !n.locked); if (!top.length) { toast('Select a layer first.'); return; } if (p.loose) { toast('Things can only move on a page. Move the layer onto one.'); return; } const time = p.time ?? TIME, tap = !!p.open && p.open !== p.arrive, all = new Map<string, Keys>(); let end = 0;
   top.forEach((n, i) => {
-    const len = Math.min(long, time.len), r = boxOf(n), start = m.group === 'Out' ? Math.max(0, time.len - len - gap * (top.length - 1 - i)) : moment.t + gap * i, looks = m.poses.map(([at, look, how]) => ({ t: snap(start + at * len, { ...time, len: 1e6 }), how, n: look(n, r, p) })); end = Math.max(end, looks.at(-1)!.t);
+    const len = Math.min(long, time.len), r = boxOf(n), start = m.group === 'Out' && !tap ? Math.max(0, time.len - len - gap * (top.length - 1 - i)) : moment.t + gap * i, looks = m.poses.map(([at, look, how]) => ({ t: snap(start + at * len, { ...time, len: 1e6 }), how, n: look(n, r, p) })); end = Math.max(end, looks.at(-1)!.t);
     const parts: Node[][] = looks.map((x) => { const l: Node[] = []; walk([x.n], (k) => l.push(k)); return l; });
     parts[0].forEach((_, j) => { const now = parts.map((l) => l[j]), id = now[0].id, keys: Keys = {}; for (const c of channels(now[0])) { let was: number | undefined; const v = now.map((x) => { let q = c.get(x) ?? 0; if (c.id === 'rot' && was !== undefined) q += 360 * Math.round((was - q) / 360); was = q; return q; }); if (v.every((x) => Math.abs(x - v[0]) < 1e-3)) continue; keys[c.id] = looks.map((x, q) => ({ t: x.t, v: v[q], how: x.how ?? 'smooth' })); } all.set(id, keys); });
   });
-  edit((d) => poseDoc(setPage(d, s.page, (q) => ({ ...q, time: { ...time, len: Math.max(time.len, Math.ceil(end * 2) / 2) }, nodes: mapNodes(q.nodes, (n) => { const k = all.get(n.id); if (!k || !Object.keys(k).length) return n; const keys = { ...n.keys }; for (const [id, l] of Object.entries(k)) keys[id] = [...(keys[id] ?? []).filter((x) => x.t < l[0].t - 1e-4 || x.t > l.at(-1)!.t + 1e-4), ...l].sort((a, b) => a.t - b.t); return { ...n, keys }; }) })))); tell();
+  edit((d) => poseDoc(setPage(d, s.page, (q) => ({ ...q, time: { ...time, len: Math.max(time.len, Math.ceil(end * 2) / 2) }, nodes: mapNodes(q.nodes, (n) => { const k = all.get(n.id); if (!k || !Object.keys(k).length) return n; const keys = { ...n.keys }; for (const [id, given] of Object.entries(k)) { const l = tap && m.group !== 'In' && !keys[id]?.length ? given.map((x, i) => (!i ? { ...x, live: true } : m.group === 'Out' && id === 'opacity' ? x : { ...x, by: true })) : given; keys[id] = [...(keys[id] ?? []).filter((x) => x.t < l[0].t - 1e-4 || x.t > l.at(-1)!.t + 1e-4), ...l].sort((a, b) => a.t - b.t); } return { ...n, keys }; }) })))); tell();
 }
 
 /* ---------- frame by frame ---------- */

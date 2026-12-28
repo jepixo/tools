@@ -42,7 +42,7 @@ export const stepName = (s: Step) => maker(s.kind)?.name ?? s.kind;
 /** Lets the selected lines draw themselves from the playhead on, one after the other. `back` takes them away again. */
 export const drawIn = (long = 1.2, gap = 0.6, back = false) => asOne(() => drawInNow(long, gap, back));
 function drawInNow(long: number, gap: number, back: boolean) {
-  if (curPage().loose) { toast('Things can only move on a page. Move the layer onto one.'); return false; } if (!ready() || !begin()) return false; const ids = inked().map((n) => n.id), at = new Map(ids.map((id, i) => [id, i])), time = curPage().time ?? TIME, t0 = moment.t, end = t0 + long * (1 + gap * (ids.length - 1));
+  if (curPage().loose) { toast('Things can only move on a page. Move the layer onto one.'); return false; } if (!ready() || !begin(true)) return false; const ids = inked().map((n) => n.id), at = new Map(ids.map((id, i) => [id, i])), time = curPage().time ?? TIME, t0 = moment.t, end = t0 + long * (1 + gap * (ids.length - 1));
   edit((d) => poseDoc(setPage(d, get().page, (p) => ({ ...p, time: { ...time, len: Math.max(time.len, Math.ceil(end * 2) / 2) }, nodes: mapNodes(p.nodes, (n) => { const i = at.get(n.id); if (i === undefined) return n; const a = t0 + i * long * gap, id = back ? 'ink.from' : 'ink.to', was = (n.keys?.[id] ?? []).filter((k) => k.t < a - 1e-4 || k.t > a + long + 1e-4); const keys: Keys = { ...n.keys, [id]: putKey(putKey(was, a, 0, 'smooth'), a + long, 1, 'smooth') }; return { ...n, keys }; }) })))); return true;
 }
 

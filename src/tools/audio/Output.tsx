@@ -6,13 +6,13 @@ import { formatBytes, triggerDownload } from '../../utils/format';
 import { Choose, Pick } from '../media/kit';
 import type { Editor } from '../media/panes';
 import { RATE, canSing, song } from '../video/film';
-import { loudness, peakOf, toDb, wav } from './dsp';
-import { LOUD, RATES, SET, leveled, mixdown, totalOf, type Project, type Settings } from './mixer';
+import { meter, peakOf, toDb, wavOf } from './dsp';
+import { LOUD, RATES, SET, mixdown, ring, stretched, totalOf, type Project, type Settings } from './mixer';
 import type { Range } from './studio';
 import { FormulasBody } from '../media/formulas';
 
 /** How the mix is written. Zero, or nothing, means: as the project says. */
-export interface Out { ext: 'wav' | 'm4a' | 'opus'; rate: number; bits: number; kbps: number; loud?: number; part: 'all' | 'range' | 'tracks' }
+export interface Out { ext: 'wav' | 'mp3' | 'm4a' | 'opus'; rate: number; bits: number; kbps: number; loud?: number; part: 'all' | 'range' | 'tracks' }
 export const OUT: Out = { ext: 'wav', rate: 0, bits: 0, kbps: 192, part: 'all' };
 const PRESETS: [string, Partial<Out>][] = [['Master', { bits: 32, rate: 0 }], ['CD', { bits: 16, rate: 44100 }], ['Streaming', { bits: 24, rate: 44100, loud: -14 }], ['Podcast', { ext: 'm4a', kbps: 128, loud: -16 }], ['Small file', { ext: 'opus', kbps: 96 }], ['Tracks', { part: 'tracks' }]];
 
@@ -23,15 +23,16 @@ export const DeskContext = createContext<Desk>(null as unknown as Desk);
 /** Mixes and writes the file. Returns what to say about it. */
 export async function write(o: Out, project: Project, range: Range | null, name: string): Promise<{ file: string; size: number; word: string }> {
   const set = { ...SET, ...project.set }, small = o.ext !== 'wav', rate = small ? RATE : o.rate || set.rate, bits = (o.bits || set.bits) as 16 | 24 | 32, title = name.trim() || 'mix', part = o.part === 'range' && range, total = totalOf(project.tracks);
-  const make = async (b: AudioBuffer) => { if (o.ext === 'wav') return wav(b, bits); const f = await song(o.ext, b, o.kbps * 1000); if (!f) throw new Error('Nothing was written'); return f; };
+  const make = async (b: AsyncIterable<AudioBuffer>) => { if (o.ext === 'wav') return wavOf(b, bits); if (o.ext === 'mp3') return (await import('./small/mp3')).mp3Of(b, rate, o.kbps as 192); const f = await song(o.ext, b, o.kbps * 1000); if (!f) throw new Error('Nothing was written'); return f; };
   if (o.part === 'tracks') {
     const { default: JSZip } = await import('jszip'), zip = new JSZip(), list = project.tracks.filter((k) => !k.bus && k.clips.length); let i = 0;
     // The buses stay on, so what a track sends to them is in its file.
-    for (const k of list) { const mix = await mixdown({ tracks: project.tracks.map((x) => (x.id === k.id ? { ...x, solo: true, muted: false } : { ...x, solo: false })), master: { gain: 1, fx: [] } }, 0, total, rate); zip.file(`${String(++i).padStart(2, '0')} ${k.name.replace(/[\\/:*?"<>|]/g, ' ')}.${o.ext}`, await make(mix)); }
+    for (const k of list) { const one = { tracks: project.tracks.map((x) => (x.id === k.id ? { ...x, solo: true, muted: false } : { ...x, solo: false })), master: { gain: 1, fx: [] } }, mix = stretched((a, z) => mixdown(one, a, z, rate), { from: 0, to: total, rate, lead: () => ring(one) }); zip.file(`${String(++i).padStart(2, '0')} ${k.name.replace(/[\\/:*?"<>|]/g, ' ')}.${o.ext}`, await make(mix)); }
     const b = await zip.generateAsync({ type: 'blob' }), file = `${title} tracks.zip`; triggerDownload(b, file); return { file, size: b.size, word: `${list.length} ${list.length === 1 ? 'track' : 'tracks'}` };
   }
-  const mix = await leveled(await mixdown(project, part ? part.a : 0, part ? part.b : undefined, rate), o.loud ?? set.loud), b = await make(mix), file = `${title}.${o.ext}`; triggerDownload(b, file);
-  const l = loudness(mix), top = toDb(peakOf(mix)); return { file, size: b.size, word: `${Number.isFinite(l) ? `${l.toFixed(1)} LUFS, ` : ''}peak ${top.toFixed(1)} dB${top > 0.05 && (small || bits !== 32) ? '. Over 0 dB is cut off, so turn the master down or pick a loudness.' : ''}` };
+  const m = meter(rate); let high = 0; const mix = stretched((a, z) => mixdown(project, a, z, rate), { from: part ? part.a : 0, to: part ? part.b : total + ring(project), rate, lead: () => ring(project), loud: o.loud ?? set.loud, ...(!part && { least: total }) });
+  const b = await make((async function* () { for await (const x of mix) { m.add(x); high = Math.max(high, peakOf(x)); yield x; } })()), file = `${title}.${o.ext}`; triggerDownload(b, file);
+  const l = m.value(), top = toDb(high); return { file, size: b.size, word: `${Number.isFinite(l) ? `${l.toFixed(1)} LUFS, ` : ''}peak ${top.toFixed(1)} dB${top > 0.05 && (small || bits !== 32) ? '. Over 0 dB is cut off, so turn the master down or pick a loudness.' : ''}` };
 }
 
 const DEPTHS: [number, string][] = [[16, '16 bit'], [24, '24 bit'], [32, '32 bit float']], rateName = (n: number) => `${n / 1000} kHz`;
@@ -58,7 +59,7 @@ const ExportBody: React.FC = () => {
       <section className="is-all"><div className="ms-chips">{PRESETS.filter(([, v]) => !v.ext || songs.includes(v.ext)).map(([word, v]) => { const full = { ...OUT, ...v }; return <button key={word} type="button" className="ms-chip" aria-pressed={(Object.keys(full) as (keyof Out)[]).every((k) => o[k] === full[k])} onClick={() => set({ ...OUT, loud: undefined, ...v })}>{word}</button>; })}</div></section>
       <section>
         <label className="ms-line"><span>Name</span><input className="ms-field" value={name} placeholder="mix" spellCheck={false} onChange={(e) => setName(e.target.value)} /></label>
-        <div className="ms-line"><span>Format</span><Pick label="Format" value={o.ext} items={[{ value: 'wav', label: 'WAV' }, ...(songs.includes('m4a') ? [{ value: 'm4a' as const, label: 'M4A' }] : []), ...(songs.includes('opus') ? [{ value: 'opus' as const, label: 'Opus' }] : [])]} onChange={(ext) => set({ ext })} /></div>
+        <div className="ms-line"><span>Format</span><Pick label="Format" value={o.ext} items={[{ value: 'wav', label: 'WAV' }, { value: 'mp3', label: 'MP3' }, ...(songs.includes('m4a') ? [{ value: 'm4a' as const, label: 'M4A' }] : []), ...(songs.includes('opus') ? [{ value: 'opus' as const, label: 'Opus' }] : [])]} onChange={(ext) => set({ ext })} /></div>
         {small ? <Choose label="Quality" value={o.kbps} items={[[64, '64 kbit, speech'], [96, '96 kbit'], [128, '128 kbit'], [192, '192 kbit'], [256, '256 kbit, best']]} onChange={(v) => set({ kbps: Number(v) })} />
           : <><Choose label="Sample rate" value={o.rate} items={[[0, `Project, ${rateName(base.rate)}`], ...RATES.map((r): [number, string] => [r, rateName(r)])]} onChange={(v) => set({ rate: Number(v) })} /><Choose label="Depth" value={o.bits} items={[[0, `Project, ${base.bits} bit`], ...DEPTHS]} onChange={(v) => set({ bits: Number(v) })} /></>}
       </section>

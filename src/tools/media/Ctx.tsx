@@ -15,6 +15,9 @@ const show = (o: Open | null) => { now = o; hear.forEach((f) => f()); };
 export const closeMenu = () => { if (now) show(null); };
 /** Something is being dragged. A slow finger must not get a menu in the middle of that. */
 export const carried = () => { moving = true; };
+let shutBy = -1;
+/** Whether this press only closes a menu, or is about to. */
+export const onlyShuts = (e: { timeStamp: number }) => e.timeStamp === shutBy || !!document.querySelector('[popover]:popover-open');
 if (typeof window !== 'undefined') window.addEventListener('pointerdown', () => { moving = false; }, true);
 /** Opens a menu where the pointer is. */
 export function openMenu(e: { clientX: number; clientY: number; preventDefault: () => void; stopPropagation: () => void }, acts: Acts, title?: string) {
@@ -37,7 +40,7 @@ export const MenuHost: React.FC = () => {
     el.style.left = `${x}px`; el.style.top = `${y}px`; el.dataset.placed = ''; el.focus({ preventScroll: true });
   }, [open, path]);
   useEffect(() => {
-    if (!open) return; const out = (e: Event) => { if (!ref.current?.contains(e.target as Node)) closeMenu(); }, shut = () => closeMenu();
+    if (!open) return; const out = (e: Event) => { if (!ref.current?.contains(e.target as Node)) { shutBy = e.timeStamp; closeMenu(); } }, shut = () => closeMenu();
     window.addEventListener('pointerdown', out, true); window.addEventListener('wheel', out, true); window.addEventListener('blur', shut); window.addEventListener('resize', shut);
     return () => { window.removeEventListener('pointerdown', out, true); window.removeEventListener('wheel', out, true); window.removeEventListener('blur', shut); window.removeEventListener('resize', shut); };
   }, [open]);

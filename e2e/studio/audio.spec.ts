@@ -14,7 +14,7 @@ const tone = (dir: string, name: string, seconds: number, of: object) => { const
 async function out(page: Page, set: { format?: string; pick?: [string, string][] } = {}) {
   if (!(await page.locator('.is-go button').count())) await press(page, 'Export', page.viewportSize()!.width < 1000); const box = page.locator('.is-project').filter({ has: page.locator('.is-go') });
   if (set.format) await box.getByRole('radio', { name: set.format }).or(box.getByRole('button', { name: set.format, exact: true })).first().click();
-  for (const [label, value] of set.pick ?? []) await box.getByLabel(label, { exact: true }).selectOption(value);
+  for (const [label, value] of set.pick ?? []) { await box.getByRole('combobox', { name: label, exact: true }).click(); await page.locator(`.ms-options:popover-open [role=option][data-value="${value}"]`).click(); }
   const [d] = await Promise.all([page.waitForEvent('download'), box.locator('.is-go button').click()]); return { name: d.suggestedFilename(), b: (await got(d)).bytes };
 }
 
@@ -48,6 +48,27 @@ test.describe('what comes out', () => {
     await lay(page, file('tone.wav'), file('short.wav')); const f = await out(page, { pick: [['Part', 'tracks']] }), z = await JSZip.loadAsync(f.b), l = await Promise.all(Object.values(z.files).map((x) => x.async('nodebuffer'))); expect(l).toHaveLength(2); expect(l[0].length).toBe(l[1].length);
   });
   test('opus can be opened again', async ({ aud: page }) => { await lay(page, file('tone.wav')); const f = await out(page, { format: 'Opus' }); expect(f.name).toMatch(/\.opus$/); expect(f.b.toString('latin1', 0, 4)).toBe('OggS'); });
+  /** A file as the browser plays it: how long it is, and what sounds in the middle of each side. */
+  const played = (page: Page, b: Buffer) => page.evaluate(async (b64) => {
+    const a = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await (await fetch(`data:application/octet-stream;base64,${b64}`)).arrayBuffer());
+    return { seconds: a.duration, sides: Array.from({ length: a.numberOfChannels }, (_, c) => { const d = a.getChannelData(c).subarray(48000, 96000); let up = 0, sum = 0; for (let i = 1; i < d.length; i++) { if (d[i - 1] <= 0 && d[i] > 0) up++; sum += d[i] * d[i]; } return { hz: up, level: Math.sqrt(sum / d.length) }; }) };
+  }, b.toString('base64'));
+  test('mp3 plays, as long and as loud as the project, from mono and stereo', async ({ aud: page }, info) => {
+    fs.mkdirSync(info.outputDir, { recursive: true }); await lay(page, tone(info.outputDir, 'a.wav', 3, { hz: 440, level: 0.25 })); const f = await out(page, { format: 'MP3' }); expect(f.name).toMatch(/\.mp3$/); expect(f.b.toString('latin1').includes('Xing') || f.b.toString('latin1').includes('Info')).toBe(true);
+    let p = await played(page, f.b); expect(Math.abs(p.seconds - 3)).toBeLessThan(0.002); expect(p.sides).toHaveLength(2); for (const s of p.sides) { expect(Math.abs(s.hz - 440)).toBeLessThan(3); expect(Math.abs(20 * Math.log10((s.level * Math.SQRT2) / 0.25))).toBeLessThan(0.5); }
+    // Smaller at a lower quality, and as large as that quality says.
+    const small = await out(page, { format: 'MP3', pick: [['Quality', '64']] }); expect(Math.abs(small.b.length - 3 * 8000)).toBeLessThan(1600); expect(f.b.length).toBeGreaterThan(small.b.length * 2);
+  });
+  test('the two sides of a stereo sound stay apart in an mp3', async ({ aud: page }, info) => {
+    fs.mkdirSync(info.outputDir, { recursive: true }); const b = wav(3, { channels: 2 }); for (let i = 0; i < 3 * 44100; i++) { b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 300 * i) / 44100) * 9830), 44 + i * 4); b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 900 * i) / 44100) * 3277), 46 + i * 4); } fs.writeFileSync(`${info.outputDir}/two.wav`, b); await lay(page, `${info.outputDir}/two.wav`); const p = await played(page, (await out(page, { format: 'MP3', pick: [['Quality', '256']] })).b); expect(Math.abs(p.sides[0].hz - 300)).toBeLessThan(3); expect(Math.abs(p.sides[1].hz - 900)).toBeLessThan(4); expect(p.sides[0].level / p.sides[1].level).toBeCloseTo(3, 0);
+  });
+  test('every format is still written after an mp3, and each track as its own mp3', async ({ aud: page }, info) => {
+    fs.mkdirSync(info.outputDir, { recursive: true }); await lay(page, tone(info.outputDir, 'a.wav', 3, { hz: 440, level: 0.25 })); const aac = await page.evaluate(async () => (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 })).supported); // Not every browser can write M4A.
+    for (const [format, end, begins] of [['MP3', 'mp3', ''], ['WAV', 'wav', 'RIFF'], ['M4A', 'm4a', 'ftyp'], ['Opus', 'opus', 'OggS'], ['MP3', 'mp3', '']].filter(([f]) => f !== 'M4A' || aac)) { const f = await out(page, { format }); expect(f.name).toMatch(new RegExp(`\\.${end}$`)); expect(f.b.toString('latin1', 0, 12)).toContain(begins); expect(Math.abs((await played(page, f.b)).seconds - 3), format).toBeLessThan(0.1); }
+    if (process.env.SHOTS) { fs.mkdirSync('shots', { recursive: true }); await page.waitForTimeout(800); await page.screenshot({ path: 'shots/desk-audio-studio-export.png' }); }
+    await page.locator('.is-project').filter({ has: page.locator('.is-go') }).getByText('Tracks', { exact: true }).first().click(); const z = await JSZip.loadAsync((await out(page, { format: 'MP3' })).b); expect(Object.keys(z.files)).toHaveLength(1); expect(Object.keys(z.files)[0]).toMatch(/\.mp3$/); expect(Math.abs((await played(page, await Object.values(z.files)[0].async('nodebuffer'))).seconds - 3)).toBeLessThan(0.1);
+  });
+  test('the choices fit on a phone', async ({ aud: page }) => { await lay(page, file('tone.wav')); await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500); await press(page, 'Export', true); const box = page.locator('.is-project').filter({ has: page.locator('.is-go') }); const mp3 = box.getByRole('radio', { name: 'MP3' }).or(box.getByRole('button', { name: 'MP3', exact: true })).first(); await mp3.click(); await expect(box).toContainText('192 kbit'); const r = (await mp3.boundingBox())!; expect(r.x).toBeGreaterThan(0); expect(r.x + r.width).toBeLessThan(390); if (process.env.SHOTS) { fs.mkdirSync('shots', { recursive: true }); await page.waitForTimeout(800); await page.screenshot({ path: 'shots/phone-audio-studio-export.png' }); } });
 });
 
 at(ALL, () => {

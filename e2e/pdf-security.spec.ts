@@ -5,7 +5,7 @@ import { type Page } from '@playwright/test';
 
 const lock = async (page: Page, name: string, password: string) => {
   await open(page, 'protect-pdf'); await drop(page, name);
-  await page.locator('input[type=password]').fill(password); await run(page); return save(page);
+  for (const box of await page.locator('input[type=password]').all()) await box.fill(password); await run(page); return save(page);
 };
 const encrypted = (b: Buffer) => b.includes('/Encrypt');
 const attach = (page: Page, name: string, buffer: Buffer) => page.locator('.dropzone input[type=file]').first().setInputFiles({ name, mimeType: 'application/pdf', buffer });
@@ -29,7 +29,7 @@ for (const password of ['hunter2', 'p@ss "w=rd" -- \\ %', 'pässwörd हिन�
 }
 
 test('protect wants a password', async ({ page }) => {
-  await open(page, 'protect-pdf'); await drop(page, 'three.pdf'); await run(page); await expect(warn(page)).toBeVisible();
+  await open(page, 'protect-pdf'); await drop(page, 'three.pdf'); const go = page.locator('.tool-body button.btn').first(), [one, two] = await page.locator('input[type=password]').all(); await expect(go).toBeDisabled(); await one.fill('abc'); await expect(go).toBeDisabled(); await two.fill('abd'); await expect(warn(page)).toContainText('not the same'); await expect(go).toBeDisabled(); await two.fill('abc'); await expect(warn(page)).toHaveCount(0); await expect(go).toBeEnabled(); await two.fill(''); await page.getByRole('button', { name: 'Show the password' }).click(); await expect(go).toBeEnabled();
 });
 test('unlocking an open PDF gives it back', async ({ page }) => {
   await open(page, 'unlock-pdf'); await drop(page, 'three.pdf'); await run(page);
@@ -42,13 +42,13 @@ test('repair rebuilds a cut-off PDF', async ({ page }) => {
 });
 for (const slug of ['protect-pdf', 'unlock-pdf', 'repair-pdf']) for (const name of ['broken.pdf', 'empty.pdf']) {
   test(`${slug} says what is wrong with ${name}`, async ({ page }) => {
-    await open(page, slug); await drop(page, name); const pw = page.locator('input[type=password]'); if (await pw.count()) await pw.fill('a');
+    await open(page, slug); await drop(page, name); for (const pw of await page.locator('input[type=password]').all()) await pw.fill('a');
     await run(page); await expect(warn(page)).toBeVisible(); await expect(warn(page)).not.toHaveText('');
   });
 }
 test('a failed library download can be tried again', async ({ page }) => {
   let fail = true; await page.route('**/qpdf.js', (r) => (fail ? r.abort() : r.continue()));
-  await open(page, 'protect-pdf'); await drop(page, 'three.pdf'); await page.locator('input[type=password]').fill('a'); await run(page); await expect(warn(page)).toBeVisible();
+  await open(page, 'protect-pdf'); await drop(page, 'three.pdf'); for (const pw of await page.locator('input[type=password]').all()) await pw.fill('a'); await run(page); await expect(warn(page)).toBeVisible();
   fail = false; await run(page); await save(page);
 });
 test('big file @stress', async ({ page }) => {

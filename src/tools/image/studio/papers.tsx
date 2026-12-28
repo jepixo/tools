@@ -5,7 +5,7 @@ import { assets } from '../../../studio/assets';
 import { make, walk, type Cell, type Field, type FieldNode, type Node, type Page, type TableNode } from '../../../studio/model';
 import { addCol, addRow, dropCol, dropRow } from '../../../studio/grid';
 import { NONE } from '../../../studio/sheet/make';
-import { change, dress, over, shownWide } from '../../../studio/sheet/pick';
+import { change, dress, makeRoom, over, shownWide } from '../../../studio/sheet/pick';
 import { addLines, dropLines } from '../../../studio/sheet/press';
 import { shownOf } from '../../../studio/cells';
 import { write } from '../../../studio/sheet/format';
@@ -13,8 +13,10 @@ import { forTyping, typed } from '../../../studio/sheet/typed';
 import { colName, show as shownAs } from '../../../studio/sheet/formula';
 import { ALL_SHEET_FUNCTIONS_CATALOG } from '../../../studio/sheet/functions';
 import { goPage, viewCentre } from '../../../studio/Stage';
+import { renamedIn } from '../../../studio/states';
 import { add, edit, endGesture, get, patch, selected, set, useStudio } from '../../../studio/store';
 import { fit } from '../../../studio/text';
+import { Select } from '../../media/Select';
 import type { PaneProps } from '../../media/panes';
 import { Ink, Nr, Sect, useDoc } from './bits';
 import { useImage } from './context';
@@ -28,7 +30,7 @@ export const FieldSect: React.FC<{ n: FieldNode }> = ({ n }) => {
   return <Sect name="Form field">
     <label className="im-lab">Name in the form<input className="ms-field" disabled={n.origin} value={n.key} onChange={(e) => put({ key: e.target.value.replace(/\./g, ' '), name: e.target.value }, 'fk')} onBlur={endGesture} /></label>
     {tick ? <div className="ms-line"><span>Ticked</span><div><Chip on={!!n.value} onClick={() => put({ value: n.value ? '' : 'on' })}>{n.value ? 'Yes' : 'No'}</Chip></div></div>
-      : <label className="im-lab">Filled in with{n.kind === 'select' ? <select className="ms-field" value={n.value} onChange={(e) => put({ value: e.target.value })}><option value="" />{n.options?.map((o) => <option key={o}>{o}</option>)}</select> : <textarea className="ms-field" rows={n.multiline ? 4 : 1} value={n.value} onChange={(e) => put({ value: e.target.value }, 'fv')} onBlur={endGesture} />}</label>}
+      : <label className="im-lab">Filled in with{n.kind === 'select' ? <Select className="ms-field" label="Filled in with" value={n.value} onChange={(value) => put({ value })} items={[['', 'Nothing'], ...(n.options ?? []).filter(Boolean).map((o) => [o, o] as const)]} /> : <textarea className="ms-field" rows={n.multiline ? 4 : 1} value={n.value} onChange={(e) => put({ value: e.target.value }, 'fv')} onBlur={endGesture} />}</label>}
     {!tick && <div className="im-two"><Nr label="Text size" value={n.size} min={4} max={72} onChange={(size) => put({ size }, 'fs')} /></div>}
     {!n.origin && !tick && <div className="ms-pick" role="radiogroup" aria-label="Kind of field">{([['One line', n.kind === 'text' && !n.multiline, { kind: 'text', multiline: false }], ['Many lines', n.kind === 'text' && !!n.multiline, { kind: 'text', multiline: true }], ['List', n.kind === 'select', { kind: 'select' }]] as [string, boolean, Partial<FieldNode>][]).map(([l, on, p]) => <button key={l} type="button" role="radio" aria-checked={on} onClick={() => put(p)}>{l}</button>)}</div>}
     {!n.origin && n.kind === 'select' && <label className="im-lab">Choices, one per line<textarea className="ms-field" rows={4} value={(n.options ?? []).join('\n')} onChange={(e) => put({ options: e.target.value.split('\n') }, 'fo')} onBlur={endGesture} /></label>}
@@ -42,8 +44,8 @@ export const CellSect: React.FC<{ n: TableNode }> = ({ n }) => {
   const [raw, setRaw] = useState(''), side = own && !k.align ? (typeof shownOf(n, r, c, fields).v === 'number' ? 'right' : 'left') : k.align ?? n.align;
   const put = (f: (t: TableNode) => TableNode, key = '') => patch([n.id], (q) => (q.type === 'table' ? f(q) : q), key), pc = (p: Partial<Cell>, key = '') => own ? ('t' in p ? change((m) => over(m, [[r, c, 1, 1]], (x) => ({ ...x, ...p, marks: undefined })), key) : dress(p, key)) : put((t) => ({ ...t, cells: t.cells.map((row, i) => (i === r ? row.map((x, j) => (j === c ? { ...x, ...p } : x)) : row)) }), key && `${key}${r}.${c}`), bold = k.bold ?? (n.head && r === 0);
   return <Sect name="Cell" end={<b className="im-ref">{ref}</b>}>
-    <textarea ref={box} className="ms-field" rows={2} aria-label={`Cell ${ref}`} placeholder="Text, or a sum such as =A1+B1" value={own && raw !== ref ? forTyping(k, (v, f) => write(v, f).t) : k.t} onFocus={() => { if (!cell) set({ cell: { r, c } }); }} onChange={(e) => { if (own) setRaw(ref); pc({ t: e.target.value }, 'cell'); }} onBlur={() => { if (own && raw === ref) { pc(typed(k.t, k), 'cell'); setRaw(''); } endGesture(); }} />{k.t.startsWith('=') && <p className={cx('ms-note', res.startsWith('#') && 'is-bad')}>{res}</p>}
-    <select className="ms-field" aria-label="Functions" value="" onChange={(e) => { const v = e.target.value; pc({ t: k.t.startsWith('=') ? `${k.t}${v}(` : `=${v}(` }); box.current?.focus(); }}><option value="">Put in a function</option>{ALL_SHEET_FUNCTIONS_CATALOG.filter((f) => f !== 'UID').map((f) => <option key={f}>{f}</option>)}</select>
+    <textarea ref={box} className="ms-field" rows={2} aria-label={`Cell ${ref}`} placeholder="Text, or a sum such as =A1+B1" value={own && raw !== ref ? forTyping(k, (v, f) => write(v, f).t) : k.t} onFocus={() => { if (!cell) set({ cell: { r, c } }); }} onChange={(e) => { if (own) setRaw(ref); pc({ t: e.target.value }, 'cell'); }} onBlur={() => { if (own && raw === ref) { pc(typed(k.t, k), 'cell'); makeRoom(r, c, 'cell'); setRaw(''); } endGesture(); }} />{k.t.startsWith('=') && <p className={cx('ms-note', res.startsWith('#') && 'is-bad')}>{res}</p>}
+    <Select className="ms-field" label="Functions" value="" items={[['', 'Put in a function'], ...ALL_SHEET_FUNCTIONS_CATALOG.filter((f) => f !== 'UID').map((f) => [f, f] as const)]} onChange={(v) => { pc({ t: k.t.startsWith('=') ? `${k.t}${v}(` : `=${v}(` }); box.current?.focus(); }} />
     <div className="im-wrap"><Chip on={bold} tip="Bold" onClick={() => pc({ bold: !bold })}><IconBold size={17} /></Chip>{([['left', 'Left', IconAlignLeft], ['center', 'Middle', IconAlignCenter], ['right', 'Right', IconAlignRight]] as const).map(([a, l, I]) => <Chip key={a} on={side === a} tip={l} onClick={() => pc({ align: a })}><I size={17} /></Chip>)}<Ink label="Colour of the cell" none value={k.fill} onChange={(fill) => pc({ fill }, 'cfill')} /><Ink label="Colour of its text" none value={k.color} onChange={(v) => pc({ color: v ?? undefined }, 'ccol')} /></div>
     <div className="im-wrap"><Chip tip="Add a row below" onClick={() => (own ? addLines('rows', true) : addRow(n.id, r + 1))}><IconRowInsertBottom size={17} /></Chip><Chip tip="Add a column to the right" onClick={() => (own ? addLines('cols', true) : addCol(n.id, c + 1))}><IconColumnInsertRight size={17} /></Chip>
       <Chip tip="Take this row out" onClick={() => (own ? dropLines('rows') : dropRow(n.id, r))}><IconRowRemove size={17} /></Chip><Chip tip="Take this column out" onClick={() => (own ? dropLines('cols') : dropCol(n.id, c))}><IconColumnRemove size={17} /></Chip></div>
@@ -61,7 +63,7 @@ const TYPES: [Field['type'], string][] = [['text', 'Text'], ['number', 'Number']
 function rename(i: number, v: string) {
   const { fields } = get().doc, o = fields[i].name; if (!v || v === o || fields.some((f) => f.name === v)) return; const sw = (t: string) => t.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (a, k) => (k === o ? `{{${v}}}` : a));
   const go = (ns: Node[]): Node[] => ns.map((n) => (n.type === 'group' ? { ...n, kids: go(n.kids) } : n.type === 'text' ? { ...n, text: sw(n.text) } : n.type === 'table' ? { ...n, cells: n.cells.map((r) => r.map((c) => ({ ...c, t: sw(c.t) }))) } : n));
-  edit((d) => followField({ ...d, fields: d.fields.map((f, k) => (k === i ? { ...f, name: v } : f)) }, o, v));
+  edit((d) => followField(renamedIn({ ...d, fields: d.fields.map((f, k) => (k === i ? { ...f, name: v } : f)) }, o, v), o, v));
 }
 /** Into the text that is selected, or as a text of its own. */
 function drop(f: Field) { const s = selected(), mark = `{{${f.name}}}`; if (s.length === 1 && s[0].type === 'text') return patch([s[0].id], (n) => (n.type === 'text' ? fit({ ...n, text: `${n.text}${mark}` }, `${n.text}${mark}`) : n)); const c = viewCentre(), t = make.text({ x: c.x - 60, y: c.y - 10, w: 120, h: 20 }, mark, { name: f.name }); add([fit(t, f.value || t.text)]); }
@@ -72,14 +74,14 @@ export const FieldsPane: React.FC<PaneProps> = () => {
     <Sect name="Form fields" end={form.length ? <small className="im-ref">{left ? `${left} empty` : 'All filled in'}</small> : undefined}>
       {form.map(({ page, n }) => n.kind === 'check' || n.kind === 'radio'
         ? <button key={n.id} type="button" role="checkbox" aria-checked={!!n.value} className={cx('im-tickrow', n.value && 'is-on')} onClick={() => { pick(page, n.id); patch([n.id], { value: n.value ? '' : 'on' } as Partial<Node>); }}><i>{n.value && <IconCheck size={15} stroke={3} />}</i>{n.key}</button>
-        : <label key={n.id} className="im-lab">{n.key}{n.kind === 'select' ? <select className="ms-field" value={n.value} onFocus={() => pick(page, n.id)} onChange={(e) => { const value = e.target.value; pick(page, n.id); patch([n.id], { value } as Partial<Node>); }}><option value="" />{n.options?.map((o) => <option key={o}>{o}</option>)}</select> : <input className="ms-field" value={n.value} onFocus={() => pick(page, n.id)} onChange={(e) => { const value = e.target.value; pick(page, n.id); patch([n.id], { value } as Partial<Node>, `field:${n.id}`); }} onBlur={endGesture} />}</label>)}
+        : <label key={n.id} className="im-lab">{n.key}{n.kind === 'select' ? <Select className="ms-field" label={n.key} value={n.value} onChange={(value) => { pick(page, n.id); patch([n.id], { value } as Partial<Node>); }} items={[['', 'Nothing'], ...(n.options ?? []).filter(Boolean).map((o) => [o, o] as const)]} /> : <input className="ms-field" value={n.value} onFocus={() => pick(page, n.id)} onChange={(e) => { const value = e.target.value; pick(page, n.id); patch([n.id], { value } as Partial<Node>, `field:${n.id}`); }} onBlur={endGesture} />}</label>)}
       {!form.length && <p className="ms-note">This file has no form yet. Draw fields and tick boxes on the page, or open a PDF that has them.</p>}
       <div className="im-wrap"><Chip onClick={() => set({ tool: 'field' })}>Draw a field</Chip><Chip onClick={() => set({ tool: 'check' })}>Draw a tick box</Chip></div>
     </Sect>
     <Sect name="Labels"><p className="ms-note">A label is filled in once and shown wherever its name stands in curly brackets, such as {'{{Date}}'}.</p>
       {fields.map((f, i) => <div key={i} className={cx('im-label', open === i && 'is-open')}><button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? -1 : i)}><i className={cx(!f.value && !f.optional && 'is-bad')} /><b>{f.name}</b><small>{f.value || (f.optional ? 'Optional' : 'Empty')}</small></button>
         {open === i && <div><input className="ms-field" aria-label={`Value of ${f.name}`} type={f.type} step="any" value={f.value} onChange={(e) => put(i, { value: e.target.value })} onBlur={endGesture} />
-          <div className="im-two"><input key={f.name} className="ms-field" aria-label="Name of the label" defaultValue={f.name} onBlur={(e) => rename(i, e.target.value.trim().replace(/[{}]/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><select className="ms-field" aria-label="Kind" value={f.type} onChange={(e) => put(i, { type: e.target.value as Field['type'] })}>{TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+          <div className="im-two"><input key={f.name} className="ms-field" aria-label="Name of the label" defaultValue={f.name} onBlur={(e) => rename(i, e.target.value.trim().replace(/[{}]/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><Select className="ms-field" label="Kind" value={f.type} onChange={(v) => put(i, { type: v as Field['type'] })} items={TYPES} /></div>
           <div className="im-wrap"><Chip on={!f.optional} onClick={() => put(i, { optional: !f.optional || undefined })}>{f.optional ? 'Optional' : 'Needed'}</Chip><Chip onClick={() => drop(f)}><IconTextPlus size={16} />Put on the page</Chip><Chip tip="Delete the label" onClick={() => { edit((d) => ({ ...d, fields: d.fields.filter((_, k) => k !== i) })); setOpen(-1); }}><IconTrash size={16} /></Chip></div></div>}</div>)}
       <button type="button" className="ms-btn" onClick={() => { let k = fields.length + 1; while (fields.some((f) => f.name === `Field ${k}`)) k++; edit((d) => ({ ...d, fields: [...d.fields, field(`Field ${k}`)] })); setOpen(fields.length); }}><IconPlus size={17} />Add a label</button>
       {!fields.length && <div className="im-wrap">{SETS.map(([l, f]) => <Chip key={l} onClick={() => edit((d) => ({ ...d, fields: f }))}>{l}</Chip>)}</div>}

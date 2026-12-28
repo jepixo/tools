@@ -2,7 +2,9 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { IconAdjustmentsHorizontal, IconArrowUp, IconCheck, IconChevronDown, IconSearch, IconX } from '@tabler/icons-react';
 import { useI18n } from '../i18n';
+import { TOOLS } from '../registry/tools';
 import { classifyFile } from '../utils/matcher';
+import { studioFor } from '../utils/suggest';
 import { extOf } from '../utils/suggest';
 import { fileHue } from './fileHue';
 import { addedAt } from './keep';
@@ -16,7 +18,9 @@ const idOf = (f: File) => { if (!ids.has(f)) ids.set(f, nextId++); return ids.ge
 export const sameCard = (from: File, to: File) => { ids.set(to, idOf(from)); };
 /** Cards that fit across the phone strip. With more, a notch opens it to show them all. */
 const FIT = 3;
-const GLYPH = { pdf: 'pdf-viewer', image: 'img-jpg', audio: 'audio-studio', text: 'wc', other: 'vector-studio' };
+const GLYPH = { pdf: 'pdf-viewer', image: 'img-jpg', audio: 'audio-studio', video: 'video-studio', text: 'wc', other: 'vector-studio' };
+/** Documents show the tool that reads them. */
+const READER: Record<string, string> = Object.fromEntries(Object.entries({ 'word-viewer': 'docx docm dotx doc odt', 'rtf-converter': 'rtf', 'ppt-viewer': 'pptx pptm ppsx ppsm potx potm ppt', 'excel-viewer': 'xlsx xlsm xltx xltm xls xlsb ods', 'csv-viewer': 'csv tsv tab', 'markdown': 'md markdown mdown', 'html2doc': 'html htm' }).flatMap(([id, l]) => l.split(' ').map((e) => [e, id])));
 
 /** A small picture of a file: the image itself, or the first page of a PDF. Undefined when there is nothing to show. */
 function useThumb(file?: File) {
@@ -41,7 +45,7 @@ const Card: React.FC<{ file?: File; name: string; text?: string; order: number; 
   const [src, fail] = useThumb(file);
   const [i] = useState(Math.min(Math.max(order, 0), 9));
   const cut = Math.max(0, name.length - 6);
-  const view = src ? <img src={src} alt="" decoding="async" onError={fail} /> : text ? <p>{text.slice(0, 400)}</p> : <ToolIcon id={GLYPH[file ? classifyFile(file) : 'text']} />;
+  const view = src ? <img src={src} alt="" decoding="async" onError={fail} /> : text ? <p>{text.slice(0, 400)}</p> : <ToolIcon id={file ? studioFor(TOOLS, file)?.id ?? READER[extOf(file)] ?? GLYPH[classifyFile(file)] : GLYPH.text} />;
   return (
     <li hidden={hidden} className={`file-card${on === false ? ' is-off' : ''}`} style={{ '--i': i, '--file': fileHue(name, file) } as React.CSSProperties}>
       <div className="file-name" title={name}><span>{name.slice(0, cut)}</span><b>{name.slice(cut)}</b>

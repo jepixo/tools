@@ -10,11 +10,12 @@ import { canPath } from '../../../studio/commands';
 import type { Way } from '../../../studio/Stage';
 import { get, patch, selected, set, useStudio } from '../../../studio/store';
 import { cx } from '../../../ui';
+import { Select, type Item } from '../../media/Select';
 import { Fader } from '../../media/kit';
 import { Ink, Sect, useDoc } from './bits';
 
 const pc = { scale: 100, unit: '%' };
-export const BlendPick: React.FC<{ value: Blend; onChange: (b: Blend) => void }> = ({ value, onChange }) => <select className="ms-field" aria-label="Blend" value={value} onChange={(e) => onChange(e.target.value as Blend)}>{BLEND_SETS.map(([g, l]) => <optgroup key={g} label={g}>{l.map((b) => <option key={b} value={b}>{blendName(b)}</option>)}</optgroup>)}</select>;
+export const BlendPick: React.FC<{ value: Blend; onChange: (b: Blend) => void }> = ({ value, onChange }) => <Select className="ms-field" label="Blend" value={value} onChange={onChange} items={BLEND_SETS.flatMap(([g, l]): Item<Blend>[] => [g, ...l.map((b) => [b, blendName(b)] as const)])} />;
 /** Paints on the selected area, or stops. */
 export const quick = (on = !get().quick) => { if (on) set({ quick: true, mask: null, tool: 'brush', color: '#ffffff', color2: '#000000', seen: get().seen === 'off' ? 'red' : get().seen }); else set({ quick: false, tool: 'marquee' }); };
 const Chip: React.FC<{ on?: boolean; tip?: string; off?: boolean; run: () => void; children: React.ReactNode }> = ({ on, tip, off, run, children }) => <button type="button" className={cx('im-chip', on && 'is-on')} aria-pressed={on} disabled={off} data-tip={tip} onClick={run}>{children}</button>;
@@ -34,7 +35,7 @@ const OPEN: Fade = { of: 'light', own: [0, 1], under: [0, 1], soft: 0.1 };
 export const FadeSect: React.FC<{ n: Node }> = ({ n }) => {
   const { sel } = useDoc(), f = n.fade ?? OPEN, up = (p: Partial<Fade>, key = 'fade') => { const o = { ...f, ...p }; patch(sel, { fade: plainFade(o) && o.of === 'light' ? undefined : o }, key); };
   const pair = (k: 'own' | 'under', name: string) => <><p className="im-lab">{name}</p><Fader label="From" value={f[k][0]} min={0} max={1} {...pc} reset={0} onChange={(v) => up({ [k]: [Math.min(v, f[k][1]), f[k][1]] }, `fa${k}`)} /><Fader label="To" value={f[k][1]} min={0} max={1} {...pc} reset={1} onChange={(v) => up({ [k]: [f[k][0], Math.max(v, f[k][0])] }, `fb${k}`)} /></>;
-  return <Sect name="Show by brightness" shut end={n.fade && <button type="button" className="im-chip" onClick={() => patch(sel, { fade: undefined })}>Reset</button>}><div className="ms-line"><span>Look at</span><div><select className="ms-field" aria-label="Look at" value={f.of} onChange={(e) => up({ of: e.target.value as Fade['of'] }, '')}><option value="light">Brightness</option><option value="red">Red</option><option value="green">Green</option><option value="blue">Blue</option></select></div></div>{pair('own', 'This layer')}{pair('under', 'What lies beneath')}<Fader label="Soft" value={f.soft} min={0} max={0.6} {...pc} reset={0.1} onChange={(soft) => up({ soft }, 'fsoft')} /></Sect>;
+  return <Sect name="Show by brightness" shut end={n.fade && <button type="button" className="im-chip" onClick={() => patch(sel, { fade: undefined })}>Reset</button>}><div className="ms-line"><span>Look at</span><div><Select className="ms-field" label="Look at" value={f.of} onChange={(v) => up({ of: v as Fade['of'] }, '')} items={[['light', 'Brightness'], ['red', 'Red'], ['green', 'Green'], ['blue', 'Blue']]} /></div></div>{pair('own', 'This layer')}{pair('under', 'What lies beneath')}<Fader label="Soft" value={f.soft} min={0} max={0.6} {...pc} reset={0.1} onChange={(soft) => up({ soft }, 'fsoft')} /></Sect>;
 };
 /** Areas by brightness and by colour. */
 export const ByTone: React.FC<{ shut: () => void }> = ({ shut }) => {

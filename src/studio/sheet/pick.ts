@@ -1,4 +1,4 @@
-import { cellStyle, joinAt, shownOf, usedOf } from '../cells';
+import { cellStyle, joinAt, noRoom, shownOf, usedOf } from '../cells';
 import { followed } from '../grid';
 import { flow } from '../text';
 import { mapNodes, uid, type Cell, type Field, type Mark, type Rule, type Span, type TableNode, type TextStyle } from '../model';
@@ -86,14 +86,15 @@ export const joinedHere = () => { const n = sheetNow(), a = active(); return !!n
 export function startDraft(how: Draft['how'], t?: string, at0?: number) { const n = sheetNow(); if (!n) return; const a = active(), j = joinAt(n, a.r, a.c), r = j?.[0] ?? a.r, c = j?.[1] ?? a.c, was = forTyping(at(n, r, c), (v, f) => write(v, f).t), text = t ?? was; reveal(r, c); set({ sel: [n.id], draft: { r, c, home: get().page, how, was, t: text, at: at0 ?? text.length } }); }
 /** Small letters in a formula become what they stand for, and brackets left open are closed. */
 function tidy(t: string): string { if (!t.startsWith('=')) return t; const bits = t.split('"').map((x, i) => (i % 2 ? x : x.replace(/(?<![\p{L}\p{N}_.'])([a-z][a-z0-9.]*)(?=\()/giu, (w) => w.toUpperCase()).replace(/(?<![\p{L}\p{N}_.'$!])(\$?[a-z]{1,3}\$?\d+)(?![\p{L}\p{N}_.(!])/giu, (w) => w.toUpperCase()))); const out = bits.join('"'), bare = bits.filter((_, i) => !(i % 2)).join(''), open = bare.split('(').length - bare.split(')').length; return bits.length % 2 && open > 0 ? out + ')'.repeat(open) : out; }
+/** A number that would not fit makes its column wider, as long as nobody has set the width. */
+export const makeRoom = (r: number, c: number, key = '') => change((m) => { const x = m.cells[r]?.[c]; return x && !x.wrap && !joinAt(m, r, c) && m.cols[c] === COL && noRoom(m, r, c, fieldsNow()) ? fitCols(m, [c]) : m; }, key);
 /** Puts what was typed into the cell. With `fill` it goes into all that are chosen. */
 export function commit(fill = false): boolean {
   const h = get().draft?.home; if (h && h !== get().page) goSheet(h, true);
   const d = get().draft, n = sheetNow(); if (!d || !n) return false; if (!fill && d.t === d.was) { set({ draft: null }); return true; }
   const l: Span[] = fill ? picks() : [one(d.r, d.c)], text = tidy(/^[+-][A-Za-z(]/.test(d.t) ? `=${d.t.replace(/^\+/, '')}` : d.t); asOne(() => {
     change((m) => { const q = over(m, l, (x, r, c) => { const { marks: _, num: _n, ...bare } = x, y = typed(text.startsWith('=') && (r !== d.r || c !== d.c) ? carried(text, r - d.r, c - d.c) : text, x); return { ...bare, t: y.t, ...(y.num && { num: y.num }) }; }); return fitRows(q, rowsOf(q, l)); }, '', { draft: null });
-    // A number that would not fit makes its column wider, as long as nobody has set the width.
-    change((m) => { const c = m.cells[d.r]?.[d.c], s = c && !c.wrap && !joinAt(m, d.r, d.c) && m.cols[d.c] === COL ? shownOf(m, d.r, d.c, fieldsNow()) : undefined; return s && /^#+$/.test(s.t) ? fitCols(m, [d.c]) : m; });
+    makeRoom(d.r, d.c);
   }); endGesture(); return true;
 }
 export const drop = () => { const d = get().draft; if (!d) return; if (d.home && d.home !== get().page) goSheet(d.home); set({ draft: null }); };

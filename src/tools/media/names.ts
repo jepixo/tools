@@ -7,7 +7,7 @@ export function retold<T>(x: T, tell: Tell): T {
   if (Array.isArray(x)) { let out: unknown[] | null = null; for (let i = 0; i < x.length; i++) { const v = x[i]; if (typeof v !== 'object' || v === null) { if (i > 64 && !out) return x; continue; } const w = retold(v, tell); if (w !== v) (out ??= [...x])[i] = w; } return (out ?? x) as T; }
   if (typeof x !== 'object' || x === null || Object.getPrototypeOf(x) !== Object.prototype) return x;
   const o = x as Record<string, unknown>; let out: Record<string, unknown> | null = null;
-  for (const k in o) { const v = o[k]; let w: unknown = v; if (typeof v === 'string') { if (k === 'text' && o.kind === 'formula') w = tell(v, false); else if (k === 't' || k === 'text' || (k === 'value' && 'type' in o && 'name' in o)) w = v[0] === '=' ? tell(v, false) : v.includes('{{') ? v.replace(/\{\{([^{}]+)\}\}/g, (_, s: string) => `{{${tell(s, true)}}}`) : v; } else if (typeof v === 'object' && v !== null) w = retold(v, tell); if (w !== v) (out ??= { ...o })[k] = w; }
+  for (const k in o) { const v = o[k]; let w: unknown = v; if (typeof v === 'string') { if (k === 'text' && o.kind === 'formula') w = tell(v, false); else if (k === 't' || k === 'text' || (k === 'value' && 'type' in o && 'name' in o)) w = v[0] === '=' ? tell(v, false) : v.includes('{{') ? v.replace(/\{\{([^{}]+)\}\}/g, (_, s: string) => `{{${tell(s, true)}}}`) : v; else if (k === 'if' || k === 'until' || (k === 'to' && (o.do === 'set' || o.kind === 'set'))) w = v[0] === '=' ? tell(v, false) : v; } else if (typeof v === 'object' && v !== null) w = retold(v, tell); if (w !== v) (out ??= { ...o })[k] = w; }
   return (out ?? x) as T;
 }
 export type Names = Map<string, string>;

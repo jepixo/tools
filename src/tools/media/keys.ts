@@ -5,7 +5,7 @@ export type How = 'line' | 'smooth' | 'hold' | 'free' | 'bounce' | 'spring';
 /** A handle beside a point: seconds along, and up or down as a share of the slider's travel. */
 export type Handle = [number, number];
 /** A point on a curve. `how` and `bend` shape the way to the next one. When that way is `free` it follows this point's `out` and the next one's `into`. */
-export interface Key { t: number; v: number; how?: How; bend?: number; out?: Handle; into?: Handle; /** Its two handles turn on their own. */ loose?: boolean; /** A drawn curve or outline, for a row that holds those instead of numbers. */ p?: [number, number][] }
+export interface Key { t: number; v: number; how?: How; bend?: number; out?: Handle; into?: Handle; /** Its two handles turn on their own. */ loose?: boolean; /** The first point of a clip: wherever the layer is when it starts. */ live?: boolean; /** A step from the start, not a place. */ by?: boolean; /** A drawn curve or outline, for a row that holds those instead of numbers. */ p?: [number, number][] }
 export type Keys = Record<string, Key[]>;
 /** Something that keeps changing a value by itself, on top of its points. `at` is where its time starts. */
 export type Fn = { id: string; off?: boolean; at: number } & (

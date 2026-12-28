@@ -187,11 +187,11 @@ export async function readXlsx(name: string, f: Blob): Promise<Doc> {
 }
 
 /** Plain lists of values, one line for each row. */
-export function readCsv(name: string, t: string, tab = false): Doc {
+export function readCsv(name: string, t: string, tab = false, exact = false): Doc {
   let s = t.replace(/^\uFEFF/, ''), sep = tab ? '\t' : ''; const said = /^sep=(.)\r?\n/i.exec(s); if (said) { sep = said[1]; s = s.slice(said[0].length); }
   if (!sep) { const top = s.slice(0, 20000).replace(/"(?:[^"]|"")*"/g, '').split(/\r?\n/).slice(0, 30).filter(Boolean); let best = 0; sep = ','; for (const c of [',', ';', '\t', '|']) { const l = top.map((x) => x.split(c).length - 1), n = l.length ? Math.min(...l) * 100 + l.reduce((a, b) => a + b, 0) / l.length : 0; if (n > best) { best = n; sep = c; } } }
   const out: string[][] = [[]]; let i = 0; while (i < s.length) { let v = ''; if (s[i] === '"') { i++; for (;;) { const k = s.indexOf('"', i); if (k < 0) { v += s.slice(i); i = s.length; break; } v += s.slice(i, k); i = k + 1; if (s[i] !== '"') break; v += '"'; i++; } } let k = i; while (k < s.length && s[k] !== sep && s[k] !== '\n' && s[k] !== '\r') k++; v += s.slice(i, k); out[out.length - 1].push(v); i = k; if (s[i] === sep) { i++; if (i >= s.length || s[i] === '\n' || s[i] === '\r') out[out.length - 1].push(''); } if (s[i] === '\r') i++; if (s[i] === '\n') { i++; } else if (s[i - 1] !== '\r') continue; if (i < s.length) out.push([]); }
-  const comma = sep === ';' && out.some((r) => r.some((v) => /^-?[\d.]*,\d+$/.test(v))), w = Math.max(1, ...out.map((r) => r.length)), cells = out.map((r) => Array.from({ length: w }, (_, c): Cell => { const v = (r[c] ?? '').replace(/\r\n?/g, '\n'); if (!v) return NONE; if (/^[-+]?0\d|^[=']/.test(v) || (/^\d{16,}$/.test(v)) || v.includes('{{')) return { t: v, num: '@' }; const k = typed(v, undefined, comma); return k.num ? k as Cell : { t: k.t }; }));
+  const comma = sep === ';' && out.some((r) => r.some((v) => /^-?[\d.]*,\d+$/.test(v))), w = Math.max(1, ...out.map((r) => r.length)), cells = out.map((r) => Array.from({ length: w }, (_, c): Cell => { const v = (r[c] ?? '').replace(/\r\n?/g, '\n'); if (!v) return NONE; if (/^[-+]?0\d|^[=']/.test(v) || (/^\d{16,}$/.test(v)) || v.includes('{{')) return { t: v, num: '@' }; const k = typed(v, undefined, comma); if (exact) return { t: v, num: '@', ...(k.num && { align: 'right' }) }; return k.num ? k as Cell : { t: k.t }; }));
   const cols = Array.from({ length: Math.max(26, w + 5) }, (_, c) => (c < w ? Math.min(260, Math.max(48, 8 + 5.4 * cells.slice(0, 500).reduce((m, r) => Math.max(m, ...(r[c]?.num ? [r[c].num === '@' ? r[c].t.length : 11] : r[c].t.split('\n').map((l) => l.length))), 0))) : 48)), n = name.replace(/\.[^.]+$/, '');
   return docOf(name, [{ name: n, kind: 'sheet', pages: [sheetPage(sheetNode(n.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31) || 'Sheet1', cells, { cols }))] }]);
 }
@@ -205,5 +205,5 @@ async function sound(f: Blob): Promise<Uint8Array> {
 /** Older and other workbooks go through a library that knows them, which writes them as a new one. */
 export async function readBook(name: string, f: Blob): Promise<Doc> {
   const X = await import('xlsx'), w = X.read(await sound(f), { cellNF: true, cellStyles: true, cellFormula: true, cellDates: false }); if (!w.SheetNames.length) throw new Error('This workbook has no sheets that can be read.');
-  const d = await readXlsx(name, new Blob([X.write(w, { bookType: 'xlsx', type: 'array', cellStyles: true, compression: false }) as ArrayBuffer])); notes.add('From this kind of file come values, formulas and number formats, but no colours, fonts or lines. Save it as .xlsx to bring those too.'); return d;
+  const d = await readXlsx(name, new Blob([X.write(w, { bookType: 'xlsx', type: 'array', cellStyles: true, compression: false }) as ArrayBuffer])); notes.add(`From this kind of file come values${/\.ods$/i.test(name) ? ' and formulas, but no number formats,' : ', formulas and number formats, but no'} colours, fonts or lines. Save it as .xlsx to bring those too.`); return d;
 }

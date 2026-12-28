@@ -53,7 +53,7 @@ test('a font that never comes does not hold the page up', async ({ page }) => {
 
 for (const [slug, about] of [['', 'home'], ['merge-pdfs', 'pdf'], ['crop-image', 'image'], ['trim-audio', 'audio'], ['video-studio', 'video'], ['vector-studio', 'vector'], ['case-converter', 'text'], ['gst-calculator', 'number']]) {
   test(`splash animations for ${about}: random, and never the same twice running`, async ({ page }) => {
-    await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const d = document.getElementById('splash')?.dataset; (window as any).play = d && [d.about, `${d.logo} ${d.play}`]; }));
+    await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const d = document.getElementById('splash')?.dataset; (window as any).play = d && [d.about, d.logo]; }));
     await page.route(/assets\/.*\.js/, (r) => r.abort()); // only the splash matters here
     const seen: string[] = [];
     for (let n = 0; n < 8; n++) {

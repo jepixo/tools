@@ -177,3 +177,5 @@
     &:not([data-roomy=ask]) .landing-ask { visibility: hidden; transform: translateY(110%); } &[data-roomy=ask] .landing-ask { transition-delay: 0s; box-shadow: 0 -2px 0 var(--box); }
   }
 }
+/* In the small tools out of the studios, saving stays in view while the knobs are scrolled. On a phone the rule above does that for every tool. */
+@media (min-width: 761px) { .landing .tool-body :is(.snd, .pap, .pho, .vid, .sco) > .row:last-child:has(> .btn) { position: sticky; z-index: 3; bottom: -28px; margin: 0 -6px; padding: 14px 6px 10px; background: linear-gradient(transparent, var(--ground) 14px); } }

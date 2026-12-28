@@ -2,6 +2,8 @@ import { NUM_DIALS, numOf, type NumKind } from './numbers';
 import { uid } from '../media/small';
 import { FX_DIALS, effectOf } from './effects';
 import type { Dial } from './model';
+import { SHADERS, shadeDials, shaderOf } from './shaders';
+import type { Group } from './shade';
 
 /** Colour corrections one after the other, as on a colourist's page. Each one works on what the one before it made. */
 export type Pt = [number, number];
@@ -19,11 +21,15 @@ export interface ColourNode {
   id: string; name?: string; off?: boolean; /** Values that differ from where their dial rests. */ v: Record<string, number>; curves?: Partial<Record<CurveId, Pt[]>>;
   key?: boolean; keyOut?: boolean; /** Came from the gallery, so another look takes its place. */ look?: boolean; window?: WindowKind; windowOut?: boolean; pen?: Pt[]; roto?: RotoShape[]; magic?: Magic; /** The mask of `magic` at this moment. */ matte?: { w: number; h: number; d: Uint8Array }; blend?: Blend; lut?: Lut;
   /** An effect the node puts on the picture before its colours. */ fx?: string; /** The simple adjustment it was added as, so only the dials it is about are shown first. */ as?: string;
-  /** A merge joins several pictures into one, and `masks` joins several masks. A `source` brings in another file. Other nodes change colours. */ kind?: 'merge' | 'masks' | 'source'; how?: Join; /** The file of a source. */ asset?: string;
+  /** A merge joins several pictures into one, and `masks` joins several masks. A `source` brings in another file. A `shade` is a shader node. Other nodes change colours. */ kind?: 'merge' | 'masks' | 'source' | 'shade'; how?: Join; /** The file of a source. */ asset?: string;
   /** What the picture comes from: ids of nodes, or `in`. A merge can have several. Without it, the node before it in the list. */ from?: string[]; /** A node whose mask this one works in too. */ mask?: string; maskOut?: boolean;
   /** The seconds of its layer it works in, from and to. Without it, always. */ when?: [number, number];
   /** What a number node does, and the graph it is drawn in. */ num?: NumKind; /** Only in old projects. */ home?: Board; /** Shows its settings on itself. */ open?: boolean; /** Which of its tiles are unfolded. Without it, those that matter for it. */ tiles?: string[]; /** The one colour tool it was added for. Its other tools stay out of sight until they are used. */ tool?: string; /** Only a bend in a wire. */ dot?: boolean; /** The name of the frame it is in. */ frame?: string;
   /** The finished picture leaves from here. */ out?: boolean; /** What its mask leaves out of the finished picture is see-through, or the other way round. */ alpha?: boolean; alphaOut?: boolean; /** A colour to tell it by. */ hue?: string; pos?: [number, number]; /** Curves and outlines that change over time. */ shapes?: Partial<Record<FormId, Shape[]>>;
+}
+/** What only shader nodes have. */
+export interface ColourNode {
+  /** A shader node shows its picture. */ seen?: boolean; /** Which shader node it is. */ op?: string; /** What is wired into its inputs: `node` or `node:output`. */ ins?: Record<string, string>; /** Its own words: names, texts, code. */ say?: Record<string, string>; /** The output the finished picture leaves from, and the one that cuts it. */ port?: string; cutPort?: string; /** Shader nodes that were put together to be worked out at once. Never saved. */ group?: Group;
 }
 export interface Shape { t: number; p: Pt[] }
 /** What can change its form over time: curves, the simple outline, and shapes of a drawn mask. */
@@ -39,6 +45,8 @@ export const OPS = [
 /** The same as a plain list. */
 export const OPLIST = OPS as unknown as [string, [Op, string, string][]][];
 export type Op = (typeof OPS)[number][1][number][0];
+/** Stands for the chosen node while none is chosen. */
+export const NONE = '-';
 export const newNode = (): ColourNode => ({ id: uid(), v: {} });
 
 const d = (id: string, name: string, min: number, max: number, reset: number, more: Partial<Dial> = {}): Dial => ({ id, name, min, max, reset, digits: 2, step: 0.005, ...more }), pct = { scale: 100, digits: 0 };
@@ -71,7 +79,7 @@ const ROTO: Record<string, Dial> = { soft: d('soft', 'Softness', 0, 1, 0, pct), 
 export const ROTO_IDS = Object.keys(ROTO);
 let BY: Map<string, Dial>;
 /** The slider behind an id. Shapes of a drawn mask have theirs under `r.<shape>.`. */
-const dialBy = (id: string): Dial => (id.startsWith('r.') ? ROTO[id.slice(id.lastIndexOf('.') + 1)] : (BY ??= new Map([...NODE_DIALS, ...HDR, ...WARP, ...FX_DIALS, ...Object.values(OP_DIALS).flat(), ...SOURCE_DIALS, ...NUM_DIALS].map((x) => [x.id, x]))).get(id)!);
+const dialBy = (id: string): Dial => (id.startsWith('r.') ? ROTO[id.slice(id.lastIndexOf('.') + 1)] : (BY ??= new Map([...NODE_DIALS, ...HDR, ...WARP, ...FX_DIALS, ...Object.values(OP_DIALS).flat(), ...SOURCE_DIALS, ...NUM_DIALS, ...SHADERS.flatMap((x) => shadeDials(x.id))].map((x) => [x.id, x]))).get(id)!);
 /** Joins what comes in, instead of changing a picture. */
 /** A dot that was given something to do is drawn as a full node again. */
 export const isDot = (n: ColourNode) => !!n.dot && !n.kind && !n.fx && !n.window && !n.key && !n.lut && !n.mask && !n.curves && !Object.keys(n.v).length;
@@ -84,10 +92,10 @@ const cache = new Map<string, Dial>();
 export const nodeDial = (id: string): Dial => { let x = cache.get(id); if (!x) { x = { ...dialBy(partsOf(id)[1]), id }; cache.set(id, x); } return x; };
 const FEW: Dial[] = [];
 /** The dials a node has, those of a plain colour node marked as `few`: only what is in use is worth a word. */
-export const dialsIn = (n: ColourNode): (Dial & { few?: boolean })[] => { if (n.num) return numOf(n).dials; if (n.kind === 'source') return SOURCE_DIALS; if (n.kind === 'masks') return FEW; const own = [...(effectOf(n.fx)?.dials ?? []), ...(OP_DIALS[n.how!] ?? []), ...(n.lut ? [LUTMIX] : []), MIX]; return n.kind ? own : [...own, ...[...NODE_DIALS, ...HDR, ...WARP].filter((x) => x !== MIX && x !== LUTMIX).map((x) => ({ ...x, few: true }))]; };
+export const dialsIn = (n: ColourNode): (Dial & { few?: boolean })[] => { if (n.num) return numOf(n).dials; if (n.kind === 'source') return SOURCE_DIALS; if (n.kind === 'shade') return shadeDials(n.op); if (n.kind === 'masks') return FEW; const own = [...(effectOf(n.fx)?.dials ?? []), ...(OP_DIALS[n.how!] ?? []), ...(n.lut ? [LUTMIX] : []), MIX]; return n.kind ? own : [...own, ...[...NODE_DIALS, ...HDR, ...WARP].filter((x) => x !== MIX && x !== LUTMIX).map((x) => ({ ...x, few: true }))]; };
 export const nodeValue = (n: ColourNode | undefined, id: string) => n?.v[id] ?? dialBy(id)?.reset ?? 0;
 /** What a node is called where it has no name of its own. `files` knows the names of the media. */
-export const labelOf = (n: ColourNode, l: ColourNode[], files?: Map<string, { name: string }>) => n.name ?? n.lut?.name ?? effectOf(n.fx)?.name ?? (n.kind === 'merge' ? opOf(n.how)?.[1] ?? 'Merge' : n.kind === 'masks' ? 'Mask mixer' : n.kind === 'source' ? files?.get(n.asset ?? '')?.name ?? 'Another file' : isDot(n) ? 'Bend in a wire' : `Node ${l.filter((x) => !joins(x) && !isDot(x)).findIndex((x) => x.id === n.id) + 1}`);
+export const labelOf = (n: ColourNode, l: ColourNode[], files?: Map<string, { name: string }>) => n.name ?? (n.kind === 'shade' ? shaderOf(n.op).name : undefined) ?? n.lut?.name ?? effectOf(n.fx)?.name ?? (n.kind === 'merge' ? opOf(n.how)?.[1] ?? 'Merge' : n.kind === 'masks' ? 'Mask mixer' : n.kind === 'source' ? files?.get(n.asset ?? '')?.name ?? 'Another file' : isDot(n) ? 'Bend in a wire' : `Node ${l.filter((x) => !joins(x) && !isDot(x)).findIndex((x) => x.id === n.id) + 1}`);
 export const opOf = (how?: Join) => OPS.flatMap(([, l]) => l as readonly (readonly [Op, string, string])[]).find(([id]) => id === how);
 export const HUES = ['#E03131', '#F2AA00', '#3FC557', '#3FC8FF', '#8B5CF6', '#F472B6'];
 /** The sliders that belong to a way of joining. */

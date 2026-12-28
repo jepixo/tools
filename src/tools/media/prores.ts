@@ -55,7 +55,7 @@ export function prores(d: Uint8Array): Shot {
   const holes = (from: number, to: number, mbs: number, start: number, stride: number) => {
     const b = new Bits(d, from, to), n = deep === 1 ? 8 : 16, small = deep === 1 ? 4 : 7, mask = (1 << n) - 1, wide = mbs * 16, total = wide * 16; let v = mask, i = 0;
     const put = () => { if (i < total) A![start + (i % wide) + Math.floor(i / wide) * stride] = deep === 1 ? v : v / 257; i++; };
-    while (i < total) { do { if (b.get(1)) v = b.get(n); else { const x = b.get(small), size = (x + 2) >> 1; v = (v + (x & 1 ? -size : size)) & mask; } put(); } while (i < total && b.at < b.end && b.get(1)); if (i >= total) break; let many = b.get(4); if (!many) many = b.get(11); if (!many && b.at >= b.end) break; while (many-- > 0) put(); }
+    while (i < total) { do { if (b.get(1)) v = (v + b.get(n)) & mask; else { const x = b.get(small), size = (x + 2) >> 1; v = (v + (x & 1 ? -size : size)) & mask; } put(); } while (i < total && b.at < b.end && b.get(1)); if (i >= total) break; let many = b.get(4); if (!many) many = b.get(11); if (!many && b.at >= b.end) break; while (many-- > 0) put(); }
   };
 
   let pic = F + head;

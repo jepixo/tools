@@ -12,6 +12,7 @@ import { ProjectSettings } from './Settings';
 import { FontPicker } from '../../studio/FontPicker';
 import { Moves } from '../../studio/Shelves';
 import { showOf } from './words';
+import { Select } from '../media/Select';
 
 export type ClipTab = 'video' | 'audio' | 'speed' | 'adjust' | 'fx';
 const Colour: React.FC<{ label: string; value: string; none?: boolean; onChange: (v: string) => void }> = ({ label, value, none, onChange }) => (
@@ -24,7 +25,7 @@ export const Turn: React.FC<{ sel: NonNullable<Selection>; dial: Dial; label?: s
   const s = useStudio(), t = useClock(s.engine.clock), its = inside(s.project, sel); if (!its) return null;
   const k = its.of(t), from = feedOf(its.item, dial.id), ruled = !from && its.item.fns?.[dial.id]?.some((f) => f.kind === 'formula' && !f.off && !/\bvalue\b|wiggle|loopOut/.test(f.text)), v = valueOf(ruled ? drivenIn(its.item, k) : momentIn(its.item, k, !from), dial.id), now = Math.min(dial.max, Math.max(dial.min, v)), turn = (x: number) => s.turn(sel, { [dial.id]: x }, dial.id);
   const dot = dotOf(its.item.keys?.[dial.id], k, v, 'smooth', (keys, last) => s.setKeys(sel, dial.id, keys, last), (x) => { s.engine.pause(); s.engine.seek(its.at(x)); }), fns = its.item.fns?.[dial.id] ?? [];
-  if (dial.names) return <div className="ms-line"><span>{label ?? dial.name}</span><div className="ms-choice"><select className="ms-field" aria-label={label ?? dial.name} value={Math.round(now)} onChange={(e) => turn(Number(e.target.value))}>{dial.names.map((x, i) => <option key={x} value={dial.min + i}>{x}</option>)}</select><KeyDot name={dial.name} dot={dot} /></div></div>;
+  if (dial.names) return <div className="ms-line"><span>{label ?? dial.name}</span><div className="ms-choice"><Select className="ms-field" label={label ?? dial.name} value={Math.round(now)} items={dial.names.map((x, i) => [dial.min + i, x] as const)} onChange={turn} /><KeyDot name={dial.name} dot={dot} /></div></div>;
   return <DialActs.Provider value={() => [...driveActs(s, sel, dial), null, ...pointActs({ dot, fns, at: its.of(its.from), setFns: (l) => s.setFns(sel, dial.id, l), clear: () => s.setKeys(sel, dial.id, undefined, v), graph: () => { s.select(sel); s.graph(dial.id); } })]}><DialFn.Provider value={from ? null : formulaOf(fns, its.of(its.from), (l) => s.setFns(sel, dial.id, l))}><Fader label={label ?? dial.name} value={now} min={dial.min} max={dial.max} step={dial.step} scale={dial.scale} unit={dial.unit} digits={dial.digits} reset={dial.reset} onChange={turn}
     extra={from ? <button type="button" className="ms-chip nr-from" title="Take the wire off" onClick={() => s.feed(sel.id, dial.id)}><IconPlugConnected size={13} /><span>{nameOf(from, (its.item as Clip).nums!)}</span><IconX size={12} /></button> : <span className="kf-extra"><FnButton name={dial.name} span={dial} points={its.item.keys?.[dial.id]?.length ?? 0} fns={fns} at={its.of(its.from)} onChange={(l, tag) => s.setFns(sel, dial.id, l, tag)} /><KeyDot name={dial.name} dot={dot} /></span>} /></DialFn.Provider></DialActs.Provider>;
 };
@@ -43,7 +44,7 @@ export const Inspector: React.FC<{ tab: ClipTab }> = ({ tab }) => {
         <Flat key={now}>
           {now === 'video' && <>
             <Pick label="Fit" value={clip.fill ? 'fill' : 'fit'} items={[{ value: 'fit', label: 'Fit' }, { value: 'fill', label: 'Fill frame' }]} onChange={(v) => onClip(clip.id, { fill: v === 'fill' })} />
-            {clip.over !== undefined && <label className="ms-line"><span>Mix as</span><select className="ms-field" aria-label="Mix as" value={clip.mix ?? 'source-over'} onChange={(e) => onClip(clip.id, { mix: e.target.value as Mix })}>{MIXES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+            {clip.over !== undefined && <label className="ms-line"><span>Mix as</span><Select<Mix> className="ms-field" label="Mix as" value={clip.mix ?? 'source-over'} items={MIXES} onChange={(mix) => onClip(clip.id, { mix })} /></label>}
             {['scale', 'x', 'y', 'rotation', 'opacity'].map((id) => <Turn key={id} sel={sel!} dial={dial(CLIP_DIALS, id)} />)}
             <div className="ms-line"><span>Turn and mirror</span><div>
               <IconButton tip="Turn 90°" onClick={() => { const its = inside(project, sel)!, was = still(clip, its.of(engine.clock.t), true).rotation; onClip(clip.id, { rotation: ((was + 270) % 360) - 180 }); }}><IconRotateClockwise2 size={18} /></IconButton><IconButton tip="Mirror" on={clip.flipX} onClick={() => onClip(clip.id, { flipX: !clip.flipX })}><IconFlipHorizontal size={18} /></IconButton><IconButton tip="Flip" on={clip.flipY} onClick={() => onClip(clip.id, { flipY: !clip.flipY })}><IconFlipVertical size={18} /></IconButton>

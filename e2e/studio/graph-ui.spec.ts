@@ -27,7 +27,7 @@ at(ALL, () => {
   });
   test('undo goes all the way back, and redo all the way forward', async ({ vid: page }) => {
     await start(page); const steps: string[] = [JSON.stringify(await nodes(page))], step = async (...names: string[]) => { await menu(page, box(page, 'a'), ...names); await expect.poll(async () => JSON.stringify(await nodes(page))).not.toBe(steps.at(-1)); steps.push(JSON.stringify(await nodes(page))); await page.waitForTimeout(700); };
-    await step('Duplicate'); await step('On'); await step('Add a node', 'Serial, after this one'); await step('Delete');
+    await step('Duplicate'); await step('On'); await step('Add a node', 'Next to the chosen one', 'Serial, after this one'); await step('Delete');
     for (let i = steps.length - 2; i >= 0; i--) { await undo(page); await expect.poll(async () => JSON.stringify(await nodes(page)), { message: `back to ${i}` }).toBe(steps[i]); } for (let i = 1; i < steps.length; i++) { await redo(page); await expect.poll(async () => JSON.stringify(await nodes(page)), { message: `forward to ${i}` }).toBe(steps[i]); }
   });
   test('taking a node out joins its two sides', async ({ vid: page }) => { await start(page); await menu(page, box(page, 'b'), 'Delete'); await count(page, 2); await expect.poll(async () => (await nodes(page)).find((n: any) => n.id === 'c').from).toEqual(['a']); });

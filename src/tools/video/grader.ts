@@ -1,4 +1,5 @@
-import { IN, firm, sourceOf, upTo } from './graph';
+import { IN, firm, ref, sourceOf, upTo } from './graph';
+import { collapse, shadeMoves, valuesOf, type Built, type Group } from './shade';
 import { effectOf, program, type Effect } from './effects';
 import type { Deep } from '../media/raw';
 import { rotoMask } from './roto';
@@ -86,7 +87,7 @@ const JOINS: How[] = ['parallel', 'layers', 'channels', 'add', 'cross', 'take', 
 /** A picture or a mask on the graphics card, in one of the reused textures or somewhere fixed. */
 type Pic = { t: WebGLTexture; slot: number };
 type Tex = { t: WebGLTexture; f: WebGLFramebuffer; w: number; h: number };
-type Prog = { p: WebGLProgram; at: Map<string, WebGLUniformLocation | null> };
+type Prog = { p: WebGLProgram; said?: string; at: Map<string, WebGLUniformLocation | null> };
 const flat = (id: CurveId, p?: [number, number][]) => { const r = restOf(id); return !p || (p.length === r.length && p.every((x, i) => x[0] === r[i][0] && x[1] === r[i][1])); };
 export const PENS = 16;
 /** Megabytes for results that are kept. Phones have less to spare. */
@@ -99,10 +100,10 @@ const unmade = (n: ColourNode) => (n.window === 'roto' && !n.roto?.length) || (n
 export const works = (n: ColourNode) => !n.off && !n.kind && (!!n.fx || Object.keys(n.v).some((k) => !/^(q|w)\.|^(mix|lut)$/.test(k)) || !!n.lut || !!n.blend && n.blend !== 'normal' || Object.entries(n.curves ?? {}).some(([id, p]) => !flat(id as CurveId, p)));
 
 /** Whether parts of the picture may be see-through after these nodes. */
-export const seeThrough = (l?: ColourNode[]) => !!l?.some((n) => n.alpha || n.kind === 'source' || (n.kind === 'merge' && !['parallel', 'layers', 'channels'].includes(n.how ?? 'parallel')) || (!n.off && effectOf(n.fx)?.clear));
+export const seeThrough = (l?: ColourNode[]) => !!l?.some((n) => n.alpha || n.kind === 'source' || n.kind === 'shade' || (n.kind === 'merge' && !['parallel', 'layers', 'channels'].includes(n.how ?? 'parallel')) || (!n.off && effectOf(n.fx)?.clear));
 
 /** Whether these nodes do anything to a picture. */
-export const active = (l?: ColourNode[]) => !!l?.some((n) => works(n) || n.kind === 'source' || n.alpha || (n.kind === 'merge' && n.how !== 'parallel' && !n.off));
+export const active = (l?: ColourNode[]) => !!l?.some((n) => works(n) || n.kind === 'source' || n.kind === 'shade' || n.alpha || (n.kind === 'merge' && n.how !== 'parallel' && !n.off));
 
 /** Counts how often a canvas was drawn, so that an unchanged one is not sent to the graphics card again. */
 /** Pictures that have more bits than what they show. */
@@ -121,12 +122,23 @@ const stateOf = (src: TexImageSource, exact?: boolean): number => {
 /** Results that are kept: what a node made, and its mask. */
 interface Kept { pic: Pic; mask: Pic | null | undefined; own: Tex[]; at: number; size: number }
 
+/** What is wrong with the code in Script nodes, by node. Empty when it works. */
+export const scripts = new Map<string, string>(); const faults = new WeakMap<Built, string>();
+
 export class Grader {
   readonly canvas = document.createElement('canvas'); readonly ok: boolean;
   private g!: WebGL2RenderingContext; private main!: Prog; private smear!: Prog; private join!: Prog; private src!: Tex; private pool: Tex[] = []; private soft = new Map<string, Tex>(); private kept = new Map<number, Kept>(); private keptSize = 0; private seen = new Map<string, number>(); private turnNo = 0; private held = 0; private shown = ''; private rasters = new Map<number, WebGLTexture>(); private fine = false; private luts = new Map<Lut, WebGLTexture>(); private curves = new WeakMap<object, WebGLTexture>(); private none!: WebGLTexture; private blank!: WebGLTexture; private lost = false;
-  constructor() { this.ok = this.open(); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.pool = []; this.soft.clear(); this.kept.clear(); this.keptSize = 0; this.held = 0; this.shown = ''; this.rasters.clear(); this.flatTex = undefined; this.fx.clear(); this.copier = this.other = undefined; this.luts.clear(); this.curves = new WeakMap(); this.lost = !this.open(); }); }
+  constructor() { this.ok = this.open(); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.pool = []; this.soft.clear(); this.kept.clear(); this.keptSize = 0; this.held = 0; this.shown = ''; this.rasters.clear(); this.flatTex = undefined; this.fx.clear(); this.shades.clear(); this.copier = this.other = undefined; this.luts.clear(); this.curves = new WeakMap(); this.lost = !this.open(); }); }
   private fx = new Map<string, Prog | null>(); private rough = false; /** Every picture has to be read again: an export goes frame by frame. */ exact = false; /** Gives the picture of another file. */ feed?: (n: ColourNode) => TexImageSource | undefined;
-  private make(f: string): Prog { const g = this.g, p = g.createProgram(); for (const [k, t] of [[g.VERTEX_SHADER, V], [g.FRAGMENT_SHADER, f]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) console.error(g.getShaderInfoLog(s)); g.attachShader(p, s); } g.bindAttribLocation(p, 0, 'p'); g.linkProgram(p); return { p, at: new Map() }; }
+  private make(f: string, quiet = false): Prog { const g = this.g, p = g.createProgram(); let said = ''; for (const [k, t] of [[g.VERTEX_SHADER, V], [g.FRAGMENT_SHADER, f]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { said += g.getShaderInfoLog(s) ?? ''; if (!quiet) console.error(said); } g.attachShader(p, s); } g.bindAttribLocation(p, 0, 'p'); g.linkProgram(p); return { p, at: new Map(), said }; }
+  private shades = new Map<string, Prog | null>();
+  /** The program of shader nodes. One that does not compile gives nothing, and says why. */
+  private shader(b: Built) { let p = this.shades.get(b.code); if (p === undefined) { const g = this.g; p = this.make(b.code, b.scripts > 0); if (!g.getProgramParameter(p.p, g.LINK_STATUS)) { faults.set(b, p.said ?? ''); g.deleteProgram(p.p); p = null; } this.shades.set(b.code, p); if (this.shades.size > 60) { const [k, old] = this.shades.entries().next().value!; this.shades.delete(k); if (old) g.deleteProgram(old.p); } } else { this.shades.delete(b.code); this.shades.set(b.code, p); } return p; }
+  private shade(s: Group, pic: (id: string) => WebGLTexture, to: Tex, w: number, h: number, time: number) {
+    const g = this.g; let b = s.built, p = this.shader(b); s.nodes.forEach((n) => { if (n.op === 'script') scripts.set(n.id, p ? '' : faults.get(b) ?? ''); }); if (!p && b.scripts) { b = s.plain(); p = this.shader(b); }
+    g.bindFramebuffer(g.FRAMEBUFFER, to.f); g.viewport(0, 0, w, h); if (!p) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); return; } const at = this.use(p), set = (i: number, name: string, t: WebGLTexture) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); g.uniform1i(at(name), i); };
+    b.pics.forEach((x, i) => set(i, 'ref' in x && x.ref === IN ? 'uIN' : `uT${i}`, 'curve' in x ? this.curvesOf(s.nodes[x.curve]) : pic(x.ref === IN ? s.base ?? IN : x.ref))); set(b.pics.length, 'uNO', this.blank); g.uniform4f(at('W'), w, h, time, 1); g.uniform4fv(at('U'), valuesOf({ nodes: s.nodes, built: b })); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.activeTexture(g.TEXTURE0);
+  }
   private effect(e: Effect) { let p = this.fx.get(e.id); if (p === undefined) { p = this.make(program(e)); if (!this.g.getProgramParameter(p.p, this.g.LINK_STATUS)) p = null; this.fx.set(e.id, p); } return p; }
   private open() {
     const g = this.canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!g) return false; this.g = g; this.fine = !!(g.getExtension('EXT_color_buffer_float') || g.getExtension('EXT_color_buffer_half_float')); g.getExtension('OES_texture_float_linear');
@@ -171,6 +183,7 @@ export class Grader {
   private mips = false;
   /** Everything a node's result depends on, as one number. */
   private stamp(n: ColourNode, of: (id: string) => number, time: number, src?: TexImageSource) {
+    if (n.group) { const s = n.group, live = s.built.moves || s.nodes.some(shadeMoves); return word(['shade', tag(s.built), [...valuesOf(s)].map((x) => +x.toFixed(5)).join(), s.built.pics.map((p) => ('curve' in p ? tag(s.nodes[p.curve].curves) : 0)).join(), n.from?.map(of).join('+'), n.alpha ? 1 : 0, live ? time : ''].join('|')); }
     const e = effectOf(n.fx), v = JSON.stringify(n.v), moves = (n.v.grain ?? 0) > 0 || (!!e?.moves && !n.off);
     return word([n.kind, n.how, n.fx, n.off ? 1 : 0, n.blend, n.key ? 1 : 0, n.keyOut ? 1 : 0, n.window, n.windowOut ? 1 : 0, n.maskOut ? 1 : 0, v, tag(n.curves), tag(n.lut), tag(n.pen), tag(n.roto), tag(n.matte?.d), n.from?.map(of).join('+'), n.mask ? of(n.mask) : '', moves ? time : '', n.kind === 'source' ? (src ? stateOf(src, this.exact) : 0) : ''].join('|'));
   }
@@ -181,9 +194,11 @@ export class Grader {
     if (this.keptSize > most) for (const [k, x] of [...this.kept].sort((a, b) => a[1].at - b[1].at)) { if (this.keptSize <= most || x.at === this.turnNo) break; this.kept.delete(k); this.keptSize -= x.size; x.own.forEach((t) => { this.g.deleteTexture(t.t); this.g.deleteFramebuffer(t.f); }); }
   }
   private graph(all: ColourNode[], w: number, h: number, time: number, root0: number, peek?: { id: string; how: 1 | 2 }) {
-    const l = firm(all), end = peek && l.some((n) => n.id === peek.id) ? peek.id : l.find((n) => n.out)?.id, cut = peek ? undefined : l.find((n) => n.alpha), whole = end ? upTo(l, end, cut?.id) : [], uses = new Map<string, number>(), masked = new Set<string>(), base = new Map<string, string>();
+    let l = firm(all); const eye = peek && l.some((n) => n.id === peek.id.split(':')[0]) ? peek.id : undefined, o = l.find((n) => n.out), a = peek ? undefined : l.find((n) => n.alpha); let end = eye ?? (o && ref(o)), cutId = a && ref(a, true);
+    if (end && l.some((n) => n.kind === 'shade')) { const c = collapse(eye ? l : upTo(l, end, cutId), end, cutId, !!eye); l = c.list; end = c.end; cutId = c.cut; }
+    const cut = cutId ? l.find((n) => n.id === cutId) : undefined, whole = end ? upTo(l, end, cut?.id) : [], uses = new Map<string, number>(), masked = new Set<string>(), base = new Map<string, string>();
     const want = (id: string) => uses.set(id, (uses.get(id) ?? 0) + 1), srcs = new Map<string, TexImageSource | undefined>(), stamps = new Map<string, number>([[IN, root0]]), of = (id: string) => stamps.get(id) ?? 0; this.turnNo++;
-    for (const n of whole) { n.from.forEach((id) => { if (n.kind === 'masks' || (n.kind === 'merge' && (n.how === 'layers' || n.how === 'hold'))) masked.add(id); }); if (n.mask) masked.add(n.mask); if (n.kind === 'merge' && (n.how ?? 'parallel') === 'parallel') base.set(n.id, sourceOf(whole, n)); if (n.kind === 'source' && !n.off) srcs.set(n.id, this.feed?.(n)); stamps.set(n.id, this.stamp(n, of, time, srcs.get(n.id))); }
+    for (const n of whole) { n.from.forEach((id) => { if (n.kind === 'masks' || (n.kind === 'shade' && whole.some((m) => m.id === id && m.kind === 'masks')) || (n.kind === 'merge' && (n.how === 'layers' || n.how === 'hold'))) masked.add(id); }); if (n.mask) masked.add(n.mask); if (n.kind === 'merge' && (n.how ?? 'parallel') === 'parallel') base.set(n.id, sourceOf(whole, n)); if (n.kind === 'source' && !n.off) srcs.set(n.id, this.feed?.(n)); stamps.set(n.id, this.stamp(n, of, time, srcs.get(n.id))); }
     const state = `${end ? of(end) : root0}/${cut ? `${of(cut.id)}${cut.alphaOut}` : ''}/${peek?.how}/${w}`; if (state === this.shown) return; this.shown = state;
     // Only what changed is worked out again: a kept result also spares everything before it.
     const live = new Set<string>(), found = new Map<string, Kept>(), visit = (id: string) => { if (id === IN || live.has(id) || found.has(id)) return; const n = whole.find((x) => x.id === id); if (!n) return; const k = id === end && !cut ? undefined : this.kept.get(of(id)); if (k && (!masked.has(id) || k.mask !== undefined)) { k.at = this.turnNo; found.set(id, k); return; } live.add(id); n.from.forEach(visit); if (n.mask) visit(n.mask); if (base.has(id)) visit(base.get(id)!); };
@@ -195,8 +210,8 @@ export class Grader {
     const root = pics.get(IN)!; if (!whole.length) { this.node(plain, root.t, null, w, h, time, 0, null); return; }
     for (const n of list) {
       const last = n.id === end && !cut, look = last && peek ? peek.how : 0, inner = n.mask ? masks.get(n.mask) ?? null : null; let pic = pics.get(n.from[0] ?? IN) ?? root, mask: Pic | null | undefined; const mine: Pic[] = [];
-      if (n.kind === 'source') {
-        const [to, p] = take(); mine.push(p); const src = srcs.get(n.id); if (src) this.bring(src, to, w, h, Math.round(nodeValue(n, 's.fit'))); else { g.bindFramebuffer(g.FRAMEBUFFER, to.f); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } pic = p;
+      if (n.kind === 'source' || n.kind === 'shade') {
+        const [to, p] = take(); mine.push(p); const src = srcs.get(n.id); if (n.group) this.shade(n.group, (id) => (masks.get(id) && whole.some((m) => m.id === id && m.kind === 'masks') ? masks.get(id)! : pics.get(id) ?? root).t, to, w, h, time); else if (src) this.bring(src, to, w, h, Math.round(nodeValue(n, 's.fit'))); else { g.bindFramebuffer(g.FRAMEBUFFER, to.f); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } pic = p;
         if (masked.has(n.id)) { const [on, q] = take(); mine.push(q); this.merge(p.t, p.t, p.t, null, 'light', 1, 'normal', on, w, h); mask = q; }
         if (last) { this.node({ ...plain, mask: look ? 'x' : undefined }, p.t, null, w, h, time, look, look ? mask ?? null : null); return; }
       } else if (!n.kind) {
@@ -207,7 +222,7 @@ export class Grader {
         const only = n.kind === 'masks', how = only ? (['add', 'cross', 'take'].includes(n.how ?? '') ? n.how! : 'add') : n.how ?? 'parallel', from = only ? n.from.map((id) => masks.get(id) ?? null) : n.from.map((id) => pics.get(id) ?? root), b = pics.get(base.get(n.id) ?? IN) ?? root;
         const white = (): Pic => { const [to, p] = take(); mine.push(p); this.node(plain, root.t, to, w, h, time, 2, null); return p; }; let sum: Pic | null = only ? (from.length ? from[0] ?? white() : null) : how === 'parallel' ? b : (from[0] as Pic) ?? root;
         const pick = clampTo(how === 'switch' ? Math.round(nodeValue(n, 'm.pick')) - 1 : how === 'dissolve' ? Math.floor(nodeValue(n, 'm.at')) - 1 : 0, from.length - 1); if (how === 'switch' || how === 'dissolve') { sum = (from[pick] as Pic) ?? root; const k = nodeValue(n, 'm.at') - 1 - pick; if (how === 'dissolve' && k > 0 && from[pick + 1] && !n.off) { const [to, p] = take(); mine.push(p); this.fade(sum.t, from[pick + 1]!.t, k, to, w, h); sum = p; } }
-        else if (!n.off) (how === 'parallel' ? from : from.slice(1)).forEach((x, i) => { if (how === 'channels' && i > 1) return; const [to, p] = take(); mine.push(p); const m = how === 'hold' || (how === 'layers' && whole.find((q) => q.id === n.from[i + 1])?.kind !== 'source') ? masks.get(n.from[i + 1]) ?? null : null; this.merge(sum!.t, (x ?? white()).t, b.t, m, how, i + 1, n.blend, to, w, h, how === 'diffkey' ? [nodeValue(n, 'm.near'), nodeValue(n, 'm.soft'), 0, 0] : how === 'displace' ? [nodeValue(n, 'm.x'), nodeValue(n, 'm.y'), 0, 0] : how === 'hold' && n.maskOut ? [0, 0, 0, 1] : undefined); if (mine.includes(sum!)) { hold(sum, -1); mine.splice(mine.indexOf(sum!), 1); } sum = p; });
+        else if (!n.off) (how === 'parallel' ? from : from.slice(1)).forEach((x, i) => { if (how === 'channels' && i > 1) return; const [to, p] = take(); mine.push(p); const m = how === 'hold' || (how === 'layers' && !['source', 'shade'].includes(whole.find((q) => q.id === n.from[i + 1])?.kind ?? '')) ? masks.get(n.from[i + 1]) ?? null : null; this.merge(sum!.t, (x ?? white()).t, b.t, m, how, i + 1, n.blend, to, w, h, how === 'diffkey' ? [nodeValue(n, 'm.near'), nodeValue(n, 'm.soft'), 0, 0] : how === 'displace' ? [nodeValue(n, 'm.x'), nodeValue(n, 'm.y'), 0, 0] : how === 'hold' && n.maskOut ? [0, 0, 0, 1] : undefined); if (mine.includes(sum!)) { hold(sum, -1); mine.splice(mine.indexOf(sum!), 1); } sum = p; });
         if (only) { mask = sum; pic = root; } else { const amount = nodeValue(n, 'mix'); if (amount < 1 && !n.off && sum !== b) { const [to, p] = take(); mine.push(p); this.fade((how === 'parallel' ? b : (from[0] as Pic) ?? root).t, sum!.t, amount, to, w, h); pic = p; } else pic = sum ?? root; if (n.mask && !inner && n.maskOut && !n.off && how !== 'hold') pic = (how === 'parallel' ? b : (from[0] as Pic)) ?? root; else if (inner && !n.off && how !== 'hold') { const [to, p] = take(); mine.push(p); const under = ((how === 'parallel' ? b : (from[0] as Pic)) ?? root).t; this.merge(n.maskOut ? pic.t : under, n.maskOut ? under : pic.t, under, inner, 'fade', 1, 'normal', to, w, h); pic = p; } if (masked.has(n.id)) { const [to, p] = take(); mine.push(p); this.merge(pic.t, pic.t, pic.t, null, 'alpha', 1, 'normal', to, w, h); mask = p; } }
         if (last) { this.node({ ...plain, mask: only ? 'x' : undefined }, pic.t, null, w, h, time, look, only ? mask ?? null : null); return; }
       }

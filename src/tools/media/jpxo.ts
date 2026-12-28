@@ -2,15 +2,14 @@ import type { Project as Desk } from '../audio/mixer';
 import type { Body as Sounds } from '../audio/keep';
 import type { Body as Film } from '../video/keep';
 import type { Doc } from '../../studio/model';
-import { MARK, unpack } from './vault';
+import { labelOf, type Studio } from './pack';
+import { unpack } from './vault';
 
-/* One ending for the projects of every studio. Which studio made a file shows in its first bytes:
-   a design is a zip, and a video or a sound project starts with a line of its own. */
+/* One ending and one format for the projects of every studio. Designs were zips before, and those still open. */
 export const PROJECTS = /\.jpx(o|video|audio)$/i;
 
-export async function kindOfJpxo(file: Blob): Promise<'image' | 'video' | 'audio' | null> {
-  const head = new Uint8Array(await file.slice(0, MARK.length).arrayBuffer()); if (head[0] === 0x50 && head[1] === 0x4b) return 'image';
-  return new TextDecoder().decode(head) === MARK ? (await unpack(file)).meta.kind : null;
+export async function kindOfJpxo(file: Blob): Promise<Studio | null> {
+  const head = new Uint8Array(await file.slice(0, 2).arrayBuffer()); return head[0] === 0x50 && head[1] === 0x4b ? 'image' : ((await labelOf(file))?.kind ?? null);
 }
 
 /** The designs inside a video project, still as designs, and the pictures and films' stills that are not one. The pictures of a design are ready to be drawn. */
@@ -24,8 +23,8 @@ export interface Heard { name: string; desk: Desk; /** Sounds that lie in the li
 /** All that can be heard in a project, as tracks that keep their clips, plugins and moving knobs. Its names are new, so it can be laid next to other tracks. */
 export async function heardIn(file: Blob): Promise<Heard> {
   const { meta, body, files } = await unpack(file), { renewed } = await import('../audio/keep'); if (meta.kind === 'audio') { const { openAudio } = await import('../audio/keep'), got = await openAudio(body as Sounds, files); return { name: meta.name, desk: renewed(got.project), sounds: got.sounds, lost: got.lost }; }
-  const [{ openVideo }, { Reels, deskOf }, { cameFrom }] = await Promise.all([import('../video/keep'), import('../video/sound'), import('../audio/keep')]), b = body as Film, { designs: _, ...rest } = b, reels = new Reels();
-  const got = await openVideo({ ...rest, assets: b.assets.filter((a) => a.kind !== 'image') }, files, () => undefined), byId = new Map(got.assets.map((a) => [a.id, a]));
+  const [{ openVideo }, { Reels, deskOf }, { cameFrom }, { lineAssets }] = await Promise.all([import('../video/keep'), import('../video/sound'), import('../audio/keep'), import('../video/lines')]), b = body as Film, { designs: _, ...rest } = b, reels = new Reels();
+  const got = await openVideo({ ...rest, assets: b.assets.filter((a) => a.kind !== 'image') }, files, () => undefined), byId = new Map([...got.assets, ...lineAssets(b.project)].map((a) => [a.id, a]));
   try {
     reels.reset(got.made); await reels.want(b.project, byId, true); const parts = await reels.parts(b.project, 0, Infinity, 3600), sounds: Heard['sounds'] = [];
     for (const a of got.assets) { const buffer = a.kind === 'audio' && !a.hidden && reels.get(a.id); if (!buffer) continue; if (a.file) cameFrom(buffer, a.file); sounds.push({ name: a.name, buffer }); }

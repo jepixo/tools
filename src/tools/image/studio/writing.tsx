@@ -8,6 +8,7 @@ import { KINDS, asBlock, isBlock, para, ruled } from '../../../studio/written';
 import { tableOf } from '../../../studio/io/writing';
 import { cx } from '../../../ui';
 import type { Acts } from '../../media/Ctx';
+import { Select } from '../../media/Select';
 import { Pop } from '../../media/panes';
 import { Ink, Nr, Sect, useDoc } from './bits';
 import { hands } from './acts';
@@ -44,7 +45,7 @@ export const BlockSect: React.FC<{ n: Node }> = ({ n }) => {
     <div className="im-wrap"><Chip on={!!b.fresh} off={!head} run={() => put({ fresh: !b.fresh || undefined }, 'fresh')}>On a new page</Chip>{n.type !== 'text' && b.is !== 'rule' && ([[undefined, 'Left'], ['center', 'Centre'], ['right', 'Right']] as const).map(([k, l]) => <Chip key={l} on={b.align === k} run={() => put({ align: k }, 'align')}>{l}</Chip>)}</div>
     {n.type === 'text' && <><div className="ms-line"><span>Behind</span><div><Ink label="Behind the paragraph" none value={b.bg ?? null} onChange={(c) => put({ bg: c ?? undefined }, 'bg')} /></div></div><div className="ms-line"><span>Line beside</span><div><Ink label="Line beside the paragraph" none value={b.bar ?? null} onChange={(c) => put({ bar: c ?? undefined }, 'bar')} /></div></div></>}</Sect>;
 };
-const WriteBarRow: React.FC<{ n: Node }> = ({ n }) => n.type !== 'text' ? null : <select className="ms-field" aria-label="Kind of paragraph" value={isOf(n)} onChange={(e) => setKind(e.target.value as 'p')}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}{!KINDS.some(([k]) => k === isOf(n)) && <option value={isOf(n)}>{isOf(n)?.toUpperCase()}</option>}</select>;
+const WriteBarRow: React.FC<{ n: Node }> = ({ n }) => n.type !== 'text' ? null : <Select<string> className="ms-field" label="Kind of paragraph" value={isOf(n)} onChange={(v) => setKind(v as 'p')} items={[...KINDS, ...(KINDS.some(([k]) => k === isOf(n)) ? [] : [[isOf(n) ?? '', isOf(n)?.toUpperCase() ?? ''] as const])]} />;
 
 /** The headings, to get around by, and how much is written. */
 export const ContentsPane: React.FC = () => {

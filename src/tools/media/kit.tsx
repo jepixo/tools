@@ -1,6 +1,5 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DialActs, DialFn, dialMenu, typedIn, typedStart } from './dial';
-import { useNavigate } from 'react-router-dom';
 import { IconArrowBackUp, IconArrowForwardUp, IconMoon, IconSun } from '@tabler/icons-react';
 import { ToolIcon } from '../../app/ToolIcon';
 import type { Theme } from '../../app/theme';
@@ -8,6 +7,8 @@ import { LanguageSwitcher, useI18n } from '../../i18n';
 import { cx } from '../../ui';
 import './mediaStudio.css';
 import { clamp, uid } from './small';
+import { Select } from './Select';
+import { HomeMenu } from './HomeMenu';
 
 export { clamp, uid };
 
@@ -35,7 +36,9 @@ export function useHistory<T>(first: T, /** Tidies up after every change, knowin
   const redo = useCallback(() => { last.current.tag = ''; setH((s) => (s.next.length ? { past: [...s.past, s.now], now: s.next[0], next: s.next.slice(1) } : s)); }, []);
   /** Starts over with something else, and nothing to take back. */
   const reset = useCallback((now: T) => { last.current.tag = ''; setH({ past: [], now, next: [] }); }, []);
-  return { value: h.now, edit, reset, undo, redo, canUndo: h.past.length > 0, canRedo: h.next.length > 0 };
+  /** Something that somebody else did. It goes into every step, so that taking one back only takes back what was done here. */
+  const rebase = useCallback((fn: (v: T) => T) => setH((s) => { const now = fn(s.now); return { past: s.past.map(fn), now, next: s.next.map(fn) }; }), []);
+  return { value: h.now, edit, reset, rebase, undo, redo, canUndo: h.past.length > 0, canRedo: h.next.length > 0 };
 }
 
 /** A name that is taken over once it is written, so that what goes by it follows only whole names. */
@@ -111,11 +114,11 @@ export const TopBar: React.FC<{
   id: string; name: string; project: string; onProject: (v: string) => void; theme: Theme; onTheme: (t: Theme) => void;
   undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; /** The button that opens the projects. */ desk?: React.ReactNode; middle?: React.ReactNode; children?: React.ReactNode;
 }> = ({ id, name, project, onProject, theme, onTheme, undo, redo, canUndo, canRedo, desk, middle, children }) => {
-  const nav = useNavigate(), below = useContext(UndoContext);
+  const below = useContext(UndoContext);
   const { t } = useI18n();
   return (
     <header className="ms-top">
-      <button type="button" className="ms-home" aria-label={t('shell.navHome')} data-tip={t('shell.navHome')} onClick={() => nav('/')}><ToolIcon id="ui-toolkit" /></button>
+      <HomeMenu />
       <h1><ToolIcon id={id} /><span>{name}</span></h1>
       {desk}<input className="ms-project" aria-label="Project name" placeholder="Untitled" value={project} spellCheck={false} onChange={(e) => onProject(e.target.value)} />
       {!below && <div className="ms-undo">
@@ -222,4 +225,4 @@ export const Zoom: React.FC<{ pps: number; min: number; max: number; label: stri
 
 /** A number that is taken over when you are done typing. */
 export const Count: React.FC<{ label: string; value: number; min: number; max: number; onChange: (n: number) => void }> = ({ label, value, min, max, onChange }) => <input key={value} className="ms-field ms-count" inputMode="decimal" aria-label={label} defaultValue={value} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = String(value); e.currentTarget.blur(); } }} onBlur={(e) => { const n = Number(e.target.value.replace(',', '.')); if (Number.isFinite(n) && n > 0) { const v = clamp(n, min, max); e.target.value = String(v); if (v !== value) onChange(v); } else e.target.value = String(value); }} />;
-export const Choose: React.FC<{ label: string; value: string | number; items: [string | number, string][]; onChange: (v: string) => void }> = ({ label, value, items, onChange }) => <label className="ms-line"><span>{label}</span><select className="ms-field" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>{items.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select></label>;
+export const Choose: React.FC<{ label: string; value: string | number; items: [string | number, string][]; onChange: (v: string) => void }> = ({ label, value, items, onChange }) => <label className="ms-line"><span>{label}</span><Select className="ms-field" label={label} value={String(value)} items={items.map(([v, name]) => [String(v), name] as const)} onChange={onChange} /></label>;

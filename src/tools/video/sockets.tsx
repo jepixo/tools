@@ -11,7 +11,10 @@ import { effectOf } from './effects';
 import { inside, said, still, valueOf, type Dial, type Item, type Layer, type Selection } from './model';
 import { DETAIL, HDR, KEYER, LOGS, LUTMIX, MIX, MIXER, NODE_DIALS, OP_DIALS, PRIMARY, RANGES, SOURCE_DIALS, WARP, WHEELS, WINDOW, ZONES, named, nodeDial, nodeValue, type ColourNode } from './nodes';
 import { NUMBERS, leans, numOf, type NumKind } from './numbers';
+import { dialId, inputsOf, moreDials, optDial, optsOf, outputsOf, shaderOf, sockDials, type Sock } from './shaders';
+import { wireOf } from './shade';
 import type { Studio } from './studio';
+import { Select } from '../media/Select';
 
 /** An item at one moment. All sliders that ask for the same moment share the answer. */
 const kept = new WeakMap<Item, { k: number; bare?: Item; full?: Item }>();
@@ -44,7 +47,10 @@ export const driveActs = (s: Studio, sel: NonNullable<Selection>, d: Dial, pos?:
 export const nameOf = (n: ColourNode, l: ColourNode[]) => { if (n.name) return n.name; const m = numOf(n), same = l.filter((x) => !x.name && numOf(x) === m); return same.length > 1 ? `${m.name} ${same.indexOf(n) + 1}` : m.name; };
 
 /** What a node shows on itself, from top to bottom: sliders, or something of its own that is so many rows high. */
-export type Line = { dial: Dial; extra?: undefined; rows?: undefined; tile?: undefined; part?: undefined } | { extra: 'how' | 'key' | 'file' | 'rest' | 'blend' | 'first' | 'alphaOut' | 'maskOut'; rows: number; dial?: undefined; tile?: undefined; part?: undefined } | { extra: Show; rows: number; part: Part; dial?: undefined; tile?: undefined } | TileLine;
+export type Line = ShadeLine | { dial: Dial; /** The input of a shader node that this number belongs to. */ sock?: Sock; extra?: undefined; rows?: undefined; tile?: undefined; part?: undefined } | { extra: 'how' | 'key' | 'file' | 'rest' | 'blend' | 'first' | 'alphaOut' | 'maskOut'; rows: number; sock?: undefined; dial?: undefined; tile?: undefined; part?: undefined } | { extra: Show; rows: number; part: Part; sock?: undefined; dial?: undefined; tile?: undefined } | TileLine;
+/** What only shader nodes show: their sockets, folds, and what is drawn or written on them. */
+export interface ShadeLine { shade: 'out' | 'in' | 'dye' | 'fold' | 'ramp' | 'curve' | 'code' | 'say'; id: string; name: string; rows: number; sock?: Sock; /** Sockets that end here while this is folded. */ holds?: string[]; /** Settings that are inside. */ dials?: Dial[]; open?: boolean; fed?: boolean; used?: boolean; say?: [string, string]; extra?: undefined; dial?: undefined; part?: undefined; tile?: undefined }
+export const isShade = (x: Line): x is ShadeLine => 'shade' in x;
 export interface TileLine { tile: Part; open: boolean; used: boolean; deep: number; rows: 1; extra?: undefined; dial?: undefined; part?: undefined }
 export const isTile = (x: Line): x is TileLine => !!x.tile;
 type Show = 'wheel' | 'net' | 'curve' | 'chosen' | 'window';
@@ -55,7 +61,7 @@ export const TILES: Part[] = [{ id: 'prim', name: 'Primaries', dials: PRIMARY },
 export const inPart = every, tilesOf = (n: ColourNode): string[] => n.tiles ?? [...(!n.window && !n.key && !n.fx ? ['prim'] : []), ...(n.window ? ['window'] : []), ...(n.key ? ['key'] : [])];
 export const ROW = 24, OPEN = 188;
 export const linesOf = (n: ColourNode, x: Layer): Line[] => {
-  const at = (d: Dial): Line => ({ dial: nodeDial(named(n.id, d.id)) }); if (n.num) return numOf(n).dials.map(at);
+  const at = (d: Dial): Line => ({ dial: nodeDial(named(n.id, d.id)) }); if (n.num) return numOf(n).dials.map(at); if (n.kind === 'shade') return shadeLines(n, x);
   const e = effectOf(n.fx), used = (d: Dial) => { const id = named(n.id, d.id); return d.id in n.v || !!x.keys?.[id] || !!x.fns?.[id] || !!x.drives?.[id]; }, open = new Set(tilesOf(n));
   const main: Dial[] = n.kind === 'source' ? SOURCE_DIALS.filter((d) => (nodeValue(n, 's.hold') > 0.5 ? d.id !== 's.late' && d.id !== 's.speed' : d.id !== 's.at') || used(d)) : n.kind === 'masks' ? [] : [...(e?.dials ?? []), ...(OP_DIALS[n.how!] ?? []), ...(n.lut ? [LUTMIX] : []), MIX];
   const worked = (p: Part): boolean => (p.id === 'curves' ? !!Object.keys(n.curves ?? {}).length || !!Object.keys(n.shapes ?? {}).some((k) => k !== 'pen' && !k.startsWith('r:')) : p.id === 'key' ? !!n.key : p.id === 'window' ? !!n.window : every(p).some(used));
@@ -63,10 +69,23 @@ export const linesOf = (n: ColourNode, x: Layer): Line[] => {
   const own: Line[] = ([['blend', !n.kind || n.how === 'layers'], ['first', (n.kind === 'merge' || n.kind === 'masks') && (n.from?.length ?? 0) > 1], ['alphaOut', n.alpha], ['maskOut', n.mask || n.how === 'hold']] as const).flatMap(([extra, on]) => (on ? [{ extra, rows: 1 }] : []));
   return [...(n.kind === 'merge' || n.kind === 'masks' ? [{ extra: 'how' as const, rows: 1 }] : []), ...(n.kind === 'source' ? [{ extra: 'file' as const, rows: 1 }] : []), ...(e?.group === 'Keying' && e.names.includes('hue') ? [{ extra: 'key' as const, rows: 2 }] : []), ...(n.when ? [{ extra: 'rest' as const, rows: 1 }] : []), ...main.map(at), ...own, ...(n.kind ? [] : TILES.flatMap((p) => tile(p, 0)))];
 };
+const shadeLines = (n: ColourNode, x: Layer): Line[] => {
+  const sh = shaderOf(n.op), has = n as { op?: string; v: Record<string, number> }, o = optsOf(has), open = new Set(n.tiles ?? []), full = (d: Dial): Dial => nodeDial(named(n.id, d.id)), used = (d: Dial) => { const id = named(n.id, d.id); return d.id in n.v || !!x.keys?.[id] || !!x.fns?.[id] || !!x.drives?.[id]; }, more = Object.fromEntries(moreDials(sh).map((d) => [d.id.slice(dialId(sh.id, '').length), d]));
+  const says = sh.says ?? [], own = (i: Sock): Line[] => { const dials = sockDials(sh.id, i), fed = !!wireOf(n, i.id), say = i.t === 't' && !fed ? says.find(([k]) => k === i.id) : undefined; if (!fed && dials.length === 1) return [{ dial: full(dials[0]), sock: i }]; if (fed || !dials.length) return [{ shade: 'in', id: i.id, name: i.name, rows: 1, sock: i, fed, holds: [i.id], dials, say: say && [say[0], say[2] ?? ''] }]; const on = open.has(i.id); return [{ shade: 'in', id: i.id, name: i.name, rows: 1, sock: i, holds: [i.id], dials, open: on }, ...(on ? dials.map((d) => ({ dial: full(d) })) : [])]; };
+  const l: Line[] = [...outputsOf(has).map((i): Line => ({ shade: 'out', id: i.id, name: i.name, rows: 1, sock: i })), ...sh.opts.filter((c) => !c.when || c.when(o)).map((c): Line => ({ dial: full(optDial(sh.id, c)) }))], ins = inputsOf(has), done = new Set<string>();
+  if (sh.show === 'code') l.push({ shade: 'code', id: 'code', name: says[0][1], rows: 6, say: [says[0][0], says[0][2] ?? ''] });
+  if (sh.show === 'curve') l.push({ shade: 'curve', id: 'curve', name: 'Curve', rows: 8 });
+  if (sh.show === 'ramp') { const count = Math.round(nodeValue(n, more.n.id)), i = Math.min(count - 1, Number([...open].find((k) => k.startsWith('stop:'))?.slice(5) ?? 0)), dye = ['r', 'g', 'b'].map((k) => more[k + i]), on = open.has('dye'); l.push({ shade: 'ramp', id: String(i), name: 'Stops', rows: 3, dials: Object.values(more) }, { dial: full(more[`p${i}`]) }, { shade: 'dye', id: 'dye', name: 'Colour', rows: 1, dials: dye, open: on }, ...(on ? dye.map((d) => ({ dial: full(d) })) : []), { dial: full(more[`a${i}`]) }); }
+  if (sh.show === 'text') for (const [k, name, rest] of says) if (!sh.ins.some((i) => i.id === k && i.t === 't')) l.push({ shade: 'say', id: k, name, rows: 1, say: [k, rest ?? ''] });
+  for (const i of ins) { if (!i.fold) { l.push(...own(i)); continue; } if (done.has(i.fold)) continue; done.add(i.fold); const id = `fold:${i.fold}`, mine = ins.filter((q) => q.fold === i.fold), on = open.has(id), dials = mine.flatMap((q) => sockDials(sh.id, q)); l.push({ shade: 'fold', id, name: i.fold, rows: 1, open: on, dials, holds: mine.map((q) => q.id), used: mine.some((q) => !!wireOf(n, q.id)) || dials.some(used) }); if (on) l.push(...mine.flatMap(own)); }
+  return l;
+};
+/** How far down the socket of a shader node is. */
+export const sockTop = (l: Line[], id: string, out = false) => { let y = 0; for (const x of l) { if (isShade(x) ? (out ? x.shade === 'out' && x.id === id : (x.shade === 'in' && x.id === id) || (x.shade === 'fold' && !x.open && x.holds!.includes(id))) : !out && !!x.dial && 'sock' in x && x.sock?.id === id) return y + ROW / 2; y += (x.dial ? 1 : x.rows) * ROW; } return -1; };
 export const highOf = (l: Line[]) => l.reduce((a, x) => a + (x.dial ? 1 : x.rows) * ROW, 0) + (l.length ? 8 : 0);
 
 /** One setting on a node. Drag across it to change it, press it to type, and wire a number into the socket on its left. */
-export const Row: React.FC<{ s: Studio; sel: NonNullable<Selection>; dial: Dial; zoom: () => number; lit: boolean; onPort: (e: React.PointerEvent) => void; /** Moves the graph when a finger goes up or down instead of along. */ pan?: (dy: number) => void; pos?: () => [number, number] }> = ({ s, sel, dial: d, zoom, lit, onPort, pan, pos }) => {
+export const Row: React.FC<{ s: Studio; sel: NonNullable<Selection>; dial: Dial; zoom: () => number; lit: boolean; /** Another socket than the one for numbers, as long as no number is wired in. */ port?: React.ReactNode; onPort: (e: React.PointerEvent) => void; /** Moves the graph when a finger goes up or down instead of along. */ pan?: (dy: number) => void; pos?: () => [number, number] }> = ({ s, sel, dial: d, zoom, lit, port, onPort, pan, pos }) => {
   const its = inside(s.project, sel), item = its?.item, from = feedOf(item, d.id), v = useValue(s, sel, d.id, !from), points = item?.keys?.[d.id], fns = item?.fns?.[d.id] ?? [], box = useRef<HTMLInputElement>(null), [typed, setTyped] = useState<string>();
   const here = useSyncExternalStore(s.engine.clock.sub, () => !!its && !!keyNear(points, its.of(s.engine.clock.t))); if (!its) return null;
   const wide = d.max - d.min > 500 && !d.unit, turn = (x: number, tag = d.id) => s.turn(sel, { [d.id]: clamp(x, d.min, d.max) }, tag), k = its.of(s.engine.clock.t), say = (x: number) => said(d, x), text = say(v), p = clamp((v - d.min) / (d.max - d.min), 0, 1);
@@ -78,11 +97,11 @@ export const Row: React.FC<{ s: Studio; sel: NonNullable<Selection>; dial: Dial;
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   };
   return <div className={cx('nr', from && 'is-fed', lit && 'is-goal')} data-dial={d.id} {...dialMenu({ name: d.name, value: v, min: d.min, max: d.max, say, def: d.reset, set: (x) => turn(x), type: from || d.names ? undefined : type }, acts)}>
-    <i className={cx('ng-port is-num', from && 'has')} title={from ? `Driven by ${nameOf(from, (item as Layer).nums!)}` : 'Number in'} onPointerDown={onPort} />
+    {(!from && port) || <i className={cx('ng-port is-num', from && 'has')} title={from ? `Driven by ${nameOf(from, (item as Layer).nums!)}` : 'Number in'} onPointerDown={onPort} />}
     <div className="nr-bar" role={d.names || typed !== undefined ? undefined : 'slider'} aria-label={d.name} aria-valuemin={d.min} aria-valuemax={d.max} aria-valuenow={v} aria-valuetext={text} tabIndex={from || d.names || typed !== undefined ? undefined : 0} onPointerDown={down} onKeyDown={(e) => { if (typed !== undefined) return; const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); if (!from) turn(v + by * (d.step ?? 0.01) * (e.shiftKey ? 10 : 1)); } else if (e.key === 'Enter' && !from) { e.preventDefault(); e.stopPropagation(); type(); } }}>
       {!wide && !d.names && <s style={{ width: `${p * 100}%` }} />}<span>{d.name}</span>{fns.some((f) => !f.off) && <IconMathFunction size={11} stroke={2.6} />}
       {typed !== undefined ? <input ref={box} autoFocus aria-label={d.name} value={typed} onChange={(e) => setTyped(e.target.value)} onPointerDown={(e) => e.stopPropagation()} onBlur={done} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setTyped(undefined); }} />
-        : d.names ? (from ? <b>{d.names[Math.round(v - d.min)]}</b> : <select aria-label={d.name} value={Math.round(v)} onChange={(e) => turn(Number(e.target.value))}>{d.names.map((x, i) => <option key={x} value={d.min + i}>{x}</option>)}</select>) : <b>{text}</b>}</div>
+        : d.names ? (from ? <b>{d.names[Math.round(v - d.min)]}</b> : <Select label={d.name} value={Math.round(v)} items={d.names.map((x, i) => [d.min + i, x] as const)} onChange={turn} />) : <b>{text}</b>}</div>
     <button type="button" className={cx('nr-key', !!points?.length && 'has', here && 'is-here')} disabled={!!from} aria-label={`${d.name}: ${here ? 'remove this point' : 'add a point here'}`} aria-pressed={here} onPointerDown={(e) => e.stopPropagation()} onClick={dot.toggle}><i /></button>
   </div>;
 };

@@ -10,7 +10,7 @@
 .au-knob { display: grid; justify-items: center; width: 66px; } .au-knob > span { max-width: 100%; font-size: 12px; color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .au-knob > div { width: 42px; height: 42px; margin: 2px 0 -3px; border-radius: 50%; cursor: ns-resize; touch-action: none; } .au-knob svg { display: block; width: 100%; height: 100%; }
 .au-knob circle { fill: none; stroke: var(--rail); stroke-width: 3.6; } .au-knob circle.is-on { stroke: var(--hue); } .au-knob circle.is-cap { fill: var(--text); stroke: none; } .au-knob rect { fill: var(--ground); } .au-knob > div:hover .is-cap { fill: color-mix(in srgb, var(--text) 86%, var(--hue)); }
 .ms .au-knob input { width: 100%; height: 20px; padding: 0; border: 0; border-radius: 6px; background: none; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; } .ms .au-knob input:is(:hover, :focus) { background: var(--rise); outline: 0; } .au-knob.is-small { width: 40px; } .au-knob.is-small > div { width: 30px; height: 30px; } .au-knob.is-small > span { font-size: 11px; } .ms .au-knob.is-small input { font-size: 11px; height: 17px; }
-.au-choice { display: grid; gap: 5px; align-content: start; width: 92px; } .au-choice span { font-size: 12px; color: var(--quiet); text-align: center; } .au-choice select { height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: var(--rise); text-align: center; cursor: pointer; }
+.au-choice { display: grid; gap: 5px; align-content: start; width: 92px; } .au-choice span { font-size: 12px; color: var(--quiet); text-align: center; } .au-choice .ms-select { height: 32px; padding: 0 7px 0 11px; border: 0; border-radius: 8px; background: var(--rise); text-align: center; cursor: pointer; }
 
 /* Plugins */
 .au-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--hue); }
@@ -73,7 +73,7 @@
   &.is-audio .ms-keys button { min-width: 50px; min-height: 50px; padding: 0 1px; font-size: 10.5px; letter-spacing: -.01em; color: var(--quiet); } &.is-audio .ms-keys .is-on { color: var(--text); font-weight: 500; }
 
   .au-dev > header { height: 46px; gap: 2px; } .au-grip { visibility: hidden; width: 0; } &.ms .au-dev > header :is(.au-power, .au-fold) { width: 38px; height: 38px; } &.ms .au-dev > header .pn-pop-b { height: 38px; } .au-dev > header b { padding-left: 6px; }
-  .au-knobs { gap: 12px 8px; } .au-knob:not(.is-small) { width: 76px; } .au-knob:not(.is-small) > div { width: 52px; height: 52px; } &.ms .au-knob:not(.is-small) input { height: 28px; font-size: 13px; } .au-choice select { height: 40px; } .au-face { overflow: visible; }
+  .au-knobs { gap: 12px 8px; } .au-knob:not(.is-small) { width: 76px; } .au-knob:not(.is-small) > div { width: 52px; height: 52px; } &.ms .au-knob:not(.is-small) input { height: 28px; font-size: 13px; } .au-choice .ms-select { height: 40px; } .au-face { overflow: visible; }
   .au-mix { overflow: auto; padding-bottom: 8px; } .au-strip { min-height: min-content; } .au-strip.is-master { position: static; box-shadow: none; } .au-strip header { height: 34px; } .au-strip header input { height: 32px; } &.ms .au-strip header .ms-ico { width: 32px; height: 32px; } &.ms .au-strip .ms-tog { height: 36px; } &.ms .au-db { height: 28px; } .au-run { grid-template-rows: minmax(0, 1fr) 28px; min-height: 130px; }
   .au-slots { width: 164px; margin: 0 6px 8px 0; } .au-slots li { height: 42px; } &.ms .au-lamp { width: 30px; } .au-slots .au-knob.is-small { width: 36px; } .au-slots .au-knob.is-small > div { width: 30px; height: 30px; } .au-knob.is-small { width: 72px; } .au-knob.is-small > div { width: 38px; height: 38px; }
   &.ms .au-item { min-height: 46px; } .au-find { height: 42px; } &.ms .au-hues button { width: 40px; height: 40px; } .au-props { padding-bottom: 20px; } .au-props input[type=range] { height: 34px; } .au-mini { height: 34px; }
@@ -83,7 +83,7 @@
   &.ms :is(input:not([type=range]), select):focus { font-size: 16px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .ms.is-audio.is-compact { grid-template: "top top" 44px "stage stage" minmax(0, 1fr) "deck keys" auto / auto minmax(0, 1fr); } .ms.is-audio.is-compact .ms-top { height: 44px; } .is-audio.is-compact .ms-deck { padding-bottom: env(safe-area-inset-bottom); }
+  .ms.is-audio.is-compact { grid-template: "top top" 40px "stage stage" minmax(0, 1fr) "deck keys" auto / auto minmax(0, 1fr); }  .is-audio.is-compact .ms-deck { padding-bottom: env(safe-area-inset-bottom); }
   .ms.is-compact .au-rack .au-eq canvas { height: 104px; min-height: 0; }
   .ms.is-audio.is-compact .ms-keys { padding-block: 2px calc(2px + env(safe-area-inset-bottom)); } .ms.is-audio.is-compact .ms-keys button { min-height: 44px; }
 }

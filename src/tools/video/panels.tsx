@@ -1,6 +1,6 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import {
-  IconAdjustments, IconArrowBarToLeft, IconArrowBarToRight, IconArrowsMaximize, IconCamera, IconGridPattern, IconChartHistogram, IconCopy, IconDownload, IconKeyframes, IconSettings, IconLayoutGrid, IconListDetails, IconMagnet, IconMicrophone, IconMovie, IconPlayerPauseFilled, IconPlayerPlayFilled,
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { IconChevronLeft,
+  IconAdjustments, IconArrowBarToLeft, IconArrowBarToRight, IconArrowsMaximize, IconArrowsMinimize, IconCamera, IconGridPattern, IconChartHistogram, IconCopy, IconDownload, IconKeyframes, IconSettings, IconLayoutGrid, IconListDetails, IconMagnet, IconMicrophone, IconMovie, IconPlayerPauseFilled, IconPlayerPlayFilled,
   IconBrush, IconCategory, IconStack2, IconPalette, IconPencil, IconRoute, IconWaveSine, IconPlayerSkipBackFilled, IconPlayerSkipForwardFilled, IconRepeat, IconSlice, IconTimeline, IconTrash, IconZoomScan,
 } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
@@ -10,7 +10,7 @@ import { cx } from '../../ui';
 import { CurvesBody, CurvesHead, type CurvesProps } from '../media/curves';
 import type { Folds } from '../media/Channels';
 import { IconButton, Pick, UndoKeys, Zoom, clamp, useClock, widest } from '../media/kit';
-import { Pop, leaf, leavesOf, split, type Editor, type Leaf, type PaneProps, type Space } from '../media/panes';
+import { Pop, isLeaf, leaf, leavesOf, split, type Editor, type Leaf, type Node as Tree, type PaneProps, type Space } from '../media/panes';
 import { Shape } from './AspectPicker';
 import { ExportBody } from './Export';
 import { AspectPicker, ProjectSettings } from './Settings';
@@ -26,8 +26,9 @@ import { openMenu } from '../media/Ctx';
 import { assetActs, itemActs, playerActs } from './menus';
 import { lanesOf } from './rows';
 import { Timeline } from './Timeline';
-import { FX_CARD, layEffect } from './NodeGraph';
+import { FX_CARD, layEffect } from './AddNode';
 import { DRAW } from './drawing';
+import { ToolsBody, ToolsHead } from './NodeTools';
 import { IconMathFunction } from '@tabler/icons-react';
 import { FormulasBody } from '../media/formulas';
 
@@ -39,10 +40,29 @@ const PlayerHead: React.FC<PaneProps> = () => {
   return <><span className="is-end" /><IconButton tip={t('daw.loop')} on={s.loop} onClick={() => s.setLoop(!s.loop)}><IconRepeat size={17} /></IconButton><IconButton tip="Save this frame" disabled={!s.total} onClick={s.save}><IconCamera size={17} /></IconButton><IconButton tip="Squares where it is see-through" on={s.chess} onClick={() => s.setChess(!s.chess)}><IconGridPattern size={17} /></IconButton>
     <Pop tip="Shape" button={<><Shape ratio={ratioOf(s.project)} size={15} />{s.project.aspect === 'own' ? ratioOf(s.project).join(' × ') : s.project.aspect}</>}>{(shut) => <AspectPicker project={s.project} onChange={(p) => { s.onProject(p); shut(); if (p.aspect === 'own') s.show('project'); }} />}</Pop></>;
 };
+/** The picture over the whole screen. Some browsers have no full screen for this (iPhones) or never answer: there it fills the window instead. */
+const useFull = (box: React.RefObject<HTMLDivElement | null>): [full: boolean, big: boolean, flip: () => void] => {
+  const [real, setReal] = useState(false), [big, setBig] = useState(false);
+  useEffect(() => { const on = () => { const is = !!box.current && document.fullscreenElement === box.current; setReal(is); if (is) setBig(false); }; document.addEventListener('fullscreenchange', on); return () => document.removeEventListener('fullscreenchange', on); }, [box]);
+  useLayoutEffect(() => {
+    const el = box.current; if (!big || !el) return;
+    el.setAttribute('popover', 'manual'); el.showPopover();
+    const key = (e: KeyboardEvent) => { if (e.key !== 'Escape' || document.querySelector('[role=menu]:popover-open')) return; e.preventDefault(); e.stopPropagation(); setBig(false); };
+    window.addEventListener('keydown', key, true);
+    return () => { window.removeEventListener('keydown', key, true); if (el.matches(':popover-open')) el.hidePopover(); el.removeAttribute('popover'); };
+  }, [big, box]);
+  const flip = () => {
+    if (document.fullscreenElement) { void document.exitFullscreen(); return; } if (big) { setBig(false); return; }
+    const el = box.current, fill = () => { if (box.current && !document.fullscreenElement) setBig(true); };
+    if (!el?.requestFullscreen || !document.fullscreenEnabled) { fill(); return; }
+    el.requestFullscreen().catch(fill); window.setTimeout(fill, 300);
+  };
+  return [real || big, big, flip];
+};
 const PlayerBody: React.FC<PaneProps> = ({ w }) => {
-  const { t } = useI18n(), s = useStudio(), { engine, project, total, compact } = s, box = useRef<HTMLDivElement>(null), over = useOver(), near = useLayer(s), [goal, setGoal] = useState(false);
+  const { t } = useI18n(), s = useStudio(), { engine, project, total, compact } = s, box = useRef<HTMLDivElement>(null), over = useOver(), near = useLayer(s), [goal, setGoal] = useState(false), [full, big, flip] = useFull(box);
   return (
-    <div ref={box} className={cx('ms-player', w < 330 && 'is-slim', goal && 'is-goal')} onDragOver={(e) => { if (!e.dataTransfer.types.includes(FX_CARD)) return; e.preventDefault(); e.dataTransfer.dropEffect = near ? 'copy' : 'none'; setGoal(!!near); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setGoal(false); }}
+    <div ref={box} className={cx('ms-player', big && 'is-big', w < 330 && !full && 'is-slim', goal && 'is-goal')} onDragOver={(e) => { if (!e.dataTransfer.types.includes(FX_CARD)) return; e.preventDefault(); e.dataTransfer.dropEffect = near ? 'copy' : 'none'; setGoal(!!near); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setGoal(false); }}
       onDrop={(e) => { setGoal(false); const fx = e.dataTransfer.getData(FX_CARD); if (!fx) return; e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.querySelector('.ms-frame')?.getBoundingClientRect(), hit = r && engine.hit((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), id = hit?.kind === 'clip' || hit?.kind === 'text' ? hit.id : near?.id; if (id) layEffect(s, id, fx); }}>
       {total || compact ? <Stage plain={over} onMenu={(e, hit) => { if (hit) { s.select(hit); openMenu(e, itemActs(s, hit), 'On the picture'); } else openMenu(e, playerActs(s), 'Player'); }} engine={engine} project={project} sel={s.sel} onSelect={s.select} onShape={(sel, was, patch) => {
         const its = inside(was, sel)!, old = still(its.item, its.of(engine.clock.t), true), out: Record<string, number> = {};
@@ -53,7 +73,7 @@ const PlayerBody: React.FC<PaneProps> = ({ w }) => {
         <Time />
         <div>{!compact && w >= 330 && <IconButton tip={t('daw.skipStart')} disabled={!total} onClick={() => engine.seek(0)}><IconPlayerSkipBackFilled size={17} /></IconButton>}<Play />{!compact && w >= 330 && <IconButton tip="Skip to end" disabled={!total} onClick={() => engine.seek(total)}><IconPlayerSkipForwardFilled size={17} /></IconButton>}</div>
         <div>{compact && w >= 330 && <><IconButton tip={t('daw.loop')} on={s.loop} onClick={() => s.setLoop(!s.loop)}><IconRepeat size={18} /></IconButton><IconButton tip="Save this frame" disabled={!total} onClick={s.save}><IconCamera size={18} /></IconButton></>}
-          <IconButton tip="Full screen" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void box.current?.requestFullscreen?.(); }}><IconArrowsMaximize size={18} /></IconButton></div>
+          <IconButton tip={full ? 'Leave full screen' : 'Full screen'} onClick={flip}>{full ? <IconArrowsMinimize size={18} /> : <IconArrowsMaximize size={18} />}</IconButton></div>
       </div>
     </div>
   );
@@ -61,10 +81,12 @@ const PlayerBody: React.FC<PaneProps> = ({ w }) => {
 
 /* Timeline */
 const PPS = [2, 400] as const, zoomOf = (opt: PaneProps['opt']) => (opt.pps as number) ?? 60;
+/** Says which timeline is open and leads back out of it. */
+const LineCrumb: React.FC = () => { const s = useStudio(), l = s.trail.at(-1)!, up = s.trail.at(-2)?.name ?? 'the main timeline'; return <button type="button" className="pn-crumb" aria-label={`Back to ${up}, from ${l.name}`} title={`Back to ${up}`} onClick={() => s.closeLine()}><IconChevronLeft size={20} /><span>{l.name}</span></button>; };
 const TimelineHead: React.FC<PaneProps> = ({ opt, set, w }) => {
   const s = useStudio(), item = s.sel && s.sel.kind !== 'cut', none = !s.total;
   return <>
-    <UndoKeys /><IconButton tip="Split" keys="S" disabled={none} onClick={s.split}><IconSlice size={17} /></IconButton><IconButton tip="Trim everything before" keys="Q" disabled={none} onClick={() => s.cutOff('left')}><IconArrowBarToRight size={17} /></IconButton><IconButton tip="Trim everything after" keys="W" disabled={none} onClick={() => s.cutOff('right')}><IconArrowBarToLeft size={17} /></IconButton>
+    {!s.compact && s.trail.length > 0 && <LineCrumb />}<UndoKeys /><IconButton tip="Split" keys="S" disabled={none} onClick={s.split}><IconSlice size={17} /></IconButton><IconButton tip="Trim everything before" keys="Q" disabled={none} onClick={() => s.cutOff('left')}><IconArrowBarToRight size={17} /></IconButton><IconButton tip="Trim everything after" keys="W" disabled={none} onClick={() => s.cutOff('right')}><IconArrowBarToLeft size={17} /></IconButton>
     <IconButton tip="Duplicate" keys="Ctrl D" disabled={!item} onClick={s.copy}><IconCopy size={17} /></IconButton><IconButton tip="Delete" keys="Del" disabled={!s.sel} onClick={s.remove}><IconTrash size={17} /></IconButton>
     <span className="is-end" /><IconButton tip={s.recording ? 'Stop recording' : 'Record voiceover'} on={s.recording} onClick={s.record}><IconMicrophone size={17} /></IconButton><IconButton tip="Snap to edges" keys="N" on={s.snap} onClick={() => s.setSnap(!s.snap)}><IconMagnet size={17} /></IconButton>
     {!(s.compact && w < 560) && <Zoom pps={zoomOf(opt)} min={widest(s.total, PPS[0])} max={PPS[1]} label="Zoom" onChange={(pps) => set({ pps })} />}<IconButton tip="Fit the whole video" disabled={none} onClick={() => set({ pps: clamp((w - (s.compact ? 40 : 100)) / s.total, widest(s.total, PPS[0]), PPS[1]) })}><IconZoomScan size={17} /></IconButton>
@@ -73,7 +95,7 @@ const TimelineHead: React.FC<PaneProps> = ({ opt, set, w }) => {
 const TimelineBody: React.FC<PaneProps> = ({ opt, set }) => {
   const s = useStudio();
   return <div className={cx('ms-time-line', s.compact && 'is-centre')}><Timeline engine={s.engine} project={s.project} assets={s.byId} pps={zoomOf(opt)} setPps={(pps) => set({ pps })} sel={s.sel} onSelect={s.select} snap={s.snap} compact={s.compact} playing={s.playing} theme={s.theme} folds={(opt.folds as Folds) ?? {}} setFolds={(folds) => set({ folds })} onDrop={s.setProject} onQuiet={() => s.onProject(hushed(s.project))}
-    onAdd={(what) => (what === 'media' ? s.browse('media') : s.openTab(what))} onAsset={(id, at) => { const a = s.byId.get(id); if (a) s.place([a], at); }} onFiles={(f) => void s.take(f, true)} /></div>;
+    onAdd={(what) => (what === 'media' ? s.browse('media') : s.openTab(what))} onOpen={(id) => { const c = s.project.clips.find((x) => x.id === id); if (c && s.byId.get(c.asset)?.line) s.openLine(c.asset, id); }} onAsset={(id, at) => { const a = s.byId.get(id); if (a) s.place([a], at); }} onFiles={(f) => void s.take(f, true)} /></div>;
 };
 
 /* Library */
@@ -85,7 +107,7 @@ const LibraryBody: React.FC<PaneProps> = ({ id, opt, set, w, h }) => {
   return (
     <div className={cx('ms-library', (w < 350 || h < 230) && 'is-tight')} onPointerDownCapture={() => { const me = s.shelves.get(id); if (me) { s.shelves.delete(id); s.shelves.set(id, me); } }}>
       {!s.compact && <div className="ms-libtabs" role="tablist">{TABS.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === tab} aria-label={x.name} data-tip={w < 350 || h < 230 ? x.name : undefined} onClick={() => set({ tab: x.id })}>{x.icon}<span>{x.name}</span></button>)}</div>}
-      {tab === 'effects' ? <EffectsShelf id={id} opt={opt} set={set} w={w} h={h} /> : <Library tab={tab} assets={s.assets} used={new Set([...s.project.clips, ...s.project.audios].map((x) => x.asset))} busy={s.busy} recording={s.recording} onDraw={s.draw} theme={s.theme} clip={near} still={near && s.byId.get(near.asset)?.thumb} cut={cut} canCut={s.project.clips.length > 1}
+      {tab === 'effects' ? <EffectsShelf id={id} opt={opt} set={set} w={w} h={h} /> : <Library tab={tab} assets={s.assets} used={new Set([...s.project.clips, ...s.project.audios].map((x) => x.asset))} busy={s.busy} recording={s.recording} onDraw={s.draw} onLine={s.addLine} onName={s.renameLine} theme={s.theme} clip={near} still={near && s.byId.get(near.asset)?.thumb} cut={cut} canCut={s.project.clips.length > 1}
         actsOf={(a) => assetActs(s, a)} onImport={s.browse} onAdd={(a) => s.place([a])} onHide={s.hide} onRecord={s.record} onText={s.addText} onGrade={(g) => near && s.turn({ kind: 'clip', id: near.id }, { ...g })} onTransition={(kind) => cut && s.transition(cut.id, kind)} onLength={(duration) => cut?.enter && s.onClip(cut.id, { enter: { ...cut.enter, duration } }, 'enter')} onAllCuts={() => cut?.enter && s.cutAll(cut.id)} />}
     </div>
   );
@@ -133,6 +155,7 @@ export const EDITORS: Record<string, Editor> = {
   curves: { name: 'Keyframes', group: 'Change', icon: IconKeyframes, hue: HUE.yellow, Head: KeysHead, Body: KeysBody },
   colour: { name: 'Adjust', group: 'Colour', icon: IconAdjustments, hue: HUE.blue, Head: ColourHead, Body: ColourBody },
   ...COLOUR_EDITORS,
+  tools: { name: 'Node tools', group: 'Compositing', icon: IconAdjustments, hue: HUE.blue, Head: (p) => <ToolsHead {...p} />, Body: (p) => <ToolsBody {...p} /> },
   ...DRAWN,
   project: { name: 'Project', group: 'Project', icon: IconSettings, hue: HUE.yellow, Body: () => <ProjectSettings /> },
   formulas: { name: 'Formulas', group: 'Project', icon: IconMathFunction, hue: HUE.blue, Body: FormulasBody },
@@ -143,19 +166,29 @@ export const EDITORS: Record<string, Editor> = {
 };
 /** Its panels in the order a phone lists them. */
 export const AUDIO = ['tracks', ...SHELF].map((id) => `au.${id}`);
+/** Shown in the panel that follows the chosen node, if there is one. */
+const FOLLOW = ['wheels', 'hdr', 'huecurves', 'warper', 'mixer', 'detail', 'window', 'mask', 'track'];
 /** Every layer has one graph. Finds the one that shows what is asked for, or says what to set. */
-export const asNodes = (kind: string, opt: Record<string, unknown> | undefined, all: Leaf[]): [string, Record<string, unknown> | undefined] => { if (kind !== 'comp' && kind !== 'nodes') return [kind, opt]; const mode = opt?.mode === 'whole' ? 'whole' : 'nodes', shows = (l: Leaf) => (l.opt.mode === 'whole' ? 'whole' : 'nodes'); return ['nodes', all.some((l) => l.kind === 'nodes' && shows(l) === mode) ? undefined : { ...opt, mode }]; };
+export const asNodes = (kind: string, opt: Record<string, unknown> | undefined, all: Leaf[]): [string, Record<string, unknown> | undefined] => { if (kind !== 'comp' && kind !== 'nodes') return FOLLOW.includes(kind) && !all.some((l) => l.kind === kind) && all.some((l) => l.kind === 'tools') ? ['tools', { ...opt, room: kind }] : [kind, opt]; const mode = opt?.mode === 'whole' ? 'whole' : 'nodes', shows = (l: Leaf) => (l.opt.mode === 'whole' ? 'whole' : 'nodes'); return ['nodes', all.some((l) => l.kind === 'nodes' && shows(l) === mode) ? undefined : { ...opt, mode }]; };
 /** Layouts from before had a panel for each. The settings of a node are on the node now. */
 export const mended = (l: Leaf): Leaf => (l.kind === 'comp' || l.kind === 'node' || (l.kind === 'nodes' && l.opt.mode === 'comp') ? { ...l, kind: 'nodes', opt: { tools: true, ...l.opt, mode: 'nodes' } } : l.kind === 'sound' ? { ...l, kind: 'au.mixer', opt: {} } : l);
-/** The simple sound workspace from before is the audio studio now. */
-export const renewed = (s: Space): Space => (s.id === 'sound' && leavesOf(s.root).some((l) => l.kind === 'sound') ? ship().find((x) => x.id === 'sound')! : s);
+/** What two workspaces held before every layer had one graph. */
+const BEFORE: Record<string, string[]> = { move: ['player nodes timeline curves', 'player comp timeline curves'], colour: ['looks player nodes wheels huecurves mask scopes timeline'] };
+/** Workspaces from before become the new ones, unless you changed which panels they hold. */
+export const renewed = (s: Space): Space => { const kinds = leavesOf(s.root).map((l) => l.kind); return BEFORE[s.id]?.includes(kinds.join(' ')) || (s.id === 'sound' && kinds.includes('sound')) ? { ...ship().find((x) => x.id === s.id)!, name: s.name } : single(s); };
+/** Two graphs side by side, one for colour and one for effects, would now show the same. The second becomes the tools of the chosen node. */
+const single = (s: Space): Space => { const all = leavesOf(s.root), was = (l: Leaf) => l.kind === 'comp' || (l.kind === 'nodes' && !!l.opt.tools && l.opt.mode !== 'whole'), rest = all.filter((l) => l.kind === 'nodes' && !was(l) && l.opt.mode !== 'whole'), old = all.find(was); if (!old || !rest.length) return s; const go = (n: Tree): Tree => (isLeaf(n) ? (n.id === old.id ? { ...n, kind: 'tools', opt: {} } : n) : { ...n, a: go(n.a), b: go(n.b) }); return { ...s, root: go(s.root) }; };
 /** The colour panels, in the order a phone lists them. */
 export const COLOUR = ['colour', 'looks', 'wheels', 'hdr', 'huecurves', 'warper', 'raw', 'nodes', 'track', 'mask', 'window', 'mixer', 'detail'];
 export const ship = (): Space[] => [
   { id: 'wide', name: 'Landscape', root: split('y', 0.58, split('x', 0.27, leaf('library'), split('x', 0.7, leaf('player'), leaf('props'))), leaf('timeline')) },
   { id: 'tall', name: 'Portrait', root: split('x', 0.67, split('y', 0.56, split('x', 0.52, leaf('library'), leaf('props')), leaf('timeline')), leaf('player')) },
-  { id: 'move', name: 'Animate', root: split('y', 0.7, split('x', 0.42, leaf('player'), leaf('nodes', { tools: true })), split('x', 0.55, leaf('timeline', { folds: { main: true } }), leaf('curves'))) },
-  { id: 'colour', name: 'Colour', root: split('y', 0.82, split('y', 0.5, split('x', 0.17, leaf('looks'), split('x', 0.5, leaf('player'), leaf('nodes'))), split('x', 0.4, leaf('wheels'), split('x', 0.38, leaf('huecurves'), split('x', 0.52, leaf('mask'), leaf('scopes'))))), leaf('timeline')) },
+  // To move things: the settings with their keyframes, and the curves below.
+  { id: 'move', name: 'Animate', root: split('y', 0.54, split('x', 0.66, leaf('player'), leaf('props')), split('x', 0.5, leaf('timeline', { folds: { main: true } }), leaf('curves'))) },
+  // To build with nodes: the graph has most of the room, and every node has its settings on it.
+  { id: 'nodes', name: 'Nodes', root: split('y', 0.8, split('x', 0.34, split('y', 0.56, leaf('player'), leaf('library')), leaf('nodes')), leaf('timeline')) },
+  // To grade: big tools that follow the chosen node.
+  { id: 'colour', name: 'Colour', root: split('y', 0.82, split('y', 0.5, split('x', 0.17, leaf('looks'), split('x', 0.5, leaf('player'), leaf('nodes'))), split('x', 0.44, leaf('tools'), split('x', 0.62, leaf('tools', { slot: 1 }), leaf('scopes')))), leaf('timeline')) },
   { id: 'draw', name: 'Draw', root: split('y', 0.7, split('x', 0.2, split('y', 0.6, leaf('d.brush'), leaf('d.colour')), split('x', 0.72, leaf('d.canvas'), split('y', 0.55, leaf('d.props'), leaf('d.outliner')))), leaf('timeline')) },
   { id: 'sound', name: 'Audio', root: split('x', 0.6, split('y', 0.58, leaf('au.tracks'), split('x', 0.58, leaf('au.wave'), leaf('au.rack', { aim: 'track' }))), split('y', 0.42, leaf('player'), leaf('au.mixer'))) },
   { id: 'export', name: 'Export', root: split('x', 0.36, split('y', 0.62, leaf('export'), leaf('project')), split('y', 0.66, leaf('player'), leaf('timeline'))) },

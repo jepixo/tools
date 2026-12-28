@@ -2,7 +2,7 @@ import { getAudioContext } from '../../utils/audioCore';
 import { Clock, uid } from '../media/kit';
 import { allAt, anyMoving, boostAt, deviceAt, masterAt, shiftOf, trackAt, varied, type Moving } from './auto';
 import { KINDS, Unit, freshOf, newDevice, origin, ready, setEase, setPen, turn, type Device } from './devices';
-import { loudness, toAmp } from './dsp';
+import { loudness, meter, toAmp } from './dsp';
 import { book, within } from '../media/links';
 
 /** A stretch of sound on a track. Trimming only moves `from` and `to`, so what was trimmed can be pulled out again. */
@@ -133,6 +133,8 @@ export class Rig {
     }
   }
   private drop(l: Bit[]) { for (const b of l) { try { b.src.stop(); } catch { /* over already */ } b.src.disconnect(); b.shape.disconnect(); b.vol.disconnect(); b.gate.disconnect(); b.cut.disconnect(); b.chain?.die(); b.hold?.disconnect(); } }
+  /** Lets go of every sound after an export. A browser keeps a finished mix for good while a clip in it has not come to its end, once plugins were loaded. */
+  over() { this.units.forEach((u) => u.guts.stop?.()); this.bits.forEach((b) => { b.src.disconnect(); b.src.buffer = null; }); this.bits = []; }
   /** Silences every clip, with a fade too short to hear. */
   hush() { const l = this.bits, now = this.ctx.currentTime; this.bits = []; if (!l.length) return; for (const b of l) b.cut.gain.setTargetAtTime(0, now, 0.003); setTimeout(() => this.drop(l), 35); }
   /** For loops: what plays now ends exactly at `at`, and the project goes on from `from` in the same instant. Plugins on clips may ring out. */
@@ -147,13 +149,30 @@ export const ring = (p: Project) => { const top = (d: Device) => (d.keys ? { ...
 
 /** Everything that can be heard, as one stereo recording. */
 export async function mixdown(project: Project, from = 0, to?: number, rate = getAudioContext().sampleRate): Promise<AudioBuffer> {
-  const end = to ?? totalOf(project.tracks) + ring(project), late = Math.ceil(rate * 0.6), want = Math.max(1, Math.ceil((end - from) * rate)), ctx = new OfflineAudioContext(2, want + late, rate);
-  await ready(ctx); origin.set(ctx, -from); const rig = new Rig(ctx, false); rig.sync(allAt(project, from)); rig.start(project, from, 0); await rig.plan(project, from, (want + late) / rate); const raw = await ctx.startRendering(); rig.units.forEach((u) => u.guts.stop?.());
+  const end = to ?? totalOf(project.tracks) + ring(project), late = Math.ceil(rate * 0.6) + 256, want = Math.max(1, Math.ceil((end - from) * rate)), ctx = new OfflineAudioContext(2, want + late, rate);
+  await ready(ctx); origin.set(ctx, -from); const rig = new Rig(ctx, false); rig.sync(allAt(project, from)); rig.start(project, from, 0); await rig.plan(project, from, (want + late) / rate); const raw = await ctx.startRendering(); rig.over();
   let n = want; const a = raw.getChannelData(0), b = raw.getChannelData(1), least = to === undefined ? Math.min(want, Math.ceil(totalOf(project.tracks) * rate)) : want; while (n > least && Math.abs(a[n - 1 + rig.late]) < 3e-5 && Math.abs(b[n - 1 + rig.late]) < 3e-5) n--;
   const out = getAudioContext().createBuffer(2, n, rate); out.copyToChannel(a.subarray(rig.late, rig.late + n), 0); out.copyToChannel(b.subarray(rig.late, rig.late + n), 1); return out;
 }
 /** Brings a mix to a loudness. That can push peaks over the top, so a limiter catches them. */
 export async function leveled(mix: AudioBuffer, aim: number, now?: number): Promise<AudioBuffer> { const by = aim ? aim - (now ?? loudness(mix)) : NaN; if (!Number.isFinite(by)) return mix; const k = trackOf('mix', '', [{ ...pieceOf('mix', mix), gain: by }]); return mixdown({ tracks: [k], master: { gain: 1, fx: [newDevice('limit')] } }, 0, mix.duration, mix.sampleRate); }
+/** Seconds of sound that are made in one go. */
+const PART = 60;
+/** What `make` mixes between two times, stretch by stretch, brought to a loudness. Whoever gets a stretch may keep it. With `least`, silence at the end is left out, but not before that second. */
+export async function* stretched(make: (from: number, to: number) => Promise<AudioBuffer>, { from, to, rate, lead: rings, loud = 0, least, off = () => false }: { from: number; to: number; rate: number; lead: () => number; loud?: number; least?: number; off?: () => boolean }): AsyncGenerator<AudioBuffer> {
+  const total = Math.max(1, Math.ceil((to - from) * rate)), long = to - from > PART * 2, step = PART * rate, join = long ? Math.round(rate / 50) : 0, lead = long ? Math.max(2, rings()) : 0, span = (at: number) => (long && total - at > step * 1.5 ? step : total - at);
+  // Every part starts a little early, so that echoes and compressors are where they would be, and fades over into the next.
+  const part = async (at: number, n: number, now?: number) => { const x = from + at / rate, pre = Math.min(lead, x), mix = await make(x - pre, x + n / rate), even = long && now === undefined ? mix : await leveled(mix, loud, now), skip = Math.round(pre * rate); return Array.from({ length: 2 }, (_, c) => even.getChannelData(Math.min(c, even.numberOfChannels - 1)).subarray(skip, skip + n)); };
+  let now: number | undefined; if (long && loud) { const m = meter(rate); for (let at = 0; at < total; at += span(at)) { if (off()) return; const [l, r] = await part(at, span(at)), b = new AudioBuffer({ length: l.length, numberOfChannels: 2, sampleRate: rate }); b.copyToChannel(l, 0); b.copyToChannel(r, 1); m.add(b); } now = m.value(); }
+  let tail: Float32Array[] | undefined;
+  for (let at = 0, n = 0; at < total; at += n) {
+    if (off()) return; n = span(at); const last = at + n >= total, d = await part(at, n + (last ? 0 : join), now); let size = n;
+    if (last && least !== undefined) while (size > 1 && at + size > least * rate && Math.abs(d[0][size - 1]) < 3e-5 && Math.abs(d[1][size - 1]) < 3e-5) size--;
+    const out = new AudioBuffer({ length: size, numberOfChannels: 2, sampleRate: rate });
+    d.forEach((x, c) => { const o = out.getChannelData(c); o.set(x.subarray(0, size)); if (tail) for (let i = 0; i < Math.min(join, size); i++) { const w = (i + 0.5) / join; o[i] = o[i] * w + tail[c][i] * (1 - w); } });
+    tail = last ? undefined : d.map((x) => x.slice(n, n + join)); yield out;
+  }
+}
 
 const names = new WeakMap<AudioBuffer, number>(); let nextName = 0;
 const nameOf = (b: AudioBuffer) => { if (!names.has(b)) names.set(b, nextName++); return names.get(b)!; };

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Doc } from '../../studio/model';
 import type { ImageApi } from '../image/studio/context';
+import type { Op } from '../media/merge';
 import type { Asset } from './model';
 import type { Studio } from './studio';
 
@@ -13,6 +14,9 @@ export const drawing = () => now;
 export const tell = (p: Partial<Drawing>) => { now = { ...now, ...p }; subs.forEach((f) => f()); };
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const useDrawing = <T,>(pick: (d: Drawing) => T): T => useSyncExternalStore(sub, () => pick(now));
+
+/** For the changes that others make to a design. Filled while the drawing panels are there. */
+export const others: { /** This version of a design is one that is open already. */ mine: (d: Doc) => void; put: (ops: Op[]) => void } = { mine: none, put: none };
 
 /** The panels of the image studio that are here as well, by the name they have there. */
 export const DRAW = ['canvas', 'brush', 'colour', 'stroke', 'props', 'outliner', 'moves', 'time', 'library'].map((x) => `d.${x}`);

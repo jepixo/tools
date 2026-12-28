@@ -8,7 +8,7 @@ const TOOLS = ['video', 'audio'] as const; type Tool = (typeof TOOLS)[number]; t
 const start = async (page: Page, tool: Tool) => (tool === 'video' ? still(page) : void (await lay(page, file('tone.wav'))));
 /** Goes through every panel, on a phone also through those one level down. */
 async function through(page: Page, phone: boolean, see: (where: string) => Promise<void>) {
-  await see('start'); const heads = (await keysOf(page, phone)).filter((n) => !/^(Split|Delete|Copy)$/.test(n)), back = () => page.evaluate(() => document.querySelector<HTMLElement>('.ms-keys button[aria-label="Back"]')?.click());
+  await see('start'); const heads = (await keysOf(page, phone)).filter((n) => !/^(Split|Delete|Copy)$/.test(n)), back = () => page.evaluate(() => document.querySelector<HTMLElement>('.ms-keys button[aria-label="Back"], .pn-crumb[aria-label^="Back to"], .pn-crumb button[aria-label^="Back to"]')?.click());
   for (const h of heads) { await press(page, h, phone); await see(h); if (!phone) continue; if (!(await keysOf(page, true)).length) await shut(page); for (const q of (await keysOf(page, phone)).filter((x) => !heads.includes(x)).slice(0, 22)) { if (!(await press(page, q, phone))) { await press(page, h, phone); await press(page, q, phone); } await see(`${h} / ${q}`); } await back(); await page.waitForTimeout(150); }
   return heads.length;
 }
@@ -49,7 +49,7 @@ const fits = (size: Size, tool: Tool) => test(`${tool}: every small menu is on t
   expect(n).toBeGreaterThan(3); expect(bad).toEqual([]);
 });
 
-const TURN = '.ms input[type=range], .au-knob > div, .au-eq canvas, .ch-now, .ch-key, .cg-disc, .cg-jog, .cg-num, .cg-curve, .nr-bar, .hz-map, .wp-map, .tint-field, .kf-lines svg, .ms-pick, .ms select, .tk-row, .au-slide, .au-mini, .au-close, [role=slider], .is-vert', BODY = '.pn-slot.is-open .pn-body, .sw-side .pn-body';
+const TURN = '.ms input[type=range], .au-knob > div, .au-eq canvas, .ch-now, .ch-key, .cg-disc, .cg-jog, .cg-num, .cg-curve, .nr-bar, .hz-map, .wp-map, .tint-field, .kf-lines svg, .ms-pick, .ms-select, .tk-row, .au-slide, .au-mini, .au-close, [role=slider], .is-vert', BODY = '.pn-slot.is-open .pn-body, .sw-side .pn-body';
 const swipes = (tool: Tool) => test(`${tool}: a swipe scrolls the panel and turns nothing`, async ({ into }) => {
   const page = await into(tool), hand = await finger(page), bad: string[] = []; let n = 0; await start(page, tool);
   const now = () => page.evaluate((tool) => JSON.stringify((tool === 'video' ? window.S() : window.A()).project), tool);
