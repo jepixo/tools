@@ -32,14 +32,13 @@ export class Runs {
 
   /** What runs under a name, made of the layer and the simulation. */
   hold(key: string): Work | undefined { return this.runs.get(key)?.work; }
-  ask(q: Ask): HTMLCanvasElement | undefined { try { return this.ask_(q); } catch (e) { console.error('RUNS', String(e), (e as Error)?.stack); throw e; } }
-  private ask_(q: Ask): HTMLCanvasElement | undefined {
+  ask(q: Ask): HTMLCanvasElement | undefined {
     const { kind } = this, now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = kind.sim(now, q.step.id); if (!node || !sim) return undefined;
     const name = `${node.id}/${q.step.show}`, key = `${q.layer}/${sim.id}`, baked = node.baked, l = baked?.shows[q.step.show]; if (baked && l && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (l.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
     let b = this.runs.get(key); const had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const wait = kind.wait?.(now, sim); if (wait) { this.opening++; void wait.catch(() => {}).finally(() => { this.opening--; this.later(q.again); }); return had?.canvas; } const card = this.start(); if (!card) return undefined;
     const time = kind.timing(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, frame = kind.frame(now, sim, card, q), sig = kind.words(q, now).run;
     if (b && b.frame !== frame) { this.drop(key); b = undefined; }
-    if (!b) { const work = kind.make(card, now, sim, q); if (!work) return undefined; b = { work, frame, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: 0 }; this.runs.set(key, b); this.few(); }
+    if (!b) { const work = kind.make(card, now, sim, q); if (!work) return undefined; b = { work, frame, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), /* The newest one, or it would be the first to be let go. */ used: ++this.turn }; this.runs.set(key, b); this.few(); }
     b.used = ++this.turn; const run = b, { work } = b, live = q.how === 'live', over = () => { work.reset(); run.skip = 0; run.clean = true; run.sig = sig; };
     const step = () => { const i = work.steps + run.skip - pre, m = q.at(q.from + Math.max(0, i) / time.rate), s = kind.sim(m, q.step.id); if (s) work.step(m, q, i / time.rate + time.before, kind.timing(m, s).speed / time.rate); };
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else over(); }

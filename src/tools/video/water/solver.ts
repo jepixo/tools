@@ -1,4 +1,5 @@
 import { Card, gridOf, type Grid, type Pair, type Tex, type V3, type Val } from '../fire/grid';
+import type { Shot } from '../fire/fires';
 import { turned } from '../fire/look';
 import { Foam, type Froth } from './foam';
 import { FORCE_KINDS, SHAPE_KINDS, type Force, type Shape } from '../fire/solver';
@@ -17,7 +18,7 @@ export interface Block { /** Stays the same while it moves, so its speed is know
 export interface Drain { shape: Shape }
 export interface Tank { size: V3; /** Cubes along the longest side. */ detail: number; /** How much its floor rises from left to right, in degrees, as a beach does. */ slope?: number; floor: boolean; sides: boolean; top: boolean; /** The most particles there can be, and flakes of foam. */ most: number; flakes?: number }
 export interface Flow { /** Metres a second every second, downwards. */ gravity: number; /** 1 keeps all splashes, 0 is calm and thick. */ lively: number; /** How thick it is, in square metres a second. Honey is about 0.01, but in a big box it needs more to look like it. */ thick: number; /** How much the surface pulls itself together, in cubic metres a second squared: 0.000072 for water, half of that for honey. */ tension: number; /** The angle at which it meets a wall, in degrees: small when it spreads out on it, over 90 when it draws itself into beads. */ angle?: number; drag: number; rounds: number }
-export interface Pool { tank: Tank; flow: Flow; sources: Source[]; forces: Force[]; blocks: Block[]; drains: Drain[]; /** White water, if there is any. */ froth?: Froth; seed: number; /** What a shape is made of: how much is in it, in its alpha. */ picture?: Tex; /** The share of that picture that is filled. */ filled?: number }
+export interface Pool { tank: Tank; flow: Flow; sources: Source[]; forces: Force[]; blocks: Block[]; drains: Drain[]; /** White water, if there is any. */ froth?: Froth; seed: number; /** What a shape is made of: how much is in it, in its alpha. */ picture?: Tex; /** The same picture as points, for whoever cannot use a texture. */ shot?: Shot; /** The share of that picture that is filled. */ filled?: number }
 
 export const MOST_BLOCKS = 4, MOST_FORCES = 6, MOST_DRAINS = 2, MOST_WAVES = 2, EACH = 8;
 const ROWS = 6;
@@ -184,6 +185,9 @@ export const roomOf = (s: Shape, filled = 1): number => { const [x, y, z] = s.si
 /** How long a shape is along a direction, on the average. */
 export const longOf = (s: Shape, d: V3, filled = 1) => { const r = turned(s.turn), l = Math.hypot(...d) || 1, u = r.map((a) => Math.abs((a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) / l)), wide = [s.size[1] * s.size[2], s.size[0] * s.size[2], s.size[0] * s.size[1]].reduce((a, x, i) => a + 4 * x * u[i], 0) * (s.kind === 'box' || s.kind === 'picture' ? 1 : Math.PI / 4) * (s.kind === 'picture' ? filled : 1); return roomOf(s, filled) / Math.max(1e-9, wide); };
 
+/** Between which corners a paddle pushes the water. No foam is born there. */
+export const calmOf = (s: Pool, size: V3, h: number): [V3, V3] | undefined => { const w = s.sources.find((q) => q.on && q.kind === 'wave')?.shape; if (!w) return; const r = turned(w.turn), at = (k: number) => w.pos.map((x, i) => (x + k * 1.5 * (Math.abs(r[0][i]) * w.size[0] + Math.abs(r[1][i]) * w.size[1] + Math.abs(r[2][i]) * w.size[2]) + (i === 1 ? 0 : size[i] / 2)) / h + 1) as V3; return [at(-1), at(1)]; };
+
 type Level = { g: Grid; k: Tex; p: Pair };
 export class Water {
   readonly n: Grid; readonly h: number; readonly size: V3; readonly side: number; readonly cap: number; private p: Pair; private v: Pair; private sum: Tex; private how: Tex;  private rich_: Pair; private on: Pair; private deep: Pair; private og: Grid; private u: Pair; private was: Tex; private walls: Tex; private moves: Tex; private thin?: Tex; private edges?: Tex; private third?: Tex; private bent?: Pair; private levels: Level[] = []; foam?: Foam; private blank: Tex;
@@ -229,7 +233,7 @@ export class Water {
     const g = c.g; g.enable(g.SCISSOR_TEST); g.scissor(0, 0, this.side, Math.ceil(this.many / this.side)); c.run(MOVE, [this.p.b, this.v.b], { DE: this.deep.a, C: low.g, ...body, ...walls, AIRY: airy ? Math.min(1.5, Math.max(0.01, (s.froth?.much ?? 0) / 8)) : 0, AE: this.foam?.stirred ?? this.blank, P: this.p.a, V: this.v.a, V1: this.u.a, V0: this.was, S: this.moves, B: this.rich, DT: dt, LIVELY: flow.lively, SOLID: s.blocks.length ? 1 : 0, SPREAD: 0.25, G: down, DR: list(MOST_DRAINS, ROWS, s.drains.map((d) => rows(d.shape))), DRN: { i: Math.min(MOST_DRAINS, s.drains.length) } });
     g.disable(g.SCISSOR_TEST); if (this.band) for (let i = 0; i < 3; i++) c.turn(DEEPER, this.deep, 'D', { B: this.rich, N, C: low.g, LAP: { i }, LO, HI });
     [this.p.a, this.p.b] = [this.p.b, this.p.a]; [this.v.a, this.v.b] = [this.v.b, this.v.a]; this.steps++; this.time += dt;
-    if (s.froth && s.froth.much > 0) { this.foam ??= new Foam(c, N, tank.flakes ?? 32768); this.foam.step(s.froth, { P: this.p.a, V: this.v.a, side: this.side, many: this.many, U: this.u.a, B: this.rich, T: top.p.a, W: this.walls, N, H: this.h, LO: LO as V3, HI: HI as V3, gravity: flow.gravity, time: this.time, seed: s.seed, calm: this.calm(s) }, dt, this.steps); } else if (this.foam) { this.foam.drop(); this.foam = undefined; }
+    if (s.froth && s.froth.much > 0) { this.foam ??= new Foam(c, N, tank.flakes ?? 32768); this.foam.step(s.froth, { P: this.p.a, V: this.v.a, side: this.side, many: this.many, U: this.u.a, B: this.rich, T: top.p.a, W: this.walls, N, H: this.h, LO: LO as V3, HI: HI as V3, gravity: flow.gravity, time: this.time, seed: s.seed, calm: calmOf(s, this.size, this.h) }, dt, this.steps); } else if (this.foam) { this.foam.drop(); this.foam = undefined; }
   }
   /** Lets water in. A fill comes at once, a stream as much as flows through its shape. When there is no room left, the oldest water makes place. */
   private pour(s: Pool, dt: number, body: Record<string, Val>) {
@@ -243,8 +247,6 @@ export class Water {
   private stout(s: Shape): Shape { return s.kind === 'picture' ? s : { ...s, size: s.size.map((x) => Math.max(x, this.h * 1.9)) as V3 }; }
   /** Still water that stands so high at the lower end. */
   private still(t: Tank, high: number): Shape { const [x, y, z] = this.size, top = Math.min(y, high); return { kind: 'box', pos: [0, top / 2, 0], size: [x / 2, top / 2, z / 2], turn: [0, 0, 0], soft: 0, rough: 0, grain: 1, pace: 0 }; }
-  /** Where a wave maker stands, with a little around it. */
-  private calm(s: Pool): [V3, V3] | undefined { const w = s.sources.find((q) => q.on && q.kind === 'wave')?.shape; if (!w) return; const r = turned(w.turn), at = (k: number) => w.pos.map((x, i) => (x + k * 1.5 * (Math.abs(r[0][i]) * w.size[0] + Math.abs(r[1][i]) * w.size[1] + Math.abs(r[2][i]) * w.size[2]) + (i === 1 ? 0 : this.size[i] / 2)) / this.h + 1) as V3; return [at(-1), at(1)]; }
   /** Wave makers, and mouths that something flows out of: in there it goes as fast as they say. */
   private waves(s: Pool): Record<string, Val> { const l = s.sources.filter((q) => q.on && (q.kind === 'wave' || (q.kind === 'flow' && q.shape.kind !== 'picture'))).slice(0, MOST_WAVES); return { WA: list(MOST_WAVES, ROWS + 1, l.map((q) => [...rows(q.kind === 'flow' ? this.stout(q.shape) : q.shape), ...q.push.map((x) => (x * (q.kind === 'flow' ? 1 : q.much)) / this.h), q.kind === 'flow' ? 2 + (q.wild ?? 0) : Math.sin((this.time * 2 * Math.PI) / Math.max(0.05, q.beat ?? 2))])), WAN: { i: l.length } }; }
   /** Where solids and walls are. Only worked out again when something moved. */
