@@ -11,7 +11,7 @@ The goal: it looks good as soon as it is added, it is fast on a phone, and every
 All three read the same scene. An empty scene has no floor. Shadows only fall on things that are there: a plane, a floor, a box, or something that stands in for what is in the footage and only catches shadows.
 
 Two more are being tried (`anime.ts`, `paint.ts`), not in the studio yet:
-- **Anime**: as an animator would draw it. Light is gathered in a picture of its own, evened out within each thing, and only then cut into flat shapes. Lines swell, thin out and change a little with every drawing, and a drawing is held for two or three pictures.
+- **Anime**: as an animator would draw it. Light is gathered in a picture of its own, evened out within each thing, and only then cut into flat shapes. Lines swell, thin out and change a little with every drawing, and a drawing is held for two or three pictures. Everything in a drawing is from the one moment that it was made for (twelve a second), however late its picture comes: things, cloth, person and water. What flies fast is drawn long, but only solid things: cloth has a shape of its own in every moment. Fabric has no spot of light on it, only silk, foil, leather, metal and plastic do.
 - **Painted**: every stroke has a place of its own on a thing and stays there. It follows folds, or the lines of equal light around a body. Its colour, size and thickness come from the light at its place.
 
 All read the same scene. Changing the look changes no other setting.
@@ -128,3 +128,4 @@ Read, not copied. No code of Blender is in here: Eevee and Blender are under the
 - Chrome draws nothing when a sampler finds no picture of its own kind. Always bind one.
 - Sixteen textures is all a shader may read. A scene only puts in the code of what is in it.
 - Speeds are only true when measured on a real device. The machines that build this have no graphics chip.
+- Dec 28, on a phone (Mali-G610, 1280 by 720): the same scene ran at 54 with the quick cloth and at 31 with the fine one, so points cost there. While a film plays, a phone now draws a sheet with the points that move, each put onto the smooth surface, and not with four times as many. Which points make a triangle goes to the graphics chip once, not with every picture.
