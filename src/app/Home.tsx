@@ -137,7 +137,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
         <span ref={word} className="t-tools" onClick={(e) => tapPixels(e.currentTarget)} data-for={(inUse ?? now)?.slug}>TOOLs<i className="t-base" /></span>{' '}
         <span className="t-rest"><span className="t-in">{S.homeRest}</span></span>
       </h1>
-      <button type="button" className="t-sound" aria-pressed={heard} aria-label={heard ? S.soundOff : S.soundOn} data-tip={heard ? S.soundOff : S.soundOn} onClick={() => { setHeard(!heard); turnSound(!heard, word.current); }}>{heard ? <IconVolume /> : <IconVolumeOff />}</button>
+      <button type="button" className="t-sound" aria-pressed={heard} aria-label={heard ? S.soundOff : S.soundOn} data-tip={heard ? S.soundOff : S.soundOn} data-tip-side="right" onClick={() => { setHeard(!heard); turnSound(!heard, word.current); }}>{heard ? <IconVolume /> : <IconVolumeOff />}</button>
       {working && <button type="button" className="logo-home" aria-label={S.navHome} onClick={onHome} />}
       <nav className="landing-links" aria-label={S.nav}>
         <button type="button" onClick={() => setSheet('tools')}>{S.navTools}<ToolIcon id="ui-toolkit" /></button>
