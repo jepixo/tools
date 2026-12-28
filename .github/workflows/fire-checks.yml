@@ -32,7 +32,7 @@ jobs:
     if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2' || github.ref_name == 'fire-checks-3'
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 150
-    strategy: { fail-fast: false, max-parallel: 4, matrix: { include: [{ name: road2, what: 'studio/road' }, { name: track17, what: 'studio/tracker studio/places' }] } }
+    strategy: { fail-fast: false, max-parallel: 5, matrix: { include: [{ name: road3, what: 'studio/road --retries 0', close: 0 }, { name: road4, what: 'studio/road --retries 0', close: 1 }, { name: fire19, what: 'studio/fire' }, { name: rest18, what: 'studio/exports studio/reopen studio/graph' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -42,7 +42,7 @@ jobs:
       - run: npm ci
       - run: npm run test:e2e -- ${{ matrix.os && '-c mac.config.ts' || '' }} ${{ matrix.what }} 2>&1 | grep -v 'WebServer\|^$'
         shell: bash
-        env: { NAME: "${{ matrix.name }}" }
+        env: { NAME: "${{ matrix.name }}", CLOSE: "${{ matrix.close }}" }
       - if: matrix.old
         run: |
           run() { npm run test:e2e -- -c mac.config.ts ${{ matrix.what }} 2>&1 | grep -v 'WebServer\|^$' || true; }
