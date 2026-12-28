@@ -19,7 +19,7 @@ export interface Ask {
 /** What decides how a fire looks from its start to its end. */
 type Same = Pick<Ask, 'at' | 'moving' | 'stuff' | 'from' | 'step'>;
 /** Steps in one go while the film plays. When it needs more, the fire runs slower than the film. */
-const MOST_LIVE = 4, MOST_FIRES = 4, MOST_BATCH = 48;
+const MOST_LIVE = 4, MOST_FIRES = 4, MOST_AT_ONCE = 12, MOST_BATCH = 48;
 interface Out { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; stamp: string }
 interface Burn { solver: Solver; painter: Painter; boxSig: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; outs: Map<string, Out>; used: number; picture?: Tex; shot?: Shot; looks: { shot: Shot; tex: Tex }[]; looked: number; changed: number }
 /** Pushes a canvas to be read again by whoever has it. */
@@ -49,7 +49,7 @@ export class Fires {
     const time = timingOf(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, eye = cameraOf(now, q.step.id), scene0 = this.scene(now, sim, 0, eye, q.w / q.h), boxSig = JSON.stringify([scene0.box, card.most]);
     if (cubesOf(scene0.box).some((x) => !(x > 0))) return undefined;
     if (b && b.boxSig !== boxSig) { this.drop(key); b = undefined; }
-    if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: 0, looks: [], looked: 0, changed: 0 }; this.burns.set(key, b); this.few(); }
+    if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: ++this.turn, looks: [], looked: 0, changed: 0 }; this.burns.set(key, b); this.few(); }
     b.used = ++this.turn; if (q.picture && q.picture !== b.shot) { b.shot = q.picture; b.picture = this.catch_(card, b.picture, q.picture); } const s = b.solver, live = q.how === 'live', over = () => { s.reset(); b.skip = 0; b.clean = true; b.sig = sig; };
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else { over(); b.changed = performance.now(); } }
     let left = want - s.steps - b.skip;
@@ -88,7 +88,8 @@ export class Fires {
     b.painter.paint(look, w, h, q.step.show, false, q.how === 'live'); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = busy ? '' : stamp; this.touch(o.canvas); return o.canvas;
   }
   private drop(key: string) { const b = this.burns.get(key); if (!b) return; b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex)); this.burns.delete(key); }
-  private few() { if (this.burns.size <= MOST_FIRES) return; const [k] = [...this.burns].sort((a, b) => a[1].used - b[1].used)[0]; this.drop(k); }
+  /** Lets go of the fire that was not looked at for the longest time. One that is in the picture right now stays, even when there are many, or they would all be begun anew for every picture. */
+  private few() { const n = this.burns.size; if (n <= MOST_FIRES) return; const [k, b] = [...this.burns].sort((a, b) => a[1].used - b[1].used)[0]; if (b.used < this.turn - 2 * n || n > MOST_AT_ONCE) this.drop(k); }
   /** Lets go of everything, when the studio is left. */
   quit() { for (const k of [...this.burns.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }
 
