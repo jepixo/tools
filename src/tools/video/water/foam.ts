@@ -40,8 +40,8 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(F,f,0),v=texelFetch
   else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.3+.7*big),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
   // What drifts back to where a paddle pushes would pile up there.
   if(all(greaterThan(p.xyz,QA))&&all(lessThan(p.xyz,QB)))p.w-=DT*3.;
-  p.xyz+=v.xyz*DT;float d=tri(W,p.xyz,N).w;if(d<0.){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}p.xyz+=normalize(g+1e-5)*-d;v.xyz*=.5;if(fly)p.w=min(p.w,.1);}
-  vec3 lo=vec3(1.02),hi=vec3(N.n)-1.02;for(int i=0;i<3;i++){if(p[i]<lo[i]){if(LO[i]>.5){p[i]=lo[i];v[i]=max(0.,v[i]);if(fly)p.w=min(p.w,.1);}else p.w=0.;}if(p[i]>hi[i]){if(HI[i]>.5){p[i]=hi[i];v[i]=min(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}}
+  p.xyz+=v.xyz*DT;float d=tri(W,p.xyz,N).w;if(d<0.){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}p.xyz+=normalize(g+1e-5)*-d;v.xyz*=.5;if(fly)p.w=0.;}
+  vec3 lo=vec3(1.02),hi=vec3(N.n)-1.02;for(int i=0;i<3;i++){if(p[i]<lo[i]){if(LO[i]>.5){p[i]=lo[i];v[i]=max(0.,v[i]);if(fly)p.w=0.;}else p.w=0.;}if(p[i]>hi[i]){if(HI[i]>.5){p[i]=hi[i];v[i]=min(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}}
   o=p;o2=v;}`;
 
 /** Seen from above, foam is one layer that the water carries. Each flake on the surface adds its share to how much there is at a place. */
@@ -63,16 +63,16 @@ void main(){int i=gl_VertexID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(F,f
   // Small bubbles are not worth a point each: on the water they are part of the layer of foam, and under it they make the water white.
   if(!fly&&w<(on?1.5:.9))return;
   vec3 x=(p.xyz-1.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),d=x-EYE,g=v.xyz*H;float z=dot(d,AZ);if(z<.02)return;vec2 T=vec2(TALL*TALL*ASP,TALL*TALL),q=vec2(dot(d,AX),dot(d,AY))/T/z,go=vec2(dot(g,AX),dot(g,AY))/(TALL*TALL)/z*.5*TALLPX*OPEN;
-  float px=/* A bubble that floats bursts before it gets wider than a centimetre or so. */min(SIZE*(fly?.5:on?1.3:.7)*w,on?.006:1.)/(z*TALL)*TALLPX,wide=max(px,1.),a=min(1.,px*px)*smoothstep(0.,.06,p.w);vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-max(0.,far-at_-(on?SIZE*8.:0.))*MURK);
+  float px=/* A bubble that floats bursts before it gets wider than half a centimetre or so, and drops of more than that break up. */min(SIZE*(fly?.5:on?1.3:.7)*w,on?.0032:fly?.0022:1.)/(z*TALL)*TALLPX,wide=max(px,1.),a=min(1.,px*px)*smoothstep(0.,.06,p.w);vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-max(0.,far-at_-(on?SIZE*8.:0.))*MURK);
   a*=smoothstep(TRIM,TRIM+max(FADE,.25),(p.x-1.)*H+(TRIM>0.||FADE>0.?0.:9.));if(FADE>0.){vec3 e=min(p.xyz-1.,vec3(N.n)-1.-p.xyz)*H;a*=smoothstep(0.,FADE,min(e.x,e.z));}/* A single bubble is seen from close by, however fine the picture is. */if(!fly)a*=smoothstep(.014,.03,px/TALLPX);if(a<.004)return;
   float run=fly?min(length(go),wide*1.4+1.5):0.,size=wide+run;sort=fly?1.:on?2.:3.;way=vec4(run>.01?go/run:vec2(1.,0.),run/size,wide/size);sun=vec4(dot(SUN,normalize(AX)),dot(SUN,normalize(AY)),-dot(SUN,normalize(AZ)),size);if(on)way=vec4(0.,0.,max(.45,abs(normalize(d).y)),1.);
   float dark=0.;for(int k=1;k<6;k++)dark+=clamp(.6-tri(FI,p.xyz*2.+SUN*float(k)*1.6,M).x,0.,1.);
   // The share of the time that a fast drop is at each place of its streak.
-  col=vec4(SKY*.62+SUNC*.5*exp(-dark*.22),fly?a*wide/(wide+run*.8):a);gl_PointSize=min(size,64.);gl_Position=vec4(q,0.,1.);}`;
+  /* A drop is clear. A small one lets the light through and only glints, so it covers little. */float glint=fly?mix(.22,1.,smoothstep(3.,14.,px)):1.;col=vec4(SKY*(fly?.8:.62)+SUNC*(fly?.2:.5)*exp(-dark*.22),(fly?a*wide/(wide+run*.8):a)*glint);gl_PointSize=min(size,64.);gl_Position=vec4(q,0.,1.);}`;
 /** A drop shows what is behind it upside down, with a dark rim and two spots of light, as every ball of water does. A bubble is only a thin skin: clear in the middle and bright at its rim. */
 const SOFT = `flat in vec4 col;flat in vec4 way;flat in vec4 sun;flat in float sort;uniform sampler2D RAW;uniform vec3 SKY,SUNC;uniform vec2 RES;out vec4 o;void main(){vec2 q=vec2(gl_PointCoord.x,1.-gl_PointCoord.y)*2.-1.;float a=col.a;
   if(sort<1.5){float l=clamp(dot(q,way.xy),-way.z,way.z);vec2 c=(q-way.xy*l)/way.w;float r=dot(c,c);if(r>1.)discard;float wide=sun.w*way.w;if(wide<2.5){o=vec4(col.rgb,1.)*a*(1.-r)*mix(.55,1.3,smoothstep(1.,2.5,wide));return;}
-    float z=sqrt(1.-r);vec3 n=vec3(c,z);vec4 b=textureLod(RAW,gl_FragCoord.xy/RES-c*(.5+r)*(6.+wide)/RES,1.);vec3 s=mix(SKY*mix(.95,.3,smoothstep(-.6,.6,c.y)),b.rgb,min(b.a,1.));s*=mix(.45,1.05,smoothstep(0.,.55,z));s+=SUNC*(pow(max(dot(n,normalize(sun.xyz+vec3(0.,0.,1.))),0.),50.)*5.+pow(max(dot(n,normalize(vec3(-sun.xy,.6))),0.),8.)*.55);o=vec4(s,1.)*a*3.*smoothstep(1.,.75,r)*mix(1.,smoothstep(1.,.35,abs(l)/max(way.z,.01)),min(way.z*1.6,1.));return;}
+    float z=sqrt(1.-r);vec3 n=vec3(c,z);vec4 b=textureLod(RAW,gl_FragCoord.xy/RES-c*(.5+r)*(6.+wide)/RES,1.);vec3 s=mix(SKY*mix(.95,.3,smoothstep(-.6,.6,c.y)),b.rgb,min(b.a,1.));s*=mix(.45,1.05,smoothstep(0.,.55,z));/* From further away the bright spots are too small to be seen as such. */s+=SUNC*mix(.08,1.,smoothstep(6.,18.,wide))*(pow(max(dot(n,normalize(sun.xyz+vec3(0.,0.,1.))),0.),50.)*5.+pow(max(dot(n,normalize(vec3(-sun.xy,.6))),0.),8.)*.55);o=vec4(s,1.)*a*3.*smoothstep(1.,.75,r)*mix(1.,smoothstep(1.,.35,abs(l)/max(way.z,.01)),min(way.z*1.6,1.));return;}
   float flat_=sort<2.5?way.z:1.;q.y/=flat_;float r=dot(q,q);if(r>1.)discard;float z=sqrt(1.-r),rim=pow(1.-z,2.2),edge=smoothstep(1.,.9,r);vec3 n=vec3(q,z);float hot=pow(max(dot(n,normalize(sun.xyz+vec3(0.,0.,1.))),0.),70.)+.35*pow(max(dot(n,normalize(vec3(-sun.xy,1.2))),0.),40.);float k=(sort<2.5?.06+.75*rim:.02+.4*rim)*edge;o=(vec4(col.rgb*1.15,1.)*k+vec4(SUNC*2.,1.)*hot*.8)*a;}`;
 
 /** A picture of a net of bubbles that repeats: bright where walls of bubbles are, dark in the holes. Big holes with small ones between them. */
