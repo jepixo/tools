@@ -1,0 +1,4 @@
+dist-old 274 48 s
+dist-new 274 48 s
+effects and shader nodes: 274 | different pictures among them: 189 | not the same in both builds: 0 
+errors in the page: 0
