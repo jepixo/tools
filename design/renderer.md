@@ -67,6 +67,23 @@ Where it goes in Realistic (without a graphics chip, so only good for comparing 
 
 Together less than half of the work was left on the machine without a chip (538 to 221 ms with the coarser cloth that phones get). The phone has to say what that is worth there.
 
+## What a phone's chip likes
+A phone draws in small tiles, and every trip between its memory and a tile costs more than what is worked out there.
+- One pass is better than two. Toon writes the picture and what its lines need in one go.
+- A pass that covers everything says so first (`invalidateFramebuffer`), so the old picture is not fetched. Depths that nobody needs again are not written back.
+- Nothing is begun, left for another pass, and gone on with. Maps, trees and small pictures come first, then the picture.
+- A program holds only what its scene uses. Clouds, flames and see-through things have versions of their own.
+- While a film plays on a phone, what metal and glass show comes from a picture of half the width and height, so a quarter of the rays. Standing still and in exports every point has its own.
+
+## Measuring it
+- Software drawing says nothing about a phone. A change that was three times faster there was barely faster on one.
+- GitHub's Macs have a real chip that works in tiles. Old and new take turns there, several times each.
+- On a phone the same, with rests, and with one picture that never changes at the start, in between and at the end. It shows how much the phone itself slows down when it gets warm.
+- Dec 28, on such a Mac, that morning's version against the one after these changes, pictures a second, view moves and everything moves: Toon 92 to 96 and 88 to 91, Anime 38 to 66 and 39 to 58, Realistic 75 to 76 and 40 to 61, Painted 50 to 49 and 35 to 37, light through glass 35 to 72.
+
+## Fire in a scene
+The flames are drawn on top of the picture, up to the closest thing at each point. Their light becomes a lamp. What mirrors them sees a small picture of the fire that stands upright where it burns and always looks at who looks at it.
+
 ## Light that glass and metal gather
 `focus.ts`. Seen from each lamp, a grid of rays goes to every thing of glass or bare metal, and each is followed until it lands. There it leaves a soft patch that is as wide as the gap to its neighbours and as bright as its light is then spread. All patches are added up in a map that lies on the scene like a shadow map, so whatever is lit only needs one look more. Realistic keeps the map until something moves. Ray traced makes one for each pass with other rays, so it gets finer.
 For the rainbow, a red and a violet ray are followed, and all colours in between land between the two. Dials on 3D Scene: Light gathered by glass, Rainbow.
