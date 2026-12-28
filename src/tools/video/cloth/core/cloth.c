@@ -30,7 +30,7 @@ struct Net {
   I *c4; F *cs; I *o4; F *os;
   I *cell, *list, *key; F *flat; I cells;
   F *shapes; I stale; I back;
-  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas; F *hold; I beans; F *lag; I fresh;  I *sc; F *st; I *kin; I kins; I *limb; I limbs;
+  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas; F *hold; I beans; F *lag; I fresh;  I *sc; F *st; I *kin; I kins; I *limb; I limbs; I *sd; F *sr; I *sheet, *rel; I rels;
 };
 #define KIN 8
 struct Net net;
@@ -88,6 +88,7 @@ static void sews(struct Net *s, F h, I first) {
     I a = s->sa[i], b = s->sb[i]; F t = s->st[i];
     /* It holds on between two points of the other edge: `t` of the way from b to c. */
     if (t > 0) {
+      if (s->sr[i] > 0) { /* Inside of a square: three points hold it. */ I c = s->sc[i], e3 = s->sd[i]; F r = s->sr[i], u = 1 - t - r, wb = w[b] * u, wc = w[c] * t, wd = w[e3] * r; V d = SUB(SUB(x[a], ADD(MUL(x[b], ALL(u)), MUL(x[c], ALL(t)))), MUL(x[e3], ALL(r))); F l = root(dot(d, d)); if (s->ss[i] < 0) { s->sg[i] = l; continue; } F g = s->sg[i] = first ? most(0, s->sg[i] - s->ss[i] * h) : s->sg[i], sum = w[a] + wb * u + wc * t + wd * r; if (l <= g || l < 1e-9f || sum == 0) continue; F k = (l - g) / sum, e = k / l; x[a] = SUB(x[a], MUL(d, ALL(e * w[a]))); x[b] = ADD(x[b], MUL(d, ALL(e * wb))); x[c] = ADD(x[c], MUL(d, ALL(e * wc))); x[e3] = ADD(x[e3], MUL(d, ALL(e * wd))); if (g == 0 && !first) s->sp[i] += (k * soft - s->sp[i]) * .05f; continue; }
       I c = s->sc[i]; F u = 1 - t, wb = w[b] * u, wc = w[c] * t; V d = SUB(x[a], ADD(MUL(x[b], ALL(u)), MUL(x[c], ALL(t)))); F l = root(dot(d, d)); if (s->ss[i] < 0) { s->sg[i] = l; continue; } F g = s->sg[i] = first ? most(0, s->sg[i] - s->ss[i] * h) : s->sg[i], sum = w[a] + wb * u + wc * t; if (l <= g || l < 1e-9f || sum == 0) continue;
       F k = (l - g) / sum, e = k / l; x[a] = SUB(x[a], MUL(d, ALL(e * w[a]))); x[b] = ADD(x[b], MUL(d, ALL(e * wb))); x[c] = ADD(x[c], MUL(d, ALL(e * wc))); if (g == 0 && !first) s->sp[i] += (k * soft - s->sp[i]) * .05f; continue;
     }
@@ -122,7 +123,8 @@ static I pair(struct Net *s, V *x, I c, I i, I a, I b, I d, F close, I old, I en
   V A = x[a], e = SUB(x[b], A), f = SUB(x[d], A), n = cross(e, f); F l2 = dot(n, n); if (l2 < 1e-18f) return c; V r = SUB(x[i], A); F g = dot(r, n) / root(l2); if (g > close || g < -close) return c;
   F v = dot(cross(r, f), n) / l2, w = dot(cross(e, r), n) / l2, u = 1 - v - w; if (v < -.35f || w < -.35f || u < -.35f || c >= s->room) return c;
   /* A point stays on the side of a triangle that it came from, even if it slipped through since. A side counts once the point was over the triangle and not next to it. */
-  I in = v > -.02f && w > -.02f && u > -.02f; F side = g < 0 ? -1 : 1; for (I k = old; k < end; k++) if (s->o4[k * 4 + 1] == a && s->o4[k * 4 + 2] == b && s->o4[k * 4 + 3] == d) { F was = s->os[k]; if (was == 1 || was == -1) { if (in) side = was; } break; }
+  I in = v > -.02f && w > -.02f && u > -.02f; F side = g < 0 ? -1 : 1; I set = s->rels ? s->rel[s->sheet[i] * 64 + s->sheet[a]] : 0; if (s->self > 1 && !set) return c; /* Right on the fold there is no above and below. */ if (s->rels && (s->sheet[a] != s->sheet[b] || s->sheet[a] != s->sheet[d])) return c; for (I k = old; k < end; k++) if (s->o4[k * 4 + 1] == a && s->o4[k * 4 + 2] == b && s->o4[k * 4 + 3] == d) { F was = s->os[k]; if (was == 1 || was == -1) { if (in) side = was; } break; }
+  /* Of two sheets that lie on each other it is known which one is above. */ if (set) side = set;
   I *q = s->c4 + c * 4; q[0] = i; q[1] = a; q[2] = b; q[3] = d; s->cs[c] = in ? side : side * .5f; return c + 1;
 }
 /* Finds the patches of the net, eight squares wide, that could touch another one or themselves. A patch that does not turn by more than a half circle, with those next to it, cannot (Volino and Magnenat-Thalmann 1994). */

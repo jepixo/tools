@@ -1,3 +1,4 @@
+import { get } from './store';
 import type { Doc, DrawGuide, GuideKind, Mirror, Page, Rect, Unit } from './model';
 import { rad } from './model';
 
@@ -60,6 +61,9 @@ export const newMirror = (kind: Mirror['kind'], r: Rect, was?: Mirror): Mirror =
 /* ---------- what is counted in ---------- */
 export const UNITS: [Unit, string][] = [['px', 'Pixels'], ['mm', 'Millimetres'], ['cm', 'Centimetres'], ['in', 'Inches'], ['pt', 'Points']];
 /** Page units in one unit of the ruler, with the scale of the drawing worked in. */
-export function perUnit(d: Doc): number { const dpi = d.dpi ?? 96; return ({ px: 1, mm: dpi / 25.4, cm: dpi / 2.54, in: dpi, pt: dpi / 72 })[d.unit ?? 'px'] / (d.ratio || 1); }
-export const say = (d: Doc, v: number) => { const q = v / perUnit(d); return `${+q.toFixed(Math.abs(q) < 10 ? 2 : Math.abs(q) < 100 ? 1 : 0)} ${d.unit ?? 'px'}`; };
+export function perUnit(d: Doc): number { const own = countOf(d); if (own) return perUnit({ ...d, boards: undefined, ...own }); const dpi = d.dpi ?? 96; return ({ px: 1, mm: dpi / 25.4, cm: dpi / 2.54, in: dpi, pt: dpi / 72 })[d.unit ?? 'px'] / (d.ratio || 1); }
+/** What the canvas in view counts in, where it has a measure of its own. */
+const countOf = (d: Doc): Required<Pick<Doc, 'unit' | 'dpi' | 'ratio'>> | undefined => { if (!d.boards?.some((b) => b.unit)) return undefined; const on = d.pages.find((p) => p.id === get().page)?.board, b = d.boards.find((q) => q.id === on); return b?.unit && { unit: b.unit, dpi: b.dpi ?? 96, ratio: 1 }; };
+export const unitOf = (d: Doc): Unit => countOf(d)?.unit ?? d.unit ?? 'px';
+export const say = (d: Doc, v: number) => { const q = v / perUnit(d); return `${+q.toFixed(Math.abs(q) < 10 ? 2 : Math.abs(q) < 100 ? 1 : 0)} ${unitOf(d)}`; };
 export type { Page };

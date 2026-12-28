@@ -20,6 +20,7 @@ export interface ColourView { node: string; /** The graph worked on last. */ boa
 export interface Still { id: string; name: string; nodes: ColourNode[]; lut?: boolean }
 /** What every panel of the video studio works with. */
 export interface Studio {
+  /** Opens the sewing pattern of a node on the canvas. `how` makes another one for it first. */ pattern?: (layer: string, node: string, how?: string, /** Only changes the node. */ calm?: boolean) => void;
   engine: Engine; project: Project; assets: Asset[]; byId: Map<string, Asset>; sel: Selection; name: string; setName: (v: string) => void; total: number; theme: string;
   compact: boolean; playing: boolean; busy: boolean; recording: boolean; snap: boolean; loop: boolean; /** Squares where the picture is see-through. */ chess: boolean; setChess(on: boolean): void; quality: number; setQuality(q: number): void;
   setSnap: (v: boolean) => void; setLoop: (v: boolean) => void; select: (s: Selection) => void;

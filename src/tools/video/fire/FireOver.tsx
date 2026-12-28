@@ -11,6 +11,7 @@ import type { V3 } from './grid';
 import { BOXED, along, handlesOf, hull, pictureOf, seen, spun, sunTo, under, type Grip } from './handles';
 import { bodyOf, isFire } from './nodes';
 import { grab as pull_, keeps } from '../cloth/pull';
+import { PieceOver, placeable } from '../cloth/PieceOver';
 
 /** Whether a node of a fire is chosen, so that the fire and what lights it can be grabbed in the player. */
 /** The Fire Picture of a group, so that a whole fire can be moved while it is one node. */
@@ -83,6 +84,7 @@ export const FireOver: React.FC = () => {
         {foot && !foot.away && <button type="button" className={cx('fv-foot', on && 'is-on')} style={at(foot)} aria-label={`Slide ${t.name} over the floor`} data-tip="Slide it over the floor" disabled={t.held} onPointerDown={(e) => slide(e, t)}><IconPoint size={14} /></button>}
         <button type="button" className={cx('fv-grip', `is-${t.kind}`, on && 'is-on', q.away && 'is-away', t.held && 'is-held')} style={{ ...at(q), ...(t.colour ? { '--lamp': css(t.colour) } : {}) } as React.CSSProperties} aria-label={`Move ${t.name}`} data-tip={t.held ? `${t.name}: a wire decides where it is` : t.name} onPointerDown={(e) => grab(e, t)} onKeyDown={(e) => nudge(e, t)}>{t.kind === 'shape' && t.name.startsWith('Solid') ? <IconCube size={16} /> : <Icon size={16} />}</button>
       </React.Fragment>; })}
+      {!s.playing && placeable(node) && <PieceOver g={g} n={node} view={view} space={space} wide={wide} pull={pull} />}
     </div>
     <div className="fv-ways" onPointerDown={(e) => e.stopPropagation()}>{kind === 'cloth' && <><IconButton tip="Pull the cloth" on={way === 'pull'} onClick={() => { ways.cloth = 'pull'; again((n) => n + 1); }}><IconHandGrab size={17} /></IconButton>{way === 'pull' && <IconButton tip="Keep what I pull in the film" on={keeps.on} onClick={() => { keeps.on = !keeps.on; again((n) => n + 1); }}><IconPlayerRecord size={17} /></IconButton>}</>}{WAYS.map(([id, tip_, Icon]) => <IconButton key={id} tip={kind === 'cloth' ? tip_.replace('fire', 'cloth') : tip_} on={own && way === id} onClick={() => { ways[kind] = id; again((n) => n + 1); if (!own) choose(pic.id); }}><Icon size={17} /></IconButton>)}<IconButton tip="Back to the frame of the layer" onClick={() => choose('')}><IconFrame size={17} /></IconButton></div>
   </div>;

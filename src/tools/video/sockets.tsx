@@ -14,8 +14,8 @@ import { NUMBERS, leans, numOf, type NumKind } from './numbers';
 import { dialId, inputsOf, moreDials, optDial, optsOf, outputsOf, shaderOf, sockDials, type Sock } from './shaders';
 import { wireOf } from './shade';
 import { above, doorSays, doors, isGroup, portName, shown, type Door } from './group';
-import { garmentOf } from './cloth/garment';
-import { isFitted } from './cloth/nodes';
+import { patternAt } from './cloth/garment';
+import { isDrawn, isFitted } from './cloth/nodes';
 import type { Studio } from './studio';
 import { Select } from '../media/Select';
 import { turnOf } from './follow';
@@ -56,7 +56,7 @@ export const nameOf = (n: ColourNode, l: ColourNode[]) => { if (n.name) return n
 /** What a node shows on itself, from top to bottom: sliders, or something of its own that is so many rows high. */
 export type Line = ShadeLine | { dial: Dial; /** The input of a shader node that this number belongs to. */ sock?: Sock; extra?: undefined; rows?: undefined; tile?: undefined; part?: undefined } | { extra: 'how' | 'key' | 'file' | 'rest' | 'blend' | 'first' | 'alphaOut' | 'maskOut'; rows: number; sock?: undefined; dial?: undefined; tile?: undefined; part?: undefined } | { extra: Show; rows: number; part: Part; sock?: undefined; dial?: undefined; tile?: undefined } | TileLine;
 /** What only shader nodes show: their sockets, folds, and what is drawn or written on them. */
-export interface ShadeLine { shade: 'out' | 'in' | 'dye' | 'fold' | 'ramp' | 'curve' | 'code' | 'say' | 'bake' | 'pick' | 'enter' | 'table'; id: string; /** The socket of a node inside that this one of a group stands for. */ door?: Door; mask?: boolean; name: string; rows: number; sock?: Sock; /** Sockets that end here while this is folded. */ holds?: string[]; /** Settings that are inside. */ dials?: Dial[]; open?: boolean; fed?: boolean; used?: boolean; say?: [string, string]; extra?: undefined; dial?: undefined; part?: undefined; tile?: undefined }
+export interface ShadeLine { shade: 'out' | 'in' | 'dye' | 'fold' | 'ramp' | 'curve' | 'code' | 'say' | 'bake' | 'pick' | 'enter' | 'table' | 'paper'; id: string; /** The socket of a node inside that this one of a group stands for. */ door?: Door; mask?: boolean; name: string; rows: number; sock?: Sock; /** Sockets that end here while this is folded. */ holds?: string[]; /** Settings that are inside. */ dials?: Dial[]; open?: boolean; fed?: boolean; used?: boolean; say?: [string, string]; extra?: undefined; dial?: undefined; part?: undefined; tile?: undefined }
 export const isShade = (x: Line): x is ShadeLine => 'shade' in x;
 export interface TileLine { tile: Part; open: boolean; used: boolean; deep: number; rows: 1; extra?: undefined; dial?: undefined; part?: undefined }
 export const isTile = (x: Line): x is TileLine => !!x.tile;
@@ -79,14 +79,14 @@ export const linesOf = (n: ColourNode, x: Layer, l: ColourNode[] = x.nodes ?? []
 /** The outside of a group: its outputs, its ready-made looks, its dials, settings from inside, its inputs, and the way in. */
 const groupLines = (n: ColourNode, l: ColourNode[]): Line[] => {
   const { ins, outs } = doors(l, n.id), called = (x: ColourNode) => labelOf(x, l), sock = (d: Door): Line => { const { t, name, mask } = doorSays(l, d, called), same = (d.out ? outs : ins).filter((q) => doorSays(l, q, called).name === name).length > 1, id = d.out ? d.a! : portName(d.node, d.port, d.slot); return { shade: d.out ? 'out' : 'in', id, name: same ? `${name} of ${called(l.find((q) => q.id === d.node)!)}` : name, rows: 1, sock: { id, name, t, def: [], min: 0, max: 0 }, holds: [id], fed: !d.out && !!d.a, door: d, mask }; };
-  return [...outs.map(sock), ...(n.face?.pick ? [{ shade: 'pick' as const, id: 'pick', name: 'Look', rows: 1 }] : []), ...(n.face?.knobs ?? []).map((k): Line => ({ dial: nodeDial(named(n.id, k.id)) })), ...(n.face?.rows ?? []).filter((id) => l.some((x) => x.id === partsOf(id)[0])).map((id): Line => ({ dial: nodeDial(id) })), ...ins.map(sock), ...(garmentOf(l, n) ? [{ shade: 'table' as const, id: 'table', name: 'Pattern', rows: 1 }] : []), { shade: 'enter', id: 'enter', name: 'Open', rows: 1 }];
+  return [...outs.map(sock), ...(n.face?.pick ? [{ shade: 'pick' as const, id: 'pick', name: 'Look', rows: 1 }] : []), ...(n.face?.knobs ?? []).map((k): Line => ({ dial: nodeDial(named(n.id, k.id)) })), ...(n.face?.rows ?? []).filter((id) => l.some((x) => x.id === partsOf(id)[0])).map((id): Line => ({ dial: nodeDial(id) })), ...ins.map(sock), ...(patternAt(l, n) ? [{ shade: 'table' as const, id: 'table', name: 'Pattern', rows: 1 }] : []), { shade: 'enter', id: 'enter', name: 'Open', rows: 1 }];
 };
 const shadeLines = (n: ColourNode, x: Layer): Line[] => {
   const sh = shaderOf(n.op), has = n as { op?: string; v: Record<string, number> }, o = optsOf(has), open = new Set(n.tiles ?? []), full = (d: Dial): Dial => nodeDial(named(n.id, d.id)), used = (d: Dial) => { const id = named(n.id, d.id); return d.id in n.v || !!x.keys?.[id] || !!x.fns?.[id] || !!x.drives?.[id]; }, more = Object.fromEntries(moreDials(sh).map((d) => [d.id.slice(dialId(sh.id, '').length), d]));
   const says = sh.says ?? [], own = (i: Sock): Line[] => { const dials = sockDials(sh.id, i), fed = !!wireOf(n, i.id), say = i.t === 't' && !fed ? says.find(([k]) => k === i.id) : undefined; if (!fed && dials.length === 1) return [{ dial: full(dials[0]), sock: i }]; if (fed || !dials.length) return [{ shade: 'in', id: i.id, name: i.name, rows: 1, sock: i, fed, holds: [i.id], dials, say: say && [say[0], say[2] ?? ''] }]; const on = open.has(i.id); return [{ shade: 'in', id: i.id, name: i.name, rows: 1, sock: i, holds: [i.id], dials, open: on }, ...(on ? dials.map((d) => ({ dial: full(d) })) : [])]; };
   const l: Line[] = [...outputsOf(has).map((i): Line => ({ shade: 'out', id: i.id, name: i.name, rows: 1, sock: i })), ...sh.opts.filter((c) => !c.when || c.when(o)).map((c): Line => ({ dial: full(optDial(sh.id, c)) }))], ins = inputsOf(has), done = new Set<string>();
   if (['fire', 'water', 'cloth', 'scene3d'].includes(sh.id)) l.push({ shade: 'bake', id: 'bake', name: 'Bake', rows: 1 });
-  if (n.op === 'clothcut' || isFitted(n)) l.push({ shade: 'table', id: 'table', name: 'Pattern', rows: 1 });
+  if (n.op === 'clothcut') l.push({ shade: 'paper', id: 'paper', name: 'Pattern', rows: 6 }); else if (isFitted(n) || isDrawn(n)) l.push({ shade: 'table', id: 'table', name: 'Pattern', rows: 1 });
   if (sh.show === 'code') l.push({ shade: 'code', id: 'code', name: says[0][1], rows: 6, say: [says[0][0], says[0][2] ?? ''] });
   if (sh.show === 'curve') l.push({ shade: 'curve', id: 'curve', name: 'Curve', rows: 8 });
   if (sh.show === 'ramp') { const count = Math.round(nodeValue(n, more.n.id)), i = Math.min(count - 1, Number([...open].find((k) => k.startsWith('stop:'))?.slice(5) ?? 0)), dye = ['r', 'g', 'b'].map((k) => more[k + i]), on = open.has('dye'); l.push({ shade: 'ramp', id: String(i), name: 'Stops', rows: 3, dials: Object.values(more) }, { dial: full(more[`p${i}`]) }, { shade: 'dye', id: 'dye', name: 'Colour', rows: 1, dials: dye, open: on }, ...(on ? dye.map((d) => ({ dial: full(d) })) : []), { dial: full(more[`a${i}`]) }); }
