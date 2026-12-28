@@ -1,6 +1,6 @@
 import type { Mesh } from './mesh';
 
-export type Net = Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems' | 'quilts'>>;
+export type Net = Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems' | 'quilts' | 'meets'>>;
 
 /** How a closed skin is made finer (Catmull and Clark 1978). It has no rows and columns that go all the way round, so each point asks the squares around it. */
 export function closedOf(quads: ArrayLike<number>, of: ArrayLike<number>, closed: number[], n: number) {
@@ -56,5 +56,5 @@ const lot = (a: number, b: number) => { const s = Math.imul(a * 374761393 + b * 
 /** How far a quilted cloth stands out at each of its points. It is flat on the stitches and full between them, and close to the stitches it is drawn into small folds. */
 export function puffed(quilts: ([number, number] | undefined)[], uv: Float32Array, of: ArrayLike<number>, n: number, rim?: Float32Array, closed?: number[]): Float32Array {
   const out = new Float32Array(n); for (let i = 0; i < n; i++) { const q = quilts[of[i]]; if (!q || closed?.[of[i]]) continue; const [every, high] = q, u = uv[i * 2], v = uv[i * 2 + 1] / every, k = Math.floor(v), f = v - k, side = f < 0.5 ? 0 : 1, near = Math.min(f, 1 - f) * every, round = (4 * f * (1 - f)) ** 0.5, fold = Math.exp(-near / (every * 0.2)), e = rim && rim[i] >= 0 ? rim[i] : 1;
-    const crinkle = bumps(u / (every * 0.32) + k * 7.3, k * 2 + side + 50.5) * 0.65 + bumps(u / (every * 0.17) + 9, k * 2 + side + 90.5) * 0.35 - 0.5; out[i] = Math.max(0, high * (round * (0.86 + 0.28 * bumps(u / (every * 0.9), v * 1.3 + 20)) + fold * crinkle * 1.1 * Math.min(1, near / (every * 0.06))) * Math.min(1, e / (every * 0.22)) ** 0.5); } return out;
+    const crinkle = bumps(u / (every * 0.32) + k * 7.3, k * 2 + side + 50.5) * 0.65 + bumps(u / (every * 0.17) + 9, k * 2 + side + 90.5) * 0.35 - 0.5; out[i] = (0.004 + Math.max(0, high * (round * (0.86 + 0.28 * bumps(u / (every * 0.9), v * 1.3 + 20)) + fold * crinkle * 1.1 * Math.min(1, near / (every * 0.06))))) * Math.min(1, e / (every * 0.22)) ** 0.5; } return out;
 }

@@ -13,7 +13,7 @@ export class Fine {
     for (let l = 0; l < this.level; l++) {
       const many = quads.length / 4, most = n + many * 5, start = new Int32Array(most + 1), from = new Int32Array(n * 9 + many * 28), share = new Float32Array(from.length), uv2 = new Float32Array(most * 2), of2 = new Uint8Array(most); let c = 0, k = 0; const rim2 = rim && new Float32Array(most); rim2?.set(rim!); uv2.set(uv.subarray(0, n * 2)); of2.set(of.subarray(0, n));
       // Where an edge turns inwards, three squares meet. Such a point stays too, or the edge would come off the piece that it is sewn to.
-      const corner = new Uint8Array(n); for (let i = 0; i < quads.length; i++) corner[quads[i]]++;
+      const corner = new Uint8Array(n); for (let i = 0; i < quads.length; i++) corner[quads[i]]++; for (const i of m.meets ?? []) corner[i] = 3;
       // Along a line of points: three make the place of an old point smooth, two make a new one between them. The ends of a line stay where they are. The core adds up what comes more than once.
       const along = (i: number, a: number, w: number) => { const p = nb[i * 4 + a], q = nb[i * 4 + a + 1]; if (p < 0 || q < 0 || corner[i] === 3) { from[k] = i; share[k++] = w; return; } from[k] = p; share[k++] = w * 0.125; from[k] = i; share[k++] = w * 0.75; from[k] = q; share[k++] = w * 0.125; };
       const shut = m.closed?.some((q) => q) ? closedOf(quads, of, m.closed, n) : undefined, put = (l: [number, number][]) => { for (const [i, w] of l) { from[k] = i; share[k++] = w; } };
