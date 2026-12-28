@@ -26,6 +26,8 @@ vec3 there(vec3 p,bool fine_){float y=p.y,R=girth(max(y,0.));vec2 d=p.xz-lean(ma
     float e=r/R;s.z+=.045*exp(-abs(e-1.15)*3.)*(.6+1.3*max(n3(q*w*5.+7.,SEED_+7),0.));}
   // The ring at the foot: water thrown out and up, falling back in plumes.
   float c=r/WHI.z,ring=exp(-(c-1.3)*(c-1.3)*1.7)*smoothstep(0.,.3,UP),tall=WHI.z*(.4+.85*puff(spin(d,-GONE*.25)*w*1.5+WT*.3))*ring+.4;if(y<tall*4.&&c<4.){vec2 g=spin(d,-GONE*.42);vec3 v=vec3(g.x,y*.8-WT*4.,g.y)*w;float n=n3(v*3.,SEED_+8)*.7+n3(v*7.,SEED_+9)*.5+(fine_?n3(v*17.,SEED_+10)*.32+n3(v*43.,SEED_+12)*.2:0.);float x=.8-y/tall*.75-max(y/tall-1.6,0.)*.8+n*1.9;x*=smoothstep(3.2,1.5,c);float m=smoothstep(.1,1.2,x)*ring;s.x+=m*.38;s.y=mix(s.y,1.,m);s.z+=.07*ring*exp(-max(y,0.)/(tall*1.1))*smoothstep(4.,2.2,y/tall)*max(.35+1.6*n,0.);}
+  // Close over the sea the wind tears spindrift off it.
+  if(c<5.5&&c>.9){float over=y-whirled(p.xz);if(over<9.){vec2 g=spin(d,-GONE*.2);s.z+=.1*exp(-max(over,0.)*.42)*smoothstep(5.5,2.2,c)*max(0.,.25+1.5*n3(vec3(g.x,y*.5,g.y)*w*2.6,SEED_+13)+.6*n3(vec3(g.x,y,g.y)*w*8.,SEED_+14));}}
   // Mist hangs around all of it and is drawn along.
   if(c<6.){vec2 g=spin(d,-GONE*.15);s.z+=.011*smoothstep(0.,.5,UP)*exp(-max(c-1.,0.)*.85)*exp(-max(y,0.)/(WHI.z*2.6))*(1.+1.4*n3(vec3(g.x,y*.6-WT,g.y)*w*1.3,SEED_+11));}
   return s;}
@@ -34,11 +36,11 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);o=texelFetch(BEHIND,f,0);vec2 v=u*2.-
   // A tube round the column, wide enough for its lean.
   float reach=WHI.z*5.,A=dot(d.xz,d.xz);vec2 e=EYE.xz-WHI.xy;float B=dot(e,d.xz),C=dot(e,e)-reach*reach,D=B*B-A*C;if(D<=0.)return;D=sqrt(D);float t0=max((-B-D)/A,0.),t1=(-B+D)/A;if(d.y>0.)t1=min(t1,(CLOUDS*1.02-EYE.y)/d.y);
   // Not deeper than to the sea.
-  if(d.y<.02){float t=t0;for(int i=0;i<40;i++){vec3 p=EYE+d*t;float over=p.y-whirled(p.xz);if(over<.0){t1=min(t1,t);break;}t+=max(over*.8,(t1-t0)/60.);if(t>t1)break;}}if(t1<=t0)return;
+  float ends=1e6;if(d.y<.02){float t=t0;for(int i=0;i<40;i++){vec3 p=EYE+d*t;float over=p.y-whirled(p.xz);if(over<.0){t1=min(t1,t);ends=t;break;}t+=max(over*.8,(t1-t0)/60.);if(t>t1)break;}}if(t1<=t0)return;
   float dt=(t1-t0)/float(STEPS),t=t0+dt*dither(gl_FragCoord.xy+SEEDS*5.588),through=1.;vec3 sum=vec3(0.);
-  for(int i=0;i<STEPS*2;i++){if(t>t1||through<.01)break;vec3 p=EYE+d*t;vec2 m=p.xz-lean(max(p.y,0.));float r=length(m),R=girth(max(p.y,0.));/* Short steps where the water is, long ones where there is only mist. */float near=abs(r-R)-R*.75,step_=clamp(near*.6,dt*.32,dt*1.6);step_=min(step_,mix(dt*.5,dt*1.6,smoothstep(WHI.z*1.,WHI.z*2.2,max(p.y,r-WHI.z*1.4))));vec3 s=there(p,true);if(s.x>.02)step_=min(step_,dt*.36);float thick=s.x*1.1+s.z*.55;if(thick>.0008){float a=1.-exp(-thick*step_);
+  for(int i=0;i<STEPS*2;i++){if(t>t1||through<.01)break;vec3 p=EYE+d*t;vec2 m=p.xz-lean(max(p.y,0.));float r=length(m),R=girth(max(p.y,0.));/* Short steps where the water is, long ones where there is only mist. */float near=abs(r-R)-R*.75,step_=clamp(near*.6,dt*.32,dt*1.6);step_=min(step_,mix(dt*.5,dt*1.6,smoothstep(WHI.z*1.,WHI.z*2.2,max(p.y,r-WHI.z*1.4))));vec3 s=there(p,true);if(s.x>.02)step_=min(step_,dt*.36);float thick=s.x*1.1+s.z*.55;/* Where it meets the sea in front of it, its foam runs out into that of the sea. */if(ends<1e5)thick*=smoothstep(0.,.42,(ends-t)/WHI.z*(.5+1.1*puff(p.xz*.33+WT)));if(thick>.0008){float a=1.-exp(-thick*step_);
       float shade=0.;for(int j=1;j<4;j++){vec3 z=there(p+SUN*WHI.z*.13*float(j*j),false);shade+=(z.x*.5+z.z*.5)*WHI.z*.13*float(2*j-1);}float lit=exp(-shade*.8)*.8+.2*exp(-shade*.12);
-      float up=.55+.45*smoothstep(-.2,1.,there(p,false).x-there(p+vec3(0.,WHI.z*.1,0.),false).x);vec3 white=SKYC*(.42*up+.06+.12*lit)+SUNC*lit*.8,deep=BODY*(SKYC*1.6*up+SUNC*lit*1.3)+SKYC*.035;float w=s.x>.0?mix(s.y,1.,s.z*.55/thick):1.;vec3 c=mix(deep,white,w*w*(3.-2.*w));
+      float up=.55+.45*smoothstep(-.2,1.,there(p,false).x-there(p+vec3(0.,WHI.z*.1,0.),false).x);vec3 white=SKYC*(.42*up+.06+.12*lit)+SUNC*lit*.8,deep=BODY*(SKYC*1.6*up+SUNC*lit*1.3)+SKYC*.035;float w=s.x>.0?mix(s.y,1.,s.z*.55/(s.x*1.1+s.z*.55)):1.;vec3 c=mix(deep,white,w*w*(3.-2.*w));
       // Up there it goes into the clouds, and far away everything takes the colour of the air.
       vec3 air=clouds(normalize(vec3(d.x,max(d.y,.02),d.z)),EYE,SKYC);c=mix(c,air,max(1.-exp(-t/HAZE),smoothstep(.62,1.,p.y/CLOUDS)*.95));sum+=through*c*a;through*=1.-a;}t+=step_;}
   o=vec4(o.rgb*through+sum,1.);}`.replaceAll('SEED_', '70');
