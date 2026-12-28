@@ -30,6 +30,7 @@ export class FineWater implements Pick<Water, 'n' | 'h' | 'size' | 'tank' | 'ste
     g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t.t, 0); g.pixelStorei(g.PACK_ALIGNMENT, 1); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, d); g.bindFramebuffer(g.FRAMEBUFFER, null);
     const at = (i: number) => (d[i] * 256 + d[i + 1]) / 65535; for (let i = 0; i < d.length; i += 8) { const r = at(i + 6) * 0.008; if (r > 0) out.push((at(i) * core.n[0] - 1) * h - size[0] / 2, (at(i + 2) * core.n[1] - 1) * h, (at(i + 4) * core.n[2] - 1) * h - size[2] / 2, r); } return Float32Array.from(out);
   }
+  /** Whether a film plays, and time counts more than being exactly the same every time. */ set quick(x: boolean) { this.core.quick = x; }
   step(s: Pool, dt: number) { this.core.step(s, dt); }
   reset() { this.core.reset(); this.got = -1; }
   drop() { this.core.drop(); this.card.free(this.blank, this.t, this.little?.t); if (this.little) this.card.g.deleteFramebuffer(this.little.f); }
