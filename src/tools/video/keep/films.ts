@@ -6,15 +6,15 @@ import { Shelf, roomOf, type Kept } from './shelf';
 let shelf_: Shelf | undefined; export const shelf = () => (shelf_ ??= new Shelf(roomOf(typeof navigator === 'undefined' ? undefined : (navigator as { deviceMemory?: number }).deviceMemory, typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)));
 /** The finished pictures of one node, as the player showed them. */
 export class Film {
-  readonly clock = new Clock(); private pics = new Map<number, { word: string; pack: Pack; k: Kept; /** It is known to look as the graph says now. */ sure: boolean }>(); private look = ''; /** The graph that was looked at last. */ graph?: unknown;
+  readonly clock = new Clock(); private pics = new Map<number, { word: string; pack: Pack; k: Kept; /** It is known to look as the graph says now. */ sure: boolean }>(); private look = ''; private worn: (n: number) => string = () => ''; /** The graph that was looked at last. */ graph?: unknown;
   constructor(readonly of: string, private packer: Packer, private fps: number) {}
   set(sig: string, made: (n: number) => string) { this.clock.set(sig, made); }
   /** Everything that decides how it looks. When it changes, each picture has to show that it still fits. */
-  dress(look: string) { if (look === this.look) return; this.look = look; this.pics.forEach((x) => { x.sure = false; }); }
+  dress(look: string, word: (n: number) => string) { this.worn = word; if (look === this.look) return; this.look = look; this.pics.forEach((x) => { x.sure = false; }); }
   /** Whether everything up to picture `n` is made as the graph says now. Takes a few milliseconds at most, and says no while it does not know. */
   private holds(n: number) { const h = this.clock.holds(n + 1, 3); if (h.over && h.many <= n) for (const [m, x] of [...this.pics]) if (m >= h.many) shelf().let(x.k); return h.many > n; }
   /** After a change: finds out what still holds, for a few milliseconds. */
-  check() { this.holds(this.clock.length - 1); }
+  check() { this.holds(this.clock.length - 1); const t = performance.now(); for (const [n, x] of this.pics) { if (x.sure || n >= this.clock.known) continue; x.sure = x.word === this.worn(n); if (!x.sure) { shelf().let(x.k); continue; } if (performance.now() - t > 4) return; } }
   /** Picture `n`, if it is there and looks as `word` says. */
   find(n: number, word: string): Pack | undefined { const x = this.pics.get(n); if (!x || !this.holds(n)) return undefined; x.sure = x.word === word; return x.sure ? x.pack : undefined; }
   /** Keeps what the canvas shows as picture `n`. */
