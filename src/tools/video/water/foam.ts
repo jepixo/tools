@@ -63,7 +63,7 @@ void main(){int i=gl_VertexID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(F,f
   // Small bubbles are not worth a point each: on the water they are part of the layer of foam, and under it they make the water white.
   if(!fly&&w<(on?1.5:.9))return;
   vec3 x=(p.xyz-1.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),d=x-EYE,g=v.xyz*H;float z=dot(d,AZ);if(z<.02)return;vec2 T=vec2(TALL*TALL*ASP,TALL*TALL),q=vec2(dot(d,AX),dot(d,AY))/T/z,go=vec2(dot(g,AX),dot(g,AY))/(TALL*TALL)/z*.5*TALLPX*OPEN;
-  float px=SIZE*(fly?.5:on?1.3:.7)*w/(z*TALL)*TALLPX,wide=max(px,1.),a=min(1.,px*px)*smoothstep(0.,.06,p.w);vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-max(0.,far-at_-(on?SIZE*8.:0.))*MURK);
+  float px=/* A bubble that floats bursts before it gets wider than a centimetre or so. */min(SIZE*(fly?.5:on?1.3:.7)*w,on?.006:1.)/(z*TALL)*TALLPX,wide=max(px,1.),a=min(1.,px*px)*smoothstep(0.,.06,p.w);vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-max(0.,far-at_-(on?SIZE*8.:0.))*MURK);
   a*=smoothstep(TRIM,TRIM+max(FADE,.25),(p.x-1.)*H+(TRIM>0.||FADE>0.?0.:9.));if(FADE>0.){vec3 e=min(p.xyz-1.,vec3(N.n)-1.-p.xyz)*H;a*=smoothstep(0.,FADE,min(e.x,e.z));}/* A single bubble is seen from close by, however fine the picture is. */if(!fly)a*=smoothstep(.014,.03,px/TALLPX);if(a<.004)return;
   float run=fly?min(length(go),wide*1.4+1.5):0.,size=wide+run;sort=fly?1.:on?2.:3.;way=vec4(run>.01?go/run:vec2(1.,0.),run/size,wide/size);sun=vec4(dot(SUN,normalize(AX)),dot(SUN,normalize(AY)),-dot(SUN,normalize(AZ)),size);if(on)way=vec4(0.,0.,max(.45,abs(normalize(d).y)),1.);
   float dark=0.;for(int k=1;k<6;k++)dark+=clamp(.6-tri(FI,p.xyz*2.+SUN*float(k)*1.6,M).x,0.,1.);
@@ -81,25 +81,25 @@ float net(vec2 p,int m,int s){vec2 i=floor(p),f=p-i;float a=9.,b=9.;for(int y=-1
 float all_(vec2 q){float a=net(q*16.,16,1),b=net(q*40.,40,2),c=net(q*96.,96,5);float w=max(1.-smoothstep(.0,.55,a),(1.-smoothstep(0.,.5,b))*.8);return clamp(w*.85+(1.-smoothstep(0.,.5,c))*.3,0.,1.);}
 // The pattern, and which way it leans.
 void main(){float a=all_(u);vec2 e=vec2(1./256.,0.);o=vec4(a,vec2(all_(u+e)-a,all_(u+e.yx)-a)*.5+.5,1.);}`;
-/** Seconds after which the pattern of the foam starts anew. */
-const TURN = 3;
+/** Seconds after which the pattern of the foam starts anew. A second one starts more often, for where the water pulls the first out of shape. */
+const TURN = 3, SOON = 0.7;
 export class Foam {
-  private p: Pair; private v: Pair; private air: Tex; private net?: Tex; private layer: Tex; private way: Pair; private rings: Pair; private at: number; readonly side: number;
-  constructor(private card: Card, private n: Grid, most: number) { this.side = Math.ceil(Math.sqrt(most)); this.p = card.pair(this.side, this.side, 'rgba32'); this.v = card.pair(this.side, this.side); this.air = card.tex(n.w, n.h); this.at = 0; const [x, , z] = n.n; this.layer = card.tex(x * FINE, z * FINE); this.way = card.pair(x * 2, z * 2); this.rings = card.pair(x * 2, z * 2); this.reset(); }
-  reset() { this.card.clear(this.p.a, this.p.b, this.v.a, this.v.b, this.air, this.layer, this.way.a, this.way.b, this.rings.a, this.rings.b); }
-  drop() { this.card.free(this.p, this.v, this.air, this.net, this.layer, this.way, this.rings); }
+  private p: Pair; private v: Pair; private air: Tex; private net?: Tex; private layer: Tex; private way: Pair; private soon: Pair; private rings: Pair; private at: number; readonly side: number;
+  constructor(private card: Card, private n: Grid, most: number) { this.side = Math.ceil(Math.sqrt(most)); this.p = card.pair(this.side, this.side, 'rgba32'); this.v = card.pair(this.side, this.side); this.air = card.tex(n.w, n.h); this.at = 0; const [x, , z] = n.n; this.layer = card.tex(x * FINE, z * FINE); this.way = card.pair(x * 2, z * 2); this.soon = card.pair(x * 2, z * 2); this.rings = card.pair(x * 2, z * 2); this.reset(); }
+  reset() { this.card.clear(this.p.a, this.p.b, this.v.a, this.v.b, this.air, this.layer, this.way.a, this.way.b, this.soon.a, this.soon.b, this.rings.a, this.rings.b); }
+  drop() { this.card.free(this.p, this.v, this.air, this.net, this.layer, this.way, this.soon, this.rings); }
   get places() { return this.p.a; }
   /** Where the water takes in air. */ get stirred() { return this.air; }
   step(k: Froth, w: Around, dt: number, steps: number) {
     const c = this.card, i = (x: number) => ({ i: x }), N = w.N, SIDE = i(this.side), H = w.H; this.at = w.time; c.run(AIR, [this.air], { U: w.U, B: w.B, T: w.T, W: w.W, N, H });
     c.run(MOVE, [this.p.b, this.v.b], { LAY: this.layer, F: this.p.a, G: this.v.a, P: w.P, V: w.V, U: w.U, B: w.B, A: this.air, W: w.W, N, LO: w.LO, HI: w.HI, QA: w.calm?.[0] ?? [0, 0, 0], QB: w.calm?.[1] ?? [0, 0, 0], DT: dt, H, GRAV: w.gravity, MUCH: k.much, LIFE: k.life, RISE: k.rise, MANY: w.many, SIDE: i(w.side), STEP: i(steps + w.seed * 9973) }); [this.p.a, this.p.b] = [this.p.b, this.p.a]; [this.v.a, this.v.b] = [this.v.b, this.v.a];
     c.clear(this.layer); c.points(LIE, LAIN, this.side ** 2, [this.layer], { F: this.p.a, G: this.v.a, B: w.B, N, H, SIZE: k.size, LIFE: k.life, CELL: H / FINE, SIDE });
-    c.turn(CARRY, this.way, 'D', { U: w.U, B: w.B, N, DT: dt, TI: w.time, TURN });
+    for (const [way, TURN_] of [[this.way, TURN], [this.soon, SOON]] as const) c.turn(CARRY, way, 'D', { U: w.U, B: w.B, N, DT: dt, TI: w.time, TURN: TURN_ });
     // Waves this short run about a third of a metre a second. In one go they may not run further than from cube to cube.
     const cell = H / 2, far = (0.32 * dt) / cell, goes = Math.min(3, Math.max(1, Math.ceil(far / 0.75))), C = Math.min(0.6, (far / goes) ** 2); c.points(DENT, DENTED, this.side ** 2, [this.rings.a], { F: this.p.a, G: this.v.a, N, SIZE: k.size, CELL: cell, SIDE }); for (let j = 0; j < goes; j++) c.turn(RING, this.rings, 'R', { C, KEEP: Math.exp((-dt / goes) * 1.6) });
   }
   /** What the water is drawn with: the layer of foam, how it has moved, its pattern, and rings on the water. */
-  seen(k: Froth): Record<string, Val> { if (!this.net) { const g = this.card.g, t = (this.net = this.card.tex(512, 512, 'rgba8')); g.bindTexture(g.TEXTURE_2D, t.t); for (const w of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, w, g.REPEAT); this.card.run(NETS, [t], {}); g.bindTexture(g.TEXTURE_2D, t.t); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); } const t = (this.at / TURN) % 1; return { LAY: this.layer, WAY: this.way.a, NET: this.net, RIN: this.rings.a, NETM: k.size * 32, TURNS: Math.abs(2 * t - 1), FOAMY: 1 }; }
+  seen(k: Froth): Record<string, Val> { if (!this.net) { const g = this.card.g, t = (this.net = this.card.tex(512, 512, 'rgba8')); g.bindTexture(g.TEXTURE_2D, t.t); for (const w of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, w, g.REPEAT); this.card.run(NETS, [t], {}); g.bindTexture(g.TEXTURE_2D, t.t); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); } const turns = (s: number) => Math.abs(2 * ((this.at / s) % 1) - 1); return { LAY: this.layer, WAY: this.way.a, SOON: this.soon.a, NET: this.net, RIN: this.rings.a, NETM: k.size * 32, TURNS: turns(TURN), TURNS2: turns(SOON), FOAMY: 1 }; }
   /** Adds the drops and bubbles up into a picture: their light, and how much they cover. */
   draw(to: Tex, k: Froth, eye: Record<string, Val>) { this.card.clear(to); this.card.points(FLAKE, SOFT, this.side ** 2, [to], { ...eye, LIFE: k.life, F: this.p.a, G: this.v.a, SIDE: { i: this.side }, SIZE: k.size, OPEN: 1 / 700, RES: [to.w, to.h] }); }
 }
