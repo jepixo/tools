@@ -1,0 +1,11 @@
+/* Seams over a sewing pattern. */
+.pt-seams path { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.pt-seams.is-on path { stroke-width: 5; opacity: .9; }
+.pt-seams .is-chosen path { stroke-width: 7; opacity: 1; }
+.pt-seams text { font-size: 12px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.pt-seams circle { stroke: #fff; stroke-width: 1.5; }
+.pt-seams path.pt-tie, .pt-seams .is-chosen path.pt-tie { stroke-width: 1.5; stroke-dasharray: 5 5; opacity: .8; }
+.pt-seams > .pt-tie, .pt-seams .pt-first, .pt-seams .pt-hot { stroke: var(--hue); }
+.pt-seams path.pt-first { stroke-width: 7; opacity: 1; } .pt-seams path.pt-hot { stroke-width: 7; opacity: .45; }
+.pt-seams path.pt-wedge { stroke: var(--hue); stroke-width: 2; fill: color-mix(in srgb, var(--hue) 25%, transparent); }
+.pt-long { font-size: 13.5px; white-space: nowrap; }

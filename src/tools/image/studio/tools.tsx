@@ -9,6 +9,7 @@ import { addStrokes } from '../../../studio/inks';
 import { canLive, strokeFrom } from '../../../studio/strokes';
 import { mirrors, steer } from '../../../studio/guide';
 import { measured } from './drawing';
+import { PATTERN_TOOLS, SEWING, sewing } from '../../../studio/pattern/Sewing';
 import { make, type Node, type Rect, type Sub } from '../../../studio/model';
 import { zoom, type Gesture, type ToolAt } from '../../../studio/Stage';
 import { add, curPage, endGesture, forget, get, selected, set, undo, type Tool } from '../../../studio/store';
@@ -23,6 +24,7 @@ export const TOOLS: Partial<Record<Tool, [string, Icon, string?, string?]>> = {
   bucket: ['Fill', IconBucketDroplet, 'G'], gradient: ['Gradient', IconGradienter], pick: ['Colour picker', IconColorPicker, 'I'],
   pen: ['Pen', IconVectorBezier, 'P'], nodes: ['Points', IconVectorSpline, 'N'], pencil: ['Pencil', IconPencil, 'K'], rect: ['Rectangle', IconRectangle, 'R'], ellipse: ['Ellipse', IconCircle, 'O'], polygon: ['Polygon', IconPolygon], star: ['Star', IconStar], line: ['Line', IconLine], arrow: ['Arrow', IconArrowUpRight],
   measure: ['Measure', IconRuler2, 'U', 'Drag to see a length and an angle'], text: ['Text', IconLetterT, 'T'], frame: ['Picture frame', IconPhotoSquareRounded, 'F', 'A box that waits for a picture'], table: ['Table', IconTable],
+  sew: [...SEWING.sew], dart: [...SEWING.dart],
   highlight: ['Highlight', IconHighlight, undefined, 'Drag over the words'], whiteout: ['Cover up', IconSquareFilled, undefined, 'A white patch. What is under it stays in the file'], redact: ['Redact', IconEyeOff, undefined, 'What is under it is gone for good once saved as a PDF'], field: ['Form field', IconForms, undefined, 'Drag to make a field that can be filled in'], check: ['Tick box', IconCheckbox],
 };
 export type Slot = Tool | Tool[];
@@ -45,7 +47,7 @@ export const SETS: Record<string, { name: string; tools: Slot[] }> = {
 };
 /** The tools for what is selected, as on a phone. */
 export function fitting(s: Node[], mask: boolean, base?: string): Slot[] {
-  if (mask) return ['select', 'brush', 'eraser', AREA, SMART, 'hand']; const t = new Set(s.map((n) => n.type));
+  if (mask) return ['select', 'brush', 'eraser', AREA, SMART, 'hand']; if (boardOf(get().doc, get().page)?.kind === 'pattern') return PATTERN_TOOLS; const t = new Set(s.map((n) => n.type));
   if (base && (!s.length || t.has('field') || t.has('redact'))) return SETS[base].tools; if (!s.length) return ['select', 'page', AREA, SMART, PAINT, ['pen', 'pencil'], SHAPES, 'text', 'frame', 'table', INK, 'pick', 'hand', 'zoom'];
   if (s.length > 1) return ['select', SHAPES, 'text', 'bucket', 'pick', 'hand']; if (t.has('image')) return ['select', 'crop', AREA, SMART, MEND, PAINT, 'eraser', SOFT, TONE, INK, 'pick', 'hand'];
   if (t.has('text')) return ['select', 'text', 'gradient', 'bucket', 'pick', SHAPES, 'hand']; if (t.has('table')) return ['select', 'table', 'text', 'pick', 'hand']; if (t.has('adjust')) return ['select', 'brush', 'eraser', AREA, SMART, 'hand'];
@@ -62,6 +64,7 @@ let lastEnd: (XY & { page: string }) | null = null;
 /** What the tools of this studio do when the pointer goes down. The others are left to the canvas itself. */
 export function begin(e: React.PointerEvent, at: ToolAt): Gesture | boolean | void {
   const { tool, brush, view } = get(), { p, page } = at, key = `g:${tool}${performance.now()}`, how = e.shiftKey && e.altKey ? 'cross' : e.shiftKey ? 'add' : e.altKey ? 'cut' : get().how;
+  if (tool === 'sew' || tool === 'dart') return sewing(e, at);
   if (isPaint(tool)) {
     if (e.altKey) { if (tool === 'clone') { source.at = p; source.by = null; set({}); toast('Now paint where the copy goes'); } else colourAt(e.clientX, e.clientY); return true; }
     if (tool === 'clone' && !source.at && !source.by) { if (e.pointerType === 'mouse') toast('Hold Alt and click what you want to copy first'); else { source.at = p; set({}); toast('Now paint where the copy goes'); } return true; }

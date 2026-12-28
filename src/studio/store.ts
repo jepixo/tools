@@ -11,7 +11,7 @@ import { merged } from '../tools/video/model';
 
 export type Tool = 'select' | 'hand' | 'text' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'line' | 'arrow' | 'pen' | 'pencil' | 'highlight' | 'whiteout' | 'redact' | 'table' | 'field' | 'check' | 'brush' | 'eraser' | 'blur' | 'bucket' | 'wand' | 'gradient' | 'pick' | 'crop' | 'nodes' | More;
 /** Tools of the full image studio. */
-export type More = 'marquee' | 'oval' | 'lasso' | 'quick' | 'magic' | 'clone' | 'heal' | 'smudge' | 'mixer' | 'melt' | 'dodge' | 'burn' | 'sponge' | 'sharpen' | 'zoom' | 'frame' | 'page' | 'measure';
+export type More = 'marquee' | 'oval' | 'lasso' | 'quick' | 'magic' | 'clone' | 'heal' | 'smudge' | 'mixer' | 'melt' | 'dodge' | 'burn' | 'sponge' | 'sharpen' | 'zoom' | 'frame' | 'page' | 'measure' | /** On sewing patterns. */ 'sew' | 'dart';
 /** Everything a brush can do. Whatever is left out keeps its plain value. */
 export interface Brush {
   size: number; hard: number; /** How strong the whole stroke is. */ flow: number; tolerance: number; name?: string;
