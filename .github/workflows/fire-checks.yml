@@ -32,7 +32,7 @@ jobs:
     if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2' || github.ref_name == 'fire-checks-3'
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 150
-    strategy: { fail-fast: false, max-parallel: 5, matrix: { include: [{ name: fire23, what: 'studio/fire studio/places' }, { name: rest23, what: 'studio/tracker studio/graph studio/groups' }, { name: old23, what: 'studio/reopen studio/exports studio/old' }] } }
+    strategy: { fail-fast: false, max-parallel: 5, matrix: { include: [{ name: road6, what: 'studio/road --retries 0', close: 1 }, { name: track24, what: 'studio/tracker studio/places' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
