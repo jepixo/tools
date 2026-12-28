@@ -109,6 +109,9 @@ The water makes its foam, drops and bubbles itself (`water/foam.ts`). In a scene
 ### Painted flames, smoke and spray
 They have no surface that strokes could stay on, so their layer is painted by itself (`Painted.over`): strokes at places spread over the picture take colour and thickness from the layer, lie along its streaks, and are laid anew twelve times a second.
 
+### Patches of gathered light
+What a patch brings is judged by all that its ray carries, not by how bright it is after being blurred: under a soft lamp each is very faint, and there are a hundred thousand of them. Where they are blurred further than they lie apart, one in 4, 16 or more stands for its neighbours, and one white patch for all colours. Pictures that are kept add them up in full numbers where the graphics card can do that. Each patch is as slanted as what it lands on, so that the test for how deep it lies holds at its edges too.
+
 ## Nodes
 - **Scene**: takes things (simulations and objects), lamps, surroundings and the camera, and gives the picture. Look is a choice on it.
 - **Object**: ball, box, tube, ring, cone, cloth stand, or a file (glTF, OBJ). It is also a Solid, so the same ball can catch cloth and be seen.
