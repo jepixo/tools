@@ -22,6 +22,8 @@ const near = (x: number, d: number) => { const k = 10 ** d; return Math.round(x 
 const opened = new WeakMap<NonNullable<Track['cam']>, Solved>();
 export const cameraIn = (t: Track): Solved | undefined => { const c = t.cam; if (!c) return undefined; let s = opened.get(c); if (!s) opened.set(c, (s = solvedLike({ times: c.times, every: c.every, shots: c.shots.map((q): Shot => ({ r: q.slice(0, 9) as Shot['r'], t: q.slice(9, 12) as V3 })), points: c.points.map(([id, ...p]) => ({ id, p })), focal: c.focal, bend: c.bend, high: t.high, error: c.error, turns: c.turns, told: c.told }))); return s; };
 
+/** All that is known of a camera that was solved since the studio was opened: also the ways of its spots over the picture, which are not written down. */
+export const whole = new WeakMap<NonNullable<Track['cam']>, Solved>();
 /** What is written down of a solved camera. Not every spot is needed to put things into the scene. */
 export function written(s: Solved, all: { id: number; p: V3 }[], most = 500): NonNullable<Track['cam']> {
   const step = Math.max(1, all.length / most), points = Array.from({ length: Math.min(most, all.length) }, (_, i) => all[Math.floor(i * step)]).map(({ id, p }): [number, number, number, number] => [id, ...near3(p, 5)]);
@@ -89,6 +91,8 @@ export function spotAt(t: Track, c: Chain, now: number, tall = 1): Spot | undefi
 /** On something that was followed by itself. It has no space around it that is known, only its surface, and how far back its parts are. */
 function onThing(t: Track, c: Chain, now: number, tall: number): Spot | undefined {
   const h = t.things[+c.out.slice(5) - 1]; if (!h?.list.length) return undefined; const n = c.places[0], a = n ? anchorOf(n) : { at: h.list[h.at].p.reduce((q, p) => [q[0] + p[0] / 4, q[1] + p[1] / 4], [0, 0]) as Pt, t: h.list[h.at].t, wide: 0.3, how: 0 }, p0 = cornersOf(h, a.t), step = Math.hypot(p0[1][0] - p0[0][0], (p0[1][1] - p0[0][1]) * t.high) / WIDE;
+  // Straight on it, without a place: just what lies between its corners.
+  if (!n) { const p = cornersOf(h, now), mid = (l: Pt[]): Pt => l.reduce((q, x) => [q[0] + x[0] / 4, q[1] + x[1] / 4], [0, 0] as Pt), long = (l: Pt[]) => Math.hypot(l[1][0] - l[0][0], (l[1][1] - l[0][1]) * t.high), lean = (l: Pt[]) => (Math.atan2((l[1][1] - l[0][1]) * t.high, l[1][0] - l[0][0]) * 180) / Math.PI; return { at: mid(p), size: long(p) / (long(p0) || 1), turn: lean(p) - lean(p0), spin: 0, wide: long(p), quad: p, lay: () => undefined }; }
   // What the sliders move is counted on the thing itself, as it was seen at that moment.
   let at = a.at, size = 1, turn = 0, wide = a.wide; c.places.forEach((x, i) => { const r = (turn * Math.PI) / 180, X = D(x, 'side', 0) * step * size, Y = -(D(x, 'ahead', 0) + D(x, 'off', 0)) * step * size; at = [at[0] + X * Math.cos(r) - Y * Math.sin(r), at[1] + (X * Math.sin(r) + Y * Math.cos(r)) / t.high]; size *= D(x, 'size', 1); turn += D(x, 'turn', 0); if (i) wide *= D(x, 'wide', 0.3) / 0.3; });
   const key = `${at.map((v) => v.toFixed(5))}/${a.t}`; let m = ways.get(h); if (!m) ways.set(h, (m = new Map())); let way = m.get(key); if (!way) { if (m.size > 60) m.clear(); m.set(key, (way = along(h, t.high, a.t, at))); } const [k, part] = held(h, now), w0 = way[k], w1 = way[k + 1] ?? w0; if (!w0) return undefined; const mix = (p: number, q: number) => p + (q - p) * part, w = { at: [mix(w0.at[0], w1.at[0]), mix(w0.at[1], w1.at[1])] as Pt, size: mix(w0.size, w1.size), turn: mix(w0.turn, w1.turn) };
