@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useSyncExternalStore } fr
 import type { Fn, Key } from '../media/keys';
 import { shiftOf, type Spot } from './auto';
 import type { Device, Param } from './devices';
-import type { Loudness, Piece, Project, Rig, Settings, Tap, Track } from './mixer';
+import type { Cell, Loudness, Piece, Player, Project, Rig, Settings, Tap, Track } from './mixer';
 import type { Own } from './synth/instruments';
 import type { Note } from './time';
 import { clamp } from '../media/small';
@@ -37,17 +37,22 @@ export interface Studio {
 }
 /** An instrument with its knobs set: a preset. */
 export interface Ready { kind: string; name: string; p?: Record<string, number>; own?: Own; /** Effects that come with it. */ fx?: Device[] }
+/** Notes that are open in the note editor: those of a clip, or of a pattern on a track. */
+export interface Sheet { key: string; track: string; name: string; notes: Note[]; /** Beats. */ span: number; clip?: Piece; scene?: string }
 export interface Band {
   /** Tempo, bars, key and scale. */ tune: (p: Partial<Settings>, tag?: string) => void;
   /** Gives a track an instrument, a new one if there is none to give it to. Returns the track. */ cast: (r: Ready, into?: string) => string;
   setInst: (track: string, fn: (l: Device[]) => Device[], tag?: string) => void;
   /** Puts notes on a track. Returns the clip. */ write: (track: string, name: string, notes: Note[], span: number, at?: number, long?: number) => string;
-  setNotes: (clip: string, fn: (l: Note[]) => Note[], tag?: string, more?: Partial<Piece>) => void;
+  /** Changes the open notes, and with them every clip that shares them. */ setNotes: (at: Pick<Sheet, 'track' | 'clip' | 'scene'>, fn: (l: Note[]) => Note[], tag?: string, span?: number) => void;
+  /** The pattern that is worked on. It comes into being with its first note. */ scene: string; setScene: (id: string) => void; addScene: (from?: string) => string; dropScene: (id: string) => void; nameScene: (id: string, name: string) => void;
+  setCell: (track: string, scene: string, cell: Cell | undefined, tag?: string) => void; /** Lays a pattern on the timeline, on every track that plays in it. */ place: (scene: string, at: number, times?: number) => void; /** Gives a clip notes of its own. */ part: (clip: string) => void;
+  /** Plays patterns, as they are or each track its own. */ player: Player; /** Lays what was started by hand on the timeline. */ capture: () => void;
   /** Makes sound out of notes. */ bounce: (track: string, clip?: string) => Promise<void>;
   /** Keys held down by hand, whether on the screen, the computer or a MIDI keyboard. */ strike: (p: number, v?: number, track?: string) => void; release: (p: number) => void; wheel: (w: { mod?: number; bend?: number; press?: number }) => void;
   /** Lets a preset be heard without putting it anywhere. */ audition: (r: Ready, notes?: number[]) => void; hush: () => void;
   down: Set<number>; hear: (f: () => void) => () => void; tick: boolean; setTick: (v: boolean) => void; show: (panel: string, opt?: Record<string, unknown>) => void;
-  /** The clip whose notes are open: the picked one, or the last on the picked track. */ sheet?: Piece;
+  sheet?: Sheet;
 }
 export const StudioContext = createContext<Studio>(null as unknown as Studio);
 export const useStudio = () => useContext(StudioContext);

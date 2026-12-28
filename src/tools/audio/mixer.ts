@@ -11,17 +11,21 @@ import { barOf, beatOf, bpmOf, notesOf, sameNotes, type Note } from './time';
 export interface Piece extends Moving {
   id: string; name: string; buffer: AudioBuffer; /** Where in the file the buffer begins, when it holds only a part of it. */ zero?: number; start: number; from: number; to: number; fadeIn: number; fadeOut: number;
   /** In decibels, or as a share of the full sound when it is `plain`, which is how the video studio counts. */ gain: number; plain?: boolean; /** Makes no sound. */ off?: boolean; fx: Device[];
-  /** Notes for the track's instrument, in beats from the start of the clip. Such a clip has no sound of its own. */ notes?: Note[]; /** How many beats of notes there are. A longer clip plays them again. */ span?: number;
+  /** Notes for the track's instrument, in beats from the start of the clip. Such a clip has no sound of its own. */ notes?: Note[]; /** How many beats of notes there are. A longer clip plays them again. */ span?: number; /** The pattern it belongs to. All clips of a pattern on a track hold the same notes. */ cell?: string;
   /** The voice it wears, and how it sounded before. */
   voice?: { id: string; buffer: AudioBuffer; from: number; to: number };
 }
-export interface Track extends Moving { id: string; name: string; hue: string; gain: number; pan: number; muted: boolean; solo: boolean; clips: Piece[]; fx: Device[]; /** A bus has no clips: it plays what other tracks send to it. */ bus?: boolean; /** Instruments that play the notes on it, all at once. */ inst?: Device[]; sends: Record<string, number> }
+/** What one track plays in a pattern: notes, or a stretch of sound that goes round. */
+export interface Cell { id: string; name: string; span: number; notes?: Note[]; buffer?: AudioBuffer; from?: number; gain?: number }
+/** A pattern: it has a cell on every track that plays in it, and can be started by itself or laid on the timeline. */
+export interface Scene { id: string; name: string }
+export interface Track extends Moving { id: string; name: string; hue: string; gain: number; pan: number; muted: boolean; solo: boolean; clips: Piece[]; fx: Device[]; /** A bus has no clips: it plays what other tracks send to it. */ bus?: boolean; /** Instruments that play the notes on it, all at once. */ inst?: Device[]; /** What it plays in each pattern. */ cells?: Record<string, Cell>; sends: Record<string, number> }
 /** What holds for the whole project. An export starts from these. */
 export interface Settings { rate: number; bits: 16 | 24 | 32; /** Loudness an export is brought to, in LUFS. 0 leaves it as mixed. */ loud: number;
   bpm: number; /** Beats in a bar, and which note a beat is. */ beats: number; unit: number; /** The key the song is in, and its scale by its place in the list. */ key: number; scale: number; /** How late every second sixteenth comes. */ swing: number; /** Counts in bars and not in seconds. */ bars?: boolean }
 export const SET: Settings = { rate: 48000, bits: 24, loud: 0, bpm: 120, beats: 4, unit: 4, key: 0, scale: 0, swing: 0 };
 export const RATES = [44100, 48000, 88200, 96000], LOUD: [number, string][] = [[0, 'As mixed'], [-14, 'Streaming, -14 LUFS'], [-16, 'Podcast, -16 LUFS'], [-23, 'Broadcast, -23 LUFS']];
-export interface Project { set?: Partial<Settings>; tracks: Track[]; master: { gain: number; fx: Device[] } & Moving }
+export interface Project { set?: Partial<Settings>; scenes?: Scene[]; tracks: Track[]; master: { gain: number; fx: Device[] } & Moving }
 export const MASTER = 'master';
 export const EMPTY: Project = { tracks: [], master: { gain: 1, fx: [] } };
 
@@ -83,7 +87,7 @@ interface Strip { insts: Map<string, Player_>; chain: Chain; clips: GainNode; ga
 const glide = (p: AudioParam, v: number, now: number, first: boolean) => { if (first) p.value = v; else p.setTargetAtTime(v, now, 0.015); };
 
 /** One clip being played. `gate` can cut the sound off before its plugins, `cut` after them. */
-interface Bit { of: string; vol: GainNode; src: AudioBufferSourceNode; shape: GainNode; gate: GainNode; cut: GainNode; chain?: Chain; hold?: DelayNode; old?: boolean }
+interface Bit { of: string; track: string; vol: GainNode; src: AudioBufferSourceNode; shape: GainNode; gate: GainNode; cut: GainNode; chain?: Chain; hold?: DelayNode; old?: boolean }
 /** The whole project as an audio graph. Playing and exporting both use it, so they sound the same. */
 export class Rig {
   units = new Map<string, Unit>(); strips = new Map<string, Strip>(); master: Chain; gain: GainNode; tap?: Tap; loud?: AudioWorkletNode; late = 0;
@@ -120,7 +124,7 @@ export class Rig {
   /** Hands out the notes from `from` on, which is heard at `at`. `keep` leaves what sounds already, `cut` ends it there. */
   private score(p: Project, from: number, at: number, keep = false, cut = false, only?: (t: Track) => boolean) {
     const ctx = this.ctx, zero = origin.get(ctx) ?? 0;
-    for (const t of p.tracks) { const s = this.strips.get(t.id); if (!s || (!t.inst && !s.insts.size) || (only && !only(t))) continue; const wait = at - from + this.lateOf(t) / ctx.sampleRate, list = heard(t, p.tracks) ? notesOf(p, t, from) : []; for (let i = 0; i < list.length; i += 5) list[i] += wait; this.told.set(t.id, list); s.insts.forEach((v) => { if (!only) v.box.say({ k: 'time', ...this.beat(keep ? at : 0) }); v.box.say({ k: 'play', list, zero, ...(keep && { from: at + this.lateOf(t) / ctx.sampleRate, cut }) }); }); }
+    for (const t of p.tracks) { const s = this.strips.get(t.id); if (!s || (!t.inst && !s.insts.size) || this.staged.has(t.id) || (only && !only(t))) continue; const wait = at - from + this.lateOf(t) / ctx.sampleRate, list = heard(t, p.tracks) ? notesOf(p, t, from) : []; for (let i = 0; i < list.length; i += 5) list[i] += wait; this.told.set(t.id, list); s.insts.forEach((v) => { if (!only) v.box.say({ k: 'time', ...this.beat(keep ? at : 0) }); v.box.say({ k: 'play', list, zero, ...(keep && { from: at + this.lateOf(t) / ctx.sampleRate, cut }) }); }); }
   }
   private trial?: { box: Voicebox; out: GainNode; id: string; timer: number };
   /** Lets an instrument be heard that is on no track yet, such as a preset in the library. */
@@ -131,6 +135,15 @@ export class Rig {
   away() { const t = this.trial; if (!t) return; this.trial = undefined; clearTimeout(t.timer); t.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02); setTimeout(() => { t.box.die(); t.out.disconnect(); }, 150); }
   /** The instruments on a track, as they sound now. */
   boxes(track: string) { return [...(this.strips.get(track)?.insts.values() ?? [])].map((v) => v.box); }
+  /** Tracks that play patterns now and not what lies on the timeline. */
+  staged = new Set<string>();
+  /** Notes for one track, on the clock of the context. From `at` on they take the place of all that was to come. `cut` ends what sounds at that moment. */
+  feed(id: string, list: number[], at: number, cut: boolean) { const s = this.strips.get(id), zero = origin.get(this.ctx) ?? 0; s?.insts.forEach((v) => v.box.say({ k: 'play', list, zero, from: at, cut })); if (cut) for (const b of this.bits) if (b.track === id && !b.old) { b.old = true; const now = this.ctx.currentTime, g = b.gate.gain; g.setValueAtTime(1, Math.max(at - 0.004, now)); g.linearRampToValueAtTime(0, Math.max(at, now + 0.004)); try { b.src.stop(Math.max(at, now + 0.01)); } catch { /* over already */ } } }
+  /** A stretch of sound that goes round and round from `at` on. */
+  round(id: string, c: Cell, long: number, at: number, late = 0) {
+    const s = this.strips.get(id); if (!s || !c.buffer) return; const ctx = this.ctx, src = ctx.createBufferSource(), g = () => ctx.createGain(), shape = g(), vol = g(), gate = g(), cut = g(), from = c.from ?? 0; src.buffer = c.buffer; src.loop = true; src.loopStart = from; src.loopEnd = Math.min(c.buffer.duration, from + long); vol.gain.value = toAmp(c.gain ?? 0);
+    src.connect(shape).connect(vol).connect(gate).connect(cut).connect(s.clips); src.start(at, from + (late % Math.max(0.01, src.loopEnd - from))); this.bits.push({ of: c.id, track: id, vol, src, shape, gate, cut });
+  }
   /** Notes were changed while the song goes on. */
   renote(p: Project, t: number, which: (t: Track) => boolean) { const at = this.ctx.currentTime + 0.02; this.score(p, at - (origin.get(this.ctx) ?? 0), at, true, false, which); void t; }
   /** For an export: every instrument with all its notes and movements in hand from the start. */
@@ -163,7 +176,7 @@ export class Rig {
   start(p: Project, from: number, at: number, on = false) {
     const { tracks } = p, ctx = this.ctx; origin.set(ctx, at - from); if (this.live) { this.rolling = true; this.score(p, from, at, on, on); } if (this.live) this.units.forEach((u) => u.guts.clock?.(at - from, at));
     for (const track of tracks) {
-      const strip = this.strips.get(track.id)!, most = this.lateOf(track);
+      if (this.staged.has(track.id)) continue; const strip = this.strips.get(track.id)!, most = this.lateOf(track);
       for (const c of track.clips) {
         if (c.off || c.notes) continue; const len = lengthOf(c), skip = Math.max(0, from - c.start); if (skip >= len) continue;
         const src = ctx.createBufferSource(), shape = ctx.createGain(), when = (local: number) => at + c.start + local - from, vol = ctx.createGain(); vol.gain.value = ampOf(c); src.buffer = c.buffer; src.connect(shape);
@@ -171,7 +184,7 @@ export class Rig {
         shape.gain.setValueAtTime(level(skip), when(skip)); for (const p of [c.fadeIn, len - c.fadeOut, len]) if (p > skip && (c.fadeIn || c.fadeOut)) shape.gain.linearRampToValueAtTime(level(p), when(p));
         const gate = ctx.createGain(), cut = ctx.createGain(); shape.connect(vol).connect(gate); if (this.live && skip > 0) { gate.gain.setValueAtTime(0, when(skip)); gate.gain.linearRampToValueAtTime(1, when(skip) + 0.004); }
         let end: AudioNode = gate, chain: Chain | undefined, hold: DelayNode | undefined; if (c.fx.length) { chain = new Chain(ctx, this.units); chain.sync(c.fx); gate.connect(chain.input); end = chain.output; }
-        const wait = most - (chain?.late ?? 0); if (wait > 0) { hold = ctx.createDelay(1); hold.delayTime.value = wait / ctx.sampleRate; end.connect(hold); end = hold; } end.connect(cut).connect(strip.clips); const into = c.from + skip - (c.zero ?? 0); if (into >= 0) src.start(when(skip), into, len - skip); else src.start(when(skip) - into, 0, Math.max(0, len - skip + into)); this.bits.push({ of: c.id, vol, src, shape, gate, cut, chain, hold });
+        const wait = most - (chain?.late ?? 0); if (wait > 0) { hold = ctx.createDelay(1); hold.delayTime.value = wait / ctx.sampleRate; end.connect(hold); end = hold; } end.connect(cut).connect(strip.clips); const into = c.from + skip - (c.zero ?? 0); if (into >= 0) src.start(when(skip), into, len - skip); else src.start(when(skip) - into, 0, Math.max(0, len - skip + into)); this.bits.push({ of: c.id, track: track.id, vol, src, shape, gate, cut, chain, hold });
       }
     }
   }
@@ -234,10 +247,12 @@ const nameOf = (b: AudioBuffer) => { if (!names.has(b)) names.set(b, nextName++)
 export const laid = (p: Project) => p.tracks.map((t) => `${t.id}:${t.clips.filter((c) => !c.notes).map((c) => [nameOf(c.buffer), c.off ? 1 : 0, c.start, c.from, c.to, c.fadeIn, c.fadeOut, ...c.fx.map((d) => d.id)].join()).join(';')}`).join('|');
 
 export interface Loudness { m: number; s: number; i: number; top: number; l: number; r: number; alike: number }
+/** A pattern on a track: `until` is how far its notes are handed out. */
+export interface Cue { scene: string | null; start: number; until: number }
 export class Player {
   clock = new Clock(); playing = false; loop = false; range: { a: number; b: number } | null = null; rig?: Rig; loud?: Loudness;
   /** While recording, time runs on past the last clip. */
-  open = false; /** Ticks along with the beat. */ tick = false; /** A loop is about to start over. */ private turning = false; private ticked = 0;
+  open = false; /** What plays patterns: which one on each track, and since when. A track that is there without one keeps still. */ stage = new Map<string, Cue>(); /** Every start of a pattern, so that what was played can be laid on the timeline. */ log: { track: string; scene: string | null; at: number }[] = []; private hears = new Set<() => void>(); /** Ticks along with the beat. */ tick = false; /** A loop is about to start over. */ private turning = false; private ticked = 0;
   onState = () => undefined as void;
   private project = EMPTY; private raf = 0; private beat = 0; private zero = 0; /** When moving knobs were last turned. */ private seen = 0; private asked = 0; private sig = '';
 
@@ -245,31 +260,60 @@ export class Player {
   load(p: Project) {
     const was = this.project, sig = `${laid(p)}@${bpmOf(p)}`, same = sig === this.sig; this.project = p; this.sig = sig; if (this.rig) tempo.set(getAudioContext(), bpmOf(p)); this.rig?.sync(allAt(p, this.clock.t)); if (!same && bpmOf(was) !== bpmOf(p) && was.tracks.length) this.clock.set((this.clock.t * bpmOf(was)) / bpmOf(p));
     if (this.playing && same && this.rig) { const other = (k: Track) => { const o = was.tracks.find((x) => x.id === k.id); return !!k.inst && (!o || heard(o, was.tracks) !== heard(k, p.tracks) || !sameNotes(was, p, o, k)); }; if (p.tracks.some(other)) { if (this.turning) void this.play(); else this.rig.renote(p, this.clock.t, other); } }
+    if (this.playing && same) this.stage.forEach((c, id) => { const of = (l: Track[]) => l.find((x) => x.id === id), a = of(was.tracks), b = of(p.tracks); if (a?.cells?.[c.scene ?? ''] !== b?.cells?.[c.scene ?? ''] || (a && b && heard(a, was.tracks) !== heard(b, p.tracks))) this.refeed(id); });
     if (this.playing && !same) void this.play(); else if (!same && !totalOf(p.tracks)) this.clock.set(0);
   }
   resetLoud() { this.loud = undefined; this.rig?.loud?.port.postMessage('reset'); }
   async play(from = this.clock.t) {
     const ask = ++this.asked, ctx = getAudioContext(), rig = await this.boot(); if (ctx.state === 'suspended') await ctx.resume(); if (ask !== this.asked) return;
-    const total = totalOf(this.project.tracks); if (!total && !this.open) { this.stop(); return; }
-    cancelAnimationFrame(this.raf); rig.hush(); if (!this.open && from >= total - 0.01) from = 0; rig.sync(allAt(this.project, from)); const at = ctx.currentTime + 0.04, late = rig.late / ctx.sampleRate; this.zero = at - from + late; rig.start(allAt(this.project, from), from, at); this.seen = 0; this.clock.set(from);
+    const total = totalOf(this.project.tracks), staged = this.stage.size > 0; if (!total && !this.open && !staged) { this.stop(); return; }
+    cancelAnimationFrame(this.raf); rig.hush(); if (!this.open && !staged && from >= total - 0.01) from = 0; rig.staged = new Set(this.stage.keys()); rig.sync(allAt(this.project, from)); const at = ctx.currentTime + 0.04, late = rig.late / ctx.sampleRate; this.zero = at - from + late; rig.start(allAt(this.project, from), from, at); this.stage.forEach((c) => { const bar = this.bar(); c.start = Math.floor(from / bar + 1e-6) * bar; c.until = c.start; }); this.pump(from, true); this.seen = 0; this.clock.set(from);
     if (!this.playing) { this.playing = true; this.onState(); }
     // Screen frames pause in a hidden tab, so a timer keeps time as well.
     let next: { a: number; b: number } | null = null; this.turning = false; this.ticked = Math.ceil(from / this.unit() - 1e-3);
     const step = () => {
       if (ask !== this.asked) return; if (ctx.currentTime - this.seen > 0.012 && anyMoving(this.project)) { setEase(this.seen ? Math.min(0.08, (ctx.currentTime - this.seen) * 0.6) : 0); rig.move(this.project, Math.max(from, ctx.currentTime + 0.012 - this.zero + late), next); setEase(0); this.seen = ctx.currentTime; }
-      const t = Math.max(from, ctx.currentTime - this.zero), end = totalOf(this.project.tracks), a = this.range?.a ?? 0, b = Math.min(this.range?.b ?? end, end), round = this.loop && !this.open && from < b && b - a > 0.02;
+      const t = Math.max(from, ctx.currentTime - this.zero), end = totalOf(this.project.tracks), a = this.range?.a ?? 0, b = Math.min(this.range?.b ?? end, end), round = this.loop && !this.open && !this.stage.size && from < b && b - a > 0.02;
       if (next && (!round || next.a !== a || next.b !== b)) { void this.play(Math.min(t, end)); return; }
       if (round) {
         if (!next && t < b && t > b - 0.3) { next = { a, b }; this.turning = true; rig.again(allAt(this.project, a), a, Math.max(ctx.currentTime + 0.005, this.zero - late + b)); }
         if (t >= b) { if (!next) { void this.play(a); return; } this.zero += b - a; from = a; next = null; this.turning = false; this.ticked = Math.ceil(a / this.unit() - 1e-3); this.clock.set(Math.max(a, ctx.currentTime - this.zero)); return; }
       }
+      if (this.stage.size) this.pump(t);
       if (this.tick) this.beats(t, next ? next.b : Infinity); else this.ticked = Math.ceil(t / this.unit());
-      if (t >= end && !this.open) { this.stop(); this.clock.set(0); return; }
+      if (t >= end && !this.open && !this.stage.size) { this.stop(); this.clock.set(0); return; }
       this.clock.set(t);
     };
     const tick = () => { step(); if (ask === this.asked) this.raf = requestAnimationFrame(tick); };
     clearInterval(this.beat); this.beat = window.setInterval(step, 100); this.raf = requestAnimationFrame(tick);
   }
+  private bar() { return barOf(this.project) * beatOf(this.project); }
+  hearStage = (f: () => void) => { this.hears.add(f); return () => { this.hears.delete(f); }; };
+  private told() { this.hears.forEach((f) => f()); }
+  /** Hands out the notes of patterns a little ahead of time, round after round. */
+  private pump(t: number, first = false) {
+    const rig = this.rig; if (!rig) return; const beat = beatOf(this.project), late = rig.late / getAudioContext().sampleRate, to = (s: number) => this.zero - late + s;
+    this.stage.forEach((c, id) => {
+      const k = this.project.tracks.find((x) => x.id === id), cell = c.scene ? k?.cells?.[c.scene] : undefined; if (!k || !cell) return; const long = cell.span * beat;
+      if (cell.buffer) { if (c.until === c.start) { rig.round(id, cell, long, Math.max(getAudioContext().currentTime, to(Math.max(c.start, t))), Math.max(0, t - c.start)); c.until = Infinity; } return; }
+      for (let n = 0; c.until < t + 0.35 && n < 64; n++) { const a = c.until; if (a + long > t) { const list = this.cellNotes(k, cell, a, a + long, first ? t : a - 1); for (let i = 0; i < list.length; i += 5) list[i] = to(list[i]); rig.feed(id, list, to(a), a === c.start && !first); } c.until = a + long; }
+    });
+  }
+  private cellNotes(k: Track, cell: Cell, a: number, b: number, from: number) { return heard(k, this.project.tracks) ? notesOf(this.project, { ...k, clips: [{ ...pieceOf(cell.name, silent(), a), to: b - a, notes: cell.notes ?? [], span: cell.span }] }, Math.max(from, a - 1)) : []; }
+  /** The notes of a pattern were changed while it plays. */
+  private refeed(id: string) {
+    const c = this.stage.get(id), k = this.project.tracks.find((x) => x.id === id), cell = c?.scene ? k?.cells?.[c.scene] : undefined; if (!c || !k || !this.rig || cell?.buffer) return;
+    const now = getAudioContext().currentTime + 0.02, late = this.rig.late / getAudioContext().sampleRate, t = now - this.zero + late; if (!cell) { this.rig.feed(id, [], now, true); return; }
+    const long = cell.span * beatOf(this.project), list: number[] = [], from = c.start + Math.max(0, Math.floor((t - c.start) / long)) * long; let a = from; for (let n = 0; a < Math.max(t + 0.35, from + long) && n < 64; n++, a += long) list.push(...this.cellNotes(k, cell, a, a + long, t)); for (let i = 0; i < list.length; i += 5) list[i] += this.zero - late; this.rig.feed(id, list, now, false); c.until = a;
+  }
+  /** Starts a pattern on some tracks on the next bar, or at once while nothing plays. Null brings a track to rest. */
+  launch(list: { track: string; scene: string | null }[], only = false) {
+    const live = this.playing && !!this.rig, bar = this.bar(), t = this.clock.t, at = live ? Math.ceil((t + 0.08) / bar) * bar : 0; if (only) for (const id of this.stage.keys()) if (!list.some((x) => x.track === id)) list = [...list, { track: id, scene: null }]; if (!live) this.log = [];
+    for (const { track, scene } of list) { this.stage.set(track, { scene, start: at, until: at }); this.log.push({ track, scene, at }); if (live) { this.rig!.staged.add(track); this.rig!.feed(track, [], this.zero - this.rig!.late / getAudioContext().sampleRate + at, true); } }
+    this.told(); if (live) this.pump(t); else void this.play(0);
+  }
+  /** Back to what lies on the timeline. */
+  song() { if (!this.stage.size) return; this.stage.clear(); if (this.rig) this.rig.staged = new Set(); this.told(); if (this.playing) void this.play(); }
   private unit() { return beatOf(this.project) * (4 / (this.project.set?.unit ?? 4)); }
   /** Short clicks a little ahead of time, a higher one on every first beat. */
   private beats(t: number, end: number) {

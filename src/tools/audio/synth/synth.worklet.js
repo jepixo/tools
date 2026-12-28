@@ -411,7 +411,7 @@ class Voice {
   constructor(prog, part, eng) { this.part = part; this.eng = eng; const { list, made } = build(prog.sound, prog.sound.parts[part].order, prog.amounts, (a, o) => prog.pre.made.get(a)?.outs[o]); this.list = list; this.made = made; this.sends = prog.buses.filter((b) => made.has(b.a)).map((b) => ({ o: made.get(b.a).outs[b.o], to: b.to })); this.on = false; this.seed = 1; this.envs = list.filter((p) => p instanceof Env); }
   dice(i) { return dice(this.seed * 31 + i); }
   start(ev, soft) {
-    if (!soft) { this.seed = Math.round(ev.p * 131 + ev.n * 7) + 1; this.free = this.eng.now; } this.on = true; this.gate = true; this.ev = ev; this.key = Math.round(ev.p); this.goal = ev.p; if (!soft) this.vel = ev.v; this.gain = ev.g; this.end = ev.t + ev.d; this.quiet = 0; this.age = 0; this.fade = 1; this.dying = false; if (!soft) this.born = true;
+    if (!soft) { this.seed = Math.round(ev.p * 131 + ev.n * 7) + 1; this.free = this.eng.now; } this.on = true; this.gate = true; this.ev = ev; this.key = Math.round(ev.p); this.goal = ev.p; if (!soft) this.vel = ev.v; this.gain = ev.g; this.end = ev.t + ev.d; this.quiet = 0; this.age = 0; this.fade = 1; this.dying = false; this.slide = null; if (!soft) this.born = true;
     if (this.at === undefined || !this.eng.ctl.glide) this.at = ev.p; if (!soft && this.eng.ctl.glide && this.eng.lastNote !== undefined && !this.eng.ctl.mono) this.at = this.eng.lastNote; this.note = this.at + this.eng.shift(); this.eng.lastNote = ev.p;
     if (!soft) for (const p of this.list) { turn(p, this.eng.prog.amounts); p.start(this, false); }
   }
@@ -419,7 +419,7 @@ class Voice {
   /** Gone within a few milliseconds. */
   kill() { this.dying = true; this.gate = false; }
   run() {
-    const e = this.eng, gl = e.ctl.glide; if (gl && this.at !== this.goal) { const d = this.goal - this.at; this.at = Math.abs(d) < 0.01 ? this.goal : this.at + d * (1 - Math.exp((-BT * 5) / gl)); } else this.at = this.goal; this.note = this.at + e.shift(); this.age += BT;
+    const e = this.eng, gl = e.ctl.glide, sl = this.slide; if (sl) { const x = Math.min(1, (e.now - sl.t) / sl.d); this.at = sl.from + (sl.to - sl.from) * x; if (x >= 1) this.slide = null; } else if (gl && this.at !== this.goal) { const d = this.goal - this.at; this.at = Math.abs(d) < 0.01 ? this.goal : this.at + d * (1 - Math.exp((-BT * 5) / gl)); } else this.at = this.goal; this.note = this.at + e.shift(); this.age += BT;
     const A = e.prog.amounts; for (const p of this.list) { turn(p, A); p.run(this, e); } this.born = false;
     const f0 = this.fade, f1 = this.dying ? Math.max(0, f0 - 0.2) : 1, g0 = f0 * this.gain, dg = (f1 * this.gain - g0) * IB; this.fade = f1; let top = 0;
     for (const { o, to } of this.sends) { if (o.move) { to.v = o.v; continue; } const L = o.L, R = o.R, two = R !== L || to.R !== to.L; if (two && to.R === to.L) { to.two(); to.R.set(to.L); } if (g0 === 1 && dg === 0) { for (let i = 0; i < B; i++) { to.L[i] += L[i]; if (two) to.R[i] += R[i]; } } else for (let i = 0; i < B; i++) { const g = g0 + dg * (i + 1); to.L[i] += L[i] * g; if (two) to.R[i] += R[i] * g; } for (let i = 0; i < B; i += 5) { const a = Math.abs(L[i]) + Math.abs(R[i]); if (a > top) top = a; } if (!(top < 1e6)) { this.on = false; return; } }
@@ -482,8 +482,9 @@ class Synth extends AudioWorkletProcessor {
   later(e) { let i = this.q; while (i < this.queue.length && this.queue[i].t <= e.t) i++; this.queue.splice(i, 0, { ...e, part: true }); }
   /** Lets go of live notes. */
   off(which) { this.held = this.held.filter((h) => !which(h)); this.queue = this.queue.slice(this.q).filter((e) => !(e.live !== undefined && which(e))); this.q = 0; for (const v of this.voices) if (v.on && v.gate && which(v.ev)) { v.end = this.now; } if (this.ctl.mono) this.stack = this.stack.filter((e) => !which(e)); }
-  /** Really starts a note. */
+  /** Really starts a note. A level below nothing marks a slide: it moves what sounds to its key, for as long as it lasts. */
   sound(ev) {
+    if (ev.g < 0) { let far = null; const mine = this.voices.filter((v) => v.on && v.gate && !v.dying && v.ev.live === undefined); for (const v of mine) if (far === null || Math.abs(v.goal - ev.p) < Math.abs(far)) far = ev.p - v.goal; for (const v of mine) { v.slide = { from: v.at, to: v.goal + far, t: this.now, d: Math.max(0.005, ev.d) }; v.goal = v.slide.to; } return true; }
     const parts = this.prog.sound.parts; let hit = false;
     for (let k = 0; k < parts.length; k++) {
       const p = parts[k], key = Math.round(ev.p); if (key < p.lo || key > p.hi) continue; hit = true; if (p.choke) for (const v of this.voices) if (v.on && !v.dying && parts[v.part].choke === p.choke) v.kill(); const e = p.root !== undefined ? { ...ev, p: p.root } : ev;
