@@ -1,5 +1,6 @@
 import type { ColourNode } from '../nodes';
 import { hash } from '../keep/clock';
+import { clothNews } from '../cloth/news';
 import { Film, shelf } from '../keep/films';
 import { Packer, type Pack } from '../keep/pictures';
 import type { Ask, Baked, Shot } from '../fire/fires';
@@ -50,7 +51,7 @@ export class Runs {
     if (!b) { const work = kind.make(card, now, sim, q); if (!work) return undefined; b = { work, frame, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), /* The newest one, or it would be the first to be let go. */ used: ++this.turn }; this.runs.set(key, b); this.few(); }
     b.used = ++this.turn; const run = b, { work } = b, live = q.how === 'live', over = (part = false) => { work.reset(part && !run.skip ? { l: now, q, want } : undefined); run.skip = 0; run.clean = true; run.sig = sig; };
     const step = () => { const i = work.steps + run.skip - pre, m = q.at(q.from + Math.max(0, i) / time.rate), s = kind.sim(m, q.step.id); if (s) work.step(m, q, i / time.rate + time.before, kind.timing(m, s).speed / time.rate); };
-    const keep = beat >= 0 && !q.under && !q.picture && !work.held && (time.rate < 1e-3 || b.jumps) ? this.filmOf(q, now, name, beat, sig, frame) : undefined, had_ = keep?.film.find(keep.n, keep.word); if (had_) return this.replay(b, name, had_, `kept/${keep!.n}/${keep!.word}`);
+    const keep = beat >= 0 && !q.under && !q.picture && !work.held && (time.rate < 1e-3 || b.jumps || q.every) ? this.filmOf(q, now, name, beat, sig, frame) : undefined, had_ = keep?.film.find(keep.n, keep.word); if (had_) return this.replay(b, name, had_, `kept/${keep!.n}/${keep!.word}`);
     // Standing still it draws the full one, but what is kept has to know of a change right away.
     if (q.how === 'still' && q.fps && this.films.has(`${q.layer}/${name}`)) this.filmOf({ ...q, how: 'live' }, now, name, Math.floor(q.t * q.fps + 1e-3), sig, frame)?.film.check();
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else over(true); }
@@ -60,9 +61,10 @@ export class Runs {
     let left = want - work.steps - b.skip;
     if (q.how === 'exact') { if (left < 0 || !b.clean || work.away) { over(); left = want; } for (let i = 0; i < left; i++) { step(); if (i % 6 === 5) card.g.finish(); } left = 0; }
     else if (live) {
-      if (left < 0) { if (left < -time.rate / 2) { over(); left = want; } else { b.skip += left; left = 0; b.clean = false; } }
+      if (left < 0) { if (left < -time.rate / 2 || (q.every && !film?.all)) { over(); left = want; } else { b.skip += left; left = 0; b.clean = false; } }
       // What is owed is made up only while the card keeps pace. A film that waits for its water is worse than water that runs a little slow.
-      if (q.every && left > MOST_LIVE && left < time.rate * 2) { for (let i = 0; i < MOST_LIVE; i++) step(); this.mark(); this.pace = 2; if (had?.stamp) return had.canvas; left = 0; }
+      // With every picture in it the film waits, and what is kept may have carried it far ahead of the simulation.
+      if (q.every && !film?.all && left > MOST_LIVE) { this.pace = 2; const all = left; if (this.idle()) { const n = Math.min(left, Math.max(MOST_LIVE, this.batch)), t0 = performance.now(); let i = 0; for (; i < n && (!i || performance.now() - t0 < 24); i++) step(); left -= i; this.mark(); } if (left > 0) { if (all > time.rate / 4) clothNews.set(run, { text: `Working out the simulation, ${Math.floor((100 * work.steps) / want)}%`, at: performance.now() }); return had?.stamp ? had.canvas : this.draw(b, q, now, name, true); } clothNews.delete(run); }
       if (left > MOST_LIVE) { const most = film?.all || this.idle() ? MOST_LIVE : 0; b.skip += left - most; left = most; b.clean = false; } const t0 = performance.now(); for (let i = 0; i < left; i++) { if ((i && kind.slow && performance.now() - t0 > kind.slow)) { b.skip += left - i; b.clean = false; break; } step(); } this.mark(); left = 0;
     } else {
       const idle = time.idle || !!work.held; if ((left < 0 || !b.clean) && !idle && !film?.all) { over(true); left = want; } if (idle && left <= 0) { if (film?.all || this.idle()) { const now_ = performance.now(), n = work.held && b.beat ? Math.max(1, Math.min(MOST_LIVE, Math.round(((now_ - b.beat) * time.rate) / 1000))) : 1; b.beat = now_; for (let i = 0; i < n; i++) { step(); b.skip--; } b.clean = false; this.mark(); } this.later(q.again); left = 0; }
@@ -70,7 +72,7 @@ export class Runs {
       if (left > 0) this.later(q.again);
     }
     if (q.how === 'still' && q.fps && (time.rate < 1e-3 || film?.all) && left <= 0 && !work.held && !q.under && !q.picture) this.fillSoon(q, key, name); else this.filling = undefined;
-    return this.draw(b, q, now, name, left > 0, film && `${film.mark}@${want}`, film && !film.mark, keep && (!film || film.sure) ? (w, h) => keep.film.put(keep.n, keep.word, w, h, 1) : undefined);
+    return this.draw(b, q, now, name, left > 0, film && `${film.mark}@${want}`, film && !film.mark, keep && (!film || film.sure) && (b.jumps || time.rate < 1e-3 || (b.clean && work.steps === want)) ? (w, h) => keep.film.put(keep.n, keep.word, w, h, 1) : undefined);
   }
   private draw(b: Run, q: Ask, now: ColourNode[], name: string, busy: boolean, mark = '', empty = false, keep?: (w: number, h: number) => void): HTMLCanvasElement {
     const [w, h] = this.sizeOf(q, now), stamp = q.under ? `${++this.pics}` : `${b.sig}#${b.work.steps}/${mark}/${w}x${h}/${this.kind.words(q, now).look}/${[q.behind, ...(q.prints ?? [])].map((s) => this.nameOf(s))}`; let o = b.outs.get(name); if (empty && o?.stamp) return o.canvas;
@@ -109,7 +111,7 @@ export class Runs {
   /** What is ready to be played without any work, for a layer: rows of film time, in seconds from where it begins. */
   rows(layer: string): [number, number][] { return [...this.films].filter(([k]) => k.startsWith(`${layer}/`)).flatMap(([, f]) => f.rows); }
   private names = new WeakMap<Shot, number>(); private nameOf(s?: Shot) { if (!s) return 0; let n = this.names.get(s); if (!n) this.names.set(s, (n = ++this.pics)); return n; }
-  private drop(key: string) { this.runs.get(key)?.work.drop(); this.runs.delete(key); }
+  private drop(key: string) { const b = this.runs.get(key); if (b) clothNews.delete(b); b?.work.drop(); this.runs.delete(key); }
   private few() { if (this.runs.size <= MOST_RUNS) return; const [k] = [...this.runs].sort((a, b) => a[1].used - b[1].used)[0]; this.drop(k); }
   /** Lets go of everything, when the studio is left. */
   quit() { this.filling = undefined; clearTimeout(this.clock_); this.films.forEach((x) => x.drop()); this.films.clear(); for (const k of [...this.runs.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }

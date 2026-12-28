@@ -60,7 +60,7 @@ export class SceneWork implements Work {
   /** Water as a thing. While a film plays its net may be a picture old, because the graphics card is not kept waiting. */
   private wet(l: ColourNode[], q: Ask, all: Float32Array): Thing[] {
     const u = waterIn(l, q.step.id), { water } = this; if (!u || !water) return []; const v = viewIn(u.l, u.id), k = v.stuff, live = q.how === 'live';
-    if (this.skinnedAt !== water.steps || live) { const s = water.surface(v), cells = s.grid.n[0] * s.grid.n[1] * s.grid.n[2], step = cells > (small() ? 3e5 : live ? 1.2e6 : 5e6) ? 2 : 1, had = (this.skin ??= new Skin(this.card)).take(s, step, !live || !this.skinned); if (had) this.skinned = had; this.skinnedAt = live ? -1 : water.steps; }
+    if (this.skinnedAt !== water.steps || live) { const s = water.surface(v), cells = s.grid.n[0] * s.grid.n[1] * s.grid.n[2], step = cells > (small() ? 3e5 : live ? 1.2e6 : 5e6) ? 2 : 1, had = (this.skin ??= new Skin(this.card)).take(s, step, !live || !this.skinned || /* What is kept has to be the water of its own moment. */ !!q.every); if (had) this.skinned = had; this.skinnedAt = live ? -1 : water.steps; }
     if (!this.skinned?.net.tris.length) return []; const thick = k.murk > 5, t = turned([0, 0, v.body.turn[2] - (bodyOf(l, q.step.id).turn[2])]), stuff: Stuff = k.metal > 0.5 ? { colour: k.body, rough: Math.max(0.04, k.rough), metal: 1 } : thick ? { colour: k.body, rough: 0.5, coat: 1, glow: k.glow } : { colour: k.tint.map((x) => Math.min(1, x)) as V3, rough: Math.max(0, k.rough), clear: 1, bend: k.bend, deep: (k.deep * 5) / 3, glow: k.glow };
     return [{ id: 'water', ...this.skinned, stuff, liquid: true, at: both(all, Float32Array.from([...t[0], ...t[1], ...t[2], 0, 0, 0])) }];
   }
