@@ -26,17 +26,18 @@ const BREAK = `uniform sampler2D S,L;uniform float SIZE,CHOP,FOAM,KEEP,GAIN;unif
 void main(){ivec2 c=ivec2(gl_FragCoord.xy);const ivec2 e=ivec2(1,0);float d=CHOP*float(N)/SIZE*.5;vec4 a=at_(c+e.xy),b=at_(c-e.xy),p=at_(c+e.yx),q=at_(c-e.yx);float xx=(a.y-b.y)*d,zz=(p.z-q.z)*d,xz=(p.y-q.y)*d,j=(1.+xx)*(1.+zz)-xz*xz;
   float was=0.;for(int i=0;i<4;i++)was+=texelFetch(L,(c+ivec2(i&1,i>>1)*2-1+N)%N,0).w*.12;was+=texelFetch(L,c,0).w*.52;vec2 g=vec2(a.x-b.x,p.x-q.x)*float(N)/SIZE*.5;o=vec4(g/max(vec2(1.+xx,1.+zz),.35),at_(c).x,min(was*KEEP+clamp((FOAM-j)*2.5,0.,1.)*GAIN,1.4));}`;
 
-const ROWS = 200, ALONG = 224, MANY = 420;
+const ROWS = 200, ALONG = 224;
 /** A net of points that is even on the screen, from the horizon to the feet, laid onto the sea. The far rows are drawn first, so near waves hide what is behind them. */
 const NET = `#ifdef WHIRL
 ${TURNING}
+uniform float ROWN,ALON;
 #endif
 uniform sampler2D A,B;uniform vec3 EYE,AX,AY,AZ;uniform float SA,SB,CHOP,ASP,TALL,HOR,LOW,FAR;out vec3 at_;out vec2 flat_;out float dist;
 vec4 deep(sampler2D s,vec2 q,float l){return textureLod(s,q,l);}
 void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${ROWS}.,x=(float(v>>1)/${ALONG}.*2.-1.)*mix(1.15,3.,smoothstep(.1,.8,row));row=row*row*.35+row*.65;float y=mix(HOR-.002,LOW,row);vec3 d=normalize(AZ+(AX*x*ASP+AY*y));float t=d.y<-1e-4?min(-EYE.y/d.y,FAR):FAR;vec2 q=EYE.xz+d.xz*t;
 #ifdef WHIRL
   // More than half of the rows lie where the sea climbs to the whirl.
-  {float r_=(float(i)+float(v&1))/${MANY}.,away=length(WHI.xy-EYE.xz),n_=max(EYE.y*.55/max(TALL*1.02-HOR*TALL,.05),2.),b_=max(away-WHI.z*7.,n_*1.6),a_=away+WHI.z*7.;x=(float(v>>1)/${ALONG}.*2.-1.)*mix(1.12,2.4,smoothstep(.7,1.,r_));vec2 h_=normalize((AZ+(AX*x*ASP+AY*HOR)).xz);t=r_<.14?1./mix(1./FAR,1./a_,r_/.14):r_<.76?mix(a_,b_,(r_-.14)/.62):1./mix(1./b_,1./n_,(r_-.76)/.24);q=EYE.xz+h_*t;}
+  {float r_=(float(i)+float(v&1))/ROWN,away=length(WHI.xy-EYE.xz),n_=max(EYE.y*.55/max(TALL*1.02-HOR*TALL,.05),2.),b_=max(away-WHI.z*7.,n_*1.6),a_=away+WHI.z*7.;x=(float(v>>1)/ALON*2.-1.)*mix(1.12,2.4,smoothstep(.7,1.,r_));vec2 h_=normalize((AZ+(AX*x*ASP+AY*HOR)).xz);t=r_<.14?1./mix(1./FAR,1./a_,r_/.14):r_<.76?mix(a_,b_,(r_-.14)/.62):1./mix(1./b_,1./n_,(r_-.76)/.24);q=EYE.xz+h_*t;}
 #endif
 
   // Far away many waves fall between two points, and only their average counts.
@@ -134,13 +135,13 @@ export class Sea {
     const c = this.card, s = this.last; if (!s || !this.l.length) return; const W = Math.round(w * rays), T = Math.round(h * rays); if (this.raw?.w !== W || this.raw.h !== T) { c.free(this.raw); this.raw = c.tex(W, T); } c.clear(this.raw);
     const rad = Math.PI / 180, tall = stand?.tall ?? Math.tan((k.eye.wide * rad) / 2), up = k.eye.up * rad, round = k.eye.round * rad, z: V3 = [Math.sin(round) * Math.cos(up), -Math.sin(up), -Math.cos(round) * Math.cos(up)], x: V3 = [Math.cos(round), 0, Math.sin(round)], y: V3 = [x[1] * z[2] - x[2] * z[1], x[2] * z[0] - x[0] * z[2], x[0] * z[1] - x[1] * z[0]], EYE = [k.body.place[0], Math.max(0.3, k.eye.far) + k.body.place[1], k.body.place[2]], mul = (v: V3, q: number) => v.map((n) => n * q) as V3, four = (fn: (l: Lamp) => number[]) => { const d = new Float32Array(16); k.lamps.slice(0, 4).forEach((l, i) => d.set(fn(l), i * 4)); return d; }, FAR = stand ? 2500 : 900;
     if (stand) { z.splice(0, 3, ...stand.z); x.splice(0, 3, ...stand.x); y.splice(0, 3, ...stand.y); EYE.splice(0, 3, ...stand.eye); }
-    const W_: Record<string, Val> = whirl ? { WHI: [...whirl.at, whirl.wide, whirl.fast], WT: whirl.time, CLIMB: whirl.climb, CLOUDS: whirl.clouds, HAZE: whirl.haze } : {}, HOR = -z[1] / Math.hypot(z[0], z[2]);
+    const W_: Record<string, Val> = whirl ? { WHI: [...whirl.at, whirl.wide, whirl.fast], WT: whirl.time, CLIMB: whirl.climb, ROWN: rays > 1 ? 900 : 420, ALON: rays > 1 ? 720 : 300, CLOUDS: whirl.clouds, HAZE: whirl.haze } : {}, HOR = -z[1] / Math.hypot(z[0], z[2]);
     const base: Record<string, Val> = { ...W_, A: this.height[0], B: this.height[1], GA: this.l[0].grad.a, GB: this.l[1].grad.a, SA: this.l[0].size, SB: this.l[1].size, CHOP: s.chop, EYE, AX: mul(x, tall), AY: mul(y, tall), AZ: z, ASP: w / h, TALL: tall, HOR: (stand ? HOR : Math.tan(up)) / tall, LOW: stand ? Math.min(-1.6, HOR / tall - 0.5) : -3.2, FAR, PIC: pic ?? this.none, LOW_: under ?? this.none, HAS: pic ? 1 : 0, UNDER: under ? 1 : 0, CLOUD: k.stuff.cloud, TINT: k.stuff.tint, BODY: k.stuff.body, SKYC: k.sky, SHINE: k.stuff.shine, ROUGH: k.stuff.rough, TI: this.time, EXPO: k.exposure, SHOW: show, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: four((l) => [...(l.kind === 'sun' ? towards(l.round, l.up) : towards(0, 60)), 0]), LC: four((l) => [...mul(l.colour, l.power), 0]) };
     const D = whirl ? '\n#define WHIRL\n' : ''; let all: Tex = this.raw;
     for (let i = 0; i < moments; i++) {
       const raw = this.raw; if (i) { base.WT = whirl!.time + (open * i) / moments; W_.WT = base.WT; }
       if (whirl?.clouds) c.run(SKY, [raw], { ...W_, EYE, AX: base.AX, AY: base.AY, AZ: z, SKYC: k.sky, ASP: w / h }); else if (i) c.clear(raw);
-      c.strips(D + NET, D + SKIN, (ALONG + 1) * 2, whirl ? MANY : ROWS, raw, base); all = over?.(raw, base, (open * i) / moments) ?? raw;
+      c.strips(D + NET, D + SKIN, ((whirl ? (W_.ALON as number) : ALONG) + 1) * 2, whirl ? (W_.ROWN as number) : ROWS, raw, base); all = over?.(raw, base, (open * i) / moments) ?? raw;
       if (moments > 1) { if (this.sum?.a.w !== W || this.sum.a.h !== T) { c.free(this.sum); this.sum = c.pair(W, T); } if (!i) c.clear(this.sum.a); c.turn(ADD, this.sum, 'A', { S: all, PART: 1 / moments }); all = this.sum.a; }
     }
     c.run(FILM, null, { S: all, MANY: { i: Math.max(1, Math.round(rays)) }, SHOW: { i: show } }, [w, h]);
