@@ -3,6 +3,7 @@ import { Fires, type Ask, type Baked, type Shot } from '../fire/fires';
 import type { Card, Tex, V3 } from '../fire/grid';
 import type { Show } from '../fire/look';
 import { isFire, kinOf, pictured } from '../fire/nodes';
+import { FineWater, canDo, ready, wake } from './fine';
 import { WaterPainter, type WaterShow } from './look';
 import { isSea, isWaterPicture, poolAt, poolOf, viewIn, waterEye, waterTiming, windOf } from './nodes';
 import { Runs, bringIn, type Kind, type Work } from './runs';
@@ -11,8 +12,8 @@ import { Water, cubesOf } from './solver';
 
 /** Water as a simulation that `Runs` can keep going. */
 class WaterWork implements Work {
-  private water: Water; private painter: WaterPainter; private stuff?: Tex; private shot?: Shot; private filled = 1; private back?: Tex; private under?: Tex; private seen?: Shot;
-  constructor(private card: Card, l: ColourNode[], sim: ColourNode, q: Ask) { this.water = new Water(card, tankOf(l, sim, q, card)); this.painter = new WaterPainter(card, this.water); }
+  private water: Water | FineWater; private painter: WaterPainter; private stuff?: Tex; private shot?: Shot; private filled = 1; private back?: Tex; private under?: Tex; private seen?: Shot;
+  constructor(private card: Card, l: ColourNode[], sim: ColourNode, q: Ask) { const tank = tankOf(l, sim, q, card); this.water = finer(l, sim) ? new FineWater(card, tank) : new Water(card, tank); this.painter = new WaterPainter(card, this.water); }
   get steps() { return this.water.steps; }
   reset() { this.water.reset(); }
   drop() { this.painter.drop(); this.water.drop(); this.card.free(this.stuff, this.back, this.under); }
@@ -41,6 +42,8 @@ class SeaWork implements Work {
 /** Half of what the camera sees in the middle of the box, for shapes that fill the view. */
 const half = (l: ColourNode[], q: Ask): { half: [number, number]; at: V3 } => { const sim = poolOf(l, q.step.id)!, z = sizeOf(l, sim), eye = waterEye(l, q.step.id), tall = Math.max(z[1], Math.max(z[0], z[2]) * 0.8) * 0.5 * eye.far; return { half: [(tall * q.w) / q.h, tall], at: [eye.aim[0] * z[0], (0.5 + eye.aim[1]) * z[1], 0] }; };
 const NONE = { half: [1, 1] as [number, number], at: [0, 1, 0] as V3 }, bare = (l: ColourNode[], sim: ColourNode) => poolAt(l, sim, 0, false, 1, NONE).tank, sizeOf = (l: ColourNode[], sim: ColourNode) => bare(l, sim).size;
+/** Whether the new core takes it: where the browser has WebGPU, and for what it can do. */
+const finer = (l: ColourNode[], sim: ColourNode) => ready() && canDo(poolAt(l, sim, 0, true, 1, NONE));
 /** The box, as fine as the graphics card can take it. The surface has eight cubes for each of the flow. */
 const tankOf = (l: ColourNode[], sim: ColourNode, _: Ask | undefined, card: Card) => { const t = { ...bare(l, sim) }; for (let i = 0; i < 6; i++) { const n = cubesOf(t).map((x) => (x + 2) * 2), all = n[0] * n[1] * n[2]; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; t.detail = Math.max(24, Math.round(t.detail * 0.8)); } return t; };
 
@@ -50,13 +53,13 @@ const WATER: Kind = {
     const l = q.moving ? q.at(q.from) : now, sim = poolOf(l, q.step.id), run = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []), word = (runs: boolean) => JSON.stringify([kinOf(l, q.step.id).filter((n) => run.has(n.id) === runs).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]), pic = pictured(l, q.step.id);
     return { run: word(true) + (pic && sim && !isSea(sim) ? JSON.stringify(waterEye(l, q.step.id)) : ''), look: word(false), stuff: q.stuff };
   },
-  frame: (l, sim, card) => (isSea(sim) ? 'sea' : JSON.stringify([bare(l, sim), card.most])), make: (card, l, sim, q) => (isSea(sim) ? new SeaWork(card) : cubesOf(bare(l, sim)).some((x) => !(x > 0)) ? undefined : new WaterWork(card, l, sim, q)),
+  frame: (l, sim, card) => (isSea(sim) ? 'sea' : JSON.stringify([bare(l, sim), card.most, finer(l, sim)])), make: (card, l, sim, q) => (isSea(sim) ? new SeaWork(card) : cubesOf(bare(l, sim)).some((x) => !(x > 0)) ? undefined : new WaterWork(card, l, sim, q)),
 };
 
 /** All simulations of the studio, whatever they are made of. Each question goes to those of its kind. */
 export class Sims {
   readonly fire: Fires; readonly water: Runs;
-  constructor(touch: (c: HTMLCanvasElement) => void) { this.fire = new Fires(touch); this.water = new Runs(WATER, touch); }
+  constructor(touch: (c: HTMLCanvasElement) => void) { this.fire = new Fires(touch); this.water = new Runs(WATER, touch); wake(); }
   private of(q: Pick<Ask, 'at' | 'from' | 'step'>) { return isWaterPicture(q.at(q.from).find((n) => n.id === q.step.id)) ? this.water : this.fire; }
   get finding() { return this.fire.finding || this.water.finding; }
   /** Why there is no picture of a node, if there is none. */

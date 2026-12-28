@@ -1,4 +1,4 @@
-import type { V3 } from '../fire/grid';
+import type { Grid, V3 } from '../fire/grid';
 import { turned } from '../fire/look';
 import { FORCE_KINDS, SHAPE_KINDS, type Force, type Shape } from '../fire/solver';
 import { Kit, type Kernel } from './gpu';
@@ -203,6 +203,13 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
   skin(drop = 1) {
     const { d, k, twice } = this; d.queue.writeBuffer(this.params, 120, new Float32Array([drop])); const e = d.createCommandEncoder(); let p = e.beginComputePass(); p.setBindGroup(1, this.asks); const { go, by, wide } = this.ways(p); this.sort(go, by, wide); p.end(); e.clearBuffer(this.buffer('SUMS'), 0, this.cells * 8); e.clearBuffer(this.buffer('Y'));
     p = e.beginComputePass(); p.setBindGroup(1, this.asks); const w = this.ways(p); w.by(twice.bin[this.turn], 0); w.by(k.begin, 4); w.by(twice.put[this.turn], 0); w.by(twice.skin[this.turn], 4); p.end(); d.queue.submit([e.finish()]);
+  }
+  private screen?: { pipe: GPURenderPipeline; group: GPUBindGroup };
+  /** Draws the surface into a canvas as numbers, layer beside layer as `grid` says, so that WebGL can take it from there: how far it is in red and green, how many particles say so in blue. */
+  onto(c: GPUCanvasContext, grid: Grid) {
+    const { d } = this; if (!this.screen) { const module = d.createShaderModule({ code: `@group(0) @binding(0) var<storage,read> Y:array<u32>;@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.,0.,1.);}
+@fragment fn fs(@builtin(position) at:vec4f)->@location(0) vec4f{let M=vec3i(${grid.n});let B=vec3i(${this.b});let f=vec2i(at.xy);let t=f/M.xy;let c=vec3i(f-t*M.xy,t.y*${grid.t[0]}+t.x);var v=vec2f(1.,0.);if(c.z<M.z){let e=c>>vec3u(1u);let q=e>>vec3u(2u);let l=e&vec3i(3);let o=c&vec3i(1);let y=Y[((q.x+B.x*(q.y+B.y*q.z))*64+l.x+4*l.y+16*l.z)*8+o.x+2*o.y+4*o.z];if(y!=0u){v=unpack2x16float(y);}}let n=u32(clamp(v.x*.5+.5,0.,1.)*65535.+.5);return vec4f(f32(n>>8u)/255.,f32(n&255u)/255.,min(v.y/8.,1.),1.);}` }), pipe = d.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] } }); this.screen = { pipe, group: d.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.buffer('Y') } }] }) }; }
+    const e = d.createCommandEncoder(), p = e.beginRenderPass({ colorAttachments: [{ view: c.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] }); p.setPipeline(this.screen.pipe); p.setBindGroup(0, this.screen.group); p.draw(3); p.end(); d.queue.submit([e.finish()]);
   }
   private ways(p: GPUComputePassEncoder) {
     const go: Go = (q, x, y = 1, z = 1) => { p.setPipeline(q.pipe); p.setBindGroup(0, q.group); p.dispatchWorkgroups(Math.ceil(x), Math.ceil(y), Math.ceil(z)); }, by: By = (q, at) => { p.setPipeline(q.pipe); p.setBindGroup(0, q.group); p.dispatchWorkgroupsIndirect(this.args, at * 4); };

@@ -1,7 +1,9 @@
 import { Card, gridOf, type Grid, type Pair, type Tex, type V3 } from '../fire/grid';
 import { spaceOf, towards, viewOf, type Body, type Eye, type Lamp } from '../fire/look';
 import type { Froth } from './foam';
+import type { FineWater } from './fine';
 import type { Water } from './solver';
+type Wet = Water | FineWater;
 
 /** Makes a picture of the water in a box. The particles become one smooth surface, and then one light ray for each point of the picture goes through it: it bends where it enters and where it
  *  leaves, is thrown back where the surface is flat to it, loses colour on its way through the water, and lands on the picture behind. */
@@ -158,13 +160,13 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
 /** A surface over the particles, and the pictures of it. */
 export class WaterPainter {
   private m: Grid; private sum: Tex; private f: Pair; private k: Grid; private blocks: Tex; private deep?: Tex; private made = ''; private raw?: Tex; private far?: Tex; private white?: Tex; private tops?: Tex; private web?: Tex; private wet?: Pair; private wetAt = 0; private none: Tex;
-  constructor(private card: Card, private s: Water) { this.m = gridOf(s.n.n.map((x) => x * FINER) as V3); this.sum = card.tex(this.m.w, this.m.h); this.f = card.pair(this.m.w, this.m.h); this.k = gridOf(this.m.n.map((x) => Math.ceil(x / 4)) as V3); this.blocks = card.tex(this.k.w, this.k.h, 'rgba16', false); this.none = card.tex(1, 1); }
+  constructor(private card: Card, private s: Wet) { this.m = gridOf(s.n.n.map((x) => x * FINER) as V3); this.sum = card.tex(this.m.w, this.m.h); this.f = card.pair(this.m.w, this.m.h); this.k = gridOf(this.m.n.map((x) => Math.ceil(x / 4)) as V3); this.blocks = card.tex(this.k.w, this.k.h, 'rgba16', false); this.none = card.tex(1, 1); }
   drop() { this.card.free(this.sum, this.f, this.blocks, this.deep, this.raw, this.far, this.white, this.tops, this.web, this.wet, this.none); }
   get bytes() { return this.m.w * this.m.h * 24; }
   /** Only worked out again when the water has moved. */
   private skin(k: Pick<View, 'smooth' | 'drop'>) {
     const sig = `${this.s.steps}/${k.smooth}/${k.drop}`; if (sig === this.made) return; this.made = sig; const c = this.card, M = this.m;
-    if (this.s.skin) c.run('uniform sampler2D S;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);}', [this.f.a], { S: this.s.skin }); else { this.deep ??= c.tex(this.s.n.w, this.s.n.h, 'rgba8', false); c.run(DEEP, [this.deep], { B: this.s.full, N: this.s.n }); c.clear(this.sum); c.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, DE: this.deep, N: this.s.n, M, SIDE: { i: this.s.side } }); c.run(FAR, [this.f.a], { S: this.sum, DE: this.deep, M, R: k.drop, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 }); }
+    const made = this.s.skin; if (made) c.run('uniform sampler2D S;uniform float NUMB;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);if(NUMB>.5)o=vec4((o.r*65280.+o.g*255.)/65535.*2.-1.,o.b*8.,0.,0.);}', [this.f.a], { S: made, NUMB: made.form === 'rgba8' ? 1 : 0 }); else { this.deep ??= c.tex(this.s.n.w, this.s.n.h, 'rgba8', false); c.run(DEEP, [this.deep], { B: this.s.full, N: this.s.n }); c.clear(this.sum); c.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, DE: this.deep, N: this.s.n, M, SIDE: { i: this.s.side } }); c.run(FAR, [this.f.a], { S: this.sum, DE: this.deep, M, R: k.drop, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 }); }
     [0.5, 1.5, 1, 0.5, 1, 0.5].slice(0, Math.round(k.smooth) + 1).forEach((WIDE, i) => c.turn(SOFT, this.f, 'F', { M, WIDE, ALL: i ? 0 : 1 })); if (this.s.airy) c.turn(TORN, this.f, 'F', { M, N: this.s.n, BF: this.s.full, NOW: this.s.time, H: this.s.h / FINER }); c.turn(FACE, this.f, 'F', { M }); c.run(BLOCK, [this.blocks], { F: this.f.a, M, K: this.k, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 });
   }
   /** The surface for others that draw it: in `far` how far each fine cube is from it, below 0 in the water, and which way it faces. A place in cubes is a place in the box divided by `h`, plus 2. */
