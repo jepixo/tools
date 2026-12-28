@@ -1,73 +1,32 @@
 name: Fire checks (scratch branch, never merged)
 on:
   push:
-    branches: [fire-checks, fire-checks-page, fire-checks-all, fire-checks-2, fire-checks-3]
+    branches: [fire-checks-3]
 permissions:
   contents: write
 concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
-env:
-  E2E_CHANNEL: chrome
 jobs:
-  page:
-    if: github.ref_name == 'fire-checks-page'
+  same:
+    name: studio (same, old and new)
     runs-on: ubuntu-latest
-    timeout-minutes: 6
-    strategy: { fail-fast: false, matrix: { size: [phone, small] } }
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npx playwright test -c checks/page.config.ts -g ${{ matrix.size }}
-
+      - run: |
+          npx vite build --outDir dist-new > /dev/null
+          git fetch -q --depth 1 origin 26860e5 || git fetch -q --depth 1 origin main
+          rm -rf src && git checkout -q FETCH_HEAD -- src
+          echo "export { EFFECTS } from '../src/tools/video/effects'; export { SHADERS, shadeDials } from '../src/tools/video/shaders'; export { PRIMARY } from '../src/tools/video/nodes';" > checks/old.ts
+          npx esbuild checks/old.ts --bundle --format=esm --platform=node --outfile=checks/old.mjs --log-level=error
+          npx vite build --outDir dist-old > /dev/null
+          node checks/same.mjs
       - name: Lay the pictures on a branch of their own
         if: always()
         run: |
           [ -d out ] || exit 0
-          git checkout -q --orphan fire-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/fire-out-$NAME
-        env: { NAME: "page-${{ matrix.size }}" }
-  studio:
-    if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2' || github.ref_name == 'fire-checks-3'
-    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
-    timeout-minutes: 150
-    strategy: { fail-fast: false, max-parallel: 5, matrix: { include: [{ name: track25, what: 'studio/solver studio/tracker studio/places studio/ride' }, { name: fire24, what: 'studio/fire' }] } }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - if: matrix.name == 'base'
-        run: git fetch -q --depth 1 origin 01c1cc32d7b9106c5a08bdb0006b2d2666399929a489a1f96f5550b6ed6fabfc && git checkout -q FETCH_HEAD
-      - run: npm ci
-      - run: npm run test:e2e -- ${{ matrix.os && '-c mac.config.ts' || '' }} ${{ matrix.what }} 2>&1 | grep -v 'WebServer\|^$'
-        shell: bash
-        env: { NAME: "${{ matrix.name }}", CLOSE: "${{ matrix.close }}", UPTO: "${{ matrix.upto }}" }
-      - if: matrix.old
-        run: |
-          run() { npm run test:e2e -- -c mac.config.ts ${{ matrix.what }} 2>&1 | grep -v 'WebServer\|^$' || true; }
-          git fetch -q --depth 1 origin ${{ matrix.old }}
-          rm -rf src && git checkout -q FETCH_HEAD -- src && BUILD=old run
-          rm -rf src && git checkout -q ${{ github.sha }} -- src && BUILD=new2 run
-          rm -rf src && git checkout -q FETCH_HEAD -- src && BUILD=old2 run
-        shell: bash
-        env: { NAME: "${{ matrix.name }}" }
-
-      - name: Lay the pictures on a branch of their own
-        if: always()
-        run: |
-          [ -d out ] || exit 0
-          git checkout -q --orphan fire-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/fire-out-$NAME
-        env: { NAME: "${{ matrix.name }}" }
-  all:
-    if: github.ref_name == 'fire-checks-all'
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6] } }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run test:e2e -- --shard=${{ matrix.part }}/6 2>&1 | grep -v WebServer
-        shell: bash
+          git checkout -q --orphan fire-out-same && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/fire-out-same
