@@ -11,7 +11,7 @@ float n3(vec3 p,int s){return noise(p,s);}
 vec2 lean(float y){float k=y/CLOUDS,w=WHI.z,t=WT*.35;return WHI.xy+vec2(sin(k*5.-t*1.3)+.5*sin(k*9.+t*2.1),cos(k*4.-t)+.5*sin(k*8.-t*1.7))*w*.45*WILD*min(1.,k*2.)+TILT*CLOUDS*.5*k*(.5+.5*k);}
 float girth(float y){float k=y/CLOUDS;return WHI.z*(.52+.95*k*k+.5*exp(-k*16.));}
 /** How much water there is in the large, from the simulation. Above its box the column goes on into the clouds. */
-float large(vec3 p,vec2 d,float r,float R){float e=r/R,own=exp(-(e-.8)*(e-.8)*9.)*smoothstep(UP,UP-.18,p.y/CLOUDS);
+float large(vec3 p,vec2 d,float r,float R){float e=r/R,own=exp(-(e-.8)*(e-.8)*9.)*(1.-smoothstep(UP-.18,UP,p.y/CLOUDS));
 #ifdef MADE
   vec3 u=(vec3(p.x-WHI.x,p.y,p.z-WHI.y)/SC+vec3(SZ.x*.5,LEV,SZ.z*.5))/H+1.;float top=float(N.n.y)-6.;if(all(greaterThan(u,vec3(2.)))&&all(lessThan(u,vec3(N.n)-2.)))own=mix(clamp(tri(E,u,N).x*1.5,0.,1.),own,smoothstep(top*.72,top,u.y));
 #endif
@@ -21,9 +21,9 @@ vec3 there(vec3 p,bool fine_){float y=p.y,R=girth(max(y,0.));vec2 d=p.xz-lean(ma
   // Sheets lie along the way the water goes. Seen by one who turns and climbs with it, that way stands still.
   float w=1./WHI.z,go=GONE;vec2 a=spin(d,-go-y*w*1.35),b=spin(d,-go*1.35-y*w*.9);vec3 q=vec3(a.x,(y-ROSE)*.2,a.y),z=vec3(b.x,(y-ROSE*1.5)*.26,b.y);
   if(r<R*2.4){float body=large(p,d,r,R),n=n3(q*w*3.,SEED_+1)*.55+n3(z*w*7.,SEED_+2)*.34,f=0.;if(fine_){f=n3(q*w*17.,SEED_+3)*.24+n3(z*w*38.,SEED_+4)*.17;f+=n3(q*w*80.,SEED_+5)*.1;}
-    float torn_=smoothstep(2.4,1.45,r/R),x=body*1.5-.42+(n+f)*(.55+.5*WILD)*(.7+.6*k)*mix(.45,1.,torn_)-(1.-torn_)*.2;s.x=smoothstep(0.,.35,x);s.y=clamp(.16+FOAMS*(.6*n3(z*w*4.3,SEED_+6)+1.1*f+.55*n)+.3*k+.4*exp(-y*.07)-x*.12,0.,1.);
+    /* As far as it has climbed. */float bare=smoothstep(UP-.06,UP+.12,k),torn_=smoothstep(2.4,1.45,r/R),x=body*1.5-.42+(n+f)*(.55+.5*WILD)*(.7+.6*k)*mix(.45,1.,torn_)-(1.-torn_)*.2-2.*bare;s.x=smoothstep(0.,.35,x);s.y=clamp(.16+FOAMS*(.6*n3(z*w*4.3,SEED_+6)+1.1*f+.55*n)+.3*k+.4*exp(-y*.07)-x*.12,0.,1.);
     // What has been torn off flies round it as spray.
-    float e=r/R;s.z+=.045*exp(-abs(e-1.15)*3.)*(.6+1.3*max(n3(q*w*5.+7.,SEED_+7),0.));}
+    float e=r/R;s.z+=.045*(1.-bare)*exp(-abs(e-1.15)*3.)*(.6+1.3*max(n3(q*w*5.+7.,SEED_+7),0.));}
   // The ring at the foot: water thrown out and up, falling back in plumes.
   float c=r/WHI.z,ring=exp(-(c-1.3)*(c-1.3)*1.7)*smoothstep(0.,.3,UP),tall=WHI.z*(.4+.85*puff(spin(d,-GONE*.25)*w*1.5+WT*.3))*ring+.4;if(y<tall*4.&&c<4.){vec2 g=spin(d,-GONE*.42);vec3 v=vec3(g.x,y*.8-WT*4.,g.y)*w;float n=n3(v*3.,SEED_+8)*.7+n3(v*7.,SEED_+9)*.5+(fine_?n3(v*17.,SEED_+10)*.32+n3(v*43.,SEED_+12)*.2:0.);float x=.8-y/tall*.75-max(y/tall-1.6,0.)*.8+n*1.9;x*=smoothstep(3.2,1.5,c);float m=smoothstep(.1,1.2,x)*ring;s.x+=m*.38;s.y=mix(s.y,1.,m);s.z+=.07*ring*exp(-max(y,0.)/(tall*1.1))*smoothstep(4.,2.2,y/tall)*max(.35+1.6*n,0.);}
   // Close over the sea the wind tears spindrift off it.
