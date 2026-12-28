@@ -2,7 +2,7 @@ import type { Skin } from './look';
 import { PLAIN, type Fabric } from './solver';
 
 /** Fabrics that are ready to use: how each one falls, and how it looks. Weights are what shops say for a square metre. */
-export interface Ready { id: string; name: string; feel: Fabric; skin: Skin }
+export interface Ready { id: string; name: string; feel: Fabric; skin: Skin; /** Millimetres from stitch to stitch, and how far it stands out. */ quilt?: [number, number] }
 const feel = (o: Partial<Fabric>): Fabric => ({ ...PLAIN, tear: 0.5, uneven: 0.45, ...o }), skin = (o: Partial<Skin> & Pick<Skin, 'colour' | 'weave' | 'thread'>): Skin => ({ second: o.colour, back: 0, rough: 0.8, fuzz: 0.3, silk: 0, through: 0.15, sheer: 0, deep: 0.4, crease: 0, hem: 0.02, ...o });
 export const FABRICS: Ready[] = [
   { id: 'cotton', name: 'Cotton', feel: feel({ weight: 0.14, stiff: 1.2e-5, crook: 0.5 }), skin: skin({ fray: 0.7, colour: [0.72, 0.69, 0.63], fuzz: 0.35, through: 0.4, weave: 'plain', thread: 0.0022, deep: 0.45, crease: 0.16 }) },
@@ -15,7 +15,8 @@ export const FABRICS: Ready[] = [
   { id: 'leather', name: 'Leather', feel: feel({ weight: 0.8, stiff: 9e-4, slant: 0.5, calm: 0.08, tear: 1, crook: 0.9 }), skin: skin({ fray: 0, colour: [0.11, 0.035, 0.014], second: [0.2, 0.12, 0.07], back: 1, rough: 0.45, fuzz: 0, silk: 0.1, through: 0, weave: 'leather', thread: 0.0022, deep: 0.4, crease: 0.08, hem: 0.012 }) },
   { id: 'net', name: 'Net', feel: feel({ weight: 0.12, stiff: 4e-6, slant: 0.02, give: 0.02, calm: 0.02, tear: 0.8, crook: 0.4 }), skin: skin({ fray: 0, colour: [0.78, 0.76, 0.7], rough: 0.8, fuzz: 0.2, through: 0.1, weave: 'smooth', thread: 0.002, deep: 0, crease: 0, hem: 0, net: 0.045 }) },
   { id: 'foil', name: 'Foil', feel: feel({ weight: 0.06, stiff: 4e-5, slant: 1, give: 0.02, calm: 0.03, tear: 0.4, crook: 0.6 }), skin: skin({ fray: 0, colour: [0.75, 0.42, 0.1], second: [0.8, 0.48, 0.14], back: 0, rough: 0.28, fuzz: 0, silk: 1, through: 0, weave: 'smooth', thread: 0.002, deep: 0, crease: 0.06, hem: 0.012, stitch: [0.62, 0.34, 0.08] }) },
+  { id: 'puffer', name: 'Quilted nylon', quilt: [95, 26], feel: feel({ weight: 0.22, stiff: 1.2e-4, slant: 0.3, give: 0.03, calm: 0.05, tear: 0.6, crook: 0.3, thick: 0.01 }), skin: skin({ fray: 0.3, colour: [0.5, 0.045, 0.012], back: 0, rough: 0.42, fuzz: 0.05, silk: 0.25, through: 0, weave: 'plain', thread: 0.0006, deep: 0.12, crease: 0.22, hem: 0.012, stitch: [0.3, 0.03, 0.01] }) },
   { id: 'rope', name: 'Hemp rope', feel: feel({ weight: 0.4, stiff: 4e-4, give: 0.01, calm: 0.06, tear: 0.5, crook: 0 }), skin: skin({ fray: 0, colour: [0.4, 0.27, 0.14], second: [0.13, 0.08, 0.04], back: 0, rough: 0.95, fuzz: 0.5, through: 0, weave: 'rope', thread: 0.0015, deep: 0.9, crease: 0, hem: 0 }) },
-  { id: 'wood', name: 'Wood', feel: feel({ weight: 2, stiff: 1e-2, slant: 1, give: 0, calm: 0.08, tear: 0.5, crook: 0 }), skin: skin({ fray: 0, colour: [0.42, 0.285, 0.17], second: [0.17, 0.1, 0.055], back: 0, rough: 0.85, fuzz: 0, through: 0, weave: 'wood', thread: 0.005, deep: 0.55, crease: 0, hem: 0 }) },
+  { id: 'wood', name: 'Wood', feel: feel({ weight: 2, stiff: 1e-2, slant: 1, give: 0, calm: 0.08, tear: 0.5, crook: 0 }), skin: skin({ fray: 0, colour: [0.42, 0.285, 0.17], second: [0.17, 0.1, 0.055], back: 0, rough: 0.85, fuzz: 0, through: 0, weave: 'wood', thread: 0.012, deep: 0.55, crease: 0, hem: 0 }) },
   { id: 'rubber', name: 'Rubber', feel: feel({ weight: 0.1, stiff: 1e-5, slant: 0.5, give: 0.05, calm: 0.06, tear: 1, crook: 0.6, thick: 0.002 }), skin: skin({ fray: 0, colour: [0.55, 0.01, 0.02], back: 0, rough: 0.16, fuzz: 0, through: 0.3, weave: 'smooth', thread: 0.002, deep: 0, crease: 0, hem: 0 }) },
 ];

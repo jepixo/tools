@@ -30,7 +30,7 @@ export function strings(hand: V3, tops: V3[], slack: number, thick: number, deta
 }
 export interface Span { from: V3; to: V3; slack: number; /** From side to side, and from the planks to the hand ropes. */ wide: number; high: number; planks: number; thick: number }
 /** Across a bridge to its right side. */
-const over = ({ from, to }: Span): V3 => { const x = to[0] - from[0], z = to[2] - from[2], l = Math.sqrt(x * x + z * z) || 1; return [-z / l, 0, x / l]; }, DEEP = 0.76, IN = 0.94;
+const over = ({ from, to }: Span): V3 => { const x = to[0] - from[0], z = to[2] - from[2], l = Math.sqrt(x * x + z * z) || 1; return [-z / l, 0, x / l]; }, /* Half as deep as the way to the next one: then all points of a rope are as far apart. They are drawn deeper. */ DEEP = 0.5, IN = 0.94;
 /** The ropes of a bridge: two below the planks, two for the hands, and thin ones between them. */
 export function bridgeRopes(b: Span): Laid {
   const h = hang(b.from, b.to, b.slack), side = over(b), n = Math.max(3, Math.round(b.planks)), step = h.long / n, along = [0, ...Array.from({ length: n }, (_, k) => [(k + 0.5 - DEEP / 2) * step, (k + 0.5 + DEEP / 2) * step]).flat(), h.long], x: number[] = [], uv: number[] = [], at: number[] = [], strands: number[] = [], girths: number[] = [], ends: [number[], number[]] = [[], []];
@@ -42,7 +42,7 @@ export function bridgeRopes(b: Span): Laid {
 }
 /** Its planks. Each lies on the two foot ropes. */
 export function bridgePlanks(b: Span): Laid {
-  const h = hang(b.from, b.to, b.slack), side = over(b), n = Math.max(3, Math.round(b.planks)), step = h.long / n, N = 6, x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], share = [-0.5, -IN / 2, -IN / 6, IN / 6, IN / 2, 0.5];
+  const h = hang(b.from, b.to, b.slack), side = over(b), n = Math.max(3, Math.round(b.planks)), step = h.long / n, N = 5, x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], /* Evenly spaced, or its stiffness would pull it out of shape. What sticks out over the ropes is only drawn. */ share = [-0.5, -0.25, 0, 0.25, 0.5].map((q) => q * IN);
   for (let k = 0; k < n; k++) { const o = x.length / 3; for (const [r, e] of [-1, 1].entries()) { const s = (k + 0.5 + (e * DEEP) / 2) * step, p = h.at(s); for (let i = 0; i < N; i++) { x.push(...add(p, side, share[i] * b.wide)); uv.push((share[i] + 0.5) * b.wide, s); at.push(i, k * 2 + r); } } for (let i = 0; i < N - 1; i++) quads.push(o + i, o + i + 1, o + N + i + 1, o + N + i); }
   return { x, uv, at, quads, strands: [], girths: [], ends: [[], []], gap: step * DEEP, board: PLANK };
 }

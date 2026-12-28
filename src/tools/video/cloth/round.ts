@@ -1,6 +1,6 @@
 import type { Mesh } from './mesh';
 
-export type Net = Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems'>>;
+export type Net = Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems' | 'quilts'>>;
 
 /** How a closed skin is made finer (Catmull and Clark 1978). It has no rows and columns that go all the way round, so each point asks the squares around it. */
 export function closedOf(quads: ArrayLike<number>, of: ArrayLike<number>, closed: number[], n: number) {
@@ -26,7 +26,7 @@ export class Extra {
       const board = m.boards?.[p] ?? 0; if (board) { const q = m.quads, rows = new Map<number, number[]>(); for (let k = 0; k < m.count * 4; k += 4) { if (m.of[q[k]] !== p) continue; const start = q[k], had = [...rows.values()].find((l) => l[l.length - 1] === k - 4 && q[k - 3] === start); if (had) had.push(k); else rows.set(k, [k]); }
         for (const ks of rows.values()) { const low = [q[ks[0]], ...ks.map((k) => q[k + 1])], top = [q[ks[0] + 3], ...ks.map((k) => q[k + 2])], N = low.length, at = this.n, lot = ((low[0] * 7919) % 97) / 97; this.boards.push({ a: [...low, ...top], thick: board, at, lot });
           const wide = m.uv[low[N - 1] * 2] - m.uv[low[0] * 2], deep = Math.abs(m.uv[top[0] * 2 + 1] - m.uv[low[0] * 2 + 1]), skip = lot * 3; const strip = (u0: number, w: number) => { const o = uv.length / 2; for (let i = 0; i < N; i++) for (const e of [0, 1]) uv.push(u0 + e * w, skip + (i / (N - 1)) * wide); return o; };
-          for (const [u, w] of [[lot, deep], [lot + 0.4, deep], [lot + 0.8, board], [lot + 0.9, board]]) { const o = strip(u, w); for (let i = 0; i < N - 1; i++) quads.push(o + i * 2, o + i * 2 + 1, o + i * 2 + 3, o + i * 2 + 2); } for (const e of [0, 1]) { const o = uv.length / 2; uv.push(lot, skip, lot + deep, skip, lot + deep, skip + board, lot, skip + board); quads.push(o, o + 1, o + 2, o + 3); void e; } this.n = uv.length / 2; } }
+          for (const [u, w] of [[lot, deep], [lot + 0.4, deep], [lot + 0.8, board], [lot + 0.9, board]]) { const o = strip(u, w); for (let i = 0; i < N - 1; i++) quads.push(o + i * 2, o + i * 2 + 2, o + i * 2 + 3, o + i * 2 + 1); } for (const e of [0, 1]) { const o = uv.length / 2; uv.push(lot, skip, lot + deep, skip, lot + deep, skip + board, lot, skip + board); quads.push(o, o + 3, o + 2, o + 1); void e; } this.n = uv.length / 2; } }
       if (quads.length / 4 > from) this.parts[p] = [from, quads.length / 4]; }
     this.quads = Int32Array.from(quads); this.uv = Float32Array.from(uv);
   }
@@ -44,10 +44,17 @@ export class Extra {
     }
     for (const { a, thick, at, lot } of this.boards) {
       // It lies on what carries it. Each board is a little longer or shorter than the next one, and lies a little askew.
-      const N = a.length / 2, A = (r: number, i: number, e: number) => y[a[r * N + i] * 4 + e], h = thick / 2, wear = [lot * 0.05 - 0.01, ((lot * 7.3) % 1) * 0.05 - 0.01], edge = [(lot * 3.1) % 1, (lot * 5.7) % 1].map((q) => q * 0.08 - 0.02);
-      const way = [0, 1, 2].map((e) => A(0, N - 1, e) + A(1, N - 1, e) - A(0, 0, e) - A(1, 0, e)), deep = [0, 1, 2].map((e) => A(1, 0, e) + A(1, N - 1, e) - A(0, 0, e) - A(0, N - 1, e)), n = [way[1] * deep[2] - way[2] * deep[1], way[2] * deep[0] - way[0] * deep[2], way[0] * deep[1] - way[1] * deep[0]], one = (v: number[]) => { const q = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return v.map((z) => z / q); }, up = one(n), out = one(deep), side = one(way), P = (r: number, i: number, k: number): number[] => { const f = i === 0 ? -wear[0] : i === N - 1 ? wear[1] : 0; return [0, 1, 2].map((e) => { const p = A(r, i, e), q = A(1 - r, i, e); return p + (p - q) * edge[r] + side[e] * f + up[e] * (k * h + h + 0.012); }); };
+      const N = a.length / 2, A = (r: number, i: number, e: number) => y[a[r * N + i] * 4 + e], h = thick / 2, wear = [lot * 0.05 - 0.01, ((lot * 7.3) % 1) * 0.05 - 0.01], edge = [(lot * 3.1) % 1, (lot * 5.7) % 1].map((q) => q * 0.08 + 0.22);
+      const way = [0, 1, 2].map((e) => A(0, N - 1, e) + A(1, N - 1, e) - A(0, 0, e) - A(1, 0, e)), deep = [0, 1, 2].map((e) => A(1, 0, e) + A(1, N - 1, e) - A(0, 0, e) - A(0, N - 1, e)), n = [way[1] * deep[2] - way[2] * deep[1], way[2] * deep[0] - way[0] * deep[2], way[0] * deep[1] - way[1] * deep[0]], one = (v: number[]) => { const q = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return v.map((z) => z / q); }, up = one(n), out = one(deep), side = one(way), P = (r: number, i: number, k: number): number[] => { const f = i === 0 ? -wear[0] - 0.03 : i === N - 1 ? wear[1] + 0.03 : 0; return [0, 1, 2].map((e) => { const p = A(r, i, e), q = A(1 - r, i, e); return p + (p - q) * edge[r] + side[e] * f + up[e] * (k * h + h + 0.012); }); };
       let o = at; const pull = taut[a[0]], strip = (r0: number, k0: number, r1: number, k1: number, f: number[]) => { for (let i = 0; i < N; i++) for (const [r, k] of [[r0, k0], [r1, k1]]) { const p = P(r, i, k); put(o++, p[0], p[1], p[2], pull, f[0], f[1], f[2]); } }, minus = (v: number[]) => v.map((z) => -z);
       strip(0, 1, 1, 1, up); strip(1, -1, 0, -1, minus(up)); strip(0, -1, 0, 1, minus(out)); strip(1, 1, 1, -1, out); for (const e of [0, 1]) { const i = e ? N - 1 : 0, f = e ? side : minus(side); for (const [r, k] of e ? [[0, 1], [1, 1], [1, -1], [0, -1]] : [[1, 1], [0, 1], [0, -1], [1, -1]]) { const p = P(r, i, k); put(o++, p[0], p[1], p[2], pull, f[0], f[1], f[2]); } }
     }
   }
+}
+
+const lot = (a: number, b: number) => { const s = Math.imul(a * 374761393 + b * 668265263, 1274126177); return ((s ^ (s >>> 15)) >>> 0) / 4294967296; }, bumps = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, f = u * u * (3 - 2 * u), g = v * v * (3 - 2 * v); return (lot(i, j) * (1 - f) + lot(i + 1, j) * f) * (1 - g) + (lot(i, j + 1) * (1 - f) + lot(i + 1, j + 1) * f) * g; };
+/** How far a quilted cloth stands out at each of its points. It is flat on the stitches and full between them, and close to the stitches it is drawn into small folds. */
+export function puffed(quilts: ([number, number] | undefined)[], uv: Float32Array, of: ArrayLike<number>, n: number, rim?: Float32Array, closed?: number[]): Float32Array {
+  const out = new Float32Array(n); for (let i = 0; i < n; i++) { const q = quilts[of[i]]; if (!q || closed?.[of[i]]) continue; const [every, high] = q, u = uv[i * 2], v = uv[i * 2 + 1] / every, k = Math.floor(v), f = v - k, side = f < 0.5 ? 0 : 1, near = Math.min(f, 1 - f) * every, round = (4 * f * (1 - f)) ** 0.5, fold = Math.exp(-near / (every * 0.2)), e = rim && rim[i] >= 0 ? rim[i] : 1;
+    const crinkle = bumps(u / (every * 0.32) + k * 7.3, k * 2 + side + 50.5) * 0.65 + bumps(u / (every * 0.17) + 9, k * 2 + side + 90.5) * 0.35 - 0.5; out[i] = Math.max(0, high * (round * (0.86 + 0.28 * bumps(u / (every * 0.9), v * 1.3 + 20)) + fold * crinkle * 1.1 * Math.min(1, near / (every * 0.06))) * Math.min(1, e / (every * 0.22)) ** 0.5); } return out;
 }
