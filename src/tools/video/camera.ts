@@ -356,3 +356,5 @@ export function moved(l: Pair[], corners: [number, number][]): number[] | null {
   const plain = agreed(l, true), free = l.length >= 8 ? agreed(l, false) : null; if (!plain || !free) return plain ?? free; const off = (m: number[], p: Pair) => { const [x, y] = warped(m, p[0], p[1]); return Math.hypot(x - p[2], y - p[3]); }, miss = (m: number[]) => l.reduce((a, p) => a + Math.min(off(m, p), 0.006) ** 2, 0) / l.length + 2e-7, gain = miss(free) / miss(plain), use = l.filter((p) => Math.min(off(free, p), off(plain, p)) < 0.003); if (use.length < 4) return plain;
   const w = 0.5 * use.length * Math.min(1, gain * 1.2) ** 3; return warpOf([...use, ...corners.map(([x, y]): Pair => [x, y, ...warped(plain, x, y)])], [...use.map(() => 1), ...corners.map(() => w)]);
 }
+/** A solved camera that was written down and read again. The ways of its spots over the picture are gone, so it can be used but not worked on. */
+export const solvedLike = (s: Omit<Solved, 'paths'>): Solved => ({ ...s, paths: [] });

@@ -16,12 +16,13 @@ import { wireOf } from './shade';
 import { above, doorSays, doors, isGroup, portName, shown, type Door } from './group';
 import type { Studio } from './studio';
 import { Select } from '../media/Select';
+import { turnOf } from './follow';
 
 /** An item at one moment. All sliders that ask for the same moment share the answer. */
-const kept = new WeakMap<Item, { k: number; bare?: Item; full?: Item }>();
+const kept = new WeakMap<Item, { k: number; /** The turn of what it hangs on. */ on: number; bare?: Item; full?: Item }>();
 /** The same, worked out anew: what drives a formula may have changed though the item has not. */
 export const drivenIn = (x: Item, k: number): Item => still(x, k);
-export const momentIn = (x: Item, k: number, bare: boolean): Item => { let c = kept.get(x); if (!c || c.k !== k) kept.set(x, (c = { k })); return bare ? (c.bare ??= still(x, k, true)) : (c.full ??= still(x, k)); };
+export const momentIn = (x: Item, k: number, bare: boolean): Item => { let c = kept.get(x); if (!c || c.k !== k || c.on !== turnOf()) kept.set(x, (c = { k, on: turnOf() })); return bare ? (c.bare ??= still(x, k, true)) : (c.full ??= still(x, k)); };
 /** A slider's value at the playhead. Whoever uses it is only drawn again when that value changes. */
 export const useValue = (s: Studio, sel: NonNullable<Selection>, id: string, bare: boolean) => { const its = inside(s.project, sel); return useSyncExternalStore(s.engine.clock.sub, () => (its ? valueOf(momentIn(its.item, its.of(s.engine.clock.t), bare), id) : 0)); };
 export const feedOf = (x: Item | undefined, id: string): ColourNode | undefined => { const c = x as Layer | undefined, from = c?.drives?.[id]; return from ? c!.nums?.find((n) => n.id === from) : undefined; };
