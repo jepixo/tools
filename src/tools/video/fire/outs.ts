@@ -1,7 +1,7 @@
 import type { Card, Tex } from './grid';
 
 /** The finished picture of a simulation, as the nodes take it. */
-export interface Out { canvas: HTMLCanvasElement; stamp: string; /** The picture, where the nodes are put together in the same graphics context. The canvas is empty then, and only stands for it. */ tex?: Tex; /** The same with points that can be read. */ flat?: HTMLCanvasElement; /** Only a quick picture, as while a film plays. */ rough?: boolean }
+export interface Out { canvas: HTMLCanvasElement; stamp: string; /** The picture, where the nodes are put together in the same graphics context. The canvas is empty then, and only stands for it. */ tex?: Tex; /** The same with points that can be read. */ flat?: HTMLCanvasElement; /** Only a quick picture, as while a film plays. */ rough?: boolean; /** Drawn for an export. A picture of the preview will not do for one, because less may have been worked out for it. */ whole?: boolean }
 /** Where the graphics context of somebody else is, who can take a texture instead of a canvas. Going from one context to another costs more than drawing the fire: about two copies of every picture, and waiting for both. */
 export interface Host { canvas: HTMLCanvasElement; g: WebGL2RenderingContext; hand: (c: HTMLCanvasElement, t: WebGLTexture, read: () => HTMLCanvasElement) => void }
 /** Makes room for a picture. From here on, what the card draws onto the canvas goes there. */

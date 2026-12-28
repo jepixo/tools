@@ -23,9 +23,10 @@ export class Skin {
   private few = new Uint8Array(0);
   private weave([A, B, C]: V3, step: number, s: Surface): Skinned {
     const at = (k: number): V3 => [-s.size[0] / 2 - 2 * s.h + 0.5 * k * s.h, -2 * s.h + 0.5 * k * s.h, -s.size[2] / 2 - 2 * s.h + 0.5 * k * s.h], net = woven(this.bytes, this.index, A, B, C, s.h * step, at(step), ++this.count); if (net.tris.length < 12000) return { net };
-    // Rays make do with every second cube.
-    const [a, b, c] = [A, B, C].map((x) => x >> 1), d = this.bytes, few = this.few.length < a * b * c ? (this.few = new Uint8Array(a * b * c)) : this.few; for (let z = 0, i = 0; z < c; z++) for (let y = 0; y < b; y++) for (let x = 0; x < a; x++, i++) { const j = (z * 2 * B + y * 2) * A + x * 2; few[i] = (d[j] + d[j + 1] + d[j + A] + d[j + A + 1] + d[j + A * B] + d[j + A * B + 1] + d[j + A * B + A] + d[j + A * B + A + 1]) >> 3; }
-    return { net, low: woven(few, this.index, a, b, c, s.h * step * 2, at(step * 2), this.count) };
+    // Rays make do with every second cube. There is air all around them, or the net would be open where the water stands at a side of its box, and rays would leave it there without being bent.
+    const [a, b, c] = [A, B, C].map((x) => ((x + 1) >> 1) + 2), d = this.bytes, few = this.few.length < a * b * c ? (this.few = new Uint8Array(a * b * c)) : this.few, one = [1, A, A * B]; if (this.index.length < a * b * c) this.index = new Int32Array(a * b * c); few.fill(255, 0, a * b * c);
+    for (let z = 1; z < c - 1; z++) for (let y = 1; y < b - 1; y++) for (let x = 1, i = (z * b + y) * a + 1; x < a - 1; x++, i++) { const j = ((z * 2 - 2) * B + y * 2 - 2) * A + x * 2 - 2, r = x * 2 - 1 < A ? one[0] : 0, u = y * 2 - 1 < B ? one[1] : 0, o = z * 2 - 1 < C ? one[2] : 0; few[i] = (d[j] + d[j + r] + d[j + u] + d[j + u + r] + d[j + o] + d[j + o + r] + d[j + o + u] + d[j + o + u + r]) >> 3; }
+    const k = s.h * step * 2; return { net, low: woven(few, this.index, a, b, c, k, at(step * 2).map((x) => x - k) as V3, this.count) };
   }
 }
 /** Bytes to a net: below 127.5 is water. `h` is how wide a cube is and `at` where the middle of the first one lies. */

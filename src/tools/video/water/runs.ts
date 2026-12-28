@@ -90,8 +90,8 @@ export class Runs {
   }
   private draw(b: Run, q: Ask, now: ColourNode[], name: string, busy: boolean, mark = '', empty = false, keep?: (w: number, h: number) => void): HTMLCanvasElement {
     const [w, h] = this.sizeOf(q, now), stamp = q.under ? `${++this.pics}` : `${b.sig}#${b.work.steps}/${mark}/${w}x${h}/${this.kind.words(q, now).look}/${[q.behind, ...(q.prints ?? [])].map((s) => this.rolls.nameOf(s))}`; let o = b.outs.get(name); if (empty && o?.stamp) return o.canvas;
-    if (o && ((o.stamp === stamp && !(o.rough && q.how !== 'live') && !(b.work.open && q.how === 'exact')) || (busy && o.stamp))) return o.canvas; if (!o) b.outs.set(name, (o = { canvas: document.createElement('canvas'), stamp: '' }));
-    const out = o; this.room(o, w, h); b.work.paint(now, q, w, h); this.give(o); if (keep && !busy) keep(w, h); o.stamp = busy ? '' : stamp; o.rough = b.work.rough;
+    if (o && ((o.stamp === stamp && !(o.rough && q.how !== 'live') && !((b.work.open || !o.whole) && q.how === 'exact')) || (busy && o.stamp))) return o.canvas; if (!o) b.outs.set(name, (o = { canvas: document.createElement('canvas'), stamp: '' }));
+    const out = o; this.room(o, w, h); b.work.paint(now, q, w, h); this.give(o); if (keep && !busy) keep(w, h); o.stamp = busy ? '' : stamp; o.rough = b.work.rough; o.whole = q.how === 'exact';
     // A picture that gets better by itself goes on by itself. The film is only drawn again when there is something new to see.
     if (b.work.open && !busy && q.how !== 'live') { const on = () => { if (this.lost || out.stamp !== stamp || !b.work.open || b.outs.get(name) !== out || ![...this.runs.values()].includes(b)) return; this.card!.enter(); this.room(out, w, h); try { if (b.work.paint(now, q, w, h) !== false) { this.give(out); q.again(); } } finally { this.card!.leave(); } requestAnimationFrame(on); }; requestAnimationFrame(on); } return o.canvas;
   }
