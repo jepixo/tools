@@ -128,7 +128,7 @@
   .rig [data-k='2'] { display: none; } .is-post { display: block; } .rig .rod path { --hidden: 1; } .ask-line p, .ask-name { max-width: 73vw; } /* keep clear of the pole */
   .landing-title { --t: 5.6vw; top: 3.4vw; left: 4vw; right: 3vw; grid-template-columns: minmax(0, 1fr); justify-items: start; } .t-lead { max-width: none; text-align: start; } .landing .landing-title .t-tools { margin-top: 1.5vw; font-size: 70.5vw; } .t-rest { justify-self: end; margin-top: .2em; text-align: end; } .landing:is(:lang(ta), :lang(ml)) .landing-title { --t: 4.2vw; } .landing:is(:lang(de), :lang(es)) .landing-title { --t: 5.2vw; }
   .landing-links { position: absolute; top: 53vw; right: 4vw; display: flex; flex-direction: column; align-items: flex-end; gap: 0; font-size: max(16px, 5.2vw); } .landing-links button { display: inline-flex; align-items: center; gap: .45em; min-height: 40px; }
-  .t-sound { top: 45.6vw; right: auto; left: 2vw; width: 44px; height: 44px; }
+  .t-sound { top: 51vw; right: auto; left: 2vw; width: 44px; height: 44px; }
   .landing:lang(en) .landing-links button { text-transform: lowercase; }
   .landing-ask { --f: max(14px, 4.1vw); left: 3.4vw; right: 3.4vw; bottom: calc(2.4vw + env(safe-area-inset-bottom)); } .ask-name { font-size: 1.45em; margin-bottom: .35em !important; } .ask-line { margin-bottom: .5em; }
   .ask-box { height: 19vw; min-height: 70px; padding: 8px; border-radius: 14px; } .ask-attach { width: 24vw; } .ask-box input { font-size: 16px; } .ask-go { width: 13vw; min-width: 48px; }

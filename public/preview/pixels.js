@@ -7580,6 +7580,29 @@ var lum = (c) => (R(c) * 0.3 + G(c) * 0.59 + B(c) * 0.11) / 255;
 var grey3 = (v) => put(v * 255, v * 255, v * 255);
 var times = (c, q, plus = 0) => put(R(c) * q + plus, G(c) * q + plus, B(c) * q + plus);
 var show = (g, k, f) => g.word((x, y) => dither(x, y, k) ? f(x, y) ?? NONE : g.ink);
+var SMILE = (() => {
+  const path = [];
+  for (let a = 0; a <= 24; a++) path.push([58 + Math.cos(a / 24 * TAU - 1.5) * 15, 20 + sin(a / 24 * TAU - 1.5) * 15]);
+  path.push([-1, -1]);
+  path.push([52, 14], [52, 18], [-1, -1], [64, 14], [64, 18], [-1, -1]);
+  for (let a = 0; a <= 10; a++) path.push([58 + Math.cos(Math.PI - a / 10 * Math.PI) * 8, 23 + sin(a / 10 * Math.PI) * 6]);
+  return path;
+})();
+var passed;
+var wiped = () => {
+  if (passed) return passed;
+  passed = new Float32Array(W * H).fill(Infinity);
+  for (let i = SMILE.length - 1; i > 0; i--) {
+    const [a, b] = SMILE[i - 1], [c, d] = SMILE[i];
+    if (a < 0 || c < 0) continue;
+    const L2 = Math.hypot(c - a, d - b) || 1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const u = clamp(((x - a) * (c - a) + (y - b) * (d - b)) / (L2 * L2));
+      if (Math.hypot(x - a - (c - a) * u, y - b - (d - b) * u) < 1.9) passed[y * W + x] = i;
+    }
+  }
+  return passed;
+};
 var SMALL_IMAGE = [
   shots("golden-hour", "Golden hour", "color-grade-photo", 0.5, (g, t, k) => {
     const p = clamp((t - 0.6) / 4.6), sy = 5 + p * 30, lo = mix(16761963, 16734780, p), hi = mix(7190760, 1323087, p);
@@ -7849,20 +7872,7 @@ var SMALL_IMAGE = [
     }
   }),
   shots("breath-on-the-glass", "Breath on the glass", "blur-photo", 0.75, (g, t, k) => {
-    const path = [];
-    for (let a2 = 0; a2 <= 24; a2++) path.push([58 + Math.cos(a2 / 24 * TAU - 1.5) * 15, 20 + sin(a2 / 24 * TAU - 1.5) * 15]);
-    path.push([-1, -1]);
-    path.push([52, 14], [52, 18], [-1, -1], [64, 14], [64, 18], [-1, -1]);
-    for (let a2 = 0; a2 <= 10; a2++) path.push([58 + Math.cos(Math.PI - a2 / 10 * Math.PI) * 8, 23 + sin(a2 / 10 * Math.PI) * 6]);
-    const n = clamp((t - 1) / 2.6) * (path.length - 1), clean = (x, y) => {
-      for (let i2 = 1; i2 <= n; i2++) {
-        const [a2, b2] = path[i2 - 1], [c, d] = path[i2];
-        if (a2 < 0 || c < 0) continue;
-        const L2 = Math.hypot(c - a2, d - b2) || 1, u = clamp(((x - a2) * (c - a2) + (y - b2) * (d - b2)) / (L2 * L2));
-        if (Math.hypot(x - a2 - (c - a2) * u, y - b2 - (d - b2) * u) < 1.9) return true;
-      }
-      return false;
-    };
+    const path = SMILE, n = clamp((t - 1) / 2.6) * (path.length - 1), when = wiped(), clean = (x, y) => when[y * W + x] <= n;
     const fog = k * (1 - over(t, 4.6, 5.3));
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const l = letterAt(x, y) >= 0, wipe = clean(x, y), f = fog * (0.9 - 0.2 * rnd(x >> 1, y >> 1));
@@ -8981,7 +8991,7 @@ var SMALL_VIDEO = [
       g.line(58 + Math.cos(a) * 8, 9 + sin(a) * 8, 58 + Math.cos(a) * 11, 9 + sin(a) * 11, C.gold);
     }
   }),
-  film("colour-runs-out", "The colour runs out", "black-and-white-video", 0.5, (g, t, k) => {
+  film("colour-runs-out", "Washed out", "black-and-white-video", 0.5, (g, t, k) => {
     const p = clamp((t - 0.9) / 2.6), back2 = over(t, 4.3, 5.2), edge2 = (x) => p * 54 - 8 - rnd(x >> 1) * 9 * (1 - p);
     show3(g, k, 0, (c, x, y) => y < edge2(x) && !dither(x, y, back2) ? grey4(c) : c);
     if (p > 0.1 && back2 < 1) {
@@ -9100,7 +9110,7 @@ var SMALL_VIDEO = [
     g.line(x - 5, 19, x - 16, 16 + arm, C.deep, 3);
     g.disc(x - 17, 16 + arm, 2, C.skin);
   }),
-  film("peeled-away", "Nothing behind it", "transparent-video", 0.5, (g, t, k) => {
+  film("peeled-away", "Peeled away", "transparent-video", 0.5, (g, t, k) => {
     const p = over(t, 1, 2.6) * (1 - over(t, 4.2, 5.3)), fold = p * (W + 30);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (letterAt(x, y) >= 0) continue;
