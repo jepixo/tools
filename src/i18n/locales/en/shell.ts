@@ -64,6 +64,8 @@ export default {
   'shell.recents': 'Recents',
   'shell.light': 'Light mode',
   'shell.dark': 'Dark mode',
+  'shell.soundOn': 'Turn on the sounds of the animations',
+  'shell.soundOff': 'Turn off the sounds of the animations',
   'shell.yourFiles': 'Your files ({count})',
   'shell.files.find': 'Search files',
   'shell.files.tune': 'Sort and filter',

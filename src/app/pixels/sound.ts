@@ -23,6 +23,8 @@ export function wake(): void {
   if (ctx.state !== 'running') void ctx.resume();
 }
 export function turn(on: boolean): void { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* storage is off */ } if (on) wake(); else void ctx?.suspend(); }
+/** One that shows well what there is to hear. */
+export const first = (): string => ['cassette', 'typing', 'crop', 'film-strip'][Math.floor(Math.random() * 4)];
 /** For a page that brings the sounds along itself. */
 export const source = (f: typeof from): void => { from = f; };
 

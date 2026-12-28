@@ -64,6 +64,8 @@ const shell: Record<keyof typeof en, Message> = {
   'shell.recents': 'Recientes',
   'shell.light': 'Modo claro',
   'shell.dark': 'Modo oscuro',
+  'shell.soundOn': 'Activar el sonido de las animaciones',
+  'shell.soundOff': 'Quitar el sonido de las animaciones',
   'shell.yourFiles': 'Tus archivos ({count})',
   'shell.files.find': 'Buscar archivos',
   'shell.files.tune': 'Ordenar y filtrar',
