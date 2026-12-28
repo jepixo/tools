@@ -7,14 +7,14 @@ jobs:
   film:
     runs-on: macos-26
     timeout-minutes: 340
-    strategy: { fail-fast: false, max-parallel: 6, matrix: { name: [mac] } }
+    strategy: { fail-fast: false, max-parallel: 1, matrix: { name: [mac, tap2d, beach] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run test:e2e -- studio/shots -g "clip $NAME end" --retries=0 --workers=1
-        env: { NAME: "${{ matrix.name }}", E2E_ARGS: "${{ matrix.name != 'mac' && '--ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader --disable-gpu-watchdog' || '--ignore-gpu-blocklist --enable-gpu --use-angle=metal --enable-unsafe-webgpu' }}" }
+        env: { NAME: "${{ matrix.name }}", E2E_ARGS: "${{ matrix.name == 'none' && '--ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader --disable-gpu-watchdog' || '--ignore-gpu-blocklist --enable-gpu --use-angle=metal --enable-unsafe-webgpu' }}" }
       - if: always()
         run: |
           [ -d out ] || exit 0
