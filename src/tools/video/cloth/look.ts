@@ -7,8 +7,8 @@ import { posed, type Shape, type Thing, type V3 } from './things';
 
 /** Makes a picture of cloth in the graphics context of whoever asks, so that the picture that is printed on it never has to leave the graphics card.
  *  Shadows of up to four lamps, light of the sky from sixteen sides, and threads that are worked out at each point. */
-export type Weave = 'plain' | 'twill' | 'satin' | 'knit' | 'leather' | 'smooth';
-export const WEAVES: Weave[] = ['plain', 'twill', 'satin', 'knit', 'leather', 'smooth'];
+export type Weave = 'plain' | 'twill' | 'satin' | 'knit' | 'leather' | 'smooth' | 'worn' | 'rope' | 'wood';
+export const WEAVES: Weave[] = ['plain', 'twill', 'satin', 'knit', 'leather', 'smooth', 'worn', 'rope', 'wood'];
 /** What a fabric looks like. Colours are in linear light. */
 export interface Skin { colour: V3; /** Threads that run across. */ second: V3; /** 0 the same on its back, 1 in the colour of the threads that run across. */ back: number; rough: number; /** Soft shine at grazing light, as of cotton and velvet. */ fuzz: number; /** Long bright streaks along the threads. */ silk: number; /** How much light comes through from behind. */ through: number; /** 0 is solid, 1 like a veil. */ sheer: number; /** Metres from knot to knot when it is a net. 0 has no holes. */ net?: number; weave: Weave; /** Metres from thread to thread. */ thread: number; deep: number; /** Small creases that are too fine for the net. */ crease: number; /** Metres from the edge to the stitches that hold it, or 0 for a cut edge. Pieces that were cut into a shape have none. */ hem?: number; /** Colour of those stitches. */ stitch?: V3; /** How long the loose threads are where it is torn: 0 none, 1 as far as the tear wanders. */ fray?: number;
   /** What nodes decide at every place. */ dye?: { code: string; ids: string[]; set: (g: WebGL2RenderingContext, at: (name: string) => WebGLUniformLocation | null, unit: number) => number; sig: string } }
@@ -20,7 +20,7 @@ export interface Look { skins: Skin[]; prints: (Print | undefined)[]; lamps: Lam
 export type Show = 'picture' | 'shadow' | 'light' | 'taut';
 export const SHOWS: Show[] = ['picture', 'shadow', 'light', 'taut'];
 /** One moment of a cloth, moved or remembered. */
-export interface Moment { mesh: Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version' | 'size' | 'gap' | 'torn'>; x: Float32Array; taut: Float32Array; sewn: [number, number][] }
+export interface Moment { mesh: Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version' | 'size' | 'gap' | 'torn'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed'>>; x: Float32Array; taut: Float32Array; sewn: [number, number][] }
 const SKIES = 16;
 
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DShadow;\n';
