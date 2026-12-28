@@ -33,7 +33,7 @@ const Needle: React.FC<{ s: Studio; clip: Piece; a: number; z: number; w: number
 
 /** What can be done to the marked part, or to all of the clip when nothing is marked. */
 function useJobs(s: Studio) {
-  const c = s.clip, r = s.range, len = c ? lengthOf(c) : 0, a = c && r ? clamp(r.a - c.start, 0, len) : 0, z = c && r ? clamp(r.b - c.start, 0, len) : len, some = !!r && z - a > 0.0005, lo = r?.lo ?? 0, hi = r?.hi ?? 24000, band = r?.lo !== undefined;
+  const c = s.clip?.notes ? undefined : s.clip, r = s.range, len = c ? lengthOf(c) : 0, a = c && r ? clamp(r.a - c.start, 0, len) : 0, z = c && r ? clamp(r.b - c.start, 0, len) : len, some = !!r && z - a > 0.0005, lo = r?.lo ?? 0, hi = r?.hi ?? 24000, band = r?.lo !== undefined;
   const run = (f: (b: AudioBuffer) => AudioBuffer) => { if (c) void s.bake(c, f); };
   return {
     clip: c, some, band, a, z,
@@ -106,5 +106,5 @@ const Close: React.FC<PaneProps & { c: Piece }> = ({ opt, set, c }) => {
     </div>
   </>;
 };
-export const WaveBody: React.FC<PaneProps> = (p) => { const { clip, compact } = useStudio(); return clip ? <>{compact && <div className="au-edits"><Edits /></div>}<Close {...p} c={clip} /></> : <p className="au-none">Select a clip in the multitrack to open it here.</p>; };
+export const WaveBody: React.FC<PaneProps> = (p) => { const { clip, compact, band, track, busy } = useStudio(); if (clip?.notes) return <div className="au-none"><p>This clip holds notes and no recording.</p><button type="button" className="ms-btn" onClick={() => band?.show('notes')}>Open its notes</button> <button type="button" className="ms-btn" disabled={busy} onClick={() => void band?.bounce(track!.id, clip.id)}>Turn it into sound</button></div>; return clip ? <>{compact && <div className="au-edits"><Edits /></div>}<Close {...p} c={clip} /></> : <p className="au-none">Select a clip in the multitrack to open it here.</p>; };
 export const useSelectionText = (s: Studio) => useMemo(() => (s.range ? `${(s.range.b - s.range.a).toFixed(3)} s${s.range.lo !== undefined ? `, ${hz(s.range.lo)} to ${hz(s.range.hi!)}Hz` : ''}` : ''), [s.range]);

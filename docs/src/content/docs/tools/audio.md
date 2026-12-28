@@ -8,7 +8,7 @@ title: "Audio"
 
 | Tool | What it does |
 | --- | --- |
-| Audio Studio (Multi-Track DAW) | Multi-track waveform editor: record, trim, cut, crossfade mix, EQ, reverb, echo & voice presets |
+| Audio Studio (Multi-Track DAW) | Make music and edit sound: synths, a piano roll, beats, MIDI, a sound library, recording, mixing & effects |
 | Video Studio | Timeline video editor: trim, split, reorder clips, color grade, text overlays, audio track & WebM export |
 | Picture & Sound to Video | One picture and one sound become a video, ready for YouTube |
 | Voice Recorder | Record your microphone, pause when you like, and save it as WAV, M4A or Opus |

@@ -111,7 +111,7 @@ export class Engine {
   private hush() { this.on = false; this.rig?.hush(); }
   /** Lets the mixer sound from `t` on. At the start the film waits for it, later it sets off a little ahead so the picture never stops. */
   private strike(t: number, first: boolean) {
-    const ctx = getAudioContext(), rig = this.rig!; rig.hush(); const lead = 0.04 + rig.late / ctx.sampleRate, from = first ? t : t + lead, at = ctx.currentTime + 0.04, now = allAt(this.desk, from);
+    const ctx = getAudioContext(), rig = this.rig!; rig.settle(); rig.hush(); const lead = 0.04 + rig.late / ctx.sampleRate, from = first ? t : t + lead, at = ctx.currentTime + 0.04, now = allAt(this.desk, from);
     rig.sync(now); this.zero = at - from + rig.late / ctx.sampleRate; rig.start(now, from, at); this.from = from; this.hold = first; this.turned = 0; this.on = true;
   }
   /** Where the film should be by the sound clock, given where it would go by itself. */
@@ -142,13 +142,14 @@ export class Engine {
     if (this.clock.t >= this.total - 0.02) this.clock.set(0);
     void getAudioContext().resume(); this.playing = true; this.shown = ''; this.last = performance.now(); this.held = 0; this.begun = -1; this.waiting = true; this.fresh = true; this.raf = requestAnimationFrame(this.tick); this.onState();
   }
-  pause() {
-    if (!this.playing) return; cancelAnimationFrame(this.raf); this.hush(); this.playing = false; this.halt(); this.onState(); this.draw();
+  /** Ends all sound at once. A film that came to its end by itself may ring out. */
+  pause(rings = false) {
+    if (!this.playing) return; cancelAnimationFrame(this.raf); if (rings) this.hush(); else { this.on = false; this.rig?.silence(); } this.playing = false; this.halt(); this.onState(); this.draw();
   }
   /** Lets go of everything before another project comes. */
   clear(t = 0) { this.stopExport?.(false); this.pause(); this.quit(); if (!this.outer) fires_?.quit(); easel.clear?.(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
   /** Leaving the studio. */
-  dispose() { this.late?.(); this.late = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.halt(); if (!this.outer) fires_?.quit(); const rig = this.rig; if (!rig) return; rig.hush(); rig.units.forEach((u) => u.die()); rig.gain.disconnect(); rig.loud?.port.postMessage('die'); this.rig = undefined; }
+  dispose() { this.late?.(); this.late = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.halt(); if (!this.outer) fires_?.quit(); const rig = this.rig; if (!rig) return; rig.quit(); this.rig = undefined; }
 
   private tick = (now: number) => {
     if (!this.playing) return;
@@ -161,8 +162,8 @@ export class Engine {
     const was = this.clock.t; let t = this.heard(was + dt, dt); this.knobs(); const end = this.range && !this.stopExport ? Math.min(this.range.b, this.total) : this.total;
     if (this.loop && this.range && !this.stopExport && was < end && t >= end && end < this.total) { t = Math.min(this.range.a, end); this.shown = ''; this.hush(); this.fresh = true; this.halt(); }
     if (t >= this.total) {
-      if (this.stopExport) { this.clock.set(this.total); this.draw(); const stop = this.stopExport; this.stopExport = undefined; setTimeout(() => stop(true), 150); this.pause(); return; }
-      if (!this.loop) { this.clock.set(this.total); this.pause(); return; }
+      if (this.stopExport) { this.clock.set(this.total); this.draw(); const stop = this.stopExport; this.stopExport = undefined; setTimeout(() => stop(true), 150); this.pause(true); return; }
+      if (!this.loop) { this.clock.set(this.total); this.pause(true); return; }
       t = this.range && !this.stopExport ? Math.min(this.range.a, this.total) : 0; this.shown = ''; this.hush(); this.fresh = true; this.halt();
     }
     this.clock.set(t); this.draw(true); this.raf = requestAnimationFrame(this.tick);

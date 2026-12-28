@@ -29,17 +29,17 @@ export const masterAt = (m: Project['master'], t: number) => at(m, 'gain', m.gai
 /** From a clip's own time to the timeline's. */
 export const shiftOf = (c: Piece) => c.start - c.from;
 /** Anything in the project that changes by itself. */
-export const anyMoving = (p: Project) => varied(p.master) || p.master.fx.some(varied) || p.tracks.some((k) => varied(k) || k.fx.some(varied) || k.clips.some((c) => varied(c) || c.fx.some(varied)));
-export const allAt = (p: Project, t: number): Project => within(book()?.at(t), () => (anyMoving(p) ? { master: { ...p.master, gain: masterAt(p.master, t), fx: p.master.fx.map((d) => deviceAt(d, t)) }, tracks: p.tracks.map((k) => ({ ...trackAt(k, t), fx: k.fx.map((d) => deviceAt(d, t)), clips: k.clips.map((c) => { const s = t - shiftOf(c); return { ...c, gain: boostAt(c, s), fx: c.fx.map((d) => deviceAt(d, s)) }; }) })) } : p));
+export const anyMoving = (p: Project) => varied(p.master) || p.master.fx.some(varied) || p.tracks.some((k) => varied(k) || k.fx.some(varied) || !!k.inst?.some(varied) || k.clips.some((c) => varied(c) || c.fx.some(varied)));
+export const allAt = (p: Project, t: number): Project => within(book()?.at(t), () => (anyMoving(p) ? { master: { ...p.master, gain: masterAt(p.master, t), fx: p.master.fx.map((d) => deviceAt(d, t)) }, ...(p.set && { set: p.set }), tracks: p.tracks.map((k) => ({ ...trackAt(k, t), fx: k.fx.map((d) => deviceAt(d, t)), ...(k.inst && { inst: k.inst.map((d) => deviceAt(d, t)) }), clips: k.clips.map((c) => { const s = t - shiftOf(c); return { ...c, gain: boostAt(c, s), fx: c.fx.map((d) => deviceAt(d, s)) }; }) })) } : p));
 
 export interface Found { x: Owner; /** Its own time plus this is the timeline's. */ by: number; from: number; to: number; /** Whose plugin it is. */ holder: string }
 export function find(p: Project, { home, dev }: Spot): Found | undefined {
-  const all = totalOf(p.tracks), own = <T extends { fx: Device[] }>(o: T): Owner | undefined => (dev ? o.fx.find((d) => d.id === dev) : (o as unknown as Owner));
+  const all = totalOf(p.tracks), own = <T extends { fx: Device[] }>(o: T): Owner | undefined => (dev ? (o as { inst?: Device[] }).inst?.find((d) => d.id === dev) ?? o.fx.find((d) => d.id === dev) : (o as unknown as Owner));
   if (home === MASTER) { const x = own(p.master); return x && { x, by: 0, from: 0, to: all, holder: 'Master' }; }
   for (const k of p.tracks) { if (k.id === home) { const x = own(k); return x && { x, by: 0, from: 0, to: all, holder: k.name }; } for (const c of k.clips) if (c.id === home) { const x = own(c); return x && { x, by: shiftOf(c), from: c.start, to: endOf(c), holder: c.name }; } }
 }
 export function swap(p: Project, { home, dev }: Spot, fn: (x: Owner) => Owner): Project {
-  const own = <T extends { fx: Device[] }>(o: T): T => (dev ? { ...o, fx: o.fx.map((d) => (d.id === dev ? (fn(d) as Device) : d)) } : (fn(o as unknown as Owner) as unknown as T));
+  const own = <T extends { fx: Device[] }>(o: T): T => (dev ? { ...o, fx: o.fx.map((d) => (d.id === dev ? (fn(d) as Device) : d)), ...((o as { inst?: Device[] }).inst && { inst: (o as { inst?: Device[] }).inst!.map((d) => (d.id === dev ? (fn(d) as Device) : d)) }) } : (fn(o as unknown as Owner) as unknown as T));
   if (home === MASTER) return { ...p, master: own(p.master) };
   return { ...p, tracks: p.tracks.map((k) => (k.id === home ? own(k) : k.clips.some((c) => c.id === home) ? { ...k, clips: k.clips.map((c) => (c.id === home ? own(c) : c)) } : k)) };
 }

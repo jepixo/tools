@@ -8,7 +8,7 @@ title: "Audio"
 
 | Tool | Funktion |
 | --- | --- |
-| Audiostudio (Mehrspur-DAW) | Mehrspur-Editor: Aufnehmen, Trimmen, Schneiden, Crossfade, EQ, Hall, Echo und Stimm-Presets |
+| Audiostudio (Mehrspur-DAW) | Musik machen und Ton bearbeiten: Synthesizer, Piano-Roll, Beats, MIDI, Klangbibliothek, Aufnahme, Mischen und Effekte |
 | Videostudio | Timeline-Videoeditor: Clips trimmen, teilen und ordnen, Farbkorrektur, Text-Overlays, Tonspur und WebM-Export |
 | Bild & Ton zu Video | Aus einem Bild und einem Ton wird ein Video, fertig für YouTube |
 | Sprachrekorder | Das Mikrofon aufnehmen, jederzeit pausieren und als WAV, M4A oder Opus speichern |

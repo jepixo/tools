@@ -8,7 +8,7 @@ const tools: ToolMessages = {
   'slides-studio': ['Folien-Studio', 'PowerPoint-Dateien öffnen oder Folien mit Zeichnungen, Effekten, Filtern und Animationen erstellen'],
   'svg-editor': ['SVG-Editor', 'Punkte verschieben, zeichnen und Formen umfärben auf einer endlosen Zeichenfläche, oder dieselbe Zeichnung als Code bearbeiten'],
   'vector-studio': ['Vektorstudio', 'Mit Zeichenfeder, Formen und Punkten zeichnen, Formen kombinieren und als sauberes SVG oder PDF exportieren'],
-  'audio-studio': ['Audiostudio (Mehrspur-DAW)', 'Mehrspur-Editor: Aufnehmen, Trimmen, Schneiden, Crossfade, EQ, Hall, Echo und Stimm-Presets'],
+  'audio-studio': ['Audiostudio (Mehrspur-DAW)', 'Musik machen und Ton bearbeiten: Synthesizer, Piano-Roll, Beats, MIDI, Klangbibliothek, Aufnahme, Mischen und Effekte'],
   'video-studio': ['Videostudio', 'Timeline-Videoeditor: Clips trimmen, teilen und ordnen, Farbkorrektur, Text-Overlays, Tonspur und WebM-Export'],
   'video-trim': ['Video schneiden', 'Anfang und Ende eines Videos abschneiden und nur den gewünschten Teil behalten'],
   'video-split': ['Video teilen', 'Ein langes Video in Teile von 30 oder 60 Sekunden oder in gleich lange Stücke zerlegen'],

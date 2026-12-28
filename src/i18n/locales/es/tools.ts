@@ -8,7 +8,7 @@ const tools: ToolMessages = {
   'slides-studio': ['Estudio de diapositivas', 'Abre archivos PowerPoint o crea diapositivas con dibujo, efectos, filtros y animación'],
   'svg-editor': ['Editor de SVG', 'Mueve puntos, dibuja y cambia colores en un lienzo sin límites, o edita el mismo dibujo como código'],
   'vector-studio': ['Estudio vectorial', 'Dibuja con pluma, formas y edición de puntos, combina formas y exporta SVG o PDF limpios'],
-  'audio-studio': ['Estudio de audio (DAW multipista)', 'Editor multipista: grabar, recortar, fundidos, EQ, reverberación, eco y voces'],
+  'audio-studio': ['Estudio de audio (DAW multipista)', 'Crea música y edita sonido: sintetizadores, piano roll, ritmos, MIDI, biblioteca de sonidos, grabación, mezcla y efectos'],
   'video-studio': ['Estudio de video', 'Editor de video con línea de tiempo: recortar, dividir y ordenar clips, color, texto, audio y exportación WebM'],
   'video-trim': ['Recortar duración de video', 'Corta el principio y el final de un video y quédate con la parte que quieres'],
   'video-split': ['Dividir video', 'Corta un video largo en partes de 30 o 60 segundos, o en trozos iguales'],

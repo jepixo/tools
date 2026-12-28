@@ -2,9 +2,12 @@ import { createContext, useContext, useEffect, useRef, useSyncExternalStore } fr
 import type { Fn, Key } from '../media/keys';
 import { shiftOf, type Spot } from './auto';
 import type { Device, Param } from './devices';
-import type { Loudness, Piece, Project, Rig, Tap, Track } from './mixer';
+import type { Cell, Loudness, Piece, Player, Project, Rig, Settings, Tap, Track } from './mixer';
+import type { Own } from './synth/instruments';
+import type { Note } from './time';
 import { clamp } from '../media/small';
 import type { Clock } from '../media/kit';
+import type { Midi, useLive } from './live';
 import { MASTER } from './mixer';
 import { moveKeys } from '../media/keys';
 
@@ -30,7 +33,37 @@ export interface Studio {
   bake: (c: Piece, how: (b: AudioBuffer) => AudioBuffer | Promise<AudioBuffer>, voice?: string) => Promise<void>;
   split: () => void; remove: () => void; copy: () => void; keep: () => void; merge: (cross: number) => Promise<void>;
   board: { current: AudioBuffer | null };
+  /** Opens a file as a sound. Says so itself when it cannot. */ decode: (f: File) => Promise<Sound | null>;
+  /** What only a studio with instruments has. The video studio has none. */
+  band?: Band;
 }
+type Live = ReturnType<typeof useLive>;
+/** An instrument with its knobs set: a preset. */
+export interface Ready { kind: string; name: string; p?: Record<string, number>; own?: Own; /** Effects that come with it. */ fx?: Device[] }
+/** Notes that are open in the note editor: those of a clip, or of a pattern on a track. */
+export interface Sheet { key: string; track: string; name: string; notes: Note[]; /** Beats. */ span: number; clip?: Piece; scene?: string }
+export interface Band {
+  /** Tempo, bars, key and scale. */ tune: (p: Partial<Settings>, tag?: string) => void;
+  /** Gives a track an instrument, a new one if there is none to give it to. Returns the track. */ cast: (r: Ready, into?: string) => string;
+  /** A track with nothing on it, for whatever comes. Returns it. */ newTrack: (name?: string) => string; /** Whether a track plays drums. */ isKit: (track: string) => boolean;
+  /** A recording as an instrument on a track of its own. */ sampled: (x: Sound) => void; /** Lets an idea be heard. */ tryIdea: (name: string) => void;
+  /** Puts an idea into a pattern, on a track that suits it or a new one. */ idea: (name: string, track?: string, scene?: string) => void;
+  setInst: (track: string, fn: (l: Device[]) => Device[], tag?: string) => void;
+  /** Puts notes on a track. Returns the clip. */ write: (track: string, name: string, notes: Note[], span: number, at?: number, long?: number) => string;
+  /** Changes the open notes, and with them every clip that shares them. */ setNotes: (at: Pick<Sheet, 'track' | 'clip' | 'scene'>, fn: (l: Note[]) => Note[], tag?: string, span?: number) => void;
+  /** The pattern that is worked on. It comes into being with its first note. */ scene: string; setScene: (id: string) => void; addScene: (from?: string) => string; dropScene: (id: string) => void; nameScene: (id: string, name: string) => void;
+  setCell: (track: string, scene: string, cell: Cell | undefined, tag?: string) => void; /** Lays a pattern on the timeline, on every track that plays in it. */ place: (scene: string, at: number, times?: number) => void; /** Gives a clip notes of its own. */ part: (clip: string) => void;
+  /** Plays patterns, as they are or each track its own. */ player: Player; /** Lays what was started by hand on the timeline. */ capture: () => void;
+  /** The part of a recording that a clip plays. */ piece: (c: Piece) => AudioBuffer;
+  /** Plays a note with a key of the computer, if that is on and it is one. */ typing: Live['typing']; typingOn: boolean; setTyping: (v: boolean) => void; midi: Midi;
+  /** Makes sound out of notes. */ bounce: (track: string, clip?: string) => Promise<void>;
+  /** Keys held down by hand, whether on the screen, the computer or a MIDI keyboard. */ strike: (p: number, v?: number, track?: string, /** Its end is seen to, whatever the fingers on the glass do. */ own?: boolean) => void; release: (p: number) => void; /** A short note that ends by itself. */ ping: (p: number, v?: number, track?: string, ms?: number) => void; wheel: (w: { mod?: number; bend?: number; press?: number }) => void;
+  /** Lets a preset be heard without putting it anywhere. */ audition: (r: Ready, notes?: number[]) => void; hush: () => void;
+  down: Set<number>; hear: (f: () => void) => () => void; tick: boolean; setTick: (v: boolean) => void; show: (panel: string, opt?: Record<string, unknown>) => void;
+  sheet?: Sheet; /** Opens a finished song as a project of its own. The one that is open is stored first. */ openSong: (name: string) => Promise<void>;
+}
+/** Called when everything is silenced, for what plays past the song. */
+export const still = new Set<() => void>();
 export const StudioContext = createContext<Studio>(null as unknown as Studio);
 export const useStudio = () => useContext(StudioContext);
 
@@ -41,7 +74,7 @@ export const useLastAim = () => useSyncExternalStore((f) => { hear.add(f); retur
 /** Whose plugins a rack shows. Its home is the id of a clip or a track, or the master. */
 export function aimed(s: Studio, aim: Aim): { home: string; name: string; hue?: string; fx: Device[]; tap?: Tap } | null {
   if (aim === 'master') return { home: MASTER, name: 'Master', fx: s.project.master.fx, tap: s.player.rig?.tap };
-  if (aim === 'clip') return s.clip ? { home: s.clip.id, name: s.clip.name, hue: s.track?.hue, fx: s.clip.fx, tap: s.player.rig?.strips.get(s.track?.id ?? '')?.tap } : null;
+  if (aim === 'clip') return s.clip && !s.clip.notes ? { home: s.clip.id, name: s.clip.name, hue: s.track?.hue, fx: s.clip.fx, tap: s.player.rig?.strips.get(s.track?.id ?? '')?.tap } : null;
   return s.track ? { home: s.track.id, name: s.track.name, hue: s.track.hue, fx: s.track.fx, tap: s.player.rig?.strips.get(s.track.id)?.tap } : null;
 }
 
@@ -51,12 +84,12 @@ export const showIn = (aim: Aim, dev: string) => { shown = { aim, dev, when: per
 export const hearRack = (f: (x: Shown) => void) => { racks.add(f); if (shown && performance.now() - shown.when < 600) f(shown); return () => { racks.delete(f); }; };
 
 /** What is being dragged from one panel to another. */
-export type Cargo = { type: 'new'; device: () => Device } | { type: 'move'; home: string; id: string } | { type: 'sound'; sound: Sound };
+export type Cargo = { type: 'new'; device: () => Device } | { type: 'move'; home: string; id: string } | { type: 'sound'; sound: Sound } | { type: 'made'; name: string; /** Makes or fetches it once it is wanted. */ get: () => Promise<Sound> } | { type: 'preset'; ready: Ready } | { type: 'idea'; name: string } | { type: 'scene'; id: string } | { type: 'mod'; from: string };
 export const cargo: { now: Cargo | null } = { now: null };
 export const carry = (c: Cargo, label: string) => ({ draggable: true, onDragStart: (e: React.DragEvent) => { e.stopPropagation(); cargo.now = c; e.dataTransfer.setData('text/plain', label); e.dataTransfer.effectAllowed = 'copyMove'; }, onDragEnd: () => { cargo.now = null; } });
 /** Takes a dragged plugin, new or from another rack. */
 export function receive(s: Studio, home: string, at?: number, copy = false) {
-  const c = cargo.now; cargo.now = null; if (!c || c.type === 'sound') return false;
+  const c = cargo.now; cargo.now = null; if (!c || (c.type !== 'new' && c.type !== 'move')) return false;
   if (c.type === 'new') { s.addDevice(c.device(), home, at); return true; }
   const p = s.project, from = c.home === MASTER ? p.master.fx : p.tracks.find((t) => t.id === c.home)?.fx ?? p.tracks.flatMap((t) => t.clips).find((x) => x.id === c.home)?.fx, d = from?.find((x) => x.id === c.id); if (!d) return false;
   if (c.home === home) { s.setFx(home, (l) => { const i = l.findIndex((x) => x.id === d.id), rest = l.filter((x) => x.id !== d.id), to = at ?? rest.length; return [...rest.slice(0, to > i ? to - 1 : to), d, ...rest.slice(to > i ? to - 1 : to)]; }); return true; }

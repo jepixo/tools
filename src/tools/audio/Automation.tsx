@@ -7,6 +7,7 @@ import { Pick, clamp } from '../media/kit';
 import type { PaneProps } from '../media/panes';
 import { baseOf, find, nowOf, paramsIn, spanOf, type Spot } from './auto';
 import { KINDS, type Device, type Param } from './devices';
+import { isInst } from './synth/instruments';
 import { dbText } from './dsp';
 import { MASTER, totalOf } from './mixer';
 import { aimed, say, useStudio, type Aim, type Studio } from './studio';
@@ -38,15 +39,15 @@ export const Moves: React.FC<{ at: Spot; q: Param; children: (v: number, on: (v:
 /** Every knob of a clip, a track or the master and their plugins, as curves. */
 export function lanesOf(s: Studio, home: string, own: string): Lane[] {
   const p = s.project, a = home === MASTER ? { fx: p.master.fx, hue: undefined } : p.tracks.find((k) => k.id === home) ?? p.tracks.flatMap((k) => k.clips.map((c) => ({ ...c, hue: k.hue }))).find((c) => c.id === home); if (!a) return [];
-  const names: Record<string, number> = {}, of = (at: Spot, group: string, hue?: string): Lane[] => { const f = find(p, at); if (!f) return []; return paramsIn(p, f.x).map((q) => ({ id: laneId(at, q.id), name: q.name, group, hue, ...spanOf(q), keys: f.x.keys?.[q.id] ?? [], fns: f.x.fns?.[q.id] ?? [], base: baseOf(f.x, q.id), show: (v) => tell(q, v), at: (t) => t + f.by, of: (x) => x - f.by, from: f.from, to: f.to })); };
+  const names: Record<string, number> = {}, of = (at: Spot, group: string, hue?: string): Lane[] => { const f = find(p, at); if (!f) return []; return paramsIn(p, f.x).filter((q) => f.x.keys?.[q.id] || f.x.fns?.[q.id] || !('kind' in f.x) || !isInst(f.x.kind) || /^(level|f1_freq|f1_res|echo|room|m\d)$/.test(q.id)).map((q) => ({ id: laneId(at, q.id), name: q.name, group, hue, ...spanOf(q), keys: f.x.keys?.[q.id] ?? [], fns: f.x.fns?.[q.id] ?? [], base: baseOf(f.x, q.id), show: (v) => tell(q, v), at: (t) => t + f.by, of: (x) => x - f.by, from: f.from, to: f.to })); };
   const eq = (d: Device, l: Lane[]) => (d.kind !== 'eq' ? l : l.map((x) => { const id = x.id.split(':')[1]; return { ...x, name: `${x.name} ${Number(id[1]) + 1}` }; }).filter((x) => !/:(g[06]|q[15])$/.test(x.id)));
-  return [...of({ home }, own, a.hue), ...a.fx.flatMap((d) => { const k = KINDS[d.kind]; if (!k) return []; const n = (names[k.name] = (names[k.name] ?? 0) + 1); return eq(d, of({ home, dev: d.id }, n > 1 ? `${k.name} ${n}` : k.name, k.hue)); })];
+  return [...of({ home }, own, a.hue), ...('inst' in a ? a.inst ?? [] : []).flatMap((d) => of({ home, dev: d.id }, d.own?.from ?? KINDS[d.kind]?.name ?? '', KINDS[d.kind]?.hue)), ...a.fx.flatMap((d) => { const k = KINDS[d.kind]; if (!k) return []; const n = (names[k.name] = (names[k.name] ?? 0) + 1); return eq(d, of({ home, dev: d.id }, n > 1 ? `${k.name} ${n}` : k.name, k.hue)); })];
 }
 /** The knob a curve belongs to. */
 export function spotOf(s: Studio, lane: string): { at: Spot; id: string } | null {
   const [owner, id] = lane.split(':'), p = s.project; if (owner === MASTER || p.tracks.some((k) => k.id === owner || k.clips.some((c) => c.id === owner))) return { at: { home: owner }, id };
   if (p.master.fx.some((d) => d.id === owner)) return { at: { home: MASTER, dev: owner }, id };
-  for (const k of p.tracks) { if (k.fx.some((d) => d.id === owner)) return { at: { home: k.id, dev: owner }, id }; for (const c of k.clips) if (c.fx.some((d) => d.id === owner)) return { at: { home: c.id, dev: owner }, id }; } return null;
+  for (const k of p.tracks) { if (k.fx.some((d) => d.id === owner) || k.inst?.some((d) => d.id === owner)) return { at: { home: k.id, dev: owner }, id }; for (const c of k.clips) if (c.fx.some((d) => d.id === owner)) return { at: { home: c.id, dev: owner }, id }; } return null;
 }
 const aimOf = (s: Studio, home: string): Aim => (home === MASTER ? 'master' : s.project.tracks.some((k) => k.id === home) ? 'track' : 'clip');
 export const putLanes = (s: Studio, list: [Lane, Lane['keys'] | undefined][], tag?: string) => s.putKeys(list.flatMap(([l, keys]) => { const o = spotOf(s, l.id); return o ? [{ ...o, keys }] : []; }), tag);

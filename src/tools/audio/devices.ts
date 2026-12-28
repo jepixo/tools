@@ -4,13 +4,16 @@ import type { Moving } from './auto';
 import { toAmp } from './dsp';
 import workletUrl from './dsp.worklet.js?url&no-inline';
 import moreUrl from './fx.worklet.js?url&no-inline';
+import { Voicebox } from './synth/host';
+import { FRONT, INSTRUMENTS, type Own } from './synth/instruments';
+import synthUrl from './synth/synth.worklet.js?url&no-inline';
 
 /** The studio's own plugins. Each one lists its controls and builds its own little graph, so live playback and export run the same thing. */
 export interface Param { id: string; name: string; min: number; max: number; def: number; unit?: string; log?: boolean; digits?: number; scale?: number; options?: string[]; /** Cannot be turned while it sounds, only set. */ still?: boolean; /** Every slot has it, so it sits in the mixer and not on the plugin. */ slot?: boolean }
-export interface Device extends Moving { id: string; kind: string; on: boolean; p: Record<string, number>; /** A noise print. */ data?: Float32Array }
-export interface Guts { input: AudioNode; output: AudioNode; set: (p: Record<string, number>, first: boolean) => void; data?: (d?: Float32Array) => void; meter?: AudioWorkletNode; extra?: AudioNode[]; /** Told where the timeline starts, for plugins that keep the beat. */ clock?: (zero: number, at: number) => void; stop?: () => void }
+export interface Device extends Moving { id: string; kind: string; on: boolean; p: Record<string, number>; /** A noise print. */ data?: Float32Array; /** What an instrument or a node effect holds besides its knobs. */ own?: Own }
+export interface Guts { input: AudioNode; output: AudioNode; set: (p: Record<string, number>, first: boolean) => void; data?: (d?: Float32Array) => void; meter?: AudioWorkletNode; extra?: AudioNode[]; /** Told where the timeline starts, for plugins that keep the beat. */ clock?: (zero: number, at: number) => void; stop?: () => void; /** Wants the whole plugin and not only its knobs. */ whole?: (d: Device) => void; box?: Voicebox }
 export interface Kind {
-  name: string; group: 'Level' | 'Tone' | 'Voice' | 'Space' | 'Movement' | 'Rhythm' | 'Colour' | 'Repair'; hue: string; about: string; params: Param[]; presets: Record<string, Record<string, number>>; make: (ctx: BaseAudioContext, d: Device) => Guts;
+  name: string; group: 'Level' | 'Tone' | 'Voice' | 'Space' | 'Movement' | 'Rhythm' | 'Colour' | 'Repair' | 'Nodes' | 'Instrument'; hue: string; about: string; params: Param[]; presets: Record<string, Record<string, number>>; make: (ctx: BaseAudioContext, d: Device) => Guts;
   /** Samples it holds the sound back. */
   late?: (sr: number) => number; /** Seconds it rings on. */ tail?: (p: Record<string, number>) => number;
   /** A curve from 0 to 1 across and up, for its picture. */ plot?: (x: number, p: Record<string, number>) => number; axis?: 'transfer' | 'time' | 'freq';
@@ -18,10 +21,12 @@ export interface Kind {
 
 const loaded = new WeakMap<BaseAudioContext, Promise<void>>();
 /** Plugins need their audio-thread code in place before they can be made. */
-export const ready = (ctx: BaseAudioContext) => { let p = loaded.get(ctx); if (!p) { p = Promise.all([workletUrl, moreUrl].map((u) => ctx.audioWorklet.addModule(u))).then(() => undefined); loaded.set(ctx, p); } return p; };
+export const ready = (ctx: BaseAudioContext) => { let p = loaded.get(ctx); if (!p) { p = Promise.all([workletUrl, moreUrl, synthUrl].map((u) => ctx.audioWorklet.addModule(u))).then(() => undefined); loaded.set(ctx, p); } return p; };
 
 /** When the start of the timeline is, on a context's own clock. */
 export const origin = new WeakMap<BaseAudioContext, number>();
+/** Beats a minute of the project that a context plays. */
+export const tempo = new WeakMap<BaseAudioContext, number>();
 /** For an export every change is written down ahead of time. `t` is the moment being written, `step` the gap since the one before. */
 interface Pen { t: number; step: number; last: Map<AudioParam, { v: number; t: number }> }
 let pen: Pen | null = null, ease = 0;
@@ -192,9 +197,17 @@ export const KINDS: Record<string, Kind> = {
   rhythm: { name: 'Rhythm gate', group: 'Rhythm', hue: green, about: 'Chops a long sound into a beat', make: worklet('rhythm', false, true), params: [BPM, pick('beat', 'Pattern', ['Eighths', 'Three three two', 'Gallop', 'Off beat', 'Busy', 'Broken', 'Sixteenths']), P('depth', 'Depth', 0, 1, 1, pct), P('hold', 'Length', 0.05, 1, 0.6, pct), P('swing', 'Swing', 0, 1, 0, pct), P('smooth', 'Smooth', 1, 80, 6, ms)], presets: { 'Trance': { beat: 2, hold: 0.7 }, 'Pump': { beat: 3, depth: 0.7, smooth: 40, hold: 1 }, 'Clicky': { beat: 6, hold: 0.25, smooth: 2 } }, axis: 'time', plot: (x, p) => { const j = Math.min(15, Math.floor(x * 16)); return BEATS[Math.round(p.beat)][j] === 'x' && x * 16 - j < p.hold ? 0.9 : 0.9 * (1 - p.depth); } },
   reverse: { name: 'Reverse', group: 'Rhythm', hue: green, about: 'Plays each stretch backwards', make: worklet('reverse', false, true), params: [BPM, pick('len', 'Length', ['1/2 beat', '1 beat', '2 beats', '4 beats'], 1), P('smooth', 'Smooth', 0, 1, 0.1, pct), MIX(1)], presets: { 'Dream': { len: 2, smooth: 0.8, mix: 0.5 }, 'Choppy': { len: 0, smooth: 0 } } },
   grains: { name: 'Grain cloud', group: 'Rhythm', hue: green, about: 'Scatters the last seconds into tiny pieces', make: worklet('grains'), tail: () => 2, params: [P('size', 'Size', 10, 600, 120, ms), P('rate', 'Density', 1, 80, 18, { unit: '/s', log: true, digits: 0 }), P('spray', 'Scatter', 0, 1, 0.35, pct), P('pitch', 'Pitch', -24, 24, 0, plus), P('loose', 'Pitch spread', 0, 1, 0, pct), P('back', 'Backwards', 0, 1, 0, pct), P('wide', 'Width', 0, 1, 0.8, pct), MIX(0.6)], presets: { 'Cloud': { size: 300, rate: 24, spray: 0.7, mix: 0.7 }, 'Glitter': { size: 60, rate: 30, pitch: 12, loose: 0.3 }, 'Broken memory': { size: 90, rate: 9, back: 0.5, spray: 1, mix: 1 }, 'Freeze-like': { size: 600, rate: 40, spray: 1, mix: 1 } } },
+  patch: { name: 'Node effect', group: 'Nodes', hue: blue, about: 'Wire an effect of your own from parts and cables', tail: () => 4, params: FRONT, presets: {}, make: (ctx, d) => {
+    const v = new Voicebox(ctx, d, { bpm: tempo.get(ctx) ?? 120, zero: origin.get(ctx) ?? 0, rolling: ctx instanceof OfflineAudioContext });
+    return { input: v.node, output: v.node, set: () => undefined, whole: (x) => v.set(x), clock: (zero, at) => v.say({ k: 'time', bpm: tempo.get(ctx) ?? 120, zero, rolling: true, at }), stop: () => v.node.port.postMessage('die'), box: v };
+  } },
 };
 
 for (const k of Object.values(KINDS)) if (!k.params.some((q) => q.id === 'mix')) k.params.push({ ...MIX(1), slot: true });
+/** Everything a rack can hold. */
+export const EFFECTS: Record<string, Kind> = { ...KINDS };
+/** Instruments have knobs that move like those of any plugin, but they stand at the head of a track and make their own sound. */
+for (const [id, i] of Object.entries(INSTRUMENTS)) KINDS[id] = { name: i.name, group: 'Instrument', hue: HUE[i.hue], about: i.about, params: i.params, presets: {}, make: () => { throw new Error('An instrument is not an effect'); } };
 export const MIXED = (d: Device) => KINDS[d.kind].params.find((q) => q.id === 'mix')!;
 export const paramsOf = (kind: string, p: Record<string, number> = {}) => Object.fromEntries(KINDS[kind].params.map((x) => [x.id, p[x.id] ?? x.def]));
 /** What stays when a preset is picked. */
@@ -211,6 +224,6 @@ export class Unit {
     this.input.connect(this.guts.input); this.guts.output.connect(this.wet).connect(this.output); this.input.connect(this.hold).connect(this.dry).connect(this.output); if (this.guts.meter) this.guts.meter.port.onmessage = (e) => { this.gr = e.data as number; }; this.guts.set(d.p, true); this.blend(d, true);
   }
   private blend(d: Device, first: boolean) { const m = d.on ? d.p.mix ?? 1 : 0; turn(this.ctx, this.wet.gain, m, first); turn(this.ctx, this.dry.gain, 1 - m, first); }
-  set(d: Device) { if (d === this.was) return; if (d.p !== this.was.p) this.guts.set(d.p, false); if (d.data !== this.was.data) this.guts.data?.(d.data); this.blend(d, false); this.was = d; }
+  set(d: Device) { if (d === this.was) return; if (this.guts.whole) this.guts.whole(d); else if (d.p !== this.was.p) this.guts.set(d.p, false); if (d.data !== this.was.data) this.guts.data?.(d.data); this.blend(d, false); this.was = d; }
   die() { this.guts.stop?.(); for (const n of [this.input, this.output, this.wet, this.dry, this.hold, this.guts.input, this.guts.output, ...(this.guts.extra ?? [])]) n.disconnect(); }
 }

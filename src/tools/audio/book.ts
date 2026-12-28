@@ -19,7 +19,7 @@ export function soundThings(p: Project, of: () => number): Thing[] {
   const one = (x: Owner & { fx: Device[] }, id: string, name: string, kind: string, own: () => number, where?: Thing['where'], more: Record<string, [string, () => V]> = {}): Thing => ({ id, name, kind, where,
     props: () => [...paramsIn(p, x).map((q) => ({ id: q.id, name: q.name, unit: q.unit, dial: true })), ...plugProps(x.fx), ...Object.entries(more).map(([k, [n]]) => ({ id: k, name: n }))],
     read: (k) => { if (k.startsWith('fx:')) return readPlug(x.fx, k, own()); if (more[k]) return more[k][1](); const q = paramsIn(p, x).find((y) => y.id === k); return q && shownBy(x, q, own()); }, main: 'gain', fns: () => fnsOf(x, x.fx) });
-  return [...p.tracks.flatMap((k) => [one(k, k.id, k.name, 'track', of), ...k.clips.map((c) => one(c, c.id, c.name, 'sound', () => of() - shiftOf(c), { id: k.id, name: k.name }, { start: ['Start', () => c.start], end: ['End', () => endOf(c)], len: ['Length', () => c.to - c.from], playing: ['Is playing', () => of() >= c.start && of() < endOf(c)] }))]), one(p.master, MASTER, 'Master', 'master', of)];
+  return [...p.tracks.flatMap((k) => [one(k.inst ? { ...k, fx: [...k.inst, ...k.fx] } : k, k.id, k.name, 'track', of), ...k.clips.map((c) => one(c, c.id, c.name, 'sound', () => of() - shiftOf(c), { id: k.id, name: k.name }, { start: ['Start', () => c.start], end: ['End', () => endOf(c)], len: ['Length', () => c.to - c.from], playing: ['Is playing', () => of() >= c.start && of() < endOf(c)] }))]), one(p.master, MASTER, 'Master', 'master', of)];
 }
 /** Formulas follow a track or a clip that got another name. */
 const names = (p: Project) => new Map(p.tracks.flatMap((k) => [[k.id, k.name] as const, ...k.clips.map((c) => [c.id, c.name] as const)]));

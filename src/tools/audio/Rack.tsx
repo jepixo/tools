@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { IconArrowDown, IconArrowUp, IconChevronDown, IconCopy, IconDots, IconGripVertical, IconPlus, IconPower, IconSearch, IconX } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconChevronDown, IconChevronRight, IconCopy, IconDots, IconGripVertical, IconPiano, IconPlus, IconPower, IconSearch, IconX } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
 import { getAudioContext } from '../../utils/audioCore';
 import { cx, toast } from '../../ui';
@@ -10,11 +10,15 @@ import { Pop, type PaneProps } from '../media/panes';
 import { deviceActs } from './menus';
 import { deviceAt, find, glides, varied, type Spot } from './auto';
 import { Moves } from './Automation';
-import { BANDS, KINDS, kept, newDevice, paramsOf, type Device, type Param } from './devices';
+import { BANDS, EFFECTS, KINDS, kept, newDevice, paramsOf, type Device, type Param } from './devices';
 import { noisePrint } from './dsp';
-import { MASTER, type Tap } from './mixer';
+import { unplayed, MASTER, type Tap, type Track } from './mixer';
+import { GraphBody } from './Graph';
+import { InstCard } from './Inst';
+import { PickSound, PickTrack, playedWith } from './PickTrack';
 import { aimed, cargo, carry, freqAt, freqTo, fromP, hearRack, hz, receive, say, setLastAim, sheet, tint, toP, useFrame, useStudio, type Aim } from './studio';
 import { Select } from '../media/Select';
+import { EFFECT_GRAPHS } from './synth/presets';
 
 const ARC = 2 * Math.PI * 17, SWEEP = 0.75;
 
@@ -93,7 +97,7 @@ const Learn: React.FC<{ d: Device; home: string }> = ({ d, home }) => {
 
 /** The list of everything a rack can hold. */
 export const DeviceMenu: React.FC<{ onPick: (kind: string) => void }> = ({ onPick }) => {
-  const [find, setFind] = useState(''), hit = Object.entries(KINDS).filter(([, k]) => `${k.name} ${k.about}`.toLowerCase().includes(find.trim().toLowerCase()));
+  const [find, setFind] = useState(''), hit = Object.entries(EFFECTS).filter(([, k]) => `${k.name} ${k.about}`.toLowerCase().includes(find.trim().toLowerCase()));
   return <><label className="au-find"><IconSearch size={16} /><input value={find} autoFocus={matchMedia('(pointer: fine)').matches} placeholder="Search plugins" aria-label="Search plugins" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && hit[0]) onPick(hit[0][0]); }} /></label>
     <div className="pn-kinds">{[...new Set(hit.map(([, k]) => k.group))].map((g) => <div key={g}><h4>{g}</h4>{hit.filter(([, k]) => k.group === g).map(([id, k]) => <button key={id} type="button" style={{ '--hue': k.hue } as React.CSSProperties} onClick={() => onPick(id)}><i className="au-dot" />{k.name}</button>)}</div>)}{!hit.length && <p className="ms-note">No plugin matches</p>}</div></>;
 };
@@ -113,45 +117,57 @@ const CardMenu: React.FC<{ d: Device; home: string; at: number; close: () => voi
 /** A plugin with its knobs where they are right now. */
 function useMoved(d: Device, at: Spot): Device { const s = useStudio(), on = varied(d); useSyncExternalStore(on ? s.player.clock.sub : idle, () => (on ? s.player.clock.t : 0)); if (!on) return d; const f = find(s.project, at); return f ? deviceAt(d, clamp(s.player.clock.t, f.from, f.to) - f.by) : d; }
 const idle = () => () => undefined;
-const Card: React.FC<{ d: Device; home: string; at: number; tap?: Tap; shut: boolean; onShut: () => void; row: boolean }> = ({ d: raw, home, at, tap, shut, onShut, row }) => {
+const Card: React.FC<{ d: Device; home: string; at: number; tap?: Tap; shut: boolean; onShut?: () => void; row: boolean; w: number; h: number }> = ({ d: raw, home, at, tap, shut, onShut, row, w, h }) => {
   const s = useStudio(), k = KINDS[raw.kind], at0: Spot = { home, dev: raw.id }, d = useMoved(raw, at0), [edge, setEdge] = useState(0);
   const put = (p: Partial<Device>, tag?: string) => s.setFx(home, (l) => l.map((x) => (x.id === d.id ? { ...x, ...p } : x)), tag), set = (p: Record<string, number>, tag?: string) => { const steady = (id: string) => { const q = k.params.find((x) => x.id === id); return !q || !glides(q); }, l = Object.entries(p); if (l.every(([id]) => !steady(id))) s.turn(at0, p, tag); else put({ p: { ...raw.p, ...p } }, tag && `${d.id}${tag}`); };
+  const nodes = d.kind === 'patch', shown = k.params.filter((q) => !q.slot);
   const preset = useMemo(() => Object.entries(k.presets).find(([, v]) => { const f = paramsOf(d.kind, v); return k.params.every((q) => q.slot || Math.abs(f[q.id] - raw.p[q.id]) < 1e-6); })?.[0], [k, raw.kind, raw.p]);
   return (
-    <article data-dev={d.id} className={cx('au-dev', !d.on && 'is-off', shut && 'is-shut', d.kind === 'eq' && 'is-eq', edge < 0 && 'is-before', edge > 0 && 'is-after')} style={{ '--hue': k.hue, width: row && d.kind !== 'eq' ? Math.max(270, Math.ceil(k.params.filter((q) => !q.slot).length / 2) * 70 + 34) : undefined } as React.CSSProperties}
+    <article data-dev={d.id} className={cx('au-dev', !d.on && 'is-off', shut && 'is-shut', d.kind === 'eq' && 'is-eq', edge < 0 && 'is-before', edge > 0 && 'is-after')} style={{ '--hue': k.hue, width: nodes && row ? w : row && d.kind !== 'eq' ? Math.max(270, Math.ceil(k.params.filter((q) => !q.slot).length / 2) * 70 + 34) : undefined } as React.CSSProperties}
       {...menu(() => deviceActs(s, home, raw), k.name)}
       onDragOver={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); setEdge((row ? e.clientX - r.left < r.width / 2 : e.clientY - r.top < r.height / 2) ? -1 : 1); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setEdge(0); }} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); receive(s, home, at + (edge > 0 ? 1 : 0), e.ctrlKey); setEdge(0); }}>
       <header {...carry({ type: 'move', home, id: d.id }, k.name)}>
         <button type="button" className="au-power" aria-pressed={d.on} aria-label={d.on ? 'Bypass' : 'Turn on'} data-tip={d.on ? 'Bypass' : 'Turn on'} onClick={() => put({ on: !d.on })}><IconPower size={15} stroke={2.8} /></button>
-        <b>{k.name}</b><IconGripVertical size={15} className="au-grip" />
-        <Pop tip="Presets" className="au-preset" button={<><span>{preset ?? 'Preset'}</span><IconChevronDown size={12} stroke={2.6} /></>}>{(close) => <><button type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, kept(raw)) }); }}>Default</button>{Object.entries(k.presets).map(([n, v]) => <button key={n} type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, { ...kept(raw), ...v }) }); }}>{n}</button>)}</>}</Pop>
+        <b>{nodes ? raw.own?.from ?? k.name : k.name}</b><IconGripVertical size={15} className="au-grip" />
+        <Pop tip="Presets" className="au-preset" button={<><span>{preset ?? 'Preset'}</span><IconChevronDown size={12} stroke={2.6} /></>}>{(close) => <><button type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, kept(raw)), ...(nodes && { own: undefined }) }); }}>Default</button>{nodes && EFFECT_GRAPHS.map((x) => <button key={x.name} type="button" onClick={() => { close(); put({ p: paramsOf('patch', { ...kept(raw), ...x.p }), own: x.own, keys: undefined, fns: undefined }); }}>{x.name}</button>)}{Object.entries(k.presets).map(([n, v]) => <button key={n} type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, { ...kept(raw), ...v }) }); }}>{n}</button>)}</>}</Pop>
         <Pop tip="Move or copy" className="au-more" button={<IconDots size={16} />}>{(close) => <CardMenu d={d} home={home} at={at} close={close} />}</Pop>
-        {!row && <button type="button" className="au-fold" aria-label={shut ? 'Open' : 'Fold'} aria-expanded={!shut} onClick={onShut}><IconChevronDown size={16} stroke={2.4} /></button>}
+        {!row && onShut && <button type="button" className="au-fold" aria-label={shut ? 'Open' : 'Fold'} aria-expanded={!shut} onClick={onShut}><IconChevronDown size={16} stroke={2.4} /></button>}
         <button type="button" className="au-fold" aria-label={`Remove ${k.name}`} onClick={() => s.setFx(home, (l) => l.filter((x) => x.id !== d.id))}><IconX size={15} stroke={2.6} /></button>
       </header>
-      {!shut && (d.kind === 'eq' ? <EqFace d={d} at={at0} tap={tap} set={set} /> : <div className="au-face"><Plot d={d} />{d.kind === 'denoise' && <Learn d={d} home={home} />}<div className="au-knobs">{k.params.filter((q) => !q.slot).map((q) => <Control key={q.id} at={at0} q={q} v={d.p[q.id]} on={(v) => set({ [q.id]: v }, q.id)} />)}</div></div>)}
+      {!shut && nodes && <GraphBody d={raw} home={home} w={w} h={h} opt={{}} set={() => undefined} />}
+      {!shut && !nodes && (d.kind === 'eq' ? <EqFace d={d} at={at0} tap={tap} set={set} /> : <div className="au-face"><Plot d={d} />{d.kind === 'denoise' && <Learn d={d} home={home} />}<div className="au-knobs">{shown.map((q) => <Control key={q.id} at={at0} q={q} v={d.p[q.id]} on={(v) => set({ [q.id]: v }, q.id)} />)}</div></div>)}
     </article>
   );
 };
 
-export const RackHead: React.FC<PaneProps> = ({ opt, set }) => {
-  const s = useStudio(), aim = (opt.aim as Aim) ?? 'track', a = aimed(s, aim);
-  return <><Pick label="Plugins on" value={aim} items={[{ value: 'clip', label: 'Clip' }, { value: 'track', label: 'Track' }, { value: 'master', label: 'Master' }]} onChange={(v) => set({ aim: v })} />
+const played = (s: ReturnType<typeof useStudio>, aim: Aim) => (aim === 'track' && s.band && s.track?.inst?.length && !s.track.bus ? s.track : undefined);
+export const RackHead: React.FC<PaneProps> = (p) => {
+  const { opt, set } = p, s = useStudio(), aim = (opt.aim as Aim) ?? 'track', a = aimed(s, aim), tracks = s.project.tracks;
+  return <><Pick label="Plugins on" value={aim} items={[...(aim === 'clip' || (s.clip && !s.clip.notes) || !s.band ? [{ value: 'clip', label: 'Clip' }] : []), { value: 'track', label: 'Track' }, { value: 'master', label: 'Master' }]} onChange={(v) => set({ aim: v })} />
     {a && aim === 'clip' && <span className="au-aim"><i style={{ background: a.hue }} />{a.name}</span>}
-    {a && aim === 'track' && <Pop tip="Choose a track" className="au-aim" button={<><i style={{ background: a.hue }} /><span>{a.name}</span><IconChevronDown size={12} stroke={2.6} /></>}>{(shut) => s.project.tracks.map((k) => <button key={k.id} type="button" onClick={() => { shut(); s.pick(k.id, k.clips[0]?.id ?? ''); }}><i className="au-dot" style={{ '--hue': k.hue } as React.CSSProperties} />{k.name}</button>)}</Pop>}
-    <span className="is-end">{a && <Pop tip="Add plugin" wide button={<IconPlus size={17} />}>{(shut) => <DeviceMenu onPick={(kind) => { shut(); s.addDevice(newDevice(kind), a.home); }} />}</Pop>}</span></>;
+    {aim === 'track' && tracks.length > 0 && <Pop tip="Choose a track" className="au-aim" button={<>{a && <i style={{ background: a.hue }} />}<span>{a?.name ?? 'Choose a track'}</span><IconChevronDown size={12} stroke={2.6} /></>}>{(shut) => tracks.map((k) => <button key={k.id} type="button" onClick={() => { shut(); s.pick(k.id, k.inst?.length ? '' : k.clips[0]?.id ?? ''); }}><i className="au-dot" style={{ '--hue': k.hue } as React.CSSProperties} />{k.name}{!!k.inst?.length && <kbd>{playedWith(k)}</kbd>}</button>)}</Pop>}</>;
 };
-/** Plugins one after another, top to bottom or, in a wide panel, left to right. */
-export const RackBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
-  const s = useStudio(), aim = (opt.aim as Aim) ?? 'track', a = aimed(s, aim), row = w > 620 && h < 430 && !s.compact, shut = (opt.shut as string[]) ?? [];
+/** Plugins one after another, top to bottom or, in a wide panel, left to right. An instrument comes first, because everything after it changes its sound. */
+export const RackBody: React.FC<PaneProps> = (p) => {
+  const { opt, set, w, h } = p, s = useStudio(), aim = (opt.aim as Aim) ?? 'track', a = aimed(s, aim), row = w > 620 && h < 430 && !s.compact, shut = (opt.shut as string[]) ?? [], k = played(s, aim), high = s.compact ? h - (k ? 46 : 50) : row ? h - 60 : clamp(h - 118, 250, 620);
   useEffect(() => setLastAim(aim), [aim]);
   const box = useRef<HTMLDivElement>(null), to = useRef({ set, shut }); to.current = { set, shut };
-  useEffect(() => hearRack(({ aim: x, dev }) => { to.current.set({ aim: x, shut: to.current.shut.filter((i) => i !== dev) }); setTimeout(() => box.current?.querySelector(`[data-dev="${dev}"]`)?.scrollIntoView({ block: 'start', inline: 'start', behavior: 'smooth' }), 60); }), []);
-  if (!a) return <p className="au-none">{aim === 'clip' ? 'Select a clip to see its plugins.' : 'Select a track to see its plugins.'}</p>;
+  useEffect(() => hearRack(({ aim: x, dev }) => { to.current.set({ aim: x, dev, node: undefined, shut: to.current.shut.filter((i) => i !== dev) }); setTimeout(() => box.current?.querySelector(`[data-dev="${dev}"]`)?.scrollIntoView({ block: 'start', inline: 'start', behavior: 'smooth' }), 60); }), []);
+  if (!a) return aim === 'clip' ? <p className="au-none">Select a clip to see its plugins.</p> : s.project.tracks.length ? <PickTrack say="Tap a track to see its instrument and effects." /> : <p className="au-none">Select a track to see its plugins.</p>;
+  const effect = (d: Device, i: number, fold = true) => KINDS[d.kind] && <Card key={d.id} d={d} home={a.home} at={i} tap={a.tap} row={row} shut={fold && !row && shut.includes(d.id)} w={row ? Math.min(960, Math.max(430, w * 0.64)) : w} h={s.compact && k ? high - 46 : high} onShut={fold ? () => set({ shut: shut.includes(d.id) ? shut.filter((x) => x !== d.id) : [...shut, d.id] }) : undefined} />;
+  const add = (close: () => void) => <DeviceMenu onPick={(kind) => { close(); const d = newDevice(kind); s.addDevice(d, a.home); set({ dev: d.id }); }} />, drop = { onPointerDownCapture: () => setLastAim(aim), onDragOver: (e: React.DragEvent) => e.preventDefault(), onDrop: (e: React.DragEvent) => { e.preventDefault(); receive(s, a.home, undefined, e.ctrlKey); } };
+  // On a phone the chain is a row of names, and the one that is picked is open under it.
+  if (k && s.compact) {
+    const l = [...k.inst!, ...a.fx].filter((d) => KINDS[d.kind]), on = l.find((d) => d.id === opt.dev) ?? l[0], inst = k.inst!.includes(on);
+    const link = (d: Device) => <button key={d.id} type="button" className={cx('au-link', !d.on && 'is-off')} aria-pressed={d === on} style={{ '--hue': KINDS[d.kind].hue } as React.CSSProperties} onClick={() => set({ dev: d.id, node: undefined })}>{k.inst!.includes(d) ? <IconPiano size={15} /> : <i className="au-dot" />}{d.own?.from ?? KINDS[d.kind].name}</button>, more = <Pop tip="Add an effect" wide className="au-link-new" button={<><IconPlus size={15} />Effect</>}>{add}</Pop>;
+    return <div ref={box} className="au-chain" {...drop}>{inst ? <InstCard d={on} k={k} w={w} h={high} opt={opt} set={set} rest={<div className="au-links" role="group" aria-label={`Effects of ${k.name}`}>{l.filter((d) => d !== on).map((d) => <React.Fragment key={d.id}><IconChevronRight size={13} />{link(d)}</React.Fragment>)}<IconChevronRight size={13} />{more}</div>} /> : <><div className="au-links is-row" role="group" aria-label={`Plugins of ${k.name}`}>{l.map((d, i) => <React.Fragment key={d.id}>{i > 0 && <IconChevronRight size={13} />}{link(d)}</React.Fragment>)}{more}</div><div className="au-one" data-guard="off">{effect(on, a.fx.indexOf(on), false)}</div></>}</div>;
+  }
   return (
-    <div ref={box} className={cx('au-rack', row && 'is-row')} onPointerDownCapture={() => setLastAim(aim)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); receive(s, a.home, undefined, e.ctrlKey); }}>
-      {a.fx.map((d, i) => KINDS[d.kind] && <Card key={d.id} d={d} home={a.home} at={i} tap={a.tap} row={row} shut={!row && shut.includes(d.id)} onShut={() => set({ shut: shut.includes(d.id) ? shut.filter((x) => x !== d.id) : [...shut, d.id] })} />)}
-      <Pop tip="Add plugin" wide className="au-add" button={<><IconPlus size={18} />{a.fx.length ? 'Add plugin' : 'Add the first plugin'}</>}>{(close) => <DeviceMenu onPick={(kind) => { close(); s.addDevice(newDevice(kind), a.home); }} />}</Pop>
+    <div ref={box} className={cx('au-rack', row && 'is-row', k && 'has-inst')} {...drop}>
+      {aim === 'track' && s.band && unplayed(s.track) && <PickSound k={s.track} className="au-add is-inst"><IconPiano size={18} />Add an instrument</PickSound>}
+      {k?.inst!.map((d) => <InstCard key={d.id} d={d} k={k} w={row ? Math.min(1100, Math.max(430, w * 0.7)) : w - 12} h={high} opt={opt} set={set} shut={!row && shut.includes(d.id)} onShut={row ? undefined : () => set({ shut: shut.includes(d.id) ? shut.filter((x) => x !== d.id) : [...shut, d.id] })} />)}
+      {a.fx.map((d, i) => effect(d, i))}
+      <Pop tip="Add plugin" wide className="au-add" button={<><IconPlus size={18} />{a.fx.length ? 'Add plugin' : k || (aim === 'track' && s.band && unplayed(s.track)) ? 'Add an effect' : 'Add the first plugin'}</>}>{add}</Pop>
     </div>
   );
 };

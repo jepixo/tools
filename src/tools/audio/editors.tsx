@@ -1,4 +1,4 @@
-import { IconAdjustmentsHorizontal, IconChartHistogram, IconFolder, IconGauge, IconKeyframes, IconListDetails, IconPlugConnected, IconTimeline, IconWaveSquare } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconChartHistogram, IconFolder, IconGauge, IconGridDots, IconKeyboard, IconKeyframes, IconLayoutGrid, IconListDetails, IconPiano, IconPlugConnected, IconTimeline, IconWaveSquare } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
 import type { Editor } from '../media/panes';
 import { AutoBody, AutoHead } from './Automation';
@@ -6,7 +6,12 @@ import { BrowserBody, BrowserHead, LoudBody, LoudHead, MixerBody, MixerHead, Pro
 import { RackBody, RackHead } from './Rack';
 import { TracksBody, TracksHead } from './Tracks';
 import { WaveBody, WaveHead } from './WaveEditor';
+import { KeysBody, KeysHead } from './Keys';
+import { LaunchBody, LaunchHead } from './Launch';
+import { NotesBody, NotesHead } from './Notes';
+import { StepsBody, StepsHead } from './Steps';
 import './daw.css';
+import './band.css';
 
 /** Everything a panel can be. The video studio shows the same ones. */
 const ALL: Record<string, Editor> = {
@@ -21,5 +26,14 @@ const ALL: Record<string, Editor> = {
   loud: { name: 'Loudness', group: 'Measure', icon: IconGauge, hue: HUE.red, Head: LoudHead, Body: LoudBody },
 };
 export const EDITORS: Record<string, Editor> = Object.fromEntries(Object.entries(ALL).map(([id, e]) => [id, { ...e, own: 'is-daw' }]));
+/** What only the audio studio has: everything that plays notes. */
+const PLAY: Record<string, Editor> = {
+  notes: { name: 'Notes', group: 'Make', icon: IconPiano, hue: HUE.green, Head: NotesHead, Body: NotesBody },
+  steps: { name: 'Steps', group: 'Make', icon: IconLayoutGrid, hue: HUE.red, Head: StepsHead, Body: StepsBody },
+  launch: { name: 'Launcher', group: 'Make', icon: IconGridDots, hue: HUE.yellow, Head: LaunchHead, Body: LaunchBody },
+  keys: { name: 'Keyboard', group: 'Make', icon: IconKeyboard, hue: HUE.green, Head: KeysHead, Body: KeysBody },
+};
+export const MAKERS: Record<string, Editor> = Object.fromEntries(Object.entries(PLAY).map(([id, e]) => [id, { ...e, own: 'is-daw is-band' }]));
 /** The order on a phone, most used first. */
 export const SHELF = ['rack', 'wave', 'mixer', 'auto', 'browser', 'props', 'scope', 'loud'];
+export const MAKER_SHELF = ['notes', 'steps', 'rack', 'keys', 'browser', 'mixer', 'launch'];

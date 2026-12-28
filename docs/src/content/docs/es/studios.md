@@ -21,4 +21,12 @@ PDF, PSD, SVG, Figma, Sketch, Pencil, Billblaze y los formatos de imagen habitua
 
 ## Estudio de audio
 
-Ordena, corta y procesa pistas, y exporta un WAV.
+Crea música, o corta, limpia y mezcla grabaciones. Empieza con una canción hecha, unas partes, un instrumento o tus archivos.
+
+- **Notes** es un piano roll con acordes, escalas e ideas. **Steps** es para ritmos.
+- Cada pista con notas tiene un instrumento. Pulsa su nombre para cambiar el sonido o abrirlo como un grafo.
+- **Browser** contiene instrumentos, efectos, canciones y una biblioteca de sonidos. Tus archivos, zips y carpetas se quedan en este navegador.
+- **Launcher** lanza patrones a mano.
+- **Mode**, arriba a la derecha, coloca teclas, ratón y paneles como en FL Studio, Ableton Live, Pro Tools o Logic Pro.
+
+Abre y guarda archivos MIDI. **Export** escribe WAV, MP3 y otros formatos.

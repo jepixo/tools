@@ -1,7 +1,8 @@
 import React, { useContext, useRef, useState } from 'react';
-import { IconFileMusic, IconPlus, IconRefresh, IconRouteAltRight, IconSearch, IconTrash, IconWaveSine, IconWind } from '@tabler/icons-react';
+import { IconChevronDown, IconFileMusic, IconPlus, IconRefresh, IconRouteAltRight, IconSearch, IconTrash, IconWaveSine, IconWind } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
 import { useI18n, type MessageKey } from '../../i18n';
+import { InstTag } from './PickTrack';
 import { cx, toast } from '../../ui';
 import { VOICE_PRESETS, applyAudioEffects, formatAudioTime, getAudioContext } from '../../utils/audioCore';
 import { NameBox, Fader, IconButton, Pick, clamp } from '../media/kit';
@@ -11,9 +12,11 @@ import { Pop, type PaneProps } from '../media/panes';
 import { deviceActs, pluginActs, trackActs } from './menus';
 import { PAN, SEND, VOLUME, gainOf, reTime } from './auto';
 import { Moves } from './Automation';
-import { KINDS, MIXED, newDevice, type Device } from './devices';
+import { EFFECTS, KINDS, MIXED, newDevice, type Device } from './devices';
 import { toDb, dbText } from './dsp';
-import { MASTER, lengthOf, pieceOf, type Tap } from './mixer';
+import { forNotes, MASTER, lengthOf, pieceOf, type Tap } from './mixer';
+import { FxShelf, IdeaShelf, OwnShelf, PresetShelf, SongShelf } from './Browser';
+import { EFFECT_GRAPHS } from './synth/presets';
 import { DeviceMenu, Knob, heights, hill, rule } from './Rack';
 import { aimed, carry, freqAt, hz, receive, sheet, tint, useFrame, useLastAim, useStudio } from './studio';
 
@@ -68,6 +71,7 @@ export const MixerBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
       {[...tracks.filter((t) => !t.bus), ...buses].map((t) => (
         <section key={t.id} className={cx('au-strip', !main && t.id === s.track?.id && 'is-on', t.bus && 'is-bus')} style={{ '--hue': t.hue } as React.CSSProperties} {...drop(t.id)} onContextMenu={(e) => { const box = e.currentTarget; menu(() => trackActs(() => live.current, t, () => box.querySelector<HTMLInputElement>('header input')?.focus()), t.name).onContextMenu(e); }} onPointerDown={() => { if (opt.main) set({ main: false }); if (s.track?.id !== t.id) s.pick(t.id, t.clips[0]?.id ?? ''); }}>
           <header><NameBox label="Track name" value={t.name} onName={(name) => s.patchTrack(t.id, { name })} />{t.bus && <IconButton tip="Remove bus" onClick={() => s.edit((l) => l.filter((x) => x.id !== t.id).map((x) => { const { [t.id]: _, ...sends } = x.sends; return { ...x, sends }; }))}><IconTrash size={14} /></IconButton>}</header>
+          {s.band && tracks.some(forNotes) && !t.bus && <InstTag k={t} />}
           <Dots fx={t.fx} />
           {(h > 260 || s.compact) && <div className="au-turns"><Moves at={{ home: t.id }} q={PAN}>{(v, on, extra) => <Knob small param={PAN} value={v} onChange={(pan) => on(Math.abs(pan) < 0.03 ? 0 : pan)} extra={extra} />}</Moves>{!t.bus && buses.map((b) => <span key={b.id} style={{ '--hue': b.hue } as React.CSSProperties}><Moves at={{ home: t.id }} q={{ ...SEND, id: b.id, name: b.name }}>{(v, on, extra) => <Knob small param={{ ...SEND, name: b.name }} value={v} onChange={on} extra={extra} />}</Moves></span>)}</div>}
           <div className="au-run"><Moves at={{ home: t.id }} q={VOLUME}>{(v, on, extra) => <Slide label={`${t.name} volume`} value={v} onChange={on} extra={extra} />}</Moves><Meter tap={() => s.player.rig?.strips.get(t.id)?.tap} /></div>
@@ -111,21 +115,25 @@ export const LoudBody: React.FC<PaneProps> = ({ opt, w, h }) => {
 };
 
 /* ---------- Browser ---------- */
-type Shelf = 'sounds' | 'plugins' | 'voices';
-export const BrowserHead: React.FC<PaneProps> = ({ opt, set }) => <Pick label="Show" value={(opt.shelf as Shelf) ?? 'plugins'} items={[{ value: 'sounds', label: 'Sounds' }, { value: 'plugins', label: 'Plugins' }, { value: 'voices', label: 'Voices' }]} onChange={(shelf) => set({ shelf })} />;
+/** One of the effects that are made of nodes. */
+const wired = (x: (typeof EFFECT_GRAPHS)[number]): Device => { const d = newDevice('patch'); return { ...d, p: { ...d.p, ...x.p }, own: x.own }; };
+type Shelf = 'songs' | 'fx' | 'presets' | 'ideas' | 'own' | 'sounds' | 'plugins' | 'voices';
+const SHELVES: [Shelf, string, boolean][] = [['fx', 'Sound library', false], ['presets', 'Instruments', true], ['ideas', 'Ideas', true], ['songs', 'Songs', true], ['own', 'My sounds', false], ['sounds', 'In this song', false], ['plugins', 'Plugins', false], ['voices', 'Voices', false]];
+export const BrowserHead: React.FC<PaneProps> = ({ opt, set, w }) => { const s = useStudio(), now = (opt.shelf as Shelf) ?? (s.band ? 'fx' : 'plugins'), l = SHELVES.filter(([, , b]) => !b || s.band); return w > 760 ? <Pick label="Show" value={now} items={l.map(([value, label]) => ({ value, label }))} onChange={(shelf) => set({ shelf, find: '' })} /> : <Pop tip="Show" className="in-now" button={<><span>{SHELVES.find(([v]) => v === now)?.[1]}</span><IconChevronDown size={12} stroke={2.6} /></>}>{(shut) => l.map(([v, n]) => <button key={v} type="button" aria-pressed={v === now} onClick={() => { shut(); set({ shelf: v, find: '' }); }}>{n}</button>)}</Pop>; };
 export const BrowserBody: React.FC<PaneProps> = ({ opt, set }) => {
-  const s = useStudio(), { t } = useI18n(), shelf = (opt.shelf as Shelf) ?? 'plugins', find = ((opt.find as string) ?? '').toLowerCase(), hit = (n: string) => n.toLowerCase().includes(find), to = aimed(s, useLastAim()) ?? aimed(s, 'track'), home = to?.home;
+  const s = useStudio(), { t } = useI18n(), shelf = (opt.shelf as Shelf) ?? (s.band ? 'fx' : 'plugins'), find = ((opt.find as string) ?? '').toLowerCase(), hit = (n: string) => n.toLowerCase().includes(find), to = aimed(s, useLastAim()) ?? aimed(s, 'track'), home = to?.home, more = { find: (opt.find as string) ?? '', opt, set };
   const make = (name: string, fn: (i: number, sr: number) => number) => { const ctx = getAudioContext(), sr = ctx.sampleRate, b = ctx.createBuffer(1, sr * 4, sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = fn(i, sr); s.lay([pieceOf(name, b)]); };
   return <>
     <div className="au-top"><label className="au-find"><IconSearch size={16} /><input value={(opt.find as string) ?? ''} placeholder="Search" aria-label="Search" onChange={(e) => set({ find: e.target.value })} /></label>{shelf === 'sounds' && s.sounds.length > 0 && <button type="button" className="ms-tray is-plus" aria-label={t('daw.openFile')} data-tip={t('daw.openFile')} onClick={s.browse}><svg aria-hidden><rect x="1.5" y="1.5" rx="9" /></svg><IconPlus size={20} stroke={2.2} /></button>}</div>
     <div className="au-shelf">
+      {shelf === 'fx' && <FxShelf {...more} />}{shelf === 'presets' && <PresetShelf {...more} />}{shelf === 'ideas' && <IdeaShelf {...more} />}{shelf === 'songs' && <SongShelf {...more} />}{shelf === 'own' && <OwnShelf {...more} />}
       {shelf === 'sounds' && <>
         {!s.sounds.length && <button type="button" className="ms-tray is-slim" onClick={s.browse}><svg aria-hidden><rect x="1.5" y="1.5" rx="11" /></svg><IconFileMusic size={19} /><span>{t('daw.openFile')}</span></button>}
         {s.sounds.filter((x) => hit(x.name)).map((x) => <button key={x.id} type="button" className="au-item" {...carry({ type: 'sound', sound: x }, x.name)} onContextMenu={(e) => openMenu(e, [{ name: 'Add at the playhead', run: () => s.lay([pieceOf(x.name, x.buffer, s.player.clock.t)], s.track && !s.track.bus ? s.track.id : undefined) }, { name: 'Add on a new track', run: () => s.lay([pieceOf(x.name, x.buffer, s.player.clock.t)]) }], x.name)} onClick={() => s.lay([pieceOf(x.name, x.buffer, s.player.clock.t)], s.track && !s.track.bus ? s.track.id : undefined)}><i className="au-dot" style={{ '--hue': HUE.green } as React.CSSProperties} /><b>{x.name}</b><small>{formatAudioTime(x.buffer.duration).slice(0, 5)}</small></button>)}
         <h4>Generate</h4>
         <button type="button" className="au-item" onClick={() => make(t('daw.toneName'), (i, sr) => Math.sin((2 * Math.PI * 440 * i) / sr) * 0.35)}><IconWaveSine size={17} /><b>{t('daw.toneName')}</b></button><button type="button" className="au-item" onClick={() => make('White noise', () => (Math.random() - 0.5) * 0.4)}><IconWind size={17} /><b>White noise</b></button>
       </>}
-      {shelf === 'plugins' && [...new Set(Object.values(KINDS).map((k) => k.group))].map((g) => { const l = Object.entries(KINDS).filter(([, k]) => k.group === g && (hit(k.name) || hit(k.about))); return l.length > 0 && <React.Fragment key={g}><h4>{g}</h4>{l.map(([id, k]) => <button key={id} type="button" className="au-item is-tall" style={{ '--hue': k.hue } as React.CSSProperties} data-tip={home ? `Click to add to ${to!.home === MASTER ? 'the master' : `${to!.home === s.clip?.id ? 'clip' : 'track'} ${to!.name}`}, or drag it` : 'Drag it onto a track or a rack'} {...carry({ type: 'new', device: () => newDevice(id) }, k.name)} onContextMenu={(e) => openMenu(e, [s.clip && { name: `Add to the clip ${s.clip.name}`, run: () => s.addDevice(newDevice(id), s.clip!.id) }, s.track && { name: `Add to the track ${s.track.name}`, hue: s.track.hue, run: () => s.addDevice(newDevice(id), s.track!.id) }, { name: 'Add to the master', run: () => s.addDevice(newDevice(id), MASTER) }], k.name)} onClick={() => { if (!to) return; s.addDevice(newDevice(id), to.home); toast(`${k.name} added to ${to.name}`, 'ok'); }}><i className="au-dot" /><b>{k.name}</b><small>{k.about}</small></button>)}</React.Fragment>; })}
+      {shelf === 'plugins' && [...new Set(Object.values(EFFECTS).map((k) => k.group))].map((g) => { const l = Object.entries(EFFECTS).filter(([, k]) => k.group === g && (hit(k.name) || hit(k.about))); return (l.length > 0 || (g === 'Nodes' && EFFECT_GRAPHS.some((x) => hit(x.name) || hit(x.about)))) && <React.Fragment key={g}><h4>{g}</h4>{l.map(([id, k]) => <button key={id} type="button" className="au-item is-tall" style={{ '--hue': k.hue } as React.CSSProperties} data-tip={home ? `Click to add to ${to!.home === MASTER ? 'the master' : `${to!.home === s.clip?.id ? 'clip' : 'track'} ${to!.name}`}, or drag it` : 'Drag it onto a track or a rack'} {...carry({ type: 'new', device: () => newDevice(id) }, k.name)} onContextMenu={(e) => openMenu(e, [s.clip && { name: `Add to the clip ${s.clip.name}`, run: () => s.addDevice(newDevice(id), s.clip!.id) }, s.track && { name: `Add to the track ${s.track.name}`, hue: s.track.hue, run: () => s.addDevice(newDevice(id), s.track!.id) }, { name: 'Add to the master', run: () => s.addDevice(newDevice(id), MASTER) }], k.name)} onClick={() => { if (!to) return; s.addDevice(newDevice(id), to.home); toast(`${k.name} added to ${to.name}`, 'ok'); }}><i className="au-dot" /><b>{k.name}</b><small>{k.about}</small></button>)}{g === 'Nodes' && EFFECT_GRAPHS.filter((x) => hit(x.name) || hit(x.about)).map((x) => <button key={x.name} type="button" className="au-item is-tall" style={{ '--hue': HUE.blue } as React.CSSProperties} {...carry({ type: 'new', device: () => wired(x) }, x.name)} onClick={() => { if (!to) return; s.addDevice(wired(x), to.home); toast(`${x.name} added to ${to.name}`, 'ok'); }}><i className="au-dot" /><b>{x.name}</b><small>{x.about}</small></button>)}</React.Fragment>; })}
       {shelf === 'voices' && <>{!s.clip && <p className="ms-note">{t('daw.pickClip')}</p>}{VOICE_PRESETS.filter((v) => hit(v.name)).map((v) => { const c = s.clip, on = c?.voice?.id === v.id; return <button key={v.id} type="button" className="au-item is-tall" aria-pressed={on} disabled={!c || s.busy} onClick={() => { if (!c) return; if (on) s.patchClip(c.id, { ...reTime(c, c.voice!.from - c.from), buffer: c.voice!.buffer, from: c.voice!.from, to: c.voice!.to, voice: undefined }); else void s.bake(c, (b) => applyAudioEffects(b, v.effects), v.id); }}><i className="au-dot" style={{ '--hue': HUE.yellow } as React.CSSProperties} /><b>{t(`au.voice.${v.id}.name` as MessageKey)}</b><small>{t(`au.voice.${v.id}.desc` as MessageKey)}</small></button>; })}</>}
     </div>
   </>;

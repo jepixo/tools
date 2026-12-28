@@ -21,4 +21,12 @@ PDF, PSD, SVG, Figma, Sketch, Pencil, Billblaze and common image formats. Save a
 
 ## Audio Studio
 
-Arrange, cut and process audio tracks, then export a WAV.
+Make music, or cut, clean and mix recordings. Start from a finished song, a few parts, an empty track, or your own files.
+
+- **Notes** is a piano roll with chords, scales, ideas and a lane for how hard each note is played. **Steps** is for beats.
+- A new track is empty. Press **Instrument** under its name to pick a sound for its notes, and press the name of that sound to change it or open it as a graph of its parts.
+- **Browser** holds the instruments, effects, songs and a library of sounds. Your own files, zips and folders go there too and stay in this browser.
+- **Launcher** starts patterns by hand, and can lay what you played on the timeline.
+- **Mode**, at the top right, puts the keys, the mouse and the panels where people coming from FL Studio, Ableton Live, Pro Tools or Logic Pro expect them. The song stays the same.
+
+It opens and saves MIDI files. **Export** writes WAV, MP3 and other sound files, the whole song or each track.
