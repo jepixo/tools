@@ -32,7 +32,7 @@ jobs:
     if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2' || github.ref_name == 'fire-checks-3'
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 150
-    strategy: { fail-fast: false, max-parallel: 4, matrix: { include: [{ name: fire18, what: 'studio/fire' }, { name: graph16, what: 'studio/graph studio/groups' }] } }
+    strategy: { fail-fast: false, max-parallel: 4, matrix: { include: [{ name: mac6, os: macos-15, what: 'studio/why', old: '5dbc465b4ff808eacefd17a9e8df8dc4c0fae1ac10e7dc4e755b494f8417caab' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -41,6 +41,15 @@ jobs:
         run: git fetch -q --depth 1 origin 01c1cc32d7b9106c5a08bdb0006b2d2666399929a489a1f96f5550b6ed6fabfc && git checkout -q FETCH_HEAD
       - run: npm ci
       - run: npm run test:e2e -- ${{ matrix.os && '-c mac.config.ts' || '' }} ${{ matrix.what }} 2>&1 | grep -v 'WebServer\|^$'
+        shell: bash
+        env: { NAME: "${{ matrix.name }}" }
+      - if: matrix.old
+        run: |
+          run() { npm run test:e2e -- -c mac.config.ts ${{ matrix.what }} 2>&1 | grep -v 'WebServer\|^$' || true; }
+          git fetch -q --depth 1 origin ${{ matrix.old }}
+          rm -rf src && git checkout -q FETCH_HEAD -- src && BUILD=old run
+          rm -rf src && git checkout -q ${{ github.sha }} -- src && BUILD=new2 run
+          rm -rf src && git checkout -q FETCH_HEAD -- src && BUILD=old2 run
         shell: bash
         env: { NAME: "${{ matrix.name }}" }
 
