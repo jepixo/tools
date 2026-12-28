@@ -25,7 +25,7 @@ export class FineWater implements Pick<Water, 'n' | 'h' | 'size' | 'tank' | 'ste
     this.core = new Core(device!, tank); this.n = gridOf(this.core.n); this.h = this.core.h; this.size = this.core.size; this.m = gridOf(this.core.n.map((x) => x * 2) as V3); this.blank = card.tex(1, 1); this.t = card.tex(this.m.w, this.m.h, 'rgba8', false);
     this.canvas = new OffscreenCanvas(this.m.w, this.m.h); this.to = this.canvas.getContext('webgpu') as GPUCanvasContext; this.to.configure({ device: device!, format: 'rgba8unorm', alphaMode: 'opaque' });
   }
-  get steps() { return this.core.steps; } get time() { return this.core.time; } get bytes() { return this.core.bytes; } get full() { return this.around?.b ?? this.blank; } get places() { return this.blank; } get speeds() { return this.blank; } get solids() { return this.blocked && this.around ? this.around.w : this.blank; }
+  get life() { return this.core.life; } get steps() { return this.core.steps; } get time() { return this.core.time; } get bytes() { return this.core.bytes; } get full() { return this.around?.b ?? this.blank; } get places() { return this.blank; } get speeds() { return this.blank; } get solids() { return this.blocked && this.around ? this.around.w : this.blank; }
   /** The surface as it is now. It is only worked out when someone looks. */
   /** How many seconds ago the surface is asked for. */ back = 0;
   get skin(): Tex {
