@@ -10,7 +10,7 @@ export interface FireSet { id: string; name: string; words: string; /** It is ma
 type Knobs = [string, [string, string, Pt[], true?][]][];
 const v3 = (id: string, [x, y, z]: number[]) => ({ [`${id}.x`]: x, [`${id}.y`]: y, [`${id}.z`]: z });
 const rest = (sim: Piece, more: Record<string, Piece>, look: { dye?: Record<string, number>; lamp?: Record<string, number>; pic?: Record<string, number> } = {}): Record<string, Piece> => ({
-  ...more, sim: { ...sim, v: { feel: 0.4, ...sim.v } }, dye: { op: 'firedye', v: look.dye }, lamp: { op: 'firelamp', v: look.lamp }, pic: { op: 'fire', v: { foot: 1, ...look.pic }, ins: { sim: 'sim', dye: 'dye', lamp: 'lamp' } },
+  ...more, sim: { ...sim, v: { feel: 0.4, close: 1, ...sim.v } }, dye: { op: 'firedye', v: look.dye }, lamp: { op: 'firelamp', v: look.lamp }, pic: { op: 'fire', v: { foot: 1, ...look.pic }, ins: { sim: 'sim', dye: 'dye', lamp: 'lamp' } },
 });
 /** Hot yellow, orange where it cools, dark red at the tips, and a hint of blue where the fuel is fresh. */
 const REAL = { kelvin: 2200, contrast: 2, bright: 8, blue: 0.25, 'smoke.r': 0.55, 'smoke.g': 0.54, 'smoke.b': 0.54 };

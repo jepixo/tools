@@ -2,7 +2,7 @@ import type { ColourNode } from '../nodes';
 import { Card, type Tex, type V3 } from './grid';
 import { valuesOf } from '../shade';
 import { Painter, partOf, type Show, type Skin } from './look';
-import { cameraOf, glowsOf, isFire, kinOf, lookOf, pictured, skinned, sceneOf, simOf, streamOf, timingOf, type FireStep } from './nodes';
+import { cameraOf, finerOf, glowsOf, isFire, kinOf, lookOf, pictured, skinned, sceneOf, simOf, streamOf, timingOf, type FireStep } from './nodes';
 import { Solver, cubesOf } from './solver';
 
 /** Keeps the fires of a project burning. Fire has no picture for a moment by itself: it has to burn up to there. So each one remembers how far it is,
@@ -12,12 +12,14 @@ export interface Shot { w: number; h: number; /** Four bytes a point, the lowest
 export interface Baked { sig: string; from: number; fps: number; w: number; h: number; kind: string; shows: Partial<Record<Show, Uint8Array[]>> }
 export interface Ask {
   /** The layer it is in. */ layer: string; step: FireStep; /** The nodes of the layer at a moment of it. */ at: (t: number) => ColourNode[]; /** What of the layer changes over time. */ moving: unknown; /** Where the layer is, across and down, counted in its own height. */ goes?: (t: number) => V3; /** What the layer shows, for shapes that are made of it. */ stuff: string;
-  /** The moment, and the one it starts at. */ t: number; from: number; w: number; h: number;
+  /** The moment, and the one it starts at. */ t: number; from: number; /** How long what the layer shows is, for looking ahead. */ long?: number; w: number; h: number;
   /** `look` only wants what is there, `live` keeps up with the film, `still` gets there bit by bit, `exact` at once. */ how: 'look' | 'live' | 'still' | 'exact';
   /** What is in the picture that a shape is made of. */ picture?: Shot; /** Pictures and curves that the nodes take which colour it. */ looks?: Shot[]; /** Draws again soon. */ again: () => void;
 }
 /** What decides how a fire looks from its start to its end. */
 type Same = Pick<Ask, 'at' | 'moving' | 'stuff' | 'from' | 'step'>;
+/** Cubes that are wider than this on the picture, in points of it, make flames look soft. */
+const SHOWS_AT = 6.5, /** So much finer a fire may get by itself. Finer than that it begins to burn in another way than in the preview. */ FINER = 1.6;
 /** Steps in one go while the film plays. When it needs more, the fire runs slower than the film. */
 const MOST_LIVE = 4, MOST_FIRES = 4, MOST_AT_ONCE = 12, MOST_BATCH = 48;
 interface Out { canvas: HTMLCanvasElement; stamp: string; /** The picture, where the nodes are put together in the same graphics context. The canvas is empty then, and only stands for it. */ tex?: Tex; /** The same with points that can be read. */ flat?: HTMLCanvasElement }
@@ -47,10 +49,10 @@ export class Fires {
 
   ask(q: Ask): HTMLCanvasElement | undefined { try { return this.burn(q); } finally { this.card?.leave(); } }
   private burn(q: Ask): HTMLCanvasElement | undefined {
-    const now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = simOf(now, q.step.id); if (!node || !sim) return undefined;
-    const sig = sigOf(q, now, true) + (pictured(now, q.step.id) ? JSON.stringify(cameraOf(now, q.step.id)) : ''), key = `${q.layer}/${sim.id}`, baked = node.baked; if (baked && baked.shows[q.step.show] && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (baked.shows[q.step.show]!.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
+    const now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = simOf(now, q.step.id); if (!node || !sim) return undefined; const more = q.how === 'exact' ? this.closer(q, sim) : 1;
+    const sig = sigOf(q, now, true) + (pictured(now, q.step.id) ? JSON.stringify(cameraOf(now, q.step.id)) : ''), key = `${q.layer}/${sim.id}${more > 1 ? '+' : ''}`, baked = node.baked; if (baked && baked.shows[q.step.show] && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (baked.shows[q.step.show]!.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
     let b = this.burns.get(key); const name = `${node.id}/${q.step.show}`, had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const card = this.start(); if (!card) return undefined;
-    const time = timingOf(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, eye = cameraOf(now, q.step.id), scene0 = this.scene(now, sim, 0, eye, q.w / q.h), boxSig = JSON.stringify([scene0.box, card.most]);
+    const time = timingOf(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, eye = cameraOf(now, q.step.id), scene0 = this.scene(now, sim, 0, eye, q.w / q.h); scene0.box.detail = Math.round((scene0.box.detail * more) / 8) * 8; const boxSig = JSON.stringify([scene0.box, card.most]);
     if (cubesOf(scene0.box).some((x) => !(x > 0))) return undefined;
     if (b && b.boxSig !== boxSig) { this.drop(key, had); b = undefined; }
     if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: ++this.turn, looks: [], looked: 0, changed: 0 }; this.burns.set(key, b); this.few(); }
@@ -68,6 +70,13 @@ export class Fires {
       if (left > 0) this.later(q.again);
     }
     return this.draw(b, q, now, name, left > 0);
+  }
+  private near = new Map<string, number>();
+  /** How many times as fine a fire is worked out when nobody waits for it. Where it comes so close that its cubes would show, they are made smaller, for the whole film alike. */
+  private closer(q: Ask, sim: ColourNode): number {
+    if (!finerOf(sim)) return 1; const key = `${q.layer}/${q.step.id}/${q.w}x${q.h}/${sigOf(q, q.at(q.from), true)}`, had = this.near.get(key); if (had) return had; const many = q.moving && q.long ? 48 : 1; let most = 0;
+    for (let i = 0; i < many; i++) { const l = q.at(many > 1 ? (q.long! * (i + 0.5)) / many : q.t), s = simOf(l, q.step.id); if (!s) continue; const { box } = this.scene(l, s, 0, cameraOf(l, q.step.id), q.w / q.h), k = lookOf(l, q.step.id), p = partOf(k.eye, k.body, box.size, q.w / q.h); if (!p || (p[0] < 1 && p[1] < 1 && p[2] > 0 && p[3] > 0)) most = Math.max(most, p ? ((p[3] - p[1]) * q.h) / cubesOf(box)[1] : 99); }
+    const k = Math.min(FINER, Math.max(1, most / SHOWS_AT)); if (this.near.size > 40) this.near.clear(); this.near.set(key, k); return k;
   }
   /** Half of what the camera sees in the middle of the box, for shapes that fill the view. */
   private scene(l: ColourNode[], sim: ColourNode, time: number, eye: ReturnType<typeof cameraOf>, wide: number) {
