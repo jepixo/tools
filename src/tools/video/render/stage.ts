@@ -37,7 +37,7 @@ float seen(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;q.z=min(
   vec2 at=q.xy*.5+lo;for(int k=0;k<12;k++){float d=sqrt((float(k)+.5)/12.)*big*.5;float r=textureLod(SHR,clamp(at+w*d,lo+.001,lo+.499),0.).r;if(r<q.z-LW[i].w){z+=r;n++;}w=GOLD*w;}
   if(n<.5)return 1.;z/=n;float r=clamp((q.z-z)*LW[i].y,SOFTER.x,big)*.5,s=0.;
   bool far=r>SOFTER.x*4.;float soft=q.z-(far?LW[i].w*2.:0.);w=w0;
-  for(int k=0;k<16;k++){float d=sqrt((float(k)+.5)/16.)*r;vec3 e=vec3(clamp(at+w*d,lo+.002,lo+.498),soft);s+=far?texture(SHS,e):texture(SH,e);w=GOLD*w;}return s/16.;}
+  for(int k=0;k<16;k++){float d=sqrt((float(k)+.5)/16.)*r;vec3 e=vec3(clamp(at+w*d,lo+.002,lo+.498),soft);s+=far?texture(SHS,e):texture(SH,e);w=GOLD*w;}/* A lamp among the things does not see all of them. Its shadows end softly there. */if(c.w!=1.){vec2 b=min(q.xy,1.-q.xy);return mix(1.,s/16.,smoothstep(0.,.1,min(b.x,b.y)));}return s/16.;}
 /** The same with one look, for what is only seen in a mirror. */
 float glance(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;vec2 lo=vec2(ivec2(i&1,i>>1))*.5;if(min(q.x,q.y)<.002||max(q.x,q.y)>.998||c.w<=0.)return 1.;return texture(SHS,vec3(clamp(q.xy*.5+lo,lo+.002,lo+.498),min(q.z,1.)-LW[i].w*2.));}
 /** Which of the sides heaven asks: all of them, or every second one where neighbours ask the others. */
@@ -57,6 +57,10 @@ export const stuffed = (s: Stuff): Record<string, Val> => ({ COL: s.colour, TWO:
 /** Whether a thing has holes that its net of triangles does not have. */
 export const holed = (t: Thing) => !!t.stuff.torn || !!t.stuff.net;
 const pierced = (s: Stuff): Record<string, Val> => ({ NET: s.net ?? 0, FRAY: s.torn ? [s.torn.gap, s.torn.fray] : [0, 0], ...(s.torn ? { TORN: s.torn.tex } : {}) });
+
+/** Light and shade of clouds, for each time of the day. */
+const CLOUDS: Partial<Record<Scene['room']['kind'], [V3, V3]>> = { day: [[2.5, 2.42, 2.25], [0.92, 1.1, 1.45]], evening: [[2.3, 1.15, 0.62], [0.62, 0.36, 0.5]], night: [[0.13, 0.17, 0.3], [0.03, 0.045, 0.1]] };
+const cloudy = (s: Scene): Record<string, Val> => { const c = CLOUDS[s.room.kind], much = c ? s.room.clouds ?? 0 : 0, l = s.lamps[0], d = l?.kind === 'sun' ? towards(l.round, l.up) : [0.4, 0.6, 0.5]; return { CLOUD: [...d, much], CLIT: (c?.[0] ?? [1, 1, 1]).map((x, i) => x * s.room.bright * s.room.colour[i]), CDIM: (c?.[1] ?? [1, 1, 1]).map((x, i) => x * s.room.bright * s.room.colour[i]) }; };
 
 export class Stage {
   private held = new Map<string, Held>(); private turn = 0; private lampMap?: Tex; private lessMap?: Tex; private skyMap?: Tex; drawn = '';
@@ -90,9 +94,9 @@ export class Stage {
     if (!(hi[0] >= lo[0])) { lo = [-1, 0, -1]; hi = [1, 1, 1]; } const mid = lo.map((x, i) => (x + hi[i]) / 2) as V3, R = Math.max(0.05, Math.hypot(...hi.map((x, i) => x - lo[i])) / 2) * 1.02, reach = R * 2, lamps = s.lamps.slice(0, 4), view = viewOf(s.eye, s.stage);
     const LM: M4[] = [], [LP, LC, LA, LW] = [0, 0, 0, 0].map(() => new Float32Array(16)), side = small ? 1024 : 2048; lamps.forEach((l, i) => {
       if (l.kind === 'sun') { const d = towards(l.round, l.up), z = d.map((x) => -x) as V3, [x, y] = aside(z), tan = Math.tan((Math.max(0.05, l.wide ?? 1.5) * Math.PI) / 180); LM.push(mul(box(R, 0, reach * 2), seat(mid.map((q, e) => q + d[e] * reach) as V3, x, y, z))); LP.set([...d, 0], i * 4); LW.set([Math.min(0.24, tan * 1.2 + 0.004), (tan * reach) / R, 0, 0.0015], i * 4); LA[i * 4 + 3] = tan; }
-      else { const z = unit(mid.map((q, e) => q - l.pos[e]) as V3), far = Math.max(0.05, Math.hypot(...mid.map((q, e) => q - l.pos[e]))), [x, y] = aside(z), wide = Math.min(3, far > R * 1.05 ? R / Math.sqrt(far * far - R * R) : 3), n = Math.max(0.02, (far - R) * 0.5), f = far + reach, size = Math.max(0.002, l.wide ?? 0.2), out = Math.cos((Math.min(179, Math.max(1, l.cone)) * Math.PI) / 360); LM.push(mul(lens(wide, 1, n, f), seat(l.pos, x, y, z))); LP.set([...l.pos, l.kind === 'spot' ? 2 : 1], i * 4); LA.set([...unit(l.aim.map((q, e) => q - l.pos[e]) as V3), Math.max(out + 1e-3, out + (1 - out) * Math.min(1, Math.max(0, l.edge)))], i * 4); LC[i * 4 + 3] = out;
+      else { /* A lamp that stands among the things looks down, where most shadows fall. */ const away = Math.max(0.05, Math.hypot(...mid.map((q, e) => q - l.pos[e]))), among = l.kind === 'lamp' && away < R * 0.6 && l.pos[1] > lo[1], z: V3 = among ? [0, -1, 0] : unit(mid.map((q, e) => q - l.pos[e]) as V3), far = away, [x, y] = aside(z), wide = among ? 4 : Math.min(3, far > R * 1.05 ? R / Math.sqrt(far * far - R * R) : 3), n = among ? 0.02 : Math.max(0.02, (far - R) * 0.5), f = far + reach, size = Math.max(0.002, l.wide ?? 0.2), out = Math.cos((Math.min(179, Math.max(1, l.cone)) * Math.PI) / 360); LM.push(mul(lens(wide, 1, n, f), seat(l.pos, x, y, z))); LP.set([...l.pos, l.kind === 'spot' ? 2 : 1], i * 4); LA.set([...unit(l.aim.map((q, e) => q - l.pos[e]) as V3), Math.max(out + 1e-3, out + (1 - out) * Math.min(1, Math.max(0, l.edge)))], i * 4); LC[i * 4 + 3] = out;
         // How wide the soft edge can get, seen in the map, and how much of it each step of depth between the thing and its shadow gives.
-        LW.set([Math.min(0.24, ((size / wide) * R) / Math.max(0.05, far * far - R * R) + 0.004), (size / (2 * wide)) * ((f - n) / (n * f)), 0, 0.0006], i * 4); if (l.kind === 'lamp') LA[i * 4 + 3] = size; }
+        LW.set([Math.min(0.24, (among ? (size / wide / Math.max(0.1, l.pos[1] - lo[1])) * 0.5 : ((size / wide) * R) / Math.max(0.05, far * far - R * R)) + 0.004), (size / (2 * wide)) * ((f - n) / (n * f)), 0, 0.0006], i * 4); if (l.kind === 'lamp') LA[i * 4 + 3] = size; }
       LC.set(l.colour.map((c) => c * l.power), i * 4);
     }); while (LM.length < 4) LM.push(new Float32Array(16));
     const SM = ROUND.map((d) => { const z = d.map((x) => -x) as V3, [x, y] = aside(z); return mul(box(R, 0, reach * 2), seat(mid.map((q, e) => q + d[e] * reach) as V3, x, y, z)); }), flat = (l: M4[]) => { const o = new Float32Array(l.length * 16); l.forEach((m, i) => o.set(m, i * 16)); return o; };
@@ -104,7 +108,7 @@ export class Stage {
     }
     const SC = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => SC.set(light(d), i * 4));
     const dist = Math.hypot(...view.eye.map((x, i) => x - mid[i])), near = Math.max(0.02, dist - R * 3), V = mul(lens(view.tall, w / h, near, dist + Math.max(40, R * 30)), seat(view.eye, view.x, view.y, view.z)), sk = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => sk.set(d, i * 4));
-    return { view, V, mid, R, near, wide: w / h, vals: { SH: this.lampMap, SHS: this.lessMap, SHR: { raw: this.lampMap }, AO: this.skyMap, AOR: { raw: this.skyMap }, LM: flat(LM), LW, LP, LC, LA, MANY: lamps.length, SK: sk, SC, SM: flat(SM), SLIP: R * 0.012, SOFTER: [1.2 / (side / 2), 0], EYE: view.eye, zV: V, EXPO: s.exposure } };
+    return { view, V, mid, R, near, wide: w / h, vals: { SH: this.lampMap, SHS: this.lessMap, SHR: { raw: this.lampMap }, AO: this.skyMap, AOR: { raw: this.skyMap }, LM: flat(LM), LW, LP, LC, LA, MANY: lamps.length, SK: sk, SC, SM: flat(SM), SLIP: R * 0.012, SOFTER: [1.2 / (side / 2), 0], EYE: view.eye, zV: V, EXPO: s.exposure, ...cloudy(s) } };
   }
   private boxes = new WeakMap<Net, { moved: number; b: [V3, V3] }>();
   boundsOf(n: Net) { let b = this.boxes.get(n); if (b?.moved !== n.moved) this.boxes.set(n, (b = { moved: n.moved, b: bounds(n) })); return b!.b; }

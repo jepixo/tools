@@ -24,7 +24,7 @@ export interface Stuff {
 /** A lamp as fire has it, with a size. */
 export interface Lamp { kind: 'sun' | 'lamp' | 'spot'; round: number; up: number; pos: V3; aim: V3; cone: number; edge: number; colour: V3; /** Of a lamp it is what arrives one metre away. */ power: number; /** How large it is: a radius in metres, or for a sun half its width in degrees. The larger, the softer its shadows. */ wide?: number }
 /** What is all around. It gives light, and shows in everything that shines. */
-export interface Room { kind: 'studio' | 'day' | 'evening' | 'night' | 'plain' | 'picture'; /** Degrees it is turned. */ turn: number; bright: number; colour: V3; /** Of a picture: a full turn from left to right, straight up at the top, linear, three numbers a point. */ picture?: { w: number; h: number; d: Float32Array } }
+export interface Room { kind: 'studio' | 'day' | 'evening' | 'night' | 'plain' | 'picture'; /** Degrees it is turned. */ turn: number; bright: number; colour: V3; /** How many heaps of cloud stand in the sky, from 0 to 1. Only seen where the surroundings are. */ clouds?: number; /** Of a picture: a full turn from left to right, straight up at the top, linear, three numbers a point. */ picture?: { w: number; h: number; d: Float32Array } }
 /** A net of triangles. `x` has four numbers a point (the fourth is free), `face` four (which way it faces), `uv` two (metres on a sheet). */
 export interface Net { x: Float32Array; face: Float32Array; uv?: Float32Array; tris: Uint32Array; /** Counts up when places have changed, and when triangles have. */ moved: number; made: number }
 /** One thing with a net. */

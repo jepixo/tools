@@ -53,5 +53,15 @@ vec3 room(vec3 d,float rough){return textureLod(ROOM,turn2(d),clamp(rough*${LEVE
 /** What stands behind everything: soft, and without a line where the ground ends. */
 /** What stands behind a scene: soft, and at the horizon already the colour of the sky above it. */
 vec3 backdrop(vec3 d){float k=smoothstep(-.05,.5,d.y);return mix(room(normalize(vec3(d.x,.6+max(d.y,-.1)*.9,d.z)),.5),room(vec3(d.x,max(d.y,.0),d.z),.6),k);}
+/** Heaps of cloud with flat undersides, in two rows: large ones in front, small ones low over the horizon. When hard it draws them with a clean edge and two tones, as paint does. */
+uniform vec4 CLOUD;uniform vec3 CLIT,CDIM;
+float puff(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float puffs(vec2 p){float s=0.,a=.5;for(int k=0;k<4;k++){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);s+=a*mix(mix(puff(i),puff(i+vec2(1,0)),f.x),mix(puff(i+vec2(0,1)),puff(i+1.),f.x),f.y);p=p*2.03+17.;a*=.5;}return s;}
+vec3 clouds(vec3 d,vec3 back,bool hard){if(CLOUD.w<=0.||d.y<-.02)return back;float a=atan(d.x,d.z),e=asin(clamp(d.y,-1.,1.));vec3 c=back;vec2 toward=normalize(vec2(sin(atan(CLOUD.x,CLOUD.z)-a),CLOUD.y*1.2+.15));
+  for(int row=0;row<2;row++){float big=row==0?.16:.42,cell=big*2.9,low=row==0?.035:.13;float many=floor(6.2831853/cell);cell=6.2831853/many;vec2 wob=(vec2(puffs(vec2(a,e)*(7./big)*.5+float(row)*9.),puffs(vec2(a,e)*(7./big)*.5+40.))-.47)*big*(hard?.16:.42);vec2 p=vec2(a,e)+wob;float best=-1e3,tone=0.,all=1e-9,sum=0.,i0=floor((a+3.14159265)/cell);
+    for(int n=-1;n<=1;n++){float id=mod(i0+float(n),many);vec2 q=vec2(id,float(row)*7.+3.);if(puff(q+5.)>CLOUD.w*1.25)continue;float s=big*(.45+.65*puff(q)),x0=(i0+float(n)+.5+(puff(q+1.)-.5)*.7)*cell-3.14159265,y0=low+puff(q+2.)*big*.5;
+      for(int k=0;k<7;k++){float t=(float(k)-3.)/3.,r=s*(.2+.3*(1.-t*t))*(.75+.5*puff(q+float(k)*3.1+9.));vec2 m=vec2(x0+t*s*1.05,y0+r*(.55+.9*puff(q+float(k)*1.7+20.)*(1.-t*t))),v=(p-m)/r;float f=(1.-length(v))*r;/* Flat below. */f=min(f,(p.y-y0+big*.02*(hard?1.:3.))*1.3);float t2=dot(v,toward)*.9+(p.y-y0)/s*.7-.25;if(hard){if(f>best){best=f;tone=t2;}}else{float m2=exp(clamp(f/(big*.05),-30.,30.));all+=m2;sum+=m2*clamp(t2,-1.5,1.5);}}}if(!hard){best=log(all)*big*.05;tone=sum/all;}
+    float w=hard?max(fwidth(best)*.8,1e-5):big*.05,on=smoothstep(-w,w,best);if(on<=0.)continue;float wt=fwidth(tone),lit=hard?smoothstep(-wt,wt,tone-.02)*.75+smoothstep(-wt,wt,tone-.62)*.25:smoothstep(-.6,.8,tone+wob.x/big*1.2);vec3 k=mix(CDIM,CLIT,lit);k=mix(k,back,row==0?.35:.08);c=mix(c,k,on*(hard?1.:.92));}
+  return c;}
 vec3 sky(vec3 n){return max(SOFT[0].rgb*.282095+SOFT[1].rgb*.488603*n.y+SOFT[2].rgb*.488603*n.z+SOFT[3].rgb*.488603*n.x+SOFT[4].rgb*1.092548*n.x*n.y+SOFT[5].rgb*1.092548*n.y*n.z+SOFT[6].rgb*.315392*(3.*n.z*n.z-1.)+SOFT[7].rgb*1.092548*n.x*n.z+SOFT[8].rgb*.546274*(n.x*n.x-n.y*n.y),0.);}
 `;

@@ -11,7 +11,8 @@ import { fitsOf, wornBy } from '../cloth/nodes';
 import { viewIn } from '../water/nodes';
 import { bringIn, type Work } from '../water/runs';
 import { WaterWork } from '../water/waters';
-import { PLASTER, both, clothIn, sceneIn, waterIn, type Shown } from './nodes';
+import { Blaze } from './blaze';
+import { PLASTER, both, clothIn, fireIn, sceneIn, waterIn, type Shown } from './nodes';
 import type { Net, Stuff, Thing, V3 } from './scene';
 import { ball, block, cone, ring, stretch, tube } from './shapes';
 import { DRAWINGS, smear } from './anime';
@@ -29,13 +30,14 @@ const shapeNet = (kind: string, [a, b, c]: V3): Net | undefined => (kind === 'ba
 
 /** Everything of a 3D Scene that has to last from one picture to the next: the renderer, simulations that run in it, and their nets. */
 export class SceneWork implements Work {
-  private made = 0; private renderer: Renderer; private cloth?: ClothWork; private water?: WaterWork; private skin?: Skin; private skinned?: Skinned; private skinnedAt = -1; private fine?: Fine; private low = new Fine(0); private nets: { net: Net; low: Net }[] = []; private people: Net[] = []; /** Where each sheet is torn. */ private rips: (Flat | undefined)[] = []; private solids = new Map<string, Net>(); private prints: { shot: Shot; tex: Tex; made: number; mean: V3 }[] = []; private count = 1; private seen?: object; private seenAt = -1; private stood: string[] = []; open = false; rough = false;
+  private made = 0; private renderer: Renderer; private cloth?: ClothWork; private water?: WaterWork; private blaze?: Blaze; private skin?: Skin; private skinned?: Skinned; private skinnedAt = -1; private fine?: Fine; private low = new Fine(0); private nets: { net: Net; low: Net }[] = []; private people: Net[] = []; /** Where each sheet is torn. */ private rips: (Flat | undefined)[] = []; private solids = new Map<string, Net>(); private prints: { shot: Shot; tex: Tex; made: number; mean: V3 }[] = []; private count = 1; private seen?: object; private seenAt = -1; private stood: string[] = []; open = false; rough = false;
   constructor(private card: Card) { this.renderer = new Renderer(card.g, small()); }
   get steps() { return this.made; } get away() { return !!this.cloth?.away; } get due() { return this.cloth?.due ?? 0; } get full() { return !!this.cloth?.full; } get held() { return !!this.cloth?.held; }
-  reset() { this.made = 0; this.cloth?.reset(); this.water?.reset(); this.skinned = undefined; this.skinnedAt = -1; }
-  drop() { this.cloth?.drop(); this.water?.drop(); this.skin?.drop(); this.renderer.drop(); this.card.free(...this.prints.map((p) => p?.tex)); }
+  reset() { this.made = 0; this.cloth?.reset(); this.water?.reset(); this.blaze?.reset(); this.skinned = this.drawing = undefined; this.skinnedAt = -1; }
+  drop() { this.cloth?.drop(); this.water?.drop(); this.blaze?.drop(); this.skin?.drop(); this.renderer.drop(); this.card.free(...this.prints.map((p) => p?.tex)); }
   step(l: ColourNode[], q: Ask, time: number, dt: number) { this.made++; if (clothIn(l, q.step.id)) (this.cloth ??= new ClothWork(this.card)).step(l, q, time, dt); else { this.cloth?.drop(); this.cloth = undefined; }
-    const u = waterIn(l, q.step.id); if (u) { const ask = { ...q, step: { ...q.step, id: u.id } }; (this.water ??= new WaterWork(this.card, u.l, u.sim, ask)).step(u.l, ask, time, dt); } else if (this.water) { this.water.drop(); this.water = undefined; this.skinned = undefined; this.skinnedAt = -1; } }
+    const u = waterIn(l, q.step.id); if (u) { const ask = { ...q, step: { ...q.step, id: u.id } }; (this.water ??= new WaterWork(this.card, u.l, u.sim, ask)).step(u.l, ask, time, dt); } else if (this.water) { this.water.drop(); this.water = undefined; this.skinned = undefined; this.skinnedAt = -1; }
+    const f = fireIn(l, q.step.id); if (f) (this.blaze ??= new Blaze(this.card)).step(l, f, time, dt); else { this.blaze?.drop(); this.blaze = undefined; } }
   /** Water as a thing. While a film plays its net may be a picture old, because the graphics card is not kept waiting. */
   private wet(l: ColourNode[], q: Ask, all: Float32Array): Thing[] {
     const u = waterIn(l, q.step.id), { water } = this; if (!u || !water) return []; const v = viewIn(u.l, u.id), k = v.stuff, live = q.how === 'live';
@@ -60,15 +62,16 @@ export class SceneWork implements Work {
     if (p?.shot !== shot) { const { d } = shot, one = d instanceof Float32Array ? 1 : 255, sum = [0, 0, 0, 1e-6], step = Math.max(4, Math.floor(d.length / 4 / 400) * 4); for (let k = 0; k + 3 < d.length; k += step) { const a = d[k + 3] / one; for (let e = 0; e < 3; e++) sum[e] += (d[k + e] / one) ** 2.2 * a; sum[3] += a; } this.prints[i] = p = { shot, tex: bringIn(this.card, p?.tex, shot, true), made: ++this.count, mean: sum.slice(0, 3).map((x) => x / sum[3]) as V3 }; }
     const a = wide[0] / wide[1] / (shot.w / shot.h), cover = how.fit === 'cover', fit = how.fit === 'stretch' || !(a > 0) ? [1, 1] : a > 1 === cover ? [1, 1 / a] : [a, 1]; return { tex: { ...p.tex, form: 'rgba8' }, fit: [fit[0], fit[1], how.many, 0], cut: how.cut, made: p.made, mean: p.mean };
   }
-  private wetted: Thing[] = []; private drawing?: { n: number; things: Thing[]; was: Thing[] };
+  private wetted: Thing[] = []; private drawing?: { n: number; how: Ask['how']; things: Thing[]; was: Thing[] };
   /** An animator makes a new drawing for every second picture of a film, and holds it. Only the camera moves on. */
   private hold(s: Shown, q: Ask) {
     const n = Math.floor((q.t - q.from) * DRAWINGS + 1e-6), when = (n: number) => { const l = q.at(q.from + Math.max(0, n) / DRAWINGS), x = sceneIn(l, q.step.id); return { l, x }; }, now = when(n), had = this.drawing;
-    if (had?.n !== n || q.how === 'still') { this.wetted = this.wet(now.l, q, s.all); const cloth = this.worn(now.l, q, s.all, s.solids).map((t) => (t.thin ? { ...t, net: kept(t.net), low: t.low && kept(t.low) } : t)); this.drawing = { n, things: cloth, was: had?.n === n - 1 ? had.things : had?.n === n ? had.was : cloth }; }
+    if (had?.n !== n || had.how !== q.how || q.how === 'still') { this.wetted = this.wet(now.l, q, s.all); const cloth = this.worn(now.l, q, s.all, s.solids).map((t) => (t.thin ? { ...t, net: kept(t.net), low: t.low && kept(t.low) } : t)); this.drawing = { n, how: q.how, things: cloth, was: had?.how !== q.how ? cloth : had.n === n - 1 ? had.things : had.n === n ? had.was : cloth }; }
     const { things, was } = this.drawing!, wet = this.wetted; s.scene.things = smear([...now.x.scene.things, ...things, ...wet], [...when(n - 1).x.scene.things, ...was], s.smear, () => ++this.count); s.scene.lamps = now.x.scene.lamps;
   }
   paint(l: ColourNode[], q: Ask, w: number, h: number): boolean {
-    const s = sceneIn(l, q.step.id), { renderer: r } = this, g = this.card.g; if (s.look === 'anime') this.hold(s, q); else s.scene.things.push(...this.worn(l, q, s.all, s.solids), ...this.wet(l, q, s.all)); const was = r.version, live = q.how === 'live', traced = s.look === 'traced', /* Lines are always as sharp as the picture. While a film plays light is worked out in a smaller one. */ lined = s.look === 'toon' || s.look === 'anime', o = r.paint(s.scene, { look: traced && live && !s.live ? 'real' : s.look, w, h, drawing: Math.floor(q.t * 12 + 1e-6), part: lined && live ? 0.5 : 1, loose: s.loose, relief: s.relief, ...(traced ? (live ? { live: 1, clean: s.clean } : q.how === 'exact' ? { passes: s.passes, clean: s.clean } : { ms: 22, passes: s.passes, clean: s.clean }) : {}) });
-    this.open = traced && !live && !o.done; this.rough = live && (traced || lined); if (r.said) this.card.said ||= r.said; g.bindFramebuffer(g.FRAMEBUFFER, null); r.onto(o.tex, w, h); return was !== r.version;
+    const s = sceneIn(l, q.step.id), { renderer: r } = this, g = this.card.g; if (s.look === 'anime') this.hold(s, q); else s.scene.things.push(...this.worn(l, q, s.all, s.solids), ...this.wet(l, q, s.all)); const was = r.version, live = q.how === 'live', { blaze } = this, burns = blaze?.lamp(l, q.step.id, s.scene, s.all, !live), /* The lamps that shine through the smoke are those without its own light, which it has already. */ bare = s.scene, traced = s.look === 'traced', /* Lines are always as sharp as the picture. While a film plays light is worked out in a smaller one. */ lined = s.look === 'toon' || s.look === 'anime'; if (burns && !lined && s.scene.lamps.length < 4) s.scene = { ...s.scene, lamps: [...s.scene.lamps, burns] }; const o = r.paint(s.scene, { look: traced && live && !s.live ? 'real' : s.look, w, h, drawing: Math.floor(q.t * 12 + 1e-6), part: lined && live ? 0.5 : 1, easy: live, loose: s.loose, relief: s.relief, ...(traced ? (live ? { live: 1, clean: s.clean } : q.how === 'exact' ? { passes: s.passes, clean: s.clean } : { ms: 22, passes: s.passes, clean: s.clean }) : {}) });
+    this.open = traced && !live && !o.done; this.rough = live; if (r.said) this.card.said ||= r.said; g.bindFramebuffer(g.FRAMEBUFFER, null); r.onto(o.tex, w, h); if (!blaze) return was !== r.version;
+    const { view, far: f } = r.far(s.scene, w, h), far: Tex = { ...f, form: 'rgba16' }, rings = lined && burns ? blaze.pool(burns, view, far, w, h) : undefined; if (rings) for (let i = 0; i < 2; i++) r.onto({ ...rings, form: 'rgba8' }, w, h, 'light'); const t = blaze.paint(l, q, q.step.id, bare, s.all, view, far, w, h, lined); if (t) r.onto({ ...t, form: 'rgba8' }, w, h, true); return true;
   }
 }
