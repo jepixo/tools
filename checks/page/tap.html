@@ -1205,7 +1205,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   });
 
   // ../ray/src/tools/video/water/nodes.ts
-  var WATER_GROUP, f2, v2, c2, w2, o2, SHAPE2, FORCE2, SOLID2, EYE2, LAMP2, POUR, SIM2, STUFF, node2, count, WATER_NODES, thickOf, nodesOf, poolOf, isSea, bestOf, waterTiming, waterEye, frothOf, viewIn, poolAt;
+  var WATER_GROUP, f2, v2, c2, w2, o2, SHAPE2, FORCE2, SOLID2, EYE2, LAMP2, POUR, SIM2, STUFF, node2, count, WATER_NODES, thickOf, nodesOf, poolOf, isSea, bestOf, waterTiming, waterEye, frothOf, shutterOf, viewIn, poolAt;
   var init_nodes2 = __esm({
     "../ray/src/tools/video/water/nodes.ts"() {
       init_nodes();
@@ -1230,7 +1230,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         node2(
           "water",
           "Water Picture",
-          [w2("sim", "Simulation", SIM2), w2("look", "Look", STUFF), w2("behind", "Behind", "p"), w2("lamp", "Light", LAMP2), ...LAMPS.slice(1).map((id, i) => w2(id, `Light ${i + 2}`, LAMP2, { fold: "More lights" })), w2("eye", "Camera", EYE2), f2("smooth", "Smoothness", 3, 0, 5, { fold: "Surface", step: 1 }), f2("drop", "Size of drops", 1, 0.6, 1.6, { fold: "Surface" }), f2("expo", "Exposure", 1, 0, 8, { fold: "Surface" }), c2("earth", "Floor colour", [0.78, 0.7, 0.55], { fold: "Floor and solids", when: (q) => q.ground > 0 }), f2("web", "Light on the floor", 1, 0, 3, { fold: "Floor and solids", when: (q) => q.ground > 0 }), f2("tile", "Tiles", 0, 0, 5, { fold: "Floor and solids", unit: " m", step: 0.01, when: (q) => q.ground > 0 }), f2("ripple", "Ripples", 0, 0, 2, { fold: "Surface" }), f2("fade", "Fades at the sides", 0, 0, 5, { fold: "Surface", unit: " m", step: 0.05 }), f2("trim", "Cut off on the left", 0, 0, 10, { fold: "Surface", unit: " m", step: 0.05 }), f2("off", "Picture behind is away", 1, 0, 20, { fold: "In space", unit: " m", step: 0.05 }), v2("place", "Position", [0, 0, 0], -20, 20, { fold: "In space" }), v2("turn", "Turn", [0, 0, 0], -360, 360, { fold: "In space", unit: "\xB0", step: 1 }), f2("scale", "Scale", 1, 0.05, 20, { fold: "In space" }), f2("above", "Seen from above", 10, -80, 85, { fold: "In space", unit: "\xB0", step: 1 }), f2("back", "Seen from afar", 1.05, 0.1, 6, { fold: "In space" })],
+          [w2("sim", "Simulation", SIM2), w2("look", "Look", STUFF), w2("behind", "Behind", "p"), w2("lamp", "Light", LAMP2), ...LAMPS.slice(1).map((id, i) => w2(id, `Light ${i + 2}`, LAMP2, { fold: "More lights" })), w2("eye", "Camera", EYE2), f2("smooth", "Smoothness", 3, 0, 5, { fold: "Surface", step: 1 }), f2("drop", "Size of drops", 1, 0.6, 1.6, { fold: "Surface" }), f2("expo", "Exposure", 1, 0, 8, { fold: "Surface" }), f2("shutter", "Motion blur in exports", 0.5, 0, 1, { fold: "Surface" }), c2("earth", "Floor colour", [0.78, 0.7, 0.55], { fold: "Floor and solids", when: (q) => q.ground > 0 }), f2("web", "Light on the floor", 1, 0, 3, { fold: "Floor and solids", when: (q) => q.ground > 0 }), f2("tile", "Tiles", 0, 0, 5, { fold: "Floor and solids", unit: " m", step: 0.01, when: (q) => q.ground > 0 }), f2("ripple", "Ripples", 0, 0, 2, { fold: "Surface" }), f2("fade", "Fades at the sides", 0, 0, 5, { fold: "Surface", unit: " m", step: 0.05 }), f2("trim", "Cut off on the left", 0, 0, 10, { fold: "Surface", unit: " m", step: 0.05 }), f2("off", "Picture behind is away", 1, 0, 20, { fold: "In space", unit: " m", step: 0.05 }), v2("place", "Position", [0, 0, 0], -20, 20, { fold: "In space" }), v2("turn", "Turn", [0, 0, 0], -360, 360, { fold: "In space", unit: "\xB0", step: 1 }), f2("scale", "Scale", 1, 0.05, 20, { fold: "In space" }), f2("above", "Seen from above", 10, -80, 85, { fold: "In space", unit: "\xB0", step: 1 }), f2("back", "Seen from afar", 1.05, 0.1, 6, { fold: "In space" })],
           [c2("pic", "Picture", []), f2("cover", "Where it is", 0, 0, 1), f2("depth", "How deep", 0, 0, 1)],
           [o2("ground", "Floor and solids", ["Not drawn", "Under the water", "Drawn"]), o2("sides", "Sides", ["Clear", "Walls like the floor"], 0, (q) => q.ground > 0), o2("foot", "Scaled from", ["Its middle", "Its floor"], 1)],
           "Shows the water. What is wired into Behind is seen through it, bent and in its colour. Without that wire it takes what the layer shows. Where it is and How deep give those things in grey, to colour them with other nodes.",
@@ -1299,6 +1299,10 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
       };
       waterEye = (l, id) => cameraOf(l, id);
       frothOf = (r, sim) => ({ much: r.f(sim, "foam") * 10, life: r.f(sim, "foamlife"), size: r.f(sim, "flake"), rise: r.f(sim, "rise") });
+      shutterOf = (l, id) => {
+        const n = l.find((x) => x.id === id);
+        return n ? nodesOf(l).f(n, "shutter") : 0;
+      };
       viewIn = (l, id) => {
         const r = nodesOf(l), n = l.find((x) => x.id === id) ?? plain3("water"), k = r.at(n, "look", "waterlook") ?? plain3("waterlook"), hot = r.f(k, "hot");
         const wired = LAMPS.flatMap((x) => r.at(n, x, "firelamp") ?? []), all2 = wired.length || n.ins?.lamp ? wired : [plain3("firelamp")], suns = all2.filter((u) => !opt(u, "kind")), lamps = all2.map((u) => ({ kind: ["sun", "lamp", "spot"][opt(u, "kind")], round: r.f(u, "round"), up: r.f(u, "up"), pos: r.v(u, "pos"), aim: r.v(u, "aim"), cone: r.f(u, "cone"), edge: r.f(u, "soft"), colour: r.c(u, "col"), power: r.f(u, "power"), forward: 0 }));
@@ -1566,9 +1570,9 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   });
 
   // ../ray/src/tools/video/cloth/mesh.ts
-  function sheet(pieces2, seed) {
+  function sheet(pieces3, seed) {
     const X2 = [], UV = [], AT2 = [], OF = [], Q = [], first = [], gap = [], ids = [];
-    pieces2.forEach((p, k) => {
+    pieces3.forEach((p, k) => {
       const [w5, h] = p.size.map((x) => Math.max(0.02, x)), g = Math.max(w5, h) / Math.max(4, Math.round(p.detail)), nx = Math.max(2, Math.round(w5 / g)) + 1, ny = Math.max(2, Math.round(h / g)) + 1, gx = w5 / (nx - 1), gy = h / (ny - 1), to = posed({ pos: p.pos, turn: p.turn, size: [1, 1, 1] }), id = new Int32Array(nx * ny).fill(-1), offset = X2.length / 3;
       first.push(offset);
       gap.push((gx + gy) / 2);
@@ -1676,7 +1680,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
     };
     let torn = new Float32Array(0), tornAt = -1;
     const quarter = (k, side) => {
-      const [w5, h] = pieces2[k].size, on2 = around(), l = [];
+      const [w5, h] = pieces3[k].size, on2 = around(), l = [];
       for (let i = 0; i < n0; i++) {
         if (m.of[i] !== k || on2[i] === 4) continue;
         const a = UV[i * 2] / w5 - 0.5, b = UV[i * 2 + 1] / h - 0.5, [far, off] = side === 0 ? [b, a] : side === 1 ? [a, b] : side === 2 ? [-b, a] : [-a, b];
@@ -1712,20 +1716,20 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
       nb: new Int32Array(room * 4),
       first,
       gap,
-      size: pieces2.map((p) => p.size),
-      thick: Math.max(1e-3, ...pieces2.map((p) => p.thick)),
+      size: pieces3.map((p) => p.size),
+      thick: Math.max(1e-3, ...pieces3.map((p) => p.thick)),
       version: ++made * SPAN,
       tip: new Uint8Array(room),
       worn: new Uint8Array(room),
       edge: (k, side) => {
         const q = ids[k];
         if (!q) return [];
-        if (pieces2[k].kind === "round") return quarter(k, side);
+        if (pieces3[k].kind === "round") return quarter(k, side);
         const out = [], along2 = side % 2 ? q.ny : q.nx, deep2 = side % 2 ? q.nx : q.ny;
         for (let a = 0; a < along2; a++) for (let b = 0; b < deep2; b++) {
           const i = side === 0 ? a : side === 1 ? deep2 - 1 - b : side === 2 ? a : b, j = side === 0 ? deep2 - 1 - b : side === 1 ? a : side === 2 ? b : a, p = q.id[j * q.nx + i];
           if (p >= 0) {
-            if (pieces2[k].kind !== "picture" || b < deep2 / 2) out.push(p);
+            if (pieces3[k].kind !== "picture" || b < deep2 / 2) out.push(p);
             break;
           }
         }
@@ -2947,7 +2951,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         faces = 0;
         count = 0;
         /** Works out how the finer nets are made. Only when squares have changed. */
-        build(m, pieces2) {
+        build(m, pieces3) {
           let n = m.n, quads = m.quads.slice(0, m.count * 4), nb = m.nb.slice(0, n * 4), uv = m.uv.slice(0, n * 2), of2 = m.of.slice(0, n);
           const all2 = [];
           this.coarse = quads;
@@ -3049,7 +3053,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
           this.uv = uv.subarray(0, n * 2);
           this.count = quads.length / 4;
           const parts = (q, o6) => {
-            const l = Array.from({ length: pieces2 }, () => [0, 0]);
+            const l = Array.from({ length: pieces3 }, () => [0, 0]);
             for (let i = 0, p = -1; i < q.length / 4; i++) {
               const w5 = o6[q[i * 4]];
               if (w5 !== p) {
@@ -3089,10 +3093,10 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
           this.face = new Float32Array(b, this.faces, n * 4);
         }
         /** Follows the net that moves. `sewn` are points that a seam holds together. */
-        follow(m, x, taut, pieces2, sewn = []) {
+        follow(m, x, taut, pieces3, sewn = []) {
           const anew = this.version !== m.version;
           if (anew) {
-            this.build(m, pieces2);
+            this.build(m, pieces3);
             this.version = m.version;
           }
           const { into, kernel } = this;
@@ -3553,9 +3557,9 @@ if(zWHAT==2){zOUT=vec4(zSrgb(zFilm(zTONE*(lit+sky.rgb)*zEXPO)),1.);return;}full+
           return this.stage = { w: w5, h, many, f: f6, c: c6, d: d2, out, to };
         }
         /** Brings along where it is torn. */
-        ripped(had, m, pieces2) {
+        ripped(had, m, pieces3) {
           const g = this.g, { torn, size: size2, gap } = m.mesh;
-          for (let i = 0; i < pieces2; i++) {
+          for (let i = 0; i < pieces3; i++) {
             const f6 = torn?.length ? fray(torn, i, size2[i], gap[i]) : void 0;
             if (!f6) {
               if (had[i]) g.deleteTexture(had[i]);
@@ -3571,7 +3575,7 @@ if(zWHAT==2){zOUT=vec4(zSrgb(zFilm(zTONE*(lit+sky.rgb)*zEXPO)),1.);return;}full+
             for (const [k, v6] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, v6);
           }
         }
-        net(key, m, level, pieces2) {
+        net(key, m, level, pieces3) {
           const g = this.g;
           let n = this.nets.get(key);
           if (n && n.fine.level !== level) {
@@ -3599,14 +3603,14 @@ if(zWHAT==2){zOUT=vec4(zSrgb(zFilm(zTONE*(lit+sky.rgb)*zEXPO)),1.);return;}full+
             }
           }
           n.used = ++this.turn;
-          const f6 = n.fine, anew = f6.follow(m.mesh, m.x, m.taut, pieces2, m.sewn), put2 = (b, d2) => {
+          const f6 = n.fine, anew = f6.follow(m.mesh, m.x, m.taut, pieces3, m.sewn), put2 = (b, d2) => {
             g.bindBuffer(g.ARRAY_BUFFER, b);
             g.bufferData(g.ARRAY_BUFFER, d2, g.DYNAMIC_DRAW);
           };
           put2(n.px, f6.x);
           put2(n.pn, f6.face);
           if (anew) {
-            this.ripped(n.torn, m, pieces2);
+            this.ripped(n.torn, m, pieces3);
             put2(n.pu, f6.uv);
             const two2 = (q) => {
               const o6 = new Uint32Array(q.length / 4 * 6);
@@ -3743,7 +3747,7 @@ if(zWHAT==2){zOUT=vec4(zSrgb(zFilm(zTONE*(lit+sky.rgb)*zEXPO)),1.);return;}full+
         }
         /** Draws one moment. `to` is where it goes: a framebuffer as large as `w` by `h`, or null for the canvas. */
         paint(key, m, k, to, w5, h, show = "picture") {
-          const g = this.g, pieces2 = k.skins.length, per = Math.max(...m.mesh.size.map((s3, i) => {
+          const g = this.g, pieces3 = k.skins.length, per = Math.max(...m.mesh.size.map((s3, i) => {
             let c6 = 0;
             for (let j = 0; j < m.mesh.n; j++) if (m.mesh.of[j] === i) c6++;
             return c6;
@@ -3753,7 +3757,7 @@ if(zWHAT==2){zOUT=vec4(zSrgb(zFilm(zTONE*(lit+sky.rgb)*zEXPO)),1.);return;}full+
           g.bindBuffer(g.ARRAY_BUFFER, null);
           if (show !== "taut") for (const q of k.skins) this.woven(WEAVES.indexOf(q.weave));
           this.woven(6);
-          const net2 = this.net(key, m, level, pieces2), people = k.show === "hidden" ? [] : (k.bodies ?? []).map((b, i) => this.person(i, b)), space = spaceOf(k.body, k.stage), o6 = space.out([0, 0, 0]), [ax, ay, az] = [space.out([1, 0, 0]), space.out([0, 1, 0]), space.out([0, 0, 1])].map((p2) => p2.map((x, i) => x - o6[i])), B = Float32Array.from([...ax, 0, ...ay, 0, ...az, 0, ...o6, 1]), view2 = viewOf(k.eye, k.stage);
+          const net2 = this.net(key, m, level, pieces3), people = k.show === "hidden" ? [] : (k.bodies ?? []).map((b, i) => this.person(i, b)), space = spaceOf(k.body, k.stage), o6 = space.out([0, 0, 0]), [ax, ay, az] = [space.out([1, 0, 0]), space.out([0, 1, 0]), space.out([0, 0, 1])].map((p2) => p2.map((x, i) => x - o6[i])), B = Float32Array.from([...ax, 0, ...ay, 0, ...az, 0, ...o6, 1]), view2 = viewOf(k.eye, k.stage);
           let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
           const wide = Math.max(...k.stage) * 1.6, off = (i) => Math.abs(m.x[i]) > wide || Math.abs(m.x[i + 1] - k.stage[1] / 2) > wide || Math.abs(m.x[i + 2]) > wide;
           for (let i = 0; i < m.mesh.n; i++) if (!off(i * 4)) for (let a = 0; a < 3; a++) {
@@ -4206,7 +4210,7 @@ if(zWHAT==2){zOUT=vec4(zSrgb(zFilm(zTONE*(lit+sky.rgb)*zEXPO)),1.);return;}full+
         }
         return { kind: kind === "picture" && !mask ? "sheet" : kind, size: [r.f(n, "wide"), r.f(n, "high")], pos: r.v(n, "pos"), turn: r.v(n, "turn"), detail: Math.round(r.f(n, "detail")), form: ["flat", "folds", "tube", "crumpled"][opt(n, "form")], much: r.f(n, "much"), mask, thick: r.f(fabricOf(l, n), "thick"), ...kind === "panel" ? { cutout: opt(n, "kind") < 6 ? cutOf(r.f(n, "high"), opt(n, "kind") === 4) : shirtOf(r.f(n, "wide"), r.f(n, "high"), opt(n, "kind") === 6) } : {} };
       });
-      clothAt = (l, sim, time2, pieces2, told = false) => {
+      clothAt = (l, sim, time2, pieces3, told = false) => {
         const r = nodesOf2(l), own = wires(l, sim, "p", PIECES, "clothpiece"), at = (n) => own.findIndex((x) => x.id === n?.id);
         const pin = (n) => {
           const how = opt(n, "how"), late2 = r.f(n, "off"), s2 = r.at(n, "shape", "fireshape");
@@ -4227,7 +4231,7 @@ if(zWHAT==2){zOUT=vec4(zSrgb(zFilm(zTONE*(lit+sky.rgb)*zEXPO)),1.);return;}full+
         }));
         const movers = told && ready() ? peopleOf(l, sim).map(({ moves: moves2 }) => ({ moves: moves2, rough: 0.5, ...moves2, speed: pose(time2, moves2).speed })) : void 0, bodies = told ? void 0 : bodiesOf(l, sim, time2), all2 = movers ?? bodies ?? [], who = all2.find((b) => b.dressed > 0);
         if (all2[0]?.speed && !all2[0].spin) forces.push({ kind: "wind", pos: [0, 0, 0], dir: [0, 0, -1], power: all2[0].speed, radius: 0, grain: 1, pace: 1 });
-        return { bodies, movers: movers?.map(({ moves: moves2, rough }) => ({ moves: moves2, rough })), pieces: own.flatMap((n, i) => pieces2[i] ? [{ piece: pieces2[i], fabric: feelOf(l, n), pins: wires(l, n, "i", PINNED, "clothpin").filter((p) => opt(p, "how") !== HAND).map(pin) }] : []), hands, lines, seams, solids: solidsOf(l, sim), cuts: wires(l, sim, "d", 2, "fireshape").map((n) => ({ shape: shapeOf(l, n), on: true })), forces, gravity: r.f(sim, "gravity") * (who ? weigh(time2) / 9.81 : 1), air: r.f(sim, "air"), puff: own.map((n) => r.f(n, "puff")), full: own.map((n) => r.f(n, "full")), heavy: own.map((n) => r.f(n, "heavy")), floor: opt(sim, "floor") === 1, floorRough: r.f(sim, "grip"), self: opt(sim, "self") === 1, fine: r.f(sim, "fine"), seed: r.f(sim, "seed") };
+        return { bodies, movers: movers?.map(({ moves: moves2, rough }) => ({ moves: moves2, rough })), pieces: own.flatMap((n, i) => pieces3[i] ? [{ piece: pieces3[i], fabric: feelOf(l, n), pins: wires(l, n, "i", PINNED, "clothpin").filter((p) => opt(p, "how") !== HAND).map(pin) }] : []), hands, lines, seams, solids: solidsOf(l, sim), cuts: wires(l, sim, "d", 2, "fireshape").map((n) => ({ shape: shapeOf(l, n), on: true })), forces, gravity: r.f(sim, "gravity") * (who ? weigh(time2) / 9.81 : 1), air: r.f(sim, "air"), puff: own.map((n) => r.f(n, "puff")), full: own.map((n) => r.f(n, "full")), heavy: own.map((n) => r.f(n, "heavy")), floor: opt(sim, "floor") === 1, floorRough: r.f(sim, "grip"), self: opt(sim, "self") === 1, fine: r.f(sim, "fine"), seed: r.f(sim, "seed") };
       };
       peopleOf = (l, sim) => {
         const r = nodesOf2(l);
@@ -6438,9 +6442,9 @@ ${code2.replace("fn main(", `@compute @workgroup_size(${size2}) fn main(`)}`;
           return out;
         }
         /** Its shape for whoever draws it: at each of `LINES` heights of the box how thick it is, how far aside, and how oval, eight numbers each, in small cubes. `h` is how wide one of those is, `high` the height of the box in them. The first two of them are walls. */
-        shape(q, pool2, h, high, middle, to) {
+        shape(q, pool2, h, high, middle, to, back2 = 0) {
           to.fill(0);
-          const f6 = this.flow(q, pool2), wild2 = _Stream.unrest(q, pool2), mouth = q.shape.pos[1] - q.shape.size[1], each3 = high / LINES2, line = (z) => ((mouth - z) / h + 2) / each3 - 0.5;
+          const f6 = this.flow(q, pool2), wild2 = _Stream.unrest(q, pool2), mouth = q.shape.pos[1] - q.shape.size[1], each3 = high / LINES2, line = (z) => ((mouth - z) / h + 2) / each3 - 0.5, was = (z, u, held4) => back2 ? z.map((x, i) => held4 && x < 0 ? x : Math.max(held4 ? 0 : -9, x - u[i] * back2)) : z;
           let most = 0, low2 = high;
           const put2 = (z, r, u) => {
             const i = Math.round(line(z));
@@ -6455,7 +6459,7 @@ ${code2.replace("fn main(", `@compute @workgroup_size(${size2}) fn main(`)}`;
             low2 = Math.min(low2, i * each3);
           }, zOf = (i) => mouth - ((i + 0.5) * each3 - 2) * h;
           for (const p of this.thread.pieces) {
-            const n = p.v.length, mid = (i2) => (p.z[i2] + p.z[i2 + 1]) / 2, from = Math.ceil(line(p.z[n])), end = Math.floor(line(Math.max(p.z[0], p.held ? 0 : -1)));
+            const n = p.v.length, pz = was(p.z, p.u, p.held), mid = (i2) => (pz[i2] + pz[i2 + 1]) / 2, from = Math.ceil(line(pz[n])), end = Math.floor(line(Math.max(pz[0], p.held ? 0 : -1)));
             let i = n - 1;
             for (let k = Math.max(0, from); k <= Math.min(LINES2 - 1, end); k++) {
               const z = zOf(k);
@@ -6466,17 +6470,10 @@ ${code2.replace("fn main(", `@compute @workgroup_size(${size2}) fn main(`)}`;
                 if (i + 1 < n) {
                   const w6 = (z - c6) / (mid(i + 1) - c6);
                   r = a * (1 - w6) + Thread.thick(p, i + 1) * w6;
-                } else r = a * Math.sqrt(Math.max(0, 1 - ((z - c6) / (p.z[n] - c6)) ** 2));
-              } else if (!p.held) r = a * Math.sqrt(Math.max(0, 1 - ((c6 - z) / (c6 - p.z[0])) ** 2));
-              const w5 = Math.min(1, Math.max(0, (z - p.z[i]) / (p.z[i + 1] - p.z[i])));
+                } else r = a * Math.sqrt(Math.max(0, 1 - ((z - c6) / (pz[n] - c6)) ** 2));
+              } else if (!p.held) r = a * Math.sqrt(Math.max(0, 1 - ((c6 - z) / (c6 - pz[0])) ** 2));
+              const w5 = Math.min(1, Math.max(0, (z - pz[i]) / Math.max(1e-7, pz[i + 1] - pz[i])));
               put2(z, r, p.u[i] * (1 - w5) + p.u[i + 1] * w5);
-            }
-          }
-          for (const b of this.thread.balls) {
-            const long = Math.min(0.6, Math.max(-0.5, b.long)), l = b.r * (1 + long), w5 = b.r / Math.sqrt(1 + long);
-            for (let k = Math.max(0, Math.ceil(line(b.z + l))); k <= Math.min(LINES2 - 1, Math.floor(line(b.z - l))); k++) {
-              const z = zOf(k);
-              put2(z, w5 * Math.sqrt(Math.max(0, 1 - ((z - b.z) / l) ** 2)), b.u);
             }
           }
           const ball2 = (z0, u, l, w5) => {
@@ -6485,10 +6482,14 @@ ${code2.replace("fn main(", `@compute @workgroup_size(${size2}) fn main(`)}`;
               put2(z, w5 * Math.sqrt(Math.max(0, 1 - ((z - z0) / l) ** 2)), u);
             }
           };
-          const gone = this.last.filter((x) => !x.ball).sort((a, b) => a.z - b.z), tail = this.thread.pieces.reduce((a, p) => !a || p.z.at(-1) > a.z.at(-1) ? p : a, void 0);
+          for (const b of this.thread.balls) {
+            const long = Math.min(0.6, Math.max(-0.5, b.long));
+            ball2(b.z - b.u * back2, b.u, b.r * (1 + long), b.r / Math.sqrt(1 + long));
+          }
+          const gone = this.last.map((x) => ({ ...x, z: x.z - x.u * back2 })).filter((x) => !x.ball).sort((a, b) => a.z - b.z), tail = this.thread.pieces.reduce((a, p) => !a || p.z.at(-1) > a.z.at(-1) ? p : a, void 0);
           if (tail && gone.length) {
             const i = tail.v.length - 1;
-            gone.unshift({ z: (tail.z[i] + tail.z[i + 1]) / 2, u: tail.u[i], r: Thread.thick(tail, i), v: 0 });
+            gone.unshift({ z: (tail.z[i] + tail.z[i + 1]) / 2 - tail.u[i] * back2, u: tail.u[i], r: Thread.thick(tail, i), v: 0 });
           }
           gone.forEach((a, i) => {
             const b = gone[i + 1];
@@ -6498,7 +6499,7 @@ ${code2.replace("fn main(", `@compute @workgroup_size(${size2}) fn main(`)}`;
               put2(z, a.r * (1 - w5) + b.r * w5, a.u * (1 - w5) + b.u * w5);
             }
           });
-          for (const x of this.last) if (x.ball) ball2(x.z, x.u, x.r, x.r);
+          for (const x of this.last) if (x.ball) ball2(x.z - x.u * back2, x.u, x.r, x.r);
           if (this.thread.pieces.some((p) => p.held)) for (let k = Math.max(0, Math.ceil(line(0))); k <= Math.min(LINES2 - 1, Math.floor(line(-2 * q.shape.size[1]))); k++) put2(zOf(k), f6.r, f6.speed);
           return { r: most, low: low2 };
         }
@@ -7091,7 +7092,7 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
       BUBBLES = 8192;
       LINE_ = `fn line(p:vec3f)->f32{let y=p.y*${LINES2}./f32(N.y*2)-.5;let i=clamp(i32(floor(y)),0,${LINES2 - 2});let t=clamp(y-f32(i),0.,1.);let a=LINE[i*2];let b=LINE[i*2+2];if(max(a.x,b.x)<=0.){return 9.;}var m=mix(a,b,t);if(a.x<=0.){m=vec4f(m.x,b.yzw);}else if(b.x<=0.){m=vec4f(m.x,a.yzw);}let e=mix(LINE[i*2+1],LINE[i*2+3],t);let d=p.xz-m.yz;let q=max(dot(d,d),1e-6);return sqrt(q)-m.x*(1.+e.x*(d.x*d.x-d.y*d.y)/q+e.y*2.*d.x*d.y/q);}
 `;
-      PARAMS = `struct Params{G:vec3f,DT:f32,LO:vec3f,H:f32,HI:vec3f,TI:f32,SZ:vec3f,SEED:i32,LIVELY:f32,DRAG:f32,PULL:f32,CROWD:f32,REST:f32,WETS:f32,STILL:f32,AIRY:f32,BORN:u32,SON:i32,WAN:i32,FON:i32,DRN:i32,BLN:i32,SOFTER:f32,SPREAD:f32,THICK:f32,PUSHED:f32,KEPT:f32,CALM:f32,SO:array<vec4f,${SOURCES * SRC}>,WA:array<vec4f,${WAVES * (ROWS4 + 1)}>,FO:array<vec4f,${FORCES * 3}>,DR:array<vec4f,${DRAINS * ROWS4}>,BL:array<vec4f,${BLOCKS * (ROWS4 + 2)}>};
+      PARAMS = `struct Params{G:vec3f,DT:f32,LO:vec3f,H:f32,HI:vec3f,TI:f32,SZ:vec3f,SEED:i32,LIVELY:f32,DRAG:f32,PULL:f32,CROWD:f32,REST:f32,WETS:f32,STILL:f32,AIRY:f32,BORN:u32,SON:i32,WAN:i32,FON:i32,DRN:i32,BLN:i32,SOFTER:f32,SPREAD:f32,THICK:f32,PUSHED:f32,KEPT:f32,CALM:f32,BACK:f32,SPARE0:f32,SPARE1:f32,SPARE2:f32,SO:array<vec4f,${SOURCES * SRC}>,WA:array<vec4f,${WAVES * (ROWS4 + 1)}>,FO:array<vec4f,${FORCES * 3}>,DR:array<vec4f,${DRAINS * ROWS4}>,BL:array<vec4f,${BLOCKS * (ROWS4 + 2)}>};
 struct Bub{x:vec3f,r:f32,v:vec3f,age:f32};
 struct Drop{x:vec3f,air:f32,v:vec3f,age:f32,c:vec4u};
 fn hash(p:vec3u)->u32{var v=p*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>vec3u(16u);v.x+=v.y*v.z;return v.x^(v.x>>16u);}
@@ -7219,6 +7220,7 @@ fn rim(c:vec3i)->bool{return any(c<=vec3i(0))||any(c>=N-1);}`;
           this.sorted = false;
           this.thread?.reset();
           this.thread = void 0;
+          this.redraw = void 0;
           this.joined = 0;
           this.shown = -9;
           this.heard = void 0;
@@ -7277,9 +7279,10 @@ ${GO}${AXIS}${FLOW4("2")}fn main(${IN2}){${BLOCK3}if(rim(c)){return;}let a=at1(c
   for(var i=0;i<many;i++){let j=(i*3+turn)&7;let o=vec3i(j&1,(j>>1u)&1,j>>2u);let r=vec3f(h13(c*2+o,Q.SEED+1),h13(c*2+o,Q.SEED+2),h13(c*2+o,Q.SEED+3));var d:Drop;d.x=vec3f(c)+(vec3f(o)+.1+.8*r)*.5;d.v=flow2(d.x);d.air=0.;d.age=1.;P[to+u32(i)]=d;}}`.replace(BLOCK3, BLOCK3.replace("META[1]", "atomicLoad(&METAS[1])")));
           one2("none", `// writes OFF, OVER
 fn main(${EACH_}){if(g.x<arrayLength(&OFF)){OFF[g.x]=0u;}if(g.x<arrayLength(&OVER)){OVER[g.x]=0u;}}`);
-          const LIVES = `${GO}fn lives(x:vec3f)->i32{if(x.x<0.){return -1;}let c=vec3i(x);if(D[at1(c)+DN*2]>2.5){return -1;}return at(c)>>6u;}
+          const BACK2 = `/* Where a drop is, or was a moment ago, for a picture that is lit for a while. Only what flies free goes back the way it came: in the thick of it drops turn too soon for that. */fn at_(d:Drop)->vec3f{if(d.x.x<0.||Q.BACK==0.){return d.x;}return clamp(d.x+d.v*Q.BACK*(1.-smoothstep(.15,.6,F[at(vec3i(d.x))])),vec3f(1.01),vec3f(N)-1.01);}
+`, LIVES = `${GO}${BACK2}fn lives(x:vec3f)->i32{if(x.x<0.){return -1;}let c=vec3i(x);if(D[at1(c)+DN*2]>2.5){return -1;}return at(c)>>6u;}
 `;
-          both2("count", `${LIVES}fn main(${EACH_}){${DROP_}let b=lives(P[i].x);if(b>=0){atomicAdd(&COUNT[b],1u);}}`);
+          both2("count", `${LIVES}fn main(${EACH_}){${DROP_}let b=lives(at_(P[i]));if(b>=0){atomicAdd(&COUNT[b],1u);}}`);
           one2("mark", `// writes ON
 ${GO}fn main(${EACH_}){if(g.x>=NB){return;}let b=i32(g.x);var on=OFF[b]>0u;let c=cellOf(b*64,B);for(var j=0;j<8&&!on;j++){on=D[at1(c+vec3i(j&1,(j>>1u)&1,j>>2u)*2)+DN*2]>1.5;}ON[b]=select(0u,1u,on);}`.replace("g.x>=NB", "i32(g.x)>=NB"));
           one2("list", `// writes ON, LIST
@@ -7291,7 +7294,7 @@ fn main(){var s=0u;for(var i=0u;i<arrayLength(&OVER);i++){let k=OVER[i];OVER[i]=
           one2("down", `// writes OFF
 fn main(${EACH_}){let a=g.x*256u;if(a>=u32(NB)){return;}var s=OVER[g.x];for(var i=a;i<min(a+256u,u32(NB));i++){let k=OFF[i];OFF[i]=s;s+=k;}}`);
           both2("place", `// writes O
-${LIVES}fn main(${EACH_}){let i=g.y*262144u+g.x;if(i>=arrayLength(&P)||i>=META[2]){return;}let d=P[i];let b=lives(d.x);if(b>=0){O[atomicAdd(&COUNT[b],1u)]=d;}}`);
+${LIVES}fn main(${EACH_}){let i=g.y*262144u+g.x;if(i>=arrayLength(&P)||i>=META[2]){return;}let d=P[i];let b=lives(at_(d));if(b>=0){O[atomicAdd(&COUNT[b],1u)]=d;}}`);
           one2("keep", "// writes META\nfn main(){META[0]=min(META[0],CAP);META[2]=META[0];}", "1");
           one2("clear", `// writes SUMS
 fn main(${IN2}){${BLOCK3}for(var j=0;j<8;j++){SUMS[k*8+j]=0;}}`);
@@ -7425,18 +7428,18 @@ fn main(${EACH_}){let t=vec3i(g);if(any(t>=DC*4)){return;}let a=of_(t,DC);D[a+DN
 fn main(${EACH_}){let t=vec3i(g);if(any(t>=DC*4)){return;}var m=9.;for(var j=0;j<27&&m>0.;j++){m=min(m,D[of_(clamp(t+vec3i(j%3,(j/3)%3,j/9)-1,vec3i(0),DC*4-1),DC)+DN*${from}]);}let a=of_(t,DC);let had=D[a+DN*${from}];D[a+DN*${to}]=select(had,had+1.,m>${need});}`;
           one2("deep1", LAP(0, 1, ".5"), "4,4,4");
           one2("deep2", LAP(1, 2, "1.5"), "4,4,4");
-          both2("bin", `fn main(${EACH_}){${DROP_}atomicAdd(&SUM[at(vec3i(P[i].x))],1);}`);
+          both2("bin", `${BACK2}fn main(${EACH_}){${DROP_}atomicAdd(&SUM[at(vec3i(at_(P[i])))],1);}`);
           one2("begin", `// writes SUMS
 fn main(@builtin(global_invocation_id) g:vec3u){let id=g.y*4096u+g.x;if(id>=META[1]){return;}let b=i32(LIST[id]);var s=0;if(b>0){s=i32(OFF[b-1]);}for(var j=b*64;j<b*64+64;j++){let n=SUMS[j];SUMS[j]=s;SUMS[j+CELLS]=s;s+=n;}}`, "1");
           both2("put", `// writes IDX
-fn main(${EACH_}){${DROP_}IDX[atomicAdd(&SUM[at(vec3i(P[i].x))],1)]=i;}`);
+${BACK2}fn main(${EACH_}){${DROP_}IDX[atomicAdd(&SUM[at(vec3i(at_(P[i])))],1)]=i;}`);
           const t2 = Math.min(1, Math.max(0, (this.h - 5e-3) / 0.015)), LONE = (1.4 - 1 * t2).toFixed(3);
           both2("skin", `// writes Y
-${GO}const R2=${(1 / 2.45 ** 2).toFixed(6)};fn main(${IN2}){${BLOCK3}if(D[at1(c)+DN*2]>1.5){for(var j=0;j<8;j++){Y[k*8+j]=pack2x16float(vec2f(-1.,2.));}return;}
+${GO}${BACK2}const R2=${(1 / 2.45 ** 2).toFixed(6)};fn main(${IN2}){${BLOCK3}if(D[at1(c)+DN*2]>1.5){for(var j=0;j<8;j++){Y[k*8+j]=pack2x16float(vec2f(-1.,2.));}return;}
   // Beside a wall it is as it is a little further in, so that water lies flat against it.
   var some=0;var full=true;for(var j=0;j<27;j++){let q=at(c+vec3i(j%3,(j/3)%3,j/9)-1);some+=SUMS[q]-SUMS[q+CELLS];full=full&&F[q]>.6;}
   for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);if(some==0&&!rim(c)){Y[k*8+j]=pack2x16float(vec2f(1.,0.));continue;}if(full&&!rim(c)){Y[k*8+j]=pack2x16float(vec2f(-1.,2.));continue;}
-    let p=clamp((vec3f(c)+(vec3f(o)+.5)*.5),vec3f(1.75),vec3f(N)-1.75);let m=vec3i(p);var s=vec4f(0.);for(var n=0;n<27;n++){let q=at(m+vec3i(n%3,(n/3)%3,n/9)-1);for(var i=SUMS[q+CELLS];i<SUMS[q];i++){let d=(P[IDX[i]].x-p)*2.;var w=max(0.,1.-dot(d,d)*R2);w*=w*w;s+=vec4f(d*w,w);}}
+    let p=clamp((vec3f(c)+(vec3f(o)+.5)*.5),vec3f(1.75),vec3f(N)-1.75);let m=vec3i(p);var s=vec4f(0.);for(var n=0;n<27;n++){let q=at(m+vec3i(n%3,(n/3)%3,n/9)-1);for(var i=SUMS[q+CELLS];i<SUMS[q];i++){let d=(at_(P[IDX[i]])-p)*2.;var w=max(0.,1.-dot(d,d)*R2);w*=w*w;s+=vec4f(d*w,w);}}
     Y[k*8+j]=pack2x16float(vec2f(select(1.,min(length(s.xyz/max(s.w,1e-6))-min(Q.SOFTER*mix(${LONE},.88,smoothstep(.4,2.6,s.w)),1.5),1.),s.w>1e-4),min(s.w,50.)));}}`);
           one2("things", `// writes W
 ${WALL}${AXIS}${WORLD}${BODY3("BL", "block")}fn near(p:vec3f)->f32{var r=1e3;let x=world(p);for(var i=0;i<Q.BLN;i++){r=min(r,block(i*${ROWS4 + 2},x)/Q.H);}return r;}
@@ -7589,9 +7592,11 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
           this.d.queue.submit([e.finish()]);
         }
         /** Works out the surface as it is now, into `Y`: two halves for each small cube, how far the surface is in small cubes, below 0 in the water, and how many particles say so. */
-        skin(drop = 1, whole3 = true) {
+        skin(drop = 1, whole3 = true, back2 = 0) {
           const { d: d2, k, twice } = this;
           d2.queue.writeBuffer(this.params, 120, new Float32Array([drop]));
+          d2.queue.writeBuffer(this.params, 144, new Float32Array([-back2]));
+          if (whole3 && this.redraw) this.redraw(back2);
           const e = d2.createCommandEncoder();
           let p = e.beginComputePass();
           p.setBindGroup(1, this.asks);
@@ -7603,7 +7608,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
           this.shown = this.steps;
           p = e.beginComputePass();
           p.setBindGroup(1, this.asks);
-          this.sorted = true;
+          this.sorted = !back2;
           const w5 = this.ways(p);
           w5.by(twice.bin[this.turn], 0);
           w5.by(k.begin, 4);
@@ -7726,6 +7731,7 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
         spun;
         thread;
         joined = 0;
+        redraw;
         some = 0;
         /** Whether a thin stream is a thread of its own, and how wide it is in small cubes, where it stands and how far down it reaches. */
         threads = true;
@@ -7738,6 +7744,7 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
           if (!q) {
             this.thread = void 0;
             this.line = void 0;
+            this.redraw = void 0;
             return;
           }
           const { h, d: d2 } = this, pool2 = s2.sources.reduce((a2, x) => x.kind === "pool" ? Math.max(a2, x.much) : a2, 0), over = Math.max(4 * h, 8e-3);
@@ -7762,10 +7769,15 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
               f6.set([(x.x[0] + w5 * Math.cos(t2) + this.size[0] / 2) / h + 1, (x.x[1] + e) / h + 1, (x.x[2] + w5 * Math.sin(t2) + this.size[2] / 2) / h + 1, 0, ...x.v.map((y) => y / h), 0], o6);
             }
           }
-          const M2 = this.n.map((x) => x * 2), mid = [(q.shape.pos[0] + this.size[0] / 2) / (h / 2) + 2, (q.shape.pos[2] + this.size[2] / 2) / (h / 2) + 2], to = new Float32Array(LINES2 * 8), { r, low: low2 } = this.thread.shape(q, s2.flow, h / 2, M2[1], mid, to);
+          const { flow } = s2, M2 = this.n.map((x) => x * 2), mid = [(q.shape.pos[0] + this.size[0] / 2) / (h / 2) + 2, (q.shape.pos[2] + this.size[2] / 2) / (h / 2) + 2], to = new Float32Array(LINES2 * 8), { r, low: low2 } = this.thread.shape(q, flow, h / 2, M2[1], mid, to);
           this.line = { x: mid[0], z: mid[1], r, low: low2 };
           this.some = n;
           this.came += n;
+          const { thread } = this;
+          this.redraw = (back2) => {
+            thread.shape(q, flow, h / 2, M2[1], mid, to, back2);
+            d2.queue.writeBuffer(this.buffer("LINE"), 0, to);
+          };
           const wide = Math.ceil(r + 2) * 2;
           f6.set([Math.floor(mid[0]) - wide / 2, 0, Math.floor(mid[1]) - wide / 2, 0, wide], 0);
           i[8] = n;
@@ -7778,7 +7790,8 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
           let all2 = 0;
           this.stream(s2, dt);
           if (s2.sources.some((q) => q.kind === "fill" && q.melt)) this.band = false;
-          for (const q of s2.sources) if (q.on && q.kind === "pool") this.deep = this.quick ? Math.min(q.much, this.size[1]) / this.h > 20 : dt * Math.sqrt(2 * s2.flow.gravity * this.size[1]) / this.h < 10;
+          for (const q of s2.sources) if (q.on && q.kind === "pool") this.deep = this.quick ? Math.min(q.much, this.size[1]) / this.h > 20 || /* A pool that takes up all the room there is would leave none for what falls into it. */
+          Math.min(q.much, this.size[1]) * this.size[0] * this.size[2] * EACH3 / this.h ** 3 > this.cap * 0.6 : dt * Math.sqrt(2 * s2.flow.gravity * this.size[1]) / this.h < 10;
           const rough = s2.sources.reduce((a, q) => q.on && q.kind === "flow" ? Math.max(a, (q.wild ?? 0) * 0.09) : q.on && q.kind !== "pool" ? 1 : a, 0);
           this.air = this.bubbly ? 0.785 * (1 + 3.375 * Math.exp(-70 * rough)) : 0;
           s2.sources.forEach((q, i) => {
@@ -7811,8 +7824,8 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
           f6.set([flow.lively, flow.drag, pull, this.crowd, EACH3, Math.cos((flow.angle ?? 60) * Math.PI / 180), pull * dt * this.steady / 2, this.air], 16);
           i.set([born, this.lets.length, waves.length, Math.min(FORCES, s2.forces.length), Math.min(DRAINS, s2.drains.length), Math.min(BLOCKS, s2.blocks.length)], 24);
           f6.set([0, 0.25], 30);
-          f6.set([thick, 4 / (low2 + high) ** 2, ((high - low2) / (high + low2)) ** 2, this.quick ? 1 : 0], 32);
-          let at = 36;
+          f6.set([thick, 4 / (low2 + high) ** 2, ((high - low2) / (high + low2)) ** 2, this.quick ? 1 : 0, 0, 0, 0, 0], 32);
+          let at = 40;
           const put2 = (l, each3, most) => {
             l.slice(0, most).forEach((x, j) => f6.set(x, at + j * each3 * 4));
             at += each3 * most * 4;
@@ -7895,8 +7908,8 @@ fn told(m:Met,n:u32)->vec2u{return vec2u(min(u32(m.w*128.+.5),65535u)|(m.kind<<1
             kit2.store("FINE", core2.room * 8, "u32", 4);
             kit2.store("MASK", core2.room / 64, "vec4u", 16);
             kit2.store("NORM", core2.room * 8, "u32", 4);
-            kit2.kernelAs("even_", `// writes FINE
-${SMALL}fn main(${IN2}){${BLOCK3}for(var j=0;j<8;j++){let o=c*2+vec3i(j&1,(j>>1u)&1,j>>2u);let y0=Y[k*8+j];let own=select(unpack2x16float(y0),vec2f(1.,0.),y0==0u);var s=vec2f(0.);{for(var i=0;i<27;i++){let e=vec3i(i%3,(i/3)%3,i/9)-1;let v=vec3f(2-abs(e));let y=Y[small(o+e*2)];s+=select(unpack2x16float(y),vec2f(1.,0.),y==0u)*(v.x*v.y*v.z);}s/=64.;}FINE[k*8+j]=pack2x16float(vec2f(own.x+clamp((s.x-own.x)*max(.6,smoothstep(.25,1.1,s.y)),-.34,.34),own.y));}}`);
+            for (const [name, from, to] of [["even_", "Y", "FINE"], ["evenb", "FINE", "Y"]]) kit2.kernelAs(name, `// writes ${to}
+${SMALL}fn main(${IN2}){${BLOCK3}for(var j=0;j<8;j++){let o=c*2+vec3i(j&1,(j>>1u)&1,j>>2u);let y0=${from}[k*8+j];let own=select(unpack2x16float(y0),vec2f(1.,0.),y0==0u);var s=vec2f(0.);{for(var i=0;i<27;i++){let e=vec3i(i%3,(i/3)%3,i/9)-1;let v=vec3f(2-abs(e));let y=${from}[small(o+e*2)];s+=select(unpack2x16float(y),vec2f(1.,0.),y==0u)*(v.x*v.y*v.z);}s/=64.;}${to}[k*8+j]=pack2x16float(vec2f(own.x+clamp((s.x-own.x)*max(.6,smoothstep(.25,1.1,s.y)),-.34,.34),own.y));}}`);
             kit2.kernelAs("faces", `// writes NORM
 ${SMALL}${SENT}fn d_(c:vec3i)->f32{let y=FINE[small(c)];return select(unpack2x16float(y).x,1.,y==0u);}fn main(${IN2}){${BLOCK3}for(var j=0;j<8;j++){let y=FINE[k*8+j];var n=0u;if(y!=0u&&abs(unpack2x16float(y).x)<.999){let o=c*2+vec3i(j&1,(j>>1u)&1,j>>2u);let e=vec2i(1,0);let g=vec3f(d_(o+e.xyy)-d_(o-e.xyy),d_(o+e.yxy)-d_(o-e.yxy),d_(o+e.yyx)-d_(o-e.yyx));let l=length(g);if(l>1e-4){n=max(1u,sent(g/l));}}NORM[k*8+j]=n;}}`);
             kit2.kernelAs("marks", `// writes MASK
@@ -7932,7 +7945,7 @@ ${WALK}`;
           };
           this.groups = [
             make3(`@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) g:vec3u){let W=u32(L.w);let H=u32(L.h);if(g.x>=W||g.y>=H){return;}let me=g.y*W+g.x;for(var i=0u;i<${MEETS}u;i++){MEET[me+i*W*H]=vec2u(0u);}
-  let s=((vec2f(g.xy)+.5)/vec2f(L.w,L.h)*2.-1.)*vec2f(L.asp,1.);var d=normalize(L.az+L.ax*s.x+L.ay*s.y);let v=1./(d+vec3f(d==vec3f(0.))*1e-6);let a=(L.lo-L.org)*v;let b=(L.hi-L.org)*v;let mn=min(a,b);let mx=max(a,b);let t0=max(max(mn.x,max(mn.y,mn.z)),0.);let t1=min(mx.x,min(mx.y,mx.z));if(t1<=t0){return;}
+  let s=(((vec2f(g.xy)+.5)/vec2f(L.w,L.h)+vec2f(L.a,L.b))*2.-1.)*vec2f(L.asp,1.);var d=normalize(L.az+L.ax*s.x+L.ay*s.y);let v=1./(d+vec3f(d==vec3f(0.))*1e-6);let a=(L.lo-L.org)*v;let b=(L.hi-L.org)*v;let mn=min(a,b);let mx=max(a,b);let t0=max(max(mn.x,max(mn.y,mn.z)),0.);let t1=min(mx.x,min(mx.y,mx.z));if(t1<=t0){return;}
   var p=L.org+d*t0;let wall=select(vec3f(0.),-sign(d)*step(vec3f(t0-1e-4),mn),t0>0.);var way=t0;var inside=false;var turns=0;
   for(var i=0u;i<${MEETS}u;i++){let by=d+vec3f(d==vec3f(0.))*1e-6;let e=((step(vec3f(0.),d)*(L.hi-L.lo)+L.lo)-p)/by;let out=max(min(e.x,min(e.y,e.z)),0.);let m=walk(p,d,inside,out,L.px,way);var n=vec3f(0.,1.,0.);var edge=false;
     if(m.kind==3u){MEET[me+i*W*H]=told(m,0u);let low=L.seen>.5&&e.y<=out+1e-4&&d.y<0.&&(inside||L.seen>1.5)&&L.floor_>.5;n=sign(d)*step(e,vec3f(out+1e-4));if(low||!inside||(L.sides>.5&&L.seen>.5&&abs(n.y)<.5)){return;}p+=d*out;edge=true;}
@@ -7948,11 +7961,11 @@ ${WALK}`;
           this.screen = { pipe, group: d2.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.meets } }] }) };
         }
         /** Follows a ray for each point of a picture of `w` times `h` points, and draws what they met into a canvas of `size`, two points for each time: how far on, what it was and how close it passed, then the way the surface faces. Rows go from the bottom up. */
-        take(w5, h, k, fresh2, to) {
+        take(w5, h, k, fresh2, laps, to) {
           this.fit(w5, h);
           const { core: core2, view: view2, groups, screen } = this, { d: d2 } = core2;
-          d2.queue.writeBuffer(view2, 0, new Float32Array([...k.org, k.seen, ...k.ax, k.sides ? 1 : 0, ...k.ay, k.floor ? 1 : 0, ...k.az, k.bend, ...k.lo, k.px, ...k.hi, k.asp, w5, h, 0, 0, ...core2.line && core2.line.r > 0 ? [core2.line.x, core2.line.z, core2.line.r, core2.line.low] : [0, 0, 0, 0]]));
-          if (fresh2) core2.sees(["even_", "faces", "marks"], "MASK");
+          d2.queue.writeBuffer(view2, 0, new Float32Array([...k.org, k.seen, ...k.ax, k.sides ? 1 : 0, ...k.ay, k.floor ? 1 : 0, ...k.az, k.bend, ...k.lo, k.px, ...k.hi, k.asp, w5, h, ...k.jit ?? [0, 0], ...core2.line && core2.line.r > 0 ? [core2.line.x, core2.line.z, core2.line.r, core2.line.low] : [0, 0, 0, 0]]));
+          if (fresh2) core2.sees([...Array.from({ length: laps }, (_, i) => i % 2 ? "evenb" : "even_"), "faces", "marks"], "MASK");
           const e = d2.createCommandEncoder(), p = e.beginComputePass(), [x, , z] = core2.n;
           groups.forEach((q, i) => {
             p.setPipeline(q.pipe);
@@ -8060,11 +8073,14 @@ ${WALK}`;
           return this.blocked && this.around ? this.around.w : this.blank;
         }
         /** The surface as it is now. It is only worked out when someone looks. */
+        /** How many seconds ago the surface is asked for. */
+        back = 0;
         get skin() {
-          if (this.got === this.core.steps) return this.t;
-          this.got = this.core.steps;
+          const now3 = this.core.steps + this.back;
+          if (this.got === now3) return this.t;
+          this.got = now3;
           if (this.sight) this.sight.got = "";
-          this.core.skin();
+          this.core.skin(1, true, this.back);
           this.core.onto(this.to, this.m);
           const g = this.card.g;
           g.activeTexture(g.TEXTURE0);
@@ -8078,20 +8094,20 @@ ${WALK}`;
         }
         sight;
         /** Where rays of the eye meet the water, as numbers for the painter. The whole box stays with WebGPU. */
-        met(w5, h, k, drop) {
+        met(w5, h, k, drop, laps = 1) {
           const g = this.card.g;
           if (!this.sight) {
             const c6 = new OffscreenCanvas(16, 16), to = c6.getContext("webgpu");
             to.configure({ device, format: "rgba8unorm", alphaMode: "opaque" });
             this.sight = { s: new Sight(this.core), c: c6, to, t: this.card.tex(16, 16, "rgba8", false), got: "" };
           }
-          const a = this.sight, sig = `${this.core.steps}/${drop}`, fresh2 = a.got !== sig;
+          const a = this.sight, sig = `${this.core.steps}/${drop}/${laps}/${this.back}`, fresh2 = a.got !== sig;
           if (fresh2) {
             a.got = sig;
             this.got = -1;
-            this.core.skin(drop, false);
+            this.core.skin(drop, false, this.back);
           }
-          a.s.take(w5, h, k, fresh2, ([W3, H2]) => {
+          a.s.take(w5, h, k, fresh2, laps, ([W3, H2]) => {
             if (a.c.width !== W3 || a.c.height !== H2) {
               a.c.width = W3;
               a.c.height = H2;
@@ -8241,7 +8257,7 @@ void main(){int i=gl_VertexID/${LAYERS},k=gl_VertexID-i*${LAYERS}-${(LAYERS - 1)
 int met(int turn,out float w,out float near,out vec3 n){ivec2 f=ivec2(gl_FragCoord.xy);w=0.;near=1.;n=vec3(0.,1.,0.);if(turn>=${MEETS})return 0;ivec2 at_=ivec2(f.x*2,f.y+turn*EVH);vec4 a=ev(at_);w=(a.x*255.+a.y*65280.)/128.;near=a.w;n=unsent(ev(at_+ivec2(1,0)));next_=0.;if(turn<${MEETS - 1}){vec4 b=ev(at_+ivec2(0,EVH));next_=b.z>0.?(b.x*255.+b.y*65280.)/128.:0.;}return int(a.z*255.+.5);}
 `;
       TOPS = `uniform sampler2D EV;uniform int FROM;out vec4 o;MET void main(){ivec2 f=ivec2(gl_FragCoord.xy);ivec2 a=ivec2(f.x*2,f.y+FROM);vec4 q=ev(a);o=q.z>0.?vec4((q.x*255.+q.y*65280.)/128.,unsent(ev(a+ivec2(1,0)))):vec4(0.,0.,1.,0.);}`.replace("uniform sampler2D EV;", "").replace("MET", MET);
-      RAY2 = `uniform sampler2D BK;uniform Grid K;uniform sampler2D F,PIC,LOW,WB,WS,WT;uniform Grid M,N;uniform vec3 GROUND;uniform float SEEN;uniform vec3 EYE,AX,AY,AZ,SZ,TINT,MILK,GLOWS,SKYC,BZ,BX,BY,BO;uniform float TRIM,SIDES,TILE,FADE,RIP,NOW,ASP,H,DEEP,BEND,MURK,ROUGH,METAL,SHINE,FARB,TALL,HAS,UNDER,FLOOR,PXR,EXPO;uniform vec4 LP[4],LC[4];uniform int LAMPS,SHOW;uniform sampler2D BF,LAY,WAY,NET,RIN;uniform float CLOUD,FIZZ,FOAMY,NETM,TURNS,AIRY;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;
+      RAY2 = `uniform vec2 JIT;uniform sampler2D BK;uniform Grid K;uniform sampler2D F,PIC,LOW,WB,WS,WT;uniform Grid M,N;uniform vec3 GROUND;uniform float SEEN;uniform vec3 EYE,AX,AY,AZ,SZ,TINT,MILK,GLOWS,SKYC,BZ,BX,BY,BO;uniform float TRIM,SIDES,TILE,FADE,RIP,NOW,ASP,H,DEEP,BEND,MURK,ROUGH,METAL,SHINE,FARB,TALL,HAS,UNDER,FLOOR,PXR,EXPO;uniform vec4 LP[4],LC[4];uniform int LAMPS,SHOW;uniform sampler2D BF,LAY,WAY,NET,RIN;uniform float CLOUD,FIZZ,FOAMY,NETM,TURNS,AIRY;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;
 /** A smooth curve through the sixty-four cubes around a place, made of eight looks between cubes. */
 vec4 cubic(vec3 p){vec3 q=p-.5,f=fract(q),i=q-f+.5,a=(1.-f)*(1.-f)*(1.-f)/6.,d=f*f*f/6.,b=2./3.-f*f*(1.-f*.5),c=1.-a-b-d,g=a+b,h=c+d,x=i-1.+b/g,y=i+1.+d/h;
   return ((tri(F,x,M)*g.x+tri(F,vec3(y.x,x.yz),M)*h.x)*g.y+(tri(F,vec3(x.x,y.y,x.z),M)*g.x+tri(F,vec3(y.xy,x.z),M)*h.x)*h.y)*g.z+((tri(F,vec3(x.xy,y.z),M)*g.x+tri(F,vec3(y.x,x.y,y.z),M)*h.x)*g.y+(tri(F,vec3(x.x,y.yz),M)*g.x+tri(F,y,M)*h.x)*h.y)*h.z;}
@@ -8294,7 +8310,7 @@ float first_=0.;bool ended=false;vec3 hitp=vec3(1e4);
 vec3 sum=vec3(0.),through=vec3(1.),last=vec3(0.),to=vec3(0.);float cover=0.,deep=0.;
 /** What a way through the water does to light: some is swallowed, more of the red than of the blue in clear water, and some is thrown back by what floats in it. That gives a sea, a river and a pool their own colours. */
 void soak(float way){vec3 k=DEEP*(1.-TINT)*3.+CLOUD,t=exp(-k*way*H);if(CLOUD>0.)sum+=through*(1.-t)*MILK*(SKYC*.42+(LAMPS>0?LC[0].rgb*max(LP[0].y,0.)*.35:vec3(0.)));through*=t;}
-void go(){vec2 s=(u*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=vec3(M.n),lo=vec3(2.+TRIM/H,2.,2.),hi=n3-2.,org=(EYE+vec3(SZ.x*.5,0.,SZ.z*.5))/H+2.,v=1./(d+vec3(equal(d,vec3(0.)))*1e-6),a=(lo-org)*v,b=(hi-org)*v,mn=min(a,b),mx=max(a,b);
+void go(){vec2 s=((u+JIT)*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y),n3=vec3(M.n),lo=vec3(2.+TRIM/H,2.,2.),hi=n3-2.,org=(EYE+vec3(SZ.x*.5,0.,SZ.z*.5))/H+2.,v=1./(d+vec3(equal(d,vec3(0.)))*1e-6),a=(lo-org)*v,b=(hi-org)*v,mn=min(a,b),mx=max(a,b);
   float t0=max(max(mn.x,max(mn.y,mn.z)),0.),t1=min(mx.x,min(mx.y,mx.z));
   if(t1<=t0){// Below the floor lies as much ground as makes it a slab.
     if(SEEN>1.5&&FLOOR>.5){vec3 g=vec3(lo.x,lo.y-n3.x*.035,lo.z),h=vec3(hi.x,lo.y,hi.z);a=(g-org)*v;b=(h-org)*v;mn=min(a,b);mx=max(a,b);t0=max(mn.x,max(mn.y,mn.z));t1=min(mx.x,min(mx.y,mx.z));if(t1>t0&&t0>0.){vec3 q=org+d*t0;cover=1.;first_=t0;hitp=q;sum=earth(q,-sign(d)*step(vec3(t0-1e-4),mn),d)*mix(.7,1.,smoothstep(0.,n3.x*.035,q.y-g.y));through=vec3(0.);ended=true;}}return;}
@@ -8416,14 +8432,14 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
           return this.all.blocks;
         }
         drop() {
-          this.card.free(this.vol?.sum, this.vol?.f, this.vol?.blocks, this.deep, this.raw, this.far, this.white, this.tops, this.web, this.wet, this.none);
+          this.card.free(this.lit, this.vol?.sum, this.vol?.f, this.vol?.blocks, this.deep, this.raw, this.far, this.white, this.tops, this.web, this.wet, this.none);
         }
         get bytes() {
           return this.vol ? this.m.w * this.m.h * 24 : 0;
         }
         /** Only worked out again when the water has moved. */
         skin(k) {
-          const sig = `${this.s.steps}/${k.smooth}/${k.drop}`;
+          const sig = `${this.s.steps}/${k.smooth}/${k.drop}/${this.s.back ?? 0}`;
           if (sig === this.made) return;
           this.made = sig;
           const c6 = this.card, M2 = this.m;
@@ -8447,7 +8463,26 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
           return { far: this.f.a, grid: this.m, h: this.s.h / FINER, size: this.s.size };
         }
         /** Draws onto the canvas. What is behind is as large as the canvas. */
-        paint(k, w5, h, { pic: pic2, under } = {}, show = "picture", rays = 1, swift = false) {
+        lit;
+        /** Draws a picture that is lit for `open` seconds, as a camera does. What moves leaves a streak, and round drops look like needles. Several moments are drawn and added up. */
+        blur(k, w5, h, pics, show, rays, open3, moments = 7) {
+          if (!(open3 > 0) || !("back" in this.s) || show !== "picture") {
+            this.paint(k, w5, h, pics, show, rays, true);
+            return;
+          }
+          if (this.lit?.a.w !== w5 || this.lit.a.h !== h) {
+            this.card.free(this.lit);
+            this.lit = this.card.pair(w5, h);
+          }
+          this.card.clear(this.lit.a);
+          for (let i = 0; i < moments; i++) {
+            this.s.back = open3 * i / (moments - 1);
+            const j = i + 1;
+            this.paint(k, w5, h, pics, show, 1, true, { to: this.lit, part: 1 / moments, at: [j * 0.7548776662 % 1 - 0.5, j * 0.569840291 % 1 - 0.5], last: i === moments - 1 });
+          }
+          this.s.back = 0;
+        }
+        paint(k, w5, h, { pic: pic2, under } = {}, show = "picture", rays = 1, swift = false, one2) {
           const foamy = show === "picture" && !!k.froth && !!this.s.foam, told = swift && "met" in this.s && !this.s.blocked && !this.s.airy && !foamy;
           if (!told) this.skin(k);
           const W2 = Math.round(w5 * rays), T3 = Math.round(h * rays);
@@ -8463,7 +8498,7 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
           }
           const H = s2.h / FINER, dist = Math.hypot(...eye.map((q, i) => q - [0, s2.size[1] / 2, 0][i]));
           const L = four3((l) => [...space.back(l.kind === "sun" ? towards(l.round, l.up) : unit4(space.into(l.pos).map((q, i) => q - [0, s2.size[1] / 2, 0][i]))), 0]), SUN = k.lamps.length ? [L[0], L[1], L[2]] : [0, 1, 0], solid3 = s2.blocked && k.ground.seen !== "no", M2 = this.m, SEEN = ["no", "under", "all"].indexOf(k.ground.seen);
-          const EYE_ = eye.map((q, i) => (q + [s2.size[0] / 2, 0, s2.size[2] / 2][i]) / H + 2), trim = 2 + (k.trim ?? 0) / H, PXR = 2 * see.tall / T3, ev = told ? s2.met(W2, T3, { org: EYE_, ax: mul3(x, see.tall), ay: mul3(y, see.tall), az: z, lo: [trim, 2, 2], hi: M2.n.map((q) => q - 2), asp: w5 / h, bend: Math.max(1.0001, o6.bend), seen: SEEN, floor: s2.tank.floor, sides: !!(k.ground.walls || k.fade), px: PXR }, k.drop) : void 0, F = told ? this.none : this.f.a;
+          const JIT = one2 ? [one2.at[0] / W2, one2.at[1] / T3] : [0, 0], EYE_ = eye.map((q, i) => (q + [s2.size[0] / 2, 0, s2.size[2] / 2][i]) / H + 2), trim = 2 + (k.trim ?? 0) / H, PXR = 2 * see.tall / T3, ev = told ? s2.met(W2, T3, { org: EYE_, ax: mul3(x, see.tall), ay: mul3(y, see.tall), az: z, lo: [trim, 2, 2], hi: M2.n.map((q) => q - 2), asp: w5 / h, jit: JIT, bend: Math.max(1.0001, o6.bend), seen: SEEN, floor: s2.tank.floor, sides: !!(k.ground.walls || k.fade), px: PXR }, k.drop, one2 || rays > 1 ? 3 : 1) : void 0, F = told ? this.none : this.f.a;
           if (SEEN) {
             if (!this.web) {
               this.tops = c6.tex(M2.n[0], M2.n[2], "rgba16", false);
@@ -8483,7 +8518,7 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
             } else c6.clear(this.web, [1, 1, 1, 1]);
           }
           const foam = show === "picture" && k.froth ? s2.foam : void 0;
-          c6.run((solid3 ? "#define SOLID\n" : "") + (ev ? "#define TOLD\n" + MET : "") + RAY2, [this.raw, this.far], { ...ev && { EV: ev, EVH: { i: T3 } }, LAY: this.none, WAY: this.none, NET: this.none, RIN: this.none, NETM: 1, TURNS: 0, FOAMY: 0, ...foam?.seen(k.froth), CLOUD: o6.cloud, BF: s2.full, AIRY: s2.airy ? 1 : 0, FIZZ: 95, BK: told ? this.none : this.blocks, K: this.k, WB: this.web ?? this.none, WT: this.wet?.a ?? this.none, FADE: k.fade ?? 0, RIP: k.ripple ?? 0, NOW: s2.time, WS: s2.solids, N: s2.n, GROUND: k.ground.colour, SEEN, FLOOR: s2.tank.floor ? 1 : 0, F, M: this.m, PIC: pic2 ?? this.none, LOW: under ?? this.none, HAS: pic2 ? 1 : 0, UNDER: under ? 1 : 0, EYE: eye, AX: mul3(x, see.tall), AY: mul3(y, see.tall), AZ: z, BX: x, BY: y, BZ: z, BO: eye, TALL: see.tall, FARB: dist + k.behind / k.body.scale, SZ: s2.size, H, ASP: w5 / h, PXR, TINT: o6.tint, DEEP: o6.deep, BEND: Math.max(1.0001, o6.bend), MURK: o6.murk, MILK: o6.body, ROUGH: o6.rough, METAL: o6.metal, SHINE: o6.shine, GLOWS: o6.glow, SKYC: k.sky, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: L, LC: four3((l) => [...mul3(l.colour, l.power), 0]), SHOW: { i: WATER_SHOWS.indexOf(show) }, EXPO: k.exposure, TRIM: k.trim ?? 0, SIDES: k.ground.walls || k.fade ? 1 : 0, TILE: k.ground.tile ?? 0 });
+          c6.run((solid3 ? "#define SOLID\n" : "") + (ev ? "#define TOLD\n" + MET : "") + RAY2, [this.raw, this.far], { ...ev && { EV: ev, EVH: { i: T3 } }, LAY: this.none, WAY: this.none, NET: this.none, RIN: this.none, NETM: 1, TURNS: 0, FOAMY: 0, ...foam?.seen(k.froth), CLOUD: o6.cloud, BF: s2.full, AIRY: s2.airy ? 1 : 0, FIZZ: 95, BK: told ? this.none : this.blocks, K: this.k, WB: this.web ?? this.none, WT: this.wet?.a ?? this.none, FADE: k.fade ?? 0, RIP: k.ripple ?? 0, NOW: s2.time, WS: s2.solids, N: s2.n, GROUND: k.ground.colour, SEEN, FLOOR: s2.tank.floor ? 1 : 0, F, M: this.m, PIC: pic2 ?? this.none, LOW: under ?? this.none, HAS: pic2 ? 1 : 0, UNDER: under ? 1 : 0, EYE: eye, AX: mul3(x, see.tall), AY: mul3(y, see.tall), AZ: z, BX: x, BY: y, BZ: z, BO: eye, TALL: see.tall, FARB: dist + k.behind / k.body.scale, SZ: s2.size, H, ASP: w5 / h, PXR, TINT: o6.tint, DEEP: o6.deep, BEND: Math.max(1.0001, o6.bend), MURK: o6.murk, MILK: o6.body, ROUGH: o6.rough, METAL: o6.metal, SHINE: o6.shine, GLOWS: o6.glow, SKYC: k.sky, LAMPS: { i: Math.min(4, k.lamps.length) }, LP: L, LC: four3((l) => [...mul3(l.colour, l.power), 0]), SHOW: { i: WATER_SHOWS.indexOf(show) }, EXPO: k.exposure, JIT, TRIM: k.trim ?? 0, SIDES: k.ground.walls || k.fade ? 1 : 0, TILE: k.ground.tile ?? 0 });
           if (foam) {
             if (this.white?.w !== w5 || this.white.h !== h) {
               c6.free(this.white);
@@ -8492,7 +8527,11 @@ void main(){if(SHOW>0){o=vec4(texture(S,u).rgb,1.);return;}ivec2 a=ivec2(gl_Frag
             const lamp = k.lamps[0];
             foam.draw(this.white, k.froth, { RAW: this.raw, S: this.far, B: s2.full, FI: this.f.a, N: s2.n, M: M2, EYE: eye, AX: mul3(x, see.tall), AY: mul3(y, see.tall), AZ: z, SZ: s2.size, SUN, SUNC: lamp ? mul3(lamp.colour, lamp.power) : [0, 0, 0], SKY: k.sky, H: s2.h, ASP: w5 / h, TALL: see.tall, TALLPX: h, TRIM: k.trim ?? 0, FADE: k.fade ?? 0, MURK: 5 + o6.deep * 2 });
           }
-          c6.run(FILM3, null, { FOAM: foam ? 1 : 0, WH: this.white ?? this.none, S: this.raw, EXPO: k.exposure, MANY: { i: Math.max(1, Math.round(rays)) }, SMALL: rays < 1 ? 1 : 0, SHOW: { i: WATER_SHOWS.indexOf(show) } }, [w5, h]);
+          if (one2) {
+            c6.turn("uniform sampler2D S,A;uniform float PART;out vec4 o;void main(){ivec2 f=ivec2(gl_FragCoord.xy);o=texelFetch(A,f,0)+min(texelFetch(S,f,0),vec4(60.))*PART;}", one2.to, "A", { S: this.raw, PART: one2.part });
+            if (!one2.last) return;
+          }
+          c6.run(FILM3, null, { FOAM: foam ? 1 : 0, WH: this.white ?? this.none, S: one2 ? one2.to.a : this.raw, EXPO: k.exposure, MANY: { i: Math.max(1, Math.round(rays)) }, SMALL: rays < 1 ? 1 : 0, SHOW: { i: WATER_SHOWS.indexOf(show) } }, [w5, h]);
         }
       };
       unit4 = (a) => {
@@ -8575,7 +8614,8 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
         }
         reset() {
           this.water.reset();
-          this.made = this.owed = 0;
+          this.made = this.owed = this.ran = this.frame = 0;
+          this.drawn = -1;
         }
         drop() {
           this.painter.drop();
@@ -8603,6 +8643,7 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
           if (this.water instanceof FineWater) this.water.quick = q.how === "live";
           this.made++;
           this.owed += dt;
+          this.ran += dt;
           if (this.pairs && this.water.steps && this.made % 2) return;
           const all2 = this.owed;
           this.owed = 0;
@@ -8614,7 +8655,14 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
             this.back = bringIn(this.card, this.back, q.behind, true);
           }
           if (q.under) this.under = bringIn(this.card, this.under, q.under, true);
-          this.painter.paint(viewIn(l, q.step.id), w5, h, { pic: q.behind && this.back, under: q.under && this.under }, q.step.show, q.how === "exact" ? 2 : 1, q.how === "live");
+          const see = viewIn(l, q.step.id), pics = { pic: q.behind && this.back, under: q.under && this.under }, show = q.step.show;
+          if (q.how !== "exact") {
+            this.painter.paint(see, w5, h, pics, show, 1, q.how === "live");
+            return;
+          }
+          if (this.ran > this.drawn) this.frame = this.drawn >= 0 ? Math.min(0.1, this.ran - this.drawn) : 0;
+          this.drawn = this.ran;
+          this.painter.blur(see, w5, h, pics, show, 2, this.frame * shutterOf(l, q.step.id));
         }
       };
       half = (l, q) => {
@@ -14266,7 +14314,7 @@ ${id}`, () => t2.read(id));
   var SIZE = (h) => ["g.size", [["pic", "scale", [[0, 0.3], [1, 1], [2, 2]]], ["pic", "place.y", [[0, -0.35 * h], [1, 0], [2, 0.5 * h]], true]]];
   var WINDY = (most) => ["g.wind", [["wind", "power", [[-1, -most], [0, 0], [1, most]], true]]];
   var SOFT = ["g.soft", [["fabric", "stiff", [[0, 0.3], [1, 0], [2, -0.25]], true]]];
-  var FINE3 = (...pieces2) => ["g.detail", pieces2.flatMap((p) => [[p, "detail", [[0, 0.6], [1, 0.8], [2, 1], [3, 1.35], [4, 1.8]]]])];
+  var FINE3 = (...pieces3) => ["g.detail", pieces3.flatMap((p) => [[p, "detail", [[0, 0.6], [1, 0.8], [2, 1], [3, 1.35], [4, 1.8]]]])];
   var WIND2 = (power, dir = [1, 0.04, 0.22]) => ({ op: "fireforce", name: "Wind", v: { ...v33("dir", dir), power } });
   var shape = (kind, pos, size2, turn2 = [0, 0, 0]) => ({ op: "fireshape", v: { kind, ...v33("pos", pos), ...v33("size", size2), ...v33("turn", turn2) } });
   var solid2 = (s2) => ({ op: "firesolid", ins: { shape: s2 } });
@@ -14873,6 +14921,7 @@ ${id}`, () => t2.read(id));
         out.push(`${d2}: ${f6(one2)}/${f6(whole3)} (${Math.round((core2?.heard?.drops ?? 0) / 1e3)}k drops, ${core2?.heard?.blocks ?? 0} blocks)`);
         $("rows").innerHTML = rows5.join("");
         $("result").hidden = false;
+        if (d2 !== 80) parts += ` Picture at ${d2}: ${await pieces2()}.`;
         if (d2 !== 80 && core2) {
           b.textContent = "Testing each part";
           const T3 = timed(await deviceOf());
@@ -14908,6 +14957,40 @@ ${id}`, () => t2.read(id));
     fresh();
     pick2(was.look === "traced" ? "space" : was.look);
   });
+  var pieces2 = async () => {
+    const w5 = inner2();
+    let asked2;
+    const own = w5.met;
+    if (!own || !w5.sight) return "";
+    w5.met = function(...a) {
+      asked2 = a;
+      return own.apply(w5, a);
+    };
+    step();
+    draw();
+    delete w5.met;
+    await settle();
+    if (!asked2) return "";
+    const [W2, H, k, , laps] = asked2, g = gl;
+    const time2 = async (f7) => {
+      let a = 0;
+      for (let i = 0; i < 6; i++) {
+        await settle();
+        const t2 = performance.now();
+        f7();
+        await settle();
+        a += performance.now() - t2;
+      }
+      return a / 6;
+    }, none = await time2(() => {
+    }), skin3 = await time2(() => w5.core.skin(1, false)), walk2 = await time2(() => w5.sight.s.take(W2, H, k, true, laps ?? 1, () => w5.sight.to)), hand = await time2(() => {
+      g.activeTexture(g.TEXTURE0);
+      g.bindTexture(g.TEXTURE_2D, w5.sight.t.t);
+      g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, w5.sight.c);
+    }), again = await time2(() => draw());
+    const f6 = (x) => Math.max(0, x - none).toFixed(1);
+    return `surface ${f6(skin3)}, rays ${f6(walk2)}, handing over ${f6(hand)}, a still picture again ${f6(again)}, waiting ${none.toFixed(1)}`;
+  };
   var suit = async () => {
     busy2 = true;
     $("slow").textContent = "Finding out how fine this device can do it";
