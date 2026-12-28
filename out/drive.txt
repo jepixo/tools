@@ -1,0 +1,15 @@
+camera
+Splash between things
+Hero in a cape
+Things on a floor
+TimeoutError: page.screenshot: Timeout 60000ms exceeded.
+Call log:
+[2m  - takin
+drivelook-0.4 93643 ms
+drivelook-1 103165 ms
+drivelook-1.6 113074 ms
+drivelook-2.2 116172 ms
+drivelook-2.8 110308 ms
+drivelook-3.4 112339 ms
+drivelook-4 115648 ms
+drivelook-4.6 187089 ms
