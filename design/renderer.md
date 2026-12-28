@@ -148,6 +148,9 @@ What a patch brings is judged by all that its ray carries, not by how bright it 
 ### Exports of glass and water
 Edges that are seen through water or in a mirror are found by rays, so the usual smoothing of edges does not know them. An export in Realistic with such things is drawn at twice the size and made smaller (`Ask.fine`). The preview is not.
 
+One such picture can keep a graphics chip busy for seconds, and then the browser takes the chip away and everything turns black. That happened on a Mac with the tank at 1280 wide. So whatever follows rays is drawn in sixteen pieces there, and the chip is let go after each.
+
+
 ## Nodes
 - **Scene**: takes things (simulations and objects), lamps, surroundings and the camera, and gives the picture. Look is a choice on it.
 - **Object**: ball, box, tube, ring, cone, cloth stand, or a file (glTF, OBJ). It is also a Solid, so the same ball can catch cloth and be seen.
