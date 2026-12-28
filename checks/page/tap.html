@@ -689,12 +689,12 @@ void main(){int i=gl_InstanceID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(P
           this.card.free(this.s.p, this.s.v, this.s.a);
         }
         step(w5, air, dt, seed) {
-          const slot = Math.floor(this.time * SLOTS), fresh2 = slot !== Math.floor((this.time - dt) * SLOTS) || !this.time, hard = w5.pops > 0 && w5.on ? crack(slot, seed) : 0, burst = fresh2 ? hard / USUAL / SLOTS * w5.rate * w5.pops * w5.on : 0, flow = w5.rate * (1 - w5.pops) * w5.on * dt;
-          this.owed += flow + burst;
+          const slot = Math.floor(this.time * SLOTS), fresh2 = slot !== Math.floor((this.time - dt) * SLOTS) || !this.time, hard = w5.pops > 0 && w5.on ? crack(slot, seed) : 0, burst = fresh2 ? hard / USUAL / SLOTS * w5.rate * w5.pops * w5.on : 0, flow2 = w5.rate * (1 - w5.pops) * w5.on * dt;
+          this.owed += flow2 + burst;
           const many = Math.min(this.cap, Math.floor(this.owed));
           this.owed -= Math.floor(this.owed);
           const { p, v: v6 } = this.s, m = turned(w5.shape.turn), i = (x) => ({ i: x });
-          this.card.run(MOVE, [p.b, v6.b, this.s.a], { P: p.a, V: v6.a, D: air.D, M: air.M, POP: [burst / Math.max(1e-6, flow + burst), slot, Math.min(1, hard * 0.5), 0], TI: this.time, WILD: w5.wild, MID: air.MID, PIC: air.PIC, N: air.N, H: air.H, SZ: air.SZ, AT: w5.shape.pos, SX: m[0], SY: m[1], SZ_: m[2], SS: w5.shape.size, DIR: w5.dir, DT: dt, SPEED: w5.speed, COS: Math.cos(Math.min(180, w5.spread) * Math.PI / 180), VARY: w5.vary, LIFE: w5.life, FALL: w5.fall, FOLLOW: w5.follow, BOUNCE: w5.bounce, FLOOR: air.floor ? 1 : 0, KIND: i(KINDS.indexOf(w5.shape.kind)), SIDE: i(this.side), CAP: i(this.cap), FROM: i(this.born), MANY: i(many), SEED: i(seed) });
+          this.card.run(MOVE, [p.b, v6.b, this.s.a], { P: p.a, V: v6.a, D: air.D, M: air.M, POP: [burst / Math.max(1e-6, flow2 + burst), slot, Math.min(1, hard * 0.5), 0], TI: this.time, WILD: w5.wild, MID: air.MID, PIC: air.PIC, N: air.N, H: air.H, SZ: air.SZ, AT: w5.shape.pos, SX: m[0], SY: m[1], SZ_: m[2], SS: w5.shape.size, DIR: w5.dir, DT: dt, SPEED: w5.speed, COS: Math.cos(Math.min(180, w5.spread) * Math.PI / 180), VARY: w5.vary, LIFE: w5.life, FALL: w5.fall, FOLLOW: w5.follow, BOUNCE: w5.bounce, FLOOR: air.floor ? 1 : 0, KIND: i(KINDS.indexOf(w5.shape.kind)), SIDE: i(this.side), CAP: i(this.cap), FROM: i(this.born), MANY: i(many), SEED: i(seed) });
           [p.a, p.b] = [p.b, p.a];
           [v6.a, v6.b] = [v6.b, v6.a];
           this.born += many;
@@ -6929,8 +6929,8 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
           this.card.free(this.p, this.v, this.sum, this.how, this.rich_, this.on, this.deep, this.u, this.was, this.walls, this.moves, this.thin, this.edges, this.third, this.bent, this.blank, ...this.levels.flatMap((l) => [l.k, l.p]));
         }
         step(s2, dt) {
-          const c6 = this.card, N2 = this.n, { flow, tank } = s2, on2 = Number, LO = [on2(tank.sides), on2(tank.floor), on2(tank.sides)], HI = [on2(tank.sides), on2(tank.top), on2(tank.sides)], body2 = { SZ: this.size, TI: this.time, H: this.h, SEED: { i: Math.round(s2.seed) }, PIC: s2.picture ?? this.blank }, walls = { W: this.walls, N: N2, LO, HI }, SIDE3 = { i: this.side };
-          const lean = (tank.slope ?? 0) * Math.PI / 180, down2 = [-Math.sin(lean) * flow.gravity, -Math.cos(lean) * flow.gravity, 0];
+          const c6 = this.card, N2 = this.n, { flow: flow2, tank } = s2, on2 = Number, LO = [on2(tank.sides), on2(tank.floor), on2(tank.sides)], HI = [on2(tank.sides), on2(tank.top), on2(tank.sides)], body2 = { SZ: this.size, TI: this.time, H: this.h, SEED: { i: Math.round(s2.seed) }, PIC: s2.picture ?? this.blank }, walls = { W: this.walls, N: N2, LO, HI }, SIDE3 = { i: this.side };
+          const lean = (tank.slope ?? 0) * Math.PI / 180, down2 = [-Math.sin(lean) * flow2.gravity, -Math.cos(lean) * flow2.gravity, 0];
           this.pour(s2, dt, body2);
           this.things(s2, dt, body2, LO, HI);
           const low2 = this.levels[1], top = this.levels[0], busy3 = { map: this.on.a, grid: this.og }, part = (code2, to, vals, l = 0) => l > 1 ? c6.run(code2, to, vals) : c6.some(code2, to, vals, this.levels[l].g, busy3, l + 1), turn2 = (code2, x, name, vals, l = 0) => {
@@ -6943,11 +6943,11 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
           c6.run(STIRRED, [this.on.a], { M: this.on.b, O: this.og });
           const airy = !!s2.froth?.much || s2.sources.some((q) => q.air);
           this.airy = airy;
-          part(PUSH2, [this.was, this.u.b, this.rich_.b], { U: this.u.a, R: this.rich_.a, DE: this.deep.a, C: low2.g, ...body2, ...walls, A: this.sum, B: this.how, REST: EACH3, G: down2, DT: dt, DRAG: flow.drag, FO: list3(MOST_FORCES2, 3, s2.forces.map((f6) => [...f6.pos, FORCE_KINDS.indexOf(f6.kind), ...f6.dir, f6.radius, f6.power, f6.grain, f6.pace, 0])), FON: { i: Math.min(MOST_FORCES2, s2.forces.length) }, ...this.waves(s2) });
+          part(PUSH2, [this.was, this.u.b, this.rich_.b], { U: this.u.a, R: this.rich_.a, DE: this.deep.a, C: low2.g, ...body2, ...walls, A: this.sum, B: this.how, REST: EACH3, G: down2, DT: dt, DRAG: flow2.drag, FO: list3(MOST_FORCES2, 3, s2.forces.map((f6) => [...f6.pos, FORCE_KINDS.indexOf(f6.kind), ...f6.dir, f6.radius, f6.power, f6.grain, f6.pace, 0])), FON: { i: Math.min(MOST_FORCES2, s2.forces.length) }, ...this.waves(s2) });
           [this.u.a, this.u.b] = [this.u.b, this.u.a];
           [this.rich_.a, this.rich_.b] = [this.rich_.b, this.rich_.a];
-          if (flow.thick > 0) {
-            const k = flow.thick * dt / (this.h * this.h), rounds = Math.min(48, Math.ceil(6 + Math.sqrt(k) * 3.2));
+          if (flow2.thick > 0) {
+            const k = flow2.thick * dt / (this.h * this.h), rounds = Math.min(48, Math.ceil(6 + Math.sqrt(k) * 3.2));
             this.thin ??= c6.tex(N2.w, N2.h);
             part(COPY, [this.thin], { S: this.u.a });
             this.edges ??= c6.tex(N2.w, N2.h);
@@ -6965,10 +6965,10 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
             }
             [this.u.a, this.u.b, this.third] = [now3, was, spare];
           }
-          const PULL = flow.tension > 0 ? Math.min(flow.tension, this.h ** 3 / (10 * Math.PI * dt * dt)) * dt / this.h ** 3 : 0;
+          const PULL = flow2.tension > 0 ? Math.min(flow2.tension, this.h ** 3 / (10 * Math.PI * dt * dt)) * dt / this.h ** 3 : 0;
           if (PULL) {
             this.bent ??= c6.pair(N2.w, N2.h);
-            part(ROUND2, [this.bent.a], { ...walls, B: this.rich, LAST: 0, WETS: Math.cos((flow.angle ?? 60) * Math.PI / 180) });
+            part(ROUND2, [this.bent.a], { ...walls, B: this.rich, LAST: 0, WETS: Math.cos((flow2.angle ?? 60) * Math.PI / 180) });
             turn2(ROUND2, this.bent, "B", { ...walls, LAST: 1, WETS: 0 });
             turn2(BENT, this.bent, "F", { N: N2, PULL });
           }
@@ -6976,13 +6976,13 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
           part(TASK, [top.k], { ...walls, B: this.rich });
           for (let i = 1; i < this.levels.length; i++) part(JOIN, [this.levels[i].k], { K: this.levels[i - 1].k, N: this.levels[i - 1].g, C: this.levels[i].g }, i);
           turn2(TOLD, top.p, "P", { ...walls, K: top.k, V: this.u.a, S: this.moves, B: this.rich, CROWD: 0.5, CU, PULL });
-          for (let i = 0; i < Math.max(1, Math.round(flow.rounds)); i++) this.round(0, part, turn2);
+          for (let i = 0; i < Math.max(1, Math.round(flow2.rounds)); i++) this.round(0, part, turn2);
           turn2(FREE2, this.u, "V", { ...walls, P: top.p.a, K: top.k, S: this.moves, B: this.rich, CU, PULL });
           for (let i = 0; i < 3; i++) turn2(REACH2, this.u, "V", { N: N2 });
           const g = c6.g;
           g.enable(g.SCISSOR_TEST);
           g.scissor(0, 0, this.side, Math.ceil(this.many / this.side));
-          c6.run(MOVE3, [this.p.b, this.v.b], { DE: this.deep.a, C: low2.g, ...body2, ...walls, AIRY: airy ? Math.min(1.5, Math.max(0.01, (s2.froth?.much ?? 0) / 8)) : 0, AE: this.foam?.stirred ?? this.blank, P: this.p.a, V: this.v.a, V1: this.u.a, V0: this.was, S: this.moves, B: this.rich, DT: dt, LIVELY: flow.lively, SOLID: s2.blocks.length ? 1 : 0, SPREAD: 0.25, G: down2, DR: list3(MOST_DRAINS, ROWS3, s2.drains.map((d2) => rows3(d2.shape))), DRN: { i: Math.min(MOST_DRAINS, s2.drains.length) } });
+          c6.run(MOVE3, [this.p.b, this.v.b], { DE: this.deep.a, C: low2.g, ...body2, ...walls, AIRY: airy ? Math.min(1.5, Math.max(0.01, (s2.froth?.much ?? 0) / 8)) : 0, AE: this.foam?.stirred ?? this.blank, P: this.p.a, V: this.v.a, V1: this.u.a, V0: this.was, S: this.moves, B: this.rich, DT: dt, LIVELY: flow2.lively, SOLID: s2.blocks.length ? 1 : 0, SPREAD: 0.25, G: down2, DR: list3(MOST_DRAINS, ROWS3, s2.drains.map((d2) => rows3(d2.shape))), DRN: { i: Math.min(MOST_DRAINS, s2.drains.length) } });
           g.disable(g.SCISSOR_TEST);
           if (this.band) for (let i = 0; i < 3; i++) c6.turn(DEEPER, this.deep, "D", { B: this.rich, N: N2, C: low2.g, LAP: { i }, LO, HI });
           [this.p.a, this.p.b] = [this.p.b, this.p.a];
@@ -6991,7 +6991,7 @@ void main(){int slot=(FROM+gl_VertexID)%CAP;uint id=uint(FIRST+gl_VertexID);gl_P
           this.time += dt;
           if (s2.froth && s2.froth.much > 0) {
             this.foam ??= new Foam(c6, N2, tank.flakes ?? 32768);
-            this.foam.step(s2.froth, { P: this.p.a, V: this.v.a, side: this.side, many: this.many, U: this.u.a, B: this.rich, T: top.p.a, W: this.walls, N: N2, H: this.h, LO, HI, gravity: flow.gravity, time: this.time, seed: s2.seed, calm: calmOf(s2, this.size, this.h) }, dt, this.steps);
+            this.foam.step(s2.froth, { P: this.p.a, V: this.v.a, side: this.side, many: this.many, U: this.u.a, B: this.rich, T: top.p.a, W: this.walls, N: N2, H: this.h, LO, HI, gravity: flow2.gravity, time: this.time, seed: s2.seed, calm: calmOf(s2, this.size, this.h) }, dt, this.steps);
           } else if (this.foam) {
             this.foam.drop();
             this.foam = void 0;
@@ -7455,8 +7455,8 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
         }
         step(s2, dt) {
           if (s2.shot && s2.shot !== this.seen) this.see(s2.shot);
-          const { d: d2, levels, k, twice } = this, { flow } = s2, T3 = Number, t2 = this.tank, lean = (t2.slope ?? 0) * Math.PI / 180, born = this.pour(s2, dt);
-          this.ask(s2, dt, [-Math.sin(lean) * flow.gravity, -Math.cos(lean) * flow.gravity, 0], born, T3);
+          const { d: d2, levels, k, twice } = this, { flow: flow2 } = s2, T3 = Number, t2 = this.tank, lean = (t2.slope ?? 0) * Math.PI / 180, born = this.pour(s2, dt);
+          this.ask(s2, dt, [-Math.sin(lean) * flow2.gravity, -Math.cos(lean) * flow2.gravity, 0], born, T3);
           const e = d2.createCommandEncoder(), p = e.beginComputePass();
           p.setBindGroup(1, this.asks);
           const { go, by, wide } = this.ways(p), ps = 0, bs2 = 4, size2 = (l) => l.b, two2 = (n) => twice[n][this.turn];
@@ -7474,7 +7474,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
           by(k.clear, bs2);
           by(two2("tell"), ps);
           by(k.push, bs2);
-          if (flow.tension > 0) {
+          if (flow2.tension > 0) {
             by(k.round1, bs2);
             by(k.round2, bs2);
             by(k.bent, bs2);
@@ -7514,9 +7514,9 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
             if (quick) laps(i);
             else calm(i, 2, 1);
           };
-          if (flow.thick > 0) {
+          if (flow2.thick > 0) {
             by(k.stiff, bs2);
-            const n = Math.round(Math.min(quick ? 24 : 60, 5 + 1.4 * Math.sqrt(1 + 8 * flow.thick * dt / this.h ** 2)));
+            const n = Math.round(Math.min(quick ? 24 : 60, 5 + 1.4 * Math.sqrt(1 + 8 * flow2.thick * dt / this.h ** 2)));
             for (let i = 0; i < n; i++) {
               by(k.drags, bs2);
               by(k.drawn, bs2);
@@ -7529,7 +7529,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
             by(k.apart, bs2);
           }
           by(k.told, bs2);
-          for (let i = 0; i < Math.max(1, Math.round(flow.rounds)); i++) round(0);
+          for (let i = 0; i < Math.max(1, Math.round(flow2.rounds)); i++) round(0);
           by(k.free, bs2);
           by(k.reach1, bs2);
           by(k.reach2, bs2);
@@ -7580,16 +7580,37 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
             this.k[name] = this.kit.kernel(code2, size2);
           } }, "@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) li:u32", BLOCKED);
         }
+        /** Changes when it begins anew. */
+        get life() {
+          return this.era;
+        }
+        one;
+        open() {
+          return this.one ?? this.d.createCommandEncoder();
+        }
+        close(e) {
+          if (e !== this.one) this.d.queue.submit([e.finish()]);
+        }
+        /** Hands over all that a picture takes in one go: each time costs a phone a wait. */
+        together(f6) {
+          const e = this.one = this.d.createCommandEncoder();
+          try {
+            f6(e);
+          } finally {
+            this.one = void 0;
+          }
+          this.d.queue.submit([e.finish()]);
+        }
         /** Runs such programs, one after the other, over all blocks with water, after it has emptied one list. */
         sees(names, empty) {
-          const e = this.d.createCommandEncoder();
+          const e = this.open();
           e.clearBuffer(this.buffer(empty));
           const p = e.beginComputePass();
           p.setBindGroup(1, this.asks);
           const { by } = this.ways(p);
           names.forEach((x) => by(this.k[x], 4));
           p.end();
-          this.d.queue.submit([e.finish()]);
+          this.close(e);
         }
         /** Works out the surface as it is now, into `Y`: two halves for each small cube, how far the surface is in small cubes, below 0 in the water, and how many particles say so. */
         skin(drop = 1, whole3 = true, back2 = 0) {
@@ -7597,7 +7618,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
           d2.queue.writeBuffer(this.params, 120, new Float32Array([drop]));
           d2.queue.writeBuffer(this.params, 144, new Float32Array([-back2]));
           if (whole3 && this.redraw) this.redraw(back2);
-          const e = d2.createCommandEncoder();
+          const e = this.open();
           let p = e.beginComputePass();
           p.setBindGroup(1, this.asks);
           const { go, by, wide } = this.ways(p);
@@ -7619,7 +7640,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
             w5.go(k.stamp, x, this.n[1] / 2, x);
           }
           p.end();
-          d2.queue.submit([e.finish()]);
+          this.close(e);
         }
         screen;
         /** Draws the surface into a canvas as numbers, layer beside layer as `grid` says, so that WebGL can take it from there: how far it is in red and green, how many particles say so in blue. */
@@ -7769,13 +7790,13 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
               f6.set([(x.x[0] + w5 * Math.cos(t2) + this.size[0] / 2) / h + 1, (x.x[1] + e) / h + 1, (x.x[2] + w5 * Math.sin(t2) + this.size[2] / 2) / h + 1, 0, ...x.v.map((y) => y / h), 0], o6);
             }
           }
-          const { flow } = s2, M2 = this.n.map((x) => x * 2), mid = [(q.shape.pos[0] + this.size[0] / 2) / (h / 2) + 2, (q.shape.pos[2] + this.size[2] / 2) / (h / 2) + 2], to = new Float32Array(LINES2 * 8), { r, low: low2 } = this.thread.shape(q, flow, h / 2, M2[1], mid, to);
+          const { flow: flow2 } = s2, M2 = this.n.map((x) => x * 2), mid = [(q.shape.pos[0] + this.size[0] / 2) / (h / 2) + 2, (q.shape.pos[2] + this.size[2] / 2) / (h / 2) + 2], to = new Float32Array(LINES2 * 8), { r, low: low2 } = this.thread.shape(q, flow2, h / 2, M2[1], mid, to);
           this.line = { x: mid[0], z: mid[1], r, low: low2 };
           this.some = n;
           this.came += n;
           const { thread } = this;
           this.redraw = (back2) => {
-            thread.shape(q, flow, h / 2, M2[1], mid, to, back2);
+            thread.shape(q, flow2, h / 2, M2[1], mid, to, back2);
             d2.queue.writeBuffer(this.buffer("LINE"), 0, to);
           };
           const wide = Math.ceil(r + 2) * 2;
@@ -7816,12 +7837,12 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
           return { kind: "box", pos: [0, top / 2, 0], size: [x / 2, top / 2, z / 2], turn: [0, 0, 0], soft: 0, rough: 0, grain: 1, pace: 0 };
         }
         ask(s2, dt, G, born, T3) {
-          const { flow } = s2, t2 = this.tank, a = new ArrayBuffer(4096), f6 = new Float32Array(a), i = new Int32Array(a), waves = s2.sources.filter((q) => q.on && q !== this.spun && (q.kind === "wave" || q.kind === "flow" && q.shape.kind !== "picture")).slice(0, WAVES);
-          const thick = flow.thick * dt / this.h ** 2, low2 = 1 / Math.sqrt(1 + 8 * thick), high = Math.sqrt(3);
-          const pull = flow.tension > 0 ? Math.min(flow.tension, this.free * this.h ** 3 / (10 * Math.PI * dt * dt)) * dt / this.h ** 3 : 0;
+          const { flow: flow2 } = s2, t2 = this.tank, a = new ArrayBuffer(4096), f6 = new Float32Array(a), i = new Int32Array(a), waves = s2.sources.filter((q) => q.on && q !== this.spun && (q.kind === "wave" || q.kind === "flow" && q.shape.kind !== "picture")).slice(0, WAVES);
+          const thick = flow2.thick * dt / this.h ** 2, low2 = 1 / Math.sqrt(1 + 8 * thick), high = Math.sqrt(3);
+          const pull = flow2.tension > 0 ? Math.min(flow2.tension, this.free * this.h ** 3 / (10 * Math.PI * dt * dt)) * dt / this.h ** 3 : 0;
           f6.set([...G, dt, T3(t2.sides), T3(t2.floor), T3(t2.sides), this.h, T3(t2.sides), T3(t2.top), T3(t2.sides), this.time, ...this.size], 0);
           i[15] = Math.round(s2.seed);
-          f6.set([flow.lively, flow.drag, pull, this.crowd, EACH3, Math.cos((flow.angle ?? 60) * Math.PI / 180), pull * dt * this.steady / 2, this.air], 16);
+          f6.set([flow2.lively, flow2.drag, pull, this.crowd, EACH3, Math.cos((flow2.angle ?? 60) * Math.PI / 180), pull * dt * this.steady / 2, this.air], 16);
           i.set([born, this.lets.length, waves.length, Math.min(FORCES, s2.forces.length), Math.min(DRAINS, s2.drains.length), Math.min(BLOCKS, s2.blocks.length)], 24);
           f6.set([0, 0.25], 30);
           f6.set([thick, 4 / (low2 + high) ** 2, ((high - low2) / (high + low2)) ** 2, this.quick ? 1 : 0, 0, 0, 0, 0], 32);
@@ -7961,12 +7982,12 @@ ${WALK}`;
           this.screen = { pipe, group: d2.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.meets } }] }) };
         }
         /** Follows a ray for each point of a picture of `w` times `h` points, and draws what they met into a canvas of `size`, two points for each time: how far on, what it was and how close it passed, then the way the surface faces. Rows go from the bottom up. */
-        take(w5, h, k, fresh2, laps, to) {
+        take(e, w5, h, k, fresh2, laps, to) {
           this.fit(w5, h);
           const { core: core2, view: view2, groups, screen } = this, { d: d2 } = core2;
           d2.queue.writeBuffer(view2, 0, new Float32Array([...k.org, k.seen, ...k.ax, k.sides ? 1 : 0, ...k.ay, k.floor ? 1 : 0, ...k.az, k.bend, ...k.lo, k.px, ...k.hi, k.asp, w5, h, ...k.jit ?? [0, 0], ...core2.line && core2.line.r > 0 ? [core2.line.x, core2.line.z, core2.line.r, core2.line.low] : [0, 0, 0, 0]]));
           if (fresh2) core2.sees([...Array.from({ length: laps }, (_, i) => i % 2 ? "evenb" : "even_"), "faces", "marks"], "MASK");
-          const e = d2.createCommandEncoder(), p = e.beginComputePass(), [x, , z] = core2.n;
+          const p = e.beginComputePass(), [x, , z] = core2.n;
           groups.forEach((q, i) => {
             p.setPipeline(q.pipe);
             p.setBindGroup(0, q.group);
@@ -7979,7 +8000,6 @@ ${WALK}`;
           r.setBindGroup(0, screen.group);
           r.draw(3);
           r.end();
-          d2.queue.submit([e.finish()]);
         }
         drop() {
           this.meets?.destroy();
@@ -8099,20 +8119,24 @@ ${WALK}`;
           if (!this.sight) {
             const c6 = new OffscreenCanvas(16, 16), to = c6.getContext("webgpu");
             to.configure({ device, format: "rgba8unorm", alphaMode: "opaque" });
-            this.sight = { s: new Sight(this.core), c: c6, to, t: this.card.tex(16, 16, "rgba8", false), got: "" };
+            this.sight = { s: new Sight(this.core), c: c6, to, t: this.card.tex(16, 16, "rgba8", false), got: "", view: "" };
           }
-          const a = this.sight, sig = `${this.core.steps}/${drop}/${laps}/${this.back}`, fresh2 = a.got !== sig;
-          if (fresh2) {
-            a.got = sig;
-            this.got = -1;
-            this.core.skin(drop, false, this.back);
-          }
-          a.s.take(w5, h, k, fresh2, laps, ([W3, H2]) => {
-            if (a.c.width !== W3 || a.c.height !== H2) {
-              a.c.width = W3;
-              a.c.height = H2;
+          const a = this.sight, sig = `${this.core.life}/${this.core.steps}/${drop}/${laps}/${this.back}`, fresh2 = a.got !== sig, view2 = JSON.stringify([w5, h, k]);
+          if (!fresh2 && a.view === view2) return a.t;
+          a.view = view2;
+          this.core.together((e) => {
+            if (fresh2) {
+              a.got = sig;
+              this.got = -1;
+              this.core.skin(drop, false, this.back);
             }
-            return a.to;
+            a.s.take(e, w5, h, k, fresh2, laps, ([W3, H2]) => {
+              if (a.c.width !== W3 || a.c.height !== H2) {
+                a.c.width = W3;
+                a.c.height = H2;
+              }
+              return a.to;
+            });
           });
           const [W2, H] = a.s.size;
           if (a.t.w !== W2 || a.t.h !== H) {
@@ -10822,7 +10846,7 @@ void main(){Pt s=surface();s.t=vec3(1.,0.,0.);float far=smoothstep(FADE*.35,FADE
         for (let i = 0; i < n; i++) {
           const j = i * 4, d3 = [x[j] - y[j], x[j + 1] - y[j + 1], x[j + 2] - y[j + 2]], far2 = Math.hypot(...d3) / r;
           if (far2 < 0.05) continue;
-          const behind = -((x[j] - mid[0]) * go[0] + (x[j + 1] - mid[1]) * go[1] + (x[j + 2] - mid[2]) * go[2]) / (v6 * r), a2 = uv[i * 2] / wide, e = uv[i * 2 + 1] / high, rim = Math.max(Math.abs(a2 - 0.5), Math.abs(e - 0.5)) * 2, round = Math.atan2(e - 0.5, a2 - 0.5), tail = Math.max(0, Math.sin(round * 5 + 1) * 0.7 + Math.sin(round * 9 + 2) * 0.45) ** 1.5, k2 = (Math.max(0, behind) * 0.6 + rim ** 3 * (0.3 + 1.8 * tail) + (Math.min(Math.abs(a2 - 0.5), Math.abs(e - 0.5)) * 2) ** 3 * 1.3) * Math.min(1, (far2 - 0.05) * 9) * much * one2 * 1.5;
+          const behind2 = -((x[j] - mid[0]) * go[0] + (x[j + 1] - mid[1]) * go[1] + (x[j + 2] - mid[2]) * go[2]) / (v6 * r), a2 = uv[i * 2] / wide, e = uv[i * 2 + 1] / high, rim = Math.max(Math.abs(a2 - 0.5), Math.abs(e - 0.5)) * 2, round = Math.atan2(e - 0.5, a2 - 0.5), tail = Math.max(0, Math.sin(round * 5 + 1) * 0.7 + Math.sin(round * 9 + 2) * 0.45) ** 1.5, k2 = (Math.max(0, behind2) * 0.6 + rim ** 3 * (0.3 + 1.8 * tail) + (Math.min(Math.abs(a2 - 0.5), Math.abs(e - 0.5)) * 2) ** 3 * 1.3) * Math.min(1, (far2 - 0.05) * 9) * much * one2 * 1.5;
           for (let c6 = 0; c6 < 3; c6++) z[j + c6] -= d3[c6] * k2;
           moved ||= k2 > 0;
         }
@@ -14432,10 +14456,11 @@ ${id}`, () => t2.read(id));
           top2: thing2(0, [-0.72, -0.06, 0], [1.2, 0.115, 0.4], "white", edge2),
           spout: thing2(2, [0, 0.199, 0], [0.019, 0.03, 0.019], "dark", { round: 15e-4 }),
           arm: thing2(2, [0, 0.167, -0.055], [0.019, 0.12, 0.019], "dark", { ...v34("turn", [90, 0, 0]), round: 1e-3 }),
+          sun: { op: "firelamp", name: "Sun", v: { kind: 0, round: -40, up: 52, power: 4.2, "col.r": 1, "col.g": 0.96, "col.b": 0.9 } },
           elbow: thing2(1, [0, 0.2175, 0], [0.0195, 0.0195, 0.0195], "dark")
         },
-        { water: "sim", wet: "look", ...Object.fromEntries(["floor", "left", "right", "front", "shelf", "rear", "top", "top2", "spout", "arm", "elbow", ...Object.keys(bars)].map((k, i) => [`t${i + 1}`, k])) },
-        { ...v34("size", [0.24, 0.24, 0.24]), above: 22, back: 1, "turn.y": -18, look: 1, expo: 0.9, punch: 0.7, passes: 64, bounces: 8 }
+        { lamp: "sun", water: "sim", wet: "look", ...Object.fromEntries(["floor", "left", "right", "front", "shelf", "rear", "top", "top2", "spout", "arm", "elbow", ...Object.keys(bars)].map((k, i) => [`t${i + 1}`, k])) },
+        { ...v34("size", [0.24, 0.24, 0.24]), above: 22, back: 1, "turn.y": -18, look: 1, expo: 0.9, punch: 0.7, passes: 64, bounces: 8, soft: 0.4 }
       );
     })(), knobs: DIALS },
     { id: "object", name: "3D object", words: "ball sphere single one thing", look: ["stuff", "matter"], nodes: scene({ matter: stuff("gold"), thing: thing2(1, [0, 0, 0], [0.8, 0.8, 0.8], "matter"), ground: thing2(6, [0, 0, 0], [6, 1, 6], void 0, { as: 1 }) }, { t1: "thing", t2: "ground" }, { ...v34("size", [1.3, 0.9, 1.3]), above: 12, back: 1.3 }), knobs: DIALS },
@@ -14650,7 +14675,7 @@ ${id}`, () => t2.read(id));
   var time = 0;
   var paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var busy2 = false;
-  var fence = null;
+  var fences = [];
   var last = 0;
   var owed = 0;
   var frames = 0;
@@ -14743,22 +14768,26 @@ ${id}`, () => t2.read(id));
     $("about").textContent = `Detail ${d2}: cubes of ${(220 / d2).toFixed(1)} mm.${n ? "" : ""} ${look2 === "traced" ? "Ray traced stands still and gets cleaner by itself." : ""}`;
   };
   var passes = 0;
+  var behind = () => {
+    while (fences.length && gl.clientWaitSync(fences[0], gl.SYNC_FLUSH_COMMANDS_BIT, 0) !== gl.TIMEOUT_EXPIRED) gl.deleteSync(fences.shift());
+    return fences.length;
+  };
+  var sent = () => {
+    const f6 = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (f6) fences.push(f6);
+    gl.flush();
+  };
   var loop = (now3) => {
     requestAnimationFrame(loop);
     if (busy2 || !work2) {
       last = now3;
       return;
     }
-    if (fence) {
-      const s2 = gl.clientWaitSync(fence, gl.SYNC_FLUSH_COMMANDS_BIT, 0);
-      if (s2 === gl.TIMEOUT_EXPIRED) return;
-      gl.deleteSync(fence);
-      fence = null;
-    }
+    if (behind() > 1) return;
     if (look2 === "traced") {
       if (passes++ < 1200) {
         draw("still");
-        fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        sent();
       }
       last = now3;
       return;
@@ -14774,7 +14803,7 @@ ${id}`, () => t2.read(id));
     owed -= n;
     for (let i = 0; i < n; i++) step();
     draw();
-    fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    sent();
     frames++;
     if (now3 - since > 1e3) {
       fps = frames * 1e3 / (now3 - since);
@@ -14868,6 +14897,21 @@ ${id}`, () => t2.read(id));
   });
   var inner2 = () => work2.water;
   var wait = (ms2 = 30) => new Promise((r) => setTimeout(r, ms2));
+  var flow = async (n, moves2 = true) => {
+    const go = async (m) => {
+      for (let i = 0; i < m; i++) {
+        while (behind() > 1) await new Promise((r) => setTimeout(r, 0));
+        if (moves2) step();
+        draw();
+        sent();
+      }
+    };
+    await go(4);
+    const t2 = performance.now();
+    await go(n);
+    await settle();
+    return (performance.now() - t2) / n;
+  };
   var measure = async (d2, long) => {
     detail = d2;
     fresh();
@@ -14891,17 +14935,8 @@ ${id}`, () => t2.read(id));
     }
     const one2 = (performance.now() - t2) / n;
     await wait();
-    let whole3 = 0;
-    const m = long ? 8 : 4;
-    for (let i = 0; i < m; i++) {
-      step();
-      await settle();
-      t2 = performance.now();
-      draw();
-      await settle();
-      whole3 += performance.now() - t2;
-    }
-    return { one: one2, whole: whole3 / m };
+    const both2 = await flow(long ? 24 : 10);
+    return { one: one2, whole: Math.max(1, both2 - one2), both: both2 };
   };
   $("test").addEventListener("click", async () => {
     if (busy2) return;
@@ -14916,13 +14951,13 @@ ${id}`, () => t2.read(id));
       for (const d2 of [48, 64, 80]) {
         b.textContent = `Testing ${(220 / d2).toFixed(1)} mm`;
         failed = "";
-        const { one: one2, whole: whole3 } = await measure(d2, true), f6 = (x) => x < 10 ? x.toFixed(1) : x.toFixed(0), core2 = inner2().core;
+        const { one: one2, whole: whole3, both: both2 } = await measure(d2, true), f6 = (x) => x < 10 ? x.toFixed(1) : x.toFixed(0), core2 = inner2().core;
         if (failed) {
           out.push(`${d2}: ${failed}`);
           continue;
         }
         rows5.push(`<tr><td>${(220 / d2).toFixed(1)} mm</td><td>${f6(one2)}</td><td>${f6(whole3)}</td></tr>`);
-        out.push(`${d2}: ${f6(one2)}/${f6(whole3)} (${Math.round((core2?.heard?.drops ?? 0) / 1e3)}k drops, ${core2?.heard?.blocks ?? 0} blocks)`);
+        out.push(`${d2}: ${f6(one2)}/${f6(whole3)} = ${(1e3 / both2).toFixed(1)} fps (${Math.round((core2?.heard?.drops ?? 0) / 1e3)}k drops, ${core2?.heard?.blocks ?? 0} blocks)`);
         $("rows").innerHTML = rows5.join("");
         $("result").hidden = false;
         if (d2 !== 80) parts += ` Picture at ${d2}: ${await pieces2()}.`;
@@ -14948,8 +14983,26 @@ ${id}`, () => t2.read(id));
         }
         await wait();
       }
+      b.textContent = "Testing the 3D scene";
+      detail = 48;
+      look2 = "space";
+      fresh();
+      size();
+      make2();
+      for (let i2 = 0; i2 < 30; i2++) {
+        step();
+        if (i2 % 5 === 4) await settle();
+      }
+      const wet = await flow(8), dry = await (async () => {
+        const all2 = list4;
+        list4 = list4.map((n) => n.op === "scene3d" ? { ...n, ins: Object.fromEntries(Object.entries(n.ins ?? {}).filter(([k]) => k !== "water" && k !== "wet")) } : n);
+        const x = await flow(8, false);
+        list4 = all2;
+        return x;
+      })();
+      parts += ` 3D at 48: ${wet.toFixed(0)} with water, ${dry.toFixed(0)} without.`;
       const i = gl.getExtension("WEBGL_debug_renderer_info"), chip = i ? String(gl.getParameter(i.UNMASKED_RENDERER_WEBGL)) : "unknown", dev = await deviceOf(), l = dev?.limits;
-      $("text").textContent = `Tap 3 on ${chip}, ${dev ? `WebGPU, ${Math.round(l.maxStorageBufferBindingSize / 1048576)}/${Math.round(l.maxBufferSize / 1048576)} MB` : "WebGL2 only"}, ${view.width}x${view.height}, ms step/picture: ${out.join(", ")}.${parts} Live: ${fps.toFixed(0)} fps, ${was.look}, ${was.detail}.`;
+      $("text").textContent = `Tap 4 on ${chip}, ${dev ? `WebGPU, ${Math.round(l.maxStorageBufferBindingSize / 1048576)}/${Math.round(l.maxBufferSize / 1048576)} MB` : "WebGL2 only"}, ${view.width}x${view.height}, ms step/picture: ${out.join(", ")}.${parts} Live: ${fps.toFixed(0)} fps, ${was.look}, ${was.detail}.`;
     } catch (e) {
       $("note").textContent = `It stopped: ${e.message}`;
     }
@@ -14987,7 +15040,7 @@ ${id}`, () => t2.read(id));
       }
       return a / 6;
     }, none = await time2(() => {
-    }), skin3 = await time2(() => w5.core.skin(1, false)), walk2 = await time2(() => w5.sight.s.take(W2, H, k, true, laps ?? 1, () => w5.sight.to)), hand = await time2(() => {
+    }), skin3 = await time2(() => w5.core.skin(1, false)), walk2 = await time2(() => w5.core.together((e) => w5.sight.s.take(e, W2, H, k, true, laps ?? 1, () => w5.sight.to))), hand = await time2(() => {
       g.activeTexture(g.TEXTURE0);
       g.bindTexture(g.TEXTURE_2D, w5.sight.t.t);
       g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, w5.sight.c);
