@@ -1,0 +1,2 @@
+2097.047 s
+{"s.watersim.size.x":4,"s.watersim.size.y":0.85,"s.watersim.size.z":2.2,"s.watersim.slope":6,"s.watersim.rate":0,"s.watersim.detail":80,"s.watersim.foam":3,"s.watersim.foamlife":3,"s.watersim.flake":0.0032,"s.watersim.flakes":131,"s.watersim.before":2.2} 
