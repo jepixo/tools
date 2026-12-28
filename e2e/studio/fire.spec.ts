@@ -35,6 +35,12 @@ test('a fire is the same every time it gets to a moment', async ({ vid: page }) 
   test.setTimeout(120_000); await black(page); await lay(page, [...FIRE(), OVER]); const a = await exact(page, 0.7); await exact(page, 0.2); const b = await exact(page, 0.7); expect(Math.max(...a.filter((_, i) => i % 4 === 0))).toBeGreaterThan(120); expect(apart(a, b)).toBeLessThan(0.5);
   await seek(page, 0.7); await page.evaluate(() => window.S().engine.draw()); await expect.poll(() => sum(page, 0.35, 0.4, 0.65, 1).then((x) => x[0]), { timeout: 30_000 }).toBeGreaterThan(20);
 });
+test('a fire that comes close is finer in an export, and otherwise the same one', async ({ vid: page }) => {
+  test.setTimeout(120_000); await black(page); const of = (close: number, scale: number) => [...FIRE({ close }).map((n) => (n.id === 'fire' ? { ...n, v: { ...n.v, 's.fire.scale': scale, 's.fire.foot': 1 } } : n)), OVER];
+  await lay(page, of(0, 1.8)); const plain = await exact(page, 0.6); await lay(page, of(1, 1.8)); const fine = await exact(page, 0.6); expect(apart(plain, fine)).toBeGreaterThan(0.2); expect(apart(plain, fine)).toBeLessThan(14);
+  await lay(page, of(0, 0.1)); const far = await exact(page, 0.6); await lay(page, of(1, 0.1)); expect(apart(far, await exact(page, 0.6))).toBeLessThan(0.1);
+});
+
 test('without fuel there is only smoke, and without an emitter there is nothing', async ({ vid: page }) => {
   test.setTimeout(120_000); await black(page); await lay(page, [...FIRE({}, { fuel: 0, smoke: 2, heat: 0.6 }), OVER]); await exact(page, 0.8); const [r, g, b] = await sum(page, 0.35, 0.3, 0.65, 1); expect(r).toBeGreaterThan(8); expect(Math.abs(r - b)).toBeLessThan(r * 0.25); expect(g).toBeGreaterThan(8);
   await lay(page, [...FIRE().map((n) => (n.id === 'sim' ? { ...n, ins: {} } : n)), OVER]); await exact(page, 0.8); expect((await sum(page))[0]).toBeLessThan(0.5);
