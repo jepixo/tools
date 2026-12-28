@@ -30,8 +30,9 @@ struct Net {
   I *c4; F *cs; I *o4; F *os;
   I *cell, *list, *key; F *flat; I cells;
   F *shapes; I stale; I back;
-  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas; F *hold; I beans; F *lag; I fresh; I *sc; F *st;
+  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas; F *hold; I beans; F *lag; I fresh;  I *sc; F *st; I *kin; I kins; I *limb; I limbs;
 };
+#define KIN 8
 struct Net net;
 struct Net *at(void) { return &net; }
 
@@ -163,7 +164,7 @@ static void look(struct Net *s, V *x, F h) {
       I row = (Z * ny + Y) * nx; for (I e = cell[row + gx], end = cell[row + hx + 1]; e < end; e += 4) {
         /* Its own neighbourhood, over a seam too, does not count. */ V dx = SUB(wasm_v128_load(X_ + e), x0), dy = SUB(wasm_v128_load(Y_ + e), y0), dz = SUB(wasm_v128_load(Z_ + e), z0), ue = wasm_v128_load(U_ + e), ve = wasm_v128_load(V_ + e), so = wasm_v128_load(S_ + e), du = SUB(ue, u0), dv = SUB(ve, v0);
         V no = wasm_v128_or(wasm_f32x4_gt(ADD(ADD(MUL(dx, dx), MUL(dy, dy)), MUL(dz, dz)), r4), wasm_v128_and(wasm_f32x4_eq(so, my4), wasm_f32x4_lt(ADD(MUL(du, du), MUL(dv, dv)), near4))); if (j >= 0) { V su = SUB(ue, ju), sv = SUB(ve, jv); no = wasm_v128_or(no, wasm_v128_and(wasm_f32x4_eq(so, jo), wasm_f32x4_lt(ADD(MUL(su, su), MUL(sv, sv)), near4))); }
-        I yes = ~wasm_i32x4_bitmask(no) & 15; if (end - e < 4) yes &= (1 << (end - e)) - 1; while (yes) { I k = e + __builtin_ctz(yes); yes &= yes - 1; if (c - from >= 14) break; I *o = q + list[k] * 4; c = pair(s, x, c, i, o[0], o[1], o[2], close, old, at); c = pair(s, x, c, i, o[0], o[2], o[3], close, old, at); }
+        I yes = ~wasm_i32x4_bitmask(no) & 15; if (end - e < 4) yes &= (1 << (end - e)) - 1; while (yes) { I k = e + __builtin_ctz(yes); yes &= yes - 1; if (s->kins) { /* What several seams bring together. */ I skip = 0; for (I a = i * KIN, z = a + KIN; a < z && s->kin[a] >= 0; a++) { I m = s->kin[a]; F du = U_[k] - uv[m * 2], dv = V_[k] - uv[m * 2 + 1]; if (of[m] == (I)S_[k] && du * du + dv * dv < near2) { skip = 1; break; } } if (skip) continue; } if (c - from >= 14) break; I *o = q + list[k] * 4; c = pair(s, x, c, i, o[0], o[1], o[2], close, old, at); c = pair(s, x, c, i, o[0], o[2], o[3], close, old, at); }
       } } }
   }
   s->touches = c;
@@ -222,13 +223,19 @@ static void hits(struct Net *s, I k) {
 }
 
 /* Finds the piece of skin that is closest to each point. It looks where the skin is when the step begins, as the cloth does, and goes along with it from there: a foot moves by centimetres in a step, and at its end another side of it may be closer. The points of the skin are sorted into cells `size` wide that begin at a, b, c, so nine short rows hold all that can be close. A few of them together make the skin smooth between them. */
+void facing(const V *x, V *o, const I *q, I count, I n);
 void lay(I X, I Y, I Z, F a, F b, F c, F size, F far) {
-  struct Net *s = &net; V *x = s->x, *at = s->skinAt, *out = s->skinOut, *go = s->skinGo, low = wasm_f32x4_make(a, b, c, 0), per = ALL(1 / size); I *cell = s->skinCell;
+  struct Net *s = &net; V *x = s->x, *at = s->skinAt, *out = s->skinOut, *go = s->skinGo, low = wasm_f32x4_make(a, b, c, 0), per = ALL(1 / size); I *cell = s->skinCell; if (s->limbs) facing(x, s->goal, s->quads, s->count, s->n);
   for (I i = 0; i < s->n; i++) {
     s->out[i] = ALL(0); V p = x[i], q = MUL(SUB(p, low), per); F fx = GET(q, 0), fy = GET(q, 1), fz = GET(q, 2); if (!(fx >= 1 && fy >= 1 && fz >= 1 && fx < X - 1 && fy < Y - 1 && fz < Z - 1)) continue;
-    I e = ((I)fz * Y + (I)fy) * X + (I)fx; F best = far * far; for (I z = -1; z < 2; z++) for (I y = -1; y < 2; y++) { I r = e + (z * Y + y) * X; for (I j = cell[r - 1], end = cell[r + 2]; j < end; j++) { V d = SUB(at[j], p); F l = dot(d, d); if (l < best) best = l; } } if (best >= far * far) continue;
-    V P = ALL(0), N = ALL(0), G = ALL(0); F all = 0, k = 1 / (.00035f + best * .3f); for (I z = -1; z < 2; z++) for (I y = -1; y < 2; y++) { I r = e + (z * Y + y) * X; for (I j = cell[r - 1], end = cell[r + 2]; j < end; j++) { V d = SUB(at[j], p); F t = 1 - (dot(d, d) - best) * k; if (t <= 0) continue; t *= t; V w = ALL(t); all += t; P = ADD(P, MUL(d, w)); N = ADD(N, MUL(out[j], w)); G = ADD(G, MUL(go[j], w)); } }
-    F rough = GET(N, 3); N = wasm_f32x4_replace_lane(N, 3, 0); F l = root(dot(N, N)); if (l < all * .3f) continue; V one = ALL(1 / all); s->wall[i] = wasm_f32x4_replace_lane(ADD(p, MUL(ADD(P, G), one)), 3, rough / all); s->out[i] = wasm_f32x4_replace_lane(MUL(N, ALL(1 / l)), 3, 1); s->go[i] = wasm_f32x4_replace_lane(MUL(G, one), 3, 0);
+    I e = ((I)fz * Y + (I)fy) * X + (I)fx;
+    /* `skinGo` says in its fourth number what belongs to an arm. Clothes that no arm is in may be pushed aside by one, but it never takes them along from inside: then only the rest of the body counts. That is told by which way both face. */
+    for (I bare = 0; bare < 2; bare++) {
+      F best = far * far; for (I z = -1; z < 2; z++) for (I y = -1; y < 2; y++) { I r = e + (z * Y + y) * X; for (I j = cell[r - 1], end = cell[r + 2]; j < end; j++) { if (bare && GET(go[j], 3) > 0) continue; V d = SUB(at[j], p); F l = dot(d, d); if (l < best) best = l; } } if (best >= far * far) break;
+      V P = ALL(0), N = ALL(0), G = ALL(0); F all = 0, k = 1 / (.00035f + best * .3f); for (I z = -1; z < 2; z++) for (I y = -1; y < 2; y++) { I r = e + (z * Y + y) * X; for (I j = cell[r - 1], end = cell[r + 2]; j < end; j++) { if (bare && GET(go[j], 3) > 0) continue; V d = SUB(at[j], p); F t = 1 - (dot(d, d) - best) * k; if (t <= 0) continue; t *= t; V w = ALL(t); all += t; P = ADD(P, MUL(d, w)); N = ADD(N, MUL(out[j], w)); G = ADD(G, MUL(go[j], w)); } }
+      F rough = GET(N, 3), arm = GET(G, 3); N = wasm_f32x4_replace_lane(N, 3, 0); if (!bare && s->limbs && s->limb[i] && arm > 0 && dot(N, s->goal[i]) > -.35f * root(dot(N, N))) continue;
+      F l = root(dot(N, N)); if (l < all * .3f) break; V one = ALL(1 / all); s->wall[i] = wasm_f32x4_replace_lane(ADD(p, MUL(ADD(P, G), one)), 3, rough / all); s->out[i] = wasm_f32x4_replace_lane(MUL(N, ALL(1 / l)), 3, 1); s->go[i] = wasm_f32x4_replace_lane(MUL(G, one), 3, 0); break;
+    }
   }
 }
 void run(void) {
@@ -236,7 +243,7 @@ void run(void) {
   for (I k = 1; k <= N; k++) {
     push(s, h, k & 1 ? 2 : 0); F part = (F)k / (F)N;
     for (I i = 0; i < s->n; i++) { p[i] = x[i]; x[i] = w[i] > 0 ? ADD(x[i], MUL(v[i], hh)) : ADD(x[i], MUL(SUB(aim[i], x[i]), ALL(1 / (F)(N - k + 1)))); } (void)part;
-    sews(s, h, 1); if (s->bags) airs(s, h); longs(s); threads(s, k > N - 4); bends(s); sews(s, h, 0); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor || s->walls) hits(s, k); if (s->beans) { beans(s, h); if (s->solids || s->floor || s->walls) hits(s, k); }
+    sews(s, h, 1); if (s->bags) airs(s, h); longs(s); threads(s, k > N - 4); bends(s); sews(s, h, 0); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor || s->walls) hits(s, k); if (s->kins) sews(s, h, 0); if (s->beans) { beans(s, h); if (s->solids || s->floor || s->walls) hits(s, k); }
     for (I i = 0; i < s->n; i++) v[i] = MUL(SUB(x[i], p[i]), e);
   }
 }
