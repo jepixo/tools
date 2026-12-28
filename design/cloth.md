@@ -39,6 +39,11 @@ Each point of the cloth finds the closest piece of its skin once a step, and tre
 - Hems have a turned edge and stitches.
 - A torn edge ends along a line of its own that wanders inside the last row of squares, with loose threads that stand out of it. `cloth/fray.ts` makes a small map of how close each place is to a tear, and the graphics card draws the rest. Frays says how long the threads are; leather has none.
 
+## In a 3D Scene (`render/scenes.ts`)
+Wire a Cloth Simulation into `Cloth simulation` of a 3D Scene, and it is drawn there in every look, with torn edges and nets. A 3D Object has two outputs: `Thing` goes into the scene, `Solid` into the simulation, and then cloth falls on it right where it is seen. An object of which only `Solid` is wired holds cloth up and is not seen. Boxes, tubes, cones and prisms are a hair larger for cloth than they look (0.35 of the distance from point to point), because cloth goes round their corners in short straight pieces. A plane is a slab of 12 cm under what is seen of it. Two ready-made scenes show it: Cloth over things in 3D, and Pillow in 3D.
+
+One moving picture of 640 by 360 on a machine without a graphics card (4 cores, everything in software), a sheet of 73 by 73 points over a box and a ball: Cloth Picture 450 ms, Realistic 461, Toon 174, Anime 130, Painted 644, one pass of Ray traced 453. The steps of the cloth itself take 8 ms and are the same in each.
+
 ## What people use cloth for
 | Use | Here |
 | --- | --- |
@@ -49,7 +54,7 @@ Each point of the cloth finds the closest piece of its skin once a step, and tre
 | Dress, T-shirt, long sleeves, cape | Ready-made. A wider shirt has longer sleeves |
 | Sail, tent roof, net | Ready-made |
 | Trousers, jacket, collar, pockets, buttons | Not yet. Trousers need a cut of their own; the rest needs more than four pieces and several layers on top of each other |
-| Clothes on somebody's own 3D model | Waits for the Object node of the renderer |
+| Clothes on somebody's own 3D model | Waits until a 3D Object can be a file |
 | Rope, cable, string, chain | Not yet. A line of points that also turns round itself, not a sheet |
 | Tent or bouncy castle out of many inflated parts | Not yet, more pieces are needed |
 | A Tear Line drawn as a picture | Not yet. A Shape cuts today, and a line can wander |
