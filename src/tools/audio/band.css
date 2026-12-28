@@ -106,3 +106,5 @@
 /* Finished songs, on the first screen and in the browser. */
 .ms-hello > .bt-starts.is-songs { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } .ms .bt-starts.is-songs button, .ms .lb-songs button { position: relative; padding-inline-end: 52px; } .bt-starts.is-songs i, .lb-songs i { position: absolute; inset-inline-end: 14px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 13px; font-variant-numeric: tabular-nums; }
 .lb-songs { display: grid; gap: 6px; } .ms .lb-songs button { display: grid; gap: 2px; padding-block: 10px; padding-inline-start: 14px; border-radius: 12px; background: var(--hue); color: #1f1f1f; text-align: start; white-space: normal; } .lb-songs b { font-size: 14.5px; font-weight: 500; } .lb-songs small { font-size: 12.5px; color: inherit; opacity: .8; } .ms .lb-songs button:disabled, .ms .bt-starts button:disabled { opacity: .5; }
+
+.pn-pop .in-cats { flex-wrap: nowrap; max-height: none; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity; } .ms .pn-pop .in-cats > button { flex: none; scroll-snap-align: start; }
