@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { solve, type Path } from '../../src/tools/video/camera';
 import { along, cut, flatten, shapeOf, type Quad } from '../../src/tools/video/flat';
+import { movers } from '../../src/tools/video/movers';
 
 /* A made-up van, drawn point by point: its flat back with a sign on it, and a rack that stands on the roof a good way further to the front. It drives off, sways and turns a little in front of a street that rushes past, in noisy pictures. Where everything is, is known. */
 const W = 400, H = 225, N = 44, F = 420, BACK = 1.1; let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -21,4 +23,10 @@ test('a flat thing is held onto in all pictures together, and what is around it 
   // Something put on the rack stays on the rack, whichever picture it is put there in. Going by the back alone it would slide off.
   for (const now of [0, 30]) for (const x of [-0.5, 0.4]) { const start = at(now, x, -0.75, BACK), way = (s: boolean) => along({ ...flat, ...(!s && { shape: undefined }) }, H / W, now, [start[0] / W, start[1] / H]).map((p, k) => { const [u, v] = at(k, x, -0.75, BACK); return Math.hypot(p.at[0] * W - u, p.at[1] * H - v); }); console.log(now, x, 'with its depth', Math.max(...way(true)).toFixed(2), 'without', Math.max(...way(false)).toFixed(2)); expect(Math.max(...way(true))).toBeLessThan(4); expect(Math.max(...way(false))).toBeGreaterThan(8); }
   const on = along(flat, H / W, 0, [real[0][0][0] / W + 0.03, real[0][0][1] / H + 0.05]); expect(Math.hypot(on[0].at[0] * W - real[0][0][0] - 0.03 * W, on[0].at[1] * H - real[0][0][1] - 0.05 * H)).toBeLessThan(1e-6); expect(on.at(-1)!.size).toBeLessThan(0.8);
+});
+test('something that moves by itself is found among the spots, and one box around it is enough to hold onto it', async () => {
+  seed = 5; const paths: Path[] = [], n = N, cam = 0.004; const put = (at: (k: number) => [number, number]) => { let cur: Path | null = null; for (let k = 0; k < n; k++) { const [x, y] = at(k); if (Math.abs(x) > 0.48 || Math.abs(y) > 0.27) { cur = null; continue; } if (!cur) paths.push((cur = { from: k, at: [] })); cur.at.push(x + (rnd() - 0.5) * 6e-4, y + (rnd() - 0.5) * 6e-4); } };
+  // The scene: a camera that slides sideways past spots at all depths. In it a car that drives off, and a few leaves that do as they please.
+  const scene = Array.from({ length: 160 }, () => [(rnd() - 0.3) * 3, (rnd() - 0.5) * 1.6, 1 + rnd() * 3]); for (const [x, y, z] of scene) put((k) => [(x - k * cam * 4) / z, y / z]); const from = paths.length; for (let i = 0; i < 22; i++) { const x = (rnd() - 0.5) * 0.16, y = (rnd() - 0.5) * 0.1; put((k) => [0.12 - 0.0035 * k + x * (1 - k * 0.008), 0.08 + y * (1 - k * 0.008)]); } const to = paths.length; for (let i = 0; i < 10; i++) { const x = (rnd() - 0.5) * 0.8, y = -0.2 + rnd() * 0.1, a = rnd() * 6; put((k) => [x + 0.02 * Math.sin(k * 0.5 + a), y + 0.02 * Math.cos(k * 0.4 + a * 2)]); }
+  const s = (await solve(paths, n, () => true))!; expect(s).not.toBeNull(); const m = movers({ ...s, paths, times: s.shots.map((_, k) => k / 25), high: 0.5625 }); expect(m.length).toBe(1); expect(m[0].ids.filter((i) => i >= from && i < to).length).toBeGreaterThan(m[0].ids.length * 0.9); const [x, y, w, h] = m[0].box, k = m[0].at; expect(Math.abs(x + w / 2 - 0.5 - (0.12 - 0.0035 * k))).toBeLessThan(0.02); expect(Math.abs((y + h / 2 - 0.5) * 0.5625 - 0.08)).toBeLessThan(0.02); expect(w).toBeLessThan(0.25);
 });

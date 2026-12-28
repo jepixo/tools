@@ -78,3 +78,15 @@ Measured on 5 seconds of a dark car that drives off, against the middle of its b
 On a drawn van with known places the corners are off by 0.06 pixels in the middle and 0.12 at most, in pictures 400 wide.
 
 What it does not do yet: when the corners are put in the middle of the clip, the depth of the roof comes out less exact there (about 13 pixels off after 2.6 seconds). Glass shows things behind it, so depths found on windows are often too large.
+
+## Ground and walls without a tap
+
+`planes.ts` finds them when the camera is solved. It asks `groundOf` at fifteen places and moments and takes the answer that most of them agree on, so a car or a hill in one of them does no harm. Then it looks for upright planes with many spots next to each other on them. A place that somebody taps goes to the plane that most of the spots around it lie on, and to the bit of surface right there when they lie on none. "This is the ground" still overrules it.
+
+On a made-up street with a road, two house fronts and as many spots on nothing, the ground is within 1.5 degrees and both walls within 1. On the drive and on the walk in the forest the ground comes out without a tap, and no wall, as there is none with enough detail. A wall with fewer than 16 spots is not found.
+
+## Things that move by themselves
+
+The camera leaves out spots that do not move like the scene. `movers.ts` groups the ones that agree with each other and lie next to each other: a car, or somebody who walks past. Spots of leaves or water agree by chance too, so a group only counts when hardly any spot of the scene lies in the middle of it. Each one gets a button in the panel. A tap follows it over the whole clip: first as a box, then parts of the box are tried out on a few pictures, and the part with the most to see that also agrees best with the spots is held onto.
+
+On the drive this finds the car and nothing else, and on the walk in the forest it finds nothing. Held onto with that one tap, the place of the number plate is off by 0.5 pixels in the middle and 2.2 at most over 5 seconds, at 1920 wide. The size comes out 8% too large at the end, because another car drives into the box there. Four corners put on by hand are still better: 0.5 and 0.8.
