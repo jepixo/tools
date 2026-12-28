@@ -43,6 +43,7 @@ Used wherever the browser has WebGPU. The solver above is for the others, and fo
 - Drops and bubbles come in all sizes, ten times fewer at twice the size. Bubbles under breaking waves fall off with the power 3/2 below about a millimetre and 10/3 above it (Deane and Stokes, 2002). Drops torn from a splash are as uneven (Villermaux and Bossa).
 - A jet that falls more than about twenty times its width is rough by up to a third of that width, and takes along as much air as water or more (arXiv 2411.05426). So a tap's stream has holes and uneven speeds.
 - Foam on the surface is one layer seen from above. Flakes add up in it, and a net of bubbles that the water carries along decides what is covered first. Where foam gets thin only the walls between bubbles are left.
+- Air is caught where the water folds over about 5 cm, whatever the size of the cubes, so finer cubes do not make more foam. On shallow water and on wet sand the foam stays on the water it lies on, also when that is only a film, and old foam pulls together only a little: lace, not clumps.
 - A drop that falls in is gone, and leaves a dent in a sheet of small waves. The dent runs away as a ring.
 
 ## The picture (`water/look.ts`)
