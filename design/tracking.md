@@ -21,6 +21,20 @@ About 360 spots with detail, compared over four sizes of the picture and checked
 - `again` does only this part, after spots were taken away or added by hand (`tail` follows one that was pointed at). It takes a few seconds.
 - `weak` says how far off each spot and each picture is, for the bars and the colours in the panel.
 
+## Tracking as nodes
+What was found is written into the project (`Project.tracks`, `place.ts`): the camera for every picture, up to 500 spots, the ground, up to four walls and four things that move by themselves. Tracking the same part of a film again writes over its entry under the same name with a new `made`, so whatever keeps something that was worked out from it knows that it changed. Walls and things keep their numbers, what was set by hand is carried over into the new scene (`between`), and so is a real size.
+
+Four nodes (`placing.ts`), all wired with place sockets (`P`):
+- **Tracker** gives the ground, walls, moving things, any spot, and the camera.
+- **Place** stands on one of them. It keeps where in the picture and when it was put down, and not where in space that is, so it finds its spot again in another solve. Its sliders count in metres. A Place can hang on a Place.
+- **Picture on a Place** lays a picture on it, in perspective. Wired straight to a moving thing it goes just between its corners.
+- **Goes with** takes a whole text or clip along. When the Place was put down the layer is just where its sliders say, and from there it goes, grows and turns with it.
+- A Fire Picture has an input for it too. With the camera of the Tracker it is seen from where the film sees it: from the side when the film goes past it.
+
+Nothing that draws knows of them. `still` gives a layer at a moment, and at its end `follow.ts` takes these nodes out and writes what they stand for into the layer: its position and size, the corners of a corner pin, the place of a fire. What the sliders show (`bare`) is left alone. A layer without such nodes is not touched, so old projects with keyframes play as they did.
+
+In the panel a tap says where, and a button what: `hang` makes the nodes and wires them. `keyed` writes keyframes instead and lets go of the track.
+
 ## Things that follow
 Keyframes on something that was followed have a `beat`, how long a picture of the film lasts. Their value goes on when the picture does and stands still until then. Without it a film with 25 pictures a second, played or exported at 30, slides about under whatever sits on it five times a second.
 
