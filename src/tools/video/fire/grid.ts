@@ -32,10 +32,19 @@ export const BLOCK = 4;
 /** Draws into flat textures. Everything the simulation and its picture need from WebGL2. */
 export class Card {
   readonly ok: boolean; readonly fine: boolean; /** What does not compile here is only tried once. */ private progs = new Map<string, Prog | undefined>(); private frames = new Map<string, WebGLFramebuffer>(); private all = new Set<Tex>(); /** What went wrong, for the person at the screen. */ said = '';
+  private mine: WebGLVertexArrayObject;
   constructor(readonly g: WebGL2RenderingContext) {
+    this.mine = g.createVertexArray()!; g.bindVertexArray(this.mine);
     this.fine = !!g.getExtension('EXT_color_buffer_float'); this.ok = this.fine || !!g.getExtension('EXT_color_buffer_half_float'); g.getExtension('OES_texture_float_linear');
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.disable(g.DEPTH_TEST); g.disable(g.BLEND);
   }
+  /** The graphics context may be shared with the program that puts the nodes together. So everything that it leaves set is put right before this one works, and what it counts on is put back afterwards. */
+  enter() { const g = this.g; g.bindVertexArray(this.mine); for (const k of [g.DEPTH_TEST, g.BLEND, g.SCISSOR_TEST, g.CULL_FACE]) g.disable(k); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_ALIGNMENT, 4); }
+  leave() { const g = this.g; g.bindVertexArray(null); g.bindFramebuffer(g.FRAMEBUFFER, null); for (const k of [g.DEPTH_TEST, g.BLEND, g.SCISSOR_TEST, g.CULL_FACE]) g.disable(k); g.activeTexture(g.TEXTURE0); }
+  /** Where goes what is drawn onto the canvas: into a texture instead, for whoever has one. */ screen: WebGLFramebuffer | null = null;
+  onto(t?: Tex) { if (t) this.frame([t]); this.screen = t ? this.frames.get(String(this.name(t)))! : null; }
+  /** What is in a texture of four bytes a point, the lowest row first. */
+  bytes(x: Tex): Uint8Array { const g = this.g, d = new Uint8Array(x.w * x.h * 4); this.frame([x]); g.readPixels(0, 0, x.w, x.h, g.RGBA, g.UNSIGNED_BYTE, d); return d; }
   /** The widest texture there is. */
   get most() { return this.g.getParameter(this.g.MAX_TEXTURE_SIZE) as number; }
   tex(w: number, h: number, form: Form = 'rgba16', soft = form !== 'rg32' && form !== 'rgba32'): Tex {
@@ -43,6 +52,8 @@ export class Card {
     if (form === 'rgba8') g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); else if (form === 'rg32') g.texImage2D(g.TEXTURE_2D, 0, this.fine ? g.RG32F : g.RG16F, w, h, 0, g.RG, this.fine ? g.FLOAT : g.HALF_FLOAT, null); else if (form === 'rgba32' && this.fine) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, w, h, 0, g.RGBA, g.FLOAT, null); else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, w, h, 0, g.RGBA, g.HALF_FLOAT, null);
     this.all.add(x); this.clear(x); return x;
   }
+  /** A table of numbers, four to a point. */
+  table(w: number, h: number, d: Float32Array): Tex { const g = this.g, x = this.tex(w, h, 'rgba32'); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, w, h, g.RGBA, g.FLOAT, d); return x; }
   pair(w: number, h: number, form: Form = 'rgba16'): Pair { return { a: this.tex(w, h, form), b: this.tex(w, h, form) }; }
   free(...l: (Tex | Pair | undefined)[]) { for (const x of l) { if (!x) continue; if ('a' in x) { this.free(x.a, x.b); continue; } if (!this.all.delete(x)) continue; for (const [k, f] of this.frames) if (this.uses.get(k)?.includes(x)) { this.g.deleteFramebuffer(f); this.frames.delete(k); this.uses.delete(k); } this.g.deleteTexture(x.t); } }
   private uses = new Map<string, Tex[]>(); private names = new WeakMap<Tex, number>(); private count = 0;
@@ -55,6 +66,8 @@ export class Card {
   copy(from: Tex, to: Tex) { const g = this.g; this.frame([from]); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, to.t); g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, 0, 0, from.w, from.h); }
   /** Copies of textures, for something that is kept, and how many bytes they are. */
   twins(l: Tex[]): { l: Tex[]; bytes: number } { return { l: l.map((x) => { const t = this.tex(x.w, x.h, x.form); this.copy(x, t); return t; }), bytes: l.reduce((a, x) => a + x.w * x.h * { rgba8: 4, rgba16: 8, rg32: 8, rgba32: 16 }[x.form], 0) }; }
+  /** Says that nothing of what was there is needed. Phones otherwise fetch it all from memory before they draw over it. */
+  private fresh(n: number) { const g = this.g; g.invalidateFramebuffer(g.FRAMEBUFFER, Array.from({ length: n }, (_, i) => g.COLOR_ATTACHMENT0 + i)); }
   clear(...l: (Tex | number[])[]) { const g = this.g, [r, q, b, a] = (l.find(Array.isArray) as number[] | undefined) ?? [0, 0, 0, 0]; for (const x of l) { if (Array.isArray(x)) continue; this.frame([x]); g.viewport(0, 0, x.w, x.h); g.clearColor(r, q, b, a); g.clear(g.COLOR_BUFFER_BIT); } }
   private prog(code: string, vert?: string): Prog | undefined {
     const key = vert ? `${vert}\n//\n${code}` : code; let p = this.progs.get(key); if (p || this.progs.has(key)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert ? PLAIN + code : HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
@@ -62,8 +75,8 @@ export class Card {
   }
   /** Runs a program over whole textures, or over the canvas. `part` is all of a texture that can get something, from its left and bottom to its right and top, as shares. The rest is emptied. */
   run(code: string, to: Tex[] | null, vals: Record<string, Val>, size?: [number, number], part?: number[]) {
-    const g = this.g, p = this.prog(code); if (!p) return; if (to) { this.frame(to); g.viewport(0, 0, to[0].w, to[0].h); } else { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, size![0], size![1]); }
-    if (part && to) { this.clear(...to); const { w, h } = to[0], [a, b, c, d] = [part[0] * w - 5, part[1] * h - 5, part[2] * w + 5, part[3] * h + 5].map((x, i) => Math.min(i % 2 ? h : w, Math.max(0, Math.round(x)))); if (c <= a || d <= b) return; this.frame(to); g.enable(g.SCISSOR_TEST); g.scissor(a, b, c - a, d - b); }
+    const g = this.g, p = this.prog(code); if (!p) return; if (to) { this.frame(to); if (!part) this.fresh(to.length); g.viewport(0, 0, to[0].w, to[0].h); } else { g.bindFramebuffer(g.FRAMEBUFFER, this.screen); g.viewport(0, 0, size![0], size![1]); }
+    if (part && to) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); const { w, h } = to[0], [a, b, c, d] = [part[0] * w - 5, part[1] * h - 5, part[2] * w + 5, part[3] * h + 5].map((x, i) => Math.min(i % 2 ? h : w, Math.max(0, Math.round(x)))); if (c <= a || d <= b) return; g.enable(g.SCISSOR_TEST); g.scissor(a, b, c - a, d - b); }
     this.fill(p, vals); g.drawArrays(g.TRIANGLES, 0, 3); if (part) g.disable(g.SCISSOR_TEST); g.activeTexture(g.TEXTURE0);
   }
   /** Draws many small squares into a texture and adds their light to it. `vert` says where each one is. */
@@ -73,7 +86,7 @@ export class Card {
   /** Draws strips of triangles one after the other. Later ones lie over earlier ones. */
   strips(vert: string, code: string, corners: number, many: number, to: Tex, vals: Record<string, Val>) { const g = this.g, p = this.prog(code, vert); if (!p) return; this.frame([to]); g.viewport(0, 0, to.w, to.h); this.fill(p, vals); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, corners, many); g.activeTexture(g.TEXTURE0); }
   private fill(p: Prog, vals: Record<string, Val>) {
-    const g = this.g; g.useProgram(p.p); const at = (n: string) => { let l = p.at.get(n); if (l === undefined) p.at.set(n, (l = g.getUniformLocation(p.p, n))); return l; }; let unit = 0;
+    const g = this.g; g.bindVertexArray(this.mine); g.useProgram(p.p); const at = (n: string) => { let l = p.at.get(n); if (l === undefined) p.at.set(n, (l = g.getUniformLocation(p.p, n))); return l; }; let unit = 0;
     for (const [k, v] of Object.entries(vals)) {
       if (typeof v === 'number') g.uniform1f(at(k), v);
       else if (v instanceof Float32Array) g.uniform4fv(at(`${k}[0]`), v);

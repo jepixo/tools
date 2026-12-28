@@ -35,9 +35,9 @@ export class ClothWork implements Work {
   /** Where the cloth is now, and at which moment that was. */
   now_(): { m: Moment; time: number } | undefined { const { cloth } = this; return this.filmed ? this.reel?.now() : cloth && { m: { mesh: cloth.m, x: cloth.x, taut: cloth.taut, sewn: cloth.sewn() }, time: this.now }; }
   paint(l: ColourNode[], q: Ask, w: number, h: number) {
-    const { card } = this, g = card.g, at = this.now_(), m = at?.m, now = at?.time ?? 0, tailor = (this.tailor ??= new Tailor(card.g, typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, true)); if (!m) { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); return; }
+    const { card } = this, g = card.g, at = this.now_(), m = at?.m, now = at?.time ?? 0, tailor = (this.tailor ??= new Tailor(card.g, typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, true)); if (!m) { g.bindFramebuffer(g.FRAMEBUFFER, card.screen); g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); return; }
     const fits = fitsOf(l, q.step.id), prints = fits.map((f, i): Print | undefined => { const shot = q.prints?.[i]; if (!shot) return undefined; const had = this.prints[i]; if (had?.shot !== shot) { this.prints[i] = { shot, tex: bringIn(card, had?.tex, shot, true) }; this.seen++; } return { t: this.prints[i].tex.t, wide: shot.w / shot.h, ...f }; });
-    tailor.paint('cloth', m, { ...clothLook(l, q.step.id, now), prints, time: this.seen }, null, w, h, SHOWN[q.step.show] ?? 'picture'); if (tailor.said) card.said ||= tailor.said;
+    tailor.paint('cloth', m, { ...clothLook(l, q.step.id, now), prints, time: this.seen }, card.screen, w, h, SHOWN[q.step.show] ?? 'picture'); if (tailor.said) card.said ||= tailor.said;
   }
 }
 /** Settings of a fabric that decide how it falls. The others only decide how it looks. */

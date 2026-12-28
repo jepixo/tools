@@ -7,7 +7,7 @@ export interface Lamp { kind: 'sun' | 'lamp' | 'spot'; /** Where a sun shines fr
 export interface Eye { round: number; up: number; far: number; /** Degrees. */ wide: number; aim: V3 }
 /** The fire as a thing in space: moved, turned round the middle of its box, and scaled. It burns the same. */
 export interface Body { place: V3; turn: V3; scale: number; /** It is moved, turned and scaled round the middle of its floor, not of its box. */ foot?: boolean }
-export interface Look { colours: Colours; lamps: Lamp[]; /** Light from above and all around. */ sky: V3; eye: Eye; body: Body; /** What nodes decide. */ skin?: Skin; /** Light that spills over around the flames. */ bloom: number; exposure: number; /** Steps a cube of the finer box. */ steps: number }
+export interface Look { colours: Colours; lamps: Lamp[]; /** Light from above and all around. */ sky: V3; eye: Eye; body: Body; /** What nodes decide. */ skin?: Skin; /** Light that spills over around the flames. */ bloom: number; exposure: number; /** It fades towards the sides of the picture, over this share of its height, so that nothing is cut off when the picture is made smaller. */ rim?: number; /** Steps a cube of the finer box. */ steps: number }
 /** What the picture shows: the finished one, or one thing of it as grey, to colour it with other nodes. */
 export type Show = 'picture' | 'flame' | 'smoke' | 'heat' | 'sparks' | 'cover' | 'depth' | 'shade' | 'light' | 'taut';
 export const SHOWS: Show[] = ['picture', 'flame', 'smoke', 'heat', 'sparks', 'cover', 'depth', 'shade', 'light', 'taut'];
@@ -52,7 +52,10 @@ void main(){vec3 k=vec3(M.n)/vec3(L.n),p=(vec3(cell(L))+.5)*k;float len=float(ma
 /** The light the flames give, on a coarse box. */
 const EMBER = (s?: Skin) => `${LOOKING(s)}uniform sampler2D D;uniform Grid M,E;${NEAR}out vec4 o;void main(){vec3 k=vec3(M.n)/vec3(E.n),p=vec3(cell(E))*k;o=vec4(0.);if(!some(p+k*.5))return;for(int i=0;i<8;i++){vec3 q=p+k*(vec3(ivec3(i&1,(i>>1)&1,i>>2))*.5+.25);vec4 d=tri(D,q,M);if(d.w<.001)continue;skin(q,d,vec3(0.,0.,-1.));o.rgb+=cF*cB*d.w*.125;}}`;
 /** Spreads it a little further each time. */
-const SPREAD = `uniform sampler2D E0,A;uniform Grid E;uniform int W;uniform float G;layout(location=0) out vec4 o;layout(location=1) out vec4 all;void main(){ivec3 c=cell(E);vec4 s=get(E0,c,E)*.4;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=W;ivec3 a=c-e,b=c+e;if(a[i]>=0)s+=get(E0,a,E)*.1;if(b[i]<E.n[i])s+=get(E0,b,E)*.1;}o=s;all=get(A,c,E)+s*G;}`;
+/** Two rings in one go, the second made of the first. On a phone every pass costs more to set up than these few places take to read. */
+const SPREAD = `uniform sampler2D E0,A;uniform Grid E;uniform ivec3 W;uniform vec3 G;layout(location=0) out vec4 o;layout(location=1) out vec4 all;
+vec4 ring(ivec3 c,int w){vec4 s=get(E0,c,E)*.4;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=w;ivec3 a=c-e,b=c+e;if(a[i]>=0)s+=get(E0,a,E)*.1;if(b[i]<E.n[i])s+=get(E0,b,E)*.1;}return s;}
+void main(){ivec3 c=cell(E);vec4 one=ring(c,W.x),s=one*.4;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=W.y;ivec3 a=c-e,b=c+e;if(a[i]>=0)s+=ring(a,W.x)*.1;if(b[i]<E.n[i])s+=ring(b,W.x)*.1;}o=s;all=get(A,c,E)+one*G.x+s*G.y;}`;
 /** One ray for each point. Thin smoke covers little, so it is dimmed to match on a screen, or it would have a pale rim. Between two looks it counts with the middle of both, or thin flames would be grainy. Towards the open sides of the box it all fades, so that nothing is cut off. Smoke takes light away and throws the lamps, the sky and the flames back; flames add their own. */
 const RAY = (s: Skin | undefined, many: boolean, held = false) => `${LOOKING(s)}${held ? 'uniform sampler2D FAR;uniform float FARK;' : ''}uniform sampler2D D,LI,LJ,GL,BU;uniform Grid M,L,E,K;uniform vec3 EYE,AX,AY,AZ,SKYC;uniform vec4 LP[4],LC[4],LG[4],LA[4];uniform float ASP,STEP,GLOW;uniform vec2 OPEN;uniform int SHOW,LAMPS;out vec4 o;
 float phase(float c,float g){float q=1.+g*g-2.*g*c;return (1.-g*g)/(q*sqrt(q));}
@@ -76,10 +79,10 @@ const GROW = 'uniform sampler2D S;uniform vec2 PX;out vec4 o;void main(){vec2 q=
 const HALF = 'uniform sampler2D S;uniform vec2 PX;uniform float CUT;out vec4 o;void main(){vec4 s=vec4(0.);for(int i=0;i<4;i++)s+=min(texture(S,u+PX*(vec2(ivec2(i&1,i>>1))*2.-1.)),vec4(40.))*.25;if(CUT>0.)s.rgb*=smoothstep(CUT*.3,CUT*1.5,max(s.r,max(s.g,s.b)));o=vec4(s.rgb,1.);}';
 const BACK = 'uniform sampler2D S,T;uniform vec2 PX;out vec4 o;void main(){vec4 s=texture(S,u)*.25;for(int i=0;i<4;i++){vec2 e=vec2(ivec2(i&1,i>>1))*2.-1.;s+=texture(S,u+PX*e)*.0625+texture(S,u+PX*e.xy*vec2(i<2?1.8:0.,i<2?0.:1.8))*.125;}o=texture(T,u)+s;}';
 /** Light to what a screen shows. Bright parts roll off gently and lose colour, as on film. What only glows also gets some cover, or it would vanish over a bright picture. */
-const FILM = `uniform sampler2D S,B;uniform float BLOOM,EXPO;uniform int SHOW,FLAT;out vec4 o;
+const FILM = `uniform sampler2D S,B;uniform float BLOOM,EXPO,RIM,ASP;uniform int SHOW,FLAT;out vec4 o;
 vec3 film(vec3 x){float m=max(x.r,max(x.g,x.b));if(m<=0.)return vec3(0.);float t=1.-exp(-m);vec3 c=x/m;c=mix(c,vec3(1.),smoothstep(1.6,9.,m)*.75);return mix(c*t,1.-exp(-x),.7);}
 vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(vec3(.0031308),c));}
-void main(){vec4 s=texture(S,u);if(SHOW>0){o=vec4(s.rgb,1.);return;}vec3 c=film((s.rgb+(BLOOM>0.?texture(B,u).rgb*BLOOM:vec3(0.)))*EXPO);c=srgb(c);float a=clamp(max(s.a,max(c.r,max(c.g,c.b))),0.,1.);
+void main(){vec4 s=texture(S,u);if(SHOW>0){o=vec4(s.rgb,1.);return;}vec2 e=min(u,1.-u)*vec2(ASP,1.);float side=RIM>0.?smoothstep(0.,RIM,min(e.x,e.y)):1.;s*=side;vec3 c=film((s.rgb+(BLOOM>0.?texture(B,u).rgb*BLOOM*side:vec3(0.)))*EXPO);c=srgb(c);float a=clamp(max(s.a,max(c.r,max(c.g,c.b))),0.,1.);
   float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5;c+=n/255.;o=vec4(clamp(c,0.,a),a);if(FLAT>0)o.rgb/=max(o.a,1e-4);}`;
 
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l) as V3; }, rad = Math.PI / 180;
@@ -124,7 +127,7 @@ export class Painter {
     c.run(this.code(many ? 'light4' : 'light', undefined, () => LIGHT(many)), many ? [this.light!, this.light2!] : [this.light!], { D, M: m, L: this.l!, AR: base.AR, Q: base.Q, LP: base.LP, LAMPS: base.LAMPS, ...UP.reduce((o, d, i) => ({ ...o, [`UP[${i}]`]: spaceOf(k.body, this.s.size).back(d) }), {}), DENSE: thick ? 1 : k.colours.dense, H: base.H });
     let [x, y, sum, next] = this.glow; const E = this.e!; c.run(this.code('ember', skin, () => EMBER(skin)), [x], base); c.clear(sum);
     // Rings that get wider and weaker, added up: close by it is bright, far away it is dim.
-    for (const [w, g] of [[1, 0.9], [1, 0.8], [2, 0.7], [2, 0.5], [4, 0.35], [6, 0.2]]) { c.run(SPREAD, [y, next], { E0: x, A: sum, E, W: { i: w }, G: g }); [x, y] = [y, x]; [sum, next] = [next, sum]; }
+    for (const [w, g, v, f] of [[1, 0.9, 1, 0.8], [2, 0.7, 2, 0.5], [4, 0.35, 6, 0.2]]) { c.run(SPREAD, [y, next], { E0: x, A: sum, E, W: { i: [w, v, 0] }, G: [g, f, 0] }); [x, y] = [y, x]; [sum, next] = [next, sum]; }
     this.glow = [x, y, sum, next];
   }
   /** Draws onto the canvas, with fewer rays while it `moves`. `flat` leaves the colours of see-through parts as they are, for files. */
@@ -140,6 +143,6 @@ export class Painter {
     if (alone) c.clear(raw); else c.run(this.code(`${among ? 'held' : ''}${many ? 'ray4' : 'ray'}`, skin, () => RAY(skin, many, !!among)), [first], { ...base, ...(among ? { FAR: among.far, FARK: 1 / k.body.scale } : {}), LI: this.light!, ...(many ? { LJ: this.light2 ?? this.none } : {}), GL: this.glow[2], L: this.l!, EYE: eye, AX: mul(x, tall), AY: mul(y, tall), AZ: z, LC: four((l) => [...mul(l.colour, l.kind === 'sun' ? l.power : l.power / k.body.scale ** 2), 0]), LG: four((l) => { const out = cone(l.cone); return [l.forward, out, Math.max(out + 1e-3, out + (1 - out) * Math.min(1, Math.max(0, l.edge))), 0]; }), LA: four((l) => [...space.back(unit(l.aim.map((n, i) => n - l.pos[i]) as V3)), 0]), SKYC: k.sky, ASP: w / h, STEP: k.steps, GLOW: o.glow, OPEN: [s.box.sides ? 0 : 1, s.box.top ? 0 : 1], SHOW }, undefined, part); if (!alone) { const PX = [1 / rw, 1 / rh]; if (rw === w && rh === h) c.run(CALM, [raw], { S: first, PX }, undefined, part); else { c.run(CALM, [calm], { S: first, PX }, undefined, part); c.run(GROW, [raw], { S: calm, PX }, undefined, part && [part[0] - 6 / rw, part[1] - 6 / rh, part[2] + 6 / rw, part[3] + 6 / rh]); } }
     if (alone || show === 'picture') s.sparks.forEach((q) => q.its.draw(raw, q.glow, this.glint(q.glow.kelvin), { D: s.smoke, M: m, H: step, SZ: s.size, EYE: eye, AX: mul(x, tall), AY: mul(y, tall), AZ: z, TALL: tall, ASP: w / h, DENSE: o.dense, THICK: o.thick, PX: 1.3 / h, ...(among ? { FAR: among.far, FARK: 1 / k.body.scale } : {}) }, !alone));
     if (bloom) { let from = raw; for (let i = 0; i < this.chain.length; i += 2) { const to = this.chain[i]; c.run(HALF, [to], { S: from, PX: [0.5 / from.w, 0.5 / from.h], CUT: i ? 0 : 0.6 }); from = to; } for (let i = this.chain.length - 4; i >= 0; i -= 2) { const small = i === this.chain.length - 4 ? this.chain[i + 2] : this.chain[i + 3]; c.run(BACK, [this.chain[i + 1]], { S: small, T: this.chain[i], PX: [1 / small.w, 1 / small.h] }); } }
-    c.run(FILM, among ? [among.to] : null, { S: raw, B: bloom ? this.chain[this.chain.length > 2 ? 1 : 0] : this.none, BLOOM: bloom ? k.bloom / (this.chain.length / 2) : 0, EXPO: k.exposure, SHOW: alone ? { i: 0 } : SHOW, FLAT: { i: flat ? 1 : 0 } }, [w, h]);
+    c.run(FILM, among ? [among.to] : null, { S: raw, B: bloom ? this.chain[this.chain.length > 2 ? 1 : 0] : this.none, BLOOM: bloom ? k.bloom / (this.chain.length / 2) : 0, EXPO: k.exposure, RIM: k.rim ?? 0, ASP: w / h, SHOW: alone ? { i: 0 } : SHOW, FLAT: { i: flat ? 1 : 0 } }, [w, h]);
   }
 }

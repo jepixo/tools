@@ -21,12 +21,12 @@ import { OPEN, momentIn, type ShadeLine } from './sockets';
 import type { Studio } from './studio';
 
 /** What only shader nodes have on them. */
-const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text', h: 'Shape', e: 'Emitter', o: 'Force', x: 'Solid', m: 'Simulation', d: 'Colours of fire', y: 'Camera', u: 'Light of fire', r: 'Sparks', W: 'Emitter of water', a: 'Simulation of water', g: 'Look of water', n: 'Piece of cloth', q: 'Fabric', i: 'Pins', j: 'Seam', z: 'Simulation of cloth', T: 'Thing', M: 'Material', R: 'Surroundings' };
+const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text', h: 'Shape', e: 'Emitter', o: 'Force', x: 'Solid', m: 'Simulation', d: 'Colours of fire', y: 'Camera', u: 'Light of fire', r: 'Sparks', W: 'Emitter of water', a: 'Simulation of water', g: 'Look of water', n: 'Piece of cloth', q: 'Fabric', i: 'Pins', j: 'Seam', z: 'Simulation of cloth', T: 'Thing', M: 'Material', R: 'Surroundings', P: 'Place' };
 export const kindName = (t: SockKind) => KINDS[t];
 /** The shape of a socket says which family it is of: what is round turns into anything else that is round, the rest only fits its own shape and colour. Squares are masks. */
-export type Form = 'round' | 'gem' | 'word' | 'part' | 'look';
-export const formOf = (t: SockKind): Form => ('fvcp'.includes(t) ? 'round' : 'slwkb'.includes(t) ? 'gem' : t === 't' ? 'word' : 'heoxrWnijT'.includes(t) ? 'part' : 'look');
-const FORMS: Record<Form, string> = { round: '', gem: 'M0-5.6L5.6 0L0 5.6L-5.6 0Z', word: 'M-5.4-3H5.4V3H-5.4Z', part: 'M-4.4-5.2L5.2 0L-4.4 5.2Z', look: 'M-1.8-5.4H1.8V-1.8H5.4V1.8H1.8V5.4H-1.8V1.8H-5.4V-1.8H-1.8Z' };
+export type Form = 'round' | 'gem' | 'word' | 'part' | 'look' | 'spot';
+export const formOf = (t: SockKind): Form => ('fvcp'.includes(t) ? 'round' : 'slwkb'.includes(t) ? 'gem' : t === 't' ? 'word' : 'heoxrWnijT'.includes(t) ? 'part' : t === 'P' ? 'spot' : 'look');
+const FORMS: Record<Form, string> = { round: '', gem: 'M0-5.6L5.6 0L0 5.6L-5.6 0Z', word: 'M-5.4-3H5.4V3H-5.4Z', part: 'M-4.4-5.2L5.2 0L-4.4 5.2Z', look: 'M-1.8-5.4H1.8V-1.8H5.4V1.8H1.8V5.4H-1.8V1.8H-5.4V-1.8H-1.8Z', spot: 'M0 6.2L-4.2 .4A4.8 4.8 0 1 1 4.2 .4Z' };
 /** What is drawn in a socket that is not round. */
 export const Mark: React.FC<{ t: SockKind }> = ({ t }) => { const d = FORMS[formOf(t)]; return d ? <svg viewBox="-7 -7 14 14" aria-hidden><path d={d} /></svg> : null; };
 /** What a socket is called by its looks. */

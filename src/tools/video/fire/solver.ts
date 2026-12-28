@@ -119,6 +119,17 @@ const SMOOTH = `uniform sampler2D P;uniform Grid N;uniform int ODD;${NEXT}out ve
 /** Two of these at once: first the cubes of one colour of a chessboard, then the others. A phone needs longer to begin a pass than to work out a small box. */
 const BOTH = `uniform sampler2D P;uniform Grid N;${NEXT}out vec4 o;float now(ivec3 c){vec2 v=get(P,c,N).xy;float s,d;next(P,c,N,s,d);return d>0.?(s-v.y)/d:v.x;}void main(){ivec3 c=cell(N);o=get(P,c,N);if(shut(c,N))return;if(((c.x+c.y+c.z)&1)==0){o.x=now(c);return;}
   float s=0.,d=0.;for(int i=0;i<3;i++){ivec3 e=ivec3(0);e[i]=1;if(c[i]==0)d+=2.*LO[i];else if(!shut(c-e,N)){s+=now(c-e);d+=1.;}if(c[i]==N.n[i]-1)d+=2.*HI[i];else if(!shut(c+e,N)){s+=now(c+e);d+=1.;}}if(d>0.)o.x=(s-o.y)/d;}`;
+/** The coarsest box is so small that its answer is worked out beforehand, for every cube against every other. One pass then gives exactly what many rounds would come near to. */
+const WHOLE = `uniform sampler2D P,G;uniform Grid N;out vec4 o;void main(){ivec3 c=cell(N);float s=0.;int me=c.x+N.n.x*(c.y+N.n.y*c.z),all=N.n.x*N.n.y*N.n.z;vec4 g=vec4(0.);ivec3 q=ivec3(0);for(int i=0;i<all;i++){if((i&3)==0)g=texelFetch(G,ivec2(i>>2,me),0);s-=g[i&3]*get(P,q,N).y;if(++q.x==N.n.x){q.x=0;if(++q.y==N.n.y){q.y=0;q.z++;}}}o=vec4(s,get(P,c,N).y,0.,0.);}`, FEW = 256;
+function answer([X, Y, Z]: V3, LO: number[], HI: number[]): Float32Array {
+  const n = X * Y * Z, a = new Float64Array(n * n), size = [X, Y, Z], step = [1, X, X * Y]; let open = false;
+  for (let i = 0; i < n; i++) { const at = [i % X, Math.floor(i / X) % Y, Math.floor(i / X / Y)]; for (let k = 0; k < 3; k++) for (const [edge, side, j] of [[at[k] === 0, LO[k], i - step[k]], [at[k] === size[k] - 1, HI[k], i + step[k]]] as const) { if (edge) { a[i * n + i] += 2 * side; if (side) open = true; } else { a[i * n + i] += 1; a[i * n + j] -= 1; } } }
+  // With walls all around only differences count, so the average is set to nothing.
+  if (!open) for (let i = 0; i < n * n; i++) a[i] += 1 / n;
+  // Turned around in place, which needs no search for the largest one in a set like this.
+  for (let p = 0; p < n; p++) { const d = 1 / a[p * n + p]; a[p * n + p] = 1; for (let j = 0; j < n; j++) a[p * n + j] *= d; for (let i = 0; i < n; i++) { if (i === p) continue; const f = a[i * n + p]; if (!f) continue; a[i * n + p] = 0; for (let j = 0; j < n; j++) a[i * n + j] -= f * a[p * n + j]; } }
+  const wide = Math.ceil(n / 4) * 4, out = new Float32Array(wide * n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out[i * wide + j] = a[i * n + j]; return out;
+}
 /** What is still wrong on the finer box is the task for the coarser one. */
 const LESS = `uniform sampler2D P;uniform Grid N,C;${NEXT}out vec4 o;void main(){ivec3 c=cell(C)*2;float r=0.;for(int i=0;i<8;i++){ivec3 q=c+ivec3(i&1,(i>>1)&1,i>>2);if(shut(q,N))continue;float s,d;next(P,q,N,s,d);vec2 v=get(P,q,N).xy;r+=v.y-(s-v.x*d);}o=vec4(0.,r*.5,0.,0.);}`;
 const MORE = `uniform sampler2D P,Q;uniform Grid N,C;${SOLIDS}uniform vec3 LO,HI;out vec4 o;void main(){ivec3 c=cell(N),b=c>>1,e=(c&1)*2-1;o=get(P,c,N);if(shut(c,N))return;float s=0.;for(int i=0;i<8;i++){ivec3 t=ivec3(i&1,(i>>1)&1,i>>2),q=b+t*e;vec3 w=mix(vec3(.75),vec3(.25),vec3(t));float k=w.x*w.y*w.z;for(int j=0;j<3;j++){if(q[j]<0)k*=1.-2.*LO[j];if(q[j]>=C.n[j])k*=1.-2.*HI[j];}s+=k*get(Q,q,C).x;}o.x+=s*1.08;}`;
@@ -156,7 +167,7 @@ export class Solver {
   save(): State { const sparks = [...this.sparks].map(([id, x]) => ({ id, cap: x.its.cap, glow: x.glow, counts: x.its.counts, l: this.card.twins(x.its.keeps).l })); return { l: this.card.twins(this.keeps).l, sparks, steps: this.steps, time: this.time, full: this.full }; }
   load(s: State) { this.life++; s.l.forEach((x, i) => this.card.copy(x, this.keeps[i])); this.steps = s.steps; this.time = s.time; this.full = s.full; for (const [id, x] of [...this.sparks]) if (s.sparks.find((y) => y.id === id)?.cap !== x.its.cap) { x.its.drop(); this.sparks.delete(id); } for (const y of s.sparks) { let x = this.sparks.get(y.id); if (!x) this.sparks.set(y.id, (x = { its: new Particles(this.card, y.cap), glow: y.glow })); x.its.counts = y.counts; y.l.forEach((t, i) => this.card.copy(t, x!.its.keeps[i])); } }
   free(s: State) { this.card.free(...s.l, ...s.sparks.flatMap((x) => x.l)); }
-  drop() { this.sparks.forEach((x) => x.its.drop()); this.sparks.clear(); this.card.free(this.v, this.d, this.carried, this.mid, this.f, this.curl, this.blank, this.whirls, this.busy, this.soon, ...this.levels.flatMap((l) => [l.p, l.solid])); }
+  drop() { this.sparks.forEach((x) => x.its.drop()); this.sparks.clear(); this.card.free(this.v, this.d, this.carried, this.mid, this.f, this.curl, this.blank, this.whirls, this.busy, this.soon, this.last?.g, ...this.levels.flatMap((l) => [l.p, l.solid])); }
 
   step(s: Scene, dt: number) {
     const c = this.card, { n, m, h } = this, ph = s.physics, b = s.box, fly = () => { this.fly(s, dt); this.steps++; this.time += dt; };
@@ -191,10 +202,11 @@ export class Solver {
   private things(s: Scene, body: Record<string, Val>) {
     const c = this.card; this.levels.forEach((l, i) => { l.solid ??= c.tex(l.g.w, l.g.h, 'rgba16', false); if (!i) c.run(THINGS, [l.solid], { ...body, N: l.g, SD: list(MOST_SOLIDS, ROWS + 1, s.solids.map((x) => [...rows(x.shape), ...x.vel, 0])), SDN: { i: Math.min(MOST_SOLIDS, s.solids.length) } }); else { const up = this.levels[i - 1]; c.run(COARSE, [l.solid], { SO: up.solid!, N: up.g, C: l.g }); } });
   }
+  private last?: { open: string; g: Tex };
   /** Once down to the coarsest box and up again. */
   private round(i: number, D: string, LO: number[], HI: number[]) {
     const c = this.card, l = this.levels[i], so: Record<string, Val> = l.solid && D ? { SO: l.solid } : {}, small = l.g.w * l.g.h < 2e5, smooth = (k: number) => { for (let j = 0; j < (small ? k : k * 2); j++) c.turn(D + (small ? BOTH : SMOOTH), l.p, 'P', { ...so, N: l.g, LO, HI, ODD: { i: j & 1 } }); }, low = this.levels[i + 1];
-    if (!low) { smooth(5); return; } smooth(i ? 2 : 1);
+    if (!low) { const many = l.g.n[0] * l.g.n[1] * l.g.n[2], open = [...LO, ...HI].join(); if (D || many > FEW) { smooth(5); return; } if (this.last?.open !== open) { c.free(this.last?.g); this.last = { open, g: c.table(Math.ceil(many / 4), many, answer(l.g.n, LO, HI)) }; } c.turn(WHOLE, l.p, 'P', { G: this.last.g, N: l.g }); return; } smooth(i ? 2 : 1);
     c.run(D + LESS, [low.p.a], { ...so, P: l.p.a, N: l.g, C: low.g, LO, HI }); this.round(i + 1, D, LO, HI);
     c.turn(D + MORE, l.p, 'P', { ...so, Q: low.p.a, N: l.g, C: low.g, LO, HI }); smooth(i ? 2 : 1);
   }

@@ -108,6 +108,8 @@ export const active = (l?: ColourNode[]) => !!l?.some((n) => works(n) || n.kind 
 
 /** Counts how often a canvas was drawn, so that an unchanged one is not sent to the graphics card again. */
 /** Pictures that have more bits than what they show. */
+/** Pictures that are on the graphics card already, in the context of one of these. The canvas only stands for them, so whoever is somewhere else has it read. */
+const within = new WeakMap<object, { g: WebGL2RenderingContext; t: WebGLTexture; read: () => HTMLCanvasElement }>();
 const deeps = new WeakMap<object, Deep>(); export const deepen = (src: object, d: Deep) => deeps.set(src, d);
 const drawn = new WeakMap<object, number>(); export const touched = (c: HTMLCanvasElement) => drawn.set(c, (drawn.get(c) ?? 0) + 1);
 
@@ -133,6 +135,8 @@ export class Grader {
   readonly canvas = document.createElement('canvas'); readonly ok: boolean;
   private g!: WebGL2RenderingContext; private main!: Prog; private smear!: Prog; private join!: Prog; private src!: Tex; private pool: Tex[] = []; private soft = new Map<string, Tex>(); private kept = new Map<number, Kept>(); private keptSize = 0; private seen = new Map<string, number>(); private turnNo = 0; private held = 0; private shown = ''; private rasters = new Map<number, WebGLTexture>(); private fine = false; private luts = new Map<Lut, WebGLTexture>(); private curves = new WeakMap<object, WebGLTexture>(); private none!: WebGLTexture; private blank!: WebGLTexture; private lost = false;
   constructor() { this.ok = this.open(); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.pool = []; this.soft.clear(); this.kept.clear(); this.keptSize = 0; this.held = 0; this.shown = ''; this.rasters.clear(); this.flatTex = undefined; this.fx.clear(); this.shades.clear(); this.copier = this.other = undefined; this.luts.clear(); this.curves = new WeakMap(); this.lost = !this.open(); }); }
+  /** Room for somebody else in this graphics context, who hands over textures instead of canvases. */
+  get host() { return this.ok && !this.lost ? { canvas: this.canvas, g: this.g, hand: (c: HTMLCanvasElement, t: WebGLTexture, read: () => HTMLCanvasElement) => { within.set(c, { g: this.g, t, read }); } } : undefined; }
   private fx = new Map<string, Prog | null>(); private rough = false; /** Every picture has to be read again: an export goes frame by frame. */ exact = false; /** Gives the picture of another file, or of a fire as large as it is wanted. */ feed?: (n: ColourNode, how?: { w: number; h: number; picture?: Shot; looks?: Shot[]; behind?: Shot; prints?: (Shot | undefined)[] }) => TexImageSource | undefined;
   private make(f: string, quiet = false): Prog { const g = this.g, p = g.createProgram(); let said = ''; for (const [k, t] of [[g.VERTEX_SHADER, V], [g.FRAGMENT_SHADER, f]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { said += g.getShaderInfoLog(s) ?? ''; if (!quiet) console.error(said); } g.attachShader(p, s); } g.bindAttribLocation(p, 0, 'p'); g.linkProgram(p); return { p, at: new Map(), said }; }
   private shades = new Map<string, Prog | null>();
@@ -188,7 +192,7 @@ export class Grader {
     const big = Math.max(size / w, 1) > 1.4; this.rough = big; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.src.t); if (big && !this.mips) { g.generateMipmap(g.TEXTURE_2D); this.mips = true; } g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, big ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR); // a large picture made small without jagged edges
     this.graph(nodes, w, h, time, word(`in${state}/${w}x${h}`), peek); return c;
   }
-  private send(src: TexImageSource) { const g = this.g, d = deeps.get(src); if (!d || !this.fine) { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, src); return; } g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, d.w, d.h, 0, g.RGBA, g.HALF_FLOAT, d.data); }
+  private send(src: TexImageSource) { const g = this.g, own = within.get(src); if (own) { src = own.read(); g.activeTexture(g.TEXTURE0); } const d = deeps.get(src); if (!d || !this.fine) { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, src); return; } g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, d.w, d.h, 0, g.RGBA, g.HALF_FLOAT, d.data); }
   /** Works through the wires. A texture is used again as soon as nothing needs what is in it. */
   private mips = false;
   /** Everything a node's result depends on, as one number. */
@@ -258,7 +262,7 @@ export class Grader {
   /** Puts another file's picture over the whole of a texture, cut to its shape. */
   private bring(src: TexImageSource, to: Tex, w: number, h: number, fit = 0) {
     const g = this.g, e = this.copy(), W = 'videoWidth' in src ? src.videoWidth : 'naturalWidth' in src ? src.naturalWidth : (src as HTMLCanvasElement).width, H = 'videoHeight' in src ? src.videoHeight : 'naturalHeight' in src ? src.naturalHeight : (src as HTMLCanvasElement).height;
-    g.activeTexture(g.TEXTURE0); this.other ??= this.tex(g.TEXTURE_2D); g.bindTexture(g.TEXTURE_2D, this.other); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); try { this.send(src); } catch { return; } finally { g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
+    g.activeTexture(g.TEXTURE0); const own = within.get(src); if (own?.g === g) g.bindTexture(g.TEXTURE_2D, own.t); else { this.other ??= this.tex(g.TEXTURE_2D); g.bindTexture(g.TEXTURE_2D, this.other); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); try { this.send(src); } catch { return; } finally { g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); } }
     const at = this.use(e), k = W / H / (w / h); g.bindFramebuffer(g.FRAMEBUFFER, to.f); g.viewport(0, 0, w, h); g.uniform1i(at('s'), 0); g.uniform2f(at('z'), fit > 1 ? 1 : k > 1 !== fit > 0 ? 1 / k : 1, fit > 1 ? 1 : k > 1 !== fit > 0 ? 1 : k); g.uniform1i(at('un'), 1); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   }
   private copier?: Prog; private copy() { return (this.copier ??= this.make('#version 300 es\nprecision highp float;in vec2 u;out vec4 o;uniform sampler2D s;uniform vec2 z;uniform int un;void main(){o=texture(s,(u-.5)*z+.5);if(un>0){vec2 p=abs((u-.5)*z);if(max(p.x,p.y)>.5)o=vec4(0.);o.rgb/=max(o.a,1e-5);}}')); }

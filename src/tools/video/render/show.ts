@@ -36,5 +36,6 @@ export class Renderer {
   /** What the camera sees and how far away it is, for fire that stands among the things. */
   far(s: Scene, w: number, h: number): { view: View; far: Tex } { const at = this.stage.see(s, w, h, this.all!.from); return { view: at.view, far: this.real.far(s, at, w, h) }; }
   /** Puts a picture onto the canvas of the context, or `over` what is there, or as `light` that falls on it. */
-  onto(t: Tex, w: number, h: number, over: boolean | 'light' = false) { const { g } = this.gpu; g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, w, h); if (over) { g.enable(g.BLEND); g.blendFunc(over === 'light' ? g.DST_COLOR : g.ONE, over === 'light' ? g.SRC_ALPHA : g.ONE_MINUS_SRC_ALPHA); } this.gpu.pass(COPY, { S: t }); g.disable(g.BLEND); this.gpu.tidy(); }
+  /** What stands for the canvas. */ screen: WebGLFramebuffer | null = null;
+  onto(t: Tex, w: number, h: number, over: boolean | 'light' = false) { const { g } = this.gpu; g.bindFramebuffer(g.FRAMEBUFFER, this.screen); g.viewport(0, 0, w, h); if (over) { g.enable(g.BLEND); g.blendFunc(over === 'light' ? g.DST_COLOR : g.ONE, over === 'light' ? g.SRC_ALPHA : g.ONE_MINUS_SRC_ALPHA); } this.gpu.pass(COPY, { S: t }); g.disable(g.BLEND); this.gpu.tidy(); }
 }

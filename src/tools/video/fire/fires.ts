@@ -5,6 +5,7 @@ import { shelf } from '../keep/films';
 import { beatOf, Rolls } from '../keep/rolls';
 import type { Kept } from '../keep/shelf';
 import { Card, type Tex, type V3 } from './grid';
+import { give, read, room, type Host, type Out } from './outs';
 import { valuesOf } from '../shade';
 import { Painter, partOf, type Show, type Skin } from './look';
 import { cameraOf, glowsOf, isFire, kinOf, lookOf, pictured, skinned, sceneOf, simOf, streamOf, timingOf, type FireStep } from './nodes';
@@ -24,21 +25,21 @@ export interface Ask {
 /** What decides how a fire looks from its start to its end. */
 type Same = Pick<Ask, 'at' | 'moving' | 'stuff' | 'from' | 'step'>;
 /** Steps in one go while the film plays. When it needs more, the fire runs slower than the film. */
-const MOST_LIVE = 4, MOST_FIRES = 4, MOST_BATCH = 48;
-interface Out { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; stamp: string }
+const MOST_LIVE = 4, MOST_FIRES = 4, MOST_AT_ONCE = 12, MOST_BATCH = 48;
 interface Burn { solver: Solver; painter: Painter; boxSig: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; outs: Map<string, Out>; used: number; picture?: Tex; shot?: Shot; looks: { shot: Shot; tex: Tex }[]; looked: number; changed: number; /** What each step was made of, and where the fire was after some of them. */ clock: Clock; states: Map<number, { s: State; k: Kept }> }
 /** Pushes a canvas to be read again by whoever has it. */
 type Touch = (c: HTMLCanvasElement) => void;
 
 export class Fires {
-  private canvas = document.createElement('canvas'); private card?: Card; private burns = new Map<string, Burn>(); private turn = 0; private lost = false; private fence?: WebGLSync; private since = 0; private batch = 4; private waiting = false;
-  /** Finished pictures of what plays. */ private rolls = new Rolls(() => this.card!.g); /** How the last picture came about: 0 it was kept, 1 it was made, 2 it is still being made and the film has to wait for it. */ pace: 0 | 1 | 2 = 0; /** Nothing to see. */ private blank?: HTMLCanvasElement; /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out>();
-  constructor(private touch: Touch = () => {}) { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.rolls.lost(); this.burns.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
+  private canvas = document.createElement('canvas'); private card?: Card; private host?: Host; private burns = new Map<string, Burn>(); private turn = 0; private lost = false; private fence?: WebGLSync; private since = 0; private batch = 4; private waiting = false;
+  /** Finished pictures of what plays. */ private rolls = new Rolls(() => this.card!); /** How the last picture came about: 0 it was kept, 1 it was made, 2 it is still being made and the film has to wait for it. */ pace: 0 | 1 | 2 = 0; /** Nothing to see. */ private blank?: HTMLCanvasElement; /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out & { g: CanvasRenderingContext2D }>();
+  constructor(private touch: Touch = () => {}, private share?: () => Host | undefined) {}
+  private guarded = false; private guard(c: HTMLCanvasElement) { c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); c.addEventListener('webglcontextrestored', () => { this.rolls.lost(); this.burns.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
   /** Why there is no fire, if there is none. */
   get trouble() { return this.lost ? 'The graphics card stopped for a moment' : this.card && !this.card.ok ? 'This device cannot work out fire: its graphics card has no fine enough numbers' : this.card?.said ?? ''; }
   /** Whether a picture made ahead is still being opened. */
   get finding() { return this.opening > 0; }
-  private start(): Card | undefined { if (this.lost) return undefined; if (!this.card) { const g = this.canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, alpha: true }); if (!g) return undefined; this.card = new Card(g); } return this.card.ok ? this.card : undefined; }
+  private start(): Card | undefined { if (this.lost) return undefined; if (!this.card) { this.host = this.share?.(); const g = this.host?.g ?? this.canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, alpha: true }); if (!g) return undefined; if (!this.guarded) { this.guarded = true; this.guard(this.host?.canvas ?? this.canvas); } this.card = new Card(g); } if (!this.card.ok) { this.card.leave(); return undefined; } this.card.enter(); return this.card; }
   /** Whether the graphics card has caught up with what it was given. Also finds out how much it can take at once. */
   private idle(): boolean {
     const g = this.card!.g; if (!this.fence) return true; const s = g.clientWaitSync(this.fence, g.SYNC_FLUSH_COMMANDS_BIT, 0); if (s === g.TIMEOUT_EXPIRED) return false;
@@ -47,20 +48,21 @@ export class Fires {
   private mark() { const g = this.card!.g; if (this.fence) return; this.fence = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined; this.since = performance.now(); g.flush(); }
   private later(again: () => void) { if (this.waiting) return; this.waiting = true; requestAnimationFrame(() => { this.waiting = false; again(); }); }
 
-  ask(q: Ask): HTMLCanvasElement | undefined {
+  ask(q: Ask): HTMLCanvasElement | undefined { try { return this.burn(q); } finally { this.card?.leave(); } }
+  private burn(q: Ask): HTMLCanvasElement | undefined {
     const beat = q.every ? beatOf(q) : -1; if (beat >= 0) q = { ...q, t: Math.max(q.from, beat / q.fps!) };
     const now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = simOf(now, q.step.id); if (!node || !sim) return undefined;
     const sig = sigOf(q, now, true) + (pictured(now, q.step.id) ? JSON.stringify(cameraOf(now, q.step.id)) : ''), key = `${q.layer}/${sim.id}`, baked = node.baked; if (baked && baked.shows[q.step.show] && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (baked.shows[q.step.show]!.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
     let b = this.burns.get(key); const name = `${node.id}/${q.step.show}`, had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const card = this.start(); if (!card) return undefined;
     const time = timingOf(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, eye = cameraOf(now, q.step.id), scene0 = this.scene(now, sim, 0, eye, q.w / q.h), boxSig = JSON.stringify([scene0.box, card.most]);
     if (cubesOf(scene0.box).some((x) => !(x > 0))) return undefined;
-    if (b && b.boxSig !== boxSig) { this.drop(key); b = undefined; }
-    if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: 0, looks: [], looked: 0, changed: 0, clock: new Clock(), states: new Map() }; this.burns.set(key, b); this.few(); }
+    if (b && b.boxSig !== boxSig) { this.drop(key, had); b = undefined; }
+    if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: ++this.turn, looks: [], looked: 0, changed: 0, clock: new Clock(), states: new Map() }; this.burns.set(key, b); this.few(); }
     b.used = ++this.turn; if (q.picture && q.picture !== b.shot) { b.shot = q.picture; b.picture = this.catch_(card, b.picture, q.picture); } const s = b.solver, live = q.how === 'live', made = b, [w, h] = this.sizeOf(q), over = () => { s.reset(); b.skip = 0; b.clean = true; b.sig = sig; };
     this.timed(b, q, now, sig, time, pre); /** Goes back, or far ahead, to the nearest moment that was saved and still holds, and to the start if there is none. An export always begins at the start. */ const near = () => { const h = b.clock.holds(want, 8), good = h.many; let best = 0; if (h.over) for (const [n, x] of [...b.states]) if (n > good && n <= want) shelf().let(x.k); for (const n of b.states.keys()) if (n <= Math.min(good, want) && n > best) best = n; return best; }, back = () => { const n = near(); over(); if (n) s.load(b.states.get(n)!.s); };
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else { over(); b.changed = performance.now(); } }
     const keep = beat >= 0 && !q.under && !q.picture ? this.rolls.place(q, now, name, beat, sig, boxSig, `${w},${h}`, (q, l) => wordsOf(q, l)) : undefined, pack = keep?.film.find(keep.n, keep.word);
-    if (pack) { const o = this.outOf(b, name, w, h), stamp = `kept/${keep!.n}/${keep!.word}`; if (o.stamp !== stamp) { this.rolls.show(pack); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = stamp; this.touch(o.canvas); } return o.canvas; }
+    if (pack) { const o = this.outOf(b, name, w, h), stamp = `kept/${keep!.n}/${keep!.word}`; if (o.stamp !== stamp) { this.rolls.show(pack); this.give(o); o.stamp = stamp; } return o.canvas; }
     if (live && this.pace < 2) this.pace = 1; let left = want - s.steps - b.skip;
     // Out of the picture, as after the camera went past it, it costs nothing. Should it come back, it goes on from there.
     { const k = lookOf(now, q.step.id), p = partOf(k.eye, k.body, s.size, q.w / q.h); if (p && (p[0] > 1.3 || p[1] > 1.3 || p[2] < -0.3 || p[3] < -0.3)) { if (!this.blank) { this.blank = document.createElement('canvas'); this.blank.width = this.blank.height = 2; this.touch(this.blank); } return this.blank; } }
@@ -103,17 +105,17 @@ export class Fires {
   }
   private sizeOf(q: Ask): [number, number] { const k = Math.min(1, (q.how === 'exact' ? 4096 : 1280) / Math.max(q.w, q.h)); return [Math.max(2, Math.round(q.w * k)), Math.max(2, Math.round(q.h * k))]; }
   /** The canvas that a picture of this node goes to, and the one it is drawn on, both of the right size. */
-  private outOf(b: Burn, name: string, w: number, h: number): Out {
-    let o = b.outs.get(name); if (!o) { const canvas = document.createElement('canvas'); o = { canvas, g: canvas.getContext('2d')!, stamp: '' }; b.outs.set(name, o); } if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } if (o.canvas.width !== w || o.canvas.height !== h) { o.canvas.width = w; o.canvas.height = h; } return o;
-  }
+  private outOf(b: Burn, name: string, w: number, h: number): Out { let o = b.outs.get(name); if (!o) b.outs.set(name, (o = { canvas: document.createElement('canvas'), stamp: '' })); room(this.canvas, this.card!, !!this.host, o, w, h); return o; }
+  private give(o: Out) { give(this.canvas, this.card!, this.host, o); this.touch(o.canvas); }
   private draw(b: Burn, q: Ask, now: ColourNode[], name: string, busy: boolean, keep?: () => void): HTMLCanvasElement {
     const [w, h] = this.sizeOf(q), skin = this.skin(b, q, this.card!, w, h), sim = simOf(now, q.step.id), glows = sim ? glowsOf(now, sim) : [], look = { ...lookOf(now, q.step.id), skin }, stamp = `${b.sig}#${b.solver.steps}/${w}x${h}${q.how === 'live' ? '' : '+'}/${JSON.stringify([{ ...look, skin: skin?.sig }, glows])}`; const was = b.outs.get(name); if (was && (was.stamp === stamp || (busy && was.stamp))) return was.canvas; const o = this.outOf(b, name, w, h);
     for (const [id, glow] of glows) { const x = b.solver.sparks.get(id); if (x) x.glow = glow; }
-    b.painter.paint(look, w, h, q.step.show, false, q.how === 'live'); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); if (!busy) keep?.(); o.stamp = busy ? '' : stamp; this.touch(o.canvas); return o.canvas;
+    b.painter.paint(look, w, h, q.step.show, false, q.how === 'live'); this.give(o); if (!busy) keep?.(); o.stamp = busy ? '' : stamp; return o.canvas;
   }
   /** What is ready to be played without any work, for a layer. */ rows(layer: string) { return this.rolls.rows(layer); }
-  private drop(key: string) { const b = this.burns.get(key); if (!b) return; clothNews.delete(b); for (const x of [...b.states.values()]) shelf().let(x.k); b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex)); this.burns.delete(key); }
-  private few() { if (this.burns.size <= MOST_FIRES) return; const [k] = [...this.burns].sort((a, b) => a[1].used - b[1].used)[0]; this.drop(k); }
+  private drop(key: string, but?: Out) { const b = this.burns.get(key); if (!b) return; clothNews.delete(b); for (const x of [...b.states.values()]) shelf().let(x.k); b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex), ...[...b.outs.values()].map((x) => (x === but ? undefined : x.tex))); this.burns.delete(key); }
+  /** Lets go of the fire that was not looked at for the longest time. One that is in the picture right now stays, even when there are many, or they would all be begun anew for every picture. */
+  private few() { const n = this.burns.size; if (n <= MOST_FIRES) return; const [k, b] = [...this.burns].sort((a, b) => a[1].used - b[1].used)[0]; if (b.used < this.turn - 2 * n || n > MOST_AT_ONCE) this.drop(k); }
   /** Lets go of everything, when the studio is left. */
   quit() { this.rolls.drop(); for (const k of [...this.burns.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }
 
@@ -129,7 +131,7 @@ export class Fires {
   fits(q: Same, b: Baked) { return b.sig === whole(q); }
   sign(q: Same) { return whole(q); }
   /** The picture that a fire has just made. */
-  made(layer: string, id: string, show: Show): HTMLCanvasElement | undefined { for (const [k, b] of this.burns) if (k.startsWith(`${layer}/`)) { const o = b.outs.get(`${id}/${show}`); if (o) return o.canvas; } return undefined; }
+  made(layer: string, id: string, show: Show): HTMLCanvasElement | undefined { for (const [k, b] of this.burns) if (k.startsWith(`${layer}/`)) { const o = b.outs.get(`${id}/${show}`); if (o) { try { return read(this.card!, o); } finally { this.card?.leave(); } } } return undefined; }
 }
 let count = 0; const tags = new WeakMap<Baked, number>(), tagOf = (b: Baked) => { let n = tags.get(b); if (!n) tags.set(b, (n = ++count)); return n; };
 /** Everything that decides how a fire burns, or how it looks, as one word. */

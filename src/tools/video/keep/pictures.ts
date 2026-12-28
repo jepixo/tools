@@ -13,19 +13,21 @@ const OPEN = `${HEAD}uniform usampler2D S;out vec4 o;vec4 open(uint x){return ve
 void main(){ivec2 p=ivec2(gl_FragCoord.xy),q=p&3;uvec4 b=texelFetch(S,p>>2,0);int i=q.x+q.y*4;uint k=(i<8?b.z>>uint(i*4):b.w>>uint(i*4-32))&15u;o=mix(open(b.x),open(b.y),float(k)/15.);}`;
 export class Packer {
   private progs: (WebGLProgram | null)[] = [null, null]; private from?: { t: WebGLTexture; w: number; h: number }; private frame?: WebGLFramebuffer; private bare?: WebGLVertexArrayObject; private bad = false;
-  constructor(private g: WebGL2RenderingContext) {}
+  private g: WebGL2RenderingContext;
+  /** `screen` is what stands for the canvas, if it is not that itself. */
+  constructor(private card: { g: WebGL2RenderingContext; screen: WebGLFramebuffer | null }) { this.g = card.g; }
   private prog(i: number) { if (this.progs[i] || this.bad) return this.progs[i]; const { g } = this, p = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, i ? OPEN : PACK]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(p, s); g.deleteShader(s); } g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) { this.bad = true; console.warn(g.getProgramInfoLog(p)); return null; } return (this.progs[i] = p); }
   private own(): WebGLVertexArrayObject { return (this.bare ??= this.g.createVertexArray()!); }
   private plain(t: WebGLTexture) { const { g } = this; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.NEAREST); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE); }
   private pass(i: number, t: WebGLTexture, w: number, h: number): boolean { const { g } = this, p = this.prog(i); if (!p) return false; g.disable(g.DEPTH_TEST); g.disable(g.BLEND); g.disable(g.SCISSOR_TEST); g.disable(g.CULL_FACE); g.viewport(0, 0, w, h); g.useProgram(p); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); g.uniform1i(g.getUniformLocation(p, 'S'), 0); g.bindVertexArray(this.own()); g.drawArrays(g.TRIANGLES, 0, 3); g.bindVertexArray(null); return true; }
   /** Packs what the canvas shows, or a frame that is given. */
-  pack(w: number, h: number, frame: WebGLFramebuffer | null = null): Pack | undefined {
+  pack(w: number, h: number, frame = this.card.screen): Pack | undefined {
     const { g } = this; if (!this.prog(0) || !this.prog(1)) return undefined; if (this.from?.w !== w || this.from.h !== h) { if (this.from) g.deleteTexture(this.from.t); const t = g.createTexture()!; this.plain(t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, w, h); this.from = { t, w, h }; }
     g.bindFramebuffer(g.FRAMEBUFFER, frame); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.from.t); g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
     const t = g.createTexture()!, W = Math.ceil(w / 4), H = Math.ceil(h / 4); this.plain(t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA32UI, W, H); this.frame ??= g.createFramebuffer()!; g.bindFramebuffer(g.FRAMEBUFFER, this.frame); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); this.pass(0, this.from.t, W, H); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, null, 0); g.bindFramebuffer(g.FRAMEBUFFER, null); return { t, w, h, bytes: W * H * 16 };
   }
   /** Draws it onto the canvas, or into a frame that is given. */
-  show(p: Pack, frame: WebGLFramebuffer | null = null) { this.g.bindFramebuffer(this.g.FRAMEBUFFER, frame); this.pass(1, p.t, p.w, p.h); }
+  show(p: Pack, frame = this.card.screen) { this.g.bindFramebuffer(this.g.FRAMEBUFFER, frame); this.pass(1, p.t, p.w, p.h); }
   free(p: Pack) { this.g.deleteTexture(p.t); }
   drop() { const { g } = this; if (this.from) g.deleteTexture(this.from.t); if (this.frame) g.deleteFramebuffer(this.frame); if (this.bare) g.deleteVertexArray(this.bare); this.progs.forEach((p) => p && g.deleteProgram(p)); this.from = this.frame = this.bare = undefined; this.progs = [null, null]; }
 }

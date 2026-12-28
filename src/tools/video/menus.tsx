@@ -5,6 +5,8 @@ import type { Acts } from '../media/Ctx';
 import { toast } from '../../ui';
 import { shapeTo } from './Settings';
 import { bagOf, unbag, type Bag, type Layer, ASPECTS, FPS, setOf, MIXES, TRANSITIONS, inside, lifted, listOf, newClip, nodesOf, still, wholeOf, marked, type Aspect, type Asset, type Clip, type Selection, type TextItem } from './model';
+import { tied } from './follow';
+import { keyed } from './tracks';
 import { hushed, isQuiet } from './sound';
 import { newNode } from './nodes';
 import { firm, renew } from './graph';
@@ -39,7 +41,7 @@ export function itemActs(s: Studio, sel: NonNullable<Selection>, rows?: () => vo
     ] : []),
     x && { name: 'Colours and nodes', more: (): Acts => [{ name: 'Copy them', run: () => { look = { grade: c && still(c, its.of(s.engine.clock.t), true).grade, nodes: x.nodes, bag: bagOf(x, nodesOf(x).map((n) => n.id)) }; } }, { name: 'Paste them', off: !look, run: () => { const l = look!, tag = `paste${Date.now()}`; if (c && l.grade) { s.clearGrade(c.id, tag); s.onClip(c.id, { grade: l.grade }, tag); } laid(s, x.id, l, tag); } }, null, { name: 'Reset them', bad: true, run: () => { const tag = `reset${Date.now()}`; if (c) s.clearGrade(c.id, tag); s.onNodes(x.id, () => [newNode()], tag); } }] },
     (film || a) && { name: muted ? 'Turn the sound on' : 'Mute', icon: muted ? <IconVolume size={17} /> : <IconVolumeOff size={17} />, run: () => (c ? s.onClip(c.id, { muted: !muted }) : s.onAudio(sel.id, { muted: !muted })) }, sel.kind !== 'audio' && { name: 'Turn into a timeline', icon: <IconMovie size={17} />, run: () => s.fold('sel') }, null,
-    { name: 'Graph editor', icon: <IconKeyframes size={17} />, run: () => s.graph('') }, rows && { name: 'Show every slider', run: rows }, moved && { name: 'Remove all keyframes and functions', run: () => { const y = still(it, its.of(s.engine.clock.t), true); if (sel.kind === 'clip') s.onClip(sel.id, { ...(y as Clip), ...plain }); else if (sel.kind === 'text') s.onText(sel.id, { ...(y as TextItem), ...plain }); else s.onAudio(sel.id, { ...y, ...plain } as never); } },
+    { name: 'Graph editor', icon: <IconKeyframes size={17} />, run: () => s.graph('') }, rows && { name: 'Show every slider', run: rows }, x && tied(x) && { name: 'Turn what it follows into keyframes', run: () => keyed(s, x) }, moved && { name: 'Remove all keyframes and functions', run: () => { const y = still(it, its.of(s.engine.clock.t), true); if (sel.kind === 'clip') s.onClip(sel.id, { ...(y as Clip), ...plain }); else if (sel.kind === 'text') s.onText(sel.id, { ...(y as TextItem), ...plain }); else s.onAudio(sel.id, { ...y, ...plain } as never); } },
     { name: 'Delete', keys: 'Del', bad: true, icon: <IconTrash size={17} />, run: s.remove },
   ];
 }

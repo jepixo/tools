@@ -2,6 +2,7 @@ import type { ColourNode } from '../nodes';
 import { Fires, type Ask, type Baked, type Shot } from '../fire/fires';
 import type { Card, Tex, V3 } from '../fire/grid';
 import type { Show } from '../fire/look';
+import type { Host } from '../fire/outs';
 import { isFire, kinOf, pictured } from '../fire/nodes';
 import { WaterPainter, type WaterShow } from './look';
 import { isSea, isWaterPicture, poolAt, poolOf, viewIn, waterEye, waterTiming, windOf } from './nodes';
@@ -61,7 +62,8 @@ export const WATER: Kind = {
 /** All simulations of the studio, whatever they are made of. Each question goes to those of its kind. */
 export class Sims {
   readonly fire: Fires; readonly water: Runs; readonly cloth: Runs; readonly space: Runs;
-  constructor(touch: (c: HTMLCanvasElement) => void) { this.fire = new Fires(touch); this.water = new Runs(WATER, touch); this.cloth = new Runs(CLOTH, touch); this.space = new Runs(SPACE, touch); }
+  /** `share` is the graphics context of the nodes, so that pictures need not be copied to get there. */
+  constructor(touch: (c: HTMLCanvasElement) => void, share?: () => Host | undefined) { this.fire = new Fires(touch, share); this.water = new Runs(WATER, touch, share); this.cloth = new Runs(CLOTH, touch, share); this.space = new Runs(SPACE, touch, share); }
   private of(q: Pick<Ask, 'at' | 'from' | 'step'>) { const n = q.at(q.from).find((x) => x.id === q.step.id); return isWaterPicture(n) ? this.water : isClothPicture(n) ? this.cloth : isScenePicture(n) ? this.space : this.fire; }
   get finding() { return this.fire.finding || this.water.finding || this.cloth.finding || this.space.finding; }
   /** Why there is no picture of a node, if there is none. */

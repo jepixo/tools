@@ -87,6 +87,7 @@
 .tk { pointer-events: none; } .tk.is-pick { pointer-events: auto; cursor: crosshair; touch-action: none; } .tk svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .tk-quad { fill: rgba(63,200,255,.22); stroke: #3FC8FF; stroke-width: 2; } .tk-grid { fill: none; stroke: #3FC8FF; stroke-width: 1; opacity: .7; }
 .tk-out { position: absolute; border: 2px dashed #F2AA00; border-radius: 6px; background: rgba(0,0,0,.45); pointer-events: auto; cursor: grab; touch-action: none; } .tk-out > button { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; }
 .tk-dot { position: absolute; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; pointer-events: none; background: color-mix(in srgb, #3FC557, #F2AA00 calc(var(--z) * 100%)); box-shadow: 0 0 0 1px rgba(0,0,0,.45); } .tk-dot.is-on { width: 10px; height: 10px; margin: -5px; background: #E03131; } .tk-corner { position: absolute; width: 18px; height: 18px; margin: -9px; border-radius: 50%; border: 3px solid #3FC8FF; background: rgba(0,0,0,.35); pointer-events: auto; cursor: grab; touch-action: none; } .tk-corner::before { content: ''; position: absolute; inset: -12px; }
+/* A place that is moved by its middle. */ .tk-corner.is-mid { width: 26px; height: 26px; margin: -13px; cursor: move; }
 .tk-dot.is-good { background: #3FC557; } .tk-dot.is-so { background: #F2AA00; } .tk-dot.is-bad { width: 9px; height: 9px; margin: -4.5px; background: #FF4D3D; }
 .tk-bars { display: flex; align-items: flex-end; height: 48px; } .tk-bars > button { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: linear-gradient(#3FC557, #3FC557) bottom / calc(100% - 1px) calc(var(--h) * 100%) no-repeat; cursor: pointer; } .tk-bars > .is-so { background-image: linear-gradient(#F2AA00, #F2AA00); } .tk-bars > .is-bad { background-image: linear-gradient(#FF4D3D, #FF4D3D); }
 .tk-real { display: grid; gap: 8px; min-width: 240px; } .tk-real .ms-field { width: 88px; }
@@ -106,12 +107,12 @@
 @media (max-height: 520px) and (orientation: landscape) { .is-video.is-compact .is-image .im-undo { display: none; } }
 .dr-none { display: grid; place-content: center; justify-items: center; gap: 14px; height: 100%; padding: 20px; text-align: center; } .dr-none p { margin: 0; max-width: 32ch; }
 /* Shader nodes. A socket and its wire have the colour of what goes through. */
-/* Round is what turns into one another: pictures, colours, vectors, numbers. Diamonds are of shaders, triangles go into a fire's simulation, crosses into its picture, squares are masks. Within a shape the colours are far apart, also for eyes that mix up red and green, and in the light theme they are darker. */
+/* Round is what turns into one another: pictures, colours, vectors, numbers. Diamonds are of shaders, triangles go into a fire's simulation, crosses into its picture, map pins are places in a tracked film, squares are masks. Within a shape the colours are far apart, also for eyes that mix up red and green, and in the light theme they are darker. */
 .ng, .ng-port { --pic: #e8e8e8; --num: #17cfa0; } .ms:not([data-theme=dark]) .ng, .ms:not([data-theme=dark]) .ng-port { --pic: #505050; --num: #109573; }
 .is-s-f { --sock: var(--num); } .is-s-p { --sock: var(--pic); } .is-s-v { --dye: #816bfc; } .is-s-c { --dye: #d9a514; }
 .is-s-s { --dye: #2ee05a; } .is-s-l { --dye: #b58a24; } .is-s-w { --dye: #f23aa8; } .is-s-k { --dye: #b2cbff; } .is-s-b { --dye: #9262ff; } .is-s-t { --dye: #4bdce3; }
 .is-s-h { --dye: #4a80ff; } .is-s-e { --dye: #dc7414; } .is-s-o { --dye: #4bdce3; } .is-s-x { --dye: #e63ca3; } .is-s-r { --dye: #ecca3e; }
-.is-s-m { --dye: #f0502a; } .is-s-d { --dye: #e6bf5c; } .is-s-u { --dye: #28dcff; } .is-s-y { --dye: #8070ff; }
+.is-s-m { --dye: #f0502a; } .is-s-d { --dye: #e6bf5c; } .is-s-u { --dye: #28dcff; } .is-s-y { --dye: #8070ff; } .is-s-P { --dye: #ff8a3c; }
 .is-s-n { --dye: #e58fb0; } .is-s-q { --dye: #b98ae0; } .is-s-i { --dye: #8f97a8; } .is-s-j { --dye: #d8d24a; } .is-s-z { --dye: #c2548f; }
 .is-s-T { --dye: #f08a4b; } .is-s-M { --dye: #57c785; } .is-s-R { --dye: #6fa8ff; }
 .is-s-W { --dye: #35b7d6; } .is-s-a { --dye: #1f7fe0; } .is-s-g { --dye: #7ff0c4; }
