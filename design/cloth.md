@@ -8,7 +8,7 @@ Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams se
 - A Fabric holds how cloth falls and how it looks. `cloth/fabrics.ts` has the ready ones, among them a net with holes that light and eyes go through.
 - Pins hold an edge, corners, points or what is in a Shape. A hand takes hold of one place at some time and pulls it to another. Points, to the mannequin, go where the person goes, as a cape does.
 - A Tear Line is weak, holds, or opens by itself: at a time, or by its slider.
-- Filled gives pieces that are sewn into a bag their air: about 1.2 is a full pillow or a foil balloon. Filling weighs is 0 for air and about 25 for beans, which settle in a heap and keep their dents.
+- Filled gives pieces that are sewn into a bag their air: about 1.2 is a full pillow or a foil balloon. Filling weighs is 0 for air and about 25 for beans, which settle in a heap. Beans that are pressed closer together stay so, up to a fifth less room, and that is why a dent stays.
 - The Cloth Picture has four outputs: the finished picture, Shadow, Light and Tension.
 - A Mannequin is a person made of one mesh that bones move. Cloth lies on the mesh itself.
 - `cloth/presets.ts` holds whole cloths. Each arrives as one group with its few dials.
