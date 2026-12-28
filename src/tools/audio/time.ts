@@ -2,7 +2,7 @@ import type { Piece, Project, Track } from './mixer';
 import { ampOf } from './mixer';
 import { boostAt, varied } from './auto';
 import { moveKeys } from '../media/keys';
-import { SCALES, type Tuned } from './scales';
+import { SCALES, type Note, type Tuned } from './scales';
 
 /* Tempo, bars and notes. A beat is a quarter note. Clips lie on the timeline in seconds, the notes in them in beats, so a new tempo only has to stretch the clips. */
 
@@ -33,6 +33,11 @@ export function notesOf(p: Project, k: Track, from = 0, to = Infinity): number[]
     }
   }
   return l.sort((a, b) => a[0] - b[0] || a[1] - b[1]).flat();
+}
+/** Two clips of notes as one, with all their rounds written out. */
+export function joined(p: Project, a: Piece, b: Piece): Piece {
+  const beat = beatOf(p), bar = barOf(p), l: Note[] = [], start = Math.min(a.start, b.start), end = Math.max(a.start + a.to - a.from, b.start + b.to - b.from); for (const c of [a, b]) { const span = c.span ?? 4, from = c.from / beat, to = c.to / beat; for (let r = Math.floor(from / span); r * span < to; r++) for (const n of c.notes!) { const t = r * span + n.t; if (n.t < span && t >= from - 1e-6 && t < to - 1e-6) l.push({ ...n, id: `${n.id}${c === a ? 'a' : 'b'}${r}`, t: (c.start - start) / beat + t - from, d: Math.min(n.d, to - t) }); } }
+  return { ...a, start, from: 0, to: end - start, span: Math.max(bar, Math.ceil((end - start) / beat / bar - 1e-6) * bar), notes: l, cell: undefined };
 }
 /** Whether a track would play something else now. */
 export const sameNotes = (a: Project, b: Project, k: Track, m: Track) => a.set?.bpm === b.set?.bpm && a.set?.swing === b.set?.swing && k.clips.length === m.clips.length && k.clips.every((c, i) => { const d = m.clips[i]; return c === d || (c.notes === d.notes && c.span === d.span && c.start === d.start && c.from === d.from && c.to === d.to && c.gain === d.gain && c.off === d.off && c.fadeIn === d.fadeIn && c.fadeOut === d.fadeOut && c.keys === d.keys && c.fns === d.fns); });

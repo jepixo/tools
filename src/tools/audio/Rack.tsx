@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { IconArrowDown, IconArrowUp, IconChevronDown, IconCopy, IconDots, IconGripVertical, IconPlus, IconPower, IconSearch, IconX } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconChevronDown, IconCopy, IconDots, IconGripVertical, IconPlus, IconPower, IconSchema, IconSearch, IconX } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
 import { getAudioContext } from '../../utils/audioCore';
 import { cx, toast } from '../../ui';
@@ -10,11 +10,13 @@ import { Pop, type PaneProps } from '../media/panes';
 import { deviceActs } from './menus';
 import { deviceAt, find, glides, varied, type Spot } from './auto';
 import { Moves } from './Automation';
-import { BANDS, KINDS, kept, newDevice, paramsOf, type Device, type Param } from './devices';
+import { BANDS, EFFECTS, KINDS, kept, newDevice, paramsOf, type Device, type Param } from './devices';
 import { noisePrint } from './dsp';
 import { MASTER, type Tap } from './mixer';
 import { aimed, cargo, carry, freqAt, freqTo, fromP, hearRack, hz, receive, say, setLastAim, sheet, tint, toP, useFrame, useStudio, type Aim } from './studio';
 import { Select } from '../media/Select';
+import { EFFECT_GRAPHS } from './synth/presets';
+import { freshGraph } from './synth/instruments';
 
 const ARC = 2 * Math.PI * 17, SWEEP = 0.75;
 
@@ -93,7 +95,7 @@ const Learn: React.FC<{ d: Device; home: string }> = ({ d, home }) => {
 
 /** The list of everything a rack can hold. */
 export const DeviceMenu: React.FC<{ onPick: (kind: string) => void }> = ({ onPick }) => {
-  const [find, setFind] = useState(''), hit = Object.entries(KINDS).filter(([, k]) => `${k.name} ${k.about}`.toLowerCase().includes(find.trim().toLowerCase()));
+  const [find, setFind] = useState(''), hit = Object.entries(EFFECTS).filter(([, k]) => `${k.name} ${k.about}`.toLowerCase().includes(find.trim().toLowerCase()));
   return <><label className="au-find"><IconSearch size={16} /><input value={find} autoFocus={matchMedia('(pointer: fine)').matches} placeholder="Search plugins" aria-label="Search plugins" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && hit[0]) onPick(hit[0][0]); }} /></label>
     <div className="pn-kinds">{[...new Set(hit.map(([, k]) => k.group))].map((g) => <div key={g}><h4>{g}</h4>{hit.filter(([, k]) => k.group === g).map(([id, k]) => <button key={id} type="button" style={{ '--hue': k.hue } as React.CSSProperties} onClick={() => onPick(id)}><i className="au-dot" />{k.name}</button>)}</div>)}{!hit.length && <p className="ms-note">No plugin matches</p>}</div></>;
 };
@@ -116,6 +118,7 @@ const idle = () => () => undefined;
 const Card: React.FC<{ d: Device; home: string; at: number; tap?: Tap; shut: boolean; onShut: () => void; row: boolean }> = ({ d: raw, home, at, tap, shut, onShut, row }) => {
   const s = useStudio(), k = KINDS[raw.kind], at0: Spot = { home, dev: raw.id }, d = useMoved(raw, at0), [edge, setEdge] = useState(0);
   const put = (p: Partial<Device>, tag?: string) => s.setFx(home, (l) => l.map((x) => (x.id === d.id ? { ...x, ...p } : x)), tag), set = (p: Record<string, number>, tag?: string) => { const steady = (id: string) => { const q = k.params.find((x) => x.id === id); return !q || !glides(q); }, l = Object.entries(p); if (l.every(([id]) => !steady(id))) s.turn(at0, p, tag); else put({ p: { ...raw.p, ...p } }, tag && `${d.id}${tag}`); };
+  const nodes = d.kind === 'patch', shown = nodes ? k.params.filter((q) => (raw.own?.graph ?? freshGraph(true)).bricks.some((b) => b.use === q.id)).map((q) => ({ ...q, name: raw.own?.names?.[q.id] || q.name })) : k.params.filter((q) => !q.slot);
   const preset = useMemo(() => Object.entries(k.presets).find(([, v]) => { const f = paramsOf(d.kind, v); return k.params.every((q) => q.slot || Math.abs(f[q.id] - raw.p[q.id]) < 1e-6); })?.[0], [k, raw.kind, raw.p]);
   return (
     <article data-dev={d.id} className={cx('au-dev', !d.on && 'is-off', shut && 'is-shut', d.kind === 'eq' && 'is-eq', edge < 0 && 'is-before', edge > 0 && 'is-after')} style={{ '--hue': k.hue, width: row && d.kind !== 'eq' ? Math.max(270, Math.ceil(k.params.filter((q) => !q.slot).length / 2) * 70 + 34) : undefined } as React.CSSProperties}
@@ -123,13 +126,13 @@ const Card: React.FC<{ d: Device; home: string; at: number; tap?: Tap; shut: boo
       onDragOver={(e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); setEdge((row ? e.clientX - r.left < r.width / 2 : e.clientY - r.top < r.height / 2) ? -1 : 1); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setEdge(0); }} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); receive(s, home, at + (edge > 0 ? 1 : 0), e.ctrlKey); setEdge(0); }}>
       <header {...carry({ type: 'move', home, id: d.id }, k.name)}>
         <button type="button" className="au-power" aria-pressed={d.on} aria-label={d.on ? 'Bypass' : 'Turn on'} data-tip={d.on ? 'Bypass' : 'Turn on'} onClick={() => put({ on: !d.on })}><IconPower size={15} stroke={2.8} /></button>
-        <b>{k.name}</b><IconGripVertical size={15} className="au-grip" />
-        <Pop tip="Presets" className="au-preset" button={<><span>{preset ?? 'Preset'}</span><IconChevronDown size={12} stroke={2.6} /></>}>{(close) => <><button type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, kept(raw)) }); }}>Default</button>{Object.entries(k.presets).map(([n, v]) => <button key={n} type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, { ...kept(raw), ...v }) }); }}>{n}</button>)}</>}</Pop>
+        <b>{nodes ? raw.own?.from ?? k.name : k.name}</b><IconGripVertical size={15} className="au-grip" />
+        <Pop tip="Presets" className="au-preset" button={<><span>{preset ?? 'Preset'}</span><IconChevronDown size={12} stroke={2.6} /></>}>{(close) => <><button type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, kept(raw)), ...(nodes && { own: undefined }) }); }}>Default</button>{nodes && EFFECT_GRAPHS.map((x) => <button key={x.name} type="button" onClick={() => { close(); put({ p: paramsOf('patch', { ...kept(raw), ...x.p }), own: x.own, keys: undefined, fns: undefined }); }}>{x.name}</button>)}{Object.entries(k.presets).map(([n, v]) => <button key={n} type="button" onClick={() => { close(); put({ p: paramsOf(d.kind, { ...kept(raw), ...v }) }); }}>{n}</button>)}</>}</Pop>
         <Pop tip="Move or copy" className="au-more" button={<IconDots size={16} />}>{(close) => <CardMenu d={d} home={home} at={at} close={close} />}</Pop>
         {!row && <button type="button" className="au-fold" aria-label={shut ? 'Open' : 'Fold'} aria-expanded={!shut} onClick={onShut}><IconChevronDown size={16} stroke={2.4} /></button>}
         <button type="button" className="au-fold" aria-label={`Remove ${k.name}`} onClick={() => s.setFx(home, (l) => l.filter((x) => x.id !== d.id))}><IconX size={15} stroke={2.6} /></button>
       </header>
-      {!shut && (d.kind === 'eq' ? <EqFace d={d} at={at0} tap={tap} set={set} /> : <div className="au-face"><Plot d={d} />{d.kind === 'denoise' && <Learn d={d} home={home} />}<div className="au-knobs">{k.params.filter((q) => !q.slot).map((q) => <Control key={q.id} at={at0} q={q} v={d.p[q.id]} on={(v) => set({ [q.id]: v }, q.id)} />)}</div></div>)}
+      {!shut && (d.kind === 'eq' ? <EqFace d={d} at={at0} tap={tap} set={set} /> : <div className="au-face"><Plot d={d} />{d.kind === 'denoise' && <Learn d={d} home={home} />}{nodes && s.nodes && <button type="button" className="ms-btn" onClick={() => s.nodes!(home, d.id)}><IconSchema size={16} />Open the nodes</button>}<div className="au-knobs">{shown.map((q) => <Control key={q.id} at={at0} q={q} v={d.p[q.id]} on={(v) => set({ [q.id]: v }, q.id)} />)}</div></div>)}
     </article>
   );
 };

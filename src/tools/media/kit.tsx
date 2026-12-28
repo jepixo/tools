@@ -137,7 +137,8 @@ export const TopBar: React.FC<{
 
 const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200, 18000];
 /** Seconds along the top of a timeline. Only the part in view is drawn, so a long project costs the same as a short one. */
-export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; width: number; theme: string; onSeek: (t: number) => void }> = ({ scroller, pps, pad, head, width, theme, onSeek }) => {
+export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; width: number; theme: string; onSeek: (t: number) => void; /** Counts in bars: the seconds in one, and in each of its beats. */ bars?: { bar: number; beat: number } }> = ({ scroller, pps, pad, head, width, theme, onSeek, bars }) => {
+  const long = bars?.bar ?? 0, short = bars?.beat ?? 0;
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const box = scroller.current, c = ref.current; if (!box || !c) return;
@@ -146,6 +147,11 @@ export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>;
       c.width = w * dpr; c.height = h * dpr; c.style.width = `${w}px`;
       const g = c.getContext('2d')!; g.scale(dpr, dpr);
       g.fillStyle = g.strokeStyle = getComputedStyle(c).color; g.font = '400 10.5px Lexend, sans-serif'; g.textBaseline = 'middle';
+      if (long) {
+        let every = 1; while (every * long * pps < 34) every *= 2; const from = box.scrollLeft - pad, fine = short * pps >= 9 && every === 1; // Which bar it is, and its beats where there is room.
+        for (let i = Math.max(0, Math.floor(from / pps / long / every) * every); ; i += every) { const x = Math.round(i * long * pps - from) + 0.5; if (x > w) break; g.globalAlpha = 1; g.beginPath(); g.moveTo(x, 14); g.lineTo(x, h); g.stroke(); g.fillText(String(i + 1), x + 4, 10); if (fine) { g.globalAlpha = 0.4; for (let b = 1; b * short < long - 1e-6; b++) { const y = Math.round((i * long + b * short) * pps - from) + 0.5; g.beginPath(); g.moveTo(y, 20); g.lineTo(y, h); g.stroke(); } } }
+        return;
+      }
       const step = STEPS.find((s) => s * pps >= 64) ?? 18000, part = step / 5, from = box.scrollLeft - pad;
       for (let i = Math.max(0, Math.floor(from / pps / part)); ; i++) {
         const s = i * part, x = Math.round(s * pps - from) + 0.5; if (x > w) break;
@@ -156,7 +162,7 @@ export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>;
     };
     draw(); box.addEventListener('scroll', draw, { passive: true }); const ro = new ResizeObserver(draw); ro.observe(box);
     return () => { box.removeEventListener('scroll', draw); ro.disconnect(); };
-  }, [scroller, pps, pad, head, theme]);
+  }, [scroller, pps, pad, head, theme, long, short]);
   const at = (e: React.PointerEvent) => { const box = scroller.current!; onSeek(Math.max(0, (e.clientX - box.getBoundingClientRect().left - head + box.scrollLeft - pad) / pps)); };
   return (
     <div className="ms-ruler" style={{ width }} onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); at(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) at(e); }}>

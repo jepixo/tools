@@ -318,8 +318,11 @@ export class Player {
   /** Short clicks a little ahead of time, a higher one on every first beat. */
   private beats(t: number, end: number) {
     const ctx = getAudioContext(), unit = this.unit(), bar = Math.round((barOf(this.project) * beatOf(this.project)) / unit); if (this.ticked * unit < t - 0.2) this.ticked = Math.ceil(t / unit);
-    for (; this.ticked * unit < Math.min(t + 0.25, end - 1e-3); this.ticked++) { const at = Math.max(ctx.currentTime, this.zero + this.ticked * unit), o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = this.ticked % bar ? 1050 : 1580; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.32, at + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05); o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + 0.06); }
+    for (; this.ticked * unit < Math.min(t + 0.25, end - 1e-3); this.ticked++) this.click(Math.max(ctx.currentTime, this.zero + this.ticked * unit), this.ticked % bar === 0);
   }
+  /** One bar of clicks before something begins. */
+  async count() { const ctx = getAudioContext(), ask = ++this.asked; if (ctx.state === 'suspended') await ctx.resume(); const unit = this.unit(), n = Math.round(this.bar() / unit), t = ctx.currentTime + 0.05; for (let i = 0; i < n; i++) this.click(t + i * unit, !i); await new Promise((r) => setTimeout(r, (n * unit + 0.01) * 1000)); return ask === this.asked; }
+  private click(at: number, first: boolean) { const ctx = getAudioContext(), o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = first ? 1580 : 1050; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.32, at + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05); o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + 0.06); }
   stop() { this.asked++; cancelAnimationFrame(this.raf); clearInterval(this.beat); this.rig?.hush(); if (this.playing) { this.playing = false; this.onState(); } }
   toggle() { if (this.playing) this.stop(); else void this.play(); }
   seek(t: number) { this.clock.set(Math.max(0, t)); if (this.playing) void this.play(); }

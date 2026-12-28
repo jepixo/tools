@@ -17,8 +17,8 @@ import { ProjectButton, ProjectPicker } from '../media/Projects';
 import { CrowdContext, useLook } from '../media/Others';
 import { fromFile, useProject } from '../media/vault';
 import { IconButton, TopBar, UndoContext, clamp, uid, useClock, useHistory, useMedia } from '../media/kit';
-import { Panes, SpaceTabs, leaf, leavesOf, reveal, split, useSpaces, type Space } from '../media/panes';
-import { EDITORS as SHARED, SHELF } from './editors';
+import { Panes, SpaceTabs, leavesOf, reveal, useSpaces } from '../media/panes';
+import { EDITORS as SHARED, MAKERS, MAKER_SHELF, SHELF } from './editors';
 import { cameFrom, forget, heardAgain, openAudio, packAudio, readyAudio, takeAudio, type Body } from './keep';
 import { apply, under } from '../media/merge';
 import { toDb } from './dsp';
@@ -29,28 +29,33 @@ import { DeskContext, OUT, OWN, write, type Out } from './Output';
 import { EMPTY, MASTER, Player, pieceOf, totalOf, type Piece, type Project } from './mixer';
 import { listen } from './record';
 import { PhoneStage } from '../media/Phone';
-import { StudioContext, showIn, type Sound, type Studio } from './studio';
+import { StudioContext, showIn, type Band, type Sound, type Studio } from './studio';
 import { useDaw } from './useDaw';
+import { Beat, WayPick, Where } from './Beat';
+import { STARTS, begun } from './starts';
+import { WAYS, WayContext, combo, wayOf, type Ask } from './hands';
+import { Take, lay as lay2, useLive } from './live';
+import { playScene } from './Steps';
+import { PRESETS } from './synth/presets';
+import { barOf, beatOf, inBars, joined } from './time';
 import { useSelectionText } from './WaveEditor';
 
 const SOUND = /\.(mp3|wav|ogg|oga|flac|aac|m4a|opus|webm|wma|aiff?|aifc|mp4|mov|m4v|mkv|avi|divx|ogv)$/i;
+/** Seconds, or bars once the song has any. */
+const Clock2: React.FC<{ player: Player; total: number }> = ({ player, total }) => { const p = React.useContext(StudioContext).project; return p.tracks.some((k) => k.inst) || p.set?.bars !== undefined ? <Where player={player} total={total} /> : <Time player={player} total={total} />; };
 const Time: React.FC<{ player: Player; total: number }> = ({ player, total }) => { const s = useClock(player.clock); return <span className="ms-clock"><b>{formatAudioTime(s)}</b><small>{formatAudioTime(total)}</small></span>; };
 
 const EDITORS = { ...SHARED, ...OWN };
-const ship = (): Space[] => [
-  { id: 'edit', name: 'Edit', root: split('x', 0.78, split('y', 0.56, leaf('tracks'), split('x', 0.62, leaf('wave', { look: 'both' }), leaf('rack', { aim: 'track' }))), split('y', 0.62, leaf('browser', { shelf: 'plugins' }), leaf('props'))) },
-  { id: 'mix', name: 'Mix', root: split('y', 0.4, split('x', 0.72, leaf('tracks'), leaf('scope')), split('x', 0.6, leaf('mixer'), leaf('rack', { aim: 'track' }))) },
-  { id: 'repair', name: 'Repair', root: split('x', 0.74, split('y', 0.24, leaf('tracks'), leaf('wave', { look: 'both' })), split('y', 0.7, leaf('rack', { aim: 'clip' }), leaf('scope', { of: 'track' }))) },
-  { id: 'move', name: 'Automate', root: split('y', 0.52, leaf('tracks'), split('x', 0.58, leaf('auto', { aim: 'track' }), leaf('rack', { aim: 'track' }))) },
-  { id: 'master', name: 'Master', root: split('y', 0.52, split('x', 0.6, leaf('scope', { of: 'master' }), leaf('loud')), split('x', 0.3, leaf('tracks'), leaf('rack', { aim: 'master' }))) },
-  { id: 'export', name: 'Export', root: split('x', 0.36, split('y', 0.68, leaf('export'), leaf('project')), split('y', 0.62, leaf('tracks'), leaf('loud'))) },
-];
+const SHOWN = { ...EDITORS, ...MAKERS };
+const WAY = 'jpxo_audio_way', stored = () => { try { return localStorage.getItem(WAY) ?? 'own'; } catch { return 'own'; } };
 
 export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {
   const { t } = useI18n();
   const [theme, setTheme] = useTheme();
   const { value: project, edit: change, reset, rebase, undo, redo, canUndo, canRedo } = useHistory<Project>(EMPTY, renamedSound), tracks = project.tracks;
-  const spaces = useSpaces('jpxo_audio_panels2', ship, (k) => k in EDITORS);
+  const [wayId, setWayId] = useState(stored), way = wayOf(wayId), fits = (k: string) => k in SHOWN, layouts = [useSpaces('jpxo_audio_panels2', WAYS[0].spaces, fits), useSpaces('jpxo_audio_fl', WAYS[1].spaces, fits), useSpaces('jpxo_audio_ableton', WAYS[2].spaces, fits), useSpaces('jpxo_audio_protools', WAYS[3].spaces, fits), useSpaces('jpxo_audio_logic', WAYS[4].spaces, fits)], spaces = layouts[WAYS.indexOf(way)];
+  const pickWay = (id: string) => { setWayId(id); try { localStorage.setItem(WAY, id); } catch { /* private window */ } };
+  const [tick, setTick] = useState(false), [tidy, setTidy] = useState(0.25), [countIn, setCountIn] = useState(true), band = useRef<Band | undefined>(undefined), live = useLive(band, way.hands), take = useRef<Take | null>(null);
   const [name, setName] = useState(''), [sounds, setSounds] = useState<Sound[]>([]);
   const [trackId, setTrackId] = useState(''), [clipId, setClipId] = useState('');
   const [sheet, setSheet] = useState(''), [out, setOut_] = useState<Out>(OUT), [got, setGot] = useState(''), setOut = useCallback((p: Partial<Out>) => { setGot(''); setOut_((v) => ({ ...v, ...p })); }, []), [writing, setWriting] = useState(false), [phone, setPhone] = useState<Record<string, Record<string, unknown>>>({});
@@ -61,12 +66,14 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   const { studio: shared, setBusy } = useDaw({
     project, change, deck: player, playing, theme, compact, snap, setSnap, trackId, clipId, choose: useCallback((k: string, c: string) => { setTrackId(k); setClipId(c); }, []), graph: () => { if (compact) { setSheet(''); setPhone((v) => ({ ...v, tracks: { ...v.tracks, strips: true, folds: {} } })); } else spaces.setRoot(reveal(spaces.now.root, 'auto')); },
     rack: (home, dev) => { if (compact) setSheet('rack'); else spaces.setRoot(reveal(spaces.now.root, 'rack')); showIn(home === MASTER ? 'master' : tracks.some((k) => k.id === home) ? 'track' : 'clip', dev); },
+    nodes: (home, dev) => show('graph', { home, dev }), onKey: (p, v, k) => { if (take.current && k === take.current.track) take.current.key(p, v, player.clock.t); }, onBand: { tick, setTick, show: (panel, opt) => show(panel, opt, true), patterns: way.hands.patterns, typing: live.typing, typingOn: live.typingOn, setTyping: live.setTyping, midi: live.midi },
     onLay: (pieces) => setSounds((l) => [...l, ...pieces.filter((c, i) => !l.some((x) => x.buffer === c.buffer) && pieces.findIndex((x) => x.buffer === c.buffer) === i).map((c) => ({ id: uid(), name: c.name, buffer: c.buffer }))]),
   }), { track, clip, range, setRange, busy, pick, lay, split: doSplit, remove: doRemove, copy: doCopy } = shared, total = totalOf(tracks), any = tracks.length > 0;
   const now = useRef({ tracks }); now.current = { tracks };
 
   const held = useRef(project); held.current = project; useLayoutEffect(() => setHome(() => audioBook(held.current, player.clock.t)), [player]);
   useLayoutEffect(() => { player.load(project); }, [player, project]);
+  band.current = shared.band; useEffect(() => { player.tick = tick; }, [player, tick]);
   useEffect(() => { player.loop = loop; player.range = range; }, [player, loop, range]);
   useEffect(() => { player.onState = () => setPlaying(player.playing); void player.boot().catch((e) => { console.warn(e); toast('The sound engine could not start', 'bad'); }); return () => { player.onState = () => undefined; recorder.current?.stop(); player.close(); }; }, [player]);
   // An undo can take away what was selected.
@@ -98,8 +105,13 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   useEffect(() => { if (picking) recorder.current?.stop(); }, [picking]);
 
   const tone = () => { const ctx = getAudioContext(), sr = ctx.sampleRate, b = ctx.createBuffer(1, sr * 4, sr), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.sin((2 * Math.PI * 440 * i) / sr) * 0.35; lay([pieceOf(t('daw.toneName'), b)]); };
+  /** Writes down what is played by hand, on the picked track. */
+  const recordNotes = async (id: string) => {
+    const b = band.current!; if (countIn && !playing && !(await player.count())) return; const from = player.clock.t; take.current = new Take(id, b.sheet?.track === id ? b.sheet : undefined, from); setRecording(true); player.open = true; if (!playing) void player.play(from);
+  };
+  const stopNotes = () => { const x = take.current!, b = band.current!; take.current = null; const t = player.clock.t; [...b.down].forEach((p) => x.key(p, 0, t)); setRecording(false); player.open = false; player.stop(); if (!lay2(x, b, player, held.current, t, tidy)) toast('No notes were played', 'bad'); };
   const record = async () => {
-    if (recorder.current) { recorder.current.stop(); return; }
+    if (take.current) { stopNotes(); return; } if (recorder.current) { recorder.current.stop(); return; } if (track?.inst && !track.bus) { await recordNotes(track.id); return; }
     try {
       const { rec, parts } = await listen(), at = player.clock.t; recorder.current = rec;
       void parts.then(async (l) => { recorder.current = null; setRecording(false); player.open = false; player.stop(); try { lay([pieceOf(`${t('daw.record')} ${now.current.tracks.length + 1}`, await decodeAudioFile(new File(l, 'voice')), at)]); } catch (e) { console.warn(e); } });
@@ -111,52 +123,68 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   }, [out, project, range, name, t]);
   /** Shows the export settings first. Asked for again with them in sight, it writes the file. */
   const wanted = useRef(() => undefined as void); wanted.current = () => { if (!total || writing) return; if (compact) { if (sheet === 'export') void run(); else setSheet('export'); } else if (leavesOf(spaces.now.root).some((l) => l.kind === 'export')) void run(); else if (spaces.list.some((x) => x.id === 'export')) spaces.go('export'); else spaces.setRoot(reveal(spaces.now.root, 'export')); };
+  /** Brings a panel up, wherever it is. On a phone it opens beside the tracks. */
+  function show(panel: string, opt: Record<string, unknown> = {}, hold = false) { if (compact) { if (Object.keys(opt).length) setPhone((v) => ({ ...v, [panel]: { ...v[panel], ...opt } })); setSheet(hold || sheet !== panel ? panel : ''); } else spaces.show(panel, opt); }
+  /** Plays the song, or the open pattern while there is no song yet. */
+  const toggle = () => { const b = band.current; if (!player.playing && !player.stage.size && !totalOf(held.current.tracks) && b && held.current.tracks.some((k) => k.cells?.[b.scene])) { playScene(studio, b.scene); return; } player.toggle(); };
+  /** Whatever a key asks for. */
+  const ask = useRef((_: Ask) => undefined as void); ask.current = (a) => {
+    const b = band.current!, lanes = held.current.tracks.filter((k) => !k.bus), i = lanes.findIndex((k) => k.id === trackId), flip = (id: string | undefined, what: 'muted' | 'solo') => { const k = held.current.tracks.find((x) => x.id === id); if (k) shared.patchTrack(k.id, { [what]: !k[what] }); };
+    if (a.startsWith('show.')) { show(a.slice(5)); return; } if (a.startsWith('mute.')) { flip(lanes[Number(a.slice(5))]?.id, 'muted'); return; }
+    switch (a) {
+      case 'play': if (any) toggle(); return; case 'start': player.seek(0); return; case 'loop': setLoop((v) => !v); return; case 'snap': setSnap((v) => !v); return; case 'undo': undo(); return; case 'redo': redo(); return; case 'split': doSplit(); return; case 'copy': doCopy(); return; case 'remove': doRemove(); return; case 'export': wanted.current(); return; case 'record': void record(); return;
+      case 'tick': setTick((v) => !v); return; case 'typing': live.setTyping(!live.typingOn); return; case 'escape': setRange(null); setSheet(''); if (live.typingOn) live.setTyping(false); return; case 'mute': flip(trackId, 'muted'); return; case 'solo': flip(trackId, 'solo'); return; case 'up': case 'down': { const k = lanes[clamp(i + (a === 'up' ? -1 : 1), 0, lanes.length - 1)]; if (k) pick(k.id, ''); return; }
+      case 'pattern': if (player.stage.size) player.song(); else if (lanes.some((k) => k.cells?.[b.scene])) playScene(studio, b.scene); return; case 'timeline': player.song(); return; case 'newTrack': b.cast({ kind: 'wave', name: 'Soft poly', ...PRESETS.find((x) => x.name === 'Soft poly') }); return; case 'newSound': b.newTrack('Recordings'); return; case 'newScene': b.addScene(); return; case 'capture': b.addScene(b.scene); return;
+      case 'find': show('browser'); setTimeout(() => root.current?.querySelector<HTMLInputElement>('.au-top .au-find input')?.focus(), 80); return; case 'space.next': { const l = spaces.list.filter((x) => x.id !== 'export'), n = l.findIndex((x) => x.id === spaces.now.id); spaces.go(l[(n + 1) % Math.min(2, l.length)].id); return; }
+      case 'merge': { const k = held.current.tracks.find((x) => x.id === trackId), l = [...(k?.clips ?? [])].sort((x, y) => x.start - y.start), n = l.findIndex((x) => x.id === clipId), x = l[n], y = l[n + 1]; if (!x?.notes || !y?.notes) { toast('Pick a clip of notes that has another one after it', 'bad'); return; } shared.edit((t) => t.map((q) => (q.id === k!.id ? { ...q, clips: [...q.clips.filter((c) => c !== x && c !== y), joined(held.current, x, y)] } : q))); return; }
+    }
+  };
   const studio: Studio = { ...shared, sounds, browse: () => input.current?.click(), open: (f, into, at) => void open(f, into, at) };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement; if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'o' || e.key === 's')) { e.preventDefault(); if (e.key === 'o') pickProject(true); else void saveNow().then(() => toast('Saved. This also happens by itself.', 'ok')); return; } if (picking || e.altKey || el.closest?.('textarea, select, [contenteditable], input:not([type=range])')) return; if (e.key === 'Escape' && document.querySelector('[popover]:popover-open')) return;
-      const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), slider = !!el.closest?.('input, [role=radiogroup], [role=slider]');
-      const does: (() => void) | undefined = mod ? (k === 'z' ? (e.shiftKey ? redo : undo) : k === 'y' ? redo : k === 'b' ? doSplit : k === 'd' ? doCopy : k === 'e' ? () => wanted.current() : undefined)
-        : k === ' ' ? (el.closest?.('button:focus-visible') ? undefined : () => player.toggle()) : k === 's' ? doSplit : k === 'l' ? () => setLoop((v) => !v) : k === 'n' ? () => setSnap((v) => !v) : k === 'delete' || k === 'backspace' ? doRemove : k === 'escape' ? () => { setRange(null); setSheet(''); }
-          : slider ? undefined : k === 'arrowleft' ? () => player.seek(player.clock.t - (e.shiftKey ? 5 : 0.5)) : k === 'arrowright' ? () => player.seek(Math.min(totalOf(now.current.tracks), player.clock.t + (e.shiftKey ? 5 : 0.5))) : k === 'home' ? () => player.seek(0) : undefined;
-      if (does) { e.preventDefault(); does(); }
+      const el = e.target as HTMLElement; if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'o' || e.key === 's')) { e.preventDefault(); if (e.key === 'o') pickProject(true); else void saveNow().then(() => toast('Saved. This also happens by itself.', 'ok')); return; } if (picking || el.closest?.('textarea, select, [contenteditable], input:not([type=range])')) return; if (e.key === 'Escape' && document.querySelector('[popover]:popover-open')) return;
+      if (live.typing(e)) return; const a = way.keys[combo(e)], slider = !!el.closest?.('input, [role=radiogroup], [role=slider]');
+      if (!a || (e.repeat && ['record', 'play', 'tick', 'typing', 'loop'].includes(a))) return; if (a === 'play' && el.closest?.('button:focus-visible')) return; if (a === 'back' || a === 'on') { if (slider) return; e.preventDefault(); const by = inBars(held.current) ? barOf(held.current) * beatOf(held.current) * (e.shiftKey ? 4 : 1) : e.shiftKey ? 5 : 0.5; player.seek(a === 'back' ? player.clock.t - by : Math.min(totalOf(now.current.tracks), player.clock.t + by)); return; }
+      if (slider && ['start', 'up', 'down'].includes(a)) return; e.preventDefault(); ask.current(a);
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  }, [player, undo, redo, doSplit, doCopy, doRemove, setRange, picking, pickProject, saveNow]);
+  }, [player, way, live.typing, picking, pickProject, saveNow]);
 
   const back = <IconButton tip={t('daw.skipStart')} disabled={!any} onClick={() => player.seek(0)}><IconPlayerSkipBackFilled size={18} /></IconButton>;
-  const play = <button type="button" className="ms-play" aria-label={t(playing ? 'daw.pause' : 'daw.play')} data-tip={compact ? undefined : `${t(playing ? 'daw.pause' : 'daw.play')}  Space`} disabled={!total || recording} onClick={() => player.toggle()}>{playing ? <IconPlayerPauseFilled size={20} /> : <IconPlayerPlayFilled size={20} />}</button>;
-  const rec = <button type="button" className={cx('ms-rec', recording && 'is-on')} aria-label={t(recording ? 'au.stopRecording' : 'daw.recordMic')} data-tip={t(recording ? 'au.stopRecording' : 'daw.recordMic')} onClick={() => void record()}>{recording ? <IconPlayerStopFilled size={18} /> : <i />}</button>;
+  const play = <button type="button" className="ms-play" aria-label={t(playing ? 'daw.pause' : 'daw.play')} data-tip={compact ? undefined : `${t(playing ? 'daw.pause' : 'daw.play')}  Space`} disabled={(!total && !shared.band?.player.stage.size && !tracks.some((k) => Object.values(k.cells ?? {}).some((c) => c.notes?.length || c.buffer))) || recording} onClick={toggle}>{playing ? <IconPlayerPauseFilled size={20} /> : <IconPlayerPlayFilled size={20} />}</button>;
+  const rec = <button type="button" className={cx('ms-rec', recording && 'is-on')} aria-label={t(recording ? 'au.stopRecording' : 'daw.recordMic')} data-tip={recording ? t('au.stopRecording') : track?.inst ? 'Record what you play' : t('daw.recordMic')} onClick={() => void record()}>{recording ? <IconPlayerStopFilled size={18} /> : <i />}</button>;
   const round = <IconButton tip={t('daw.loop')} keys={compact ? undefined : 'L'} on={loop} onClick={() => setLoop(!loop)}><IconRepeat size={19} /></IconButton>;
   const key = (label: string, icon: React.ReactNode, on: () => void, off = false, lit?: boolean) => <button key={label} type="button" className={cx(lit && 'is-on')} aria-pressed={lit} disabled={off} onClick={on}>{icon}<span>{label}</span></button>;
   const said = useSelectionText(studio);
   const hello = <div className="ms-hello">
     <button type="button" className="ms-tray" onClick={() => input.current?.click()}><svg aria-hidden><rect x="1.5" y="1.5" rx="11" /></svg><IconFileMusic size={24} /><span>{t(busy ? 'au.rendering' : 'daw.openFile')}</span></button>
     <div><button type="button" className={cx('ms-btn', recording && 'is-hot')} onClick={() => void record()}><IconMicrophone size={18} />{t(recording ? 'au.stopRecording' : 'daw.recordMic')}</button><button type="button" className="ms-btn" onClick={tone}><IconWaveSine size={18} />{t('daw.addTone')}</button></div>
+    <div className="bt-starts"><h4>Or start a song</h4>{STARTS.map((x) => <button key={x.name} type="button" style={{ '--hue': x.hue } as React.CSSProperties} onClick={() => { const p = begun(x); change(() => p); setTrackId(p.tracks[0].id); setClipId(''); setName((n) => n || x.name); if (!compact) spaces.show('notes'); }}><b>{x.name}</b><small>{x.about}</small></button>)}<button type="button" style={{ '--hue': HUE.green } as React.CSSProperties} onClick={() => { shared.band!.cast(PRESETS.find((x) => x.name === 'Soft poly')!); if (compact) setSheet('keys'); else spaces.show('notes'); }}><b>One instrument</b><small>And an empty page</small></button></div>
   </div>;
   /** On a phone one editor opens at a time, next to the tracks. */
   const view = (id: string, w: number, h: number) => ({ id, opt: phone[id] ?? {}, set: (p: Record<string, unknown>) => setPhone((v) => ({ ...v, [id]: { ...v[id], ...p } })), w, h });
-  const strips = !!phone.tracks?.strips, show = (id: string) => { if (id === 'auto') { if (!strips) setSheet(''); setPhone((v) => ({ ...v, tracks: { ...v.tracks, strips: !strips, folds: {} } })); return; } setSheet(sheet === id ? '' : id); if (!clip && id !== 'mixer' && id !== 'loud' && !(id in OWN)) { const k = track?.clips.length ? track : tracks.find((x) => x.clips.length); if (k) pick(k.id, k.clips[0].id); } };
+  const strips = !!phone.tracks?.strips, flip = (id: string) => { if (id === 'auto') { if (!strips) setSheet(''); setPhone((v) => ({ ...v, tracks: { ...v.tracks, strips: !strips, folds: {} } })); return; } setSheet(sheet === id ? '' : id); if (id in MAKERS || id === 'graph') return; if (!clip && id !== 'mixer' && id !== 'loud' && !(id in OWN)) { const k = track?.clips.length ? track : tracks.find((x) => x.clips.length); if (k) pick(k.id, k.clips[0].id); } };
 
   return (
-    <CrowdContext.Provider value={crowd_}><UndoContext.Provider value={compact && any ? { undo, redo, canUndo, canRedo } : null}><StudioContext.Provider value={studio}><WorksContext.Provider value={soundWorks(studio)}><DeskContext.Provider value={{ project, set: (p) => change((v) => ({ ...v, set: { ...v.set, ...p } })), name, setName, range, out, setOut, busy: writing, got, run: () => void run() }}>
+    <WayContext.Provider value={way}><CrowdContext.Provider value={crowd_}><UndoContext.Provider value={compact && any ? { undo, redo, canUndo, canRedo } : null}><StudioContext.Provider value={studio}><WorksContext.Provider value={soundWorks(studio)}><DeskContext.Provider value={{ project, set: (p) => change((v) => ({ ...v, set: { ...v.set, ...p } })), name, setName, range, out, setOut, busy: writing, got, run: () => void run() }}>
       <div ref={root} className={cx('ms', 'is-audio', compact && 'is-compact')} data-theme={theme} style={{ '--hue': HUE.green } as React.CSSProperties} onWheel={(e) => { const row = (e.target as Element).closest('.pn-tools, .ms-keys, .pn-spaces'); if (row && !e.deltaX) row.scrollLeft += e.deltaY; }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void open([...e.dataTransfer.files]); }}>
         <input ref={input} type="file" accept={HEARS} multiple hidden onChange={(e) => { if (e.target.files?.length) void open([...e.target.files]); e.target.value = ''; }} />
         <TopBar id="audio-studio" name="Audio Studio" project={name} onProject={setName} theme={theme} onTheme={setTheme} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo} desk={<ProjectButton desk={desk} words={!compact} />} middle={compact ? undefined : <SpaceTabs spaces={spaces} />}>
+          <WayPick onPick={pickWay} />
           <button type="button" className="ms-btn is-main" disabled={!total || busy || writing} onClick={() => wanted.current()}><IconDownload size={18} />{writing ? 'Mixing…' : 'Export'}</button>
         </TopBar>
         {compact ? <>
-          {any ? <PhoneStage editors={EDITORS} open={sheet} onClose={() => setSheet('')} view={view} wide={lying} /> : <section className="ms-panel pn-phone">{hello}</section>}
-          <section className="ms-panel ms-deck"><div>{back}{play}{rec}{round}<Time player={player} total={total} /><Out player={player} /></div></section>
-          <nav className="ms-keys">{[...SHELF, ...Object.keys(OWN)].map((id) => { const e = EDITORS[id]; return key(e.name, <e.icon size={22} />, () => show(id), !any, any && (id === 'auto' ? strips : sheet === id)); })}</nav>
+          {any ? <PhoneStage editors={SHOWN} open={sheet} onClose={() => setSheet('')} view={view} wide={lying} /> : <section className="ms-panel pn-phone">{hello}</section>}
+          <section className="ms-panel ms-deck"><div>{back}{play}{rec}{round}<Clock2 player={player} total={total} />{tracks.some((k) => k.inst) ? <Beat {...{ tidy, setTidy, countIn, setCountIn }} /> : <Out player={player} />}</div></section>
+          <nav className="ms-keys">{[...MAKER_SHELF, ...SHELF, ...Object.keys(OWN)].map((id) => { const e = SHOWN[id]; return key(e.name, <e.icon size={22} />, () => flip(id), !any, any && (id === 'auto' ? strips : sheet === id)); })}</nav>
         </> : <>
-          <div className="pn-stage">{any ? <Panes key={spaces.now.id} root={spaces.now.root} onRoot={spaces.setRoot} editors={EDITORS} hue={HUE.green} /> : <section className="ms-panel">{hello}</section>}</div>
-          <section className="ms-panel ms-deck"><div><p className="au-now">{said || clip?.name || track?.name}</p></div><div>{back}{play}{rec}{round}<Time player={player} total={total} /></div><div><Out player={player} /></div></section>
+          <div className="pn-stage">{any ? <Panes key={`${way.id}${spaces.now.id}`} root={spaces.now.root} onRoot={spaces.setRoot} editors={SHOWN} hue={HUE.green} /> : <section className="ms-panel">{hello}</section>}</div>
+          <section className="ms-panel ms-deck"><div><p className="au-now">{said || clip?.name || track?.name}</p></div><div>{back}{play}{rec}{round}<Clock2 player={player} total={total} /><Beat {...{ tidy, setTidy, countIn, setCountIn }} /></div><div><Out player={player} /></div></section>
         </>}
         {picking && <ProjectPicker desk={desk} title="Audio projects" />}<Reading /><MenuHost />
       </div>
-    </DeskContext.Provider></WorksContext.Provider></StudioContext.Provider></UndoContext.Provider></CrowdContext.Provider>
+    </DeskContext.Provider></WorksContext.Provider></StudioContext.Provider></UndoContext.Provider></CrowdContext.Provider></WayContext.Provider>
   );
 };
 
