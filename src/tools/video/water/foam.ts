@@ -35,7 +35,7 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(F,f,0),v=texelFetch
   else if(fly){v.w=fract(v.w)+4.;v.xyz=u;if(h13(id,49)<exp(-LIFE*.45))p.w=min(p.w,DT*1.5);}
   else if(full<.75){/* On a lone splash it bursts at once, on a thin sheet that runs up a shore it lasts. */if((p.y<2.2&&LO.y>.5||tri(W,p.xyz,N).w<1.2)&&full<.45){float m=0.;for(int i=0;i<8;i++){float a=float(i)*.7854;m+=tri(B,p.xyz+vec3(cos(a),0.,sin(a))*(i%2==0?2.:3.2),N).x;}p.w-=DT*mix(6.,.4,smoothstep(.2,1.1,m));}vec3 to=u;to.y+=(.42-full)*-3.;
     // Bubbles on water pull each other together, since each sits in a dent. So foam gathers in rafts and strings, up to where it is dense.
-    {vec2 z=vec2(N.n.xz),e=vec2(1.3,0.),q=p.xz/z;vec2 g=vec2(texture(LAY,q+e.xy/z).x-texture(LAY,q-e.xy/z).x,texture(LAY,q+e.yx/z).x-texture(LAY,q-e.yx/z).x);float m=length(g);if(m>1e-3)to.xz+=g/m*min(m*.35,.1)*(1.-smoothstep(.7,1.5,texture(LAY,q).x)*1.6)/H;}
+    {vec2 z=vec2(N.n.xz),e=vec2(1.3,0.),q=p.xz/z;vec2 g=vec2(texture(LAY,q+e.xy/z).x-texture(LAY,q-e.xy/z).x,texture(LAY,q+e.yx/z).x-texture(LAY,q-e.yx/z).x);float m=length(g);if(m>1e-3)to.xz+=g/m*min(m*.08,.025)*(1.-smoothstep(.7,1.5,texture(LAY,q).x)*1.6)/H;}
    v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
   else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.3+.7*big),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
   // What drifts back to where a paddle pushes would pile up there.
