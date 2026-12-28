@@ -1,5 +1,5 @@
 import { uid } from '../media/small';
-import { cross, dense, dot, minus, onPicture, shotAt, times, turned, unit, type Shot, type Solved, type V3 } from './camera';
+import { cross, dense, dot, minus, onPicture, sheet, shotAt, times, turned, unit, type Shot, type Solved, type V3 } from './camera';
 import type { Followed } from './flat';
 import { ignite, type FireSet } from './fire/presets';
 import { follow, isTracking, tied } from './follow';
@@ -43,8 +43,8 @@ export function heldIn(was: Track | undefined, file: string, from: number, to: n
 export const spotsOn = (s: Solved, x: Side) => s.points.filter((q) => Math.abs(dot(minus(q.p, x.o), x.n)) < Math.hypot(...minus(q.p, eyeOf(s.shots[s.shots.length >> 1]))) * 0.012 && Math.abs(dot(minus(q.p, x.o), x.right)) < x.wide * 0.6 + 1e-6);
 /** What a place in the picture is on: the output of the tracker that most of the spots around it belong to. */
 export function outAt(t: Track, now: number, at: Pt): string {
-  const s = cameraIn(t); if (!s || s.turns) return 'cloud'; const shot = shotAt(s, now), eye = eyeOf(shot), near = s.points.flatMap((q) => { const [x, y, z] = onPicture(s, shot, q.p); return z > 0 && x > -0.1 && x < 1.1 ? [{ p: q.p, d: Math.hypot(x - at[0], (y - at[1]) * t.high) }] : []; }).sort((a, b) => a.d - b.d).slice(0, 9), sum = near.reduce((n, _, i) => n + 1 / (2 + i), 0);
-  const all = [['ground', t.ground] as const, ...t.walls.map((w, i) => [`wall${i + 1}`, w] as const)].flatMap(([id, x]) => (x ? [{ id, n: x.hand && id === 'ground' ? sum : near.reduce((n, q, i) => n + (Math.abs(dot(minus(q.p, x.o), x.n)) < Math.hypot(...minus(q.p, eye)) * 0.012 ? 1 / (2 + i) : 0), 0) }] : [])).sort((a, b) => b.n - a.n); return all[0] && all[0].n > sum * 0.4 ? all[0].id : 'cloud';
+  const s = cameraIn(t); if (!s || s.turns) return 'cloud'; const shot = shotAt(s, now), eye = eyeOf(shot), near = s.points.flatMap((q) => { const [x, y, z] = onPicture(s, shot, q.p); return z > 0 && x > -0.1 && x < 1.1 ? [{ p: q.p, d: Math.hypot(x - at[0], (y - at[1]) * t.high) }] : []; }).sort((a, b) => a.d - b.d).slice(0, 9), /* Far spots say little. On a bare road there are no others, and what lies under the horizon there is the ground. */ weight = (q: { d: number }, i: number) => Math.min(1, (0.05 / q.d) ** 2) / (2 + i), floor = t.ground && sheet(s, now, at, [], 'on', 0.1, 0, 1, t.ground) ? 0.25 : 0, sum = near.reduce((n, q, i) => n + weight(q, i), floor);
+  const all = [['ground', t.ground] as const, ...t.walls.map((w, i) => [`wall${i + 1}`, w] as const)].flatMap(([id, x]) => (x ? [{ id, n: x.hand && id === 'ground' ? sum : near.reduce((n, q, i) => n + (Math.abs(dot(minus(q.p, x.o), x.n)) < Math.hypot(...minus(q.p, eye)) * 0.012 ? weight(q, i) : 0), id === 'ground' ? floor : 0) }] : [])).sort((a, b) => b.n - a.n); return all[0] && all[0].n > sum * 0.4 ? all[0].id : 'cloud';
 }
 /** A surface set by hand, through three corners of a sheet that lies on it. */
 export const byHand = (q: V3[]): Side => { const x = minus(q[1], q[0]), y = minus(q[0], q[3]); return { o: [0, 1, 2].map((j) => (q[0][j] + q[2][j]) / 2) as V3, n: unit(cross(x, y)), right: unit(x), wide: Math.hypot(...x), tall: Math.hypot(...y), sure: 1, hand: true }; };
@@ -77,7 +77,7 @@ export function loose(l: ColourNode[], all = false): ColourNode[] { let out = l.
 /** Puts a whole fire on a place. It feels how it is carried, so its flames trail behind, and its box is wide enough for that. */
 export function litOn(l: ColourNode[], t: Track, p: Put, set: FireSet, small: boolean): { list: ColourNode[]; id: string; fire: string } {
   const made = ignite(l, set, small), a = placed(made.list, t, p), eye = !p.out.startsWith('thing') && p.how !== 2 && !!t.cam && !t.cam.turns, mine = made.list.filter((n) => n.within === made.id), pic = mine.find((n) => n.op === 'fire')!, sim = mine.find((n) => n.op === 'firesim')!, size = (k: string, or: number) => sim.v[`s.firesim.size.${k}`] ?? or, wide = Math.max(size('x', 1.6), size('y', 2.4) * 1.1);
-  return { list: room(firm(a.list.map((n) => (n.id === sim.id ? { ...n, v: { ...n.v, 's.firesim.size.x': wide } } : n.id === pic.id ? { ...n, ins: { ...n.ins, on: a.id, ...(eye ? { eye: `${a.tracker}:cam` } : {}) } } : n.id === made.id ? { ...n, name: `${set.name} on the move` } : n)))), id: a.id, fire: made.id };
+  return { list: room(firm(a.list.map((n) => (n.id === sim.id ? { ...n, v: { ...n.v, 's.firesim.size.x': wide, /* It burned there before the film came by. Only an explosion begins with the clip. */ ...(set.id !== 'blast' && n.v['s.firesim.before'] === undefined && { 's.firesim.before': 2 }) } } : n.id === pic.id ? { ...n, ins: { ...n.ins, on: a.id, ...(eye ? { eye: `${a.tracker}:cam` } : {}) } } : n.id === made.id ? { ...n, name: `${set.name} on the move` } : n)))), id: a.id, fire: made.id };
 }
 
 /** The nodes of tracking as they are added by hand: a Tracker for a film that was tracked, a Place at what the film shows now. */

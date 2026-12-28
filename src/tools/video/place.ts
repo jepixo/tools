@@ -13,21 +13,21 @@ export interface Held { list: { t: number; p: Pt[] }[]; /** How long a picture o
 export interface Track {
   id: string; /** The file it is about, and which seconds of it. */ file: string; from: number; to: number; /** Goes up with every change, so that whoever kept something that depends on it knows. */ made: number; /** Height against width. */ high: number;
   /** One step of the scene in metres, as far as is known: from what somebody said, or from a camera held at about the height of a chest. */ metre: number; real?: boolean;
-  cam?: { times: number[]; every?: number; /** Turn and position of the camera, twelve numbers for each picture. */ shots: number[][]; /** Number and place of the spots. */ points: [number, number, number, number][]; focal: number; bend: number; error: number; turns: boolean; told: boolean; sure: number };
+  cam?: { times: number[]; every?: number; /** Turn and position of the camera, twelve numbers for each picture, and a thirteenth for the length of the lens in a film with a zoom. */ shots: number[][]; /** Number and place of the spots. */ points: [number, number, number, number][]; focal: number; bend: number; error: number; turns: boolean; told: boolean; sure: number };
   ground?: Side; walls: (Side | null)[]; things: (Held | null)[];
 }
 const near = (x: number, d: number) => { const k = 10 ** d; return Math.round(x * k) / k; }, near3 = (p: V3, d: number) => p.map((x) => near(x, d)) as V3;
 
 /** The camera of a track, as the rest of the studio knows it. */
 const opened = new WeakMap<NonNullable<Track['cam']>, Solved>();
-export const cameraIn = (t: Track): Solved | undefined => { const c = t.cam; if (!c) return undefined; let s = opened.get(c); if (!s) opened.set(c, (s = solvedLike({ times: c.times, every: c.every, shots: c.shots.map((q): Shot => ({ r: q.slice(0, 9) as Shot['r'], t: q.slice(9, 12) as V3 })), points: c.points.map(([id, ...p]) => ({ id, p })), focal: c.focal, bend: c.bend, high: t.high, error: c.error, turns: c.turns, told: c.told }))); return s; };
+export const cameraIn = (t: Track): Solved | undefined => { const c = t.cam; if (!c) return undefined; let s = opened.get(c); if (!s) opened.set(c, (s = solvedLike({ times: c.times, every: c.every, shots: c.shots.map((q): Shot => ({ r: q.slice(0, 9) as Shot['r'], t: q.slice(9, 12) as V3, ...(q.length > 12 && { z: q[12] }) })), points: c.points.map(([id, ...p]) => ({ id, p })), focal: c.focal, bend: c.bend, high: t.high, error: c.error, turns: c.turns, told: c.told }))); return s; };
 
 /** All that is known of a camera that was solved since the studio was opened: also the ways of its spots over the picture, which are not written down. */
 export const whole = new WeakMap<NonNullable<Track['cam']>, Solved>();
 /** What is written down of a solved camera. Not every spot is needed to put things into the scene. */
 export function written(s: Solved, all: { id: number; p: V3 }[], most = 500): NonNullable<Track['cam']> {
   const step = Math.max(1, all.length / most), points = Array.from({ length: Math.min(most, all.length) }, (_, i) => all[Math.floor(i * step)]).map(({ id, p }): [number, number, number, number] => [id, ...near3(p, 5)]);
-  return { times: s.times.map((t) => near(t, 5)), every: s.every, shots: s.shots.map((x) => [...x.r.map((v) => near(v, 7)), ...x.t.map((v) => near(v, 7))]), points, focal: near(s.focal, 5), bend: near(s.bend ?? 0, 5), error: near(s.error, 3), turns: !!s.turns, told: !!s.told, sure: near(Math.max(0.05, Math.min(1, (3 - s.error) / 2.2) * Math.min(1, s.points.length / 120)), 2) };
+  return { times: s.times.map((t) => near(t, 5)), every: s.every, shots: s.shots.map((x) => [...x.r.map((v) => near(v, 7)), ...x.t.map((v) => near(v, 7)), ...(x.z ? [near(x.z, 5)] : [])]), points, focal: near(s.focal, 5), bend: near(s.bend ?? 0, 5), error: near(s.error, 3), turns: !!s.turns, told: !!s.told, sure: near(Math.max(0.05, Math.min(1, (3 - s.error) / 2.2) * Math.min(1, s.points.length / 120)), 2) };
 }
 /** Sides of a new solve under the names that they had: the one that is where a former one was takes its number. Those that are gone leave their number free, and those set by hand stay. */
 export function kept(was: (Side | null)[], old: Solved | undefined, now: (Side | null)[], s: Solved): (Side | null)[] {
@@ -59,7 +59,7 @@ function rooted(t: Track, out: string, n: ColourNode | undefined): Frame | null 
   const side = out === 'ground' ? t.ground : out.startsWith('wall') ? t.walls[+out.slice(4) - 1] ?? undefined : undefined, how = HOW[a.how] ?? 'on'; let f: Frame | null = null;
   // Where its own side was not found, it goes by what is near the place.
   const q = sheet(s, a.t, a.at, [], how, a.wide, 0, 1, side) ?? sheet(s, a.t, a.at, [], how, a.wide, 0, 1) ?? sheet(s, a.t, a.at, [], 'face', a.wide, 0, 1);
-  if (q) { const mid = [0, 1, 2].map((j) => (q[0][j] + q[1][j] + q[2][j] + q[3][j]) / 4) as V3, half = Math.hypot(...minus(q[1], q[0])) / 2, x = unit(minus(q[1], q[0])), y = unit(minus(q[0], q[3])), o = how === 'up' ? add(mid, y, -half) : mid; f = { o, x, y, n: how === 'up' ? y : unit(cross(x, y)), half, far: onPicture(s, shotAt(s, a.t), o)[2] }; const eye = (() => { const c = shotAt(s, a.t); return [0, 1, 2].map((i) => -(c.r[i] * c.t[0] + c.r[3 + i] * c.t[1] + c.r[6 + i] * c.t[2])) as V3; })(); if (how !== 'up' && dot(f.n, minus(eye, o)) < 0) f.n = [-f.n[0], -f.n[1], -f.n[2]]; }
+  if (q) { const mid = [0, 1, 2].map((j) => (q[0][j] + q[1][j] + q[2][j] + q[3][j]) / 4) as V3, half = Math.hypot(...minus(q[1], q[0])) / 2, x = unit(minus(q[1], q[0])), y = unit(minus(q[0], q[3])), o = how === 'up' ? add(mid, y, -half) : mid; f = { o, x, y, n: how === 'up' ? y : unit(cross(x, y)), half, far: onPicture(s, shotAt(s, a.t), o)[2] / (shotAt(s, a.t).z ?? 1) }; const eye = (() => { const c = shotAt(s, a.t); return [0, 1, 2].map((i) => -(c.r[i] * c.t[0] + c.r[3 + i] * c.t[1] + c.r[6 + i] * c.t[2])) as V3; })(); if (how !== 'up' && dot(f.n, minus(eye, o)) < 0) f.n = [-f.n[0], -f.n[1], -f.n[2]]; }
   if (m.size > 200) m.clear(); m.set(key, f); return f;
 }
 /** The same with the sliders of all places on the way. `bare` leaves out what moves the last one away from where it was put. */
@@ -83,10 +83,10 @@ export function spotAt(t: Track, c: Chain, now: number, tall = 1): Spot | undefi
   // How the camera is tilted against that moment: which way something points there that was upright then, or level where it is seen from above.
   const sky = t.ground?.n ?? (c.out.startsWith('wall') ? undefined : f.n), rise = (q: Shot) => (sky && !s.turns ? dot(unit(minus(eyeOf(q), f.o)), sky) : 1), side = add(f.o, rise(first) < 0.85 ? sky! : [first.r[0], first.r[1], first.r[2]], f.far * 0.05), lean = (q: Shot) => { const a = see(f.o, q), b = see(side, q); return (Math.atan2((b[1] - a[1]) * t.high, b[0] - a[0]) * 180) / Math.PI; };
   if (!(mid[2] > f.far * 0.02)) return { at: [(mid[0] - 0.5) * mid[2] < 0 ? -9 : 10, 1], size: 1, turn: 0, spin, wide: 0.3, lay: () => undefined, behind: true };
-  const half = f.half, low = up ? 0 : -half * tall, top = up ? 2 * half * tall : half * tall, corner = (x: number, y: number) => see(add(add(f.o, f.x, x), f.y, y)), q = [corner(-half, top), corner(half, top), corner(half, low), corner(-half, low)], ok = (p: V3) => p[2] > f.far * 0.02, one = f.far / s.focal;
+  const half = f.half, low = up ? 0 : -half * tall, top = up ? 2 * half * tall : half * tall, corner = (x: number, y: number) => see(add(add(f.o, f.x, x), f.y, y)), q = [corner(-half, top), corner(half, top), corner(half, low), corner(-half, low)], ok = (p: V3) => p[2] > f.far * 0.02, one = f.far / s.focal, long = shot.z ?? 1;
   // Seen round it and from above. Up is away from the ground, also for what hangs on a wall.
   const eye = !s.turns && sky ? (() => { const d = unit(minus(eyeOf(shot), f.o)), d0 = unit(minus(eyeOf(first), f.o)), flat = (v: V3) => unit(add(v, sky, -dot(v, sky))), z = flat(d0), x = unit(cross(sky, z)), h = flat(d); return { round: (Math.atan2(dot(h, x), dot(h, z)) * 180) / Math.PI, up: (Math.asin(within(dot(d, sky), -1, 1)) * 180) / Math.PI }; })() : undefined;
-  return { at: [mid[0], mid[1]], size: (size * f.far) / mid[2], turn: lean(shot) - lean(first), spin, eye, wide: (2 * half * s.focal) / mid[2], quad: q.every(ok) ? q.map((p): Pt => [p[0], p[1]]) : undefined, lay: (x, y) => { const p = corner(x * one * size, -y * one * size); return ok(p) ? [p[0], p[1]] : undefined; } };
+  return { at: [mid[0], mid[1]], size: (size * f.far * long) / mid[2], turn: lean(shot) - lean(first), spin, eye, wide: (2 * half * s.focal * long) / mid[2], quad: q.every(ok) ? q.map((p): Pt => [p[0], p[1]]) : undefined, lay: (x, y) => { const p = corner(x * one * size, -y * one * size); return ok(p) ? [p[0], p[1]] : undefined; } };
 }
 /** On something that was followed by itself. It has no space around it that is known, only its surface, and how far back its parts are. */
 function onThing(t: Track, c: Chain, now: number, tall: number): Spot | undefined {

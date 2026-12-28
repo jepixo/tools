@@ -3,7 +3,7 @@ import { IconCar, IconChartBar, IconCheck, IconChevronDown, IconCube, IconEraser
 import { cx, toast } from '../../ui';
 import { Fader, Pick, clamp, useClock } from '../media/kit';
 import { Pop, type PaneProps } from '../media/panes';
-import { again, beat, camera, groundOf, type Area, onPicture, rhythm, sheet, shotAt, tail, watch, weak, type Path, type Solved, type Stand, type V3, type Watched } from './camera';
+import { again, beat, camera, groundOf, lensAt, type Area, onPicture, rhythm, sheet, shotAt, tail, watch, weak, type Path, type Solved, type Stand, type V3, type Watched } from './camera';
 import { Empty, momentOf, useGrade, type Grade } from './colour';
 import { MOST, after, outOf, room } from './graph';
 import { movers, type Mover } from './movers';
@@ -49,6 +49,8 @@ const putOf = (f: Found): Put => ({ out: f.solved!.turns || f.stand === 'face' |
 const later = (t: Track, p: Put, now: number): Put => { const k = 's.place.', s = spotAt(t, { track: t.id, out: p.out, places: [{ id: '', v: { [`${k}u`]: p.at[0], [`${k}w`]: p.at[1], [`${k}t`]: p.t, [`${k}wide`]: p.wide, [`${k}how`]: p.how } }] }, now); return s && !s.behind && s.at.every((x) => x > -1 && x < 2) ? { ...p, at: s.at, t: now, wide: s.wide } : p; };
 
 /** The ground and the walls that were found, each a button that goes there, and which of them the chosen place is on. */
+/** The lens as people say it, for a full frame camera. Where the film zooms, from the shortest to the longest. */
+const lensOf = (r: Solved) => { if (r.turns && !r.shots.some((x) => x.z)) return ''; const l = r.shots.map((x) => Math.round(lensAt(r, x) * 36)), a = Math.min(...l), b = Math.max(...l); return b > a * 1.03 ? ` It zooms, from about ${a} to ${b} mm.` : ` Lens about ${a} mm.`; };
 const Lies: React.FC<{ f: Found; now: number; go: (at: Pt) => void }> = ({ f, now, go }) => { const r = f.solved!, t = f.track, on = liesOn(f), shot = shotAt(r, now), walls = (t?.walls ?? []).flatMap((w, i) => (w ? [{ w, i }] : [])), all = [...(t?.ground ? [{ name: 'Ground', it: t.ground }] : []), ...walls.map(({ w, i }) => ({ name: walls.length > 1 ? `Wall ${i + 1}` : 'Wall', it: w }))]; if (!all.length) return null;
   // Where most of it is in the picture at this moment.
   const at = (x: Side): Pt | undefined => { const q = spotsOn(r, x).flatMap((y) => { const p = onPicture(r, shot, y.p); return p[2] > 0 && p[0] > 0.03 && p[0] < 0.97 && p[1] > 0.03 && p[1] < 0.97 ? [p] : []; }); if (q.length < 3) return undefined; return [0, 1].map((j) => q.map((p) => p[j]).sort((a, b) => a - b)[q.length >> 1]) as Pt; }, mine = all.find((x) => x.it === on?.on);
@@ -114,7 +116,7 @@ export const TrackBody: React.FC<PaneProps> = () => {
       {f.ids.length > 0 && <button type="button" className="ms-btn" onClick={() => change(id, { ids: [] })}>{`Use all points again (${f.ids.length} chosen)`}</button>}
       {f.less > 0 && <button type="button" className="ms-btn is-main" onClick={() => void mend('Working out the camera', {})}><IconCheck size={17} />{f.less > 1 ? `Go on without those ${f.less} spots` : 'Go on without that spot'}</button>}
       <button type="button" className="ms-btn" aria-expanded={better} onClick={() => { setBetter(!better); if (better && f.tap !== 'place') change(id, { tap: 'place' }); }}><IconChevronDown size={17} style={{ rotate: better ? '180deg' : undefined }} />Make the track better</button>
-      {better && <><p className="ms-note">{`${r.points.length} points, ${r.error.toFixed(1)} px off.${r.turns ? '' : ` Lens about ${Math.round(r.focal * 36)} mm.`}`}</p>
+      {better && <><p className="ms-note">{`${r.points.length} points, ${r.error.toFixed(1)} px off.${lensOf(r)}`}</p>
       {!!r.paths.length && <Quality r={r} on={f.judge} seek={(t) => { s.engine.pause(); s.engine.seek(its.at(t)); }} show={(judge) => change(id, { judge })} mend={(gone) => void mend('Working out the camera', { gone })} />}
       <div className="ms-line"><span>Tap to</span><Pick label="What a tap in the picture does" value={f.tap ?? ''} items={[{ value: 'place', label: 'Place', tip: 'Where something is to go' }, { value: 'less', label: 'Remove', tip: 'Takes a spot away that follows the wrong thing' }, { value: 'more', label: 'Add', tip: 'Follows a mark that you point at, and works out the camera with it' }]} onChange={(tap) => change(id, { tap: tap === f.tap ? undefined : (tap as Found['tap']) })} /></div>
       {!r.turns && f.stand !== 'face' && <div className="ms-pair"><button type="button" className="ms-btn" aria-pressed={!!f.track?.ground?.hand} title="For a road or a floor. Everything on the ground lies or stands on this from now on" onClick={setGround}><IconCheck size={17} />{f.track?.ground?.hand ? 'Ground is set' : 'This is the ground'}</button>
