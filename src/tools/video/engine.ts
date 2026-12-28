@@ -471,9 +471,12 @@ export class Engine {
       return off || !wanted.length ? undefined : { sig: fires().sign(same), from, fps: fps / fast, w, h, kind, shows };
     } finally { fires().anew = ''; this.baking = undefined; this.stopExport = undefined; this.exact = undefined; this.short = PREVIEW; this.exporting = false; this.clock.set(Math.min(back, this.total)); this.draw(); this.onState(); }
   }
-  /** Whether a fire still looks like the pictures of it that were made ahead. */
   /** Which parts of a layer play from what is kept, in seconds from where it begins. */
-  ready(id: string): [number, number][] { return fires_?.rows(`${this.me}/${id}`) ?? []; }
+  ready(id: string): [number, number][] {
+    const l = fires_?.rows(`${this.me}/${id}`) ?? [], x = l.length ? layerOf(this.project, id) : undefined; if (!x) return []; const begins = this.when_(x), late = this.fireOf(x).from - begins, fast = 'speed' in x ? x.speed : 1;
+    return l.map(([a, b]): [number, number] => [Math.max(0, (a + late) / fast), (b + late) / fast]).filter(([a, b]) => b > a);
+  }
+  /** Whether a fire still looks like the pictures of it that were made ahead. */
   bakedFits(sel: NonNullable<Selection>, n: ColourNode) { const layer = layerOf(this.project, sel.id); return !!n.baked && !!layer && fires().fits({ ...this.fireOf(layer), step: { id: n.id, show: 'picture', pics: [] } }, n.baked); }
   /** The finished picture at a time, once everything in it is there. For an engine nobody looks at. */
   async shown_(t: number): Promise<HTMLCanvasElement> {

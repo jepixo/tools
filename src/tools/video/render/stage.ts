@@ -24,7 +24,7 @@ const lies = (t: Thing): [number, number] => { const m = placed(t), l = Math.hyp
 /** The floor that things stand on, if somebody has put one there: the largest sheet that faces up. It throws light back up. */
 export const floorOf = (s: Scene): Thing | undefined => s.things.filter((t) => t.flat && !t.catch && t.seen !== false && !(t.stuff.clear || t.stuff.sheer) && lies(t)[0] > 0.9).sort((a, b) => lies(b)[1] - lies(a)[1])[0];
 
-export const VERT = `${HEAD}invariant gl_Position;layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;layout(location=2) in vec2 aU;uniform mat4 zB,zV;out vec3 zP,zN;out vec2 zU;void main(){vec4 p=zB*vec4(aP.xyz,1.);zP=p.xyz;zN=mat3(zB)*aN.xyz;zU=aU;gl_Position=zV*p;}`;
+export const VERT = `${HEAD}invariant gl_Position;layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;layout(location=2) in vec2 aU;uniform mat4 zB,zV;out vec3 zP,zN;out vec2 zU;out float zE;void main(){vec4 p=zB*vec4(aP.xyz,1.);zP=p.xyz;zE=aN.w;zN=mat3(zB)*aN.xyz;zU=aU;gl_Position=zV*p;}`;
 /** What stands before the first place a sun map can see still throws its shadow into it. */
 const CAST = VERT.replace('gl_Position=zV*p;', 'gl_Position=zV*p;if(zV[3][3]==1.)gl_Position.z=max(gl_Position.z,-gl_Position.w);');
 const DARK = (holed: boolean) => `${HEAD}${holed ? BARE() : ''}uniform float SHEER;void main(){${holed ? 'if(NET<=0.&&left_()<.5)discard;' : ''}if(SHEER>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}`;
@@ -74,8 +74,10 @@ export class Stage {
   private hold(key: string, n: Net): Held {
     const g = this.gpu.g; let h = this.held.get(key); const put = (at: number, b: WebGLBuffer, d: ArrayBufferView, how: number) => { g.bindBuffer(at, b); g.bufferData(at, d, how); };
     if (!h) { const va = g.createVertexArray()!, [px, pn, pu, pi] = [0, 0, 0, 0].map(() => g.createBuffer()!); g.bindVertexArray(va); ([[px, 4], [pn, 4], [pu, 2]] as [WebGLBuffer, number][]).forEach(([b, k], i) => { g.bindBuffer(g.ARRAY_BUFFER, b); g.enableVertexAttribArray(i); g.vertexAttribPointer(i, k, g.FLOAT, false, 0, 0); }); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, pi); h = { va, px, pn, pu, pi, moved: -1, made: -1, many: 0, net: n, used: 0 }; this.held.set(key, h); }
-    const other = h.net !== n; h.net = n; h.used = this.turn; g.bindVertexArray(h.va); if (other || h.moved !== n.moved || h.made !== n.made) { put(g.ARRAY_BUFFER, h.px, n.x, g.DYNAMIC_DRAW); put(g.ARRAY_BUFFER, h.pn, n.face, g.DYNAMIC_DRAW); h.moved = n.moved; }
-    if (other || h.made !== n.made) { put(g.ARRAY_BUFFER, h.pu, n.uv ?? new Float32Array((n.x.length / 4) * 2), g.STATIC_DRAW); put(g.ELEMENT_ARRAY_BUFFER, h.pi, n.tris, g.STATIC_DRAW); h.many = n.tris.length; h.made = n.made; } return h;
+    /* Only what has changed goes to the graphics chip. While cloth moves its points do, but never which of them make a triangle. */
+    const was = h.net; h.net = n; h.used = this.turn; g.bindVertexArray(h.va); if (was.x !== n.x || h.moved !== n.moved || h.made !== n.made) { put(g.ARRAY_BUFFER, h.px, n.x, g.DYNAMIC_DRAW); put(g.ARRAY_BUFFER, h.pn, n.face, g.DYNAMIC_DRAW); h.moved = n.moved; }
+    if (was.uv !== n.uv || was.x.length !== n.x.length || h.made !== n.made) put(g.ARRAY_BUFFER, h.pu, n.uv ?? new Float32Array((n.x.length / 4) * 2), g.STATIC_DRAW);
+    if (was.tris !== n.tris || h.made !== n.made) { put(g.ELEMENT_ARRAY_BUFFER, h.pi, n.tris, g.STATIC_DRAW); h.many = n.tris.length; } h.made = n.made; return h;
   }
   /** Draws the net of a thing with the program in use. */
   draw(t: Thing, low = false) { const g = this.gpu.g, h = low && t.low ? this.hold(`${t.id}/low`, t.low) : this.hold(t.id, t.net); g.drawElements(g.TRIANGLES, h.many, g.UNSIGNED_INT, 0); }

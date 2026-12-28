@@ -68,6 +68,11 @@ A thin line above the clip on the timeline: filled where a play shows what is ke
 - After every case the pictures equal those of a fresh run, point by point.
 - An export with a full cache equals one with none. A project without simulations makes no request for it.
 
+## How it plays
+- By default a film makes every picture, and runs slower than its time where the device cannot keep up. The second round runs in time. In the player's menu "In real time, some left out" goes back to leaving out. The choice is only there for films with a simulation or a 3D scene.
+- Cloth that needs longer shows its quick version after 0.9 seconds of waiting, and says that it is a draft and how far the fine one is. A draft is never kept.
+- While the film stands still it fills up what is missing, half of the time at most, not in a hidden tab, and not within 0.7 seconds of a touch.
+
 ## In steps
 1. Wires, words and budget, with tests. Nothing uses them yet.
 2. Pictures in `Runs`: 3D scenes and cloth first.

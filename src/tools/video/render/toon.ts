@@ -18,7 +18,7 @@ void main(){Pt s=surface();float see=1.;${marks ? (ground ? 'm=vec4(0.);' : MARK
   vec3 light=mix(tone,vec3(1.),.4)*1.12,c=s.base*mix(SHADE,light,v);float nv=max(dot(s.n,s.v),0.);
   ${ground ? 'o=vec4(srgb(film(mix(c,backdrop(-s.v),far)*EXPO)),1.);' : `/* Metal shows its room in steps, everything else that is smooth has one bright spot. */
   if(s.metal>.5||s.clear>.5){vec3 m=room(reflect(-s.v,s.n),s.rough*.6);float q=cut(clamp(dot(m,vec3(.3,.6,.1))*.62*EXPO,0.,1.),STEPS+1.);vec3 deep=s.base*s.base;c=mix(deep*mix(SHADE,vec3(1.),.35)*.55,s.base*1.05,smoothstep(0.,.75,q));c=mix(c,vec3(1.2),smoothstep(.9,1.,q)*.75);if(s.clear>.5){c=mix(s.base*mix(SHADE,vec3(1.),.8),vec3(1.2),smoothstep(.55,.62,q));see=clamp(.22+smoothstep(.55,.62,q)*.7+pow(1.-nv,3.)*.5,0.,1.);}}
-  float spot=max(dot(s.n,h),0.),size=mix(.9985,.955,s.rough*s.rough),w=max(fwidth(spot),2e-4);if(s.silk>.2){float q=length(cross(s.t,h))*max(dot(s.n,s.v),0.);w=max(fwidth(q),.01);c+=(s.base+.06)*.7*smoothstep(.9-w,.9+w,q)*v;}else if(s.rough<.62||s.coat>0.)c=mix(c,vec3(1.25),smoothstep(size-w,size+w,spot)*step(.4,v)*(s.metal>.5?1.:.85));
+  float spot=max(dot(s.n,h),0.),size=mix(.9985,.955,s.rough*s.rough),w=max(fwidth(spot),2e-4);if(s.silk>.2){float q=length(cross(s.t,h))*max(dot(s.n,s.v),0.);w=max(fwidth(q),.01);c+=(s.base+.06)*.7*smoothstep(.9-w,.9+w,q)*v;}else if((s.rough<.62&&s.fuzz<=.05)||s.coat>0.)c=mix(c,vec3(1.25),smoothstep(size-w,size+w,spot)*step(.4,v)*(s.metal>.5?1.:.85));
   float e=pow(1.-nv,2.2)*smoothstep(-.4,.5,dot(s.n,vec3(0.,1.,0.))+.35);w=max(fwidth(e),.02);c+=(s.base*.6+.25)*RIM*smoothstep(.42-w,.42+w,e)*mix(.45,1.,v);
   o=vec4(srgb(film(c*EXPO))*see,see);`}}`;
 export const CEL = once(CEL_);

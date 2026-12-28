@@ -13,7 +13,7 @@ const NOISE = `float rnd(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.3
 /** What is there: colour and which thing; which way it faces and how far; light, shine, what it mirrors, and what kind of thing it is. */
 const LOOK_ = (holed: boolean) => `${HEAD}${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${FILM}${SURFACE(false, true, holed)}uniform float ID,KIND,LARGE;uniform int BALL,LIQUID;${CLEAR}layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;
 void main(){Pt s=surface();float got=0.,all=1e-3,shine=0.;for(int i=0;i<MANY;i++){float far;vec4 l=lamp(i,s.p,far);float c=dot(LC[i].rgb,vec3(.3,.6,.1))*l.w,nl=dot(s.n,l.xyz),k=nl>-.2?seen(i,s.p+s.g*SLIP):0.;got+=c*min(nl,k*1.6-.6);all+=c;if(i==0)shine=s.silk>.2?length(cross(s.t,normalize(s.v+l.xyz)))*max(dot(s.n,normalize(s.v+l.xyz)),0.):max(dot(s.n,normalize(s.v+l.xyz)),0.);}
-  vec3 r=reflect(-s.v,s.n);float open,env=r.y;vec4 h=heaven(s.p,s.g,s.n,vec2(0.),open);o0=vec4(srgb(s.base),ID/255.);o1=vec4(s.n,length(s.p-EYE));vec3 q3=s.n/(abs(s.n.x)+abs(s.n.y)+abs(s.n.z));vec2 q2=q3.xz;if(q3.y<0.)q2=(1.-abs(q2.yx))*vec2(q2.x<0.?-1.:1.,q2.y<0.?-1.:1.);o3=vec4(q2,ID,o1.w);o2=vec4(got/all+(h.a-.8)*.75,shine,env,KIND);if(s.clear>.5){float R=round_(s.p,s.n,LARGE);o2.y=BALL>0?0.:smoothstep(.55,.95,R/LARGE);o2.z=LIQUID>0?-LARGE:R;}}`;
+  vec3 r=reflect(-s.v,s.n);float open,env=r.y;vec4 h=heaven(s.p,s.g,s.n,vec2(0.),open);o0=vec4(srgb(s.base),ID/255.);o1=vec4(s.n,length(s.p-EYE));vec3 q3=s.n/(abs(s.n.x)+abs(s.n.y)+abs(s.n.z));vec2 q2=q3.xz;if(q3.y<0.)q2=(1.-abs(q2.yx))*vec2(q2.x<0.?-1.:1.,q2.y<0.?-1.:1.);o3=vec4(q2,ID,o1.w);/* Fabric and whatever else is dull has no spot of light on it: only a clean edge between light and shade. */if(s.coat<=0.&&s.metal<.5&&s.silk<=.2&&(s.fuzz>.05||s.rough>=.62))shine=0.;o2=vec4(got/all+(h.a-.8)*.75,shine,env,KIND);if(s.clear>.5){float R=round_(s.p,s.n,LARGE);o2.y=BALL>0?0.:smoothstep(.55,.95,R/LARGE);o2.z=LIQUID>0?-LARGE:R;}}`;
 const LOOK = once(LOOK_);
 /** Only what is where, for the large picture. */
 const SHAPE_ = (holed: boolean) => `${HEAD}${GRAIN}${POINT}${SURFACE(false, true, holed)}uniform float ID;${FILM}layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;void main(){Pt s=surface();o0=vec4(srgb(s.base),ID/255.);o1=vec4(s.n,length(s.p-EYE));}`;
@@ -94,17 +94,11 @@ export class Anime {
 
 /** How many drawings a second there are. The camera moves on in every picture all the same. */
 export const DRAWINGS = 12;
-/** What moves fast is not drawn sharp but drawn long: it is pulled back to where it was in the drawing before, in streaks. `before` are the things of that drawing. */
-export function smear(things: Thing[], before: Thing[], much: number, count: () => number): Thing[] {
+/** What moves fast is not drawn sharp but drawn long: it is pulled back to where it was in the drawing before. `before` are the things of that drawing. Never cloth or water: they have a shape of their own in every moment, and pulling at that only breaks it. */
+export function smear(things: Thing[], before: Thing[], much: number): Thing[] {
   if (much <= 0) return things; const had = new Map(before.map((t) => [t.id, t]));
   return things.map((t) => {
     const b = had.get(t.id); if (!b || t.flat || t.catch || t.seen === false) return t; const m = placed(t), o = placed(b), r = Math.max(1e-3, large(t));
-    if (t.net !== b.net && t.net.x.length === b.net.x.length && t.net.uv && t.thin) {
-      const { x, uv } = t.net, [wide, high] = t.stuff.wide ?? [1, 1], y = b.net.x, n = x.length / 4, mid = [0, 0, 0], go = [0, 0, 0]; let all = 0; for (let i = 0; i < n; i++) { all += Math.hypot(x[i * 4] - y[i * 4], x[i * 4 + 1] - y[i * 4 + 1], x[i * 4 + 2] - y[i * 4 + 2]) / n; for (let k = 0; k < 3; k++) { mid[k] += x[i * 4 + k] / n; go[k] += (x[i * 4 + k] - y[i * 4 + k]) / n; } }
-      /* A sheet that flies one way as a whole leaves tails. One that flaps in the wind does not: every corner would pull its own way. */ const v = Math.hypot(...go), one = Math.min(1, Math.max(0, (v / (all || 1) - 0.86) * 9)); if (v < r * 0.02 || one <= 0) return t; let moved = false; const z = x.slice();
-      for (let i = 0; i < n; i++) { const j = i * 4, d = [x[j] - y[j], x[j + 1] - y[j + 1], x[j + 2] - y[j + 2]], far = Math.hypot(...d) / r; if (far < 0.05) continue; const behind = -((x[j] - mid[0]) * go[0] + (x[j + 1] - mid[1]) * go[1] + (x[j + 2] - mid[2]) * go[2]) / (v * r), a = uv[i * 2] / wide, e = uv[i * 2 + 1] / high, rim = Math.max(Math.abs(a - 0.5), Math.abs(e - 0.5)) * 2, round = Math.atan2(e - 0.5, a - 0.5), tail = Math.max(0, Math.sin(round * 5 + 1) * 0.7 + Math.sin(round * 9 + 2) * 0.45) ** 1.5, /* A few long tails along the rim, and all of what lies behind. */ k = (Math.max(0, behind) * 0.6 + rim ** 3 * (0.3 + 1.8 * tail) + (Math.min(Math.abs(a - 0.5), Math.abs(e - 0.5)) * 2) ** 3 * 1.3) * Math.min(1, (far - 0.05) * 9) * much * one * 1.5; for (let c = 0; c < 3; c++) z[j + c] -= d[c] * k; moved ||= k > 0; }
-      if (!moved) return t; const net: Net = { ...t.net, x: z, moved: count() }; return { ...t, net };
-    }
     const d = [12, 13, 14].map((k) => m[k] - o[k]), far = Math.hypot(...d), k = Math.min(0.9, Math.max(0, far / r - 0.45) * 0.4) * much; if (k <= 0.01) return t;
     const u = d.map((x) => x / far), a = 1 + k, q = 1 / Math.sqrt(a), at = Float32Array.from(m); for (const c of [0, 4, 8]) { const w = u[0] * m[c] + u[1] * m[c + 1] + u[2] * m[c + 2]; for (let e = 0; e < 3; e++) at[c + e] = q * m[c + e] + (a - q) * w * u[e]; } for (let e = 0; e < 3; e++) at[12 + e] = m[12 + e] - u[e] * r * k * 0.5;
     return { ...t, at: Float32Array.from([0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14].map((e) => at[e])) };

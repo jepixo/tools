@@ -19,7 +19,8 @@ class Crew {
     try { this.worker = new Worker(new URL('./cloth.worker.ts', import.meta.url), { type: 'module' }); } catch (e) { this.stay(e instanceof Error ? e.message : String(e)); return; } const w = this.worker;
     w.onmessage = ({ data }: MessageEvent<Reply>) => { clearTimeout(this.clock); if (!this.told) { this.told = true; if (this.here) { this.here = undefined; this.line = []; this.why = ''; this.anew(); return; } } if (!this.here && !data.ready) this.on(data); };
     w.onerror = (e) => { clearTimeout(this.clock); w.terminate(); this.worker = undefined; if (!this.here) { this.stay(e.message || 'Its worker did not load'); this.anew(); } };
-    this.clock = setTimeout(() => { if (this.told || this.here) return; this.stay('Its worker does not answer'); this.anew(); }, PATIENCE);
+    // In small bits: while the page is held up by its own picture, an answer may lie there unread, and that is no reason to give up on the worker.
+    let left = 10; const wait = () => { this.clock = setTimeout(() => { if (this.told || this.here) return; if (--left) { wait(); return; } this.stay('Its worker does not answer'); this.anew(); }, PATIENCE / 10); }; wait();
   }
   private stay(why: string) { this.why = why; console.warn(`Cloth is worked out in the page itself. ${why}`); this.here = new Desk((r) => this.on(r)); }
   send(o: Order) { if (!this.here) { this.worker!.postMessage(o); return; } this.line.push(o); if (!this.busy) this.work(); }
@@ -95,7 +96,7 @@ export class Reel {
   }
   /** What happens in a step. A film that runs fast takes several, so that none gets too long. */
   private steps(q: Ask, t: Take, i: number, pre: number, rate: number, before: number): Step[] {
-    const l = q.at(q.from + Math.max(0, i - pre) / rate), sim = clothOf(l, q.step.id); if (!sim) return []; if (!t.sheets.length) t.sheets = piecesOf(l, sim, q.prints).map((p) => (t.detail < 1 ? { ...p, detail: Math.max(8, Math.round(p.detail * t.detail)) } : p));
+    const l = q.at(q.from + Math.max(0, i - pre) / rate), sim = clothOf(l, q.step.id); if (!sim) return []; if (!t.sheets.length) t.sheets = piecesOf(l, sim, q.prints, t.detail).map((p) => (t.detail < 1 && !p.laid ? { ...p, detail: Math.max(8, Math.round(p.detail * t.detail)) } : p));
     const time = (i - pre) / rate + before, scene = clothAt(l, sim, time, t.sheets, true), all = (clothTiming(l, sim).speed / rate) * 60, n = Math.max(1, Math.ceil(all / 1.3)); delete scene.bodies; return Array.from({ length: n }, (_, k) => ({ i, scene, time, pace: all / n, keep: k === n - 1 && (t.lane === 'hand' || (i - t.base) % 2 === 0) }));
   }
   private back(r: Reply) {
