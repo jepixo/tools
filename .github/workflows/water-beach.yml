@@ -6,8 +6,8 @@ env: { E2E_CHANNEL: chrome, E2E_ARGS: '--ignore-gpu-blocklist --enable-gpu --use
 jobs:
   film:
     runs-on: ${{ matrix.name != 'mac' && 'ubuntu-latest' || 'macos-26' }}
-    timeout-minutes: 120
-    strategy: { fail-fast: false, max-parallel: 5, matrix: { name: [probe] } }
+    timeout-minutes: 340
+    strategy: { fail-fast: false, max-parallel: 6, matrix: { name: [b0, b1, b2, b3, b4, b5] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
