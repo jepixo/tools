@@ -1,0 +1,16 @@
+ready 13
+true
+first fps 37 Runs at 84% of its speed Detail 32: cubes of 6.9 mm. stream 1 
+size-32 fps 41 Runs at 87% of its speed Detail 32: cubes of 6.9 mm. stream 1 
+size-48 fps 33 Runs at 80% of its speed Detail 48: cubes of 4.6 mm. stream 1 
+size-64 fps 24 Runs at 66% of its speed Detail 64: cubes of 3.4 mm. stream 1 
+size-80 fps 20 Runs at 60% of its speed Detail 80: cubes of 2.8 mm. stream 1 
+size-96 fps 13 Runs at 43% of its speed Detail 96: cubes of 2.3 mm. stream 1 
+size-112 fps 0 Runs at 1% of its speed Detail 112: cubes of 2.0 mm. stream 1 
+thin fps 39 Runs at 89% of its speed Detail 48: cubes of 4.6 mm. stream 1 
+thinner fps 30 Runs at 74% of its speed Detail 48: cubes of 4.6 mm. stream 1 
+drips fps 35 Runs at 83% of its speed Detail 48: cubes of 4.6 mm. stream 0.06666666666666667 
+Tap 4 on ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version), WebGPU, 128/256 MB, 420x526, ms step/picture: 48: 5.0/19 = 40.9 fps (142k drops, 588 blocks), 64: 9.7/32 = 24.2 fps (335k drops, 1134 blocks), 80: 14/36 = 20.1 fps (536k drops, 1821 blocks). Picture at 48: surface 7.5, rays 12.4, handing over 5.2, a still picture again 3.6, waiting 0.2. No timer for the parts. Picture at 64: surface 12.8, rays 12.1, handing over 4.3, a still picture again 4.8, waiting 0.4. 3D at 48: 53 with water, 9 without. Live: 35 fps, fast, 48.
+space fps 20 Runs at 49% of its speed Detail 48: cubes of 4.6 mm. stream 1 
+WebGPU canvas configured with a different format than is preferred by this device ("bgra8unorm"). This requires an extra copy, which may impact performance.
+Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently
