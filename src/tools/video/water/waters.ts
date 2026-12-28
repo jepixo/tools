@@ -22,6 +22,7 @@ export class WaterWork implements Work {
   reset() { this.water.reset(); }
   drop() { this.painter.drop(); this.water.drop(); this.card.free(this.stuff, this.back, this.under); }
   /** Its surface, for a scene that draws it. */ surface(k: { smooth: number; drop: number }) { return this.painter.surface(k); }
+  /** The bubbles in it, four numbers each: place and size in metres. */ bubbles() { return this.water instanceof FineWater ? this.water.bubbles() : undefined; }
   step(l: ColourNode[], q: Ask, time: number, dt: number) {
     const sim = poolOf(l, q.step.id)!; if (q.picture && q.picture !== this.shot) { this.shot = q.picture; this.stuff = bringIn(this.card, this.stuff, q.picture); const { d } = q.picture; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++; this.filled = n / (d.length / 4); }
     this.water.step({ ...poolAt(l, sim, time, this.water.steps === 0, dt, half(l, q)), tank: this.water.tank, picture: this.stuff, filled: this.filled }, dt);
