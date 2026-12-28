@@ -1,0 +1,18 @@
+camera 31664 ms
+{"made":1798445248577,"metre":399.5916189300644,"ground":true,"walls":[],"things":0,"size":27716,"focal":0.85955,"error":0.762}
+things 2
+followed 79351 ms {"made":1798445428700,"metre":399.5916189300644,"ground":true,"walls":[],"things":1,"size":62623,"focal":0.85955,"error":0.762}
+frame 0.2 132299 ms
+frame 0.6 27731 ms
+frame 1 27306 ms
+frame 1.4 26906 ms
+[["tracker",null,[]],["place",{"on":"q5l6ztab:ground"},[]],["source",null,[]],["place",{"on":"q5l6ztab:ground"},[]],["pinned",{"pic":"cv7vsujm","on":"tkj83jyk"},[]],["plain",null,["in"]],["merge",null,["first","qvot5sgr"]],["group",null,[]]]
+camera 31050 ms
+{"made":1798445690391,"metre":399.5916189300644,"ground":true,"walls":[],"things":0,"size":27716,"focal":0.85955,"error":0.762}
+things 2
+followed 79489 ms {"made":1798445874757,"metre":399.5916189300644,"ground":true,"walls":[],"things":1,"size":62623,"focal":0.85955,"error":0.762}
+frame 0.2 132370 ms
+frame 0.6 28012 ms
+frame 1 27041 ms
+frame 1.4 27286 ms
+[["tracker",null,[]],["place",{"on":"aauq877t:ground"},[]],["source",null,[]],["place",{"on":"aauq877t:ground"},[]],["pinned",{"pic":"j029lzug","on":"lzrxjjux"},[]],["plain",null,["in"]],["merge",null,["first","2t9n8ncy"]],["group",null,[]]]
