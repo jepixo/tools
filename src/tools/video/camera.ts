@@ -57,7 +57,7 @@ export const spin = (x: number, y: number, z: number): M3 => { const a = Math.hy
 export function cholesky(A: Float64Array, b: Float64Array, n: number): boolean {
   // Pictures far apart share no spots, so each row begins with a lot of nothing.
   const from = new Int32Array(n); for (let i = 0; i < n; i++) { let k = 0; while (k < i && !A[i * n + k]) k++; from[i] = k; }
-  for (let i = 0; i < n; i++) { const p = i * n; for (let j = from[i]; j < i; j++) { const q = j * n; let s = A[p + j]; for (let k = Math.max(from[i], from[j]); k < j; k++) s -= A[p + k] * A[q + k]; A[p + j] = s / A[q + j]; } let d = A[p + i]; for (let k = from[i]; k < i; k++) d -= A[p + k] ** 2; if (!(d > 1e-18)) return false; A[p + i] = Math.sqrt(d); }
+  for (let i = 0; i < n; i++) { const p = i * n; for (let j = from[i]; j < i; j++) { const q = j * n; let s = A[p + j], k = Math.max(from[i], from[j]), z = 0; for (; k < j - 3; k += 4) z += A[p + k] * A[q + k] + A[p + k + 1] * A[q + k + 1] + A[p + k + 2] * A[q + k + 2] + A[p + k + 3] * A[q + k + 3]; for (; k < j; k++) z += A[p + k] * A[q + k]; s -= z; A[p + j] = s / A[q + j]; } let d = A[p + i]; for (let k = from[i]; k < i; k++) d -= A[p + k] ** 2; if (!(d > 1e-18)) return false; A[p + i] = Math.sqrt(d); }
   for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= A[i * n + k] * b[k]; b[i] = s / A[i * n + i]; } for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let k = i + 1; k < n; k++) s -= A[k * n + i] * b[k]; b[i] = s / A[i * n + i]; } return true;
 }
 interface Obs { c: number; p: number; u: number; v: number }
