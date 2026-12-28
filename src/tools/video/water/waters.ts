@@ -72,6 +72,9 @@ export class Sims {
   fits(q: Parameters<Fires['fits']>[0], b: Baked) { return this.of(q).fits(q, b); }
   sign(q: Parameters<Fires['fits']>[0]) { return this.of(q).sign(q); }
   made(layer: string, id: string, show: Show) { return this.fire.made(layer, id, show) ?? this.water.made(layer, id, show) ?? this.cloth.made(layer, id, show) ?? this.space.made(layer, id, show); }
+  /** Before a picture of the film: nothing had to be made yet. */
+  begin() { this.water.pace = this.cloth.pace = this.space.pace = 0; }
+  get pace() { return Math.max(this.water.pace, this.cloth.pace, this.space.pace); }
   /** What of a layer is ready to be played without any work, in seconds from where it begins. */
   rows(layer: string): [number, number][] { return [this.water, this.cloth, this.space].flatMap((x) => x.rows(layer)); }
   set anew(id: string) { this.fire.anew = id; this.water.anew = id; this.cloth.anew = id; this.space.anew = id; }

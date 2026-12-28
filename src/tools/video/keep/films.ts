@@ -13,6 +13,8 @@ export class Film {
   dress(look: string) { if (look === this.look) return; this.look = look; this.pics.forEach((x) => { x.sure = false; }); }
   /** Whether everything up to picture `n` is made as the graph says now. Takes a few milliseconds at most, and says no while it does not know. */
   private holds(n: number) { const h = this.clock.holds(n + 1, 3); if (h.over && h.many <= n) for (const [m, x] of [...this.pics]) if (m >= h.many) shelf().let(x.k); return h.many > n; }
+  /** After a change: finds out what still holds, for a few milliseconds. */
+  check() { this.holds(this.clock.length - 1); }
   /** Picture `n`, if it is there and looks as `word` says. */
   find(n: number, word: string): Pack | undefined { const x = this.pics.get(n); if (!x || !this.holds(n)) return undefined; x.sure = x.word === word; return x.sure ? x.pack : undefined; }
   /** Keeps what the canvas shows as picture `n`. */
@@ -21,6 +23,6 @@ export class Film {
     const had = this.pics.get(n); if (had) shelf().let(had.k); const pack = this.packer.pack(w, h); if (!pack) return false; const k: Kept = { of: this.of, kind: 'picture', n, t: n / this.fps, bytes: pack.bytes, cost, drop: () => { this.packer.free(pack); if (this.pics.get(n)?.k === k) this.pics.delete(n); } }; this.pics.set(n, { word, pack, k, sure: true }); return shelf().add(k);
   }
   /** Which pictures are there, as pairs of where a row begins and where it ends, in seconds. */
-  get rows(): [number, number][] { const l = [...this.pics].filter(([n, x]) => x.sure && n < this.clock.length).map(([n]) => n).sort((a, b) => a - b), out: [number, number][] = []; for (const n of l) { const z = out.at(-1); if (z && Math.abs(z[1] - n / this.fps) < 1e-6) z[1] = (n + 1) / this.fps; else out.push([n / this.fps, (n + 1) / this.fps]); } return out; }
+  get rows(): [number, number][] { const l = [...this.pics].filter(([n, x]) => x.sure && n < this.clock.known).map(([n]) => n).sort((a, b) => a - b), out: [number, number][] = []; for (const n of l) { const z = out.at(-1); if (z && Math.abs(z[1] - n / this.fps) < 1e-6) z[1] = (n + 1) / this.fps; else out.push([n / this.fps, (n + 1) / this.fps]); } return out; }
   drop() { for (const x of [...this.pics.values()]) shelf().let(x.k); }
 }

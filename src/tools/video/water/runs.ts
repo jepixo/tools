@@ -10,7 +10,7 @@ import type { Timing } from '../fire/nodes';
 /** Keeps simulations of one kind going. A simulation has no picture for a moment by itself: it has to run up to there. So each one remembers how far it is, goes on from there while the film plays, and starts anew when
  *  someone jumps back. What is simulated is not known here: a `Kind` says how to make one, how to step it, and how to draw it. */
 export interface Work { /** Steps since its start. */ readonly steps: number; reset(): void; drop(): void; /** One step. `time` counts from when it starts, also before the film does. */ step(l: ColourNode[], q: Ask, time: number, dt: number): void; /** Draws onto the canvas of the card. `false` says that it is the same as before. */ paint(l: ColourNode[], q: Ask, w: number, h: number): void | boolean;
-  /** For what is worked out beside the page, ahead of the film: which moment of it is there now, in a word that changes with the picture and is empty while there is nothing, and whether that is all it needs. Then no steps are taken here while somebody watches. */ film?(l: ColourNode[], q: Ask, sig: string): { mark: string; all: boolean; /** It is the cloth that an export would have, not a quicker one. */ sure?: boolean } | undefined; /** The last picture came from there. */ readonly away?: boolean; /** What the user has to know. */ readonly said?: string; /** Its picture still gets better while nothing else changes. */ readonly open?: boolean; /** Somebody pulls at it in the player, so it moves on although the film stands still. */ readonly held?: boolean; /** The last picture was only a quick one: standing still, or in an export, it has to be made again. */ readonly rough?: boolean }
+  /** For what is worked out beside the page, ahead of the film: which moment of it is there now, in a word that changes with the picture and is empty while there is nothing, and whether that is all it needs. Then no steps are taken here while somebody watches. */ film?(l: ColourNode[], q: Ask, sig: string): { mark: string; all: boolean; /** It is the cloth that an export would have, not a quicker one. */ sure?: boolean; /** That one is on its way. */ waits?: boolean } | undefined; /** The last picture came from there. */ readonly away?: boolean; /** What the user has to know. */ readonly said?: string; /** Its picture still gets better while nothing else changes. */ readonly open?: boolean; /** Somebody pulls at it in the player, so it moves on although the film stands still. */ readonly held?: boolean; /** The last picture was only a quick one: standing still, or in an export, it has to be made again. */ readonly rough?: boolean }
 export interface Kind { /** It is worked out on the processor, so it gets only so many milliseconds for each picture. */ slow?: number; /** Said when the device cannot do it. */ sorry: string; sim(l: ColourNode[], id: string): ColourNode | undefined; timing(l: ColourNode[], sim: ColourNode): Timing;
   /** What decides how it runs, and what only decides how it looks. */ words(q: Pick<Ask, 'at' | 'moving' | 'from' | 'step' | 'stuff'>, now: ColourNode[]): { run: string; look: string; /** What it is made of. */ stuff: string }; /** What it cannot change while it runs. */ frame(l: ColourNode[], sim: ColourNode, card: Card): string; make(card: Card, l: ColourNode[], sim: ColourNode, q: Ask): Work | undefined; /** What it has to fetch before it can start. Nothing once that is there. */ wait?(l: ColourNode[], sim: ColourNode): Promise<unknown> | undefined; /** How many points wide or high its picture may be in the player. 1280 where it does not say. */ most?(q: Ask, now: ColourNode[]): number }
 interface Out { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; stamp: string; /** Only a quick picture, as while a film plays. */ rough?: boolean }
@@ -18,10 +18,13 @@ interface Run { work: Work; frame: string; sig: string; /** Steps left out becau
 /** Steps in one go while the film plays. When it needs more, it runs slower than the film. */
 const MOST_LIVE = 4, MOST_RUNS = 3, MOST_BATCH = 32;
 
+/** When somebody last touched anything. Nothing is made ahead right after that. */
+let touched_ = -1e9; if (typeof addEventListener === 'function') for (const k of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove'] as const) addEventListener(k, () => { touched_ = performance.now(); }, { capture: true, passive: true }); const touching = () => performance.now() - touched_ < 700;
 export class Runs {
   private canvas = document.createElement('canvas'); private card?: Card; private runs = new Map<string, Run>(); private turn = 0; private lost = false; private fence?: WebGLSync; private since = 0; private batch = 2; private waiting = false; private pics = 0;
   /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out>();
-  /** Finished pictures of what plays, one film for each node and what it shows. */ private films = new Map<string, Film>(); private packer?: Packer; private last = new Map<string, string>(); /** What is waiting to be made while the film stands still. */ private dressed = new WeakMap<Film, string>(); private filling?: { q: Ask; key: string; name: string; at: number; todo: number; turn: number }; private clock_?: ReturnType<typeof setTimeout>;
+  /** How the last picture came about: 0 it was kept, 1 it was made, 2 it is still being made and the film has to wait for it. */ pace: 0 | 1 | 2 = 0;
+  /** Finished pictures of what plays, one film for each node and what it shows. */ private films = new Map<string, Film>(); private packer?: Packer; private last = new Map<string, string>(); /** What is waiting to be made while the film stands still. */ private dressed = new WeakMap<Film, string>(); private took = 0; private filling?: { q: Ask; key: string; name: string; at: number; todo: number; turn: number }; private clock_?: ReturnType<typeof setTimeout>;
   constructor(private kind: Kind, private touch: (c: HTMLCanvasElement) => void = () => {}) { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.films.clear(); shelf().spare(); this.packer = undefined; this.runs.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
   get trouble() { return this.lost ? 'The graphics card stopped for a moment' : this.card && !this.card.ok ? this.kind.sorry : this.card?.said || [...this.runs.values()].map((b) => b.work.said).find((x) => x) || ''; }
   get finding() { return this.opening > 0; }
@@ -29,7 +32,7 @@ export class Runs {
   /** Whether the graphics card has caught up with what it was given. Also finds out how much it can take at once. */
   private idle(): boolean {
     const g = this.card!.g; if (!this.fence) return true; const s = g.clientWaitSync(this.fence, g.SYNC_FLUSH_COMMANDS_BIT, 0); if (s === g.TIMEOUT_EXPIRED) return false;
-    const ms = performance.now() - this.since; this.batch = Math.max(1, Math.min(MOST_BATCH, Math.round(this.batch * Math.min(2, Math.max(0.4, 60 / Math.max(ms, 8)))))); g.deleteSync(this.fence); this.fence = undefined; return true;
+    const ms = performance.now() - this.since; this.took = ms; this.batch = Math.max(1, Math.min(MOST_BATCH, Math.round(this.batch * Math.min(2, Math.max(0.4, 60 / Math.max(ms, 8)))))); g.deleteSync(this.fence); this.fence = undefined; return true;
   }
   private mark() { const g = this.card!.g; if (this.fence) return; this.fence = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined; this.since = performance.now(); g.flush(); }
   private later(again: () => void) { if (this.waiting) return; this.waiting = true; requestAnimationFrame(() => { this.waiting = false; again(); }); }
@@ -48,13 +51,18 @@ export class Runs {
     b.used = ++this.turn; const run = b, { work } = b, live = q.how === 'live', over = () => { work.reset(); run.skip = 0; run.clean = true; run.sig = sig; };
     const step = () => { const i = work.steps + run.skip - pre, m = q.at(q.from + Math.max(0, i) / time.rate), s = kind.sim(m, q.step.id); if (s) work.step(m, q, i / time.rate + time.before, kind.timing(m, s).speed / time.rate); };
     const keep = beat >= 0 && !q.under && !q.picture && !work.held && (time.rate < 1e-3 || b.jumps) ? this.filmOf(q, now, name, beat, sig, frame) : undefined, had_ = keep?.film.find(keep.n, keep.word); if (had_) return this.replay(b, name, had_, `kept/${keep!.n}/${keep!.word}`);
+    // Standing still it draws the full one, but what is kept has to know of a change right away.
+    if (q.how === 'still' && q.fps && this.films.has(`${q.layer}/${name}`)) this.filmOf(q, now, name, Math.floor(q.t * q.fps + 1e-3), sig, frame)?.film.check();
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else over(); }
     const film = q.how === 'exact' ? undefined : work.film?.(now, q, sig); if (film?.all && (!live || !work.held)) { b.skip = want - work.steps; b.clean = false; } b.jumps = !!film?.all;
+    // The film waits for its cloth. Meanwhile the picture before stays.
+    if (live) this.pace = q.every && film?.waits && !work.held && !work.said ? 2 : this.pace === 2 ? 2 : 1; if (this.pace === 2 && live && had?.stamp) return had.canvas;
     let left = want - work.steps - b.skip;
     if (q.how === 'exact') { if (left < 0 || !b.clean || work.away) { over(); left = want; } for (let i = 0; i < left; i++) { step(); if (i % 6 === 5) card.g.finish(); } left = 0; }
     else if (live) {
       if (left < 0) { if (left < -time.rate / 2) { over(); left = want; } else { b.skip += left; left = 0; b.clean = false; } }
       // What is owed is made up only while the card keeps pace. A film that waits for its water is worse than water that runs a little slow.
+      if (q.every && left > MOST_LIVE && left < time.rate * 2) { for (let i = 0; i < MOST_LIVE; i++) step(); this.mark(); this.pace = 2; if (had?.stamp) return had.canvas; left = 0; }
       if (left > MOST_LIVE) { const most = film?.all || this.idle() ? MOST_LIVE : 0; b.skip += left - most; left = most; b.clean = false; } const t0 = performance.now(); for (let i = 0; i < left; i++) { if ((i && kind.slow && performance.now() - t0 > kind.slow)) { b.skip += left - i; b.clean = false; break; } step(); } this.mark(); left = 0;
     } else {
       const idle = time.idle || !!work.held; if ((left < 0 || !b.clean) && !idle && !film?.all) { over(); left = want; } if (idle && left <= 0) { if (film?.all || this.idle()) { const now_ = performance.now(), n = work.held && b.beat ? Math.max(1, Math.min(MOST_LIVE, Math.round(((now_ - b.beat) * time.rate) / 1000))) : 1; b.beat = now_; for (let i = 0; i < n; i++) { step(); b.skip--; } b.clean = false; this.mark(); } this.later(q.again); left = 0; }
@@ -83,14 +91,14 @@ export class Runs {
   /** While nobody plays or turns anything, the pictures that are still missing are made, from the playhead on and then from the start. */
   private fillSoon(q: Ask, key: string, name: string) { const at = Math.floor(q.t * q.fps! + 1e-3), first = Math.ceil(q.from * q.fps! - 1e-3), end = Math.ceil((q.till ?? 0) * q.fps! - 1e-3); if (end <= first) return; this.filling = { q, key, name, at, todo: Math.min(end - first, 18000), turn: this.turn }; clearTimeout(this.clock_); this.clock_ = setTimeout(() => this.fill(), 500); }
   private fill() {
-    const f = this.filling, b = f && this.runs.get(f.key); if (!f || !b || this.lost || f.turn !== this.turn || (typeof document !== 'undefined' && document.hidden)) return; const next = () => { this.clock_ = setTimeout(() => requestAnimationFrame(() => this.fill()), 0); }; if (b.work.open || !this.idle()) { next(); return; }
+    const f = this.filling, b = f && this.runs.get(f.key); if (!f || !b || this.lost || f.turn !== this.turn || (typeof document !== 'undefined' && document.hidden)) return; const next = (rest = 0) => { this.clock_ = setTimeout(() => requestAnimationFrame(() => this.fill()), rest); }; if (touching()) { next(400); return; } if (b.work.open || !this.idle()) { next(); return; }
     const { q } = f, fps = q.fps!, first = Math.ceil(q.from * fps - 1e-3), end = Math.ceil(q.till! * fps - 1e-3), t0 = performance.now();
     while (f.todo > 0 && performance.now() - t0 < 6) {
       const beat = first + ((f.at - first) % (end - first)), ask: Ask = { ...q, t: Math.max(q.from, beat / fps), how: 'live' }, now = q.at(ask.t), sim = this.kind.sim(now, q.step.id); if (!sim) return; const sig = this.kind.words(ask, now).run, frame = this.kind.frame(now, sim, this.card!), keep = this.filmOf(ask, now, f.name, beat, sig, frame); if (!keep) return;
       if (keep.film.find(keep.n, keep.word)) { f.at++; f.todo--; continue; } const film = b.work.film?.(now, ask, sig); if (film && !film.sure) { next(); return; } const [w, h] = this.sizeOf(ask, now); if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
       b.work.paint(now, ask, w, h); if (!keep.film.put(keep.n, keep.word, w, h, 1)) return; f.at++; f.todo--; this.mark(); break;
     }
-    if (f.todo > 0) next();
+    /* It works half of the time, so that a phone does not get warm from a film that stands still. */ if (f.todo > 0) next(Math.min(250, this.took + performance.now() - t0));
   }
   /** Shows a picture that is kept. */
   private replay(b: Run, name: string, p: Pack, stamp: string): HTMLCanvasElement {

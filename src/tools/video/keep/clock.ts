@@ -15,6 +15,8 @@ export class Clock {
   /** Picture `n` was made just now, after all before it. */
   made(n: number) { if (n > this.words.length || this.sure < Math.min(n, this.words.length)) return false; if (n === this.words.length) this.words.push(hash(this.at(n))); else if (this.sure === n && hash(this.at(n)) !== this.words[n]) { this.words.length = n; this.turn++; this.words.push(hash(this.at(n))); } this.sure = Math.max(this.sure, n + 1); return true; }
   get length() { return this.words.length; }
+  /** How many pictures are known to hold, without looking further. */
+  get known() { return this.sure; }
   /** The word of everything up to a picture. */
   word(n: number) { return this.words[n]; }
 }

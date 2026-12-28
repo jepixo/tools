@@ -44,6 +44,7 @@ let nets = 5e8, turns = 0;
 export class Reel {
   private crew?: Crew; private full?: Take; private quick?: Take; private hand?: Take; private old?: Take; private showing?: Take; private key = ''; private q?: Ask; private sim = ''; private at = 0; private playing = false; private slow = 0; private last?: { a: Kept; b?: Kept; k: number; now: Now }; private person = false; private end = Infinity; private said = ''; private stuck = 0;
   /** What it shows is the fine cloth, at the moment that was asked for. */ get sure() { return !!this.full && this.showing === this.full && !this.full.first && this.full.done >= Math.min(this.at, this.end); }
+  /** The fine cloth is on its way to there. Not so after somebody turned a knob while the film plays: then it goes on from where it was, and all of it is made anew once the film comes round. */ get waits() { return !this.sure && !this.said && !(this.full?.first); }
   /** What went wrong. */ get bad() { return this.said; }
   private take(lane: Lane, detail: number, first = 0, from?: Order['from']): Take { return { lane, turn: ++turns, detail, first, base: first + ((first + this.pre) & 1), next: first, done: first - 1, due: 0, sheets: [], kept: [], low: 0, bytes: 0, ms: 0, seen: 0, sewn: new Int32Array(0), from }; }
   private pre = 0;
@@ -54,7 +55,7 @@ export class Reel {
     const time = this.rate(q); this.pre = time.pre; const step = (t: number) => Math.max(0, Math.floor((t - q.from) * time.rate + 1e-3)) + time.pre, at = step(q.t), live = q.how === 'live', back = at < this.at - 30; this.q = q; this.at = at; this.playing = live; this.end = q.till === undefined ? Infinity : Math.max(at, step(q.till)); key = `${key}|${q.from}|${ready() ? 1 : 0}|${this.masked(q)}`;
     if (key !== this.key) { const had = this.showing, k = had && this.near(had, at); this.said = ''; const same = this.key.split('|').slice(-3).join() === key.split('|').slice(-3).join(); this.key = key; if (live && !back && same && had && k && Math.abs(k.i - at) < 40) this.turnTo(had, at, k); else this.anew(); }
     const { full } = this, now = full ?? this.quick; if (!now || (now.first > 0 && (!live || at < now.first)) || [full, this.quick].some((t) => t && t.low > 0 && at < t.base + (t.low - 1) * 2)) this.anew();
-    if (!this.quick && this.full && !this.full.first && this.slow > KEEPS_UP && this.full.done < this.end) this.quick = this.take('quick', Math.min(0.8, Math.max(0.45, Math.sqrt(KEEPS_UP / this.slow))));
+    if (!(q.every && live) && !this.quick && this.full && !this.full.first && this.slow > KEEPS_UP && this.full.done < this.end) this.quick = this.take('quick', Math.min(0.8, Math.max(0.45, Math.sqrt(KEEPS_UP / this.slow))));
     this.choose(live, back); this.feed(); this.tell(); const m = this.now(); return m ? `${this.hand ? 'h' : ''}${this.last?.a.i ?? 0}/${this.last?.k ?? 0}/${this.hand?.turn ?? this.showing?.turn ?? 0}/${m.m.mesh.version}` : '';
   }
   /** Pieces that are cut like their print have to wait for it. */

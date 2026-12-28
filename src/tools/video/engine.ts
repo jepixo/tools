@@ -39,7 +39,7 @@ const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 /** Plays and draws a project. Each clip has a media element of its own, so two halves of one file can stand at different places. */
 export class Engine {
   clock = new Clock();
-  playing = false; loop = false; exporting = false;
+  playing = false; loop = false; exporting = false; /** Simulations and 3D scenes that are not kept yet are played picture by picture, slower than the film if they have to. Otherwise the film keeps its time and leaves some out. */ every = true; private slow = { ms: 0, lost: 0, back: 0, on: false };
   onState: () => void = () => {};
   private project: Project = BLANK; private places: Place[] = []; private overs: Place[] = []; private total = 0;
   private assets = new Map<string, Asset>();
@@ -140,7 +140,7 @@ export class Engine {
   play() {
     if (this.playing || this.total <= 0) return;
     if (this.clock.t >= this.total - 0.02) this.clock.set(0);
-    void getAudioContext().resume(); this.playing = true; this.shown = ''; this.last = performance.now(); this.held = 0; this.begun = -1; this.waiting = true; this.fresh = true; this.raf = requestAnimationFrame(this.tick); this.onState();
+    void getAudioContext().resume(); this.playing = true; this.shown = ''; this.last = performance.now(); this.held = 0; this.begun = -1; this.waiting = true; this.slow = { ms: 0, lost: 0, back: 0, on: false }; this.fresh = true; this.raf = requestAnimationFrame(this.tick); this.onState();
   }
   pause() {
     if (!this.playing) return; cancelAnimationFrame(this.raf); this.hush(); this.playing = false; this.halt(); this.onState(); this.draw();
@@ -158,15 +158,21 @@ export class Engine {
     if (el && at && this.shown === at.clip.id && !el.ended && (el.seeking || el.readyState < 2) && this.held < 1.5) { this.held += dt; dt = 0; } else if (dt) this.held = Math.max(0, this.held - dt);
     // At the very start it waits until the clip is really running, so picture and sound set off together.
     if (this.waiting) { if (this.held < 0.5 && getAudioContext().state !== 'running') { this.held += dt; dt = 0; } else if (el instanceof HTMLVideoElement && this.held < 0.6 && (this.begun < 0 || el.paused || el.currentTime <= this.begun + 0.002)) { if (this.begun < 0 || el.seeking) this.begun = el.currentTime; this.held += dt; dt = 0; } else { this.waiting = false; this.held = 0; dt = 0; } }
-    const was = this.clock.t; let t = this.heard(was + dt, dt); this.knobs(); const end = this.range && !this.stopExport ? Math.min(this.range.b, this.total) : this.total;
+    const was = this.clock.t; let t = this.paced(was, dt); this.knobs(); const end = this.range && !this.stopExport ? Math.min(this.range.b, this.total) : this.total;
     if (this.loop && this.range && !this.stopExport && was < end && t >= end && end < this.total) { t = Math.min(this.range.a, end); this.shown = ''; this.hush(); this.fresh = true; this.halt(); }
     if (t >= this.total) {
       if (this.stopExport) { this.clock.set(this.total); this.draw(); const stop = this.stopExport; this.stopExport = undefined; setTimeout(() => stop(true), 150); this.pause(); return; }
       if (!this.loop) { this.clock.set(this.total); this.pause(); return; }
       t = this.range && !this.stopExport ? Math.min(this.range.a, this.total) : 0; this.shown = ''; this.hush(); this.fresh = true; this.halt();
     }
-    this.clock.set(t); this.draw(true); this.raf = requestAnimationFrame(this.tick);
+    this.clock.set(t); fires_?.begin(); this.draw(true); this.raf = requestAnimationFrame(this.tick);
   };
+  /** Where the film goes next. It keeps to its time, as long as what plays is kept or made nearly fast enough. Where making a picture takes longer than a quarter more than it has, the film goes on by one picture at a time. There it is silent, because sound would come in shreds, and videos are set to each picture. */
+  private paced(was: number, dt: number): number {
+    const s = this.slow, how = this.every && !this.stopExport && !this.outer ? (fires_?.pace ?? 0) : 0, one = 1 / setOf(this.project).fps; if (how === 1 && dt) s.ms = s.ms ? s.ms * 0.8 + dt * 0.2 : dt; if (how) s.back = 0; else s.back += dt;
+    if (s.on && s.back > 0.35) { Object.assign(s, { ms: 0, lost: 0, on: false }); this.fresh = true; } if (!how || (how === 1 && !s.on && s.ms <= one * 1.25)) { s.lost = Math.max(0, s.lost - dt * 0.2); if (!s.on) return this.heard(was + dt, dt); return was + Math.min(dt, one); }
+    const t = how === 2 ? was : Math.min(was + dt, (Math.floor(was / one + 1e-3) + 1) * one); s.lost += dt - (t - was); if (!s.on && s.lost > 0.12) { s.on = true; this.hush(); this.halt(); } return s.on ? t : this.heard(t, dt);
+  }
 
   private index(t: number) { const k = Math.min(t, this.total - EPS); return this.places.findIndex((p) => k >= p.start && k < p.end); }
 
@@ -211,7 +217,7 @@ export class Engine {
   }
 
   private follow(el: Playable, target: number, speed: number, volume: number, live: boolean, fresh: boolean, id = '') {
-    if (!live) { const to = this.exact ? target + 0.004 : target; if (!el.paused) el.pause(); if (!el.seeking && Math.abs(el.currentTime - to) > (this.exact ? 5e-4 : 0.02)) { this.keep(el); el.currentTime = to; } return; } // A hair later, so that rounding never picks the frame before.
+    if (!live || this.slow.on) { const to = this.exact ? target + 0.004 : target; if (!el.paused) el.pause(); if (!el.seeking && Math.abs(el.currentTime - to) > (this.exact ? 5e-4 : 0.02)) { this.keep(el); el.currentTime = to; } return; } // A hair later, so that rounding never picks the frame before.
     if (this.outer) { speed = clamp(speed * this.rate, 0.0625, 16); fresh ||= el.paused; }
     this.voice(el, volume, id); const late = target - el.currentTime, far = !el.seeking && Math.abs(late) > (fresh ? 0.05 : 0.25);
     // A little behind or ahead is made up by running slightly faster or slower; a jump would be heard and seen.
@@ -262,7 +268,7 @@ export class Engine {
   fireOf(clip: Layer) {
     const raw = layerOf(this.project, clip.id) ?? clip; let k = this.burning.get(raw);
     if (!k) { const own = new Set([...fullOf(raw).filter(isFire), ...(raw.nodes ?? []).filter(isGroup)].map((n) => n.id)), feels = (raw.nodes ?? []).some((n) => (n.v['s.firesim.feel'] ?? 0) > 0), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1]) || (feels && (id === 'x' || id === 'y'))), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
-    return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), till: 'asset' in raw ? raw.to : 'duration' in raw ? raw.duration : undefined, fps: setOf(this.project).fps, stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', ...k };
+    return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), till: 'asset' in raw ? raw.to : 'duration' in raw ? raw.duration : undefined, fps: setOf(this.project).fps, every: this.every, stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', ...k };
   }
   /** Where the film of a source node stands. It starts over at its end. */
   private when(n: ColourNode, a: Asset, clip: Layer, local: number) {
