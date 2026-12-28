@@ -22,6 +22,7 @@ import { carriedBy } from './follow';
 import { hushed } from './sound';
 import { ScopesBody, ScopesHead } from './Scopes';
 import { Stage } from './Stage';
+import { ClothNews } from './cloth/ClothNews';
 import { FireOver, useFireOver } from './fire/FireOver';
 import { useCut, useLayer, useNear, useStudio } from './studio';
 import { openMenu } from '../media/Ctx';
@@ -31,7 +32,7 @@ import { Timeline } from './Timeline';
 import { FX_CARD, layEffect } from './AddNode';
 import { DRAW } from './drawing';
 import { ToolsBody, ToolsHead } from './NodeTools';
-import { IconMathFunction } from '@tabler/icons-react';
+import { IconMathFunction, IconScissors } from '@tabler/icons-react';
 import { FormulasBody } from '../media/formulas';
 
 /* Player */
@@ -69,7 +70,7 @@ const PlayerBody: React.FC<PaneProps> = ({ w }) => {
       {total || compact ? <Stage plain={over || fire} onMenu={(e, hit) => { if (hit) { s.select(hit); openMenu(e, itemActs(s, hit), 'On the picture'); } else openMenu(e, playerActs(s), 'Player'); }} engine={engine} project={project} sel={s.sel} onSelect={s.select} onShape={(sel, was, patch) => {
         const its = inside(was, sel)!, old = still(its.item, its.of(engine.clock.t), true), out: Record<string, number> = {};
         if (patch.grow) { if (sel.kind === 'text') out.size = clamp(valueOf(old, 'size') * patch.grow, 12, 400); else out.scale = clamp(valueOf(old, 'scale') * patch.grow, 0.1, 4); } if (patch.x !== undefined) { out.x = patch.x; out.y = patch.y!; } if (patch.rotation !== undefined) out.rotation = patch.rotation - Math.round(carriedBy(its.item, its.of(engine.clock.t)).turn); s.turn(sel, out, 'shape');
-      }}>{over && <Over />}{fire && <FireOver />}{!total && <div className="ms-cover"><Tray label={s.busy ? 'Reading…' : 'New video'} icon={<IconCamera size={22} />} onClick={() => s.browse('media')} /></div>}</Stage>
+      }}>{over && <Over />}{fire && <FireOver />}<ClothNews engine={engine} />{!total && <div className="ms-cover"><Tray label={s.busy ? 'Reading…' : 'New video'} icon={<IconCamera size={22} />} onClick={() => s.browse('media')} /></div>}</Stage>
         : <div className="ms-stage"><div className="ms-welcome"><Tray label={s.busy ? 'Reading…' : 'Drop a video here'} icon={<IconCamera size={24} />} onClick={() => s.browse('media')} /><p>or pick a shape to start with</p><AspectPicker project={project} onChange={(p) => { s.onProject(p); if (p.aspect === 'own') s.show('project'); }} /></div></div>}
       <div className="ms-transport">
         <Time />
@@ -109,7 +110,7 @@ const LibraryBody: React.FC<PaneProps> = ({ id, opt, set, w, h }) => {
   return (
     <div className={cx('ms-library', (w < 350 || h < 230) && 'is-tight')} onPointerDownCapture={() => { const me = s.shelves.get(id); if (me) { s.shelves.delete(id); s.shelves.set(id, me); } }}>
       {!s.compact && <div className="ms-libtabs" role="tablist">{TABS.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === tab} aria-label={x.name} data-tip={w < 350 || h < 230 ? x.name : undefined} onClick={() => set({ tab: x.id })}>{x.icon}<span>{x.name}</span></button>)}</div>}
-      {tab === 'effects' ? <EffectsShelf id={id} opt={opt} set={set} w={w} h={h} /> : <Library tab={tab} assets={s.assets} used={new Set([...s.project.clips, ...s.project.audios].map((x) => x.asset))} busy={s.busy} recording={s.recording} onDraw={s.draw} onFire={s.fire} onLine={s.addLine} onName={s.renameLine} theme={s.theme} clip={near} still={near && s.byId.get(near.asset)?.thumb} cut={cut} canCut={s.project.clips.length > 1}
+      {tab === 'effects' ? <EffectsShelf id={id} opt={opt} set={set} w={w} h={h} /> : <Library tab={tab} assets={s.assets} used={new Set([...s.project.clips, ...s.project.audios].map((x) => x.asset))} busy={s.busy} recording={s.recording} onDraw={s.draw} onFire={s.fire} onWater={s.water && (() => s.water!())} onLine={s.addLine} onName={s.renameLine} theme={s.theme} clip={near} still={near && s.byId.get(near.asset)?.thumb} cut={cut} canCut={s.project.clips.length > 1}
         actsOf={(a) => assetActs(s, a)} onImport={s.browse} onAdd={(a) => s.place([a])} onHide={s.hide} onRecord={s.record} onText={s.addText} onGrade={(g) => near && s.turn({ kind: 'clip', id: near.id }, { ...g })} onTransition={(kind) => cut && s.transition(cut.id, kind)} onLength={(duration) => cut?.enter && s.onClip(cut.id, { enter: { ...cut.enter, duration } }, 'enter')} onAllCuts={() => cut?.enter && s.cutAll(cut.id)} />}
     </div>
   );
@@ -182,6 +183,11 @@ export const renewed = (s: Space): Space => { const kinds = leavesOf(s.root).map
 const single = (s: Space): Space => { const all = leavesOf(s.root), was = (l: Leaf) => l.kind === 'comp' || (l.kind === 'nodes' && !!l.opt.tools && l.opt.mode !== 'whole'), rest = all.filter((l) => l.kind === 'nodes' && !was(l) && l.opt.mode !== 'whole'), old = all.find(was); if (!old || !rest.length) return s; const go = (n: Tree): Tree => (isLeaf(n) ? (n.id === old.id ? { ...n, kind: 'tools', opt: {} } : n) : { ...n, a: go(n.a), b: go(n.b) }); return { ...s, root: go(s.root) }; };
 /** The colour panels, in the order a phone lists them. */
 export const COLOUR = ['colour', 'looks', 'wheels', 'hdr', 'huecurves', 'warper', 'raw', 'nodes', 'track', 'mask', 'window', 'mixer', 'detail'];
+/** The canvas with a sewing pattern on it, where the player can be seen as well: under it in place of the library, or next to it. */
+export const besidePlayer = (root: Tree): Tree => {
+  const l = leavesOf(root), canvas = l.find((x) => x.kind === 'd.canvas'), player = l.find((x) => x.kind === 'player'), shelf = l.find((x) => x.kind === 'library'), swap = (n: Tree, id: string, to: (was: Tree) => Tree): Tree => (n.id === id ? to(n) : isLeaf(n) ? n : { ...n, a: swap(n.a, id, to), b: swap(n.b, id, to) }), room = (n: Tree): Tree => (isLeaf(n) ? n : { ...n, a: room(n.a), b: room(n.b), ...(n.dir === 'x' && n.at < 0.5 && leavesOf(n.a).some((x) => x.kind === 'd.canvas') && leavesOf(n.a).some((x) => x.kind === 'player') ? { at: 0.5 } : {}) });
+  if (canvas && player) return root; if (canvas) return swap(root, canvas.id, (n) => split('x', 0.4, leaf('player'), n)); if (!player) return split('y', 0.62, split('x', 0.4, leaf('player'), leaf('d.canvas')), root); return room(shelf ? swap(root, shelf.id, () => leaf('d.canvas')) : swap(root, player.id, (n) => split('x', 0.45, n, leaf('d.canvas'))));
+};
 export const ship = (): Space[] => [
   { id: 'wide', name: 'Landscape', root: split('y', 0.58, split('x', 0.27, leaf('library'), split('x', 0.7, leaf('player'), leaf('props'))), leaf('timeline')) },
   { id: 'tall', name: 'Portrait', root: split('x', 0.67, split('y', 0.56, split('x', 0.52, leaf('library'), leaf('props')), leaf('timeline')), leaf('player')) },

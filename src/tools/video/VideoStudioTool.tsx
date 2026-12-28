@@ -8,7 +8,7 @@ import { decodeAudioFile, encodeWavBlob } from '../../utils/audioCore';
 import { triggerDownload } from '../../utils/format';
 import { putKey, type Fn, type Key } from '../media/keys';
 import { Mini, touch } from './Mini';
-import { DRAW, drawing, isDraw, others, stampOf, useDrawing } from './drawing';
+import { DRAW, drawing, isDraw, others, stampOf, tell, useDrawing } from './drawing';
 import { onFonts } from '../../studio/fonts';
 import { lettered, remeasure } from './words';
 import { IconButton, TopBar, UndoContext, uid, useHistory, useMedia } from '../media/kit';
@@ -33,13 +33,14 @@ import { copiedLine, emptyLike, foldItem, foldPart, freshName, lineAssets, lineN
 import { ExportRun, OUT, type Out } from './Export';
 import type { ClipTab } from './Inspector';
 import { TABS, type LibraryTab } from './Library';
-import { TEXT_STYLES, BLANK, PLAIN, endOf, inside, lifted, isTall, setOf, sizeOf, exact, lengthOf, newAudio, newClip, listOf, withNode, marked, mergedAll, placesOf, removed, split, still, valueOf, wholeOf, type Whole, type Asset, type AudioItem, type Clip, type Item, type Layer, type Project, type Selection, type TextItem } from './model';
+import { layerOf, TEXT_STYLES, BLANK, PLAIN, endOf, inside, lifted, isTall, setOf, sizeOf, exact, lengthOf, newAudio, newClip, listOf, withNode, marked, mergedAll, placesOf, removed, split, still, valueOf, wholeOf, type Whole, type Asset, type AudioItem, type Clip, type Item, type Layer, type Project, type Selection, type TextItem } from './model';
 import { PeekSync } from './colour';
 import { NodeCrumb, NodeTools } from './NodeTools';
 import { LayerTray } from './NodeGraph';
-import { AUDIO, COLOUR, EDITORS, asNodes, mended, renewed, ship } from './panels';
+import { AUDIO, COLOUR, EDITORS, asNodes, besidePlayer, mended, renewed, ship } from './panels';
 import { isNamed, newNode, partsOf } from './nodes';
-import { FIRE_SETS, handheld, ignite } from './fire/presets';
+import { FIRE_SETS, handheld, ignite, type FireSet } from './fire/presets';
+import { WATER_SETS } from './water/presets';
 import { room } from './graph';
 import { Reels, carried, deskOf, filmed, itemOf, pieceOf, tidy } from './sound';
 import { StudioContext as AudioContext, showIn, type Studio as AudioStudio } from '../audio/studio';
@@ -295,14 +296,19 @@ export const VideoStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
     engine.pause(); setAssets((l) => [...l, a]); edit((q) => ({ ...q, clips: [...q.clips, c] })); setSel({ kind: 'clip', id: c.id }); showDraw(); setInDraw(true);
   }).catch(() => toast('Drawing could not be opened', 'bad'));
 
-  /** A see-through picture as large as the video, with a fire in its graph. */
-  const fire = () => void import('./Sketch').then(({ blank }) => {
-    const p = now.current.project, { w, h } = sizeOf(p, 1080), set_ = setOf(p), a = blank(w, h, exact(set_.fps), `Fire ${assets.filter((x) => x.design && x.name.startsWith('Fire')).length + 1}`), made = ignite([newNode()], FIRE_SETS[0], handheld()), c = { ...newClip(a, set_.still), over: Math.max(0, engine.clock.t), scale: 1, nodes: room(made.list) };
+  const pattern = (layer: string, node: string, how?: string, calm?: boolean) => void import('./cloth/bench').then(({ pointed }) => {
+    const x = layerOf(now.current.project, layer), got = x && pointed(x.nodes ?? [], node, assets, how); if (!got) return; engine.pause(); if (got.made) setAssets((l) => [...l, got.made!]); if (got.list !== x.nodes) onNodes(layer, () => got.list); if (calm) return; tell({ paper: { asset: got.asset, page: got.page, layer } }); if (compact) setSheet('d.canvas'); else spaces.setRoot(besidePlayer); setInDraw(true);
+  }).catch((e) => { console.error(e); toast('The pattern could not be opened', 'bad'); });
+
+  /** A see-through picture as large as the video, with a fire or water in its graph. */
+  const burns = (name: string, set: FireSet) => void import('./Sketch').then(({ blank }) => {
+    const p = now.current.project, { w, h } = sizeOf(p, 1080), set_ = setOf(p), a = blank(w, h, exact(set_.fps), `${name} ${assets.filter((x) => x.design && x.name.startsWith(name)).length + 1}`), made = ignite([newNode()], set, handheld()), c = { ...newClip(a, set_.still), over: Math.max(0, engine.clock.t), scale: 1, nodes: room(made.list) };
     engine.pause(); setAssets((l) => [...l, a]); edit((q) => ({ ...q, clips: [...q.clips, c] })); setSel({ kind: 'clip', id: c.id }); studio.setColour({ board: 'nodes', node: made.id }); studio.show('nodes', { mode: 'nodes' });
-  }).catch(() => toast('The fire could not be made', 'bad'));
+  }).catch(() => toast(`The ${name.toLowerCase()} could not be made`, 'bad'));
+  const fire = () => burns('Fire', FIRE_SETS[0]), water = (id?: string) => burns('Water', WATER_SETS.find((x) => x.id === id) ?? WATER_SETS[0]);
 
   const studio: Studio = {
-    draw, fire,
+    draw, fire, water, pattern,
     ...lines_, engine, project, assets: items, byId, sel, name, setName, total, theme, compact, playing, busy, recording, snap, loop, chess, setChess, quality, setQuality, range, setRange, out, setOut, startExport, setSnap, setLoop, select, setProject: (p) => edit(() => mergedAll(p)), onProject, onAll: edit, onClip, onText, onAudio, turn, setKeys, setFns, setMany, show: (what, more, calm) => { const [kind, opt] = compact && what === 'props' && more?.tab === 'fx' ? ['effects', undefined] : asNodes(what, more, leavesOf(spaces.now.root)); if (compact) { if (opt) setOn(kind, opt); if (!calm) setSheet(kind); } else if (!calm || leavesOf(spaces.now.root).some((x) => x.kind === kind)) spaces.setRoot((r) => reveal(r, kind, opt)); }, graph: (lane) => { const o = { lane, points: [] }; if (compact) { setOn('curves', o); setSheet('curves'); } else spaces.setRoot(reveal(spaces.now.root, 'curves', o)); }, onNodes, onLayer: (id, patch, tag) => edit((p) => ({ ...p, clips: patchIn(p.clips, id, patch), texts: patchIn(p.texts, id, patch), ...(id === 'whole' && { whole: { ...wholeOf(p), ...patch, id: 'whole' as const } }) }), tag && `${id}${tag}`), feed: (id, dial, from, tag) => edit((p) => { const on = <T extends Layer>(c: T): T => { if (c.id !== id) return c; const d = { ...c.drives }; if (from) d[dial] = from; else delete d[dial]; return { ...c, drives: Object.keys(d).length ? d : undefined }; }; return onAll(p, id, on); }, tag && `${id}${tag}`), dropKeys: (id, node) => edit((p) => { const on = <T extends Layer>(c: T): T => { if (c.id !== id) return c; const left = <V,>(all?: Record<string, V>) => { const l = Object.entries(all ?? {}).filter(([k]) => !isNamed(k) || partsOf(k)[0] !== node); return l.length ? Object.fromEntries(l) : undefined; }; return { ...c, keys: left(c.keys), fns: left(c.fns) }; }; return onAll(p, id, on); }), colour, setColour, stills, keepStill: (x) => setStills((l) => [x, ...l]), dropStill: (id) => setStills((l) => l.filter((x) => x.id !== id)), transition, addText, take, openTab, shelves,
     clearGrade: (id, tag) => edit((p) => ({ ...p, clips: p.clips.map((c) => (c.id === id ? { ...c, grade: PLAIN, keys: plain(c.keys), fns: plain(c.fns) } : c)) }), tag && `${id}${tag}`), gradeAll: (grade) => edit((p) => ({ ...p, clips: p.clips.map((c) => (c.id === sel?.id ? c : { ...c, grade, keys: plain(c.keys), fns: plain(c.fns) })) })),
     cutAll: (id) => edit((p) => { const enter = p.clips.find((c) => c.id === id)?.enter; return { ...p, clips: p.clips.map((c, i) => (i && c.over === undefined ? { ...c, enter } : c)) }; }),
@@ -313,7 +319,7 @@ export const VideoStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   const key = (label: string, icon: React.ReactNode, on: () => void, lit = false) => <button key={label} type="button" className={cx(lit && 'is-on')} aria-pressed={lit} ref={lit ? inView : undefined} onClick={on}>{icon}<span>{label}</span></button>;
   const clipKey = (label: string, icon: React.ReactNode, tab: ClipTab) => key(label, icon, () => open('props', { tab }), sheet === 'props' && (phone.props?.tab ?? 'video') === tab);
 
-  const drawKey = key('Draw', <IconBrush size={22} />, () => (assets.some((a) => a.design && project.clips.some((c) => c.asset === a.id)) ? showDraw() : draw()));
+  const drawKey = key('Draw', <IconBrush size={22} />, () => (assets.some((a) => a.design && project.clips.some((c) => c.asset === a.id)) ? (tell({ paper: undefined }), showDraw()) : draw()));
   const fxKey = key('Effects', <IconSparkles size={22} />, () => open('effects', { node: false }), sheet === 'effects');
 
   /** What the row of tools offers: the colour tools, what can be done with the selection, or what can be added. */

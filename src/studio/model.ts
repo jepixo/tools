@@ -70,13 +70,19 @@ export interface LineLook { cap?: CanvasLineCap; join?: CanvasLineJoin; side?: '
 export interface Step { id: string; kind: string; off?: boolean; v: Record<string, number> }
 /** A brush on an outline. Its colour and size are those of the outline, its pressure is `edge.wide`. */
 export interface Ink { brush: Brush; color2?: string; seed: number; /** How the pen was held. */ lean?: number; tilt?: number; /** The part that is drawn, 0 to 1. */ from?: number; to?: number; steps?: Step[] }
-export interface Pt { x: number; y: number; ix?: number; iy?: number; ox?: number; oy?: number }
+export interface Pt { x: number; y: number; ix?: number; iy?: number; ox?: number; oy?: number; /** A name for it, once something holds on to it. It stays with the point when the line around it changes. */ id?: string }
+/** The name of a point, to be put on what takes its place. */
+export const named = (p: Pt) => (p.id ? { id: p.id } : undefined);
+/** A stretch of a line of a layer, walked from one of its points to another: the way the line was drawn, or `back` against it. */
+export interface Edge { n: string; from: string; to: string; back?: boolean }
+/** Two edges that are sewn to each other, beginning to beginning. */
+export interface Seam { id: string; a: Edge; b: Edge }
 export interface Sub { pts: Pt[]; closed: boolean }
 export interface RectNode extends Base { type: 'rect'; radius: number }
 export interface EllipseNode extends Base { type: 'ellipse' }
 export interface PolyNode extends Base { type: 'polygon' | 'star'; sides: number; inner: number; round?: number }
 /** Path points sit in the node's own box: 0..w, 0..h. */
-export interface PathNode extends Base { type: 'path'; subs: Sub[]; arrow?: boolean; evenodd?: boolean; round?: number }
+export interface PathNode extends Base { type: 'path'; subs: Sub[]; arrow?: boolean; evenodd?: boolean; round?: number; /** The layer that has the same form in the mirror. Each of the two names the other, and a change to one is made to both. */ twin?: string; /** What a piece of a sewing pattern is besides its outline. */ cloth?: { /** The edge that lies on the fold, by the names of its ends: the cloth goes on behind it, mirrored. */ fold?: [string, string]; /** Edges that are pulled together by a band, by the names of their ends: 0.7 is seven tenths of how long they are cut. */ elastic?: { from: string; to: string; share: number }[]; /** Lines drawn on it, by the names of their ends: it is folded over there, or stitched through. */ lines?: { from: string; to: string; as: 'fold' | 'stitch' }[]; /** The piece it lies on. It is sewn onto that along its outline, but for the edges that stay open. */ on?: string; open?: [string, string][]; /** It has a lining that keeps it stiff, as a collar has. */ lined?: boolean } }
 export interface TextStyle { font: string; size: number; weight: 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900; italic: boolean; underline: boolean; strike: boolean; align: 'left' | 'center' | 'right' | 'justify'; line: number; letter: number; word: number }
 export interface TextNode extends Base, TextStyle { type: 'text'; text: string; auto: boolean; valign: 'top' | 'middle' | 'bottom'; list: 'none' | 'bullet' | 'number'; /** The number a list begins with. */ first?: number; /** What stands before an item: a sign, or a number written like the first one, as in “a)” or “IV.”. */ mark?: string; /** How far the first line is set in. Below zero, all the others are. */ indent?: number; tabs?: TabStop[]; /** Its last line goes on elsewhere, so it is as wide as the others when both edges are straight. */ more?: boolean; marks?: Mark[]; /** A line the letters stand on, in a box of its own size. */ along?: { subs: Sub[]; w: number; h: number; from?: number; lift?: number; flip?: boolean } }
 export interface ImageNode extends Base { type: 'image'; asset: string; crop?: { x: number; y: number; w: number; h: number }; flipX?: boolean; flipY?: boolean; radius: number }
@@ -103,9 +109,9 @@ export interface DrawGuide { kind: GuideKind; off?: boolean; /** Strokes follow 
 export interface Mirror { kind: 'x' | 'y' | 'both' | 'turn' | 'kaleido'; n: number; x: number; y: number; angle: number; off?: boolean }
 export type Unit = 'px' | 'mm' | 'cm' | 'in' | 'pt';
 export interface Page { id: string; name: string; /** The colour of its tab. */ tint?: string; w: number; h: number; bg: string | null; margin: number; /** Its margins, where they differ: top, right, bottom and left. */ room?: [number, number, number, number]; /** What the speaker reads. */ notes?: string; /** How it comes in when the pages are shown. */ enter?: Play; /** Seconds after which the next page comes by itself. */ stay?: number; /** Left out when the pages are shown. */ skip?: boolean; /** The clip whose points are on the layers now. */ open?: string; /** The clip that plays when the page appears. */ arrive?: string; /** Which layer takes which track of a clip, where names do not say it. An empty one is left out. */ fit?: Record<string, Record<string, string>>; src?: { asset: string; index: number; rot: number }; nodes: Node[]; guides?: { x: number[]; y: number[] }; cols?: { n: number; gap: number }; bleed?: number; /** Lines to draw along, and what repeats every stroke. */ draw?: DrawGuide; mirror?: Mirror;
-  /** Set once something on it moves. */ time?: Time; /** What happens on it while the pages are shown, and in what order. */ states?: States; /** The canvas it lies on, and where. */ board?: string; at?: { x: number; y: number }; /** The endless room around the pages of a canvas. */ loose?: boolean }
-export interface Board { id: string; name: string; /** How its pages lie: freely, or lined up. */ flow?: 'free' | 'column' | 'row' | 'spread'; /** What it was made for: running text, spreadsheets or slides. It only decides which tools come first. */ kind?: BoardKind }
-export type BoardKind = 'text' | 'sheet' | 'slides'
+  /** Set once something on it moves. */ time?: Time; /** What happens on it while the pages are shown, and in what order. */ states?: States; /** The canvas it lies on, and where. */ board?: string; at?: { x: number; y: number }; /** The endless room around the pages of a canvas. */ loose?: boolean; /** What is sewn to what, on a sewing pattern. */ seams?: Seam[] }
+export interface Board { id: string; name: string; /** How its pages lie: freely, or lined up. */ flow?: 'free' | 'column' | 'row' | 'spread'; /** What it was made for: running text, spreadsheets, slides or a sewing pattern. It only decides which tools come first. */ kind?: BoardKind; /** What it is measured in and its dots per inch, where they differ from the file. */ unit?: Unit; dpi?: number }
+export type BoardKind = 'text' | 'sheet' | 'slides' | 'pattern'
 /** Variables. Text and cells use them as {{name}}; unset required ones show red. */
 export interface Field { name: string; type: 'text' | 'number' | 'date' | 'time' | 'tel' | /** `yes`, or empty. */ 'bool'; value: string; optional?: boolean }
 export interface Doc { id: string; name: string; pages: Page[]; fields: Field[]; clips?: Clip[]; boards?: Board[]; /** Saved colours. */ swatches?: string[]; /** What rulers count in, dots per inch, and how much larger the real thing is. */ unit?: Unit; dpi?: number; ratio?: number }
@@ -154,7 +160,7 @@ export function find(nodes: Node[], id: string): Node | undefined { for (const x
 /** Every bitmap a layer needs, without those of its children. */
 export const assetsOf = (n: Node): string[] => [...(n.type === 'image' ? [n.asset] : []), ...(n.mask ? [n.mask.asset] : []), ...[...(n.nodes ?? []), ...(n.comp ?? [])].flatMap((x) => (x.kind === 'source' && x.asset ? [x.asset] : []))];
 /** Copies with ids of their own. What their states say about each other goes along. */
-export function reIds(nodes: Node[]): Node[] { const to = new Map<string, string>(), go = (n: Node): Node => { const id = uid(); to.set(n.id, id); return n.type === 'group' ? { ...n, id, kids: n.kids.map(go) } : { ...n, id }; }; return graphsAlong(nodes.map(go), to); }
+export function reIds(nodes: Node[]): Node[] { const to = new Map<string, string>(), go = (n: Node): Node => { const id = uid(); to.set(n.id, id); return n.type === 'group' ? { ...n, id, kids: n.kids.map(go) } : { ...n, id }; }, l = nodes.map(go); let two = false; walk(l, (n) => { if (n.type === 'path' && (n.twin || n.cloth?.on)) two = true; }); return graphsAlong(two ? mapNodes(l, (n) => { if (n.type !== 'path') return n; const twin = n.twin && to.get(n.twin), on = n.cloth?.on && to.get(n.cloth.on); return twin || on ? { ...n, ...(twin && { twin }), ...(on && { cloth: { ...n.cloth, on } }) } : n; }) : l, to); }
 export const reId = (node: Node): Node => reIds([node])[0];
 
 /* ---------- geometry ---------- */
@@ -185,8 +191,8 @@ export function rotateBy(n: Node, deg: number, cx: number, cy: number): Node {
   return { ...n, x: x - n.w / 2, y: y - n.h / 2, rot: (((n.rot + deg) % 360) + 360) % 360 };
 }
 /** The same line, walked the other way. */
-export const turned = (s: Sub): Sub => ({ ...s, pts: [...s.pts].reverse().map((p) => ({ x: p.x, y: p.y, ...(p.ox !== undefined && { ix: p.ox, iy: p.oy }), ...(p.ix !== undefined && { ox: p.ix, oy: p.iy }) })) });
-export const scaleSubs = (subs: Sub[], sx: number, sy: number): Sub[] => subs.map((s) => ({ ...s, pts: s.pts.map((p) => ({ x: p.x * sx, y: p.y * sy, ...(p.ix !== undefined && { ix: p.ix * sx, iy: p.iy! * sy }), ...(p.ox !== undefined && { ox: p.ox * sx, oy: p.oy! * sy }) })) }));
+export const turned = (s: Sub): Sub => ({ ...s, pts: [...s.pts].reverse().map((p) => ({ x: p.x, y: p.y, ...(p.ox !== undefined && { ix: p.ox, iy: p.oy }), ...(p.ix !== undefined && { ox: p.ix, oy: p.iy }), ...named(p) })) });
+export const scaleSubs = (subs: Sub[], sx: number, sy: number): Sub[] => subs.map((s) => ({ ...s, pts: s.pts.map((p) => ({ x: p.x * sx, y: p.y * sy, ...(p.ix !== undefined && { ix: p.ix * sx, iy: p.iy! * sy }), ...(p.ox !== undefined && { ox: p.ox * sx, oy: p.oy! * sy }), ...named(p) })) }));
 /** Refit an unrotated box, carrying path points and table tracks along. `font` also scales type (group resize). */
 export function setBox(n: Node, r: Rect, font = false): Node {
   const sx = n.w ? r.w / n.w : 1, sy = n.h ? r.h / n.h : 1;
@@ -213,7 +219,7 @@ export function pathFrom(subs: Sub[], p: Partial<PathNode> = {}): PathNode {
   if (a === Infinity) a = b = c = d = 0;
   return make.path({ x: a, y: b, w: Math.max(0.01, c - a), h: Math.max(0.01, d - b) }, shift(subs, -a, -b), p);
 }
-export const shift = (subs: Sub[], dx: number, dy: number): Sub[] => subs.map((s) => ({ ...s, pts: s.pts.map((p) => ({ x: p.x + dx, y: p.y + dy, ...(p.ix !== undefined && { ix: p.ix + dx, iy: p.iy! + dy }), ...(p.ox !== undefined && { ox: p.ox + dx, oy: p.oy! + dy }) })) }));
+export const shift = (subs: Sub[], dx: number, dy: number): Sub[] => subs.map((s) => ({ ...s, pts: s.pts.map((p) => ({ x: p.x + dx, y: p.y + dy, ...(p.ix !== undefined && { ix: p.ix + dx, iy: p.iy! + dy }), ...(p.ox !== undefined && { ox: p.ox + dx, oy: p.oy! + dy }), ...named(p) })) }));
 export function bez(p: Pt, q: Pt, t: number): [number, number] {
   const u = 1 - t, ax = p.ox ?? p.x, ay = p.oy ?? p.y, bx = q.ix ?? q.x, by = q.iy ?? q.y;
   return [u ** 3 * p.x + 3 * u * u * t * ax + 3 * u * t * t * bx + t ** 3 * q.x, u ** 3 * p.y + 3 * u * u * t * ay + 3 * u * t * t * by + t ** 3 * q.y];

@@ -27,6 +27,9 @@ float noise(vec3 p,int s){vec3 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);ivec3
 
 /** The same for programs that say where things are, and what stands before the code that only gives them colour. */
 const BEFORE = HEAD.replace('in vec2 u;', '').replace(/^ivec3 cell.*$/m, ''), PLAIN = '#version 300 es\nprecision highp float;precision highp int;';
+/** Draws only the tiles of a flat texture that a coarse map says something is going on in. A tile is a square of cubes in one layer. */
+const TILE = 8, TILES = `uniform Grid T_,O_;uniform sampler2D ON_;uniform int WIDE_;void main(){ivec3 m=(T_.n+${TILE - 1})/${TILE};int i=gl_InstanceID;ivec3 b=ivec3(i%m.x,(i/m.x)%m.y,i/(m.x*m.y)),a=ivec3(b.xy*${TILE},b.z)*WIDE_/${TILE};bool on=false;for(int j=0;j<WIDE_*WIDE_;j++)on=on||get(ON_,a+ivec3(j%WIDE_,j/WIDE_,0),O_).x>0.;
+  ivec2 k=min((b.xy+ivec2(gl_VertexID&1,gl_VertexID>>1))*${TILE},T_.n.xy),f=ivec2(b.z%T_.t.x,b.z/T_.t.x)*T_.n.xy+k;gl_Position=on?vec4(vec2(f)/vec2(T_.n.xy*T_.t)*2.-1.,0.,1.):vec4(9.,9.,9.,1.);}`;
 /** A block is this many cubes wide, high and deep. */
 export const BLOCK = 4;
 /** Draws into flat textures. Everything the simulation and its picture need from WebGL2. */
@@ -40,7 +43,9 @@ export class Card {
   }
   /** The graphics context may be shared with the program that puts the nodes together. So everything that it leaves set is put right before this one works, and what it counts on is put back afterwards. */
   enter() { const g = this.g; g.bindVertexArray(this.mine); for (const k of [g.DEPTH_TEST, g.BLEND, g.SCISSOR_TEST, g.CULL_FACE]) g.disable(k); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_ALIGNMENT, 4); }
-  leave() { const g = this.g; g.bindVertexArray(null); g.bindFramebuffer(g.FRAMEBUFFER, null); g.activeTexture(g.TEXTURE0); }
+  leave() { const g = this.g; g.bindVertexArray(null); g.bindFramebuffer(g.FRAMEBUFFER, null); for (const k of [g.DEPTH_TEST, g.BLEND, g.SCISSOR_TEST, g.CULL_FACE]) g.disable(k); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.BROWSER_DEFAULT_WEBGL); g.pixelStorei(g.UNPACK_ALIGNMENT, 4); g.activeTexture(g.TEXTURE0); }
+  /** Where goes what is drawn onto the canvas: into a texture instead, for whoever has one. */ screen: WebGLFramebuffer | null = null;
+  onto(t?: Tex) { if (t) this.frame([t]); this.screen = t ? this.frames.get(String(this.name(t)))! : null; }
   /** What is in a texture of four bytes a point, the lowest row first. */
   bytes(x: Tex): Uint8Array { const g = this.g, d = new Uint8Array(x.w * x.h * 4); this.frame([x]); g.readPixels(0, 0, x.w, x.h, g.RGBA, g.UNSIGNED_BYTE, d); return d; }
   /** The widest texture there is. */
@@ -56,27 +61,37 @@ export class Card {
   free(...l: (Tex | Pair | undefined)[]) { for (const x of l) { if (!x) continue; if ('a' in x) { this.free(x.a, x.b); continue; } if (!this.all.delete(x)) continue; for (const [k, f] of this.frames) if (this.uses.get(k)?.includes(x)) { this.g.deleteFramebuffer(f); this.frames.delete(k); this.uses.delete(k); } this.g.deleteTexture(x.t); } }
   private uses = new Map<string, Tex[]>(); private names = new WeakMap<Tex, number>(); private count = 0;
   private name(x: Tex) { let n = this.names.get(x); if (!n) this.names.set(x, (n = ++this.count)); return n; }
-  private frame(l: Tex[]) {
+  frame(l: Tex[]) {
     const g = this.g, k = l.map((x) => this.name(x)).join(); let f = this.frames.get(k); if (f) { g.bindFramebuffer(g.FRAMEBUFFER, f); return; }
     f = g.createFramebuffer()!; g.bindFramebuffer(g.FRAMEBUFFER, f); l.forEach((x, i) => g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0 + i, g.TEXTURE_2D, x.t, 0)); g.drawBuffers(l.map((_, i) => g.COLOR_ATTACHMENT0 + i)); this.frames.set(k, f); this.uses.set(k, l);
   }
+  /** Puts what one texture holds into another of the same size and kind, exactly. */
+  copy(from: Tex, to: Tex) { const g = this.g; this.frame([from]); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, to.t); g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, 0, 0, from.w, from.h); }
+  /** Copies of textures, for something that is kept, and how many bytes they are. */
+  twins(l: Tex[]): { l: Tex[]; bytes: number } { return { l: l.map((x) => { const t = this.tex(x.w, x.h, x.form); this.copy(x, t); return t; }), bytes: l.reduce((a, x) => a + x.w * x.h * { rgba8: 4, rgba16: 8, rg32: 8, rgba32: 16 }[x.form], 0) }; }
   /** Says that nothing of what was there is needed. Phones otherwise fetch it all from memory before they draw over it. */
   private fresh(n: number) { const g = this.g; g.invalidateFramebuffer(g.FRAMEBUFFER, Array.from({ length: n }, (_, i) => g.COLOR_ATTACHMENT0 + i)); }
   clear(...l: (Tex | number[])[]) { const g = this.g, [r, q, b, a] = (l.find(Array.isArray) as number[] | undefined) ?? [0, 0, 0, 0]; for (const x of l) { if (Array.isArray(x)) continue; this.frame([x]); g.viewport(0, 0, x.w, x.h); g.clearColor(r, q, b, a); g.clear(g.COLOR_BUFFER_BIT); } }
   private prog(code: string, vert?: string): Prog | undefined {
-    const key = vert ? `${vert}\n//\n${code}` : code; let p = this.progs.get(key); if (p || this.progs.has(key)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert ? PLAIN + code : HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
+    const tiled = vert === TILES, key = vert ? `${vert}\n//\n${code}` : code; let p = this.progs.get(key); if (p || this.progs.has(key)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert && !tiled ? PLAIN + code : tiled ? HEAD.replace('in vec2 u;', '') + code : HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
     g.bindAttribLocation(x, 0, 'p'); g.linkProgram(x); if (!g.getProgramParameter(x, g.LINK_STATUS)) { if (!g.isContextLost()) this.said ||= g.getProgramInfoLog(x) ?? 'link'; this.progs.set(key, undefined); return undefined; } p = { p: x, at: new Map() }; this.progs.set(key, p); return p;
   }
   /** Runs a program over whole textures, or over the canvas. `part` is all of a texture that can get something, from its left and bottom to its right and top, as shares. The rest is emptied. */
   run(code: string, to: Tex[] | null, vals: Record<string, Val>, size?: [number, number], part?: number[]) {
-    const g = this.g, p = this.prog(code); if (!p) return; if (to) { this.frame(to); if (!part) this.fresh(to.length); g.viewport(0, 0, to[0].w, to[0].h); } else { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, size![0], size![1]); }
+    const g = this.g, p = this.prog(code); if (!p) return; if (to) { this.frame(to); if (!part) this.fresh(to.length); g.viewport(0, 0, to[0].w, to[0].h); } else { g.bindFramebuffer(g.FRAMEBUFFER, this.screen); g.viewport(0, 0, size![0], size![1]); }
     if (part && to) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); const { w, h } = to[0], [a, b, c, d] = [part[0] * w - 5, part[1] * h - 5, part[2] * w + 5, part[3] * h + 5].map((x, i) => Math.min(i % 2 ? h : w, Math.max(0, Math.round(x)))); if (c <= a || d <= b) return; g.enable(g.SCISSOR_TEST); g.scissor(a, b, c - a, d - b); }
     this.fill(p, vals); g.drawArrays(g.TRIANGLES, 0, 3); if (part) g.disable(g.SCISSOR_TEST); g.activeTexture(g.TEXTURE0);
   }
+  /** Runs a program over the parts of flat textures where something is going on: `on` is a map with a number for every eight cubes each way, `wide` how many of its cubes one of these is across. Everywhere else what was there stays. */
+  some(code: string, to: Tex[], vals: Record<string, Val>, grid: Grid, on: { map: Tex; grid: Grid }, wide = 1) { const g = this.g, p = this.prog(code, TILES); if (!p) return; this.frame(to); g.viewport(0, 0, to[0].w, to[0].h); this.fill(p, { ...vals, T_: grid, O_: on.grid, ON_: on.map, WIDE_: { i: wide } }); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, Math.ceil(grid.n[0] / TILE) * Math.ceil(grid.n[1] / TILE) * grid.n[2]); g.activeTexture(g.TEXTURE0); }
   /** Draws many small squares into a texture and adds their light to it. `vert` says where each one is. */
   dots(vert: string, code: string, many: number, to: Tex, vals: Record<string, Val>, corners = 4) { const g = this.g, p = this.prog(code, vert); if (!p) return; this.frame([to]); g.viewport(0, 0, to.w, to.h); this.fill(p, vals); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, corners, many); g.disable(g.BLEND); g.activeTexture(g.TEXTURE0); }
+  /** Draws points into flat textures. With `sum`, what falls onto the same place adds up. `vert` says where each one is and how wide. */
+  points(vert: string, code: string, many: number, to: Tex[], vals: Record<string, Val>, sum = true) { const g = this.g, p = many > 0 ? this.prog(code, vert) : undefined; if (!p) return; this.frame(to); g.viewport(0, 0, to[0].w, to[0].h); this.fill(p, vals); if (sum) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } g.drawArrays(g.POINTS, 0, many); g.disable(g.BLEND); g.activeTexture(g.TEXTURE0); }
+  /** Draws strips of triangles one after the other. Later ones lie over earlier ones. */
+  strips(vert: string, code: string, corners: number, many: number, to: Tex, vals: Record<string, Val>) { const g = this.g, p = this.prog(code, vert); if (!p) return; this.frame([to]); g.viewport(0, 0, to.w, to.h); this.fill(p, vals); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, corners, many); g.activeTexture(g.TEXTURE0); }
   private fill(p: Prog, vals: Record<string, Val>) {
-    const g = this.g; g.useProgram(p.p); const at = (n: string) => { let l = p.at.get(n); if (l === undefined) p.at.set(n, (l = g.getUniformLocation(p.p, n))); return l; }; let unit = 0;
+    const g = this.g; g.bindVertexArray(this.mine); g.useProgram(p.p); const at = (n: string) => { let l = p.at.get(n); if (l === undefined) p.at.set(n, (l = g.getUniformLocation(p.p, n))); return l; }; let unit = 0;
     for (const [k, v] of Object.entries(vals)) {
       if (typeof v === 'number') g.uniform1f(at(k), v);
       else if (v instanceof Float32Array) g.uniform4fv(at(`${k}[0]`), v);

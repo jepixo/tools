@@ -8,11 +8,12 @@ import { canPath, align, combine, copy, duplicate, editPoints, group, hasClip, o
 import { areaOf, feather, grow, invert, none } from '../../../studio/area';
 import { addMask, applyMask } from '../../../studio/brush';
 import { boardOf, moveLayers, pagesOf } from '../../../studio/boards';
-import { areaToMask, clearArea, cropToArea, cutWith, fillArea, maskFrom, mendArea, uncut, cutOut, flip, intoFrame, liftArea, merge, mergeDown } from '../../../studio/ops';
+import { mirrorTwin, untwin, areaToMask, clearArea, cropToArea, cutWith, fillArea, maskFrom, mendArea, uncut, cutOut, flip, intoFrame, liftArea, merge, mergeDown } from '../../../studio/ops';
+import { twinOf } from '../../../studio/twins';
 import { exportDoc, type Format } from '../../../studio/io/files';
 import { curPage, get, patch, patchDeep, remove, selected, set } from '../../../studio/store';
 import { blockActs } from './writing';
-import { BLEND_SETS, blendName, type Node, type PathNode, type TableNode } from '../../../studio/model';
+import { BLEND_SETS, blendName, named, type Node, type PathNode, type TableNode } from '../../../studio/model';
 import { toast } from '../../../ui';
 import type { Acts } from '../../media/Ctx';
 import { inkActs } from './inkpane';
@@ -41,7 +42,7 @@ export const areaActs = (): Acts => { const n = selected()[0]; return [{ name: '
 /** A point of a path. */
 export const pointActs = (n: PathNode, si: number, pi: number): Acts => {
   const p = n.subs[si]?.pts[pi]; if (!p) return []; const sub = n.subs[si], put = (f: (s: typeof sub) => (typeof sub)[]) => () => { const subs = n.subs.flatMap((s, i) => (i === si ? f(s) : [s])).filter((s) => s.pts.length > 1); if (subs.length) patch([n.id], () => rebox(n, subs)); else remove([n.id]); }, round = p.ix !== undefined || p.ox !== undefined, A = sub.pts;
-  return [{ name: 'Smooth', on: round, run: put((s) => [{ ...s, pts: A.map((r, j) => { if (j !== pi) return r; const a = A[(j - 1 + A.length) % A.length], b = A[(j + 1) % A.length], tx = (b.x - a.x) / 6, ty = (b.y - a.y) / 6; return { x: r.x, y: r.y, ix: r.x - tx, iy: r.y - ty, ox: r.x + tx, oy: r.y + ty }; }) }]) }, { name: 'Corner', on: !round, run: put((s) => [{ ...s, pts: A.map((r, j) => (j === pi ? { x: r.x, y: r.y } : r)) }]) }, null,
+  return [{ name: 'Smooth', on: round, run: put((s) => [{ ...s, pts: A.map((r, j) => { if (j !== pi) return r; const a = A[(j - 1 + A.length) % A.length], b = A[(j + 1) % A.length], tx = (b.x - a.x) / 6, ty = (b.y - a.y) / 6; return { x: r.x, y: r.y, ix: r.x - tx, iy: r.y - ty, ox: r.x + tx, oy: r.y + ty, ...named(r) }; }) }]) }, { name: 'Corner', on: !round, run: put((s) => [{ ...s, pts: A.map((r, j) => (j === pi ? { x: r.x, y: r.y, ...named(r) } : r)) }]) }, null,
     { name: 'Cut the line here', off: !sub.closed && (!pi || pi === A.length - 1), run: put((s) => (s.closed ? [{ ...s, closed: false, pts: [...A.slice(pi), ...A.slice(0, pi), { ...A[pi] }] }] : [{ ...s, pts: A.slice(0, pi + 1) }, { ...s, pts: A.slice(pi) }])) }, { name: sub.closed ? 'Open the line' : 'Close the line', run: put((s) => [{ ...s, closed: !s.closed }]) }, n.subs.length > 1 && { name: 'Delete this line', run: put(() => []) }, { name: 'Delete the point', keys: 'Del', bad: true, run: put((s) => [{ ...s, pts: A.filter((_, j) => j !== pi) }]) }, null, { name: 'Done with points', keys: 'Esc', run: () => set({ tool: 'select' }) }];
 };
 /** The rows, columns and cells of a table. */
@@ -67,7 +68,7 @@ export function layerActs(at?: { x: number; y: number }): Acts {
     { name: 'Order', more: () => [{ name: 'To the front', keys: 'Shift ]', run: () => order('front') }, { name: 'Forward', keys: ']', run: () => order('forward') }, { name: 'Backward', keys: '[', run: () => order('backward') }, { name: 'To the back', keys: 'Shift [', run: () => order('back') }] },
     { name: 'Align', more: () => [...([['l', 'Left'], ['c', 'Centre'], ['r', 'Right'], ['t', 'Top'], ['m', 'Middle'], ['b', 'Bottom']] as const).map(([k, name]) => ({ name, run: () => align(k) })), null, { name: 'Spread across', off: s.length < 3, run: () => spread('x') }, { name: 'Spread down', off: s.length < 3, run: () => spread('y') }, null, { name: 'Mirror sideways', run: () => flip('x') }, { name: 'Mirror upside down', run: () => flip('y') }] },
     { name: 'Blend', more: () => BLEND_SETS.map(([name, l]) => ({ name, more: () => l.map((b) => ({ name: blendName(b), on: n.blend === b, run: () => patch(get().sel, { blend: b }) })) })) },
-    s.length > 1 && s.some(canPath) && { name: 'Cut to the shape on top', run: () => cutWith() }, s.length === 1 && !!n.cut && { name: 'Take the cutting shape out', run: () => uncut(n.id) },
+    s.length > 1 && s.some(canPath) && { name: 'Cut to the shape on top', run: () => cutWith() }, s.every(canPath) && (s.some((x) => x.type === 'path' && !!twinOf(curPage().nodes, x)) ? { name: 'Let the mirrored pair go', run: untwin } : { name: 'Mirrored copy that follows', run: mirrorTwin }), s.length === 1 && !!n.cut && { name: 'Take the cutting shape out', run: () => uncut(n.id) },
     s.length === 1 && { name: 'Mask', more: () => maskActs(n) }, { name: 'Blend into the background', off: !s.some((x) => x.type === 'image' && !!x.asset), more: () => [{ name: 'Seamless', run: seamless }, { name: 'Take on the light and colours', run: () => matchBehind() }, null, { name: 'Soft edge, a little', run: () => softEdge(0.06) }, { name: 'Soft edge', run: () => softEdge(0.16) }, { name: 'Soft edge, a lot', run: () => softEdge(0.4) }, null, { name: 'Paint it in by hand', run: () => set({ tool: 'melt', brush: { ...get().brush, name: 'Melt into background', as: 'melt', size: Math.max(20, Math.round(Math.min(n.w, n.h) / 5)), hard: 0, build: 0.35, flow: 1, tip: 'round' } }) }] }, { name: 'Only show on the layer below', on: s.every((x) => x.clip), run: clipTo }, s.length === 1 && n.type !== 'field' && n.type !== 'redact' && { name: 'Colour and effects', more: () => colourActs(n) },
     null,
     s.length > 1 && s.every(canPath) && { name: 'Combine shapes', more: () => ([['union', 'Join'], ['difference', 'Subtract'], ['intersection', 'Overlap'], ['xor', 'Exclude']] as const).map(([k, name]) => ({ name, run: () => void combine(k) })) }, s.length > 1 && { name: 'Group', keys: 'Ctrl G', run: group }, s.length > 1 && s.some((x) => x.type === 'group') && { name: 'Ungroup', keys: 'Ctrl Shift G', run: ungroup },
