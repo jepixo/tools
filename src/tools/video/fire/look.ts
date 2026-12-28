@@ -105,12 +105,15 @@ const UP: V3[] = [[0, 1, 0], [0.8, 0.5, 0.33], [-0.7, 0.5, 0.5], [-0.1, 0.45, -0
 const RAYS = 3, FEWER = 2;
 export class Painter {
   private light?: Tex; private around?: Tex; private q?: Grid; private light2?: Tex; private thicker?: Tex; private codes = new Map<string, string>(); private l?: Grid; private e?: Grid; private glow: Tex[] = []; private raw: Tex[] = []; private chain: Tex[] = []; private size = ''; /** How big the picture is that the rays make. It has as many points as the cubes need, and is then drawn larger. */ private rays?: Pair; private lit = ''; private none: Tex;
+  /** What belongs to the size before this one, for a scene where a mirror shows the fire too: then two sizes take turns. */ private spare?: { size: string; raw: Tex[]; chain: Tex[]; rays?: Pair };
   constructor(private card: Card, private s: Solver) { this.none = card.tex(1, 1); }
+  /** The last picture as light, before it is made fit for a screen. */ get bare() { return this.raw[0]; }
   private glints = new Map<number, Float32Array>(); private glint(kelvin: number) { let r = this.glints.get(kelvin); if (!r) { if (this.glints.size > 20) this.glints.clear(); this.glints.set(kelvin, (r = flames({ kelvin, contrast: 1.6 } as Colours))); } return r; }
-  drop() { this.card.free(this.light, this.around, this.light2, this.thicker, ...this.glow, ...this.raw, this.rays, ...this.chain, this.none); }
+  drop() { this.card.free(this.light, this.around, this.light2, this.thicker, ...this.glow, ...this.raw, this.rays, ...this.chain, ...(this.spare ? [...this.spare.raw, ...this.spare.chain, this.spare.rays] : []), this.none); }
   private room(w: number, h: number) {
     const c = this.card; if (!this.light) { const m = this.s.m.n, k = Math.max(1, Math.round((Math.max(...m) / 48) * 2) / 2), low = (q: number) => gridOf(m.map((x) => Math.max(4, Math.ceil(x / q))) as V3); this.l = low(k); this.e = low(Math.max(2, Math.round(Math.max(...m) / 28))); this.q = gridOf(m.map((x) => Math.ceil(x / WIDE)) as V3); this.around = c.tex(this.q.w, this.q.h, 'rgba8', false); this.light = c.tex(this.l.w, this.l.h); this.glow = Array.from({ length: 4 }, () => c.tex(this.e!.w, this.e!.h)); }
-    if (this.size === `${w}x${h}`) return; this.size = `${w}x${h}`; c.free(...this.raw, ...this.chain); this.raw = [c.tex(w, h)]; this.chain = []; let [a, b] = [w, h]; for (let i = 0; i < 6 && Math.min(a, b) > 8; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.chain.push(c.tex(a, b), c.tex(a, b)); }
+    if (this.size === `${w}x${h}`) return; const had = this.spare, now = `${w}x${h}`; this.spare = this.size ? { size: this.size, raw: this.raw, chain: this.chain, rays: this.rays } : undefined; if (had?.size === now) { this.size = now; this.raw = had.raw; this.chain = had.chain; this.rays = had.rays; return; }
+    if (had) c.free(...had.raw, ...had.chain, had.rays); this.size = now; this.rays = undefined; this.raw = [c.tex(w, h)]; this.chain = []; let [a, b] = [w, h]; for (let i = 0; i < 6 && Math.min(a, b) > 8; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.chain.push(c.tex(a, b), c.tex(a, b)); }
   }
   /** The same words for the same nodes, so that they are only put together once. */
   private code(name: string, s: Skin | undefined, make: () => string) { const k = `${name}/${s?.ids.join() ?? ''}/${s?.code ?? ''}`; let c = this.codes.get(k); if (!c) { if (this.codes.size > 24) this.codes.clear(); this.codes.set(k, (c = make())); } return c; }
