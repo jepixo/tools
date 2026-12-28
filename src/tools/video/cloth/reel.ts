@@ -19,7 +19,8 @@ class Crew {
     try { this.worker = new Worker(new URL('./cloth.worker.ts', import.meta.url), { type: 'module' }); } catch (e) { this.stay(e instanceof Error ? e.message : String(e)); return; } const w = this.worker;
     w.onmessage = ({ data }: MessageEvent<Reply>) => { clearTimeout(this.clock); if (!this.told) { this.told = true; if (this.here) { this.here = undefined; this.line = []; this.why = ''; this.anew(); return; } } if (!this.here && !data.ready) this.on(data); };
     w.onerror = (e) => { clearTimeout(this.clock); w.terminate(); this.worker = undefined; if (!this.here) { this.stay(e.message || 'Its worker did not load'); this.anew(); } };
-    this.clock = setTimeout(() => { if (this.told || this.here) return; this.stay('Its worker does not answer'); this.anew(); }, PATIENCE);
+    // In small bits: while the page is held up by its own picture, an answer may lie there unread, and that is no reason to give up on the worker.
+    let left = 10; const wait = () => { this.clock = setTimeout(() => { if (this.told || this.here) return; if (--left) { wait(); return; } this.stay('Its worker does not answer'); this.anew(); }, PATIENCE / 10); }; wait();
   }
   private stay(why: string) { this.why = why; console.warn(`Cloth is worked out in the page itself. ${why}`); this.here = new Desk((r) => this.on(r)); }
   send(o: Order) { if (!this.here) { this.worker!.postMessage(o); return; } this.line.push(o); if (!this.busy) this.work(); }
