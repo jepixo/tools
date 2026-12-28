@@ -52,7 +52,7 @@ export class Runs {
     const step = () => { const i = work.steps + run.skip - pre, m = q.at(q.from + Math.max(0, i) / time.rate), s = kind.sim(m, q.step.id); if (s) work.step(m, q, i / time.rate + time.before, kind.timing(m, s).speed / time.rate); };
     const keep = beat >= 0 && !q.under && !q.picture && !work.held && (time.rate < 1e-3 || b.jumps) ? this.filmOf(q, now, name, beat, sig, frame) : undefined, had_ = keep?.film.find(keep.n, keep.word); if (had_) return this.replay(b, name, had_, `kept/${keep!.n}/${keep!.word}`);
     // Standing still it draws the full one, but what is kept has to know of a change right away.
-    if (q.how === 'still' && q.fps && this.films.has(`${q.layer}/${name}`)) this.filmOf(q, now, name, Math.floor(q.t * q.fps + 1e-3), sig, frame)?.film.check();
+    if (q.how === 'still' && q.fps && this.films.has(`${q.layer}/${name}`)) this.filmOf({ ...q, how: 'live' }, now, name, Math.floor(q.t * q.fps + 1e-3), sig, frame)?.film.check();
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else over(); }
     const film = q.how === 'exact' ? undefined : work.film?.(now, q, sig); if (film?.all && (!live || !work.held)) { b.skip = want - work.steps; b.clean = false; } b.jumps = !!film?.all;
     // The film waits for its cloth. Meanwhile it shows what there is.
