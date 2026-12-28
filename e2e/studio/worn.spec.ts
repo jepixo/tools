@@ -1,0 +1,22 @@
+import { type Page } from '@playwright/test';
+import { choose, expect, menu, seek, shut, still, test } from './kit';
+
+/* Sewing patterns of the shared canvas in a video: a Pattern node points at one, and a person wears it. */
+type Node = { id: string; [k: string]: any };
+const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
+const nodes = (page: Page): Promise<Node[]> => page.evaluate(() => (window.S().project.clips.at(-1)?.nodes ?? []).map(({ baked: _, ...n }: any) => n));
+const lay = async (page: Page, l: Node[]) => { await page.evaluate((l) => { const s = window.S(); s.onNodes(s.project.clips.at(-1).id, () => l, `l${Math.random()}`, 'nodes'); }, l); await page.waitForTimeout(300); };
+const exact = async (page: Page, t: number): Promise<number[]> => { await seek(page, t); return page.evaluate(async () => { const b = await createImageBitmap(await window.S().engine.photo()), c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d')!; g.drawImage(b, 0, 0, 64, 36); return [...g.getImageData(0, 0, 64, 36).data]; }); };
+const apart = (a: number[], b: number[]) => a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length;
+const cut = async (page: Page) => (await nodes(page)).find((n) => n.op === 'clothcut');
+
+test('a dress is opened as a pattern on the canvas, and is worn as it is drawn there', async ({ vid: page }) => {
+  test.setTimeout(400_000); page.setDefaultTimeout(60_000); await still(page, '#000000'); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await page.evaluate(() => window.S().show('nodes', { mode: 'nodes' })); await page.locator('.ng-view:visible').first().waitFor(); await page.waitForTimeout(500);
+  await menu(page, page.locator('.ng-node[data-node="z"]').first()); await choose(page, 'Add a node', 'Cloth', 'Mannequin in a drawn dress'); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'clothbody'), { timeout: 60_000 }).toBe(true); await shut(page);
+  const l = await nodes(page); await lay(page, l.map((n) => (n.op === 'clothpiece' ? { ...n, v: { ...n.v, 's.clothpiece.detail': 20 } } : n))); const before = await exact(page, 2);
+  await page.getByRole('button', { name: 'Open the pattern' }).first().click(); await expect(page.locator('.pt-seams')).toHaveAttribute('data-seams', '18'); await expect.poll(async () => !!(await cut(page))?.asset).toBe(true); await page.waitForTimeout(1500); await shot(page, 'worn-canvas');
+  const same = await exact(page, 2); expect(apart(before, same)).toBeLessThan(1.5); await shot(page, 'worn-same');
+  // Everything is taken off the canvas, and then put back.
+  await page.locator('.stage').first().click({ position: { x: 90, y: 30 } }); await page.keyboard.press('v'); await page.keyboard.press('Control+a'); await page.keyboard.press('Delete'); await expect(page.locator('.pt-seams')).toHaveAttribute('data-seams', '0'); await page.waitForTimeout(800); const bare = await exact(page, 2); expect(apart(bare, same)).toBeGreaterThan(2); await shot(page, 'worn-bare');
+  await page.keyboard.press('Control+z'); await expect(page.locator('.pt-seams')).toHaveAttribute('data-seams', '18'); await page.waitForTimeout(800); expect(apart(await exact(page, 2), same)).toBeLessThan(0.5);
+});
