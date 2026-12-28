@@ -189,7 +189,7 @@ export function weak(s: Solved): { spots: Map<number, number>; shots: { off: num
   const by = s.shots.map((): number[] => []), spots = new Map<number, number>(); for (const { id, p } of s.points) { const way = s.paths[id], l: number[] = []; if (!way) continue; for (let i = 0; i < way.at.length; i += 2) { const k = way.from + i / 2; if (k >= s.shots.length) break; const [u, v, z] = onPicture(s, s.shots[k], p); if (!(z > 0)) continue; const e = Math.hypot(u - 0.5 - way.at[i], (v - 0.5) * s.high - way.at[i + 1]) * 1920; l.push(e); by[k].push(e); } if (l.length) spots.set(id, median(l)); }
   return { spots, shots: by.map((l) => ({ off: l.length ? median(l) : 99, n: l.length })) };
 }
-/** A flat ground, and how many meters one step in the scene is, once somebody said so. */
+/** A flat ground, and how many metres one step in the scene is, once somebody said so. */
 export interface Ground { o: V3; n: V3 }
 /** The ground from the surface at one place: it grows as far as spots lie on it, so that many of them hold it still. */
 export function groundOf(s: Solved, quad: V3[]): Ground {
