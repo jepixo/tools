@@ -56,3 +56,25 @@ A walk through a forest, filmed upright (Pexels, 4 s, 2128 marks): the whole pic
 - On a straight road the lens can hardly be told from the film: it came out between 0.8 and 1.3 where 0.9 is right. An unusual lens has to explain more to win.
 - Pictures between two that were looked at lie half way, so a very long piece loses the smallest bumps.
 - Rolling shutter is not undone. On the road film it made no difference that could be measured.
+
+## A flat thing that moves by itself
+
+`flat.ts` holds onto four corners on something flat, like a sign, a screen or the back of a car.
+
+1. `rough` follows spots from picture to picture, at 512 wide. It is quick, but small errors add up and it jumps where the spots change.
+2. The clip is gone through once more, up to 1920 wide, and only the part around the corners is kept. `flatten` looks at the flat thing from straight ahead in every picture and lays each picture over many others: right next to it, up to 89 pictures away, and the one the corners were put in. Each of these gives the difference and how sure it is. All of them are solved together, three times over, so nothing is worked out picture by picture and nothing drifts.
+3. `shapeOf` finds what the flat thing is a part of. With the flat part held still, everything else on the same thing only slides a little, all in the same direction in one picture, and further the deeper it sits. One slide for each picture and one depth for each spot are fitted to all spots at once. What does not fit is the background. Then a grid of places is tried at all depths, to fill in between the spots.
+4. `along` gives the way of one place. Inside the corners it goes with the flat part, next to it at the depth found there. So a text on the roof of a car goes with the roof, though the corners are on its back.
+
+Measured on 5 seconds of a dark car that drives off, against the middle of its bright number plate, found in each picture without any tracking. Pixels at 1920 wide:
+
+| | Before | Now |
+| --- | --- | --- |
+| Step from picture to picture, 95 of 100, last 2 seconds | 2.55 | 0.31 |
+| Shaking of letters on the roof, 95 of 100, last 2 seconds | 6.51 | 0.57 |
+| Furthest the surface is off | 10.1 | 0.7 |
+| Mark on the roof antenna after 5 seconds | about 20 off | about 2 off |
+
+On a drawn van with known places the corners are off by 0.06 pixels in the middle and 0.12 at most, in pictures 400 wide.
+
+What it does not do yet: when the corners are put in the middle of the clip, the depth of the roof comes out less exact there (about 13 pixels off after 2.6 seconds). Glass shows things behind it, so depths found on windows are often too large.

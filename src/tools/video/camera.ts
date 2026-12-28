@@ -4,7 +4,7 @@ import { goTo } from './track';
 
 export const WIDE = 512;
 export interface Path { /** The first picture it was seen in. */ from: number; /** x and y for each picture after that, as shares of the picture's width, counted from its middle. */ at: number[] }
-type Grey = Float32Array; interface Level { d: Grey; w: number; h: number }
+export type Grey = Float32Array; interface Level { d: Grey; w: number; h: number }
 export type M3 = [number, number, number, number, number, number, number, number, number]; export type V3 = [number, number, number];
 export interface Shot { r: M3; t: V3 }
 export interface Point { id: number; p: V3 }
