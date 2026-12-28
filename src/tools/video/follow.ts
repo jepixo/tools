@@ -5,6 +5,7 @@ import { RIDE, ride } from './fire/ride';
 import { oversOf, placesOf, ratioOf, still, type Asset, type Clip, type Layer, type Place, type Project, type TextItem } from './model';
 import type { ColourNode, Pt } from './nodes';
 import { LIT, SIDES } from './placing';
+import { FILMED } from './render/nodes';
 import { anchorOf, aroundAt, chainOf, spotAt, untouched, type Chain, type Spot, type Track } from './place';
 
 /* Lets what is wired to a place go along with it. The nodes for tracking say what hangs where. Before a moment of a layer is drawn, they are taken out of its graph again, and what they stand for is written into the settings of the layer and its nodes. So nothing that draws has to know about them. */
@@ -64,6 +65,16 @@ function standing(l: ColourNode[], n: ColourNode, s: Spot, v: View): ColourNode[
   return [...(lens ? [{ ...lens, within: n.within }] : []), { ...n, v: { ...n.v, ...set, 's.fire.turn.y': (n.v['s.fire.turn.y'] ?? 0) - s.spin }, ins: { ...ins, ...(lens ? { eye: lens.id } : eye && !cam ? { eye } : {}) } }];
 }
 
+/** A 3D scene that stands on a place, seen through the camera of the film. Its floor is the ground there, and the Place is as wide as the space that the scene shows. */
+function filmed(n: ColourNode, c: Chain, track: Track, v: View): ColourNode {
+  const { on: _, ...ins } = n.ins ?? {}, a = aroundAt(track, c, v.now); void _; if (!a) return { ...n, ins }; type V = [number, number, number]; const dot = (p: V, q: V) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], add = (p: V, q: V, k: number): V => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k], unit = (p: V): V => { const l = Math.hypot(...p) || 1; return [p[0] / l, p[1] / l, p[2] / l]; }, cross = (p: V, q: V): V => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  // The sides of the scene as the camera sees them: right, down and ahead.
+  const Y = unit(a.up), flat = add(a.side, Y, -dot(a.side, Y)), X = Math.hypot(...flat) > 0.05 ? unit(flat) : unit(cross(Y, Math.abs(Y[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])), Z = cross(X, Y), into = (d: V): V => [dot(d, X), dot(d, Y), dot(d, Z)], long = n.v['s.scene3d.size.x'] ?? 2;
+  // What the middle and the sides of the layer's picture look at. A film that is moved, turned or cropped is only a straight way off.
+  const o = v.put([0, 0]), u = v.put([1, 0]), w = v.put([0, 1]), [ax, ay, bx, by] = [u[0] - o[0], u[1] - o[1], w[0] - o[0], w[1] - o[1]], m = ax * by - ay * bx || 1, ray = (P: number, Q: number): V => { const p = P - o[0], q = Q - o[1]; return [((p * by - q * bx) / m - 0.5) / a.lens, (((q * ax - p * ay) / m - 0.5) * track.high) / a.lens, 1]; }, mid = ray(0.5, 0.5), right = add(ray(1, 0.5), mid, -1), high = add(ray(0.5, 0), mid, -1), tall = Math.hypot(...high), eye = into(a.at).map((x) => -x * long) as V, val = [...eye, ...into(unit(right)), ...into(unit(high)), ...into(mid), tall];
+  return { ...n, ins, v: { ...n.v, ...Object.fromEntries(FILMED.map((k, i) => [k, val[i]])) } };
+}
+
 /** A light on the film from a fire that stands on a place: what each pixel looks at, and where the flames are. */
 function shining(n: ColourNode, c: Chain, track: Track, v: View): ColourNode {
   const { on: _, ...ins } = n.ins ?? {}, a = aroundAt(track, c, v.now), s = spotAt(track, c, v.now); void _; if (!a || !s) return { ...n, ins };
@@ -79,7 +90,7 @@ export function follow<T extends object>(at: T, raw: object, t: number): T {
   const go = l.find((n) => n.op === 'goes' && !n.off && n.ins?.on), on = go && 'x' in x ? found(go.ins!.on) : undefined; if (on) x = carried(d!, x as Clip | TextItem, on.c, on.track, t);
   const nodes = x.nodes!.flatMap((n): ColourNode[] => {
     if (n.op === 'pinned' && n.kind === 'shade') { const pic = n.ins?.pic ?? 'in', f = n.off ? undefined : found(n.ins?.on), v = f && viewOf(d!, x, t, f.track), tall = v && tallOf(d!, l, pic, v.high), s = v && spotAt(f.track, f.c, v.now, tall), q = s && !s.behind ? s.quad?.map(v!.put) : undefined, { kind: _k, op: _o, ins: _i, port: _p, ...rest } = n; void [_k, _o, _i, _p]; const value = q ? q.flat() : f ? AWAY : undefined; return [{ ...rest, from: [pic], ...(n.off || !value ? { off: true, v: {} } : { fx: 'pin', v: { ...Object.fromEntries(PIN.map((k, i) => [`f.pin.${k}`, value[i]])), 'f.pin.fine': 1 } }) }]; }
-    if (isTracking(n)) return []; if (n.op === 'firelight') { const f = found(n.ins?.on), v = f && viewOf(d!, x, t, f.track), { on: _, ...ins } = n.ins ?? {}; void _; return [v ? shining(n, f.c, f.track, v) : { ...n, ins }]; } if (n.op !== 'fire' || !n.ins?.on) { return n.op === 'fire' && n.ins?.eye && l.find((m) => m.id === n.ins!.eye.split(':')[0])?.op === 'tracker' ? [{ ...n, ins: Object.fromEntries(Object.entries(n.ins).filter(([k]) => k !== 'eye')) }] : [n]; }
+    if (isTracking(n)) return []; if (n.op === 'firelight') { const f = found(n.ins?.on), v = f && viewOf(d!, x, t, f.track), { on: _, ...ins } = n.ins ?? {}; void _; return [v ? shining(n, f.c, f.track, v) : { ...n, ins }]; } if (n.op === 'scene3d' && n.ins?.on) { const f = found(n.ins.on), v = f && viewOf(d!, x, t, f.track), { on: _, ...ins } = n.ins; void _; return [v ? filmed(n, f.c, f.track, v) : { ...n, ins }]; } if (n.op !== 'fire' || !n.ins?.on) { return n.op === 'fire' && n.ins?.eye && l.find((m) => m.id === n.ins!.eye.split(':')[0])?.op === 'tracker' ? [{ ...n, ins: Object.fromEntries(Object.entries(n.ins).filter(([k]) => k !== 'eye')) }] : [n]; }
     const f = found(n.ins.on), v = f && viewOf(d!, x, t, f.track), s = v && spotAt(f.track, f.c, v.now); return s ? standing(x.nodes!, n, s, v!) : [{ ...n, ins: Object.fromEntries(Object.entries(n.ins).filter(([k]) => k !== 'on')) }];
   });
   // A layer whose graph held nothing else goes on as one without a graph.

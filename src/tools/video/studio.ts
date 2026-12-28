@@ -20,6 +20,7 @@ export interface ColourView { node: string; /** The graph worked on last. */ boa
 export interface Still { id: string; name: string; nodes: ColourNode[]; lut?: boolean }
 /** What every panel of the video studio works with. */
 export interface Studio {
+  /** Opens the sewing pattern of a node on the canvas. `how` makes another one for it first. */ pattern?: (layer: string, node: string, how?: string, /** Only changes the node. */ calm?: boolean) => void;
   engine: Engine; project: Project; assets: Asset[]; byId: Map<string, Asset>; sel: Selection; name: string; setName: (v: string) => void; total: number; theme: string;
   compact: boolean; playing: boolean; busy: boolean; recording: boolean; snap: boolean; loop: boolean; /** Squares where the picture is see-through. */ chess: boolean; setChess(on: boolean): void; quality: number; setQuality(q: number): void;
   setSnap: (v: boolean) => void; setLoop: (v: boolean) => void; select: (s: Selection) => void;
@@ -37,7 +38,7 @@ export interface Studio {
   gradeAll: (g: Grade) => void; cutAll: (id: string) => void; transition: (id: string, kind: TransitionKind | null) => void;
   browse: (kind: 'media' | 'audio') => void; take: (files: File[], put: boolean) => Promise<Asset[]>; place: (list: Asset[], at?: number, over?: boolean) => void; hide: (a: Asset) => void;
   addText: (style: Omit<TextItem, 'id' | 'start' | 'duration'>) => void; record: () => void; save: () => void;
-  /** Begins a drawing over the video at the playhead. */ draw: () => void; /** Lays a fire over the video at the playhead. Only a film can burn: the studios for still pictures have none. */ fire?: () => void;
+  /** Begins a drawing over the video at the playhead. */ draw: () => void; /** Lays a fire over the video at the playhead. Only a film can burn: the studios for still pictures have none. */ fire?: () => void; /** Lays one of the ready-made waters over it, the first one without a name. */ water?: (id?: string) => void;
   /** The main timeline, with all others in `lines`. */ root: Project; /** The timelines that are open, one inside the other. None means the main one is on the table. */ trail: Line[];
   /** Puts a timeline on the table. With a clip it opens at the moment the playhead is on. */ openLine: (id: string, clip?: string) => void; /** One step back, or to a timeline of the trail; '' is the main one. */ closeLine: (to?: string) => void; addLine: () => void;
   /** Makes a timeline of the chosen strip or of the marked part. */ fold: (of: 'sel' | 'range') => void; /** Puts what a strip holds back on this timeline. */ unfold: (clip: string) => void;

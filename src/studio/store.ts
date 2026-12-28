@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { assets } from './assets';
 import { follow, type Names } from '../tools/media/names';
 import { assetsOf, find, make, mapNodes, uid, walk, type Doc, type Mark, type Mode, type Node, type Page, type Rect, type Span } from './model';
+import { carried, twinned } from './twins';
 import { lively } from './alive';
 import { clipped } from './clips';
 import { keyed, moment, poseDoc } from './time';
@@ -11,7 +12,7 @@ import { merged } from '../tools/video/model';
 
 export type Tool = 'select' | 'hand' | 'text' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'line' | 'arrow' | 'pen' | 'pencil' | 'highlight' | 'whiteout' | 'redact' | 'table' | 'field' | 'check' | 'brush' | 'eraser' | 'blur' | 'bucket' | 'wand' | 'gradient' | 'pick' | 'crop' | 'nodes' | More;
 /** Tools of the full image studio. */
-export type More = 'marquee' | 'oval' | 'lasso' | 'quick' | 'magic' | 'clone' | 'heal' | 'smudge' | 'mixer' | 'melt' | 'dodge' | 'burn' | 'sponge' | 'sharpen' | 'zoom' | 'frame' | 'page' | 'measure';
+export type More = 'marquee' | 'oval' | 'lasso' | 'quick' | 'magic' | 'clone' | 'heal' | 'smudge' | 'mixer' | 'melt' | 'dodge' | 'burn' | 'sponge' | 'sharpen' | 'zoom' | 'frame' | 'page' | 'measure' | /** On sewing patterns. */ 'sew' | 'dart';
 /** Everything a brush can do. Whatever is left out keeps its plain value. */
 export interface Brush {
   size: number; hard: number; /** How strong the whole stroke is. */ flow: number; tolerance: number; name?: string;
@@ -76,7 +77,7 @@ function followed(doc: Doc, was: Doc, extra: Partial<State>): Partial<State> {
 }
 /** Apply an edit. Calls sharing a `key` within a second (or one gesture) fold into one undo step. */
 export function edit(fn: (d: Doc) => Doc, key = '', extra: Partial<State> = {}) {
-  const made = fn(s.doc), doc = made === s.doc ? made : poseDoc(relay(clipped(keyed(lively(calledAnew(made, s.doc), s.doc), s.doc), s.doc), s.doc)); if (doc === s.doc) { if (Object.keys(extra).length) set(extra); return; }
+  const made = carried(twinned(fn(s.doc), s.doc), s.doc), doc = made === s.doc ? made : poseDoc(relay(clipped(keyed(lively(calledAnew(made, s.doc), s.doc), s.doc), s.doc), s.doc)); if (doc === s.doc) { if (Object.keys(extra).length) set(extra); return; }
   const now = performance.now(); const fold = key && key === lastKey && (now - lastAt < 1000 || key.startsWith('g:'));
   if (!fold) { past.push({ doc: s.doc, sel: s.sel, page: s.page }); future = []; if (past.length % 10 === 0 || !key) queueMicrotask(trim); }
   lastKey = key; lastAt = now; set({ doc, saved: false, past: past.length, future: 0, ...extra, ...followed(doc, s.doc, extra) });

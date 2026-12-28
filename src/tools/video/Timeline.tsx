@@ -14,6 +14,8 @@ import type { Engine } from './engine';
 import type { ColourNode } from './nodes';
 import { PEAKS, dragged, endOf, inside, lengthOf, lifted, oversOf, placeOf, placesOf, rowsOf, stackOf, wholeOf, type Asset, type Clip, type Grip, type Project, type Selection } from './model';
 import { isQuiet } from './sound';
+import { Ready } from './keep/Ready';
+import { keeps } from './keep/wires';
 
 const HEAD = 52, OPEN = 272, PAD = 14, TALL = 58;
 export { DRAG_TYPE } from './studio';
@@ -41,7 +43,7 @@ export const Timeline: React.FC<{
   const dragging = useRef(false), pinch = useRef<{ far: number; pps: number } | null>(null);
   const wide = !compact && Object.entries(folds).some(([k, v]) => v && !k.includes('/')), head = compact ? 0 : wide ? OPEN : HEAD, pad = compact ? view / 2 : PAD;
   const shown = useMemo(() => (drag && !(drag.sel.kind === 'clip' && drag.grip === 'move') ? dragged(project, drag.sel, drag.grip, drag.d, assets) : project), [project, drag, assets]);
-  const places = placesOf(shown.clips), total = endOf(shown), width = pad + total * pps + (compact ? view / 2 : Math.max(200, view * 0.4));
+  const sims = keeps(project), places = placesOf(shown.clips), total = endOf(shown), width = pad + total * pps + (compact ? view / 2 : Math.max(200, view * 0.4));
   // Trimming the front of a clip keeps its end still under the hand; the gap closes when it is let go.
   const lead = drag?.sel.kind === 'clip' && drag.grip === 'left' ? drag.sel.id : '', from = places.findIndex((p) => p.clip.id === lead);
   const slack = lead ? lengthOf(project.clips.find((c) => c.id === lead)!) - lengthOf(shown.clips.find((c) => c.id === lead)!) : 0;
@@ -111,7 +113,7 @@ export const Timeline: React.FC<{
       <div key={id} role="button" tabIndex={0} aria-label={name} aria-pressed={is(kind, id)} data-id={id} className={cx('ms-item', `is-${kind}`, goal === id && 'is-goal', extra, is(kind, id) && 'is-sel', up && 'is-lifted', len * pps < 26 && 'is-slim')} style={{ left: left(start), width: Math.max(3, len * pps - 2), transform: up ? `translate(${drag!.d * pps}px, ${drag!.dy ?? 0}px)` : undefined }}
         onContextMenu={(e) => menuOf(e, { kind, id }, name)} onDoubleClick={kind === 'clip' && !compact ? () => onOpen(id) : undefined}
         onPointerDown={(e) => begin(e, { kind, id }, 'move')} onKeyDown={(e) => { if (e.key === 'Enter') onSelect({ kind, id }); }}>
-        {inner}{marks(kind, id, start, len)}<i className="ms-grip" onPointerDown={(e) => begin(e, { kind, id }, 'left')} /><i className="ms-grip is-r" onPointerDown={(e) => begin(e, { kind, id }, 'right')} />
+        {inner}{kind !== 'audio' && sims && <Ready engine={engine} id={id} pps={pps} long={len} />}{marks(kind, id, start, len)}<i className="ms-grip" onPointerDown={(e) => begin(e, { kind, id }, 'left')} /><i className="ms-grip is-r" onPointerDown={(e) => begin(e, { kind, id }, 'right')} />
       </div>
     );
   };

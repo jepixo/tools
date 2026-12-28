@@ -1,5 +1,5 @@
 import { turned } from './look';
-import { Particles, type Swarm } from './particles';
+import { type Glow, Particles, type Swarm } from './particles';
 import { BLOCK, Card, gridOf, type Grid, type Pair, type Tex, type V3, type Val } from './grid';
 
 /** Fire and smoke in a box of air. Each step carries everything along with the air, burns fuel, pushes the air around, and then takes
@@ -146,6 +146,8 @@ const list = (most: number, each: number, l: number[][]) => { const d = new Floa
 export const cubesOf = (b: Box): V3 => { const long = Math.max(...b.size), eight = (x: number) => Math.max(16, Math.round((x / long) * b.detail / 8) * 8); return b.size.map(eight) as V3; };
 
 type Level = { g: Grid; p: Pair; solid?: Tex };
+/** Where a fire was at one step. */
+export interface State { l: Tex[]; sparks: { id: string; cap: number; glow: Glow; counts: number[]; l: Tex[] }[]; steps: number; time: number; full: boolean }
 export class Solver {
   readonly n: Grid; readonly m: Grid; readonly h: number; readonly size: V3; private v: Pair; private d: Pair; private carried: Tex; private mid: Tex; private f: Tex; private curl: Tex; private levels: Level[] = []; private blank: Tex; private whirls: Tex; /** Blocks of four fine cubes, which of them have smoke, and which can have some after a step. */ readonly k: Grid; readonly busy: Tex; private soon: Tex; private wg = gridOf([CURLS + 1, CURLS + 1, CURLS + 1]); /** Sparks by the node they come from. */ readonly sparks = new Map<string, { its: Particles; glow: Swarm['glow'] }>(); /** Whether there has been anything in the box. */ private full = false; /** Steps made since the start. */ steps = 0; time = 0;
   constructor(readonly card: Card, readonly box: Box) {
@@ -157,7 +159,14 @@ export class Solver {
   get smoke() { return this.d.a; } get flow() { return this.v.a; }
   /** Bytes it takes up on the graphics card. */
   get bytes() { return (this.n.w * this.n.h * 5 + this.m.w * this.m.h * 3) * 8 + this.levels.reduce((a, l) => a + l.g.w * l.g.h * 16, 0); }
-  reset() { this.card.clear(this.busy, this.curl, this.mid, this.v.a, this.v.b, this.d.a, this.d.b, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.steps = 0; this.time = 0; this.full = false; this.sparks.forEach((x) => x.its.reset()); }
+  /** Counts how often it began anew, so that nobody takes step 30 of now for step 30 of before a change. */ life = 0;
+  reset() { this.life++; this.card.clear(this.busy, this.curl, this.mid, this.v.a, this.v.b, this.d.a, this.d.b, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.steps = 0; this.time = 0; this.full = false; this.sparks.forEach((x) => x.its.reset()); }
+  private get keeps() { return [this.busy, this.curl, this.mid, this.v.a, this.d.a, ...this.levels.map((l) => l.p.a)]; }
+  /** Bytes of one state on the graphics card. */ get weight() { return [...this.keeps, ...[...this.sparks.values()].flatMap((x) => x.its.keeps)].reduce((a, x) => a + x.w * x.h * (x.form === 'rgba32' ? 16 : 8), 0); }
+  /** Everything that the next step depends on, so that it can go on from here later as if nothing had been in between. */
+  save(): State { const sparks = [...this.sparks].map(([id, x]) => ({ id, cap: x.its.cap, glow: x.glow, counts: x.its.counts, l: this.card.twins(x.its.keeps).l })); return { l: this.card.twins(this.keeps).l, sparks, steps: this.steps, time: this.time, full: this.full }; }
+  load(s: State) { this.life++; s.l.forEach((x, i) => this.card.copy(x, this.keeps[i])); this.steps = s.steps; this.time = s.time; this.full = s.full; for (const [id, x] of [...this.sparks]) if (s.sparks.find((y) => y.id === id)?.cap !== x.its.cap) { x.its.drop(); this.sparks.delete(id); } for (const y of s.sparks) { let x = this.sparks.get(y.id); if (!x) this.sparks.set(y.id, (x = { its: new Particles(this.card, y.cap), glow: y.glow })); x.its.counts = y.counts; y.l.forEach((t, i) => this.card.copy(t, x!.its.keeps[i])); } }
+  free(s: State) { this.card.free(...s.l, ...s.sparks.flatMap((x) => x.l)); }
   drop() { this.sparks.forEach((x) => x.its.drop()); this.sparks.clear(); this.card.free(this.v, this.d, this.carried, this.mid, this.f, this.curl, this.blank, this.whirls, this.busy, this.soon, this.last?.g, ...this.levels.flatMap((l) => [l.p, l.solid])); }
 
   /** Counts how often it began anew, so that nobody takes step 30 of now for step 30 of before a change. */ begun = 0;
