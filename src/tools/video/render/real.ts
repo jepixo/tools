@@ -1,7 +1,7 @@
 import { type Gpu, HEAD, type Tex, type Val, once } from './gpu';
 import { BARE, BITTEN, BOUNCE, DRESS, FILM, PRINTED, GRAIN, LAMPS, POINT, ROOM, STUFF } from './light';
 import { Focus } from './focus';
-import { bends, BURNING, isCloth, large, TABLE, tabled, throws, ways } from './later';
+import { bends, BURNING, dyed, isCloth, large, TABLE, tabled, throws, ways } from './later';
 import type { Around } from './room';
 import { type Scene, type Thing, type V3, wordOf } from './scene';
 import { CEL, INK, NEAR_INK, partsOf, PLACE as MARK } from './toon';
@@ -43,7 +43,7 @@ vec3 lit(Pt s){vec3 sum=vec3(0.),shine=vec3(0.);float nv=max(dot(s.n,s.v),0.),op
 const MIRROR = (burns: boolean) => `uniform int CATCH,BEHIND,ME;${RAYS}${BURNING(burns)}${TABLE}vec3 plain(Pt s){vec3 c=vec3(0.);for(int i=0;i<MANY;i++){float f;vec4 l=lamp(i,s.p,f);float k=dot(s.n,l.xyz)*l.w;if(k>0.)c+=LC[i].rgb*k*(glance(i,s.p+s.g*SLIP)+gathered(i,s.p));}vec3 r=reflect(-s.v,s.n);return s.base*(1.-s.metal)*(c+sky(s.n)*.75)+room(r,max(s.rough,.2))*gleam(f0Of(s),s.rough,max(dot(s.n,s.v),0.))+(s.metal>0.?s.base*c*s.metal*.25:vec3(0.));}
 /** What comes from a side. \`found\` says whether a thing or the ground was there. */
 vec3 comes(vec3 p,vec3 d,float rough,out float found,out float far){Hit h=meet(p,d,1e4,.5);float e=below(p,d);found=1.;far=h.t;Pt s;if(e>0.&&e<h.t){vec3 q=p+d*e;far=e;float k=CATCH>0?0.:fades(q);if(k>0.){s=earth();s.p=q;s.v=-d;s.n=s.g=vec3(0.,1.,0.);s.t=vec3(1.,0.,0.);found=k;return mix(backdrop(d),plain(s),k);}}
-  if(h.stuff<0){found=0.;return room(d,rough);}s=made(h.stuff);s.p=p+d*h.t;s.v=-d;s.n=h.n;s.g=h.g;if(dot(s.g,d)>0.){s.g=-s.g;s.n=-s.n;}s.t=spin(s.n);if(s.clear>.5)return room(reflect(d,s.n),0.)*.25+backdrop(d)*s.base*.75;return plain(s)+TT(3,h.stuff).rgb;}
+  if(h.stuff<0){found=0.;return room(d,rough);}s=made(h.stuff);s.p=p+d*h.t;s.v=-d;s.n=h.n;s.g=h.g;if(dot(s.g,d)>0.){s.g=-s.g;s.n=-s.n;}s.t=spin(s.n);if(s.clear>.5)return room(reflect(d,s.n),0.)*.25+backdrop(d)*mix(vec3(1.),s.base,clamp(TT(2,h.stuff).w/.66,0.,1.))*.75;return plain(s)+TT(3,h.stuff).rgb;}
 vec3 comes(vec3 p,vec3 d,float rough,out float found){float far;vec3 c=comes(p,d,rough,found,far);vec4 f=burning(p,d,far);found=max(found,f.a);return c*(1.-f.a)+f.rgb;}
 /** Through glass, and how much of what the picture will be laid over shows through: in, perhaps thrown back inside once or twice, and out again. */
 vec3 across(Pt s,float bend,out float bare){vec3 d=refract(-s.v,s.n,1./bend),p=s.p-d*SLIP*.02,left=vec3(1.);float f;LEFT_=ME;CLOSE_=SLIP*.05;for(int k=0;k<4;k++){Hit h=meet(p,d,1e4,.5);if(h.stuff<0||TT(4,h.stuff).a>0.)break;left*=exp(-DEEP*(1.-COL)*h.t*3.);p+=d*h.t;LEFT_=h.stuff;/* Rays meet a simpler net than the one that is drawn. Where that one lies further in, the way only comes into it here. */if(k==0&&h.stuff==ME&&dot(h.g,d)<0.){p+=d*SLIP*.02;continue;}vec3 n=dot(h.n,d)>0.?-h.n:h.n,e=refract(d,n,bend);bool out_=dot(e,e)>.01;d=out_?e:reflect(d,n);p-=d*SLIP*.02;if(out_)break;}vec3 c=comes(p,d,0.,f);LEFT_=-1;/* The film is only seen where the way goes on about as it came. Light that was bent far aside comes from the surroundings. */float k=BEHIND>0?0.:(1.-f)*smoothstep(.45,.85,dot(d,-s.v));bare=k*dot(left,vec3(.3333));return left*c*(1.-k);}
@@ -146,7 +146,7 @@ export class Real {
     // Drawn glass shows the finished drawing of everything else, bent.
     if (shown.some(glassy)) {
       if (this.under?.w !== to.w || this.under.h !== to.h) { gpu.free(this.under); this.under = gpu.tex(to.w, to.h, 'rgba8'); } gpu.into([this.under]); g.bindFramebuffer(g.READ_FRAMEBUFFER, room); g.blitFramebuffer(0, 0, to.w, to.h, 0, 0, to.w, to.h, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.FRAMEBUFFER, room); g.viewport(0, 0, to.w, to.h);
-      const p = gpu.prog(VERT, CEL(false, true, false, false, inked)); if (p) { gpu.use(p, { ...base, ...ways(at), UNDER: this.under }); g.enable(g.CULL_FACE); g.cullFace(g.BACK); for (const t of shown) if (glassy(t)) { gpu.set({ ...stuffed(t.stuff), zB: placed(t), THIN: 0, ID: shown.indexOf(t) + 1, LARGE: large(t), BALL: t.ball ? 1 : 0, LIQUID: t.liquid ? 1 : 0, MIDDLE: placed(t).slice(12, 15) }); stage.draw(t); } g.disable(g.CULL_FACE); }
+      const p = gpu.prog(VERT, CEL(false, true, false, false, inked)); if (p) { gpu.use(p, { ...base, ...ways(at), UNDER: this.under }); g.enable(g.CULL_FACE); g.cullFace(g.BACK); for (const t of shown) if (glassy(t)) { gpu.set({ ...stuffed(t.stuff), ...dyed(t), zB: placed(t), THIN: 0, ID: shown.indexOf(t) + 1, LARGE: large(t), BALL: t.ball ? 1 : 0, LIQUID: t.liquid ? 1 : 0, MIDDLE: placed(t).slice(12, 15) }); stage.draw(t); } g.disable(g.CULL_FACE); }
     }
     /* Nobody needs the depths any more, so they do not have to leave the graphics chip. */ g.invalidateFramebuffer(g.FRAMEBUFFER, [g.DEPTH_ATTACHMENT]); if (!marks) { gpu.into([to]); g.bindFramebuffer(g.READ_FRAMEBUFFER, room); g.blitFramebuffer(0, 0, to.w, to.h, 0, 0, to.w, to.h, g.COLOR_BUFFER_BIT, g.NEAREST); g.invalidateFramebuffer(g.READ_FRAMEBUFFER, [g.COLOR_ATTACHMENT0]); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); } if (toon && s.toon.ink > 0) this.ink(s, at, shown, to, !!marks); gpu.tidy();
   }

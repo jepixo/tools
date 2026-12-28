@@ -1,5 +1,5 @@
 import { type Gpu, HEAD, type Tex, once } from './gpu';
-import { ASIDE, CLEAR, isCloth, large, NEAR4, ways } from './later';
+import { ASIDE, CLEAR, dyed, isCloth, large, NEAR4, ways } from './later';
 import { BOUNCE, FILM, GRAIN, LAMPS, POINT, ROOM } from './light';
 import { SURFACE } from './real';
 import type { Around } from './room';
@@ -76,7 +76,7 @@ export class Anime {
       if (over) { this.rest ??= gpu.tex(W2, H2, 'rgba16', { soft: false }); const far = gpu.into([N2]); gpu.into([this.rest]); g.bindFramebuffer(g.READ_FRAMEBUFFER, far); g.blitFramebuffer(0, 0, W2, H2, 0, 0, W2, H2, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); const from = gpu.into([to]); gpu.into([under]); g.bindFramebuffer(g.READ_FRAMEBUFFER, from); g.blitFramebuffer(0, 0, w, h, 0, 0, w, h, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); gpu.part = this.spot(seen.filter(clear), at, ink / h + 0.012); }
       const draw = (code: (holed: boolean) => string, into: Tex[], depth?: Tex) => {
         gpu.into(into, depth); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE); const vals = { ...at.vals, ROOM: all.blur, SOFT: all.soft };
-        const own = (t: Thing) => { const m = t.stuff, kind = t.flat ? 3 : clear(t) ? 2 : (m.metal ?? 0) > 0.5 ? 1 : isCloth(t) ? ((m.silk ?? 0) > 0.2 ? 5 : 4) : 0; return { ...stuffed(m), ID: s.things.indexOf(t) + 1, KIND: kind, ...(kind === 2 ? { LARGE: large(t), BALL: t.ball ? 1 : 0, LIQUID: t.liquid ? 1 : 0 } : {}) }; }, lay = (l: Thing[]) => stage.lay(l, code, vals, own), hide = (on: boolean) => g.colorMask(!on, !on, !on, !on);
+        const own = (t: Thing) => { const m = t.stuff, kind = t.flat ? 3 : clear(t) ? 2 : (m.metal ?? 0) > 0.5 ? 1 : isCloth(t) ? ((m.silk ?? 0) > 0.2 ? 5 : 4) : 0; return { ...stuffed(m), ...dyed(t), ID: s.things.indexOf(t) + 1, KIND: kind, ...(kind === 2 ? { LARGE: large(t), BALL: t.ball ? 1 : 0, LIQUID: t.liquid ? 1 : 0 } : {}) }; }, lay = (l: Thing[]) => stage.lay(l, code, vals, own), hide = (on: boolean) => g.colorMask(!on, !on, !on, !on);
         /* What only catches shadows hides what is behind it. */ hide(true); lay(s.things.filter((t) => t.catch && t.seen !== false)); hide(over); lay(seen.filter((t) => !clear(t))); hide(false); if (over) lay(seen.filter(clear)); g.disable(g.DEPTH_TEST); gpu.shallow();
       };
       draw(LOOK, [B2, N2, S0, P], this.less ?? this.depth); if (two) draw(SHAPE, [B, N], this.depth);

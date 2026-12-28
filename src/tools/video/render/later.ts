@@ -12,6 +12,8 @@ export const isCloth = (t: Scene['things'][number]) => (t.stuff.weave ?? 5) !== 
 export const bends = (t: Thing) => (t.stuff.clear ?? 0) > 0.5 && !t.flat && !t.catch, throws = (t: Thing) => !t.catch && !t.flat && (bends(t) || ((t.stuff.metal ?? 0) > 0.5 && t.stuff.rough < 0.42 && !isCloth(t)));
 /** Whether a clear thing keeps light off what is behind it, because that light is gathered and put back where it lands. */
 export const gathers = (s: Scene, t: Thing) => (s.caustics ?? 0) > 0 && bends(t) && !(s.drawn && t.liquid);
+/** Drawn water does not ask how thick it is. Its colour fades with the dial that says how quickly water takes it, so clear water is clear there too. */
+export const dyed = (t: Thing) => (t.liquid ? { COL: t.stuff.colour.map((x) => 1 + (x - 1) * Math.min(1, (t.stuff.deep ?? 1) / 0.66)) } : {});
 export const MOST = 32;
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** Drawn looks work light out in a smaller picture and only cut it into shapes in the large one, so their edges stay as sharp as the screen. Of the four points there around a place, those on the same surface count. */
