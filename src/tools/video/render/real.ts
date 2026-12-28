@@ -120,9 +120,9 @@ export class Real {
   }
   private near?: Tex; private nearDeep?: Tex;
   /** How far away the closest thing is at each point, for what is drawn on top and stands between the things. Glass does not count, because one can see through it, unless it shows the fire itself. */
-  far(s: Scene, at: Sight, w: number, h: number): Tex {
+  far(s: Scene, at: Sight, w: number, h: number, wet = false): Tex {
     const { gpu, stage } = this, g = gpu.g; if (this.near?.w !== w || this.near.h !== h) { gpu.free(this.near, this.nearDeep); this.near = gpu.tex(w, h, 'rgba16', { soft: false }); this.nearDeep = gpu.tex(w, h, 'depth'); }
-    gpu.into([this.near], this.nearDeep); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE); stage.lay(s.things.filter((t) => (t.seen !== false || t.catch) && !t.stuff.sheer && !((t.stuff.clear ?? 0) > 0.5 && !s.flames)), PLACE, at.vals); g.disable(g.DEPTH_TEST); gpu.shallow(); gpu.tidy(); return this.near;
+    gpu.into([this.near], this.nearDeep); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE); stage.lay(s.things.filter((t) => (t.seen !== false || t.catch) && !t.stuff.sheer && !((t.stuff.clear ?? 0) > 0.5 && !s.flames && !(wet && t.liquid))), PLACE, at.vals); g.disable(g.DEPTH_TEST); gpu.shallow(); gpu.tidy(); return this.near;
   }
   /** Draws a scene into a texture. `part` is how large the picture is that the toon look works out light in. `easy` is for a film that plays. */
   paint(s: Scene, at: Sight, all: Around, to: Tex, toon = false, rays = true, part = 1, easy = false) {

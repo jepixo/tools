@@ -5,6 +5,7 @@ import type { Show } from '../fire/look';
 import type { Host } from '../fire/outs';
 import { isFire, kinOf, pictured } from '../fire/nodes';
 import { FineWater, canDo, ready, roomFor, wake } from './fine';
+import type { Froth } from './foam';
 import { WaterPainter, type WaterShow } from './look';
 import { isSea, bestOf, isWaterPicture, poolAt, poolOf, viewIn, waterEye, waterTiming, windOf, shutterOf } from './nodes';
 import { Runs, bringIn, type Kind, type Work } from './runs';
@@ -23,6 +24,7 @@ export class WaterWork implements Work {
   reset() { this.water.reset(); this.made = this.owed = this.ran = this.frame = 0; this.drawn = -1; }
   drop() { this.painter.drop(); this.water.drop(); this.card.free(this.stuff, this.back, this.under); }
   /** Its surface, for a scene that draws it. */ surface(k: { smooth: number; drop: number }) { return this.painter.surface(k); }
+  /** Its white water, for a scene that draws it. */ white(k: Froth) { const { foam, full, n, h, size } = this.water; return foam && { foam, seen: foam.seen(k), full, n, h, size }; }
   /** The bubbles in it, four numbers each: place and size in metres. */ bubbles() { return this.water instanceof FineWater ? this.water.bubbles() : undefined; }
   step(l: ColourNode[], q: Ask, time: number, dt: number) {
     const sim = poolOf(l, q.step.id)!; if (q.picture && q.picture !== this.shot) { this.shot = q.picture; this.stuff = bringIn(this.card, this.stuff, q.picture); const { d } = q.picture; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++; this.filled = n / (d.length / 4); }

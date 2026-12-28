@@ -1,6 +1,7 @@
+import { LIT_FOAM } from './froth';
 import type { View } from '../fire/look';
 import { Anime } from './anime';
-import { Gpu, type Tex } from './gpu';
+import { Gpu, type Tex, type Val } from './gpu';
 import { Painted } from './paint';
 import { earthOf, Real } from './real';
 import { roomOf, type Around } from './room';
@@ -36,7 +37,10 @@ export class Renderer {
   /** How far the lamps see among the things, and how, for smoke. */
   hides(s: Scene, w: number, h: number) { this.gpu.with(''); this.all = roomOf(this.gpu, s.room, this.all, earthOf(s)); const at = this.stage.see(s, w, h, this.all.from), x = this.stage.hides(); this.gpu.tidy(); return x && { ...x, LM: at.vals.LM as Float32Array }; }
   /** What the camera sees and how far away it is, for fire that stands among the things. */
-  far(s: Scene, w: number, h: number): { view: View; far: Tex } { this.gpu.with(''); const at = this.stage.see(s, w, h, this.all!.from); return { view: at.view, far: this.real.far(s, at, w, h) }; }
+  far(s: Scene, w: number, h: number, /** Also water, that can be seen through. */ wet = false): { view: View; far: Tex } { this.gpu.with(''); const at = this.stage.see(s, w, h, this.all!.from); return { view: at.view, far: this.real.far(s, at, w, h, wet) }; }
+  /** White water, lit as the things are. */
+  froth(s: Scene, w: number, h: number, vals: Record<string, Val>, lined: boolean): Tex | undefined { const { gpu } = this; gpu.with(s.veil ? 'VEILED' : ''); const at = this.stage.see(s, w, h, this.all!.from); if (s.veil) { Object.assign(at.vals, s.veil.draw(s.lamps.slice(0, 4))); gpu.tidy(); } if (this.foam?.w !== w || this.foam.h !== h) { gpu.free(this.foam); this.foam = gpu.tex(w, h, 'rgba8'); } const ok = gpu.run(LIT_FOAM(lined), [this.foam], { PUNCH: s.punch, ...at.vals, SOFT: this.all!.soft, ROOM: this.all!.blur, ...vals }); gpu.tidy(); return ok ? this.foam : undefined; }
+  private foam?: Tex;
   /** Puts a picture onto the canvas of the context, or `over` what is there, or as `light` that falls on it. */
   /** What stands for the canvas. */ screen: WebGLFramebuffer | null = null;
   onto(t: Tex, w: number, h: number, over: boolean | 'light' = false) { const { g } = this.gpu; g.bindFramebuffer(g.FRAMEBUFFER, this.screen); g.viewport(0, 0, w, h); if (over) { g.enable(g.BLEND); g.blendFunc(over === 'light' ? g.DST_COLOR : g.ONE, over === 'light' ? g.SRC_ALPHA : g.ONE_MINUS_SRC_ALPHA); } this.gpu.pass(COPY, { S: t }); g.disable(g.BLEND); this.gpu.tidy(); }

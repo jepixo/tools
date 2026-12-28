@@ -12,6 +12,8 @@ import { holed } from '../water/bubbles';
 import { viewIn } from '../water/nodes';
 import { bringIn, type Work } from '../water/runs';
 import { WaterWork } from '../water/waters';
+import { White } from './froth';
+import type { Tex as Mine } from './gpu';
 import { Blaze } from './blaze';
 import { PLASTER, both, clothIn, fireIn, sceneIn, waterIn, type Shown } from './nodes';
 import type { Net, Stuff, Thing, V3 } from './scene';
@@ -43,7 +45,7 @@ export class SceneWork implements Work {
     this.made = 0; this.cloth?.reset(); const own = now && this.partsOf(now.l, now.q), stays = (k: 'water' | 'fire') => !!own && !!own[k] && own[k] === this.made_[k] && this.at[k] <= now!.want;
     if (!stays('water')) { this.water?.reset(); this.at.water = 0; } if (!stays('fire')) { this.blaze?.reset(); this.at.fire = 0; } this.skinned = this.drawing = undefined; this.skinnedAt = -1;
   }
-  drop() { this.cloth?.drop(); this.water?.drop(); this.blaze?.drop(); this.skin?.drop(); this.renderer.drop(); this.card.free(...this.prints.map((p) => p?.tex)); }
+  drop() { this.cloth?.drop(); this.water?.drop(); this.blaze?.drop(); this.white?.drop(); this.skin?.drop(); this.renderer.drop(); this.card.free(...this.prints.map((p) => p?.tex)); }
   /** Cloth is worked out ahead. Whatever else is in the scene takes its steps here. */
   film(l: ColourNode[], q: Ask, sig: string) {
     const sim = clothIn(l, q.step.id); if (!sim) return undefined; if (animated(l, q)) q = { ...q, t: this.drawn(q).t }; const rest = !!waterIn(l, q.step.id) || !!fireIn(l, q.step.id); if (rest && this.words.sig !== sig) this.words = { sig, own: CLOTH.words(q, l).run }; const { mark, sure, waits } = (this.cloth ??= new ClothWork(this.card)).film(l, q, rest ? this.words.own : sig);
@@ -98,9 +100,15 @@ export class SceneWork implements Work {
     const had = this.drawing, cloth = this.cloth?.now_()?.m.x, live = q.how === 'live', same = had?.n === n && had.how === q.how; if (same && q.how !== 'still' && (!live || had!.cloth === cloth)) return;
     const l = q.at(q.from + n / DRAWINGS), worn = same && live && had!.cloth === cloth ? had!.worn : this.worn(l, q, s.all, s.solids).map((t) => (t.thin ? { ...t, net: kept(t.net), low: t.low && kept(t.low) } : t)); this.drawing = { n, how: q.how, cloth, worn, wet: same && live ? had!.wet : this.wet(l, q, s.all) };
   }
+  private white?: White;
+  /** Foam and flying drops, over the picture of the things. */
+  private froth(l: ColourNode[], q: Ask, s: Shown, w: number, h: number, pic: Mine, lined: boolean) {
+    const u = waterIn(l, q.step.id), { water, renderer: r } = this, k = u && water ? viewIn(u.l, u.id) : undefined, it = k?.froth && s.scene.things.find((t) => t.liquid); if (!k || !it || !water) { this.white?.drop(); this.white = undefined; return; }
+    const { view, far } = r.far(s.scene, w, h, true), me = (this.white ??= new White(this.card)), held = s.look === 'anime' ? JSON.stringify([this.drawn(q).n, w, h, q.how, view, s.scene.lamps]) : ''; if (!held || held !== me.key || !me.done) { const x = me.find(water, k.froth!, { smooth: k.smooth, drop: k.drop, deep: k.stuff.deep }, s.scene, it.at!, view, { ...far, form: 'rgba16' }, { ...pic, form: 'rgba8' }, w, h); me.done = x && r.froth(s.scene, w, h, x as Record<string, Mine>, lined); me.key = held; } if (me.done) r.onto(me.done, w, h, true);
+  }
   paint(l: ColourNode[], q: Ask, w: number, h: number): boolean {
     const s = sceneIn(l, q.step.id), { renderer: r } = this, g = this.card.g; if (s.look === 'anime') this.hold(s, q); else s.scene.things.push(...this.worn(l, q, s.all, s.solids), ...this.wet(l, q, s.all)); const was = r.version, live = q.how === 'live', { blaze } = this, burns = blaze?.lamp(l, q.step.id, s.scene, s.all, !live), /* The lamps that shine through the smoke are those without its own light, which it has already. */ bare = s.scene, traced = s.look === 'traced', /* Lines are always as sharp as the picture. While a film plays light is worked out in a smaller one. */ lined = s.look === 'toon' || s.look === 'anime'; if (burns && !lined && s.scene.lamps.length < 4) s.scene = { ...s.scene, lamps: [...s.scene.lamps, burns] }; if (blaze) blaze.shade(l, q.step.id, s.all, bare.lamps.length ? r.hides(s.scene, w, h) : undefined); if (blaze && !lined && s.scene.things.some((t) => !t.catch && shiny(t))) s.scene = { ...s.scene, flames: blaze.mirror(l, q.step.id, bare, s.all, live) }; const veil = blaze?.veil(l, q.step.id, s.scene, s.all); if (veil) s.scene = { ...s.scene, veil: s.look === 'anime' ? { ...veil, is: String(this.drawn(q).n) } : veil }; const o = r.paint(s.scene, { look: traced && live && !s.live ? 'real' : s.look, w, h, drawing: Math.floor(q.t * 12 + 1e-6), part: lined && live ? 0.5 : 1, easy: live, loose: s.loose, relief: s.relief, ...(traced ? (live ? { live: 1, clean: s.clean } : q.how === 'exact' ? { passes: s.passes, clean: s.clean } : { ms: 22, passes: s.passes, clean: s.clean }) : {}) });
-    this.open = traced && !live && !o.done; this.rough = live; if (r.said) this.card.said ||= r.said; r.screen = this.card.screen; r.onto(o.tex, w, h); if (!blaze) return was !== r.version;
+    this.open = traced && !live && !o.done; this.rough = live; if (r.said) this.card.said ||= r.said; r.screen = this.card.screen; r.onto(o.tex, w, h); this.froth(l, q, s, w, h, o.tex, lined); if (!blaze) return was !== r.version;
     const { view, far: f } = r.far(s.scene, w, h), far: Tex = { ...f, form: 'rgba16' }, rings = lined && burns ? blaze.pool(burns, view, far, w, h) : undefined; if (rings) for (let i = 0; i < 2; i++) r.onto({ ...rings, form: 'rgba8' }, w, h, 'light'); const t = blaze.paint(l, q, q.step.id, bare, s.all, view, far, w, h, lined, s.look === 'anime' ? this.drawn(q).n : undefined); if (t) r.onto({ ...t, form: 'rgba8' }, w, h, true); return true;
   }
 }

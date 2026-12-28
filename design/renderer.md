@@ -103,6 +103,9 @@ Everything in a scene has to live in one graphics context, because textures cann
 ### Shadows of smoke
 For each lamp a small picture is drawn from the lamp through the box of smoke: how thick the smoke is in all, and between which depths it stands (`blaze.ts` `VEILS`). A place on a thing asks it once for each lamp (`veil` in `light.ts`), so Toon, Anime, Realistic, Painted and Ray traced all get the same shadow, and a thing inside the smoke only gets what stands before it. Scenes without smoke use programs that know nothing of it (`Gpu.with`). The light of the flames themselves is not asked: the smoke has held it back already. The other way round, the light in the box of smoke asks the maps of the lamps whether a thing stands in between (`Look.hidden`).
 
+### White water
+The water makes its foam, drops and bubbles itself (`water/foam.ts`). In a scene `froth.ts` finds where they are (`LIES`: which points of the picture show the surface of the water, and how much foam lies there), lets the water draw its drops, and lights both with the lamps, shadows and surroundings of the scene (`LIT_FOAM`). It lies over the finished picture, so nothing mirrors it. Drawn looks get flat shapes with a firm border.
+
 ## Nodes
 - **Scene**: takes things (simulations and objects), lamps, surroundings and the camera, and gives the picture. Look is a choice on it.
 - **Object**: ball, box, tube, ring, cone, cloth stand, or a file (glTF, OBJ). It is also a Solid, so the same ball can catch cloth and be seen.

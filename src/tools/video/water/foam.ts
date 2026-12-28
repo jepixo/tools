@@ -61,7 +61,7 @@ void main(){int i=gl_VertexID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(F,f
   // Small bubbles are not worth a point each: on the water they are part of the layer of foam, and under it they make the water white.
   if(!fly&&w<(on?1.5:.9))return;
   vec3 x=(p.xyz-1.)*H-vec3(SZ.x*.5,0.,SZ.z*.5),d=x-EYE,g=v.xyz*H;float z=dot(d,AZ);if(z<.02)return;vec2 T=vec2(TALL*TALL*ASP,TALL*TALL),q=vec2(dot(d,AX),dot(d,AY))/T/z,go=vec2(dot(g,AX),dot(g,AY))/(TALL*TALL)/z*.5*TALLPX*OPEN;
-  float px=SIZE*(fly?.5:on?1.3:.7)*w/(z*TALL)*TALLPX,wide=max(px,1.),a=min(1.,px*px)*smoothstep(0.,.06,p.w);vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_)a*=exp(-max(0.,far-at_-(on?SIZE*8.:0.))*MURK);
+  float px=SIZE*(fly?.5:on?1.3:.7)*w/(z*TALL)*TALLPX,wide=max(px,1.),a=min(1.,px*px)*smoothstep(0.,.06,p.w);vec2 s=q*.5+.5;float at_=texture(S,s).x,far=length(d);if(at_>0.&&far>at_){if(texture(S,s).y>.5)return;a*=exp(-max(0.,far-at_-(on?SIZE*8.:0.))*MURK);}
   a*=smoothstep(TRIM,TRIM+max(FADE,.25),(p.x-1.)*H+(TRIM>0.||FADE>0.?0.:9.));if(FADE>0.){vec3 e=min(p.xyz-1.,vec3(N.n)-1.-p.xyz)*H;a*=smoothstep(0.,FADE,min(e.x,e.z));}if(!fly)a*=smoothstep(6.,14.,px);if(a<.004)return;
   float run=fly?min(length(go),wide*1.4+1.5):0.,size=wide+run;sort=fly?1.:on?2.:3.;way=vec4(run>.01?go/run:vec2(1.,0.),run/size,wide/size);sun=vec4(dot(SUN,normalize(AX)),dot(SUN,normalize(AY)),-dot(SUN,normalize(AZ)),size);if(on)way=vec4(0.,0.,max(.45,abs(normalize(d).y)),1.);
   float dark=0.;for(int k=1;k<6;k++)dark+=clamp(.6-tri(FI,p.xyz*2.+SUN*float(k)*1.6,M).x,0.,1.);
