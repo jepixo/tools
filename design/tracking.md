@@ -90,3 +90,41 @@ On a made-up street with a road, two house fronts and as many spots on nothing, 
 The camera leaves out spots that do not move like the scene. `movers.ts` groups the ones that agree with each other and lie next to each other: a car, or somebody who walks past. Spots of leaves or water agree by chance too, so a group only counts when hardly any spot of the scene lies in the middle of it. Each one gets a button in the panel. A tap follows it over the whole clip: first as a box, then parts of the box are tried out on a few pictures, and the part with the most to see that also agrees best with the spots is held onto.
 
 On the drive this finds the car and nothing else, and on the walk in the forest it finds nothing. Held onto with that one tap, the place of the number plate is off by 0.5 pixels in the middle and 2.2 at most over 5 seconds, at 1920 wide. The size comes out 8% too large at the end, because another car drives into the box there. Four corners put on by hand are still better: 0.5 and 0.8.
+
+## Long films, gaps and whips
+
+- Every picture of the film is followed (up to 1000; beyond that every second). The joint solve takes at most 300 of them, evenly spread, and `filled` then places each one between against all the places that are known. Bumps between two solved pictures used to be ironed out.
+- `refine` chooses its spots anew before its second and third pass. With the rough camera only half as many fit, and on a long film that left too few near the road.
+- When more than half of all spots are lost from one picture to the next, `leap.ts` looks for the same places in the whole picture: corners, a short description of what is around each, and pairs only count when their neighbours moved alike. Every lost spot is then put back where its surroundings went, and set exactly with a patch that is turned and stretched the same way.
+- A step far longer than those on both sides is a missing piece of film (`holes`). The even way of the camera is not asked for across it.
+
+### The test set
+
+Marks that were followed by OpenCV at full width, not by us, against the solved camera. How far a pinned thing moves against its mark from one picture to the next, at 1920, root mean square and the worst picture. Five to fifteen seconds each.
+
+| Film | Solved | Usual | Worst |
+| --- | --- | --- | --- |
+| Drive with a car beside | 130 of 130 | 0.09 | 0.27 |
+| Drive along a wall and under a bridge | 150 of 150 | 0.18 | 0.52 |
+| Forest road, bends | 125 of 125 | 0.13 | 0.34 |
+| Drive, 15 s | 375 of 375 | 0.17 (was 0.74) | 0.51 (was 1.69) |
+| Walk in a forest, upright | 120 of 120 | 0.10 | 0.29 |
+| The same, zoomed in by 60% on the way | 119 of 120 | 0.09 | 0.22 |
+| The same, 8 pictures a second, blurred | 79 of 80 | 0.16 | 0.39 |
+| Walk through a street at night | 195 of 195 | 0.27 | 0.67 |
+| Robot jumping, camera drifts slowly | 174 of 174 | 0.09 | 0.29 |
+| The same at 12.5 a second, blurred | 44 of 44 | 0.04 | 0.08 |
+| Roller coaster, the camera only turns | 69 of 70 | 0.14 | 0.49 |
+| Drive, 0.6 s missing | 115 of 115 | 0.12 | 0.95 |
+| Walk, 0.8 s missing | 101 of 101 | 0.08 (was 0.49) | 0.37 (was 4.77) |
+| Street, 0.8 s missing | 177 of 177 | 0.22 (was 0.37) | 1.49 (was 2.38) |
+| Bridge, 0.3 s missing | 141 of 141 | 0.18 (was 0.41) | 0.45 (was 3.98) |
+
+Around a fox's head, 50 stills with gaps, where the camera is known from COLMAP: 31 of 50, off by 0.19% of the way across, lens 1.278 for 1.274. Before: 23 of 50 and 1.46%. The next still shows another side and shares nothing with the one before.
+
+What does not work yet:
+
+- A drive at 100 km/h with only 6 pictures a second: no camera.
+- The lens, where the film hardly tells it. The road camera has 0.905. Eight pieces of five seconds gave 0.87, 0.99, 1.07, 0.95, 0.99, 1.18, 0.95 and 0.96. Things still sit still, but depth is stretched by as much.
+- A real zoom during the shot. The lens is taken as one length, so a zoom comes out as a step forward. Marks stay put, near and far things do not fit together.
+- A cut to another side of a thing ends the solve there.
