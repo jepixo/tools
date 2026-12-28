@@ -74,8 +74,10 @@ export class Stage {
   private hold(key: string, n: Net): Held {
     const g = this.gpu.g; let h = this.held.get(key); const put = (at: number, b: WebGLBuffer, d: ArrayBufferView, how: number) => { g.bindBuffer(at, b); g.bufferData(at, d, how); };
     if (!h) { const va = g.createVertexArray()!, [px, pn, pu, pi] = [0, 0, 0, 0].map(() => g.createBuffer()!); g.bindVertexArray(va); ([[px, 4], [pn, 4], [pu, 2]] as [WebGLBuffer, number][]).forEach(([b, k], i) => { g.bindBuffer(g.ARRAY_BUFFER, b); g.enableVertexAttribArray(i); g.vertexAttribPointer(i, k, g.FLOAT, false, 0, 0); }); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, pi); h = { va, px, pn, pu, pi, moved: -1, made: -1, many: 0, net: n, used: 0 }; this.held.set(key, h); }
-    const other = h.net !== n; h.net = n; h.used = this.turn; g.bindVertexArray(h.va); if (other || h.moved !== n.moved || h.made !== n.made) { put(g.ARRAY_BUFFER, h.px, n.x, g.DYNAMIC_DRAW); put(g.ARRAY_BUFFER, h.pn, n.face, g.DYNAMIC_DRAW); h.moved = n.moved; }
-    if (other || h.made !== n.made) { put(g.ARRAY_BUFFER, h.pu, n.uv ?? new Float32Array((n.x.length / 4) * 2), g.STATIC_DRAW); put(g.ELEMENT_ARRAY_BUFFER, h.pi, n.tris, g.STATIC_DRAW); h.many = n.tris.length; h.made = n.made; } return h;
+    /* Only what has changed goes to the graphics chip. While cloth moves its points do, but never which of them make a triangle. */
+    const was = h.net; h.net = n; h.used = this.turn; g.bindVertexArray(h.va); if (was.x !== n.x || h.moved !== n.moved || h.made !== n.made) { put(g.ARRAY_BUFFER, h.px, n.x, g.DYNAMIC_DRAW); put(g.ARRAY_BUFFER, h.pn, n.face, g.DYNAMIC_DRAW); h.moved = n.moved; }
+    if (was.uv !== n.uv || was.x.length !== n.x.length || h.made !== n.made) put(g.ARRAY_BUFFER, h.pu, n.uv ?? new Float32Array((n.x.length / 4) * 2), g.STATIC_DRAW);
+    if (was.tris !== n.tris || h.made !== n.made) { put(g.ELEMENT_ARRAY_BUFFER, h.pi, n.tris, g.STATIC_DRAW); h.many = n.tris.length; } h.made = n.made; return h;
   }
   /** Draws the net of a thing with the program in use. */
   draw(t: Thing, low = false) { const g = this.gpu.g, h = low && t.low ? this.hold(`${t.id}/low`, t.low) : this.hold(t.id, t.net); g.drawElements(g.TRIANGLES, h.many, g.UNSIGNED_INT, 0); }

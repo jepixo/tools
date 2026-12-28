@@ -99,4 +99,6 @@ for (const [look, name] of [[3, 'anime'], [2, 'toon'], [0, 'realistic']] as cons
   });
   const from = got.findIndex((x) => x.red > 40), seen = got.slice(from), first = Math.min(...seen.filter((x) => x.t < 0.1).map((x) => x.top)), least = Math.min(...seen.map((x) => x.red)); console.log(name, 'pictures', got.length, 'first cloth at', from, 'least', JSON.stringify(seen.find((x) => x.red === least)), 'top', first, 'highest', Math.min(...seen.map((x) => x.top)), seen.map((x) => `${x.t}:${x.red}/${x.top}`).join(' ').slice(0, 3000));
   expect(from).toBeGreaterThanOrEqual(0); expect(seen.length).toBeGreaterThan(20); expect(least).toBeGreaterThan(40); expect(Math.min(...seen.map((x) => x.top))).toBeGreaterThanOrEqual(first - 1);
+  // It falls, so its upper edge never goes up again before the film comes round.
+  const back = seen.slice(1).filter((x, i) => x.t >= seen[i].t && x.t < 1.2 && x.top < seen[i].top - 1); expect(back).toEqual([]);
 });
