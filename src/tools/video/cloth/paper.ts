@@ -54,6 +54,7 @@ export function ownOf(p: Page, put = ''): Own | undefined {
 }
 /** The pages of a document that are patterns. */
 export const patternsIn = (d: Doc) => (d.boards ?? []).filter((b) => b.kind === 'pattern').flatMap((b) => d.pages.filter((p) => p.board === b.id && p.loose).slice(0, 1).map((page) => ({ name: b.name, page })));
+papers.list = patternsIn;
 const stamps = new WeakMap<Page, number>(); let count = 0;
 papers.read = (d, page, put) => { const p = d.pages.find((q) => q.id === page) ?? patternsIn(d)[0]?.page; return p && ownOf(p, put); };
 papers.stamp = (d, page) => { const p = d.pages.find((q) => q.id === page) ?? patternsIn(d)[0]?.page; if (!p) return 0; let n = stamps.get(p); if (!n) stamps.set(p, (n = ++count)); return n; };

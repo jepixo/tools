@@ -87,6 +87,8 @@ const shapeOf = (l: ColourNode[], s: ColourNode): Shape => { const r = nodesOf(l
 export const sheetsOf = (l: ColourNode[], sim: ColourNode) => ownOf(l, sim);
 /** Whether it is cut to the measure of a person, so that it has a pattern. */
 export const isFitted = (n: ColourNode) => n.op === 'clothpiece' && (opt(n, 'kind') === TROUSERS || opt(n, 'kind') === JACKET);
+/** Whether it is sewn from a pattern that somebody drew. */
+export const isDrawn = (n: ColourNode) => n.op === 'clothpiece' && opt(n, 'kind') === DRAWN;
 /** The flat pieces of a garment as its own settings cut them, before anything was changed on the table. They are worked out once, with few points, because only their form counts. */
 export interface Cloths { flat: Flat[]; seams: Stitch[]; laid: Laid }
 const flats = new Map<string, Cloths>();

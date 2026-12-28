@@ -21,10 +21,12 @@ export interface Join { id: string; a: Stretch; b: Stretch }
 export interface Own { parts: Part[]; seams: Join[] }
 
 /** What reads a pattern off a canvas. It is empty until there is a drawing in the video. `now` holds the drawings. */
-export const papers: { now: Map<string, { design?: { doc: Doc; page: string } }>; read?: (d: Doc, page?: string, put?: string) => Own | undefined; stamp?: (d: Doc, page?: string) => number } = { now: new Map() };
+export const papers: { now: Map<string, { design?: { doc: Doc; page: string } }>; read?: (d: Doc, page?: string, put?: string) => Own | undefined; stamp?: (d: Doc, page?: string) => number; list?: (d: Doc) => { name: string; page: { id: string } }[] } = { now: new Map() };
 const paperIn = (n?: { asset?: string }) => (n?.asset ? papers.now.get(n.asset)?.design?.doc : undefined);
 /** The pattern of a Pattern node: what is drawn on the canvas it points to, or what it holds itself. `empty` while nothing is drawn there. */
 export function patternIn(n?: { asset?: string; say?: Record<string, string> }): Own | 'empty' | undefined { if (!n?.asset) return readOwn(n?.say?.own); const d = paperIn(n); return (d && papers.read?.(d, n.say?.page, n.say?.put)) || 'empty'; }
+/** All patterns there are, for a list to choose from. */
+export const patternsOf = (l: { id: string; name: string; hidden?: boolean; design?: { doc: Doc } }[]) => l.flatMap((a) => (a.design && !a.hidden ? (papers.list?.(a.design.doc) ?? []).map(({ name, page }, _, all) => ({ asset: a.id, page: page.id, name: all.length > 1 || name !== a.name ? `${a.name}: ${name}` : name })) : []));
 /** Changes when the drawing does. */
 export const stampOf = (n: { asset?: string; say?: Record<string, string> }) => { const d = paperIn(n); return d ? papers.stamp?.(d, n.say?.page) ?? 0 : 0; };
 
