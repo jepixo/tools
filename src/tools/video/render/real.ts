@@ -3,7 +3,7 @@ import { BARE, BITTEN, BOUNCE, DRESS, FILM, PRINTED, GRAIN, LAMPS, POINT, ROOM, 
 import { Focus } from './focus';
 import { bends, BURNING, isCloth, large, TABLE, tabled, throws, ways } from './later';
 import type { Around } from './room';
-import type { Scene, Thing, V3 } from './scene';
+import { type Scene, type Thing, type V3, wordOf } from './scene';
 import { CEL, INK, NEAR_INK, partsOf, PLACE as MARK } from './toon';
 import { holed, floorOf, placed, SAME, SHADOWS, stuffed, VERT, type Sight, type Stage } from './stage';
 import { type Forest, RAYS } from './tree';
@@ -116,7 +116,7 @@ export class Real {
   private beat = 0; private held = '';
   /** While a film plays, what mirrors show and where glass gathers light may be up to two pictures old. Nobody sees that, and both take long when things move. Not for a thing that could then meet its own old self. */
   private due(s: Scene, easy: boolean): [boolean, boolean] {
-    const held = s.things.map((t) => (!t.catch && shiny(t) && !t.convex && !isCloth(t) ? `${t.id},${(t.low ?? t.net).moved},${(t.low ?? t.net).made},${t.at ? [...t.at].join() : ''}` : `${t.id}${t.catch ? '~' : ''}`)).join('/'), late = easy && held === this.held; this.held = held; this.beat = late ? (this.beat + 1) % 3 : 0; return [this.beat === 0, this.beat === 0 ? !late : this.beat === 1];
+    const held = s.things.map((t) => (!t.catch && shiny(t) && !t.convex && !isCloth(t) ? `${t.id},${wordOf(t.low ?? t.net)},${t.at ? [...t.at].join() : ''}` : `${t.id}${t.catch ? '~' : ''}`)).join('/'), late = easy && held === this.held; this.held = held; this.beat = late ? (this.beat + 1) % 3 : 0; return [this.beat === 0, this.beat === 0 ? !late : this.beat === 1];
   }
   private near?: Tex; private nearDeep?: Tex;
   /** How far away the closest thing is at each point, for what is drawn on top and stands between the things. Glass does not count, because one can see through it, unless it shows the fire itself. */

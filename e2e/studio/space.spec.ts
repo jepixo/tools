@@ -102,6 +102,10 @@ for (const [look, name] of [[3, 'anime'], [2, 'toon'], [0, 'realistic']] as cons
   // It falls, so its upper edge never goes up again before the film comes round.
   const back = seen.slice(1).filter((x, i) => x.t >= seen[i].t && x.t < 1.2 && x.top < seen[i].top - 1); expect(back).toEqual([]);
 });
+test('a box that gets wider is drawn anew in every look, although nothing else changes', async ({ vid: page }) => {
+  test.setTimeout(240_000); await film(page, '#101418'); const wide = (x: number, look: number) => [RED, sh('box', 'object3d', { stuff: 'red' }, { 'size.x': x, 'size.y': 0.6, 'size.z': 0.3 }), sh('scene', 'scene3d', { t1: 'box' }, { 'size.x': 1.2, 'size.y': 1, 'size.z': 1.2, back: 1.4, look, passes: 2 }), OVER];
+  for (const look of [0, 1, 2, 3, 4]) { await lay(page, wide(0.2, look)); const a = red(await exact(page)); await lay(page, wide(0.8, look)); const b = red(await exact(page)); console.log('look', look, a, b); expect(b).toBeGreaterThan(a * 1.8); }
+});
 test('something only a few points thick has no ink around it in Toon and Anime, and what is thick still has', async ({ vid: page }) => {
   test.setTimeout(240_000); await film(page, '#808080'); await page.evaluate(() => window.S().onProject({ set: { short: 360 } }));
   const count = async (look: number, wide: number) => { await lay(page, [sh('or', 'stuff3d', {}, { 'col.r': 1, 'col.g': 0.45, 'col.b': 0.05 }), sh('bar', 'object3d', { stuff: 'or' }, { 'size.x': wide, 'size.y': 0.9, 'size.z': wide }), sh('scene', 'scene3d', { t1: 'bar' }, { 'size.x': 1.6, 'size.y': 1.2, 'size.z': 1.6, above: 5, back: 1.1, look }), OVER]); await seek(page, 0); return page.evaluate(async () => { const b = await createImageBitmap(await window.S().engine.photo()), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const g = c.getContext('2d')!; g.drawImage(b, 0, 0); const d = g.getImageData(0, 0, b.width, b.height).data; let ink = 0, own = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 118) ink++; else if (d[i] > d[i + 2] * 1.5) own++; return { ink, own }; }); };

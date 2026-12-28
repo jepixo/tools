@@ -1,5 +1,5 @@
 import type { Gpu, Tex } from './gpu';
-import type { Net, Scene, Thing } from './scene';
+import { type Net, type Scene, type Thing, wordOf } from './scene';
 import { placed } from './stage';
 
 /** Finds what a ray meets without looking at every triangle. Boxes hold boxes, and in the end a few triangles.
@@ -47,7 +47,7 @@ export class Forest {
   /** The table of all things, as a small picture: as single settings it would be more than some phones take. */
   table(d: Float32Array): Tex { const { gpu } = this; if (!this.tab) return (this.tab = gpu.tex(8, d.length / 32, 'rgba32', { data: d, soft: false })); gpu.rows(this.tab, 0, this.tab.h, d); return this.tab; }
   follow(s: Scene): boolean {
-    const keep = s.things.map((_, k) => k).filter((k) => !s.things[k].catch), things = keep.map((k) => s.things[k]), signs = s.things.map((t) => `${t.id},${(t.low ?? t.net).moved},${(t.low ?? t.net).made},${t.at ? [...t.at].map((x) => x.toFixed(5)) : ''}${t.catch ? '~' : ''}`), sig = signs.join('/'); if (sig === this.sig && this.boxes) return false; this.sig = sig; const now = performance.now(), { gpu } = this;
+    const keep = s.things.map((_, k) => k).filter((k) => !s.things[k].catch), things = keep.map((k) => s.things[k]), signs = s.things.map((t) => `${t.id},${wordOf(t.low ?? t.net)},${t.at ? [...t.at].map((x) => x.toFixed(5)) : ''}${t.catch ? '~' : ''}`), sig = signs.join('/'); if (sig === this.sig && this.boxes) return false; this.sig = sig; const now = performance.now(), { gpu } = this;
     const all = things.map((t, k) => { const net = t.ball ? DOT : t.low ?? t.net, at = signs[keep[k]]; let b = this.trees.get(t.id); if (t.ball) { const m = placed(t), box = new Float32Array(6); for (let i = 0; i < 3; i++) { const e = Math.hypot(m[i] * t.ball[0], m[4 + i] * t.ball[1], m[8 + i] * t.ball[2]); box[i] = m[12 + i] - e; box[3 + i] = m[12 + i] + e; } if (!b || b.tris !== DOT.tris) this.trees.set(t.id, (b = this.build({ ...t, net: DOT, low: undefined }, at))); if (b.at !== at || !b.put) b.turn++; b.box = box; b.at = at; return b; } if (!b || b.made !== net.made || b.tris !== net.tris) this.trees.set(t.id, (b = this.build(t, at))); else if (b.at !== at) { this.move(net.x, placed(t), b.pos); b.moved = net.moved; b.at = at; b.turn++; const area = this.fit(b); if (area > b.area * 2.2) this.trees.set(t.id, (b = this.build(t, at))); } return b; }); for (const k of this.trees.keys()) if (!things.some((t) => t.id === k)) this.trees.delete(k);
     // The small tree over all things stands in front. Its leaves lead into the trees of the things.
     const lohi = new Float32Array(all.length * 6); all.forEach((b, i) => lohi.set(b.box.subarray(0, 6), i * 6)); const top = grow(all.length, lohi), one = this.single(top, lohi), n = one.n + all.reduce((a, b) => a + b.n, 0), tris = all.reduce((a, b) => a + b.tris.length / 3, 0); this.tris = tris; this.count = n;
