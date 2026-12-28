@@ -119,7 +119,7 @@ export class Reel {
 
   /** The cloth as it is seen, between the two moments that are kept around it. */
   now(): Now | undefined {
-    const h = this.hand?.kept[0]; if (h) return this.between(h); const t = this.showing; if (!t) return undefined; const a = this.near(t, this.at); if (!a) { const k = t.kept.find((x) => x); return k && this.between(k); } const b = t.kept[t.kept.indexOf(a, Math.max(0, Math.floor((this.at - t.base) / 2))) + 1]; return b && a.i < this.at && b.i > this.at && b.net === a.net ? this.between(a, b, (this.at - a.i) / (b.i - a.i)) : this.between(a);
+    const h = this.hand?.kept[0]; if (h) return this.between(h); const t = this.showing; if (!t) return undefined; const a = this.near(t, this.at); if (!a) { const k = t.kept.find((x) => x); return k && this.between(k); } /* Cloth that has fallen for a while before the film starts goes through things at first, and nobody should see that. */ if (!t.first && a.i < Math.min(this.pre, 24) - 1) return undefined; const b = t.kept[t.kept.indexOf(a, Math.max(0, Math.floor((this.at - t.base) / 2))) + 1]; return b && a.i < this.at && b.i > this.at && b.net === a.net ? this.between(a, b, (this.at - a.i) / (b.i - a.i)) : this.between(a);
   }
   private between(a: Kept, b?: Kept, k = 0): Now {
     if (this.last?.a === a && this.last.b === b && this.last.k === k) return this.last.now; const n = a.net.n, x = open(a), taut = new Float32Array(n); if (b) { const y = open(b); for (let i = 0; i < n * 4; i++) x[i] += (y[i] - x[i]) * k; } for (let i = 0; i < n; i++) taut[i] = (a.taut[i] + ((b?.taut[i] ?? a.taut[i]) - a.taut[i]) * k) / 255;
