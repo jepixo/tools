@@ -99,7 +99,10 @@ export function throat(d: Dice, s: number, f: Way, mouth: [Way, number, number][
 
 /** The last touch: no hum below hearing, no clicks at the ends, and a sensible level. */
 export function done(x: Buf | Pair, loop = false, level = 0.89): Buf[] {
-  let p = wide(x).map((b) => hp(b, 22)); const same = !Array.isArray(x), trim = () => { if (loop) return; let e = p[0].length - 1; const m = Math.max(top(p[0]), top(p[1])) * 0.0011; while (e > SR * 0.05 && Math.abs(p[0][e]) < m && Math.abs(p[1][e]) < m) e--; e = Math.min(p[0].length, e + Math.round(SR * 0.02)); p = p.map((b) => b.slice(0, e)); }; trim();
+  // What goes round is filtered as if it had gone round before, or else its start would not fit its end.
+  let p = wide(x).map((b) => { if (!loop) return hp(b, 22); const t = new Float32Array(b.length * 2); t.set(b); t.set(b, b.length); return hp(t, 22).slice(b.length); }); const same = !Array.isArray(x), trim = () => { if (loop) return; let e = p[0].length - 1; const m = Math.max(top(p[0]), top(p[1])) * 0.0011; while (e > SR * 0.05 && Math.abs(p[0][e]) < m && Math.abs(p[1][e]) < m) e--; e = Math.min(p[0].length, e + Math.round(SR * 0.02)); p = p.map((b) => b.slice(0, e)); }; trim();
   if (!loop) for (const b of p) { const f = Math.min(b.length >> 2, Math.round(0.012 * SR)), a = Math.min(40, b.length >> 3); for (let i = 0; i < f; i++) b[b.length - 1 - i] *= i / f; for (let i = 0; i < a; i++) b[i] *= i / a; }
-  const m = Math.max(top(p[0]), top(p[1])) || 1; p.forEach((b) => { for (let i = 0; i < b.length; i++) b[i] *= level / m; }); return same ? [p[0]] : p;
+  // As loud as the others where it is loudest. Peaks that then stick out are bent and not cut.
+  const m = Math.max(top(p[0]), top(p[1])) || 1, n = p[0].length, h = Math.min(n, Math.round(0.06 * SR)); let best = 0; for (let i = 0; i + h <= n; i += h >> 1) { let s = 0; for (const b of p) for (let k = i; k < i + h; k++) s += b[k] * b[k]; best = Math.max(best, s / (2 * h)); }
+  const g = Math.min((level / m) * 3.2, (loop ? 0.2 : 0.27) / Math.sqrt(best || 1)), knee = 0.6 * level, rest = level - knee; p.forEach((b) => { for (let i = 0; i < b.length; i++) { const v = b[i] * g, a = Math.abs(v); b[i] = a <= knee ? v : Math.sign(v) * (knee + rest * Math.tanh((a - knee) / rest)); } }); return same ? [p[0]] : p;
 }
