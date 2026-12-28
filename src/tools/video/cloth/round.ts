@@ -1,6 +1,6 @@
 import type { Mesh } from './mesh';
 
-export type Net = Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems' | 'quilts' | 'folds' | 'meets' | 'ties' | 'drawn'>>;
+export type Net = Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems' | 'quilts' | 'folds' | 'meets' | 'ties' | 'thirds' | 'drawn'>>;
 
 /** How a closed skin is made finer (Catmull and Clark 1978). It has no rows and columns that go all the way round, so each point asks the squares around it. */
 export function closedOf(quads: ArrayLike<number>, of: ArrayLike<number>, closed: number[], n: number) {

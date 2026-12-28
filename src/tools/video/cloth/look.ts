@@ -20,7 +20,7 @@ export interface Look { skins: Skin[]; prints: (Print | undefined)[]; lamps: Lam
 export type Show = 'picture' | 'shadow' | 'light' | 'taut';
 export const SHOWS: Show[] = ['picture', 'shadow', 'light', 'taut'];
 /** One moment of a cloth, moved or remembered. */
-export interface Moment { mesh: Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version' | 'size' | 'gap' | 'torn'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems' | 'quilts' | 'folds' | 'meets' | 'ties' | 'drawn'>>; x: Float32Array; taut: Float32Array; sewn: [number, number][] }
+export interface Moment { mesh: Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version' | 'size' | 'gap' | 'torn'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems' | 'quilts' | 'folds' | 'meets' | 'ties' | 'thirds' | 'drawn'>>; x: Float32Array; taut: Float32Array; sewn: [number, number][] }
 const SKIES = 16;
 
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DShadow;\n';

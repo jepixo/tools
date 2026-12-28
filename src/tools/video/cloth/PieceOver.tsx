@@ -11,7 +11,7 @@ import './table.css';
 
 /* The pieces of a pattern as they stand around the body before they are sewn. One is dragged around it and up or down, or put at a spot by name. */
 
-const SPOTS: [string, Partial<Place>][] = [['Front', { on: 'body', turn: 0 }], ['Back', { on: 'body', turn: 180 }], ['Left side', { on: 'body', turn: 90 }], ['Right side', { on: 'body', turn: 270 }], ['Left arm', { on: 'left arm', turn: 0 }], ['Right arm', { on: 'right arm', turn: 0 }], ['Left leg', { on: 'left leg', turn: 0 }], ['Right leg', { on: 'right leg', turn: 0 }]];
+const SPOTS: [string, Partial<Place>][] = [['Front', { on: 'body', turn: 0 }], ['Back', { on: 'body', turn: 180 }], ['Neck', { on: 'neck', turn: 180, high: 1.5 }], ['Left side', { on: 'body', turn: 90 }], ['Right side', { on: 'body', turn: 270 }], ['Left arm', { on: 'left arm', turn: 0 }], ['Right arm', { on: 'right arm', turn: 0 }], ['Left leg', { on: 'left leg', turn: 0 }], ['Right leg', { on: 'right leg', turn: 0 }]];
 const tall = (own: Own, name: string) => { const ys = own.parts.find((p) => p.name === name)!.lines[0].pts.map((q) => q.y); return (Math.max(...ys) - Math.min(...ys)) / 100; };
 export const placeable = (n?: ColourNode) => n?.op === 'clothcut' && !!n.asset;
 
