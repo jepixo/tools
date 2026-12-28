@@ -1,5 +1,5 @@
 import type { Doc, Edge, Node, Page, Pt, Seam } from '../../../studio/model';
-import { linesOf, piecesOf, sewnOn, type Way } from '../../../studio/pattern/pieces';
+import { linesOf, piecesOf, sewnOn, wholePage, type Way } from '../../../studio/pattern/pieces';
 import { roomIn, spans, steps } from '../../../studio/points';
 import { BODIES, papers, type Dot, type Join, type Line, type Own, type Part, type Place, type Stretch } from './own';
 
@@ -49,7 +49,7 @@ export function placed(all: One[], seams: { a: Way; b: Way }[]): Put {
 const known = new WeakMap<Page, { put: string; own: Own | undefined }>();
 /** The cloth that a page is, or nothing while nothing is drawn on it. */
 export function ownOf(p: Page, put = ''): Own | undefined {
-  const had = known.get(p); if (had?.put === put) return had.own; const all = piecesOf(p).slice(0, 40).flatMap((n) => oneOf(n) ?? []), by = new Map(all.map((q) => [q.n.id, q])), sewn = sewnOn(p).filter(({ a, b }) => by.get(a.n.id)?.at.has(a.sub) && by.get(b.n.id)?.at.has(b.sub)), given = readPut(put), self = placed(all, sewn);
+  const had = known.get(p); if (had?.put === put) return had.own; const full = wholePage(p), all = piecesOf(full).slice(0, 40).flatMap((n) => oneOf(n) ?? []), by = new Map(all.map((q) => [q.n.id, q])), sewn = sewnOn(full).filter(({ a, b }) => by.get(a.n.id)?.at.has(a.sub) && by.get(b.n.id)?.at.has(b.sub)), given = readPut(put), self = placed(all, sewn);
   const way = (w: Way): Stretch => ({ part: w.n.id, line: by.get(w.n.id)!.at.get(w.sub)!, from: w.from, to: w.to, ...(w.back && { back: true }) }), parts = all.map((q): Part => ({ name: q.n.id, title: q.n.name, lines: q.lines, place: given[q.n.id] ?? self[q.n.id] })), seams = sewn.map(({ seam, a, b }): Join => ({ id: seam.id, a: way(a), b: way(b) })), own = parts.length ? { parts, seams } : undefined; known.set(p, { put, own }); return own;
 }
 /** The pages of a document that are patterns. */
