@@ -130,7 +130,7 @@ static void look(struct Net *s, V *x, F h) {
   F fast = 0; V mean = ALL(0); for (I i = 0; i < s->n; i++) mean = ADD(mean, s->v[i]); mean = DIV(mean, ALL((F)s->n)); for (I i = 0; i < s->n; i++) { V d = SUB(s->v[i], mean); F l = dot(d, d); if (l > fast) fast = l; s->seen[i] = x[i]; }
   /* Far enough that the next small steps need no new look, and no further. */
   F margin = s->margin = least(most(root(fast) * h * 5, s->thick * .5f), s->spacing * .7f), reach = s->spacing * .85f + s->thick + margin, r2 = reach * reach, close = s->thick + margin, near2 = s->spacing * s->spacing * 5.3f;
-  V lo = ALL(1e9f), hi = ALL(-1e9f), four = ALL(.25f), *mid = (V *)s->flat;
+  V lo = ALL(1e9f), hi = ALL(-1e9f), four = ALL(.25f), *goal = s->goal;
   crowded(s, x, close + s->spacing * .3f); I *busy = s->busy, *pq = s->ofQuad; I all = 0;
   for (I i = 0; i < n; i++) { if (!busy[pq[i]]) continue; V m = MUL(ADD(ADD(x[q[i * 4]], x[q[i * 4 + 1]]), ADD(x[q[i * 4 + 2]], x[q[i * 4 + 3]])), four); s->goal[i] = m; lo = wasm_f32x4_pmin(lo, m); hi = wasm_f32x4_pmax(hi, m); all++; }
   if (!all) { s->touches = 0; return; }
@@ -139,18 +139,20 @@ static void look(struct Net *s, V *x, F h) {
   F inv = 1 / size; I nx = (I)(wx * inv) + 1, ny = (I)(wy * inv) + 1, nz = (I)(wz * inv) + 1, slots = nx * ny * nz; for (I i = 0; i <= slots; i++) cell[i] = 0;
   for (I i = 0; i < n; i++) { if (!busy[pq[i]]) continue; V m = s->goal[i]; cell[key[i] = (((I)((GET(m, 2) - az) * inv)) * ny + (I)((GET(m, 1) - ay) * inv)) * nx + (I)((GET(m, 0) - ax) * inv)]++; }
   I sum = 0; for (I i = 0; i < slots; i++) { sum += cell[i]; cell[i] = sum; } cell[slots] = sum;
-  /* What is needed of a square lies side by side: its middle, its place on the sheet, and the sheet. */
-  for (I i = n - 1; i >= 0; i--) { if (!busy[pq[i]]) continue; I e = --cell[key[i]], a = q[i * 4], c = q[i * 4 + 2]; list[e] = i; mid[e * 2] = s->goal[i]; F *z = flat + e * 8; z[4] = (uv[a * 2] + uv[c * 2]) * .5f; z[5] = (uv[a * 2 + 1] + uv[c * 2 + 1]) * .5f; z[6] = (F)of[a]; }
+  /* What is needed of the squares lies side by side, so that four of them are looked at together: their middles, their places on the sheet, and the sheet. */ F *X_ = flat, *Y_ = flat + n, *Z_ = flat + n * 2, *U_ = flat + n * 3, *V_ = flat + n * 4, *S_ = flat + n * 5;
+  for (I i = n - 1; i >= 0; i--) { if (!busy[pq[i]]) continue; I e = --cell[key[i]], a = q[i * 4], c = q[i * 4 + 2]; list[e] = i; V m = goal[i]; X_[e] = GET(m, 0); Y_[e] = GET(m, 1); Z_[e] = GET(m, 2); U_[e] = (uv[a * 2] + uv[c * 2]) * .5f; V_[e] = (uv[a * 2 + 1] + uv[c * 2 + 1]) * .5f; S_[e] = (F)of[a]; }
   I c = 0, was = s->touches, at = 0; { I *t = s->c4; s->c4 = s->o4; s->o4 = t; F *f = s->cs; s->cs = s->os; s->os = f; }
   for (I i = 0; i < s->n; i++) {
     I old = at; while (at < was && s->o4[at * 4] <= i) at++; while (old < at && s->o4[old * 4] < i) old++; I home = s->ofPoint[i]; if (!busy[home] || wasm_v128_any_true(wasm_v128_or(wasm_f32x4_lt(x[i], s->from2[home]), wasm_f32x4_gt(x[i], s->to2[home])))) continue;
     F px = GET(x[i], 0) - ax, py = GET(x[i], 1) - ay, pz = GET(x[i], 2) - az, u = uv[i * 2], t = uv[i * 2 + 1], my = (F)of[i]; I j = mate[i], from = c;
     I gx = px > reach ? (I)((px - reach) * inv) : 0, gy = py > reach ? (I)((py - reach) * inv) : 0, gz = pz > reach ? (I)((pz - reach) * inv) : 0, hx = (I)((px + reach) * inv), hy = (I)((py + reach) * inv), hz = (I)((pz + reach) * inv); if (hx >= nx) hx = nx - 1; if (hy >= ny) hy = ny - 1; if (hz >= nz) hz = nz - 1; if (gx > hx) continue;
-    for (I Z = gz; Z <= hz; Z++) for (I Y = gy; Y <= hy; Y++) { I row = (Z * ny + Y) * nx; for (I e = cell[row + gx], end = cell[row + hx + 1]; e < end; e++) {
-      F *z = flat + e * 8, du = z[4] - u, dv = z[5] - t; /* Its own neighbourhood, over a seam too, does not count. */ if (z[6] == my && du * du + dv * dv < near2) continue; V d = SUB(mid[e * 2], x[i]); if (dot(d, d) > r2) continue;
-      if (j >= 0 && z[6] == (F)of[j]) { F su = z[4] - uv[j * 2], sv = z[5] - uv[j * 2 + 1]; if (su * su + sv * sv < near2) continue; }
-      if (c - from < 14) { I *o = q + list[e] * 4; c = pair(s, x, c, i, o[0], o[1], o[2], close, old, at); c = pair(s, x, c, i, o[0], o[2], o[3], close, old, at); }
-    } }
+    V x0 = ALL(GET(x[i], 0)), y0 = ALL(GET(x[i], 1)), z0 = ALL(GET(x[i], 2)), u0 = ALL(u), v0 = ALL(t), my4 = ALL(my), near4 = ALL(near2), r4 = ALL(r2), ju = ALL(0), jv = ju, jo = ju; if (j >= 0) { ju = ALL(uv[j * 2]); jv = ALL(uv[j * 2 + 1]); jo = ALL((F)of[j]); }
+    for (I Z = gz; Z <= hz; Z++) { F bz = most(0, most((F)Z * size - pz, pz - (F)(Z + 1) * size)); for (I Y = gy; Y <= hy; Y++) { /* Rows that are out of its reach. */ F by = most(0, most((F)Y * size - py, py - (F)(Y + 1) * size)); if (by * by + bz * bz > r2 * 1.001f) continue;
+      I row = (Z * ny + Y) * nx; for (I e = cell[row + gx], end = cell[row + hx + 1]; e < end; e += 4) {
+        /* Its own neighbourhood, over a seam too, does not count. */ V dx = SUB(wasm_v128_load(X_ + e), x0), dy = SUB(wasm_v128_load(Y_ + e), y0), dz = SUB(wasm_v128_load(Z_ + e), z0), ue = wasm_v128_load(U_ + e), ve = wasm_v128_load(V_ + e), so = wasm_v128_load(S_ + e), du = SUB(ue, u0), dv = SUB(ve, v0);
+        V no = wasm_v128_or(wasm_f32x4_gt(ADD(ADD(MUL(dx, dx), MUL(dy, dy)), MUL(dz, dz)), r4), wasm_v128_and(wasm_f32x4_eq(so, my4), wasm_f32x4_lt(ADD(MUL(du, du), MUL(dv, dv)), near4))); if (j >= 0) { V su = SUB(ue, ju), sv = SUB(ve, jv); no = wasm_v128_or(no, wasm_v128_and(wasm_f32x4_eq(so, jo), wasm_f32x4_lt(ADD(MUL(su, su), MUL(sv, sv)), near4))); }
+        I yes = ~wasm_i32x4_bitmask(no) & 15; if (end - e < 4) yes &= (1 << (end - e)) - 1; while (yes) { I k = e + __builtin_ctz(yes); yes &= yes - 1; if (c - from >= 14) break; I *o = q + list[k] * 4; c = pair(s, x, c, i, o[0], o[1], o[2], close, old, at); c = pair(s, x, c, i, o[0], o[2], o[3], close, old, at); }
+      } } }
   }
   s->touches = c;
 }
