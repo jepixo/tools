@@ -7,6 +7,7 @@ import { ignite, FIRE_SETS } from '../../src/tools/video/fire/presets';
 import { seen } from '../../src/tools/video/fire/handles';
 import { spaceOf, viewOf } from '../../src/tools/video/fire/look';
 import { bodyOf, cameraOf, isFire } from '../../src/tools/video/fire/nodes';
+import { sceneIn } from '../../src/tools/video/render/nodes';
 import { fullOf } from '../../src/tools/video/model';
 import { newNode, type ColourNode } from '../../src/tools/video/nodes';
 import { baked, between, byHand, heldIn, laidOn, litOn, loose, noted, outAt, solvedIn, tiedTo, trackFor, wallOf, type Put } from '../../src/tools/video/tracks';
@@ -54,6 +55,17 @@ test('places: a fire stands on it, and goes by what its own sliders add', () => 
     const made = ignite([{ id: 'n', v: {} }], set, true), pic = made.list.find((n) => n.op === 'fire')!, list = [...made.list.map((n) => (n === pic ? { ...n, ins: { ...n.ins, on: 'p', ...(eye ? { eye: 't:cam' } : {}) } } : n)), tracker, place()], c = clip(list); put({ clips: [c] });
     for (const t of [0.5, 1, 1.4]) { const l = fullOf(still(c, t)), sim = l.find((n) => n.op === 'firesim')!, size = (['x', 'y', 'z'] as const).map((k, i) => sim.v[`s.firesim.size.${k}`] ?? [1.6, 2.4, 1.6][i]) as V3, body = bodyOf(l, pic.id), view = viewOf(cameraOf(l, pic.id), size), foot = seen(view, spaceOf(body, size).out([0, 0, 0]), 16 / 9); expect(l.some(isTracking)).toBe(false); expect(l.filter(isFire).length).toBeGreaterThan(1); near([foot.x, foot.y], where(t).at, 0.003); if (eye) expect(cameraOf(l, pic.id).up).toBeGreaterThan(5); }
   }
+});
+test('places: a 3D scene stands on it, and every corner of it is seen where the camera of the film would see it', () => {
+  const on = [{ id: 'n', v: {} }, { id: 's3', kind: 'shade', op: 'scene3d', from: [], ins: { on: 'p' }, v: { 's.scene3d.size.x': 3 } }, tracker, place()] as ColourNode[], c = clip(on); put({ clips: [c] }); const half = (0.1 * a0.z) / F, r = cam((AT * 30) / (N - 1)).r, l = Math.hypot(r[0], r[2]), right: V3 = [r[0] / l, 0, r[2] / l], ahead: V3 = [-right[2], 0, right[0]];
+  for (const x of [c, { ...c, x: 0.1, y: -0.05, scale: 1.4, rotation: 20 }]) for (const t of [0, 0.5, 1, 1.4]) {
+    put({ clips: [x] }); const n = still(x, t).nodes!.find((q) => q.id === 's3')!, v = sceneIn([n], 's3').scene.eye.full!; expect(n.ins).toEqual({}); for (const a of [v.x, v.y]) expect(Math.hypot(...a)).toBeCloseTo(1, 4); expect(v.x[0] * v.y[0] + v.x[1] * v.y[1] + v.x[2] * v.y[2]).toBeCloseTo(0, 4);
+    const F0 = v.z.map((q, i) => q - v.x[i] * (v.z[0] * v.x[0] + v.z[1] * v.x[1] + v.z[2] * v.x[2]) - v.y[i] * (v.z[0] * v.y[0] + v.z[1] * v.y[1] + v.z[2] * v.y[2])) as V3, dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    // Three units of the scene are as wide as the place.
+    for (const q of [[0, 0, 0], [1.5, 0, 0], [0, 0, -1.5], [-1, 0.8, 1]] as V3[]) { const d = q.map((e, i) => e - v.eye[i]) as V3, far = dot(d, F0), at = [0.5 + (dot(d, v.x) / far - dot(v.z, v.x)) / (2 * v.tall * (16 / 9)), 0.5 - (dot(d, v.y) / far - dot(v.z, v.y)) / (2 * v.tall)], k = half / 1.5, w = where(t, [0, 1, 2].map((i) => SPOT[i] + right[i] * q[0] * k - ahead[i] * q[2] * k - (i === 1 ? q[1] * k : 0)) as V3).at; near(at, w, 0.004); }
+  }
+  // Without its track it is a scene like any other.
+  const gone = clip(on.map((q) => (q.id === 't' ? { ...q, say: { track: 'gone' } } : q))); put({ clips: [gone] }); const n = still(gone, 1).nodes!.find((q) => q.id === 's3')!; expect(n.ins).toEqual({}); expect(sceneIn([n], 's3').scene.eye.full).toBeUndefined();
 });
 test('places: on a thing that moves by itself', () => {
   const list = Array.from({ length: N }, (_, i) => { const x = 0.2 + i * 0.005, s = 0.1 + i * 0.001; return { t: i / 30, p: [[x, 0.4], [x + s, 0.4], [x + s, 0.4 + s], [x, 0.4 + s]] as [number, number][] }; }), t: Track = { ...trackOf(), cam: undefined, ground: undefined, things: [null, { list, every: 1 / 30, at: 0, sure: 1 }] }, c = chainOf([tracker, { ...place({}, 't:thing2'), v: { 's.place.u': 0.25, 's.place.w': 0.45, 's.place.t': 0, 's.place.wide': 0.05 } }], 'p')!, s = spotAt(t, c, 1)!; near(s.at, [0.35 + 0.065, 0.4 + 0.065], 1e-3); expect(s.size).toBeCloseTo(1.3, 2); near(s.quad![0], [0.415 - 0.0325, 0.465 - 0.0325 / HIGH], 2e-3);
