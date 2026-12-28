@@ -8,14 +8,15 @@ import { baseName, formatBytes, triggerDownload } from '../../../utils/format';
 import { HEARS, heard, mute } from '../../media/open';
 import { Select } from '../../parts/Select';
 import { useResult } from '../../parts/files';
-import { RATE, canSing, song } from '../../video/film';
+import { canSing } from '../../video/film';
 import { KINDS, type Param } from '../devices';
-import { loudness, peakOf, repaint, toAmp, toDb, wav } from '../dsp';
-import { LOUD, Player, RATES, leveled, mixdown, pieceOf, ring, totalOf, trackOf, type Project } from '../mixer';
+import { loudness, peakOf, repaint, toAmp, toDb } from '../dsp';
+import { LOUD, Player, leveled, mixdown, pieceOf, ring, totalOf, trackOf, type Project } from '../mixer';
 import { heatPicture } from '../spectrum';
 import { freqAt, freqTo, fromP, hz, say, toP } from '../studio';
 import { Heat, type Mark, type View } from './Heat';
 import { Mic } from './Mic';
+import { AS_WAV, HowFine, rateFor, SaveAs, single, twins, within, write, type Written } from './save';
 import { QUIET, RECIPES, controlsOf, devicesOf, kindsOf, learnt, nameOf, quietest, startOf, stylesOf, type Control, type Recipe, type Values } from './recipes';
 import './small.css';
 
@@ -56,11 +57,6 @@ const Curve: React.FC<{ kind: string; p: Record<string, number> }> = ({ kind, p 
   return <svg className="snd-curve" viewBox="0 0 320 64" preserveAspectRatio="none" aria-hidden><path d={d} /></svg>;
 };
 
-interface Written { ext: 'wav' | 'm4a' | 'opus'; bits: 16 | 24 | 32; rate: number; kbps: number }
-const twins = (b: AudioBuffer) => { if (b.numberOfChannels < 2) return true; const l = b.getChannelData(0), r = b.getChannelData(1); for (let i = 0; i < l.length; i += 7) if (Math.abs(l[i] - r[i]) > 2e-6) return false; return true; };
-const single = (b: AudioBuffer) => { if (b.numberOfChannels < 2) return b; const n = new AudioBuffer({ length: b.length, numberOfChannels: 1, sampleRate: b.sampleRate }); n.copyToChannel(b.getChannelData(0), 0); return n; };
-/** A sound that went over the top is turned down as a whole, as a file would cut it off. */
-const within = (b: AudioBuffer) => { const top = peakOf(b); if (top <= 1) return b; const n = new AudioBuffer({ length: b.length, numberOfChannels: b.numberOfChannels, sampleRate: b.sampleRate }), k = 0.985 / top; for (let c = 0; c < b.numberOfChannels; c++) { const from = b.getChannelData(c), to = n.getChannelData(c); for (let i = 0; i < to.length; i++) to[i] = from[i] * k; } return n; };
 const projectOf = (id: string, name: string, buffer: AudioBuffer, fx: Project['master']['fx']): Project => ({ tracks: [{ ...trackOf(name, ''), id: 'small', clips: [{ ...pieceOf(name, buffer), id }], fx }], master: { gain: 1, fx: [] } });
 
 /** A marked part and what was done to it: filled in from what is around it, or made quieter by so many decibels. */
@@ -74,7 +70,7 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const [buf, setBuf] = useResult<AudioBuffer | null>(file, null), [err, setErr] = useResult(file, '');
   const [picked, setPicked] = useState(r.pick?.[0] ?? ''), [vals, setVals] = useState<Record<string, Values>>({}), base = useMemo(() => startOf(r, picked), [r, picked]), v = vals[picked] ?? base;
   const [quiet, setQuiet] = useResult<number | null>(buf, null), [open, setOpen] = useState(false), [plain, setPlain] = useState(false), [playing, setPlaying] = useState(false);
-  const [songs, setSongs] = useState<string[]>([]), [w, setW] = useState<Written>({ ext: 'wav', bits: 16, rate: 0, kbps: 192 });
+  const [songs, setSongs] = useState<string[]>([]), [w, setW] = useState<Written>(AS_WAV);
   const [busy, setBusy] = useState(false), [out, setOut] = useResult<{ blob: Blob; name: string; of: object } | null>(file, null);
   const [view, setView] = useResult<View | null>(buf, null), [mark, setMark] = useResult<Mark | null>(buf, null), [edits, setEdits] = useResult<Edit[]>(buf, []), [healed, setHealed] = useResult<AudioBuffer | null>(buf, null), [mending, setMending] = useState(false);
   const player = useMemo(() => new Player(), []), job = useRef(0), baked = useRef<{ of: AudioBuffer; key: string; made: AudioBuffer } | null>(null), ids = useRef(new WeakMap<AudioBuffer, string>());
@@ -117,11 +113,11 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
     if (!buf || !file) return; const ask = ++job.current, gone = () => job.current !== ask; setBusy(true); setErr('');
     try {
       await new Promise((ok) => setTimeout(ok, 20));
-      const from = await ready(); if (gone()) return; const fx = fxOf(true), rate = w.ext !== 'wav' ? RATE : w.rate || from.sampleRate;
+      const from = await ready(); if (gone()) return; const fx = fxOf(true), rate = rateFor(w, from.sampleRate);
       let mix = fx.length || rate !== from.sampleRate || from.numberOfChannels > 2 ? await mixdown(projectOf('out', file.name, from, fx), 0, undefined, rate) : from; if (gone()) return;
       if (r.level) mix = await leveled(mix, r.level(v)); if (gone()) return;
       if (w.ext !== 'wav' || w.bits !== 32) mix = within(mix); if (twins(mix) && from.numberOfChannels < 2) mix = single(mix);
-      const blob = w.ext === 'wav' ? wav(mix, w.bits) : await song(w.ext, mix, w.kbps * 1000, gone); if (gone()) return; if (!blob) throw new Error('Nothing was written');
+      const blob = await write(mix, w, gone); if (gone()) return; if (!blob) throw new Error('Nothing was written');
       setOut({ blob, name: `${baseName(file.name)}${r.tag && `-${r.tag}`}.${w.ext}`, of: state });
     } catch (e) { console.warn(e); if (!gone()) setErr(t('img.conversionFailed')); } finally { if (!gone()) setBusy(false); }
   };
@@ -143,9 +139,10 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
   const { front, more } = controlsOf(r, picked), styles = stylesOf(r, picked);
   const isOn = (s: Values) => Object.entries({ ...base, ...s }).every(([k, x]) => Math.abs(v[k] - x) < 1e-6);
   const knob = (c: Control) => (c.id === 'lufs' && Math.round(v.aim) < LOUD.length - 1 ? null : c.id === 'wide.fill' && r.idle?.(v) ? null : <Knob key={c.id} name={word(t, nameOf(r, c, v))} q={c.q} v={v[c.id]} on={(x) => turn({ [c.id]: x })} />);
+  const writes = !r.tells && (!r.heat || r.marks) && (!r.records || !!buf), fine = writes && !r.writes && w.ext !== 'wav';
   const curve = kindsOf(r, picked).find((k) => KINDS[k].plot && KINDS[k].axis !== undefined);
   const number = (x: number, unit: string) => (Number.isFinite(x) ? `${x.toLocaleString(intlLocale, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} ${unit}` : `−∞ ${unit}`);
-  const levels = useMemo(() => (buf && (r.tells || r.level) ? { lufs: loudness(buf), top: toDb(peakOf(buf)) } : null), [buf]);
+  const levels = useMemo(() => (buf && (r.tells || (r.level && !r.many)) ? { lufs: loudness(buf), top: toDb(peakOf(buf)) } : null), [buf]);
   const Stat = ({ name, value }: { name: string; value: string }) => <div className="stat-card"><span className="stat-val">{value}</span><span className="stat-label">{name}</span></div>;
 
   return (
@@ -163,7 +160,7 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
       {front.length > 0 && <div className={front.length === 1 ? 'field' : 'grid-3'}>{front.map(knob)}</div>}
       {curve && <Curve kind={curve} p={Object.fromEntries(KINDS[curve].params.map((q) => [q.id, v[`${curve}.${q.id}`]]))} />}
       {r.learns && buf && buf.duration > QUIET && <label className="field"><span className="field-label">{t('snd.quiet')} ({formatAudioTime(at)})</span><input type="range" min={0} max={Math.max(0.01, buf.duration - QUIET)} step={0.01} value={at} onChange={(e) => setQuiet(Number(e.target.value))} /></label>}
-      {more.length > 0 && <div className="field"><button type="button" className="btn-ghost btn-sm snd-more" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={15} /> {t('snd.more')}</button>{open && <div className="grid-3">{more.map(knob)}</div>}</div>}
+      {(more.length > 0 || fine) && <div className="field"><button type="button" className="btn-ghost btn-sm snd-more" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={15} /> {t('snd.more')}</button>{open && <div className="grid-3">{more.map(knob)}{fine && <HowFine w={w} onW={setW} />}</div>}</div>}
       {buf && r.heat && <Heat buf={plain ? buf : healed ?? buf} player={player} view={view ?? [0, total]} onView={setView} onSeek={(x) => { if (player.playing) void play(x); else player.clock.set(x); }} {...(r.marks && { mark, onMark: (x: Mark | null) => { setMark(x); if (x && !player.playing) player.clock.set(x.a); } })} />}
       {buf && r.marks && <>
         <p className="snd-hint">{t('snd.mark-hint')}</p>
@@ -173,13 +170,7 @@ export const SoundTool: React.FC<ToolContextProps> = ({ attachedFiles, preset })
           <button type="button" className="btn-ghost" disabled={!edits.length || mending} onClick={() => void mend()}><Undo2 size={15} /> {t('snd.undo')}{edits.length > 0 && ` (${edits.length})`}</button>
         </div></>}
       {buf && !r.heat && <Wave buf={buf} player={player} total={total} mark={r.learns && buf.duration > QUIET ? [at, at + QUIET] : undefined} onSeek={(x) => { if (player.playing) void play(x); else player.clock.set(x); }} />}
-      {!r.tells && (!r.heat || r.marks) && (!r.records || buf) && <div className="grid-3">
-        <div className="field"><span className="field-label">{t('snd.save-as')}</span><Select label={t('snd.save-as')} value={w.ext} onChange={(ext) => setW({ ...w, ext })}><option value="wav">WAV</option>{songs.includes('m4a') && <option value="m4a">M4A</option>}{songs.includes('opus') && <option value="opus">Opus</option>}</Select></div>
-        {r.writes && (w.ext === 'wav' ? <>
-          <div className="field"><span className="field-label">{t('snd.bit-depth')}</span><Select label={t('snd.bit-depth')} value={w.bits} onChange={(bits) => setW({ ...w, bits })}><option value={16}>16 bit</option><option value={24}>24 bit</option><option value={32}>32 bit float</option></Select></div>
-          <div className="field"><span className="field-label">{t('snd.sample-rate')}</span><Select label={t('snd.sample-rate')} value={w.rate} onChange={(rate) => setW({ ...w, rate })}><option value={0}>{t('snd.as-it-is')}</option>{RATES.map((n) => <option key={n} value={n}>{`${n / 1000} kHz`}</option>)}</Select></div></>
-          : <div className="field"><span className="field-label">{t('snd.quality')}</span><Select label={t('snd.quality')} value={w.kbps} onChange={(kbps) => setW({ ...w, kbps })}>{[64, 96, 128, 192, 256].map((n) => <option key={n} value={n}>{`${n} kbit/s`}</option>)}</Select></div>)}
-      </div>}
+      {writes && <div className="grid-3"><SaveAs w={w} onW={setW} songs={songs} />{r.writes && <HowFine w={w} onW={setW} />}</div>}
       {!r.tells && (!r.writes || r.marks) && (!r.heat || r.marks) && <label className="row" style={{ fontWeight: 600 }}><input type="checkbox" checked={plain} onChange={(e) => setPlain(e.target.checked)} /> {t('snd.hear')}</label>}
       <div className="row">
         <button type="button" className="btn-ghost" disabled={!buf} onClick={() => (playing ? player.stop() : void play())}>{playing ? <Square size={15} /> : <Play size={15} />} {t(playing ? 'common.stop' : 'daw.play')}</button>

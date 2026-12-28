@@ -15,8 +15,8 @@ title: "Estudiantes"
 | Ver diapositivas a pantalla completa | Presenta un PowerPoint o un PDF a pantalla completa, con teclas, clics, gestos y reloj |
 | Intercambiar filas y columnas | Convierte las filas de una hoja en columnas y las columnas en filas, con fórmulas y formato |
 | Probador de fórmulas de Excel | Prueba una fórmula en una tabla pequeña y mira qué resultado da y qué falla |
-| CGPA a porcentaje | Convierte CGPA con un multiplicador a tu medida |
+| CGPA a porcentaje | CGPA a porcentaje y al revés según la regla de tu universidad, o calculado con tus notas |
 | Calculadora de asistencia | Clases que debes asistir o puedes faltar |
-| Generador de citas | Formatea citas APA, MLA y Chicago |
+| Generador de citas | APA, MLA, Chicago, Harvard e IEEE para webs, libros, revistas y vídeos, con tu propia lista |
 | Temporizador Pomodoro | Temporizador de concentración y descanso que suena a tiempo, con tus duraciones |
-| Foto y firma para exámenes | Ajusta fotos y firmas a un tamaño en KB y ancho exactos |
+| Foto y firma para exámenes | Una foto o firma con el tamaño y los KB que pide tu formulario |

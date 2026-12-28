@@ -1,7 +1,7 @@
 import gifenc from 'gifenc';
 import { decompressFrames, parseGIF } from 'gifuct-js';
-import { body, drop, expect, open, run, save, test, warn } from './kit';
-import { clear, feed, look, near, slide } from './media-read';
+import { body, drop, expect, open, run, save, test, warn, still } from './kit';
+import { clear, feed, look, near } from './media-read';
 import { unzip } from './pdf-read';
 
 const RED = [255, 0, 0, 255], WHITE = [255, 255, 255, 255];
@@ -49,6 +49,7 @@ test.describe('converting', () => {
 });
 
 test.describe('changing', () => {
+  const more = (page: import('@playwright/test').Page) => page.getByRole('button', { name: 'More settings' }).click();
   const width = (page: import('@playwright/test').Page, v: string) => page.getByPlaceholder(/original/i).fill(v);
   for (const [v, w, h] of [['100', 100, 63], ['1', 1, 1], ['1000', 1000, 625], ['0', 320, 200], ['-5', 320, 200], ['', 320, 200]] as const) test(`resize to "${v}"`, async ({ page }) => {
     await open(page, 'resize-image'); await width(page, v); await drop(page, 'photo.png'); await page.waitForTimeout(100);
@@ -57,11 +58,12 @@ test.describe('changing', () => {
   test('a width no browser can draw is refused in words', async ({ page }) => { await open(page, 'resize-image'); await width(page, '900000'); await drop(page, 'photo.png'); await expect(warn(page)).toBeVisible({ timeout: 20_000 }); });
   test('black and white', async ({ page }) => { await open(page, 'black-and-white-image'); await drop(page, 'photo.png'); const [r, g, b] = (await look(page, await save(page), [0.05, 0.05])).at[0]; expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(8); });
   test('flip and rotate', async ({ page }) => {
-    await open(page, 'image-to-png'); await page.getByLabel(/flip/i).check(); await drop(page, 'clear.png'); let p = await look(page, await save(page), [0.1, 0.5], [0.9, 0.5]); expect(p.at[0][3]).toBe(0); expect(p.at[1]).toEqual(RED);
-    await clear(page); await page.getByRole('button', { name: /rotate 90/i }).click(); await drop(page, 'clear.png'); p = await look(page, await save(page), [0.5, 0.1], [0.5, 0.9]); expect([p.w, p.h]).toEqual([60, 100]); expect(p.at[0]).toEqual(RED); expect(p.at[1][3]).toBe(0);
+    await open(page, 'rotate-and-flip-image'); await run(page, 'Flip sideways'); await drop(page, 'clear.png'); let p = await look(page, await save(page), [0.1, 0.5], [0.9, 0.5]); expect(p.at[0][3]).toBe(0); expect(p.at[1]).toEqual(RED);
+    await clear(page); await run(page, 'Turn right'); await drop(page, 'clear.png'); p = await look(page, await save(page), [0.5, 0.1], [0.5, 0.9]); expect([p.w, p.h]).toEqual([60, 100]); expect(p.at[0]).toEqual(RED); expect(p.at[1][3]).toBe(0);
+    await run(page, 'Turn left'); await run(page, 'Turn left'); await expect(body(page).locator('.dl-link')).toBeEnabled(); await page.waitForTimeout(600); p = await look(page, await save(page), [0.5, 0.1], [0.5, 0.9]); expect(p.at[0][3]).toBe(0); expect(p.at[1]).toEqual(RED);
   });
   for (const text of ['Mine', 'मेरा फ़ोटो', 'x'.repeat(400)]) test(`watermark "${text.slice(0, 12)}"`, async ({ page }) => {
-    await open(page, 'image-to-png'); await drop(page, 'photo.png'); const plain = await save(page); await body(page).locator('input.input:not([type=number])').fill(text); await page.waitForTimeout(600); expect((await save(page)).bytes.equals(plain.bytes)).toBe(false);
+    await open(page, 'image-to-png'); await drop(page, 'photo.png'); const plain = await save(page); await more(page); await body(page).getByLabel('Watermark', { exact: true }).fill(text); await page.waitForTimeout(600); expect((await save(page)).bytes.equals(plain.bytes)).toBe(false);
   });
   // An Exif block that says "turn me a quarter", put in front of a JPG.
   const tagged = async () => { const b = (await import('node:fs')).readFileSync((await import('./fixtures')).file('photo.jpg')); const tiff = Buffer.from('4d4d002a00000008000101120003000000010006000000000000', 'hex'), body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]), head = Buffer.from([0xff, 0xe1, 0, body.length + 2]); return { name: 'phone.jpg', bytes: Buffer.concat([b.subarray(0, 2), head, body, b.subarray(2)]) }; };
@@ -70,11 +72,10 @@ test.describe('changing', () => {
     const made = await save(page); expect(made.bytes.includes('Exif')).toBe(false); const p = await look(page, made); expect([p.w, p.h]).toEqual([200, 320]);
   });
   for (const kb of [150, 400]) test(`compress to under ${kb} KB, and close to it`, async ({ page }) => {
-    await open(page, 'image-to-jpg'); await page.getByLabel(/target/i).check(); await body(page).locator('input[type=number][min="10"]').fill(String(kb)); await drop(page, 'noise.jpg');
+    await open(page, 'image-to-jpg'); await more(page); await body(page).getByLabel('At most (KB)').fill(String(kb)); await drop(page, 'noise.jpg');
     const size = (await save(page)).bytes.length / 1024; expect(size).toBeLessThanOrEqual(kb); expect(size).toBeGreaterThan(kb * 0.6);
   });
-  test('says when a size cannot be reached', async ({ page }) => { await open(page, 'image-to-jpg'); await page.getByLabel(/target/i).check(); await body(page).locator('input[type=number][min="10"]').fill('10'); await drop(page, 'noise.jpg'); await expect(warn(page)).toContainText('10 KB', { timeout: 20_000 }); await expect(page.locator('.dl-link')).toBeVisible(); });
-  test('exam photo: 300 wide, under 40 KB', async ({ page }) => { await open(page, 'exam-photo-and-signature'); await drop(page, 'noise.jpg'); const made = await save(page); expect(made.bytes.length).toBeLessThanOrEqual(40 * 1024); expect((await look(page, made)).w).toBe(300); });
+  test('a size that quality alone cannot reach: the picture gets smaller', async ({ page }) => { await open(page, 'image-to-jpg'); await more(page); await body(page).getByLabel('At most (KB)').fill('10'); await drop(page, 'noise.jpg'); const made = await save(page), p = await look(page, made); expect(made.bytes.length).toBeLessThanOrEqual(10 * 1024); expect(made.bytes.length).toBeGreaterThan(4 * 1024); expect(p.w).toBeLessThan(1000); await expect(warn(page)).toHaveCount(0); });
 });
 
 /** What each frame of a GIF looks like at a point, drawn by the browser's own decoder. */
@@ -84,9 +85,10 @@ const halves = () => { const g = GIFEncoder(), left = Uint8Array.from({ length: 
 test.describe('animation', () => {
   test('GIF from pictures', async ({ page }) => {
     await open(page, 'gif-maker'); await drop(page, 'photo.png', 'tall.jpg', 'clear.png'); await run(page); const made = await save(page); expect(made.name).toBe('animation.gif');
-    const frames = decompressFrames(parseGIF(new Uint8Array(made.bytes).buffer as ArrayBuffer), true); expect(frames.length).toBe(3); expect([frames[0].dims.width, frames[0].dims.height]).toEqual([320, 200]); expect(Math.abs(frames[0].delay - 167)).toBeLessThan(8);
+    const frames = decompressFrames(parseGIF(new Uint8Array(made.bytes).buffer as ArrayBuffer), true); expect(frames.length).toBe(3); expect([frames[0].dims.width, frames[0].dims.height]).toEqual([320, 200]); expect(frames[0].delay).toBe(500);
     // The tall picture keeps its shape, so beside it there is only background; so does what was see-through.
-    const px = (n: number, x: number, y: number) => [...frames[n].patch.slice((y * 320 + x) * 4, (y * 320 + x) * 4 + 3)]; expect(near(px(1, 5, 100), [255, 255, 255])).toBe(true); expect(near(px(2, 300, 100), [255, 255, 255])).toBe(true);
+    // What did not change is left out of a frame, so look back to the last one that has it.
+    const px = (n: number, x: number, y: number): number[] => { const a = frames[n].patch.slice((y * 320 + x) * 4, (y * 320 + x) * 4 + 4); return a[3] || !n ? [...a.slice(0, 3)] : px(n - 1, x, y); }; expect(near(px(1, 5, 100), [255, 255, 255])).toBe(true); expect(near(px(2, 300, 100), [255, 255, 255])).toBe(true);
   });
   test('APNG from pictures', async ({ page }) => { await open(page, 'apng-maker'); await drop(page, 'photo.png', 'photo.jpg'); await run(page); const made = await save(page); expect(made.bytes.includes('acTL')).toBe(true); expect((await look(page, { ...made, name: 'a.png' })).w).toBe(320); });
   test('sprite sheet', async ({ page }) => { await open(page, 'sprite-sheet-builder'); await drop(page, 'photo.png', 'photo.jpg', 'tall.jpg'); await run(page); const p = await look(page, await save(page), [0.67, 0.5]); expect([p.w, p.h]).toEqual([960, 200]); expect(p.at[0][3]).toBe(0); });
@@ -97,19 +99,21 @@ test.describe('animation', () => {
 });
 
 test.describe('single picture tools', () => {
-  test('crop', async ({ page }) => { await open(page, 'crop-image'); await drop(page, 'photo.png'); await run(page); const p = await look(page, await save(page)); expect([p.w, p.h]).toEqual([256, 160]); });
-  test('crop pushed against the edge has nothing empty in it', async ({ page }) => { await open(page, 'crop-image'); await drop(page, 'photo.png'); await slide(page, 'left', 90); await slide(page, 'top', 90); await run(page); const p = await look(page, await save(page), [0.99, 0.99]); expect([p.w, p.h]).toEqual([32, 20]); expect(p.at[0][3]).toBe(255); });
-  test('crop one pixel', async ({ page }) => { await open(page, 'crop-image'); await drop(page, 'dot.png'); await run(page); const p = await look(page, await save(page)); expect([p.w, p.h]).toEqual([1, 1]); });
+  /** Crops and reads what is saved. */
+  const cropped = async (page: import('@playwright/test').Page) => { const [d] = await Promise.all([page.waitForEvent('download'), run(page)]); const { got } = await import('./kit'); return got(d); };
+  test('crop', async ({ page }) => { await open(page, 'crop-image'); await drop(page, 'photo.png'); const f = await cropped(page), p = await look(page, f); expect(f.name).toBe('photo-cropped.png'); expect([p.w, p.h]).toEqual([256, 160]); });
+  test('crop pushed against the edge has nothing empty in it', async ({ page }) => { await open(page, 'crop-image'); await drop(page, 'photo.jpg'); await body(page).getByLabel('Width', { exact: true }).fill('32'); await body(page).getByLabel('Height', { exact: true }).fill('20'); const frame = body(page).getByRole('application'), b = await still(frame); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + 900, b.y + 900, { steps: 4 }); await page.mouse.up(); const f = await cropped(page), p = await look(page, f, [0.99, 0.99]); expect(f.name).toBe('photo-cropped.jpg'); expect([p.w, p.h]).toEqual([32, 20]); expect(p.at[0][3]).toBe(255); });
+  test('crop one pixel', async ({ page }) => { await open(page, 'crop-image'); await drop(page, 'dot.png'); const p = await look(page, await cropped(page)); expect([p.w, p.h]).toEqual([1, 1]); });
   test('palette', async ({ page }) => { await open(page, 'color-palette-from-image'); await drop(page, 'photo.png'); await expect(page.locator('.stat-card').first()).toContainText(/#[0-9A-F]{6}/); });
   test('palette leaves out what is see-through', async ({ page }) => { await open(page, 'color-palette-from-image'); await drop(page, 'clear.png'); await expect(page.locator('.stat-card').first()).toBeVisible(); expect((await page.locator('.stat-card').allTextContents()).join()).not.toContain('#000000'); });
   test('favicon pack', async ({ page }) => {
-    await open(page, 'favicon-pack'); await drop(page, 'tall.jpg'); await run(page); const all = await unzip((await save(page)).bytes);
+    await open(page, 'favicon-pack'); await drop(page, 'tall.jpg'); const all = await unzip((await cropped(page)).bytes);
     for (const s of [16, 32, 48, 180, 192, 512]) expect((await look(page, { name: 'i.png', bytes: all[`icon-${s}x${s}.png`] })).w).toBe(s);
     expect(all['favicon.ico'].readUInt16LE(4)).toBe(4); expect(JSON.parse(all['site.webmanifest'].toString()).icons).toHaveLength(2);
     // Tall picture, square icon: the sides stay empty instead of the picture being squashed.
     expect((await look(page, { name: 'i.png', bytes: all['icon-512x512.png'] }, [0.05, 0.5], [0.5, 0.5])).at.map((c) => c[3])).toEqual([0, 255]);
   });
-  for (const slug of ['crop-image', 'color-palette-from-image', 'favicon-pack', 'passport-photo-sheet']) test(`${slug} says so for a broken picture`, async ({ page }) => { await open(page, slug); await drop(page, 'broken.png'); if (/pack/.test(slug)) await run(page); await expect(warn(page)).toBeVisible(); });
+  for (const slug of ['crop-image', 'color-palette-from-image', 'favicon-pack', 'passport-photo-sheet']) test(`${slug} says so for a broken picture`, async ({ page }) => { await open(page, slug); await drop(page, 'broken.png'); await expect(warn(page)).toBeVisible(); });
 });
 
 test.describe('stress @stress', () => {
@@ -118,5 +122,5 @@ test.describe('stress @stress', () => {
   });
   test('150 pictures at once', async ({ page }) => { await open(page, 'image-to-webp'); const { readFileSync } = await import('node:fs'), { file } = await import('./fixtures'), bytes = readFileSync(file('photo.png')); await feed(page, ...Array.from({ length: 150 }, (_, i) => ({ name: `p${i}.png`, bytes }))); await expect(page.locator('.dl-link')).toContainText('150', { timeout: 200_000 }); expect(Object.keys(await unzip((await save(page)).bytes))).toHaveLength(150); });
   test('a GIF of 120 frames, and back', async ({ page }) => { await open(page, 'gif-maker'); const { readFileSync } = await import('node:fs'), { file } = await import('./fixtures'), bytes = readFileSync(file('photo.png')); await feed(page, ...Array.from({ length: 120 }, (_, i) => ({ name: `p${i}.png`, bytes }))); await run(page); const link = page.locator('.dl-link'); await expect(link).toBeVisible({ timeout: 200_000 }); const made = await save(page); await open(page, 'extract-gif-frames'); await clear(page); await feed(page, made); await run(page); await expect(link).toBeVisible({ timeout: 200_000 }); expect(Object.keys(await unzip((await save(page)).bytes))).toHaveLength(120); });
-  test('every slider of quality in a hurry ends on the last', async ({ page }) => { await open(page, 'image-to-jpg'); await drop(page, 'noise.jpg'); const q = body(page).locator('input[type=range]').first(); for (let v = 100; v >= 10; v -= 5) await q.fill(String(v)); await expect(page.locator('.dl-link')).toBeEnabled(); await page.waitForTimeout(1500); expect((await save(page)).bytes.length).toBeLessThan(600_000); });
+  test('every slider of quality in a hurry ends on the last', async ({ page }) => { await open(page, 'image-to-jpg'); await drop(page, 'noise.jpg'); const q = body(page).getByLabel(/^Quality/); for (let v = 100; v >= 10; v -= 5) await q.fill(String(v)); await expect(page.locator('.dl-link')).toBeEnabled(); await page.waitForTimeout(1500); expect((await save(page)).bytes.length).toBeLessThan(600_000); });
 });

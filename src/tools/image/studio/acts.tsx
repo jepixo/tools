@@ -12,7 +12,7 @@ import { areaToMask, clearArea, cropToArea, cutWith, fillArea, maskFrom, mendAre
 import { exportDoc, type Format } from '../../../studio/io/files';
 import { curPage, get, patch, patchDeep, remove, selected, set } from '../../../studio/store';
 import { blockActs } from './writing';
-import { BLEND_SETS, blendName, type Node, type PathNode, type TableNode } from '../../../studio/model';
+import { BLEND_SETS, blendName, named, type Node, type PathNode, type TableNode } from '../../../studio/model';
 import { toast } from '../../../ui';
 import type { Acts } from '../../media/Ctx';
 import { inkActs } from './inkpane';
@@ -41,7 +41,7 @@ export const areaActs = (): Acts => { const n = selected()[0]; return [{ name: '
 /** A point of a path. */
 export const pointActs = (n: PathNode, si: number, pi: number): Acts => {
   const p = n.subs[si]?.pts[pi]; if (!p) return []; const sub = n.subs[si], put = (f: (s: typeof sub) => (typeof sub)[]) => () => { const subs = n.subs.flatMap((s, i) => (i === si ? f(s) : [s])).filter((s) => s.pts.length > 1); if (subs.length) patch([n.id], () => rebox(n, subs)); else remove([n.id]); }, round = p.ix !== undefined || p.ox !== undefined, A = sub.pts;
-  return [{ name: 'Smooth', on: round, run: put((s) => [{ ...s, pts: A.map((r, j) => { if (j !== pi) return r; const a = A[(j - 1 + A.length) % A.length], b = A[(j + 1) % A.length], tx = (b.x - a.x) / 6, ty = (b.y - a.y) / 6; return { x: r.x, y: r.y, ix: r.x - tx, iy: r.y - ty, ox: r.x + tx, oy: r.y + ty }; }) }]) }, { name: 'Corner', on: !round, run: put((s) => [{ ...s, pts: A.map((r, j) => (j === pi ? { x: r.x, y: r.y } : r)) }]) }, null,
+  return [{ name: 'Smooth', on: round, run: put((s) => [{ ...s, pts: A.map((r, j) => { if (j !== pi) return r; const a = A[(j - 1 + A.length) % A.length], b = A[(j + 1) % A.length], tx = (b.x - a.x) / 6, ty = (b.y - a.y) / 6; return { x: r.x, y: r.y, ix: r.x - tx, iy: r.y - ty, ox: r.x + tx, oy: r.y + ty, ...named(r) }; }) }]) }, { name: 'Corner', on: !round, run: put((s) => [{ ...s, pts: A.map((r, j) => (j === pi ? { x: r.x, y: r.y, ...named(r) } : r)) }]) }, null,
     { name: 'Cut the line here', off: !sub.closed && (!pi || pi === A.length - 1), run: put((s) => (s.closed ? [{ ...s, closed: false, pts: [...A.slice(pi), ...A.slice(0, pi), { ...A[pi] }] }] : [{ ...s, pts: A.slice(0, pi + 1) }, { ...s, pts: A.slice(pi) }])) }, { name: sub.closed ? 'Open the line' : 'Close the line', run: put((s) => [{ ...s, closed: !s.closed }]) }, n.subs.length > 1 && { name: 'Delete this line', run: put(() => []) }, { name: 'Delete the point', keys: 'Del', bad: true, run: put((s) => [{ ...s, pts: A.filter((_, j) => j !== pi) }]) }, null, { name: 'Done with points', keys: 'Esc', run: () => set({ tool: 'select' }) }];
 };
 /** The rows, columns and cells of a table. */

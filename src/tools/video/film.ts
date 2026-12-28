@@ -1,5 +1,5 @@
 import { clamp } from '../media/kit';
-import { mp4, ogg, webm, type Heard, type Packet } from './mux';
+import { mp4, ogg, webm, type Film, type Heard, type Packet } from './mux';
 
 export const RATE = 48000;
 export const fade = (at: number, len: number, a: number, b: number) => clamp(Math.min(a > 0 ? at / a : 1, b > 0 ? (len - at) / b : 1), 0, 1);
@@ -39,10 +39,10 @@ export async function film(want: Want, seconds: number, picture: HTMLCanvasEleme
   const vc = await videoSetup(want); if (!vc || (sound && !(await soundSetup(want.ext)))) throw new Error('This browser cannot do that');
   // The sound comes first, so that the pictures can go into the file as they are made and do not pile up.
   const audio = sound && (await voice(want.ext, sound, off)); if (audio === null) return null;
-  const file = (want.ext === 'mp4' ? mp4 : webm)({ w: want.w, h: want.h, fps: want.fps, video: true, clear: want.clear && want.ext === 'webm', audio }); let setup = new Uint8Array(), bad: unknown; const fail = (e: unknown) => { bad ??= e; };
+  const about: Film = { w: want.w, h: want.h, fps: want.fps, video: true, clear: want.clear && want.ext === 'webm', audio }, file = (want.ext === 'mp4' ? mp4 : webm)(about); let setup = new Uint8Array(), bad: unknown; const fail = (e: unknown) => { bad ??= e; };
   // See-through video is two films in one: the colours, and the holes as shades of grey.
   const line: Packet[] = [], holes = new Map<number, Uint8Array>(), split = want.clear && want.ext === 'webm' ? splitter(want.w, want.h) : undefined, put = () => { while (line.length) { const [p] = line, at = Math.round(p.at * 1e6); if (split) { p.clear = holes.get(at); if (!p.clear) return; holes.delete(at); } file.add(p); line.shift(); } };
-  const ve = new VideoEncoder({ error: fail, output: (c, m) => { if (m?.decoderConfig?.description) setup = raw(m.decoderConfig.description); line.push({ data: copy(c), at: c.timestamp / 1e6, key: c.type === 'key' }); put(); } }); ve.configure(vc);
+  const ve = new VideoEncoder({ error: fail, output: (c, m) => { if (m?.decoderConfig?.description) setup = raw(m.decoderConfig.description); if (m?.decoderConfig?.colorSpace) about.full = !!m.decoderConfig.colorSpace.fullRange; line.push({ data: copy(c), at: c.timestamp / 1e6, key: c.type === 'key' }); put(); } }); ve.configure(vc);
   const he = split && new VideoEncoder({ error: fail, output: (c) => { holes.set(c.timestamp, copy(c)); put(); } }); he?.configure({ ...vc, bitrate: Math.max(200_000, Math.round(want.bits / 3)) });
   const total = Math.max(1, Math.round(seconds * want.fps));
   try {

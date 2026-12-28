@@ -11,7 +11,9 @@ export interface Knob extends Dial { /** Every doubling is the same step. */ log
 /** A line that is written on the film for a while. */
 export interface Said { from: number; to: number; text: string }
 /** What a tool works with besides its knobs. */
-export interface Stuff { files: Asset[]; /** The second file: music, a logo, a background. */ other?: Asset; lut?: Lut; text: string; colour: string; lines: Said[]; /** Which look of the letters. */ letters: string; /** How the film shakes. */ shake?: Shake | null; /** Where the marked part goes, by the names of the window it lies in. */ path?: Keys | null }
+/** One text on the film and everything set for it. */
+export interface Worded { text: string; letters: string; colour: string; v: Values }
+export interface Stuff { files: Asset[]; /** The second file: music, a logo, a background. */ other?: Asset; lut?: Lut; text: string; colour: string; lines: Said[]; /** Which look of the letters. */ letters: string; /** How the film shakes. */ shake?: Shake | null; /** Where the marked part goes, by the names of the window it lies in. */ path?: Keys | null; /** Several texts, each with its own place, look and time. */ texts?: Worded[] }
 export interface Made { v: Values; picked: string; it: Stuff }
 /** What comes out. `parts` are several films, `frame` is the picture that is on the screen. */
 export type Kind = 'film' | 'parts' | 'gif' | 'frames' | 'frame';
@@ -179,8 +181,8 @@ export const RECIPES: Record<string, Recipe> = {
     build: ({ v, it }) => { const a = it.files[0], texts = it.lines.flatMap((l, i): TextItem[] => { const start = Math.max(0, l.from + v['o.late']), end = Math.min(a.duration, l.to + v['o.late']); return end - start > 0.02 ? [written(`line${i}`, it.letters, l.text, a, { size: v['o.size'], y: v['o.y'], x: 0, color: it.colour, motion: 'none', start, duration: end - start })] : []; }); return { ...like(a), texts }; },
   },
   text: {
-    tag: 'text', asks: 'text', must: true, colour: '#ffffff', drags: ['o.x', 'o.y'], own: [own('size', 'Size', 12, 300, 64, { digits: 0, step: 1 }), own('x', 'Position X', -0.5, 0.5, 0, { scale: 100, digits: 0 }), own('y', 'Position Y', -0.5, 0.5, 0, { scale: 100, digits: 0 }), pick('move', 'Movement', ['None', 'Fade', 'Pop', 'Rise', 'Typing']), own('from', 'Appears at', 0, 600, 0, secs), own('long', 'Stays for', 0.5, 600, 600, { log: true, unit: ' s', digits: 1 })], front: ['o.size', 'o.x', 'o.y'], more: ['o.move', 'o.from', 'o.long'],
-    build: ({ v, it }) => { const a = it.files[0], start = Math.min(v['o.from'], Math.max(0, a.duration - 0.1)); return { ...like(a), texts: it.text.trim() ? [written('text', it.letters, it.text, a, { size: v['o.size'], x: v['o.x'], y: v['o.y'], color: it.colour, motion: MOTIONS[Math.round(v['o.move'])], start, duration: Math.min(v['o.long'], a.duration - start) })] : [] }; },
+    tag: 'text', asks: 'text', must: true, colour: '#ffffff', drags: ['o.x', 'o.y'], own: [own('size', 'Size', 12, 300, 64, { digits: 0, step: 1 }), own('x', 'Position X', -0.5, 0.5, 0, { scale: 100, digits: 0 }), own('y', 'Position Y', -0.5, 0.5, 0, { scale: 100, digits: 0 }), pick('move', 'Movement', ['None', 'Fade', 'Pop', 'Rise', 'Typing']), own('from', 'Appears at', 0, 600, 0, secs), own('long', 'Stays for', 0.5, 600, 600, { log: true, unit: ' s', digits: 1 })], front: ['o.size', 'o.x', 'o.y'], more: ['o.move'],
+    build: ({ v, it }) => { const a = it.files[0]; return { ...like(a), texts: (it.texts ?? [{ text: it.text, letters: it.letters, colour: it.colour, v }]).flatMap(({ text, letters, colour, v }, i) => { if (!text.trim()) return []; const start = Math.min(v['o.from'], Math.max(0, a.duration - 0.1)); return [written(`text${i || ''}`, letters, text, a, { size: v['o.size'], x: v['o.x'], y: v['o.y'], color: colour, motion: MOTIONS[Math.round(v['o.move'])], start, duration: Math.min(v['o.long'], a.duration - start) })]; }) }; },
   },
   logo: {
     tag: 'logo', other: 'picture', must: true, drags: ['o.x', 'o.y'], own: [own('size', 'Size', 0.03, 1, 0.18, pct), own('al', 'Opacity', 0.05, 1, 0.85, pct), ...place], front: ['o.size', 'o.al'], more: ['o.x', 'o.y'], styles: SPOT,

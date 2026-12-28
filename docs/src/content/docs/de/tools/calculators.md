@@ -9,16 +9,16 @@ title: "Rechner"
 | Tool | Funktion |
 | --- | --- |
 | Tabellen-Studio | Excel- und CSV-Dateien öffnen oder eine neue Tabelle beginnen, mit Formeln, Filtern, Sortierung und Formatierung |
-| Prozentrechner | X % von Y und Prozentverhältnisse berechnen |
+| Prozentrechner | Anteil, Zunahme oder Abnahme, Prozent aufschlagen oder abziehen, oder das Ganze aus einem Teil |
 | Excel-Formeln testen | Eine Formel an einer kleinen Tabelle ausprobieren und sehen, was herauskommt und was daran falsch ist |
-| Ratenrechner (EMI) | Monatsrate, Gesamtzinsen und Gesamtbetrag eines Kredits |
+| Ratenrechner (EMI) | Monatsrate eines Kredits, die Zinsen insgesamt und was Sonderzahlungen sparen |
 | GST-Rechner | GST mit 5 %, 18 %, 40 % oder eigenem Satz aufschlagen oder herausrechnen, mit CGST, SGST und IGST |
 | Alter und Datumsdifferenz | Dein genaues Alter in Jahren, Monaten und Tagen oder die Zeit zwischen zwei Daten |
-| Einheitenrechner | Länge, Gewicht und Datenmengen umrechnen |
+| Einheitenrechner | Länge, Gewicht, Temperatur, Fläche und Land, Volumen, Geschwindigkeit, Zeit, Daten, Energie und Druck |
 | Zahl in Worten | Beträge auf Englisch ausschreiben, für Schecks, in Lakh und Crore oder in Millionen |
-| SIP-Sparplanrechner | Erträge eines Fondssparplans schätzen |
-| Zinseszinsrechner | Wachstum eines Betrags mit Zinseszins berechnen |
+| SIP-Sparplanrechner | Was aus einem monatlichen Sparplan wird, mit jährlicher Erhöhung, oder was du für ein Ziel brauchst |
+| Zinseszinsrechner | Was aus einer einmaligen oder monatlichen Einlage wird, mit Zinsen jährlich bis monatlich |
 | Rabattrechner | Endpreis und Ersparnis bei Prozentrabatt |
-| BMI-Rechner | Body-Mass-Index aus Gewicht (kg) und Größe (cm) |
+| BMI-Rechner | Dein BMI in Kilo oder Pfund und das gesunde Gewicht für deine Größe |
 | Datumsrechner | Tage, Wochen, Monate, Jahre oder Arbeitstage addieren oder abziehen |
 | Zahlensystem-Umrechner | Zwischen Binär, Oktal, Dezimal und Hexadezimal umrechnen |

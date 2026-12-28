@@ -14,11 +14,11 @@ title: "Audio"
 | Voice Recorder | Record your microphone, pause when you like, and save it as WAV, M4A or Opus |
 | Spectrogram Viewer | See every pitch in a sound over time, zoom in, play it and save the picture |
 | Remove One Sound | Mark a cough, a ring or a beep on the spectrum and take just that out |
-| Trim & Fade Audio | Cut audio by waveform range with smooth fade-in and fade-out |
-| Merge Audio (Crossfade) | Join multiple audio tracks with adjustable equal-power crossfade transitions |
-| Audio Effects (Reverb, EQ & Speed) | Add room/hall/cathedral reverb, echo delay, 3-band EQ, speed/pitch, normalize & reverse |
-| Voice Changer Presets | Transform voice clips or mic recordings: Chipmunk, Deep Villain, Robot, Radio, Megaphone & more |
-| Convert Audio to WAV | Decode MP3, OGG, FLAC, M4A, or WebM to 16-bit PCM WAV with stereo/mono & normalize |
+| Trim & Fade Audio | Keep a part of a sound or cut one out, with fades, and save it as MP3 or WAV |
+| Merge Audio (Crossfade) | Join sounds into one, faded over, straight on or with a pause |
+| Audio Effects (Reverb, EQ & Speed) | Speed, reverb, echo and bass in one place, heard while you turn them |
+| Voice Changer Presets | Record or drop a voice and make it a chipmunk, a monster, a robot and more, at the same speed |
+| Convert Audio to WAV | Turn MP3, M4A, OGG, FLAC and other sounds into WAV, one or many |
 | Reverb | Put a sound in a room, a hall or a cathedral, and hear it change while it plays |
 | Echo & Delay | Repeat a sound after itself, from a quick slapback to long dub echoes that bounce left and right |
 | Flanger | The sweeping jet-plane swoosh, for guitars, drums and voices |
@@ -50,6 +50,6 @@ title: "Audio"
 | Guitar Amp Simulator | Run a dry guitar through an amplifier and its speaker |
 | Stereo Widener | Spread the highs and mids wide while the bass stays in the middle |
 | Mono & Stereo Converter | Join both sides into one, fix sound that is only in one ear, or make stereo from mono |
-| Audio Converter (WAV, M4A, Opus) | Turn any sound into WAV, M4A or Opus, with the depth, sample rate or quality you need |
-| Extract Audio from Video | Take the sound out of an MP4, MOV, MKV, AVI or WebM and save it as WAV, M4A or Opus |
+| Audio Converter (MP3, WAV, M4A) | Turn sounds and films into MP3, WAV, M4A or Opus, one or many at once |
+| Extract Audio from Video | Take the sound out of videos and save it as MP3, WAV, M4A or Opus |
 | Sound Design Lab | Eleven stranger effects: shimmer, grain cloud, ring modulator, auto-wah, trance gate and more |

@@ -1,0 +1,1 @@
+.marks-rows { gap: 8px; > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; button { width: 40px; padding: 0; } span { font-size: 14px; font-weight: 600; } } > button { align-self: flex-start; } }

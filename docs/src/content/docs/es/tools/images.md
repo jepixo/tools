@@ -17,9 +17,9 @@ title: "Imágenes"
 | Capturar un fotograma | Detén un video en el momento justo y guarda esa imagen a tamaño completo |
 | Presentación de fotos | Convierte fotos y clips en un video con transiciones, zoom lento y música |
 | Histograma y scopes de foto | Mira el histograma, la luz y los colores de una foto, y cuánto es negro o blanco puro |
-| PDF a imágenes | Cada página en PNG, JPEG o WebP dentro de un ZIP |
-| Imágenes a PDF | Une fotos en un PDF en el orden que elijas |
-| Escaneo a PDF | Convierte imágenes escaneadas en un PDF A4 limpio |
+| PDF a imágenes | Páginas en PNG, JPG o WebP, una a una o en una sola imagen larga |
+| Imágenes a PDF | Fotos en un PDF, una o varias por página, con o sin borde blanco |
+| Escaneo a PDF | Fotos de papeles como páginas limpias: hoja encontrada, enderezada y blanca |
 | Visor de PSD, AI y Figma | Mira archivos PSD, AI, Figma, Sketch, XD e IDML sin sus programas |
 | Archivo de diseño a PNG y PDF | Guarda archivos PSD, AI, Figma, Sketch, XD o IDML como imagen, PDF o SVG |
 | SVG a PDF | Convierte un SVG en un PDF nítido a cualquier tamaño |
@@ -30,14 +30,14 @@ title: "Imágenes"
 | AI a SVG | Convierte un dibujo de Illustrator en trazados SVG reales, PDF o PNG |
 | Combinar formas SVG | Une formas en una, recorta una de otra o quédate solo con la intersección |
 | Dibujar con la pluma | Dibuja curvas y formas limpias con la pluma y guárdalas como SVG |
-| OCR: imagen a texto | Extrae texto de fotos o escaneos en tu dispositivo con Tesseract |
+| OCR: imagen a texto | Las palabras de fotos y escaneos como texto para copiar, en siete idiomas |
 | Estudio de imagen | Pinta, retoca, recorta, filtra y trabaja con capas; después exporta a PNG, AVIF, PSD y más |
-| Comprimir imagen | Reduce a un tamaño en KB o calidad con vista previa |
-| Redimensionar imagen | Define un nuevo ancho conservando la proporción |
-| Recortar imagen | Recorta los bordes con controles porcentuales |
-| Girar y voltear imagen | Gira 90°/180°/270° o refleja en horizontal |
+| Comprimir imagen | Reduce fotos y GIF, o déjalos por debajo de un tamaño como 50 KB |
+| Redimensionar imagen | Ancho y alto en píxeles, por ciento, cm o pulgadas, o un tamaño listo |
+| Recortar imagen | Arrastra un marco sobre la foto: libre, cuadrado, 4:5, 16:9 o círculo |
+| Girar y voltear imagen | Gira fotos a un lado o voltéalas |
 | Imagen en blanco y negro | Convierte una foto a escala de grises |
-| Marca de agua en imagen | Añade tu texto como marca de agua |
+| Marca de agua en imagen | Pon tu nombre o logo en las fotos, en una esquina o por toda la imagen |
 | Quitar metadatos (EXIF) | Vuelve a codificar la imagen sin EXIF ni GPS |
 | Etalonar una foto | Dale a una foto un aspecto de cine como turquesa y naranja, y ajusta calidez, contraste e intensidad |
 | Aplicar un LUT a una foto | Aplica los colores de un archivo LUT .cube a tus fotos con la intensidad que quieras |
@@ -95,14 +95,14 @@ title: "Imágenes"
 | Imagen a TGA | Convierte a Truevision TGA de 32 bits |
 | Imagen a QOI | Convierte al formato sin pérdida QOI |
 | Imagen a PNM (PPM) | Convierte a Portable Pixmap (.ppm P6) |
-| Imagen a SVG | Envuelve la imagen en un contenedor SVG escalable |
+| Imagen a SVG | Mete una foto tal cual en un archivo SVG |
 | Imagen a Base64 | Convierte una imagen en una URL de datos Base64 |
 | HEIC a JPG | Convierte fotos .heic / .heif de iPhone a JPG sin conexión |
-| Creador de GIF animado | Une imágenes en un GIF animado con los FPS que quieras |
-| Creador de APNG animado | Crea PNG animados sin pérdida a partir de fotogramas |
-| Creador de sprite sheets | Une fotogramas en horizontal para videojuegos |
+| Creador de GIF animado | Convierte imágenes en un GIF animado, con tu velocidad, tamaño y orden |
+| Creador de APNG animado | Convierte imágenes en un PNG animado con todos sus colores y transparencias |
+| Creador de sprite sheets | Pon imágenes en una hoja por filas y columnas, con CSS y JSON |
 | Extraer fotogramas GIF | Divide un GIF animado en PNG sueltos (ZIP) |
-| Paleta de colores de imagen | Extrae los colores hex dominantes |
-| Generador de favicons | PNG en varios tamaños, favicon.ico y site.webmanifest en ZIP |
+| Paleta de colores de imagen | Los colores principales de una foto y el color exacto de donde toques |
+| Generador de favicons | Todos los iconos de un sitio desde un logo, con las líneas para pegar |
 | Hoja de fotos de pasaporte | Fotos de pasaporte y visado a su tamaño exacto de impresión, en papel de 10 × 15 cm o A4 |
-| Foto y firma para exámenes | Ajusta fotos y firmas a un tamaño en KB y ancho exactos |
+| Foto y firma para exámenes | Una foto o firma con el tamaño y los KB que pide tu formulario |

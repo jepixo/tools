@@ -42,7 +42,7 @@ title: "Video"
 | Quitar pantalla verde | Quita una pantalla verde o azul y pon detrás un color, una imagen u otro video |
 | Video transparente | Recorta un color, las partes oscuras o esquinas redondas y guarda un WebM, GIF o PNG transparente |
 | Incrustar subtítulos | Carga un archivo SRT o VTT, o escribe las líneas, y grábalas en la imagen |
-| Texto en video | Escribe sobre un video, arrastra las palabras a su sitio y haz que aparezcan, salten o se tecleen |
+| Texto en video | Escribe en un vídeo, uno o varios textos, cada uno con su momento, lugar y estilo |
 | Logo y marca de agua en video | Pon tu logo en una esquina o donde quieras, del tamaño y transparencia que quieras |
 | Imagen dentro de imagen | Pon un video o foto pequeña sobre uno grande, para reacciones, partidas y tutoriales |
 | Presentación de fotos | Convierte fotos y clips en un video con transiciones, zoom lento y música |
