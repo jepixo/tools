@@ -119,6 +119,13 @@ For each lamp a small picture is drawn from the lamp through the box of smoke: h
 ### White water
 The water makes its foam, drops and bubbles itself (`water/foam.ts`). In a scene `froth.ts` finds where they are (`LIES`: which points of the picture show the surface of the water, and how much foam lies there), lets the water draw its drops, and lights both with the lamps, shadows and surroundings of the scene (`LIT_FOAM`). It lies over the finished picture, so nothing mirrors it. Drawn looks get flat shapes with a firm border.
 
+### Water in a tank
+Water ends at the sides of its box, and with nothing round it that reads as a block of jelly. The ready-made splash stands in a tank: bars along the edges and a slab. Its glass is not a thing of its own. Against water clear glass is not seen, and drawn glass shows only what is not clear behind it, so it would hide the water.
+
+In a corner waves from both sides meet and climb highest, about four times as high as in the open. That is real, so the drop is only as large as the tank can hold.
+
+In Toon and Anime water and glass show the finished drawing behind them, a little aside. What stands in front of them is in that drawing too. Where the look aside meets something closer it goes straight on instead (`later.ts` `ASIDE`).
+
 ### Firelight in Toon and Anime
 The light of flames is laid over the finished drawing (`blaze.ts` `POOL`). On stones, logs and figures it falls in rings with firm borders. On what is wide and even, like a floor, a wall or a box larger than the fire, it is a soft glow that fades out, because a ring that runs over a floor with every flicker is all one looks at. `Firelight on the floor` on the 3D Scene brings the rings back.
 
