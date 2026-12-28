@@ -1,5 +1,5 @@
 import type { Pt, Sub } from '../model';
-import { trace } from '../paths';
+import { trace } from '../curves';
 import { along, longOf, nearest, parted, roomIn, type XY } from '../points';
 
 /* Patterns out of other programs, such as CLO and Marvelous Designer. They hand them out as DXF in the forms that the clothing trade agreed on (AAMA 292 and ASTM D6673): each piece is a block, and the layer of a line says what it is. A plain DXF works too: there every closed line is a piece. */
