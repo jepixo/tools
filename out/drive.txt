@@ -1,0 +1,17 @@
+camera
+Splash between things
+Hero in a cape
+Things on a floor
+v07-091 224931 ms
+v07-092 50367 ms
+v07-093 40974 ms
+v07-094 48859 ms
+v07-095 51033 ms
+v07-096 41318 ms
+v07-097 42151 ms
+v07-098 42456 ms
+v07-099 40115 ms
+v07-100 51780 ms
+v07-101 51385 ms
+v07-102 51146 ms
+v07-103 50408 ms
