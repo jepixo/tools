@@ -13,3 +13,4 @@
 .pt-seams path.pt-fold { stroke: var(--ink); stroke-width: 1.8; stroke-dasharray: 14 4 3 4; opacity: .9; }
 .pt-seams .is-other path { opacity: .45; }
 .pt-seams path.pt-match { stroke: var(--green); stroke-width: 7; opacity: .55; }
+.pt-seams path.pt-elastic { stroke: var(--coral); stroke-width: 1.6; opacity: .9; }

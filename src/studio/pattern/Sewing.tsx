@@ -3,9 +3,9 @@ import { IconArrowsExchange, IconNeedleThread, IconTrash, IconTriangleInverted }
 import { say } from '../guide';
 import type { Gesture, ToolAt, Way as View } from '../Stage';
 import { get, set, useStudio, type Tool } from '../store';
-import { steps, type XY } from '../points';
+import { longOf, steps, type XY } from '../points';
 import type { Sub } from '../model';
-import { edgeNear, foldOn, freeEdges, linesOf, loose, piecesOf, seamAt, sewnOn, shares, whole, wholePage, type Way } from './pieces';
+import { edgeNear, elasticOn, foldOn, freeEdges, linesOf, loose, piecesOf, seamAt, sewnOn, shares, whole, wholePage, type Way } from './pieces';
 import { dart, flipSeam, patternNow, sew, sewPart, shareOf, unsew } from './seams';
 import './pattern.css';
 
@@ -39,6 +39,8 @@ export function sewing(e: React.PointerEvent, at: ToolAt): Gesture | boolean | v
 }
 
 const mid = (l: XY[], t = 0.5): XY => { let all = 0; for (let i = 1; i < l.length; i++) all += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); let left = all * t; for (let i = 1; i < l.length; i++) { const d = Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); if (d >= left && d) return [l[i - 1][0] + ((l[i][0] - l[i - 1][0]) * left) / d, l[i - 1][1] + ((l[i][1] - l[i - 1][1]) * left) / d]; left -= d; } return l[l.length - 1]; };
+/** A line that goes to and fro along another one, as a sign for elastic. */
+const zigzag = (l: XY[], step: number, wide: number): XY[] => { const long = longOf(l), n = Math.min(400, Math.max(4, Math.round(long / step))); return Array.from({ length: n + 1 }, (_, i) => { const p = mid(l, i / n), q = mid(l, Math.min(1, (i + 0.5) / n)), o = mid(l, Math.max(0, (i - 0.5) / n)), L = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, k = i % 2 ? wide : 0; return [p[0] - ((q[1] - o[1]) / L) * k, p[1] + ((q[0] - o[0]) / L) * k] as XY; }); };
 /** The seams of a pattern, drawn over it. */
 export const Seams: React.FC<{ w: View }> = ({ w }) => {
   const tool = useStudio((s) => s.tool), page = patternNow(), on = tool === 'sew' || tool === 'dart'; const picked = useStudio((s) => s.sel.length); useEffect(() => { if (!on) clear(); else if (picked && patternNow()) set({ sel: [] }); /* The handles of a chosen layer would lie over its edges. */ }, [on, picked]);
@@ -48,6 +50,7 @@ export const Seams: React.FC<{ w: View }> = ({ w }) => {
   const all = wholePage(page), halves = all === page ? [] : piecesOf(page).flatMap((n) => { const f = foldOn(n); return f ? [{ n, line: f.line, subs: linesOf(whole(n)) }] : []; }), others = all === page ? [] : sewnOn(all).filter((q) => !l.some((x) => x.seam.id === q.seam.id)), round = (s: Sub) => `${d(s.pts.flatMap((_, i) => steps(s, i, 16)))}Z`;
   return <svg className={`im-ants pt-seams${on ? ' is-on' : ''}`} width={w.dim.w} height={w.dim.h} data-seams={l.length}>
     {halves.map((h) => <React.Fragment key={h.n.id}><path className="pt-half" d={h.subs.map(round).join('')} /><path className="pt-fold" d={d(h.line)} /></React.Fragment>)}{others.map((q) => <g key={q.seam.id} className="is-other" style={{ stroke: HUES[(order.get(q.seam.id.replace(/~$/, '')) ?? 0) % HUES.length] }}><path d={d(q.a.line)} /><path d={d(q.b.line)} /></g>)}
+    {(all === page ? piecesOf(page) : piecesOf(all)).flatMap((n) => elasticOn(n).map((e, i) => <path key={`${n.id}/${i}`} className="pt-elastic" d={d(zigzag(e.line, 7 / w.z, 5 / w.z))} />))}
     {l.map((q) => { const i = order.get(q.seam.id)!, hue = HUES[i % HUES.length], is = q === chosen; return <g key={q.seam.id} style={{ stroke: hue, fill: hue }} className={is ? 'is-chosen' : ''}>{[q.a, q.b].map((e, k) => <React.Fragment key={k}><path d={d(e.line)} />{on && e.long * w.z > 24 && <><circle cx={w.X(e.line[0][0])} cy={w.Y(e.line[0][1])} r={is ? 5.5 : 3.5} />{(() => { const [x, y] = mid(e.line); return <text x={w.X(x)} y={w.Y(y)} dy={4}>{i + 1}</text>; })()}</>}</React.Fragment>)}{is && [0, 1].map((t) => <path key={t} className="pt-tie" d={`M${at(q.a.line[t ? q.a.line.length - 1 : 0])}L${at(q.b.line[t ? q.b.line.length - 1 : 0])}`} />)}</g>; })}
     {now.a && freeEdges(page).filter((w) => !shares(w, now.a!) && Math.abs(w.long / now.a!.long - 1) < 0.04).map((w) => <path key={`${w.n.id}/${w.sub}/${w.from}`} className="pt-match" d={d(w.line)} />)}
     {now.hot && <path className="pt-hot" d={d(now.hot.line)} />}{now.a && <path className="pt-first" d={d(now.a.line)} />}{now.a && now.to && <path className="pt-tie" d={`M${at(mid(now.a.line))}L${at(now.hot ? mid(now.hot.line) : now.to)}`} />}{wedge && <path className="pt-wedge" d={d(wedge)} />}
