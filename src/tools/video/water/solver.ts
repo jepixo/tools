@@ -185,8 +185,8 @@ export const roomOf = (s: Shape, filled = 1): number => { const [x, y, z] = s.si
 /** How long a shape is along a direction, on the average. */
 export const longOf = (s: Shape, d: V3, filled = 1) => { const r = turned(s.turn), l = Math.hypot(...d) || 1, u = r.map((a) => Math.abs((a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) / l)), wide = [s.size[1] * s.size[2], s.size[0] * s.size[2], s.size[0] * s.size[1]].reduce((a, x, i) => a + 4 * x * u[i], 0) * (s.kind === 'box' || s.kind === 'picture' ? 1 : Math.PI / 4) * (s.kind === 'picture' ? filled : 1); return roomOf(s, filled) / Math.max(1e-9, wide); };
 
-/** Between which corners a paddle pushes the water. No foam is born there. */
-export const calmOf = (s: Pool, size: V3, h: number): [V3, V3] | undefined => { const w = s.sources.find((q) => q.on && q.kind === 'wave')?.shape; if (!w) return; const r = turned(w.turn), at = (k: number) => w.pos.map((x, i) => (x + k * 1.5 * (Math.abs(r[0][i]) * w.size[0] + Math.abs(r[1][i]) * w.size[1] + Math.abs(r[2][i]) * w.size[2]) + (i === 1 ? 0 : size[i] / 2)) / h + 1) as V3; return [at(-1), at(1)]; };
+/** Between which corners a paddle pushes the water. No foam is born there, nor close to it, where a wave that has just been made is still steeper than any at sea. */
+export const calmOf = (s: Pool, size: V3, h: number): [V3, V3] | undefined => { const w = s.sources.find((q) => q.on && q.kind === 'wave')?.shape; if (!w) return; const r = turned(w.turn), at = (k: number) => w.pos.map((x, i) => (x + k * 3 * (Math.abs(r[0][i]) * w.size[0] + Math.abs(r[1][i]) * w.size[1] + Math.abs(r[2][i]) * w.size[2]) + (i === 1 ? 0 : size[i] / 2)) / h + 1) as V3; return [at(-1), at(1)]; };
 
 type Level = { g: Grid; k: Tex; p: Pair };
 export class Water {
