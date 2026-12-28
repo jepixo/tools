@@ -1,0 +1,34 @@
+{
+ "line": "Depth | 390x844@2 | google swiftshader | load 391 ms for 98 MB | CPU 336x182: 895 ms (first 1.2 s, ready 1.8 s, off 0.04%, other memory 217 MB) | CPU 504x280: 2.3 s (first 2.4 s, ready 528 ms, off 0.04%, other memory 260 MB) | this chip has no half precision",
+ "now": "Done.",
+ "chip": {
+  "info": "google swiftshader ",
+  "features": [
+   "depth32float-stencil8",
+   "rg11b10ufloat-renderable",
+   "bgra8unorm-storage",
+   "texture-compression-bc",
+   "core-features-and-limits",
+   "chromium-experimental-sampling-resource-table",
+   "chromium-experimental-timestamp-query-inside-passes",
+   "float32-filterable",
+   "indirect-first-instance",
+   "texture-compression-astc-sliced-3d",
+   "float32-blendable",
+   "subgroup-size-control",
+   "texture-compression-unaligned",
+   "texture-compression-astc",
+   "texture-compression-etc2",
+   "depth-clip-control",
+   "texture-compression-bc-sliced-3d",
+   "clip-distances",
+   "timestamp-query",
+   "texture-component-swizzle",
+   "subgroups"
+  ]
+ },
+ "said": [
+  "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "error: Permissions policy violation: screen-wake-lock is not allowed in this document."
+ ]
+}

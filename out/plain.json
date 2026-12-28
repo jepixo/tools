@@ -1,0 +1,33 @@
+{
+ "line": "Depth | 390x844@2 | google swiftshader | load 377 ms for 98 MB | CPU 336x182: 951 ms (first 1.3 s, ready 1.7 s, off 0.04%, other memory 217 MB) | CPU 504x280: 2.3 s (first 2.4 s, ready 546 ms, off 0.04%, other memory 260 MB) | this chip has no half precision",
+ "now": "Done.",
+ "chip": {
+  "info": "google swiftshader ",
+  "features": [
+   "depth32float-stencil8",
+   "rg11b10ufloat-renderable",
+   "bgra8unorm-storage",
+   "texture-compression-bc",
+   "chromium-experimental-sampling-resource-table",
+   "core-features-and-limits",
+   "chromium-experimental-timestamp-query-inside-passes",
+   "float32-filterable",
+   "indirect-first-instance",
+   "texture-compression-astc-sliced-3d",
+   "float32-blendable",
+   "subgroup-size-control",
+   "texture-compression-unaligned",
+   "texture-compression-astc",
+   "texture-compression-etc2",
+   "depth-clip-control",
+   "texture-compression-bc-sliced-3d",
+   "timestamp-query",
+   "clip-distances",
+   "texture-component-swizzle",
+   "subgroups"
+  ]
+ },
+ "said": [
+  "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}
