@@ -11,7 +11,7 @@ export const ready = () => !!device;
 /** The most cubes that the device can hold on to, with room left for everything else. */
 export const roomFor = (small: boolean) => Math.min(small ? 1.3e6 : 9e6, Math.floor((device?.limits.maxStorageBufferBindingSize ?? 0) / 48 / 1.15));
 /** What the new core cannot do yet stays with the old one. */
-export const canDo = (s: Pool) => s.flow.thick <= 0 && !s.blocks.length && s.sources.every((q) => q.shape.kind !== 'picture' && !q.melt && !q.air);
+export const canDo = (s: Pool) => !s.blocks.length && s.sources.every((q) => q.shape.kind !== 'picture' && !q.melt && !q.air);
 
 /** So many drops each way are told to the white water, which is born where they are. */
 const FEW = 128;
