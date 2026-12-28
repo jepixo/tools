@@ -26,7 +26,7 @@ export const Midi: React.FC = () => { const b = useStudio().band!, m = b.midi; r
 
 export const KeysBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
   const s = useStudio(), b = s.band, down = useDown(), held = useRef(new Map<number, { key: number; out: number[] }>()), low = (opt.low as number) ?? 48, stamp = (opt.stamp as number) ?? 0, fit = !!opt.fit, box = useRef<HTMLDivElement>(null), [mod, setMod] = useState(0), [bend, setBend] = useState(0);
-  useEffect(() => () => { held.current.forEach((x) => x.out.forEach((p) => b?.release(p))); }, [b]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Lets go when the keys go away, and not with every change of the song while a key is held. */ const last = useRef(b); last.current = b; useEffect(() => () => { held.current.forEach((x) => x.out.forEach((p) => last.current?.release(p))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!b) return <p className="au-none">Open the Audio studio to play.</p>;
   const all = s.project.tracks.filter((k) => k.inst && !k.bus), to = s.track?.inst ? s.track : all.length === 1 ? all[0] : undefined; if (!to && all.length) return <PickTrack only="notes" say="Tap the track you want to play." />; if (!to) return <div className="au-none nt-none"><p>There is no instrument to play yet.</p><button type="button" className="ms-btn is-main" onClick={() => b.cast({ kind: 'fm', name: 'Suitcase glow' })}>Add one</button></div>;
   const drums = drumKeys(s, to.id), key = keyOf(s.project), sizes = s.compact ? 40 : 34, room = w - (s.compact ? 0 : 74), whites = Math.max(7, Math.floor(room / sizes));
