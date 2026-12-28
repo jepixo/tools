@@ -150,3 +150,8 @@ test('a flag waves, but does not tremble from picture to picture', () => {
   const all = ready('flag'), last: Float32Array[] = []; let sum = 0, many = 0; for (let t = 0; t <= 180; t++) { const c = all.to(t); last.push(c.x.slice(0, c.m.n * 4)); if (last.length > 5) last.shift(); if (t < 60) continue; const [a, b, d, e, f] = last; for (let i = 0; i < c.m.n; i++) { sum += Math.hypot(...[0, 1, 2].map((k) => (a[i * 4 + k] - 4 * b[i * 4 + k] + 6 * d[i * 4 + k] - 4 * e[i * 4 + k] + f[i * 4 + k]) / 16)); many++; } }
   /* Metres that a point is off a smooth way. It was twice as much when the wind lifted every ripple at once. */ expect(sum / many).toBeLessThan(0.0045);
 });
+test('clothes are taken in at one place, and let out at another', () => {
+  test.setTimeout(240_000); /* How wide a piece is between two heights, in the middle of the body. */ const wide = (c: Solver, piece: number, low: number, high: number) => { const l = points(c, piece).filter((p) => p[1] > low && p[1] < high && Math.abs(p[0]) < 0.3); return Math.max(...l.map((p) => p[2])) - Math.min(...l.map((p) => p[2])); }, around = (id: string, v: Record<string, number>, low: number, high: number) => wide(ready(id, v).to(100), 0, low, high);
+  const waist = [0, 1, 2].map((x) => around('jacket', { 'g.waist': x }, 0.98, 1.05)); expect(waist[0]).toBeLessThan(waist[1] - 0.03); expect(waist[2]).toBeGreaterThan(waist[1]);
+  /* Nothing changes elsewhere, and a dial that rests changes nothing at all. */ const chest = [0, 1].map((x) => around('jacket', { 'g.waist': x }, 1.25, 1.32)); expect(Math.abs(chest[0] - chest[1])).toBeLessThan(0.05); const a = ready('jacket', { 'g.waist': 1 }).to(40), b = ready('jacket').to(40); expect(Array.from(a.x)).toEqual(Array.from(b.x));
+});

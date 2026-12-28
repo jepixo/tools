@@ -1,3 +1,4 @@
+import { along, fitAt, type Fit } from './fit';
 import { CORE } from './core/core';
 import { dents, posed, THINGS, type Force, type Shape, type Thing, type V3 } from './things';
 import { sheet, untouched, type Mesh, type Piece } from './mesh';
@@ -31,7 +32,7 @@ export interface Hand { id: number | string; /** The point it took hold of, or a
 /** Where a sheet tears first, or not at all. Places are shares of its width and height. */
 export interface TearLine { piece: number; from: [number, number]; to: [number, number]; /** How far it strays from a straight line, from 0 to 1. */ wander: number; /** Nothing tears within `wide` metres of it. */ holds: boolean; wide: number; /** 1 gives way at once. */ weak: number; /** How far it is open already, as a share of its length. */ open: number }
 export interface Scene {
-  pieces: { piece: Piece; fabric: Fabric; pins: Pin[] }[]; seams: Seam[]; solids: Solid[]; bodies?: Skinned[]; cuts: Cut[]; forces: Force[]; hands?: Hand[]; lines?: TearLine[];
+  pieces: { piece: Piece; fabric: Fabric; pins: Pin[] }[]; seams: Seam[]; solids: Solid[]; bodies?: Skinned[]; cuts: Cut[]; forces: Force[]; hands?: Hand[]; lines?: TearLine[]; fits?: Fit[];
   gravity: number; /** How much the air holds on to it. */ air: number; /** Air that is blown into each piece and pushes out through its front, in newtons on a square metre. */ puff?: number[]; /** How full of air each piece is that is sewn into something: 1 is as much as fits in, 0 none. */ full?: number[]; /** What the filling weighs, in kilograms a cubic metre: 0 is air, beans are about 40. It presses on what is below it, and rubs, so that it settles in a heap. */ heavy?: number[]; /** How much a light gas in each piece lifts it: 1 is helium. */ lift?: number[]; /** Ropes that break by themselves at this share of their length. */ cutAt?: { piece: number; at: number }[]; floor: boolean; floorRough: number; /** Whether it feels itself. */ self: boolean; /** Small steps in one step. */ fine: number; seed: number; /** How long a step is, as a share of a sixtieth of a second. */ pace?: number;
 }
 /** How a net is torn, so that another one can go on from there. */
@@ -55,7 +56,7 @@ export class Solver {
   /** How taut it is at each point, from 0 to 1 where it tears, or where it is a fifth too long. */ readonly taut: Float32Array;
   private mem: WebAssembly.Memory; private run: () => void; private top: number; private I!: Int32Array; private F!: Float32Array; private net: number; private lists: number;
   private p: Float32Array; private wind: Float32Array; private air: Float32Array; private from: Float32Array; private seen: Float32Array; /** One over the mass. 0 is held. */ private w: Float32Array; /** The same for pulling threads right. */ private ws: Float32Array; private free: Float32Array; private mate: Int32Array; private quads: Int32Array; private of: Int32Array; private uv: Float32Array;
-  private ta!: Int32Array; private tb!: Int32Array; private tl!: Float32Array; private ti!: Float32Array; /** How much too long each thread is, as a share. */ private pulled!: Float32Array; private tk!: Float32Array; private ts!: Float32Array; private straight = 0; private across = 0; private ba!: Int32Array; private bm!: Int32Array; private bb!: Int32Array; private bi!: Float32Array; private bk!: Float32Array; private bt!: Float32Array; private bc!: Float32Array;
+  private ta!: Int32Array; private tb!: Int32Array; private tl!: Float32Array; private ti!: Float32Array; /** How much too long each thread is, as a share. */ private pulled!: Float32Array; private tk!: Float32Array; private ts!: Float32Array; private straight = 0; private across = 0; private ba!: Int32Array; private bm!: Int32Array; private bb!: Int32Array; private bi!: Float32Array; private bk!: Float32Array; private bt!: Float32Array; private bc!: Float32Array; private tm!: Float32Array; private ll!: Float32Array;
   private sa!: Int32Array; private sb!: Int32Array; private sg!: Float32Array; private ss!: Float32Array; private sp!: Float32Array; private seamOf: number[] = [];
   private threadAt = 0; private held = new Map<string, { i: number; at: V3; on?: { body: number; f: number[]; k: number[]; off?: V3; far?: number } }[]>(); private last: Thing[] = []; private built = -1; private spacing: number; /** Points along the longest side. A pull goes from point to point, so fine cloth needs more small steps to be as firm. */ private long_: number;
 
@@ -65,7 +66,7 @@ export class Solver {
     this.run = run; this.near_ = lay; this.net = at() / 4; this.top = Math.ceil((base.value as number) / 16) * 16; this.I = new Int32Array(this.mem.buffer); this.F = new Float32Array(this.mem.buffer); this.lists = this.net + NUMBERS.length + REALS.length;
     const four = (name: Name) => this.list(name, R * 4) as Float32Array; this.x = four('x'); this.p = four('p'); this.v = four('v'); this.wind = four('wind'); this.air = four('air'); this.from = four('from'); this.list('mid', Math.max(R, Q) * 4); this.seen = four('seen'); this.w = this.list('w', R) as Float32Array; this.ws = this.list('ws', R) as Float32Array; this.uv = this.list('uv', R * 2) as Float32Array; this.of = this.list('of', R) as Int32Array; this.mate = this.list('mate', R) as Int32Array; this.quads = this.list('quads', Q * 4) as Int32Array;
     this.list('c4', R * TOUCH * 4); this.list('cs', R * TOUCH); this.list('o4', R * TOUCH * 4); this.list('os', R * TOUCH); this.list('cell', CELLS + 1); this.list('list', Q); this.list('key', Q); this.list('flat', Q * 8); this.list('lag', Q); this.list('shapes', MOST * (4 + ROWS * 65)); this.list('close', MOST * (R + 1)); this.lain = this.list('lain', R) as Float32Array; this.wall = four('wall'); this.skinWay = four('out'); four('go'); this.skinAt = this.list('skinAt', skins * 4) as Float32Array; this.skinOut = this.list('skinOut', skins * 4) as Float32Array; this.skinGo = this.list('skinGo', skins * 4) as Float32Array; this.skinCell = this.list('skinCell', skins ? 60000 : 4) as Int32Array; this.set({ room: R * TOUCH, cells: CELLS, spacing: this.spacing, coat: m.thick, /* Points have to be this thick to leave no gap between them that another fold fits through. */ thick: Math.max(m.thick, this.spacing * 0.38), rough: 0.5, fold: Math.min(this.spacing * 1.2, Math.max(this.spacing * 0.8, m.thick * 2)), stale: 1 });
-    for (let i = 0; i < m.n; i++) for (let k = 0; k < 3; k++) this.x[i * 4 + k] = m.x[i * 3 + k]; this.p.set(this.x); this.sew(s); this.bags(s); this.threadAt = this.top; this.thread(s);
+    for (let i = 0; i < m.n; i++) for (let k = 0; k < 3; k++) this.x[i * 4 + k] = m.x[i * 3 + k]; this.p.set(this.x); this.begun = new Float32Array(R * 3); this.begun.set(m.x.subarray(0, m.n * 3)); this.sew(s); this.bags(s); this.threadAt = this.top; this.thread(s);
   }
   private place(name: Name) { const a = NUMBERS.indexOf(name as 'n'), b = REALS.indexOf(name as 'h'); return a >= 0 ? this.net + a : b >= 0 ? this.net + NUMBERS.length + b : this.lists + LISTS.indexOf(name as 'x'); }
   private set(v: Partial<Record<Name, number>>) { for (const [k, x] of Object.entries(v)) (REALS.includes(k as 'h') ? this.F : this.I)[this.place(k as Name)] = x; }
@@ -77,6 +78,7 @@ export class Solver {
   private had!: Int32Array; private on4!: Int32Array; /** How thin the cloth is at each point. It never changes. */ private thin = new Float64Array(0); private thins = 0;
   /** Works out threads, bends and weights from the squares that are there. */
   private thread(s: Scene) {
+    this.long0 = undefined; this.fitted = '-';
     const m = this.m, { n, nb, uv, of, room } = m, q = m.quads, fab = s.pieces.map((x) => x.fabric), mass = new Float32Array(n), was = new Map<number, number>(); this.had ??= new Int32Array(room * 8); this.on4 ??= new Int32Array(room + 2); for (let i = 0; this.built >= 0 && i < this.straight; i++) if (this.pulled[i] > 0) was.set(this.ta[i] * room + this.tb[i], this.pulled[i]);
     this.top = this.threadAt; this.quads.set(q.subarray(0, m.count * 4)); this.uv.set(uv.subarray(0, n * 2)); for (let i = 0; i < n; i++) this.of[i] = of[i];
     for (let i = 0; i < m.count * 4; i += 4) { const a = q[i], c = q[i + 2], area = Math.abs((uv[c * 2] - uv[a * 2]) * (uv[c * 2 + 1] - uv[a * 2 + 1])); for (let k = 0; k < 4; k++) mass[q[i + k]] += (area * fab[of[a]].weight) / 4; }
@@ -96,7 +98,7 @@ export class Solver {
     // And column by column, for what hangs on a side.
     const cols = new Map<number, number[]>(); for (const i of order) { const k = of[q[i * 4]] * 65536 + col(i), l = cols.get(k); if (l) l.push(i); else cols.set(k, [i]); } for (const [, r] of [...cols].sort((a, b) => a[0] - b[0])) { for (const i of r) { add(q[i * 4 + 3], q[i * 4 + 2]); add(q[i * 4], q[i * 4 + 1]); } flush(); } this.straight = A.length;
     for (const r of rows) { for (const i of r) add(q[i * 4], q[i * 4 + 2]); flush(); for (const i of r) add(q[i * 4 + 1], q[i * 4 + 3]); flush(); }
-    const t = A.length, real = (name: Name, k: number) => this.list(name, k) as Float32Array, whole = (name: Name, k: number) => this.list(name, k) as Int32Array; this.ta = whole('ta', t); this.tb = whole('tb', t); this.ta.set(A); this.tb.set(B); this.tl = real('tl', t); this.ti = real('ti', t); const tm = real('tm', t); this.pulled = real('pulled', t); this.pulled.fill(0); this.tk = new Float32Array(t); this.ts = new Float32Array(t).fill(Infinity); this.tl.fill(1); tm.fill(1);
+    const t = A.length, real = (name: Name, k: number) => this.list(name, k) as Float32Array, whole = (name: Name, k: number) => this.list(name, k) as Int32Array; this.ta = whole('ta', t); this.tb = whole('tb', t); this.ta.set(A); this.tb.set(B); this.tl = real('tl', t); this.ti = real('ti', t); const tm = (this.tm = real('tm', t)); this.pulled = real('pulled', t); this.pulled.fill(0); this.tk = new Float32Array(t); this.ts = new Float32Array(t).fill(Infinity); this.tl.fill(1); tm.fill(1);
     for (let i = 0; i < t; i++) {
       const a = A[i], b = B[i]; if (a >= room) continue; const f = fab[of[a]], l = m.apart(a, b), side = i < this.straight; this.tl[i] = l; this.tk[i] = 1 / Math.max(1e-3, side ? f.pull : f.pull * f.slant * 0.5); tm[i] = l * (1 + (side ? f.give : Math.max(f.give, 0.06 + 0.25 * (1 - f.slant)))); this.pulled[i] = was.get(a * room + b) ?? 0;
     }
@@ -108,7 +110,7 @@ export class Solver {
       let e = i, k = 0; for (let far = FAR; far <= FAR * 4; far *= 4) { while (k < far && nb[e * 4 + back + 1] >= 0) { e = nb[e * 4 + back + 1]; k++; } if (k > far / 4) L.push(i, e, k); }
     }
     const line = (k: number) => { const a = C[k * 3], i = C[k * 3 + 1]; return m.at[i * 2 + 1] !== m.at[a * 2 + 1] ? 3 : m.at[i * 2] % 3; }, turn = sorted(C.length / 3, (k) => { const i = C[k * 3 + 1]; return ((of[i] * 512 + 511 - m.at[i * 2 + 1]) * 4 + line(k)) * 512 + m.at[i * 2]; }), long = sorted(L.length / 3, (k) => 64 - L[k * 3 + 2]);
-    whole('la', long.length).set(long.map((k) => L[k * 3])); whole('lb', long.length).set(long.map((k) => L[k * 3 + 1])); real('ll', long.length).set(Float32Array.from(long, (k) => { const a = L[k * 3], b = L[k * 3 + 1]; return m.apart(a, b) * (1 + fab[of[a]].give + 0.03); }));
+    whole('la', long.length).set(long.map((k) => L[k * 3])); whole('lb', long.length).set(long.map((k) => L[k * 3 + 1])); (this.ll = real('ll', long.length)).set(Float32Array.from(long, (k) => { const a = L[k * 3], b = L[k * 3 + 1]; return m.apart(a, b) * (1 + fab[of[a]].give + 0.03); }));
     // Patches of eight by eight squares, to find out quickly where nothing can touch.
     const ids = new Map<number, number>(), where: number[] = [], patch = (i: number) => { const a = m.at[i * 2] >> 3, b = m.at[i * 2 + 1] >> 3, k = (of[i] * 256 + a) * 256 + b; let p = ids.get(k); if (p === undefined) { ids.set(k, (p = ids.size)); where.push(a, b, of[i], 0); } return p; }, op = whole('ofPoint', n), oq = whole('ofQuad', m.count); for (let i = 0; i < n; i++) op[i] = patch(i); for (let i = 0; i < m.count; i++) oq[i] = patch(q[i * 4]); const P = ids.size; whole('where', P * 4).set(where); real('low', P * 4); real('high', P * 4); real('way', P * 4); real('from2', P * 4); real('to2', P * 4); real('wide', P); whole('busy', P); this.set({ patches: P, whole: untouched(m) ? 1 : 0 });
     const c = turn.length; this.ba = whole('ba', c); this.bm = whole('bm', c); this.bb = whole('bb', c); this.bi = real('bi', c); this.bt = real('bt', c); this.bk = new Float32Array(c); this.bc = new Float32Array(c); turn.forEach((j, k) => { const a = C[j * 3], i = C[j * 3 + 1], b = C[j * 3 + 2], f = fab[of[i]], g = m.gap[of[i]]; this.ba[k] = a; this.bm[k] = i; this.bb[k] = b; this.bk[k] = (g * g) / Math.max(1e-9, f.stiff); this.bc[k] = f.calm; });
@@ -167,7 +169,7 @@ export class Solver {
   }
   private snapped = new Set<number>();
   /** A new point begins as the one it comes from. */
-  private twin(i: number, c: number) { for (const l of [this.x, this.p, this.v, this.seen, this.from, this.wind, this.air]) l.copyWithin(c * 4, i * 4, i * 4 + 4); this.w[c] = this.w[i]; this.free[c] = this.free[i]; this.taut[c] = this.taut[i]; }
+  private twin(i: number, c: number) { for (const l of [this.x, this.p, this.v, this.seen, this.from, this.wind, this.air]) l.copyWithin(c * 4, i * 4, i * 4 + 4); this.begun.copyWithin(c * 3, i * 3, i * 3 + 3); this.w[c] = this.w[i]; this.free[c] = this.free[i]; this.taut[c] = this.taut[i]; }
   /** Ties two pieces together where they touch, or an edge to whatever of the other one is closest. */
   private tie(k: Seam, seam: number, l: { a: number; b: number; k: number }[]) {
     const [p, q] = k.aSide > 3 && !k.touch ? [{ of: k.b, side: k.bSide }, k.a] : [{ of: k.a, side: k.touch ? 4 : k.aSide }, k.b], e = this.m.edge(p.of, p.side), part = k.part ?? [0, 1], n = e.length - 1, own = k.touch ? e : e.slice(Math.round(part[0] * n), Math.round(part[1] * n) + 1), all = this.m.edge(q, 4), /* A rope with few points has one half a gap away. */ near = k.touch ? Math.max(0.012, this.m.laid[q]?.strands.length ? this.m.gap[q] * 0.55 : 0) : Infinity;
@@ -184,7 +186,7 @@ export class Solver {
 
   /** Goes on from a moment of another one that is made of the same pieces: where every point is now, where it was one step ago, and how it is torn. */
   goOn(x: Float32Array, was: Float32Array, sewn: Int32Array, time: number, torn?: Torn) {
-    const { m } = this; if (torn) { for (const k of ['uv', 'at', 'of', 'quads', 'nb', 'tip', 'worn'] as const) (m[k] as Int32Array).set(torn[k] as Int32Array); m.strands = torn.strands; m.girths = torn.girths; m.n = torn.n; m.count = torn.count; m.version += torn.version; }
+    const { m } = this; if (torn) { const own = new Map<number, number>(), key = (i: number) => (m.of[i] * 4096 + m.at[i * 2]) * 4096 + m.at[i * 2 + 1]; for (let i = 0; i < m.n; i++) if (!own.has(key(i))) own.set(key(i), i); const begun = this.begun.slice(); for (const k of ['uv', 'at', 'of', 'quads', 'nb', 'tip', 'worn'] as const) (m[k] as Int32Array).set(torn[k] as Int32Array); m.strands = torn.strands; m.girths = torn.girths; m.n = torn.n; m.count = torn.count; m.version += torn.version; for (let i = 0; i < m.n; i++) { const o = own.get(key(i)); if (o !== undefined) for (let k = 0; k < 3; k++) this.begun[i * 3 + k] = begun[o * 3 + k]; } }
     for (let i = 0; i < m.n * 4; i++) { const on = (i & 3) < 3; this.x[i] = this.p[i] = on ? x[i] : 0; this.v[i] = on ? (x[i] - was[i]) * RATE : 0; } this.aired = false; const closed = new Set<string>(); for (let i = 0; i < sewn.length; i += 2) closed.add(`${sewn[i]}/${sewn[i + 1]}`); for (let i = 0; i < this.seamOf.length; i++) if (closed.has(`${this.sa[i]}/${this.sb[i]}`)) this.sg[i] = 0;
     this.steps = 1000; this.time = time; this.built = -1; this.set({ stale: 1 });
   }
@@ -255,11 +257,20 @@ export class Solver {
     const beans = !!this.sacks.length && !!s.heavy?.some((p) => p > 0); if (beans) { this.bean.fill(0); this.press(s, air); } this.set({ beans: beans ? 1 : 0 });
     if (s.puff?.some((p) => p)) { const { w, quads: q, of } = this; for (let k = 0; k < m.count; k++) { const o = k * 4, p = s.puff[of[q[o]]] ?? 0; if (!p) continue; const [a, b, c, d] = [q[o] * 4, q[o + 1] * 4, q[o + 2] * 4, q[o + 3] * 4], e0 = x[c] - x[a], e1 = x[c + 1] - x[a + 1], e2 = x[c + 2] - x[a + 2], f0 = x[d] - x[b], f1 = x[d + 1] - x[b + 1], f2 = x[d + 2] - x[b + 2], z = p / 8, n0 = (e1 * f2 - e2 * f1) * z, n1 = (e2 * f0 - e0 * f2) * z, n2 = (e0 * f1 - e1 * f0) * z; for (const i of [a, b, c, d]) { const g = w[i / 4]; air[i] += n0 * g; air[i + 1] += n1 * g; air[i + 2] += n2 * g; } } }
   }
+  /** Clothes that are taken in: threads there get shorter, and pull no harder than elastic does. */
+  private fitted = ''; private long0?: { tl: Float32Array; tk: Float32Array; tm: Float32Array; ll: Float32Array }; private begun!: Float32Array;
+  private fit(s: Scene) {
+    const l = (s.fits ?? []).filter((q) => q.much), say = l.length ? JSON.stringify([this.m.version, l]) : ''; if (say === this.fitted) return; this.fitted = say; if (!say && !this.long0) return; const { m, tl, tk, ta, tb } = this, tm = this.tm, ll = this.ll; this.long0 ??= { tl: tl.slice(), tk: tk.slice(), tm: tm.slice(), ll: ll.slice() }; const was = this.long0; tl.set(was.tl); tk.set(was.tk); tm.set(was.tm); ll.set(was.ll);
+    const at = (i: number): V3 => [this.begun[i * 3], this.begun[i * 3 + 1], this.begun[i * 3 + 2]]; let out = 0;
+    for (const q of l) { const f = fitAt(q), much = new Float32Array(m.n); let low = Infinity; for (let i = 0; i < m.n; i++) if (m.of[i] === q.piece && Math.abs(this.begun[i * 3]) < 0.25) low = Math.min(low, this.begun[i * 3 + 1]); for (let i = 0; i < m.n; i++) if (m.of[i] === q.piece) much[i] = q.much * f(at(i), low); out = Math.max(out, -q.much);
+      for (let i = 0; i < ta.length; i++) { const a = ta[i], b = tb[i]; if (a >= m.room || m.of[a] !== q.piece) continue; const k = (much[a] + much[b]) / 2; if (!k) continue; const g = k * along(q, at(a), at(b)); tl[i] *= 1 - g; if (g > 0) tk[i] = Math.max(tk[i], 1 / 300); else tm[i] *= 1 - g; } }
+    if (out > 0) for (let i = 0; i < ll.length; i++) ll[i] *= 1 + out;
+  }
   /** Whether the air has flowed around it already. */
   private aired = false;
   step(s: Scene) {
     const { m, w, ws, ta, tb } = this, fine = Math.min(64, Math.max(4, Math.round((s.fine * Math.max(1, this.long_ / 60)) / 4) * 4)), long = Math.min(1.6, Math.max(0.01, s.pace ?? 1)), h = long / RATE / fine, soft = 1 / (h * h);
-    this.slit(s); const same = this.built === m.version && this.aired; this.aired = true; if (this.built !== m.version) this.thread(s); this.pin(s); this.hold(s); this.lean(); this.blow(s); this.fill(s); this.shapes(s, fine); this.lay(s);
+    this.slit(s); const same = this.built === m.version && this.aired; this.aired = true; if (this.built !== m.version) this.thread(s); this.fit(s); this.pin(s); this.hold(s); this.lean(); this.blow(s); this.fill(s); this.shapes(s, fine); this.lay(s);
     // How much each thread and each bend moves for how far it is off stays the same for all small steps.
     for (let i = 0; i < this.ti.length; i++) { const sum = ws[ta[i]] + ws[tb[i]]; this.ti[i] = sum > 0 ? 1 / (sum + this.tk[i] * this.tl[i] * soft) : 0; } 
     // Bending comes to rest at most by a fifth in each small step. More would shake it up instead, because each bend only knows its own three points.
