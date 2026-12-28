@@ -1,12 +1,12 @@
 // The finished songs: that each is written without a mistake, opens beside other work, and plays from what was worked out ahead without sounding different.
-import { SONGS } from '../../src/tools/audio/songs/list';
 import { at, expect, test } from './kit';
 import type { Page } from '@playwright/test';
 
+const SONGS = [['The Borrowed Hour', '1:34'], ['Faster Than Thought', '2:10'], ['Platform Four', '2:06'], ['Neon Bazaar', '1:58'], ['Glass Elevator', '1:36'], ['Für Elise', '1:00']] as const;
 const open = async (page: Page, song: string) => { await page.getByRole('button', { name: new RegExp(`^${song}`) }).click(); await expect.poll(() => page.evaluate(() => window.A().project.tracks.length), { timeout: 40_000 }).toBeGreaterThan(2); };
 
 at(['desktop'], () => {
-  for (const { name, long } of SONGS) test(`${name} opens whole, with every part, pattern and bus in place`, async ({ aud: page }) => {
+  for (const [name, long] of SONGS) test(`${name} opens whole, with every part, pattern and bus in place`, async ({ aud: page }) => {
     await open(page, name); const r = await page.evaluate(() => { const p = window.A().project, bar = ((p.set.beats * 4) / p.set.unit) * (60 / p.set.bpm); return { end: Math.max(...p.tracks.filter((k: { inst?: unknown }) => k.inst).flatMap((k: { clips: { start: number; from: number; to: number }[] }) => k.clips.map((c) => c.start + c.to - c.from))), bar, name: p.tracks.map((k: { name: string }) => k.name), parts: p.tracks.filter((k: { inst?: unknown }) => k.inst).map((k: { name: string; clips: { start: number; notes: { p: number; t: number; d: number; v: number }[]; span: number }[]; cells: Record<string, { notes: unknown[] }> }) => ({ name: k.name, clips: k.clips.length, cells: Object.keys(k.cells).length, bad: k.clips.flatMap((c) => c.notes).filter((n) => n.p < 21 || n.p > 108 || n.d <= 0 || n.v <= 0 || n.v > 1).length, off: k.clips.filter((c) => Math.abs(c.start / bar - Math.round(c.start / bar)) > 1e-6).length })), sends: p.tracks.flatMap((k: { sends: Record<string, number> }) => Object.keys(k.sends)).every((id: string) => p.tracks.some((k: { id: string; bus?: boolean }) => k.id === id && k.bus)), scenes: p.scenes.length }; });
     expect(`${Math.floor(r.end / 60)}:${String(Math.round(r.end % 60)).padStart(2, '0')}`).toBe(long); expect(new Set(r.name).size, 'every track has a name of its own').toBe(r.name.length); expect(r.sends).toBe(true); expect(r.scenes).toBeGreaterThan(3);
     for (const k of r.parts) { expect(k.clips, k.name).toBeGreaterThan(0); expect(k.cells, k.name).toBeGreaterThan(0); expect(k.bad, `${k.name} has notes out of reach`).toBe(0); expect(k.off, `${k.name} is off the grid`).toBe(0); }
