@@ -29,8 +29,8 @@ const tiny = (l: Node[]) => l.map((n) => (n.op === 'watersim' ? { ...n, v: { ...
 const move = async (page: Page) => { const l = tiny(await nodes(page)); await page.evaluate(() => { const s = window.S(), p = s.project; s.onProject({ ...p, clips: p.clips.slice(0, 1) }); }); await page.waitForTimeout(300); await lay(page, l); };
 
 at(ALL, () => {
-  test('"New water" lays a tap that runs into a pool over the video', async ({ vid: page }) => {
-    await start(page, '#000000'); await dry(page); await page.evaluate(() => { const s = window.S(); s.engine.seek(0); s.water(); }); await expect.poll(async () => (await nodes(page)).map((n) => n.op).filter(Boolean).sort(), LONG).toEqual(['firelamp', 'fireshape', 'fireshape', 'water', 'wateremit', 'wateremit', 'waterlook', 'watersim']); expect((await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Tap into a pool']);
+  test('"New water" lays a tap that runs into a basin over the video', async ({ vid: page }) => {
+    await start(page, '#000000'); await dry(page); await page.evaluate(() => { const s = window.S(); s.engine.seek(0); s.water(); }); await expect.poll(async () => (await nodes(page)).map((n) => n.op).filter(Boolean).sort(), LONG).toEqual(['firelamp', 'fireshape', 'fireshape', 'water', 'wateremit', 'wateremit', 'waterlook', 'watersim']); expect((await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Tap into a basin']);
     await move(page); await wet(page); const d = await exact(page, 0.4); const [r, , b] = part(d, 0.3, 0.6, 0.7, 1); expect(b).toBeGreaterThan(40); expect(b).toBeGreaterThan(r);
   });
   test('the Add menu has whole waters in it, and one step takes them back', async ({ vid: page }) => {
