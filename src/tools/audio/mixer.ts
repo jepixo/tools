@@ -20,7 +20,7 @@ export interface Piece extends Moving {
 export interface Cell { id: string; name: string; span: number; notes?: Note[]; buffer?: AudioBuffer; from?: number; gain?: number }
 /** A pattern: it has a cell on every track that plays in it, and can be started by itself or laid on the timeline. */
 export interface Scene { id: string; name: string }
-export interface Track extends Moving { id: string; name: string; hue: string; gain: number; pan: number; muted: boolean; solo: boolean; clips: Piece[]; fx: Device[]; /** A bus has no clips: it plays what other tracks send to it. */ bus?: boolean; /** Instruments that play the notes on it, all at once. */ inst?: Device[]; /** What it plays in each pattern. */ cells?: Record<string, Cell>; sends: Record<string, number> }
+export interface Track extends Moving { id: string; name: string; hue: string; gain: number; pan: number; muted: boolean; solo: boolean; clips: Piece[]; fx: Device[]; /** A bus has no clips: it plays what other tracks send to it. */ bus?: boolean; /** Instruments that play the notes on it, all at once. */ inst?: Device[]; /** What it plays in each pattern. */ cells?: Record<string, Cell>; /** Only in the video studio: the notes its sound was made of. */ written?: Written; sends: Record<string, number> }
 /** What holds for the whole project. An export starts from these. */
 export interface Settings { rate: number; bits: 16 | 24 | 32; /** Loudness an export is brought to, in LUFS. 0 leaves it as mixed. */ loud: number;
   bpm: number; /** Beats in a bar, and which note a beat is. */ beats: number; unit: number; /** The key the song is in, and its scale by its place in the list. */ key: number; scale: number; /** How late every second sixteenth comes. */ swing: number; /** Counts in bars and not in seconds. */ bars?: boolean }
@@ -227,9 +227,23 @@ export async function sung(p: Project, k: Track, clips: Piece[], rate = SET.rate
   const from = Math.min(...clips.map((c) => c.start)), one: Track = { ...trackOf(k.name, k.hue, clips), inst: k.inst }, q: Project = { set: p.set, tracks: [one], master: { gain: 1, fx: [] } };
   return mixdown(q, from, undefined, rate);
 }
-/** The same project with sound in place of notes, for studios that have no instruments. */
+/** What a sound was before its notes were turned into it. */
+export interface Written { at: { start: number; long: number }; clips: Omit<Piece, 'buffer'>[]; inst: Device[]; cells?: Track['cells']; set?: Project['set']; scenes?: Scene[] }
+/** The same project with sound in place of notes, for studios that have no instruments. The notes go along, so that they are there again when it comes back. Instruments that play recordings are too heavy for that: only their sound goes. */
 export async function bounced(p: Project): Promise<Project> {
-  const tracks: Track[] = []; for (const k of p.tracks) { const l = k.clips.filter((c) => c.notes && !c.off); if (!k.inst || !l.length) { const { inst: _, ...rest } = k; tracks.push({ ...rest, clips: k.clips.filter((c) => !c.notes) }); continue; } const b = await sung(p, k, l), { inst: _, ...rest } = k; tracks.push({ ...rest, clips: [...k.clips.filter((c) => !c.notes), pieceOf(k.name, b, Math.min(...l.map((c) => c.start)))] }); } return { ...p, tracks };
+  const tracks: Track[] = []; for (const k of p.tracks) {
+    const { inst, cells, ...rest } = k, notes = k.clips.filter((c) => c.notes), l = notes.filter((c) => !c.off), sounds = k.clips.filter((c) => !c.notes); if (!inst) { tracks.push(k); continue; } if (!l.length) { tracks.push({ ...rest, clips: sounds }); continue; }
+    const start = Math.min(...l.map((c) => c.start)), b = await sung(p, k, l), whole = !inst.some((d) => d.own?.zones?.length) && !Object.values(cells ?? {}).some((c) => c.buffer);
+    tracks.push({ ...rest, clips: [...sounds, pieceOf(k.name, b, start)], ...(whole && { written: { at: { start, long: b.duration }, clips: notes.map(({ buffer: _, ...c }) => c), inst, cells, set: p.set, scenes: p.scenes } }) });
+  } return { ...p, tracks };
+}
+/** Puts the notes back where their sound was left as it came. All of them count in the tempo of the first. */
+export function unbounced(p: Project): Project {
+  const first = p.tracks.find((k) => k.written)?.written; if (!first) return p; const like = (w: Written) => (['bpm', 'beats', 'unit', 'swing'] as const).every((x) => (w.set?.[x] ?? SET[x]) === (first.set?.[x] ?? SET[x]));
+  const tracks = p.tracks.map(({ written: w, ...k }): Track => {
+    const c = w && like(w) && k.clips.find((x) => Math.abs(x.start - w.at.start) < 1e-4 && x.from < 1e-4 && Math.abs(x.to - w.at.long) < 0.01 && x.gain === (x.plain ? 1 : 0) && !x.fadeIn && !x.fadeOut && !x.fx.length && !x.off && !x.voice && !x.keys && !x.fns); if (!w || !c) return k;
+    return { ...k, inst: w.inst, ...(w.cells && { cells: w.cells }), clips: [...k.clips.filter((x) => x !== c), ...w.clips.map((x) => ({ ...x, buffer: silent() }))] };
+  }); return { ...p, ...(first.set && { set: { ...p.set, ...first.set } }), ...(first.scenes && { scenes: first.scenes }), tracks };
 }
 /** Brings a mix to a loudness. That can push peaks over the top, so a limiter catches them. */
 export async function leveled(mix: AudioBuffer, aim: number, now?: number): Promise<AudioBuffer> { const by = aim ? aim - (now ?? loudness(mix)) : NaN; if (!Number.isFinite(by)) return mix; const k = trackOf('mix', '', [{ ...pieceOf('mix', mix), gain: by }]); return mixdown({ tracks: [k], master: { gain: 1, fx: [newDevice('limit')] } }, 0, mix.duration, mix.sampleRate); }

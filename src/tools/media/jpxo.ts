@@ -28,8 +28,8 @@ export async function heardIn(file: Blob): Promise<Heard> {
   try {
     reels.reset(got.made); await reels.want(b.project, byId, true); const parts = await reels.parts(b.project, 0, Infinity, 3600), sounds: Heard['sounds'] = [];
     for (const a of got.assets) { const buffer = a.kind === 'audio' && !a.hidden && reels.get(a.id); if (!buffer) continue; if (a.file) cameFrom(buffer, a.file); sounds.push({ name: a.name, buffer }); }
-    const desk = deskOf(b.project, reels, byId, parts); for (const t of desk.tracks) t.clips = t.clips.map(({ zero, ...c }) => (zero === undefined ? c : { ...c, from: Math.max(0, c.from - zero), to: Math.min(c.to - zero, c.buffer.duration) })); return { name: meta.name, desk: renewed({ ...desk, tracks: desk.tracks.filter((t) => t.clips.length || t.bus || t.fx.length) }), sounds, lost: got.lost.length };
+    const desk = deskOf(b.project, reels, byId, parts); for (const t of desk.tracks) t.clips = t.clips.map(({ zero, ...c }) => (zero === undefined ? c : { ...c, from: Math.max(0, c.from - zero), to: Math.min(c.to - zero, c.buffer.duration) })); const { unbounced } = await import('../audio/mixer'); return { name: meta.name, desk: renewed(unbounced({ ...desk, tracks: desk.tracks.filter((t) => t.clips.length || t.bus || t.fx.length) })), sounds, lost: got.lost.length };
   } finally { got.assets.forEach((a) => a.url && URL.revokeObjectURL(a.url)); }
 }
 /** Tracks put behind the ones that are there. The first ones bring their master along. */
-export const laid = (d: Desk, more: Desk): Desk => { const bare = !d.tracks.some((t) => t.clips.length || t.fx.length); return { ...d, tracks: [...d.tracks, ...more.tracks], master: bare && !d.master.fx.length ? more.master : d.master }; };
+export const laid = (d: Desk, more: Desk): Desk => { const bare = !d.tracks.some((t) => t.clips.length || t.fx.length); return { ...d, tracks: [...d.tracks, ...more.tracks], master: bare && !d.master.fx.length ? more.master : d.master, ...(bare && more.set && { set: { ...d.set, ...more.set } }), ...(bare && more.scenes && { scenes: more.scenes }) }; };

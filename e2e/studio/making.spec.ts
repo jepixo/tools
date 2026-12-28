@@ -2,9 +2,10 @@
 import type { Page } from '@playwright/test';
 import fs from 'node:fs';
 import JSZip from 'jszip';
-import { got } from './files';
+import { open } from '../kit';
+import { got, save } from './files';
 import { wav } from '../fixtures';
-import { at, choose, expect, finger, menu, press, test, undo } from './kit';
+import { at, choose, enter, expect, finger, menu, press, reach, test, undo } from './kit';
 import { level, wave } from './sound';
 
 const begin = async (page: Page, song: string) => { await page.getByRole('button', { name: new RegExp(`^${song}`) }).click(); await expect.poll(() => page.evaluate(() => window.A().project.tracks.length)).toBeGreaterThan(2); };
@@ -53,7 +54,7 @@ at(['desktop'], () => {
   test('sounds of your own stay in the browser, from files and from a zip with folders', async ({ aud: page }, info) => {
     const a = info.outputPath('my kick.wav'), z = info.outputPath('pack.zip'); fs.writeFileSync(a, wav(0.3, { hz: 80 })); const zip = new JSZip(); zip.file('Drums/snare one.wav', wav(0.2, { hz: 300 })); zip.file('Drums/hat.wav', wav(0.1, { hz: 5000 })); zip.file('read me.txt', 'no sound'); fs.writeFileSync(z, await zip.generateAsync({ type: 'nodebuffer' }));
     await page.getByRole('button', { name: 'One instrument' }).click(); await page.evaluate(() => window.A().band.show('browser', { shelf: 'own' })); const input = page.locator('.lb-own input[type=file]').first(); await input.setInputFiles([a, z]); await expect(page.locator('.lb-own .lb-item')).toHaveCount(3); await expect(page.locator('.lb-own .lb-folder').filter({ hasText: 'Drums' })).toBeVisible();
-    const had = await page.evaluate(() => window.A().project.tracks.length); await page.locator('.lb-own .lb-item').filter({ hasText: 'snare one' }).getByRole('button', { name: /^Add/ }).last().click(); await expect.poll(() => page.evaluate(() => window.A().project.tracks.length)).toBe(had + 1); await page.waitForTimeout(1200); await page.reload(); await page.waitForTimeout(800); await page.evaluate(() => window.A().band.show('browser', { shelf: 'own' })); await expect(page.locator('.lb-own .lb-item')).toHaveCount(3);
+    const had = await page.evaluate(() => window.A().project.tracks.length); await page.locator('.lb-own .lb-item').filter({ hasText: 'snare one' }).getByRole('button', { name: /^Add/ }).last().click(); await expect.poll(() => page.evaluate(() => window.A().project.tracks.length)).toBe(had + 1); await page.waitForTimeout(1200); await page.reload(); await expect.poll(() => page.evaluate(() => !!window.A()?.band), { timeout: 20_000 }).toBe(true); await page.waitForTimeout(500); await page.evaluate(() => window.A().band.show('browser', { shelf: 'own' })); await expect(page.locator('.lb-own .lb-item')).toHaveCount(3);
     // One of them is played with the keys.
     await menu(page, page.locator('.lb-own .lb-item').filter({ hasText: 'my kick' }), 'Play it with the keys'); await expect.poll(() => page.evaluate(() => window.A().project.tracks.some((k: any) => k.inst?.[0]?.kind === 'sampler'))).toBe(true); const heard = await page.evaluate(async () => { const s = window.A(), k = s.project.tracks.find((x: any) => x.inst?.[0]?.kind === 'sampler'); s.band.strike(60, 0.9, k.id); let top = 0; for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 20)); top = Math.max(top, ...s.player.rig.strips.get(k.id).tap.peaks()); } s.band.release(60); return top; }); expect(heard).toBeGreaterThan(0.02);
   });
@@ -102,4 +103,17 @@ at(['desktop', 'upright', 'sideways'], () => {
     await page.evaluate(() => { const a = window.A(), k = a.project.tracks[0]; a.band.setInst(k.id, (l: any[]) => l.map((d) => ({ ...d, own: { ...d.own, graph: { bricks: d.own.graph.bricks.map((b: any) => (b.k === 'lfo' ? { ...b, p: { ...b.p, rate: 5 } } : b)), cables: d.own.graph.cables.map((c: any, i: number, m: any[]) => (i === m.length - 1 ? { ...c, amt: 0.9 } : c)) } } }))); }); await page.waitForTimeout(200); const on = await sway(); expect(on).toBeGreaterThan(0.2);
     await undo(page); await undo(page); await expect.poll(async () => (await graph()).cables.length).toBe(had); await page.waitForTimeout(200); const off = await sway(); expect(off).toBeGreaterThanOrEqual(0); expect(off).toBeLessThan(on * 0.7);
   });
+});
+
+const file = async (page: Page, f: { name: string; b: Buffer }) => page.locator('.ms input[type=file][multiple]').first().setInputFiles({ name: f.name, mimeType: '', buffer: f.b });
+test('a song goes to the video studio as sound, and its notes are there again when it comes back', async ({ aud: page }) => {
+  await begin(page, 'House'); await page.waitForTimeout(400); const said = () => page.evaluate(() => { const p = window.A().project; return JSON.stringify([p.set?.bpm, p.scenes?.map((x: any) => x.name), p.tracks.map((k: any) => [k.name, k.inst?.[0]?.kind, k.clips.map((c: any) => [c.start, c.to, c.notes?.length])])]); }), was = await said(), one = await save(page);
+  await enter(page, 'video-studio'); await page.reload(); await enter(page, 'video-studio'); await file(page, one); await expect.poll(() => page.evaluate(() => window.S().project.audios.length), { timeout: 30_000 }).toBe(4); await page.waitForTimeout(500);
+  const top = await page.evaluate(async () => { const e = window.S().engine; await e.play(); let q = 0; for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 40)); for (const s of e.rig?.strips.values() ?? []) q = Math.max(q, ...s.tap.peaks()); } e.pause(); return q; }); expect(top).toBeGreaterThan(0.05); const two = await save(page);
+  await enter(page, 'audio-studio'); await page.reload(); await enter(page, 'audio-studio'); await page.locator('.pj-open').first().click(); await page.locator('.pj-new').click(); await page.waitForTimeout(500); await file(page, two); await expect.poll(said, { timeout: 20_000 }).toBe(was);
+});
+test('two tabs write in the same clip, and each undoes only their own', async ({ aud: page }) => {
+  await begin(page, 'House'); await expect(page.locator('.pj-open').first()).toHaveClass(/is-saved/, { timeout: 15_000 }); const other = await page.context().newPage(); await other.addInitScript(reach); await open(other, 'audio-studio'); await other.locator('.pj-card .pj-pic').first().click(); await expect(other.locator('.pj')).toHaveCount(0); await expect(other.locator('.pj-crowd')).toBeVisible();
+  const count = (p: Page) => p.evaluate(() => window.A().project.tracks[1].clips[0].notes.length), add = (p: Page, n: number) => p.evaluate((n) => { const a = window.A(), k = a.project.tracks[1], c = k.clips[0]; a.band.setNotes({ track: k.id, clip: c }, (l: any[]) => [...l, { id: `x${n}`, p: n, t: 0, d: 1, v: 0.8 }]); }, n);
+  const had = await count(page); expect(await count(other)).toBe(had); await add(page, 90); await expect.poll(() => count(other)).toBe(had + 1); await add(other, 91); await expect.poll(() => count(page)).toBe(had + 2); await undo(page); await expect.poll(async () => [await count(page), await count(other)]).toEqual([had + 1, had + 1]); expect(await other.evaluate(() => window.A().project.tracks[1].clips[0].notes.some((n: any) => n.id === 'x91'))).toBe(true);
 });

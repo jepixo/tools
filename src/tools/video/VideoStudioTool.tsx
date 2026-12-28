@@ -42,7 +42,7 @@ import { isNamed, partsOf } from './nodes';
 import { Reels, carried, deskOf, filmed, itemOf, pieceOf, tidy } from './sound';
 import { StudioContext as AudioContext, showIn, type Studio as AudioStudio } from '../audio/studio';
 import { useDaw } from '../audio/useDaw';
-import { MASTER, type Project as Desk } from '../audio/mixer';
+import { MASTER, bounced, type Project as Desk } from '../audio/mixer';
 import { StudioContext, type ColourView, type Still, type Studio } from './studio';
 import { DRAG_TYPE } from './Timeline';
 import { WorksContext, type Works } from '../media/formulas';
@@ -153,7 +153,7 @@ export const VideoStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
       try {
         const kind = await kindOfJpxo(f); if (kind === 'image') { rest.push(f); continue; } if (!kind) throw new Error('it is not a project file');
         if (kind === 'video') { await openIt.current(await fromFile(f)); continue; }
-        const got = await heardIn(f), more = filmed(got.desk); change((d) => laid(d, more)); got.sounds.forEach((s) => reels.home(s.buffer, s.name, false)); setName((n) => (n === 'Untitled video' ? got.name || n : n)); if (got.lost) toast(`${got.lost} clips have lost their sound`, 'bad', 6000); else toast(`The tracks of ${got.name || f.name} are on the timeline`, 'ok');
+        const got = await heardIn(f), more = filmed(await bounced(got.desk)); change((d) => laid(d, more)); got.sounds.forEach((s) => reels.home(s.buffer, s.name, false)); setName((n) => (n === 'Untitled video' ? got.name || n : n)); if (got.lost) toast(`${got.lost} clips have lost their sound`, 'bad', 6000); else toast(`The tracks of ${got.name || f.name} are on the timeline`, 'ok');
       } catch (e) { console.warn(e); toast(`${f.name} could not be opened${e instanceof Error && e.message ? `: ${e.message}` : ''}`, 'bad', 6000); } finally { setBusy(false); }
     } return rest;
   }, [change, reels]);
