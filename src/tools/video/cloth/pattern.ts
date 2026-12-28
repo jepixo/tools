@@ -1,3 +1,4 @@
+import { stitched } from './own';
 import { RIB, type Laid } from './ropes';
 
 /* The flat pieces that clothes are cut from. A garment begins sewn, around the body, so its pieces are found the other way round: they are laid flat so that every thread keeps its length as well as it can. What somebody changes is kept as how far points of an outline were moved. So all that was not touched stays exactly as it is, the dials of the garment go on working under it, and it fits a quick version with fewer points as well. */
@@ -7,8 +8,12 @@ export type P2 = [number, number];
 export type Side = 0 | 1 | 2 | 3;
 /** A point of an outline that was moved, in centimetres. */
 export interface Move { side: Side; t: number; by: P2 }
-/** What was changed, by the name of the piece. */
-export interface Cutting { pieces: Record<string, { moves?: Move[] }> }
+/** A part of a side. It runs from `from` to `to`, which may be the smaller one. */
+export interface Edge { name: string; side: Side; from: number; to: number }
+/** Two edges that are sewn to each other, beginning with beginning. Those a garment comes with are called after the sides they join. */
+export interface Stitch { id: string; a: Edge; b: Edge; /** The number it is shown with, for those that were added. */ n?: number }
+/** What was changed: the forms of pieces by their names, which seams of the garment were undone, and which were added. */
+export interface Cutting { pieces: Record<string, { moves?: Move[] }>; undone?: string[]; sewn?: Stitch[] }
 /** A piece as it lies on the table. */
 export interface Flat {
   name: string; /** Squares across and up. */ nx: number; ny: number; /** Metres, row by row from below, x and y. */ at: Float64Array; /** Where its outline can be taken hold of. */ grips: { side: Side; t: number; corner: boolean; /** The outline turns here, as below an arm. It stays where it is when others move. */ sharp?: boolean }[];
@@ -62,6 +67,45 @@ function grips(p: Pick<Flat, 'nx' | 'ny' | 'at'>): Flat['grips'] {
   return out;
 }
 
+/** The sides of its panel that a point lies on, and how far along. */
+const sidesAt = ({ o, nx, ny }: { o: number; nx: number; ny: number }, i: number): [Side, number][] => { const c = (i - o) % (nx + 1), r = Math.floor((i - o) / (nx + 1)), l: [Side, number][] = []; if (!r) l.push([0, c]); if (c === nx) l.push([1, r]); if (r === ny) l.push([2, c]); if (!c) l.push([3, r]); return l; };
+const panelAt = (P: { o: number }[], i: number) => { let k = P.length - 1; while (k && i < P[k].o) k--; return k; };
+const longSide = (p: { nx: number; ny: number }, side: Side) => (side === 0 || side === 2 ? p.nx : p.ny);
+/** The seams a garment comes with: stitches that follow each other along two sides. `of` gives the stitches of each. */
+export function seamsOf(l: Laid): (Stitch & { of: number[] })[] {
+  const P = l.panels ?? [], names = NAMES[P.length] ?? P.map((_, k) => `Piece ${k + 1}`), at = (i: number) => panelAt(P, i), /* Where three pieces meet, each is sewn to each. */ heaps = new Map<number, number[]>(), index = new Map<string, number>(), lines = new Map<string, [number, number, number][]>();
+  (l.sewn ?? []).forEach(([a, b], q) => { index.set(`${a}/${b}`, q); const h = [...new Set([...(heaps.get(a) ?? [a]), ...(heaps.get(b) ?? [b])])].sort((x, y) => x - y); for (const i of h) heaps.set(i, h); });
+  for (const h of new Set(heaps.values())) h.forEach((a, n) => h.slice(n + 1).forEach((b) => { const q = index.get(`${a}/${b}`) ?? -1, A = at(a), B = at(b); for (const [s, u] of sidesAt(P[A], a)) for (const [t, v] of sidesAt(P[B], b)) { if (A === B && s === t) continue; const k = `${A}:${s}~${B}:${t}`; lines.set(k, [...(lines.get(k) ?? []), [u, v, q]]); } }));
+  const out: (Stitch & { of: number[] })[] = []; for (const [k, all] of lines) {
+    const [[A, s], [B, t]] = k.split('~').map((x) => x.split(':').map(Number)), a = P[A], b = P[B], put = (run: [number, number, number][]) => { if (run.length < 2) return; const e = run[run.length - 1], id = `${names[A]}:${s}~${names[B]}:${t}`, twice = out.filter((q) => q.id.split('#')[0] === id).length; out.push({ id: twice ? `${id}#${twice}` : id, a: { name: names[A], side: s as Side, from: run[0][0] / longSide(a, s as Side), to: e[0] / longSide(a, s as Side) }, b: { name: names[B], side: t as Side, from: run[0][1] / longSide(b, t as Side), to: e[1] / longSide(b, t as Side) }, of: run.map((q) => q[2]).filter((q) => q >= 0) }); };
+    all.sort((x, y) => x[0] - y[0]); let run: typeof all = []; for (const q of all) { if (all.some((x) => x !== q && x[0] === q[0]) && !all.some((x) => Math.abs(x[0] - q[0]) === 1 && Math.abs(x[1] - q[1]) === 1)) continue; const w = run[run.length - 1]; if (w && (q[0] - w[0] !== 1 || Math.abs(q[1] - w[1]) !== 1 || (run.length > 1 && q[1] - w[1] !== w[1] - run[run.length - 2][1]))) { put(run); run = []; } run.push(q); } put(run);
+  } return out;
+}
+/** The seams as they are now. */
+export const sewnNow = (all: Stitch[], c: Cutting): Stitch[] => [...all.filter((q) => !c.undone?.includes(q.id)), ...(c.sewn ?? [])];
+/** The same edge on the other side of the body. */
+const across = (all: Flat[], e: Edge): Edge => { const p = all.find((q) => q.name === e.name), a = p && mirrored(p, { side: e.side, t: e.from, by: [0, 0] }), b = p && mirrored(p, { side: e.side, t: e.to, by: [0, 0] }); return a && b ? { name: p.twin!.name, side: a.side, from: a.t, to: b.t } : e; };
+const alike = (a: Edge, b: Edge) => a.name === b.name && a.side === b.side && Math.abs(Math.min(a.from, a.to) - Math.min(b.from, b.to)) < 0.03 && Math.abs(Math.max(a.from, a.to) - Math.max(b.from, b.to)) < 0.03, joins = (q: Stitch, a: Edge, b: Edge) => (alike(q.a, a) && alike(q.b, b)) || (alike(q.a, b) && alike(q.b, a));
+/** The number of each seam, which it keeps for as long as it lives, whatever happens to the others or to the pieces. Both sides of the body have the same one. */
+export function numbers(seams: Stitch[], all: Flat[], c: Cutting): Map<string, number> {
+  const plain = (e: Edge) => `${e.name.replace(/^(Right|Left) (.)/, (_, _s: string, l: string) => l.toUpperCase())}${e.side % 2}`, joined = (q: Stitch) => [q.a, q.b].map(plain).sort().join(), long = (q: Stitch) => longOf(all, { pieces: {} }, q.a) + longOf(all, { pieces: {} }, q.b), out = new Map<string, number>(); let most = 0;
+  for (const q of seams) { const twin = seams.find((x) => out.has(x.id) && q.a.name !== x.a.name && joined(x) === joined(q) && Math.abs(long(q) - long(x)) < 1.5); out.set(q.id, twin ? out.get(twin.id)! : ++most); }
+  for (const q of c.sewn ?? []) { const n = q.n ?? most + 1; out.set(q.id, n); most = Math.max(most, n); } return out;
+}
+/** Undoes a seam, and the one on the other side of the body with it. */
+export function unsewn(c: Cutting, seams: Stitch[], all: Flat[], q: Stitch, both = true): Cutting {
+  const off = [q], a = across(all, q.a), b = across(all, q.b), t = both && sewnNow(seams, c).find((x) => x.id !== q.id && joins(x, a, b)); if (t) off.push(t); const ids = off.map((x) => x.id), own = (c.sewn ?? []).filter((x) => !ids.includes(x.id)), undone = [...new Set([...(c.undone ?? []), ...ids.filter((id) => seams.some((x) => x.id === id))])]; return tidy({ ...c, undone, sewn: own });
+}
+/** Sews two edges to each other. A seam that was there before comes back as it was. */
+export function sewn(c: Cutting, seams: Stitch[], all: Flat[], a: Edge, b: Edge, both = true): Cutting {
+  const base = Math.max(0, ...numbers(seams, all, { pieces: {} }).values()); let n = base + 1; while (c.sewn?.some((x) => x.n === n)) n++;
+  const add = (c: Cutting, a: Edge, b: Edge): Cutting => { const old = seams.find((x) => c.undone?.includes(x.id) && joins(x, a, b) && (alike(x.a, a) ? (x.a.from < x.a.to) === (a.from < a.to) === ((x.b.from < x.b.to) === (b.from < b.to)) : (x.a.from < x.a.to) === (b.from < b.to) === ((x.b.from < x.b.to) === (a.from < a.to)))); if (old) return { ...c, undone: c.undone!.filter((id) => id !== old.id) }; if (sewnNow(seams, c).some((x) => joins(x, a, b))) return c; let k = 1; while (c.sewn?.some((x) => x.id === `s${k}`)) k++; return { ...c, sewn: [...(c.sewn ?? []), { id: `s${k}`, a, b, n }] }; };
+  const next = add(c, a, b); return tidy(both ? add(next, across(all, a), across(all, b)) : next);
+}
+const tidy = (c: Cutting): Cutting => ({ pieces: c.pieces, ...(c.undone?.length ? { undone: c.undone } : {}), ...(c.sewn?.length ? { sewn: c.sewn } : {}) });
+/** Whether nothing was changed. */
+export const isBlank = (c: Cutting) => !Object.keys(c.pieces).length && !c.undone?.length && !c.sewn?.length;
+
 const same = (a: { side: Side; t: number }, b: { side: Side; t: number }) => a.side === b.side && Math.abs(a.t - b.t) < 0.004;
 /** The moves of a piece with those that come from its other side. */
 export const mirrored = (p: Flat, m: Move): Move | undefined => { if (!p.twin) return undefined; if (!p.twin.flip) return { ...m }; const side = (m.side === 1 ? 3 : m.side === 3 ? 1 : m.side) as Side; return { side, t: m.side === 0 || m.side === 2 ? 1 - m.t : m.t, by: [0 - m.by[0], m.by[1]] }; };
@@ -88,14 +132,61 @@ export const placeOn = (p: Flat) => (u: number, v: number): P2 => { const x = Ma
 /** The outline of a piece from one place of a side to another, in centimetres. */
 export function outline(p: Flat, moves: Move[], side: Side, a = 0, b = 1): P2[] { const lies = placeOn(p), go = shifts(p, moves), n = a === b ? 0 : Math.max(2, Math.round((side === 0 || side === 2 ? p.nx : p.ny) * 2 * (b - a))); return Array.from({ length: n + 1 }, (_, i): P2 => { const t = n ? a + ((b - a) * i) / n : a, [u, v] = side === 0 ? [t, 0] : side === 1 ? [1, t] : side === 2 ? [t, 1] : [0, t], [x, y] = lies(u, v), [dx, dy] = go(u, v); return [(x + dx) * 100, (y + dy) * 100]; }); }
 
+/** Points of an outline that are held: the corner two sides meet in belongs to the side below or above. */
+const cornerOf = (side: Side, end: 0 | 1): { side: Side; t: number } => (side === 1 || side === 3 ? { side: end ? 2 : 0, t: side === 1 ? 1 : 0 } : { side, t: end });
+/** The stretches of an outline from one corner or sharp turn to the next, with the points that move when a stretch is dragged. */
+export const stretches = (p: Flat) => ([0, 1, 2, 3] as Side[]).flatMap((side) => { const l = [{ t: 0, stop: true }, ...p.grips.filter((g) => g.side === side && !g.corner).map((g) => ({ t: g.t, stop: !!g.sharp })), { t: 1, stop: true }].sort((a, b) => a.t - b.t), stops = l.filter((g) => g.stop); return stops.slice(1).map((b, i) => { const a = stops[i]; return { side, a: a.t, b: b.t, moves: l.filter((g) => g.t >= a.t && g.t <= b.t).map((g) => (g.t === 0 || g.t === 1 ? cornerOf(side, g.t as 0 | 1) : { side, t: g.t })) }; }); });
+
+const within = (e: Edge, side: Side, t: number) => e.side === side && t >= Math.min(e.from, e.to) - 0.01 && t <= Math.max(e.from, e.to) + 0.01;
+/** The seam that a place of an outline is sewn in. */
+export const seamAt = (l: Stitch[], name: string, side: Side, t: number) => l.find((q) => [q.a, q.b].some((e) => e.name === name && within(e, side, t)));
+/** The edges of a piece that can be sewn: from corner to corner, and from where one seam ends to the next. */
+export function edgesOf(p: Flat, l: Stitch[]): Edge[] {
+  return ([0, 1, 2, 3] as Side[]).flatMap((side) => { const cuts = [0, 1]; for (const e of l.flatMap((q) => [q.a, q.b])) if (e.name === p.name && e.side === side) for (const t of [e.from, e.to]) if (!cuts.some((c) => Math.abs(c - t) < 0.045)) cuts.push(t); for (const g of p.grips) if (g.side === side && g.sharp && !seamAt(l, p.name, side, g.t) && !cuts.some((c) => Math.abs(c - g.t) < 0.045)) cuts.push(g.t); cuts.sort((a, b) => a - b); return cuts.slice(1).map((to, i) => ({ name: p.name, side, from: cuts[i], to })); });
+}
+export const longOf = (all: Flat[], c: Cutting, e: Edge) => { const p = all.find((q) => q.name === e.name); return p ? lengthOf(outline(p, c.pieces[p.name]?.moves ?? [], e.side, Math.min(e.from, e.to), Math.max(e.from, e.to))) : 0; };
+export const lengthOf = (l: P2[]) => l.reduce((a, q, i) => a + (i ? Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0), 0);
+/** Which way round an edge meets another one, by where both begin on the body, so that nothing is sewn with a twist. */
+export function facing(l: Laid, all: Flat[], a: Edge, b: Edge): Edge {
+  const at = (e: Edge, t: number) => { const k = all.findIndex((q) => q.name === e.name), p = l.panels![k], along = longSide(p, e.side), i = Math.round(t * along), o = p.o + (e.side === 0 ? i : e.side === 2 ? p.ny * (p.nx + 1) + i : i * (p.nx + 1) + (e.side === 1 ? p.nx : 0)); return [0, 1, 2].map((q) => l.x[o * 3 + q]); }, far = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  return far(at(a, a.from), at(b, b.from)) + far(at(a, a.to), at(b, b.to)) <= far(at(a, a.from), at(b, b.to)) + far(at(a, a.to), at(b, b.from)) ? b : { ...b, from: b.to, to: b.from };
+}
+/** Makes the shorter edge of a seam as long as the other one, by moving the loose edge that it ends at, such as a hem. Gives nothing where it ends at no loose edge. */
+export function evened(c: Cutting, seams: Stitch[], all: Flat[], q: Stitch, both = true): Cutting | undefined {
+  const now = sewnNow(seams, c), [short, long] = longOf(all, c, q.a) < longOf(all, c, q.b) ? [q.a, q.b] : [q.b, q.a], p = all.find((x) => x.name === short.name); if (!p) return undefined; const want = longOf(all, c, long);
+  for (const end of [Math.min(short.from, short.to), Math.max(short.from, short.to)]) {
+    if (end > 0.02 && end < 0.98) continue; const at = end < 0.5 ? 0 : 1, up = short.side === 1 || short.side === 3, side = (up ? (at ? 2 : 0) : at ? 1 : 3) as Side, t = up ? (short.side === 1 ? 1 : 0) : short.side === 2 ? 1 : 0, run = stretches(p).find((x) => x.side === side && t >= x.a && t <= x.b); if (!run || seamAt(now, p.name, side, (run.a + run.b) / 2)) continue;
+    let next = c; for (let k = 0; k < 4; k++) { const l = outline(p, next.pieces[p.name]?.moves ?? [], short.side, at ? 0.9 : 0, at ? 1 : 0.1), [a, b] = at ? [l[0], l[l.length - 1]] : [l[l.length - 1], l[0]], far = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, more = want - longOf(all, next, short); if (Math.abs(more) < 0.05) break; const was = next; next = run.moves.reduce((q, m) => { const by = was.pieces[p.name]?.moves?.find((x) => same(x, m))?.by ?? [0, 0]; return moved(q, all, p.name, { ...m, by: [by[0] + ((b[0] - a[0]) / far) * more, by[1] + ((b[1] - a[1]) / far) * more] }, both); }, next); }
+    return next;
+  } return undefined;
+}
+
 type Panel = NonNullable<Laid['panels']>[number];
 /** Values of a grid between its points, and beyond its edge straight on. */
 const between = (a: ArrayLike<number>, many: number, { o, nx, ny }: { o: number; nx: number; ny: number }) => (u: number, v: number, e: number) => { const x = u * nx, y = v * ny, i = Math.min(nx - 1, Math.max(0, Math.floor(x))), j = Math.min(ny - 1, Math.max(0, Math.floor(y))), s = x - i, t = y - j, q = (i: number, j: number) => a[(o + j * (nx + 1) + i) * many + e]; return (1 - t) * ((1 - s) * q(i, j) + s * q(i + 1, j)) + t * ((1 - s) * q(i, j + 1) + s * q(i + 1, j + 1)); };
 
+/** Takes out the stitches of seams that were undone. A stitch in a corner stays while another seam ends there. */
+function undo(l: Laid, c: Cutting): Laid {
+  if (!c.undone?.length) return l; const seams = seamsOf(l), off = new Set<number>(), on = new Set<number>(); for (const q of seams) for (const k of q.of) (c.undone.includes(q.id) ? off : on).add(k); if (!off.size) return l;
+  const sewn = l.sewn!.filter((_, k) => !off.has(k) || on.has(k)), tied = new Map<number, number>(); for (const [a, b] of sewn) { tied.set(a, (tied.get(a) ?? 0) + 1); tied.set(b, (tied.get(b) ?? 0) + 1); } 
+  // Edges that lay on each other begin a little apart, or neither would know on which side of the other it is. Their threads stay as long as they were.
+  const x = [...l.x], reach = reachOf(l), spans: number[] = [], done = new Set<number>(), P = l.panels!; for (const k of off) { if (on.has(k)) continue; for (const i of l.sewn![k]) { if (done.has(i)) continue; done.add(i); const p = P[panelAt(P, i)]; for (const [side] of sidesAt(p, i)) { const to = i + [p.nx + 1, -1, -p.nx - 1, 1][side], d = [0, 1, 2].map((e) => l.x[to * 3 + e] - l.x[i * 3 + e]), far = Math.sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2); if (far > 1e-6) for (let e = 0; e < 3; e++) x[i * 3 + e] += (d[e] / far) * Math.min(APART, far * 0.4); } } }
+  for (const { o, nx, ny } of P) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) for (const [c, r] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) { const a = o + j * (nx + 1) + i; spans.push(i + c < 0 || i + c > nx || j + r > ny ? 0 : reach(a, a + r * (nx + 1) + c)); }
+  return { ...l, x, spans, sewn, corners: l.corners?.filter((i) => tied.has(i)) };
+}
+/** Metres that edges move back when their seam is undone. */
+const APART = 0.004;
+/** Sews the seams that were added. The edge with more points is gathered into the other one. */
+function added(l: Laid, all: Flat[], c: Cutting, /** Shares of the height of a piece at which its rows are now. */ rows?: (k: number) => number[]): Laid {
+  if (!c.sewn?.length) return l; const P = l.panels!, sewn = [...(l.sewn ?? [])], ties = [...(l.ties ?? [])];
+  const points = (e: Edge): { i: number; t: number }[] => { const k = all.findIndex((q) => q.name === e.name), p = P[k]; if (!p) return []; const flat = e.side === 0 || e.side === 2, V = flat ? Array.from({ length: p.nx + 1 }, (_, i) => i / p.nx) : rows?.(k) ?? Array.from({ length: p.ny + 1 }, (_, j) => j / p.ny), near = (u: number) => V.reduce((m, v, q) => (Math.abs(v - u) < Math.abs(V[m] - u) ? q : m), 0), a = near(e.from), b = near(e.to), step = b < a ? -1 : 1, id = (q: number) => p.o + (flat ? (e.side ? p.ny : 0) * (p.nx + 1) + q : q * (p.nx + 1) + (e.side === 1 ? p.nx : 0)); return Array.from({ length: Math.abs(b - a) + 1 }, (_, n) => { const q = a + n * step; return { i: id(q), t: a === b ? 0 : (V[q] - V[a]) / (V[b] - V[a]) }; }); };
+  for (const q of c.sewn) { const a = points(q.a), b = points(q.b); if (a.length > 1 && b.length > 1) stitched(a, b, sewn, ties); } return { ...l, sewn, ...(ties.length ? { ties } : {}) };
+}
+
 /** Cuts a garment the way it was changed on the table, and nets it anew: there are more rows where a piece got longer and fewer where it got shorter, ribs stay as high as they were, and it begins on the body where the new piece would lie. What was not changed keeps its lengths to the thread. */
-export function recut(l: Laid, all: Flat[], c: Cutting): Laid {
-  const P = l.panels; if (!P || !P.some((_, k) => all[k] && c.pieces[all[k].name]?.moves?.length)) return l;
-  const reach = reachOf(l), n = l.x.length / 3, part = new Int32Array(n), own = P.map((p, k) => { for (let i = p.o; i < p.o + (p.nx + 1) * (p.ny + 1); i++) part[i] = k; const f = all[k], lies = between(f.at, 2, { o: 0, nx: f.nx, ny: f.ny }), go = shifts(f, c.pieces[f.name]?.moves ?? []), drawn = (v: number) => { const y = Math.min(f.ny, Math.max(0, v * f.ny)), a = Math.floor(y), b = Math.min(f.ny, a + 1), t = y - a; return (1 - t) * (f.drawn[a] ?? 1) + t * (f.drawn[b] ?? 1); }, to = (u: number, v: number): P2 => { const [x, y] = go(u, v); return [lies(u, v, 0) + x, lies(u, v, 1) + y]; }; return { p, f, lies, go, drawn, to }; });
+export function recut(before: Laid, all: Flat[], c: Cutting): Laid {
+  const l = undo(before, c), P = l.panels; if (!P) return l; if (!P.some((_, k) => all[k] && c.pieces[all[k].name]?.moves?.length)) return added(l, all, c);
+  const reach = reachOf(before), n = l.x.length / 3, part = new Int32Array(n), own = P.map((p, k) => { for (let i = p.o; i < p.o + (p.nx + 1) * (p.ny + 1); i++) part[i] = k; const f = all[k], lies = between(f.at, 2, { o: 0, nx: f.nx, ny: f.ny }), go = shifts(f, c.pieces[f.name]?.moves ?? []), drawn = (v: number) => { const y = Math.min(f.ny, Math.max(0, v * f.ny)), a = Math.floor(y), b = Math.min(f.ny, a + 1), t = y - a; return (1 - t) * (f.drawn[a] ?? 1) + t * (f.drawn[b] ?? 1); }, to = (u: number, v: number): P2 => { const [x, y] = go(u, v); return [lies(u, v, 0) + x, lies(u, v, 1) + y]; }; return { p, f, lies, go, drawn, to }; });
   // Pieces that are sewn row to row share their rows.
   const group = P.map((_, k) => k), find = (k: number): number => (group[k] === k ? k : find(group[k])), row = (i: number) => Math.floor((i - P[part[i]].o) / (P[part[i]].nx + 1)), column = (i: number) => (i - P[part[i]].o) % (P[part[i]].nx + 1), edge = (i: number) => column(i) === 0 || column(i) === P[part[i]].nx;
   for (const [a, b] of l.sewn ?? []) if (P[part[a]].ny === P[part[b]].ny && row(a) === row(b) && edge(a) && edge(b)) group[find(part[a])] = find(part[b]);
@@ -106,7 +197,7 @@ export function recut(l: Laid, all: Flat[], c: Cutting): Laid {
     // Rows that keep their height stay as they are. The others are laid out anew, as far apart as they were.
     const V = [0], odd = (j: number) => !(kept.has(`${g}:${j}`) && kept.has(`${g}:${j + 1}`)) && (long[j] > old[j] * 1.15 || long[j] < old[j] * 0.85); for (let j = 0; j < ny;) { if (!odd(j)) { V.push(++j / ny); continue; } let e = j, sum = 0, was = 0; while (e < ny && odd(e)) { sum += long[e]; was += old[e]; e++; } const many = Math.max(1, Math.min(200, Math.round((sum / was) * (e - j)))); let q = j, before = 0; for (let i = 1; i < many; i++) { const s = (sum * i) / many; while (q < e - 1 && before + long[q] < s) before += long[q++]; V.push((q + Math.min(1, (s - before) / Math.max(1e-9, long[q]))) / ny); } V.push(e / ny); j = e; }
     rows.set(g, V); }
-  const x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], ease: number[] = [], rim: number[] = [], flat: number[] = [], panels: Panel[] = []; let cols = 0;
+  const x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], ease: number[] = [], rim: number[] = [], flat: number[] = [], spans: number[] = [], panels: Panel[] = []; let cols = 0;
   own.forEach(({ p, f, lies, go, drawn, to }, k) => {
     const V = rows.get(find(k))!, { nx } = p, ny = V.length - 1, o = x.length / 3, X = between(l.x, 3, p), UV = between(l.uv, 2, p), base = (i: number, j: number) => p.o + j * (p.nx + 1) + i, T = V.map((v) => Array.from({ length: nx + 1 }, (_, i) => to(i / nx, v)));
     // How much more or less cloth there is than the flat piece says, because no body is flat.
@@ -122,6 +213,12 @@ export function recut(l: Laid, all: Flat[], c: Cutting): Laid {
       const pull = above && high < above * 1.6 ? drawn(vAt(all_ - high)) : below && low < below * 1.6 ? drawn(vAt(low)) : above || below ? 1 : drawn(v), wide = (left + right) / nx, tall = (gone(T[Math.max(0, j - 1)][i], q) + gone(q, T[Math.min(ny, j + 1)][i])) / (j && j < ny ? 2 : 1); ease.push(more(u, v, 0) * pull, more(u, v, 1), wide, tall);
       const knit = whole || (below && low < below - 1e-4) || (above && high < above - 1e-4); rim.push(knit ? RIB : Math.min(left * p.soft, right * p.soft, low - below, high - above, ...bands.map((h) => Math.abs(high - h))));
     }
+    // Every thread is as much longer or shorter than its line on the flat piece as the one that was there before. So what was not changed keeps its lengths exactly.
+    const from = (i: number, j: number): number => { if (below && Math.abs(gone(to(0.5, 0), to(0.5, p.rib![1] / p.ny)) / below - 1) > 0.08) { let low = 0; for (let e = 0; e < j; e++) low += gone(T[e][i], T[e + 1][i]); return low < below ? vAt(low) * p.ny : Math.max(p.rib![1], V[j] * p.ny); } if (above && Math.abs(gone(to(0.5, 1), to(0.5, p.rib![0] / p.ny)) / above - 1) > 0.08) { let high = 0; for (let e = j; e < ny; e++) high += gone(T[e][i], T[e + 1][i]); return high < above ? vAt(all_ - high) * p.ny : Math.min(p.rib![0], V[j] * p.ny); } return V[j] * p.ny; };
+    const R = T.map((l_, j) => l_.map((_, i) => from(i, j))), span = (i: number, j: number, c: number, r: number): number => {
+      if (i + c < 0 || i + c > nx || j + r > ny) return 0; let a = Math.round(R[j][i]), b = Math.round(R[j + r][i + c]); if (r && a === b) { if (R[j + r][i + c] > b && b < p.ny) b++; else if (a) a--; else b++; } if (!r) b = a;
+      const g = (i: number, j: number): P2 => [lies(i / p.nx, j / p.ny, 0), lies(i / p.nx, j / p.ny, 1)]; return (gone(T[j][i], T[j + r][i + c]) * reach(base(i, a), base(i + c, b))) / Math.max(1e-6, gone(g(i, a), g(i + c, b)));
+    }; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) spans.push(span(i, j, 1, 0), span(i, j, 0, 1), span(i, j, 1, 1), span(i, j, -1, 1));
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = o + j * (nx + 1) + i; quads.push(a, a + 1, a + nx + 2, a + nx + 1); } cols += nx + 2; void f; panels.push({ ...p, o, nx, ny });
   });
   // Seams go along with the edges they are on. Where one side has more points, some of them share a stitch, so that the longer edge is gathered into the shorter one.
@@ -130,10 +227,12 @@ export function recut(l: Laid, all: Flat[], c: Cutting): Laid {
   const sewn = new Map<string, [number, number]>(), tie = (a: number, b: number) => { if (a !== b) sewn.set(`${a}/${b}`, [a, b]); };
   for (const l_ of lines.values()) for (let q = 0; q < l_.length; q++) { const [a, b] = l_[q], A = spot(a), B = spot(b); tie(nearest(A), nearest(B)); const next = l_[q + 1]; if (!next) continue; const C = spot(next[0]), D = spot(next[1]), steps = Math.max(...[[A, C], [B, D]].map(([s, e]) => { const { o, nx } = panels[s[0]], a = nearest(s) - o, b = nearest(e) - o; return s[0] === e[0] ? Math.max(Math.abs((a % (nx + 1)) - (b % (nx + 1))), Math.abs(Math.floor(a / (nx + 1)) - Math.floor(b / (nx + 1)))) : 0; })); if (Math.abs(A[1] - C[1]) * P[A[0]].nx > 1.5 || Math.abs(A[2] - C[2]) * P[A[0]].ny > 1.5) continue; for (let z = 1; z < Math.min(steps, 12); z++) { const t = z / Math.min(steps, 12), m = (s: [number, number, number], e: [number, number, number]): [number, number, number] => [s[0], s[1] + (e[1] - s[1]) * t, s[2] + (e[2] - s[2]) * t]; tie(nearest(m(A, C)), nearest(m(B, D))); } }
   const ends = l.ends.map((l_, up) => { const on = new Set(l_); return panels.flatMap((p, k) => { const q = P[k], first = q.o + (up ? q.ny : 0) * (q.nx + 1); return on.has(first + (q.nx >> 1)) ? Array.from({ length: p.nx + 1 }, (_, i) => p.o + (up ? p.ny : 0) * (p.nx + 1) + i) : []; }); }) as Laid['ends'];
-  return { ...l, x, uv, at, quads, ease, rim, flat, panels, ends, sewn: [...sewn.values()], corners: (l.corners ?? []).map((i) => nearest(spot(i))) };
+  const now = { ...l, x, uv, at, quads, ease, rim, flat, spans, panels, ends, folds: l.folds?.length === uv.length ? l.folds : undefined, ...(l.trunk ? { trunk: panels.flatMap((p, k) => Array.from({ length: (p.nx + 1) * (p.ny + 1) }, () => l.trunk![P[k].o])) } : {}) };
+  return added({ ...now, sewn: [...sewn.values()], corners: (l.corners ?? []).map((i) => nearest(spot(i))) }, all, c, (k) => rows.get(find(k))!);
 }
 
 /** Reads what was saved. Whatever is not as it should be counts as unchanged. */
 export function readCut(text?: string): Cutting {
-  const none: Cutting = { pieces: {} }; if (!text) return none; try { const j = JSON.parse(text) as Cutting, ok = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x); if (!j?.pieces || typeof j.pieces !== 'object') return none; const pieces: Cutting['pieces'] = {}; for (const [name, q] of Object.entries(j.pieces)) { const moves = (Array.isArray(q?.moves) ? q.moves : []).filter((m) => [0, 1, 2, 3].includes(m?.side) && ok(m.t) && m.t >= 0 && m.t <= 1 && ok(m.by?.[0]) && ok(m.by?.[1])).slice(0, 64).map((m): Move => ({ side: m.side, t: m.t, by: [Math.max(-100, Math.min(100, m.by[0])), Math.max(-100, Math.min(100, m.by[1]))] })); if (moves.length) pieces[name] = { ...q, moves }; } return { pieces }; } catch { return none; }
+  const none: Cutting = { pieces: {} }; if (!text) return none; try { const j = JSON.parse(text) as Cutting, ok = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x); if (!j?.pieces || typeof j.pieces !== 'object') return none; const pieces: Cutting['pieces'] = {}; for (const [name, q] of Object.entries(j.pieces)) { const moves = (Array.isArray(q?.moves) ? q.moves : []).filter((m) => [0, 1, 2, 3].includes(m?.side) && ok(m.t) && m.t >= 0 && m.t <= 1 && ok(m.by?.[0]) && ok(m.by?.[1])).slice(0, 64).map((m): Move => ({ side: m.side, t: m.t, by: [Math.max(-100, Math.min(100, m.by[0])), Math.max(-100, Math.min(100, m.by[1]))] })); if (moves.length) pieces[name] = { moves }; }
+    const edge = (e: Edge | undefined): e is Edge => typeof e?.name === 'string' && [0, 1, 2, 3].includes(e.side) && [e.from, e.to].every((t) => ok(t) && t >= 0 && t <= 1) && e.from !== e.to, trim = ({ name, side, from, to }: Edge): Edge => ({ name, side, from, to }); return tidy({ pieces, undone: (Array.isArray(j.undone) ? j.undone : []).filter((x) => typeof x === 'string').slice(0, 64), sewn: (Array.isArray(j.sewn) ? j.sewn : []).filter((q) => typeof q?.id === 'string' && edge(q.a) && edge(q.b)).slice(0, 64).map(({ id, a, b, n }) => ({ id, a: trim(a), b: trim(b), ...(Number.isInteger(n) && n! > 0 ? { n } : {}) })) }); } catch { return none; }
 }

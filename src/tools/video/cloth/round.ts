@@ -1,6 +1,6 @@
 import type { Mesh } from './mesh';
 
-export type Net = Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems' | 'quilts' | 'meets'>>;
+export type Net = Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems' | 'quilts' | 'folds' | 'meets' | 'ties' | 'drawn'>>;
 
 /** How a closed skin is made finer (Catmull and Clark 1978). It has no rows and columns that go all the way round, so each point asks the squares around it. */
 export function closedOf(quads: ArrayLike<number>, of: ArrayLike<number>, closed: number[], n: number) {
@@ -54,9 +54,15 @@ export class Extra {
 
 const lot = (a: number, b: number) => { const s = Math.imul(a * 374761393 + b * 668265263, 1274126177); return ((s ^ (s >>> 15)) >>> 0) / 4294967296; }, bumps = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, f = u * u * (3 - 2 * u), g = v * v * (3 - 2 * v); return (lot(i, j) * (1 - f) + lot(i + 1, j) * f) * (1 - g) + (lot(i, j + 1) * (1 - f) + lot(i + 1, j + 1) * f) * g; };
 /** How far a quilted cloth stands out at each of its points. Down fills a tube broadly and unevenly, and sinks a little. The stitches gather the cloth, so from both sides of each line small folds run into the tube, where they join and fade. */
-export function puffed(quilts: ([number, number] | undefined)[], uv: Float32Array, of: ArrayLike<number>, n: number, rim?: Float32Array, closed?: number[]): Float32Array {
+export function puffed(quilts: ([number, number] | undefined)[], uv: Float32Array, of: ArrayLike<number>, n: number, rim?: Float32Array, closed?: number[]): Float32Array<ArrayBuffer> {
   const ridge = (x: number, y: number) => 1 - Math.abs(bumps(x, y) * 2 - 1);
   const out = new Float32Array(n); for (let i = 0; i < n; i++) { const q = quilts[of[i]]; if (!q || closed?.[of[i]]) continue; const e = rim ? rim[i] : -1; if (e < 0 && e > -0.9) continue; const [every, high] = q, u = uv[i * 2], v = uv[i * 2 + 1] / every, k = Math.floor(v), f = v - k, side = f < 0.5 ? 0 : 1, near = Math.min(f, 1 - f) * every, x = Math.abs(2 * f ** 1.12 - 1), dome = (1 - x ** 3) ** 0.5, lot = k * 13.7 + side * 5.3;
     const wave = Math.sin(v * 2.3 + u * 6 + k * 1.7), fill = 0.86 + 0.13 * Math.sin(u * 21 + k * 2.4 + wave * 1.4) + 0.1 * Math.sin(u * 43 - v * 3.1 + k * 4.1 + wave * 2), run = 0.03 + 0.055 * bumps(u / 0.045 + lot, 7.5), folds = Math.exp(-near / run) * (1 - (2 * near / every) ** 2) * (ridge(u / 0.032 + lot + near * 3, near / 0.24 + lot) * 0.62 + ridge(u / 0.015 + lot, near / 0.16 + lot + 9) * 0.38 - 0.6), dents = ridge(u / 0.11 + v * 0.5 + 5, v * 1.6 - u / 0.2) ** 3 * 0.0022, soft = Math.min(1, near / 0.006);
     out[i] = (0.003 + Math.max(0, high * dome * fill + folds * soft * 0.0125 - dents * Math.min(1, near / 0.03))) * (e >= 0 ? Math.min(1, e / 0.012) ** 0.5 : 1); } return out;
+}
+/** How far cloth stands out where wearing it has pressed creases in: narrow ridges with broad hollows between them, no two of them alike. `folds` says for each point where it is across them and how strong they are. */
+export function creased(folds: Float32Array, uv: Float32Array, n: number, out: Float32Array<ArrayBuffer> = new Float32Array(n)): Float32Array<ArrayBuffer> {
+  const lot = (k: number) => { const s = Math.sin(k * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
+  for (let i = 0; i < n; i++) { const high = folds[i * 2 + 1]; if (!(high > 0)) continue; const at = folds[i * 2] + 0.3 * Math.sin(uv[i * 2] * 31 + uv[i * 2 + 1] * 17) + 0.16 * Math.sin(uv[i * 2] * 83 - uv[i * 2 + 1] * 59), k = Math.round(at), f = at - k; out[i] += high * (0.35 + 0.65 * lot(k)) * (Math.cos(f * Math.PI) ** 2 - 0.35); }
+  return out;
 }

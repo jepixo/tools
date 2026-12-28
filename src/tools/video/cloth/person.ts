@@ -17,12 +17,12 @@ const align = (a: V3, b: V3): M3 => { const la = Math.hypot(...a), lb = Math.hyp
 /** Down along an arm or a leg that is turned forwards by some degrees and outwards by some more. */
 const down = (fore: number, out: number): V3 => [Math.sin(out * rad), -Math.cos(fore * rad) * Math.cos(out * rad), Math.sin(fore * rad) * Math.cos(out * rad)];
 
-export interface Body { /** Points. */ n: number; rest: Float32Array; quads: Uint16Array; bone: Uint8Array; share: Uint8Array; /** Those that cloth can lie on. Hands, toes and face are too fine for it. */ firm: Uint32Array }
+export interface Body { /** Points. */ n: number; rest: Float32Array; quads: Uint16Array; bone: Uint8Array; share: Uint8Array; /** Those that cloth can lie on. Hands, toes and face are too fine for it. */ firm: Uint32Array; /** 1 for the points of an arm from below the shoulder on. */ arms: Uint8Array }
 let kept: Promise<Body> | undefined, here: Body | undefined, lost = 0;
 export const readBody = (b: ArrayBuffer): Body => {
   const d = new DataView(b), n = d.getUint32(0, true), m = d.getUint32(4, true), at = Array.from({ length: 6 }, (_, i) => d.getFloat32(8 + i * 4, true)), p = new Uint16Array(b, 32, n * 3), rest = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) rest[i] = (at[i % 3] + (p[i] / 65535) * (at[3 + (i % 3)] - at[i % 3])) * SCALE;
   let o = 32 + n * 6; const quads = new Uint16Array(b.slice(o, o + m * 8)); o += m * 8; const bone = new Uint8Array(b, o, n * 3), share = new Uint8Array(b, o + n * 3, n * 3), firm: number[] = []; for (let i = 0; i < n; i++) { const k = bone[i * 3], part = k < MIDDLE ? k : MIDDLE + ((k - MIDDLE) % SIDE); if (BONES[part] !== 'hand' && !(BONES[part] === 'foot' && rest[i * 3 + 2] > 0.15) && !(BONES[part] === 'head' && rest[i * 3 + 2] > 0.06 * SCALE)) firm.push(i); }
-  return { n, rest, quads, bone, share, firm: Uint32Array.from(firm) };
+  return { n, rest, quads, bone, share, firm: Uint32Array.from(firm), arms: Uint8Array.from({ length: n }, (_, i) => { const k = bone[i * 3]; return k >= MIDDLE && ['arm', 'fore', 'hand'].includes(BONES[MIDDLE + ((k - MIDDLE) % SIDE)]) && Math.abs(rest[i * 3]) > 0.235 ? 1 : 0; }) };
 };
 /** Fetches the mesh the first time somebody needs it. */
 export const body = (): Promise<Body> => (kept ??= fetch(new URL('./person.bin', import.meta.url)).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); }).then((b) => (here = readBody(b))).catch((e) => { kept = undefined; lost = Date.now(); throw e; }));

@@ -8,3 +8,7 @@
 .ct-grab { fill: transparent; stroke: transparent; cursor: move; } path.ct-grab { fill: none; pointer-events: stroke; stroke-linecap: butt; } .ct-grab:focus { outline: none !important; }
 .ct-grip circle:first-child { fill: var(--ground); stroke: var(--text); } .ct-grip.is-set circle:first-child { fill: var(--hue); stroke: var(--ground); } .ct-grip:has(:focus-visible) circle:first-child { stroke: var(--hue); stroke-width: .9; }
 .ct-name { fill: var(--text); opacity: .7; text-anchor: middle; pointer-events: none; }
+.ct-seam circle { fill: var(--seam, var(--hue)); } .ct-seam text { fill: #111; font-weight: 700; text-anchor: middle; pointer-events: none; } .ct-seam circle { pointer-events: none; }
+.ct-sewn { fill: none; stroke: var(--seam); stroke-linecap: round; } .ct-loose { fill: none; stroke: color-mix(in srgb, var(--text) 60%, transparent); } .ct-seam.is-on .ct-loose { stroke: var(--hue); } .ct-seam path.ct-grab { cursor: pointer; } .ct-seam:has(:focus-visible) .ct-loose, .ct-seam:has(:focus-visible) .ct-sewn { stroke: var(--text); }
+.ct .ct-says.is-much { box-shadow: inset 0 0 0 2px #f0a400; }
+.ct-acts { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 6px; padding: 5px; border-radius: 12px; background: color-mix(in srgb, var(--ground) 92%, transparent); max-width: calc(100% - 12px); } .ct-acts .ms-btn { white-space: nowrap; }
