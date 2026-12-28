@@ -102,3 +102,7 @@ for (const [look, name] of [[3, 'anime'], [2, 'toon'], [0, 'realistic']] as cons
   // It falls, so its upper edge never goes up again before the film comes round.
   const back = seen.slice(1).filter((x, i) => x.t >= seen[i].t && x.t < 1.2 && x.top < seen[i].top - 1); expect(back).toEqual([]);
 });
+test('a quiet line on the timeline shows what is kept, also for a clip that is cut and runs faster, and goes when the scene does', async ({ vid: page }) => {
+  test.setTimeout(240_000); await film(page, '#101418'); const line = page.locator('.ms-ready'); await page.waitForTimeout(900); expect(await line.count()).toBe(0); await lay(page, [...BOX({ look: 2 }), OVER]); await page.evaluate(() => { const s = window.S(); s.onClip(s.project.clips.at(-1)!.id, { from: 1, to: 3, speed: 2 }); }); await page.waitForTimeout(400); const long = await page.evaluate(() => window.S().engine.total); expect(long).toBeCloseTo(1, 1); await seek(page, 0); await whole(page, long);
+  await expect.poll(async () => { const c = await page.locator('.ms-item.is-clip').last().boundingBox(), l = await line.first().boundingBox(); return !!c && !!l && Math.abs(l.x - c.x) < 4 && Math.abs(l.width - c.width) < 6; }, { timeout: 15_000 }).toBe(true); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await expect(line).toHaveCount(0, { timeout: 15_000 });
+});
