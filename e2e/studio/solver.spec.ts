@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { valueAt } from '../../src/tools/media/keys';
-import { again, groundOf, moved, onPicture, sheet, warped, weak, cleared, held, project, solve, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
+import { again, groundOf, moved, onPicture, sheet, warped, weak, cleared, held, project, solve, times, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
 import { layoutOf } from '../../src/tools/video/planes';
+import { around, pairs } from '../../src/tools/video/leap';
 
 /* The camera is found again from made-up scenes where the right answer is known. */
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
@@ -14,7 +15,7 @@ for (const [name, f, cam, make, movers, turns] of SCENES) test(`camera: ${name}`
   seed = 3; const n = 75, paths: Path[] = [], pts = Array.from({ length: 260 }, make);
   pts.forEach((p, i) => { let cur: Path | null = null; for (let k = 0; k < n; k++) { const [u, v, z] = project(cam(k / (n - 1)), i < movers ? [p[0] + k * 0.006, p[1] + Math.sin(k * 0.2) * 0.1, p[2]] : p, f); if (!(z > 0.1 && Math.abs(u) < 0.48 && Math.abs(v) < 0.27)) { cur = null; continue; } if (!cur) paths.push((cur = { from: k, at: [] })); cur.at.push(u + noise() * 0.0003, v + noise() * 0.0003); } });
   const r = (await solve(paths, n, () => true))!; expect(r).not.toBeNull(); expect(r.shots).toHaveLength(n); expect(!!r.turns).toBe(turns); expect(r.error).toBeLessThan(2);
-  const first = cam(0).r; let worst = 0; for (let k = 0; k < n; k += 6) { const now = cam(k / (n - 1)).r, q = r.shots[k].r; let tr = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) tr += (now[i * 3] * first[j * 3] + now[i * 3 + 1] * first[j * 3 + 1] + now[i * 3 + 2] * first[j * 3 + 2]) * q[i * 3 + j]; worst = Math.max(worst, Math.acos(Math.min(1, (tr - 1) / 2)) * 57.3); } expect(worst).toBeLessThan(3);
+  const first = cam(0).r; let worst = 0; for (let k = 0; k < n; k += 6) { const now = cam(k / (n - 1)).r, q = r.shots[k].r; let tr = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) tr += (now[i * 3] * first[j * 3] + now[i * 3 + 1] * first[j * 3 + 1] + now[i * 3 + 2] * first[j * 3 + 2]) * q[i * 3 + j]; worst = Math.max(worst, Math.acos(Math.min(1, (tr - 1) / 2)) * 57.3); } expect(worst).toBeLessThan(name === 'along a flat wall' ? 4 : 3); // a flat wall does not tell the lens, and a guessed lens turns a little too much or too little
 });
 
 /* A drive: road, trees and hills go by, the bonnet of the car that films stays in the picture, and another car overtakes. */
@@ -69,4 +70,26 @@ test('the ground and the walls are found without pointing at them', async () => 
   const r = (await solve(paths, n, () => true))!, s = { ...r, times: r.shots.map((_, i) => i / 25), every: 1 / 25, paths, high: 0.5625 }, l = layoutOf(s), true_ = (d: V3) => { const c = turned(cam(0).r, d); const q = s.shots[0].r; return [0, 1, 2].map((i) => q[i] * c[0] + q[3 + i] * c[1] + q[6 + i] * c[2]) as V3; }, angle = (a: V3, b: V3) => Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 57.3, share = (ids: number[], kind: string) => ids.filter((i) => kinds[i] === kind).length / ids.length;
   expect(l.ground).toBeTruthy(); expect(angle(l.ground!.n, true_([0, 1, 0]))).toBeLessThan(1.5); expect(share(l.ground!.ids, 'road')).toBeGreaterThan(0.8); console.log(l.walls.map((w) => [w.ids.length, share(w.ids, 'left').toFixed(2), share(w.ids, 'end').toFixed(2), angle(w.n, true_([1, 0, 0])).toFixed(1), angle(w.n, true_([0, 0, 1])).toFixed(1)].join(' ')));
   const left = l.walls.find((w) => share(w.ids, 'left') > 0.8)!, end = l.walls.find((w) => share(w.ids, 'end') > 0.8)!; expect(left).toBeTruthy(); expect(end).toBeTruthy(); expect(angle(left.n, true_([1, 0, 0]))).toBeLessThan(3); expect(angle(end.n, true_([0, 0, 1]))).toBeLessThan(3); expect(l.walls.length).toBeLessThan(4);
+});
+
+test('a long film: every picture gets its own place, bumps between two of the pictures that are solved together included', async () => {
+  test.setTimeout(90_000); seed = 8; const n = 330, f = 0.9, cam = (k: number): Shot => shot(times(spin(0.004 * Math.sin(k * 2.7), 0, 0), spin(0.0006 * k)), [0.0002 * k * k, 0.03 * Math.sin(k * 2.1), 0.25 * k]), paths: Path[] = [], where: V3[] = [];
+  for (let i = 0; i < 700; i++) { const z = 3 + rnd() * 110, side = rnd() < 0.5 ? -1 : 1, p: V3 = rnd() < 0.45 ? [0.0002 * (z * 4) ** 2 + (rnd() - 0.5) * 10, 1.4, z] : [0.0002 * (z * 4) ** 2 + side * (3 + rnd() * 6), 1.2 - rnd() * 5, z]; let cur: Path | null = null; for (let k = 0; k < n; k++) { const [u, v, d] = project(cam(k), p, f); if (!(d > 1 && d < 40 && Math.abs(u) < 0.48 && Math.abs(v) < 0.275)) { cur = null; continue; } if (!cur) { paths.push((cur = { from: k, at: [] })); where.push(p); } cur.at.push(u + noise() * 0.0002, v + noise() * 0.0002); } }
+  const r = (await solve(paths, n, () => true, 0.5625, f))!; expect(r).not.toBeNull(); expect(r.shots).toHaveLength(n); const s = { ...r, times: r.shots.map((_, i) => i / 25), every: 1 / 25, paths, high: 0.5625 }, w = weak(s).shots.map((x) => x.off), odd = w.filter((_, k) => k % 2), even = w.filter((_, k) => !(k % 2)), most = (l: number[]) => Math.max(...l); expect(most(odd)).toBeLessThan(1.2);
+  const b = (await again(s, { lens: f }))!; expect(b.shots).toHaveLength(n); expect(most(weak(b).shots.map((x) => x.off))).toBeLessThan(1.2);
+});
+
+test('a film with a piece missing: the camera after it is where it was, not where an even way would put it', async () => {
+  test.setTimeout(90_000); seed = 12; const f = 0.9, gone = 14, at = Array.from({ length: 70 }, (_, i) => (i < 35 ? i : i + gone)), cam = (k: number): Shot => shot(spin(0.003 * k), [0.0006 * k * k, 0.02 * Math.sin(k * 1.7), 0.12 * k]), paths: Path[] = [];
+  for (let i = 0; i < 420; i++) { const p: V3 = rnd() < 0.4 ? [(rnd() - 0.4) * 12, 1.5, 3 + rnd() * 25] : [(rnd() - 0.4) * 22, 1.4 - rnd() * 6, 7 + rnd() * 25]; let cur: Path | null = null; at.forEach((k, j) => { const [u, v, d] = project(cam(k), p, f); if (!(d > 0.5 && Math.abs(u) < 0.48 && Math.abs(v) < 0.275)) { cur = null; return; } if (!cur) paths.push((cur = { from: j, at: [] })); cur.at.push(u + noise() * 0.0002, v + noise() * 0.0002); }); }
+  const r = (await solve(paths, at.length, () => true, 0.5625, f))!; expect(r).not.toBeNull(); const eye = (s: Shot) => [0, 1, 2].map((i) => -(s.r[i] * s.t[0] + s.r[3 + i] * s.t[1] + s.r[6 + i] * s.t[2])), far = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i])), mine = r.shots.map(eye), real = at.map((k) => eye(cam(k))), size = far(real[0], real[34]) / far(mine[0], mine[34]);
+  // The step over the gap is as long as it really was, and nobody pulled the pictures next to it into it.
+  expect((far(mine[34], mine[35]) * size) / far(real[34], real[35])).toBeCloseTo(1, 1); expect((far(mine[33], mine[34]) * size) / far(real[33], real[34])).toBeGreaterThan(0.9); expect((far(mine[33], mine[34]) * size) / far(real[33], real[34])).toBeLessThan(1.1); expect(r.error).toBeLessThan(1);
+});
+
+test('the same places are found again after a jump, nearer and turned', () => {
+  seed = 4; const w = 320, h = 200, big = 520, wall = new Float32Array(big * big); for (let n = 0; n < 900; n++) { const x = rnd() * big, y = rnd() * big, r = 3 + rnd() * 14, v = rnd() * 120 - 60; for (let j = Math.max(0, (y - r) | 0); j < Math.min(big, y + r); j++) for (let i = Math.max(0, (x - r) | 0); i < Math.min(big, x + r); i++) if ((i - x) ** 2 + (j - y) ** 2 < r * r || (n % 3 === 0)) wall[j * big + i] += v; }
+  const spotOf = (k: number, x: number, y: number) => (k ? [250 + ((x - 160) * Math.cos(0.12) - (y - 100) * Math.sin(0.12)) / 1.3, 240 + ((x - 160) * Math.sin(0.12) + (y - 100) * Math.cos(0.12)) / 1.3] : [180 + x - 160 + 40, 230 + y - 100]), see = (k: number) => { const o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [X, Y] = spotOf(k, x, y), i = X | 0, j = Y | 0, a = X - i, b = Y - j; o[y * w + x] = 120 + (wall[j * big + i] * (1 - a) + wall[j * big + i + 1] * a) * (1 - b) + (wall[(j + 1) * big + i] * (1 - a) + wall[(j + 1) * big + i + 1] * a) * b; } return o; };
+  const l = pairs(see(0), see(1), w, h), off = l.map(([a, b, c, d]) => { const p = spotOf(0, a, b), q = spotOf(1, c, d); return Math.hypot(p[0] - q[0], p[1] - q[1]); }); expect(l.length).toBeGreaterThan(40); expect(off.filter((x) => x < 2.5).length / off.length).toBeGreaterThan(0.95);
+  const g = around(l, 170, 100)!, p = spotOf(0, 170, 100), q = spotOf(1, g.x, g.y); expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeLessThan(2); expect(Math.hypot(g.m[0], g.m[2])).toBeCloseTo(1.3, 0);
 });

@@ -30,6 +30,7 @@ export interface Studio {
   /** Changes a clip or a text, whichever has this id. */ onLayer: (id: string, patch: Partial<Clip> & Partial<TextItem>, tag?: string) => void;
   /** Lets a number node drive a slider of a layer, or stops it. */ feed: (id: string, dial: string, from?: string, tag?: string) => void;
   /** Changes a layer's nodes. */ onNodes: (id: string, fn: (l: ColourNode[]) => ColourNode[], tag?: string, board?: Board, /** More to do with the layer in the same step. */ then?: <T extends Layer>(x: T) => T) => void; /** Sets the points of several values in one step. */ setMany: (sel: NonNullable<Selection>, all: Record<string, { keys?: Key[]; last?: number }>, tag?: string) => void;
+  /** Changes the project that is on the table, as it is by then. */ onAll: (fn: (p: Project) => Project, tag?: string) => void;
   /** Takes off all keyframes and functions of a node. */ dropKeys: (clip: string, node: string) => void;
   colour: ColourView; setColour: (p: Partial<ColourView>) => void; stills: Still[]; keepStill: (s: Still) => void; dropStill: (id: string) => void;
   /** The stretch that is marked, to play over and over or to export. */ range: { a: number; b: number } | null; setRange: (r: { a: number; b: number } | null) => void; out: Out; setOut: (p: Partial<Out>) => void; /** Writes the video as the export settings say. */ startExport: () => void;

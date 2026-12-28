@@ -237,7 +237,7 @@ function settle({ s, patch }: Grade) {
 }
 
 /** What the colour panels put on the picture: the window's outline and the colour picker. */
-export const useOver = () => { const { s, clip, node } = useGrade(), { tool, window: w } = s.colour; return !!clip && !!node && !s.engine.exporting && (!!tool || !!s.colour.track || ((w || s.colour.tool !== '') && !!node.window)); };
+export const useOver = () => { const { s, clip, node } = useGrade(), { tool, window: w } = s.colour; return !!clip && !!node && !s.engine.exporting && (!!tool || !!s.colour.track || (node.op === 'place' && s.colour.node === node.id && !s.playing) || ((w || s.colour.tool !== '') && !!node.window)); };
 export const Over: React.FC = () => {
   const g = useGrade(), { s, clip, node, at } = g, { engine } = s; useClock(engine.clock); const [, again] = useState(0); useEffect(() => again((n) => n + 1), [s.project]);
   const taken = useRef<number[][]>([]), src = useRef<HTMLCanvasElement | null>(null), ref = useRef<HTMLDivElement>(null), held = useRef(false);
