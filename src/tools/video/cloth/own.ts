@@ -13,7 +13,7 @@ export interface Line { kind: 'edge' | 'hole' | 'dart'; pts: Dot[] }
 export const BODIES = ['body', 'left arm', 'right arm', 'left leg', 'right leg'] as const;
 /** What a piece is laid around: with its middle so many degrees from the front, on arms from above, and so high: metres above the ground, or below the shoulder on an arm. */
 export interface Place { on: (typeof BODIES)[number]; turn: number; high: number; /** Metres away from the body, more than it needs. */ off?: number }
-export interface Part { name: string; /** What it is called, where its name is only a number. */ title?: string; lines: Line[]; /** Degrees that its threads are turned by. */ grain?: number; place: Place }
+export interface Part { name: string; /** What it is called, where its name is only a number. */ title?: string; lines: Line[]; /** Degrees that its threads are turned by. */ grain?: number; place: Place; /** Edges with a band in them that pulls them together to a share of their length. */ bands?: { line: number; from: number; to: number; share: number }[] }
 /** A part of a line, from one of its points to another, in the order they were drawn in, or `back` the other way. */
 export interface Stretch { part: string; line: number; from: number; to: number; back?: boolean }
 /** Two edges that are sewn to each other, beginning to beginning. The longer one is gathered into the shorter one. */
@@ -83,8 +83,12 @@ export function stitched(a: { i: number; t: number }[], b: { i: number; t: numbe
   for (const { i, t } of many) { while (k < few.length - 2 && few[k + 1].t < t) k++; const from = few[k], to = few[k + 1], z = Math.min(1, Math.max(0, (t - from.t) / Math.max(1e-9, to.t - from.t))), one = z < 0.06 ? from.i : z > 0.94 ? to.i : -1; if (one === i) continue; if (one >= 0) sewn.push([i, one]); else { ties.push([from.i, to.i, z]); sewn.push([i, -ties.length]); } }
 }
 /** Makes cloth of a pattern, with points `gap` metres apart. Pieces that cannot be netted are left out, and told in `bad`. */
+/** How much shorter the threads are at a place next to a band, along the rows and up them. */
+function bandAt(l: { out: P2[]; share: number }[], u: number, v: number): [number, number] {
+  let a = 1, b = 1; for (const { out, share } of l) { let best = Infinity, tx = 1, ty = 0; for (let i = 1; i < out.length; i++) { const [q, w] = [out[i - 1], out[i]], dx = w[0] - q[0], dy = w[1] - q[1], z = Math.min(1, Math.max(0, ((u - q[0]) * dx + (v - q[1]) * dy) / (dx * dx + dy * dy + 1e-15))), d = (q[0] + dx * z - u) ** 2 + (q[1] + dy * z - v) ** 2; if (d < best) { best = d; const k = Math.sqrt(dx * dx + dy * dy) || 1; tx = dx / k; ty = dy / k; } } const k = Math.min(1, Math.max(0, (Math.sqrt(best) - 0.012) / 0.028)), s = 1 - (1 - share) * (1 - k * k * (3 - 2 * k)); a = Math.min(a, 1 - (1 - s) * tx * tx); b = Math.min(b, 1 - (1 - s) * ty * ty); } return [a, b];
+}
 export function sewnUp(o: Own, gap: number, bad: Trouble[] = []): Laid {
-  const x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], flat: number[] = [], rim: number[] = [], trunk: number[] = [], sewn: [number, number][] = [], ties: [number, number, number][] = [], joins = joinsOf(o); let cols = 0, rows = 0, tall = 0, right = 0;
+  const ease: number[] = [], pulled = o.parts.some((p) => p.bands?.length); const x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], flat: number[] = [], rim: number[] = [], trunk: number[] = [], sewn: [number, number][] = [], ties: [number, number, number][] = [], joins = joinsOf(o); let cols = 0, rows = 0, tall = 0, right = 0;
   const made = new Map<string, { net: FreeNet; o: number; of: number[][]; line: P2[][] }>();
   const put = bends(o);
   for (const p of o.parts) {
@@ -94,9 +98,9 @@ export function sewnUp(o: Own, gap: number, bad: Trouble[] = []): Laid {
     const loops = lines.map(({ at, of, sharp }, k): Loop => { const got: number[] = [], far = (a: number, b: number) => Math.sqrt((at[a][0] - at[b][0]) ** 2 + (at[a][1] - at[b][1]) ** 2); of.forEach((q, i) => { if (ends[k].has(i)) got.push(q); }); of.forEach((q, i) => { if (!ends[k].has(i) && sharp[i] && got.every((g) => far(g, q) > gap * 0.8)) got.push(q); }); return { at: at.map(turned), marks: got }; });
     // Darts, and edges next to each other that are sewn together, may be thinner than a square.
     const slits = joins.flatMap(({ a, b }): [P2, P2][] => { if (a.part !== p.name || b.part !== p.name || a.line !== b.line) return []; const l = loops[a.line].at, of = lines[a.line].of, [tip, u, v] = a.from === b.from ? [a.from, a.to, b.to] : a.to === b.to ? [a.to, a.from, b.from] : [-1, 0, 0]; if (tip < 0 || [tip, u, v].some((e) => of[e] === undefined)) return []; const t = l[of[tip]], m = [0, 1].map((e) => (l[of[u]][e] + l[of[v]][e]) / 2) as P2, d = u === v ? 0 : gap * 1.5, far = Math.sqrt((m[0] - t[0]) ** 2 + (m[1] - t[1]) ** 2) || 1; return [[t, [m[0] + ((m[0] - t[0]) / far) * d, m[1] + ((m[1] - t[1]) / far) * d]]]; });
-    const net = freeNet(loops, gap, slits); if (!net || net.worst < 0.02) bad.push({ part: p.name, why: 'thin' }); if (!net) continue;
+    const bands = (p.bands ?? []).flatMap((e) => { const l = loops[e.line]?.at, of = lines[e.line]?.of; if (!l || of[e.from] === undefined || of[e.to] === undefined) return []; const out: P2[] = [l[of[e.from]]]; for (let i = of[e.from]; i !== of[e.to]; ) { i = (i + 1) % l.length; out.push(l[i]); } return [{ out, share: Math.min(1, Math.max(0.2, e.share)) }]; }); /* A seam or a band ends on a point of the net. */ const net = freeNet(loops, gap, slits); if (!net || net.worst < 0.02) bad.push({ part: p.name, why: 'thin' }); if (!net) continue;
     const base = x.length / 3, plain = lines[0].at, [l, r] = [Math.min(...plain.map((q) => q[0])), Math.max(...plain.map((q) => q[0]))], k_ = o.parts.indexOf(p), arm = p.place.on.endsWith('arm'); if (cols && cols + net.nx > 220) { cols = 0; rows += tall + 4; tall = 0; }
-    net.at.forEach(([u, v], i) => { const a = u * c - v * s, e = v * c + u * s; x.push(...put(k_, [a, e])); uv.push(u + right, v); flat.push(u + right, v); trunk.push(arm ? 0 : 1); at.push(net.cell[i][0] + cols, net.cell[i][1] + rows); });
+    net.at.forEach(([u, v], i) => { const a = u * c - v * s, e = v * c + u * s; x.push(...put(k_, [a, e])); uv.push(u + right, v); flat.push(u + right, v); trunk.push(arm ? 0 : 1); if (pulled) ease.push(...bandAt(bands, u, v), gap / 2, gap / 2); at.push(net.cell[i][0] + cols, net.cell[i][1] + rows); });
     // How far each point is from the closest edge.
     const segs = loops.flatMap((q) => q.at.map((a, i): [P2, P2] => [a, q.at[(i + 1) % q.at.length]])); net.at.forEach(([u, v], i) => { if (net.edge.has(i)) { rim.push(0); return; } let d = Infinity; for (const [q, w] of segs) { const dx = w[0] - q[0], dy = w[1] - q[1], z = Math.min(1, Math.max(0, ((u - q[0]) * dx + (v - q[1]) * dy) / (dx * dx + dy * dy + 1e-15))); d = Math.min(d, (q[0] + dx * z - u) ** 2 + (q[1] + dy * z - v) ** 2); } rim.push(Math.sqrt(d)); });
     for (const q of net.quads) quads.push(q + base); cols += net.nx + 4; tall = Math.max(tall, net.ny); right += r - l + 0.1; made.set(p.name, { net, o: base, of: lines.map((q) => q.of), line: loops.map((q) => q.at) });
@@ -106,7 +110,7 @@ export function sewnUp(o: Own, gap: number, bad: Trouble[] = []): Laid {
   for (const q of joins) {
     const a = along(q.a), b = along(q.b); if (a.length < 2 || b.length < 2) continue; stitched(a, b, sewn, ties);
   }
-  return { x, uv, at, quads, strands: [], girths: [], ends: [[], []], gap, shaped: true, drawn: true, sewn, ...(ties.length ? { ties } : {}), rim, flat, trunk, corners: [...made.values()].flatMap(({ net, o }) => net.held.map((i) => i + o)) };
+  return { x, uv, at, quads, strands: [], girths: [], ends: [[], []], gap, shaped: true, drawn: true, sewn, ...(ties.length ? { ties } : {}), ...(pulled ? { ease } : {}), rim, flat, trunk, corners: [...made.values()].flatMap(({ net, o }) => net.held.map((i) => i + o)) };
 }
 
 /** Reads what was saved. Gives nothing when it is no pattern. */
