@@ -57,11 +57,13 @@ export interface Band {
   /** The part of a recording that a clip plays. */ piece: (c: Piece) => AudioBuffer;
   /** Plays a note with a key of the computer, if that is on and it is one. */ typing: Live['typing']; typingOn: boolean; setTyping: (v: boolean) => void; midi: Midi;
   /** Makes sound out of notes. */ bounce: (track: string, clip?: string) => Promise<void>;
-  /** Keys held down by hand, whether on the screen, the computer or a MIDI keyboard. */ strike: (p: number, v?: number, track?: string) => void; release: (p: number) => void; wheel: (w: { mod?: number; bend?: number; press?: number }) => void;
+  /** Keys held down by hand, whether on the screen, the computer or a MIDI keyboard. */ strike: (p: number, v?: number, track?: string, /** Its end is seen to, whatever the fingers on the glass do. */ own?: boolean) => void; release: (p: number) => void; /** A short note that ends by itself. */ ping: (p: number, v?: number, track?: string, ms?: number) => void; wheel: (w: { mod?: number; bend?: number; press?: number }) => void;
   /** Lets a preset be heard without putting it anywhere. */ audition: (r: Ready, notes?: number[]) => void; hush: () => void;
   down: Set<number>; hear: (f: () => void) => () => void; tick: boolean; setTick: (v: boolean) => void; show: (panel: string, opt?: Record<string, unknown>) => void;
   sheet?: Sheet; /** Opens a finished song as a project of its own. The one that is open is stored first. */ openSong: (name: string) => Promise<void>;
 }
+/** Called when everything is silenced, for what plays past the song. */
+export const still = new Set<() => void>();
 export const StudioContext = createContext<Studio>(null as unknown as Studio);
 export const useStudio = () => useContext(StudioContext);
 

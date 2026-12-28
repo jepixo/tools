@@ -11,7 +11,7 @@ import { dropMine } from './mine';
 import { pieceOf, type Track } from './mixer';
 import { cook, entries, known, type Entry } from './library/library';
 import { away, bring, dropped, fileOf, picked, useShelf, type Kept } from './shelf';
-import { carry, useStudio, type Ready, type Sound, type Studio } from './studio';
+import { carry, still, useStudio, type Ready, type Sound, type Studio } from './studio';
 import { CATS } from './synth/presets';
 import { INSTRUMENTS } from './synth/instruments';
 
@@ -21,7 +21,7 @@ import { INSTRUMENTS } from './synth/instruments';
 let now: { key: string; src: AudioBufferSourceNode; gain: GainNode } | null = null; const heard = new Set<() => void>(), tell = () => heard.forEach((f) => f());
 const quiet = () => { if (!now) return; const { src, gain } = now, t = getAudioContext().currentTime; gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + 0.03); try { src.stop(t + 0.04); } catch { /* over already */ } now = null; tell(); };
 async function tryOut(key: string, get: () => Promise<Sound>) { if (now?.key === key) { quiet(); return; } quiet(); const c = getAudioContext(); if (c.state === 'suspended') void c.resume(); try { const x = await get(), src = c.createBufferSource(), gain = c.createGain(); quiet(); src.buffer = x.buffer; gain.gain.value = 0.9; src.connect(gain).connect(c.destination); src.onended = () => { if (now?.src === src) { now = null; tell(); } }; now = { key, src, gain }; src.start(); tell(); } catch (e) { toast(`It could not be played${e instanceof Error && e.message ? `: ${e.message}` : ''}`, 'bad'); } }
-const useTrying = () => { const [, up] = useState(0); useEffect(() => { const f = () => up((n) => n + 1); heard.add(f); return () => { heard.delete(f); if (!heard.size) quiet(); }; }, []); return now?.key; };
+const useTrying = () => { const [, up] = useState(0); useEffect(() => { const f = () => up((n) => n + 1); heard.add(f); still.add(quiet); return () => { heard.delete(f); if (!heard.size) quiet(); }; }, []); return now?.key; };
 
 /** Rows of a long list, of which only those in sight are there. */
 const Rows: React.FC<{ n: number; high: number; row: (i: number) => React.ReactNode }> = ({ n, high, row }) => {

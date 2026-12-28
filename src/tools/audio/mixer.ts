@@ -72,6 +72,8 @@ class Chain {
     this.input.disconnect(); this.units.forEach((u) => u.output.disconnect()); this.units.filter((u) => !next.includes(u)).forEach((u) => { u.die(); for (const [k, v] of this.all) if (v === u) this.all.delete(k); });
     next.reduce<AudioNode>((a, u) => { a.connect(u.input); return u.output; }, this.input).connect(this.output); this.units = next;
   }
+  /** Every plugin anew, so that nothing is left ringing in it. */
+  flush() { clearTimeout(this.timer); this.timer = 0; if (!this.units.length) return; const now = this.ctx.currentTime, g = this.output.gain; this.input.disconnect(); this.units.forEach((u) => { u.die(); for (const [k, v] of this.all) if (v === u) this.all.delete(k); }); this.units = []; this.wire(); g.cancelScheduledValues(now); g.setValueAtTime(1, now); }
   die() { clearTimeout(this.timer); this.units.forEach((u) => { u.die(); for (const [k, v] of this.all) if (v === u) this.all.delete(k); }); this.units = []; this.input.disconnect(); this.output.disconnect(); }
 }
 
@@ -91,11 +93,11 @@ const glide = (p: AudioParam, v: number, now: number, first: boolean) => { if (f
 interface Bit { of: string; track: string; vol: GainNode; src: AudioBufferSourceNode; shape: GainNode; gate: GainNode; cut: GainNode; chain?: Chain; hold?: DelayNode; old?: boolean; /** Notes that were worked out ahead: under which name, and when the last of them is let go. */ cold?: string; done?: number }
 /** The whole project as an audio graph. Playing and exporting both use it, so they sound the same. */
 export class Rig {
-  units = new Map<string, Unit>(); strips = new Map<string, Strip>(); master: Chain; gain: GainNode; tap?: Tap; loud?: AudioWorkletNode; late = 0;
+  units = new Map<string, Unit>(); strips = new Map<string, Strip>(); master: Chain; gain: GainNode; /** The last thing a sound passes. It is shut for a moment to end everything. */ private door?: GainNode; private calm = 0; tap?: Tap; loud?: AudioWorkletNode; late = 0;
   /** Clips of notes that are there as sound already. */ frost?: Frost; private bits: Bit[] = []; private ctx: BaseAudioContext; private live: boolean;
   constructor(ctx: BaseAudioContext, live: boolean, to: AudioNode = ctx.destination) {
-    this.ctx = ctx; this.live = live; this.master = new Chain(ctx, this.units); this.gain = ctx.createGain(); this.master.output.connect(this.gain).connect(to);
-    if (live) { this.tap = new Tap(ctx, this.gain); this.loud = new AudioWorkletNode(ctx, 'jx-loud', { outputChannelCount: [1] }); this.gain.connect(this.loud).connect(to); }
+    this.ctx = ctx; this.live = live; this.master = new Chain(ctx, this.units); this.gain = ctx.createGain(); this.master.output.connect(this.gain);
+    if (!live) this.gain.connect(to); else { const door = this.door = ctx.createGain(); this.gain.connect(door).connect(to); this.tap = new Tap(ctx, door); this.loud = new AudioWorkletNode(ctx, 'jx-loud', { outputChannelCount: [1] }); door.connect(this.loud).connect(to); }
   }
   sync({ tracks, master }: Project) {
     const ctx = this.ctx, now = ctx.currentTime;
@@ -130,7 +132,7 @@ export class Rig {
   private trial?: { box: Voicebox; out: GainNode; id: string; timer: number };
   /** Lets an instrument be heard that is on no track yet, such as a preset in the library. */
   audition(d: Device, notes: number[] = []) {
-    const ctx = this.ctx, now = ctx.currentTime; if (this.trial?.id !== d.id) { this.away(); const box = new Voicebox(ctx, d, { bpm: tempo.get(ctx) ?? 120, zero: now, rolling: false }), out = ctx.createGain(); box.node.connect(out).connect(this.gain); this.trial = { box, out, id: d.id, timer: 0 }; } else this.trial.box.set(d);
+    this.settle(); const ctx = this.ctx, now = ctx.currentTime; if (this.trial?.id !== d.id) { this.away(); const box = new Voicebox(ctx, d, { bpm: tempo.get(ctx) ?? 120, zero: now, rolling: false }), out = ctx.createGain(); box.node.connect(out).connect(this.gain); this.trial = { box, out, id: d.id, timer: 0 }; } else this.trial.box.set(d);
     const t = this.trial!; clearTimeout(t.timer); if (notes.length) { const list = [...notes]; let end = 0; for (let i = 0; i < list.length; i += 5) { list[i] += now + 0.03; end = Math.max(end, list[i] + list[i + 3] - now); } t.box.say({ k: 'stop' }); t.box.say({ k: 'time', bpm: tempo.get(ctx) ?? 120, zero: now + 0.03, rolling: true, at: 0 }); t.box.say({ k: 'play', list, zero: now + 0.03 }); t.timer = window.setTimeout(() => this.away(), (end + tailOf(d.p) + 1) * 1000); } return t.box;
   }
   away() { const t = this.trial; if (!t) return; this.trial = undefined; clearTimeout(t.timer); t.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02); setTimeout(() => { t.box.die(); t.out.disconnect(); }, 150); }
@@ -203,6 +205,12 @@ export class Rig {
   over() { this.units.forEach((u) => u.guts.stop?.()); this.strips.forEach((s) => s.insts.forEach((v) => v.box.die())); this.bits.forEach((b) => { b.src.disconnect(); b.src.buffer = null; }); this.bits = []; }
   /** Silences every clip, with a fade too short to hear. */
   hush() { this.rolling = false; this.told.clear(); if (this.live) this.strips.forEach((s) => s.insts.forEach((v) => { v.box.say({ k: 'stop' }); v.box.say({ k: 'time', ...this.beat() }); })); const l = this.bits, now = this.ctx.currentTime; this.bits = []; if (!l.length) return; for (const b of l) b.cut.gain.setTargetAtTime(0, now, 0.003); setTimeout(() => this.drop(l), 35); }
+  /** Ends all there is to hear within a moment: notes, held keys, echoes and halls. What was left in a plugin does not come back later. */
+  silence() { this.hush(); this.away(); if (!this.door) return; const now = this.ctx.currentTime, g = this.door.gain; g.cancelScheduledValues(now); g.setTargetAtTime(0, now, 0.004); this.strips.forEach((s) => s.insts.forEach((v) => v.box.say({ k: 'flush' }))); clearTimeout(this.calm); this.calm = window.setTimeout(() => this.settle(), 45); }
+  /** Empties the plugins behind the shut door and opens it. Whoever wants to be heard right after a silence calls this first. */
+  settle() { if (!this.calm || !this.door) return; clearTimeout(this.calm); this.calm = 0; this.strips.forEach((s) => s.chain.flush()); this.master.flush(); const now = this.ctx.currentTime, g = this.door.gain, at = now + 0.02 + this.late / this.ctx.sampleRate; g.cancelScheduledValues(now); g.setTargetAtTime(0, now, 0.003); g.setValueAtTime(0, at); g.linearRampToValueAtTime(1, at + 0.006); }
+  /** Leaving the studio. */
+  quit() { this.hush(); this.away(); clearTimeout(this.calm); this.calm = 0; this.units.forEach((u) => u.die()); this.strips.forEach((s) => s.insts.forEach((v) => v.box.die())); this.gain.disconnect(); this.door?.disconnect(); this.loud?.port.postMessage('die'); }
   /** For loops: what plays now ends exactly at `at`, and the project goes on from `from` in the same instant. Plugins on clips may ring out. */
   again(p: Project, from: number, at: number) {
     const l = this.bits.filter((b) => !b.old); for (const b of l) { b.old = true; if (b.done !== undefined && b.done <= at + 0.01) continue; b.gate.gain.setValueAtTime(1, Math.max(at - 0.004, this.ctx.currentTime)); b.gate.gain.linearRampToValueAtTime(0, at); try { b.src.stop(at); } catch { /* over already */ } }
@@ -279,7 +287,7 @@ export class Player {
   clock = new Clock(); playing = false; loop = false; range: { a: number; b: number } | null = null; rig?: Rig; loud?: Loudness;
   /** While recording, time runs on past the last clip. */
   open = false; /** What plays patterns: which one on each track, and since when. A track that is there without one keeps still. */ stage = new Map<string, Cue>(); /** Every start of a pattern, so that what was played can be laid on the timeline. */ log: { track: string; scene: string | null; at: number }[] = []; private hears = new Set<() => void>(); /** Ticks along with the beat. */ tick = false; /** A loop is about to start over. */ private turning = false; private ticked = 0;
-  onState = () => undefined as void;
+  onState = () => undefined as void; /** Everything was silenced: whoever plays something past the song ends it too. */ onStill = () => undefined as void;
   private project = EMPTY; private frost = new Frost(); private raf = 0; private beat = 0; private zero = 0; /** When moving knobs were last turned. */ private seen = 0; private asked = 0; private sig = '';
 
   async boot() { const ctx = getAudioContext(); await ready(ctx); tempo.set(ctx, bpmOf(this.project)); if (!this.rig) { this.rig = new Rig(ctx, true); this.rig.frost = this.frost; this.frost.open(); this.frost.where = () => ({ t: this.clock.t, playing: this.playing }); this.frost.onReady = (k, c) => { if (this.playing && !this.turning && !this.loop) this.rig?.freeze(this.project, k, c); }; this.rig.loud!.port.onmessage = (e) => { this.loud = e.data as Loudness; }; this.rig.sync(allAt(this.project, this.clock.t)); } return this.rig; }
@@ -296,7 +304,7 @@ export class Player {
   async play(from = this.clock.t) {
     const ask = ++this.asked, ctx = getAudioContext(), rig = await this.boot(); if (ctx.state === 'suspended') await ctx.resume(); if (ask !== this.asked) return;
     const total = totalOf(this.project.tracks), staged = this.stage.size > 0; if (!total && !this.open && !staged) { this.stop(); return; }
-    cancelAnimationFrame(this.raf); rig.hush(); if (!this.open && !staged && from >= total - 0.01) from = 0; rig.staged = new Set(this.stage.keys()); rig.sync(allAt(this.project, from)); const at = ctx.currentTime + 0.04, late = rig.late / ctx.sampleRate; this.zero = at - from + late; rig.start(allAt(this.project, from), from, at); this.stage.forEach((c) => { const bar = this.bar(); c.start = Math.floor(from / bar + 1e-6) * bar; c.until = c.start; }); this.pump(from, true); this.seen = 0; this.clock.set(from);
+    cancelAnimationFrame(this.raf); rig.settle(); rig.hush(); if (!this.open && !staged && from >= total - 0.01) from = 0; rig.staged = new Set(this.stage.keys()); rig.sync(allAt(this.project, from)); const at = ctx.currentTime + 0.04, late = rig.late / ctx.sampleRate; this.zero = at - from + late; rig.start(allAt(this.project, from), from, at); this.stage.forEach((c) => { const bar = this.bar(); c.start = Math.floor(from / bar + 1e-6) * bar; c.until = c.start; }); this.pump(from, true); this.seen = 0; this.clock.set(from);
     if (!this.playing) { this.playing = true; this.onState(); }
     // Screen frames pause in a hidden tab, so a timer keeps time as well.
     let next: { a: number; b: number } | null = null; this.turning = false; this.ticked = Math.ceil(from / this.unit() - 1e-3);
@@ -310,7 +318,7 @@ export class Player {
       }
       if (this.stage.size) this.pump(t);
       if (this.tick) this.beats(t, next ? next.b : Infinity); else this.ticked = Math.ceil(t / this.unit());
-      if (t >= end && !this.open && !this.stage.size) { this.stop(); this.clock.set(0); return; }
+      if (t >= end && !this.open && !this.stage.size) { this.stop(true); this.clock.set(0); return; }
       this.clock.set(t);
     };
     const tick = () => { step(); if (ask === this.asked) this.raf = requestAnimationFrame(tick); };
@@ -351,10 +359,12 @@ export class Player {
   }
   /** One bar of clicks before something begins. */
   async count() { const ctx = getAudioContext(), ask = ++this.asked; if (ctx.state === 'suspended') await ctx.resume(); const unit = this.unit(), n = Math.round(this.bar() / unit), t = ctx.currentTime + 0.05; for (let i = 0; i < n; i++) this.click(t + i * unit, !i); await new Promise((r) => setTimeout(r, (n * unit + 0.01) * 1000)); return ask === this.asked; }
-  private click(at: number, first: boolean) { const ctx = getAudioContext(), o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = first ? 1580 : 1050; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.32, at + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05); o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + 0.06); }
-  stop() { this.asked++; cancelAnimationFrame(this.raf); clearInterval(this.beat); this.rig?.hush(); if (this.playing) { this.playing = false; this.onState(); } }
+  private clicks?: GainNode;
+  private click(at: number, first: boolean) { const ctx = getAudioContext(), o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = first ? 1580 : 1050; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.32, at + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05); if (!this.clicks) { this.clicks = ctx.createGain(); this.clicks.connect(ctx.destination); } o.connect(g).connect(this.clicks); o.start(at); o.stop(at + 0.06); }
+  /** Ends all sound at once. A song that came to its end by itself may ring out. */
+  stop(rings = false) { this.asked++; cancelAnimationFrame(this.raf); clearInterval(this.beat); const c = this.clicks; if (c) { this.clicks = undefined; c.gain.setTargetAtTime(0, getAudioContext().currentTime, 0.003); setTimeout(() => c.disconnect(), 60); } if (rings) this.rig?.hush(); else { this.rig?.silence(); this.onStill(); } if (this.playing) { this.playing = false; this.onState(); } }
   toggle() { if (this.playing) this.stop(); else void this.play(); }
   seek(t: number) { this.clock.set(Math.max(0, t)); if (this.playing) void this.play(); }
   /** Leaving the studio. */
-  close() { this.stop(); this.frost.close(); this.rig?.units.forEach((u) => u.die()); this.rig?.strips.forEach((s) => s.insts.forEach((v) => v.box.die())); this.rig?.away(); this.rig?.gain.disconnect(); this.rig?.loud?.port.postMessage('die'); this.rig = undefined; }
+  close() { this.stop(); this.frost.close(); this.rig?.quit(); this.rig = undefined; }
 }

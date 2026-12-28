@@ -20,14 +20,14 @@ export function useLive(band: React.RefObject<Band | undefined>, hands: Hands) {
   const typing = useCallback((e: Typed) => {
     if (!on.current || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false; const one = rows.current === 1, k = (one ? ONE : TWO)[e.code], stop = () => { e.preventDefault(); e.stopPropagation(); return true; };
     if (one && (e.code === 'KeyZ' || e.code === 'KeyX')) { at.oct = Math.max(0, Math.min(108, at.oct + (e.code === 'KeyX' ? 12 : -12))); return stop(); } if (one && (e.code === 'KeyC' || e.code === 'KeyV')) { at.v = Math.max(0.1, Math.min(1, at.v + (e.code === 'KeyV' ? 0.1 : -0.1))); return stop(); }
-    if (k === undefined) return false; if (!e.repeat && !at.held.has(e.code)) { const p = at.oct - (one ? 0 : 12) + k; if (p < 128) { at.held.set(e.code, p); band.current?.strike(p, at.v); } } return stop();
+    if (k === undefined) return false; if (!e.repeat && !at.held.has(e.code)) { const p = at.oct - (one ? 0 : 12) + k; if (p < 128) { at.held.set(e.code, p); band.current?.strike(p, at.v, undefined, true); } } return stop();
   }, [at, band]);
   useEffect(() => { const up = (e: KeyboardEvent) => { const p = at.held.get(e.code); if (p !== undefined) { at.held.delete(e.code); band.current?.release(p); } }, gone = () => { at.held.forEach((p) => band.current?.release(p)); at.held.clear(); }; window.addEventListener('keyup', up); window.addEventListener('blur', gone); return () => { window.removeEventListener('keyup', up); window.removeEventListener('blur', gone); }; }, [at, band]);
 
   const can = typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator, [midi, setMidi] = useState<{ state: Midi['state']; names: string[] }>({ state: can ? 'off' : 'none', names: [] }), access = useRef<MIDIAccess | null>(null), pedal = useRef({ on: false, kept: new Set<number>() }).current;
   const hear = useCallback((e: MIDIMessageEvent) => {
     const [a, x, y] = e.data ?? [], b = band.current, kind = a & 0xf0; if (!b) return;
-    if (kind === 0x90 && y) { pedal.kept.delete(x); b.strike(x, y / 127); } else if (kind === 0x80 || kind === 0x90) { if (pedal.on) pedal.kept.add(x); else b.release(x); }
+    if (kind === 0x90 && y) { pedal.kept.delete(x); b.strike(x, y / 127, undefined, true); } else if (kind === 0x80 || kind === 0x90) { if (pedal.on) pedal.kept.add(x); else b.release(x); }
     else if (kind === 0xe0) b.wheel({ bend: ((y << 7) + x - 8192) / 8192 }); else if (kind === 0xd0) b.wheel({ press: x / 127 });
     else if (kind === 0xb0) { if (x === 1) b.wheel({ mod: y / 127 }); else if (x === 64) { pedal.on = y > 63; if (!pedal.on) { pedal.kept.forEach((p) => b.release(p)); pedal.kept.clear(); } } else if (x === 123 || x === 120) [...b.down].forEach((p) => b.release(p)); }
   }, [band, pedal]);

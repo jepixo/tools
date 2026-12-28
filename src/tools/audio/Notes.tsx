@@ -51,7 +51,7 @@ const IdeaMenu: React.FC<{ drums: boolean; onPick: (name: string) => void }> = (
 /** The names of the keys, on an instrument whose keys are drums. */
 export function drumKeys(s: Studio, track: string): Record<number, string> | null { const d = s.project.tracks.find((k) => k.id === track)?.inst?.find((x) => INSTRUMENTS[x.kind]?.keys); return d ? INSTRUMENTS[d.kind].keys!(d.p, d.own) : null; }
 
-type Act = { mode: 'move' | 'end' | 'start' | 'box' | 'pan' | 'hit' | 'erase' | 'paint' | 'mute' | 'slice' | 'key' | 'span' | 'seek' | 'zoom' | 'low'; x: number; y: number; t: number; p: number; was: Note[]; sel: Set<string>; id?: string; left: number; top: number; moved: boolean; last?: string; x2?: number; y2?: number; add?: boolean };
+type Act = { mode: 'move' | 'end' | 'start' | 'box' | 'pan' | 'hit' | 'erase' | 'paint' | 'mute' | 'slice' | 'key' | 'span' | 'seek' | 'zoom' | 'low'; x: number; y: number; t: number; p: number; was: Note[]; sel: Set<string>; id?: string; left: number; top: number; moved: boolean; last?: string; x2?: number; y2?: number; add?: boolean; /** The finger that does it. */ by: number };
 
 export const NotesBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
   const s = useStudio(), way = useWay(), b = s.band, sh = useSheet(s), hands = way.hands;
@@ -67,7 +67,7 @@ const NoSheet: React.FC<{ s: Studio }> = ({ s }) => {
 };
 
 const Roll: React.FC<{ s: Studio; sh: NonNullable<ReturnType<typeof useSheet>>; hands: ReturnType<typeof useWay>['hands'] } & Pick<PaneProps, 'opt' | 'set' | 'w' | 'h'>> = ({ s, sh, hands, opt, set, w, h }) => {
-  const b = s.band!, way = useWay(), ref = useRef<HTMLCanvasElement>(null), act = useRef<Act | null>(null), draft = useRef<Note[] | null>(null), [sel, setSel] = useState<Set<string>>(() => new Set()), dirty = useRef(true), last = useRef({ d: 0.5, v: 0.8 }), spots = useRef(new Map<number, { x: number; y: number }>()), hold = useRef(0), two = useRef<{ gapX: number; gapY: number; px: number; row: number; t: number; y: number } | null>(null), tap = useRef({ at: 0, id: '' });
+  const b = s.band!, way = useWay(), ref = useRef<HTMLCanvasElement>(null), act = useRef<Act | null>(null), draft = useRef<Note[] | null>(null), [sel, setSel] = useState<Set<string>>(() => new Set()), dirty = useRef(true), last = useRef({ d: 0.5, v: 0.8 }), spots = useRef(new Map<number, { x: number; y: number }>()), two = useRef<{ gapX: number; gapY: number; px: number; row: number; t: number; y: number } | null>(null), tap = useRef({ at: 0, id: '' });
   const tool = (opt.tool as Tool) ?? 'draw', grid = (opt.grid as number) ?? 0.25, stamp = (opt.stamp as number) ?? 0, ghosts = opt.ghosts !== false, lit = opt.scale !== false, only = (opt.only as string) ?? '', p = s.project, key = keyOf(p), bar = barOf(p), beat = beatOf(p), step = grid || 0.25, side = s.compact ? 46 : 62;
   const drums = drumKeys(s, sh.track), hue = p.tracks.find((k) => k.id === sh.track)?.hue ?? HUE.green;
   const rows = useMemo(() => { const all = Array.from({ length: 128 }, (_, i) => 127 - i); if (only === 'scale') return all.filter((q) => fits(key, q)); if (only === 'used') { const u = new Set(sh.notes.map((n) => n.p)); if (u.size) return all.filter((q) => u.has(q)); } if (drums && only !== 'all') { const l = all.filter((q) => drums[q] || sh.notes.some((n) => n.p === q)); if (l.length) return l; } return all; }, [only, key.root, key.steps.length, drums ? Object.keys(drums).join() : '', drums || only === 'used' ? sh.notes : null]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -83,7 +83,7 @@ const Roll: React.FC<{ s: Studio; sh: NonNullable<ReturnType<typeof useSheet>>; 
   const X = (t: number) => side + (t - v.x) * v.px, Y = (q: number) => RULER + (at[q] - v.y) * v.row, T = (x: number) => (x - side) / v.px + v.x, P = (y: number) => rows[clamp(Math.floor((y - RULER) / v.row + v.y), 0, rows.length - 1)];
   const near = (t: number, free: boolean) => (grid && !free ? Math.round(t / grid) * grid : t), floor = (t: number, free: boolean) => (grid && !free ? Math.floor(t / grid + 1e-6) * grid : t);
   const commit = (fn: (l: Note[]) => Note[], tag?: string, span?: number) => b.setNotes({ track: sh.track, clip: sh.clip, scene: sh.scene }, fn, tag && `${sh.key}${tag}`, span);
-  const chosen = () => { const l = notes.filter((n) => sel.has(n.id)); return l.length ? l : notes; }, hear = (q: number, vel = last.current.v) => { b.strike(q, vel, sh.track); clearTimeout(hold.current); hold.current = window.setTimeout(() => b.release(q), 220); };
+  const chosen = () => { const l = notes.filter((n) => sel.has(n.id)); return l.length ? l : notes; }, hear = (q: number, vel = last.current.v) => b.ping(q, vel, sh.track);
   const find = (x: number, y: number, touch = false) => { if (y < RULER || y > RULER + high || x < side) return null; for (let i = notes.length - 1; i >= 0; i--) { const n = notes[i], a = X(n.t), z = Math.max(a + 5, X(n.t + n.d)), t = Y(n.p); if (at[n.p] < 0) continue; const pad = touch ? 5 : 0; if (x >= a - pad && x <= z + pad && y >= t - pad && y <= t + v.row + pad) return { n, end: z - x < Math.min(touch ? 16 : 9, (z - a) / 3) || x > z, start: x - a < Math.min(6, (z - a) / 4) && !touch }; } return null; };
 
   /** Where the song is within these notes, or nothing. */
@@ -138,8 +138,9 @@ const Roll: React.FC<{ s: Studio; sh: NonNullable<ReturnType<typeof useSheet>>; 
 
   const start = (e: React.PointerEvent) => {
     const c = e.currentTarget as HTMLCanvasElement, r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, touch = e.pointerType === 'touch'; c.focus({ preventScroll: true }); c.setPointerCapture(e.pointerId); spots.current.set(e.pointerId, { x, y });
+    const busy = act.current; if (spots.current.size === 2 && busy?.moved && busy.mode !== 'pan' && busy.mode !== 'key') return; /* A palm on the glass does not take a note out of the hand. */ if (busy?.mode === 'key') b.release(Number(busy.last));
     if (spots.current.size === 2) { const [a, z] = [...spots.current.values()], mx = (a.x + z.x) / 2, my = (a.y + z.y) / 2; two.current = { gapX: Math.max(30, Math.abs(a.x - z.x)), gapY: Math.max(30, Math.abs(a.y - z.y)), px: v.px, row: v.row, t: T(mx), y: (my - RULER) / v.row + v.y }; if (act.current && !act.current.moved) draft.current = null; act.current = null; dirty.current = true; return; }
-    if (spots.current.size > 2) return; const foot = RULER + high, t = T(x), q = P(y), base: Act = { mode: 'move', x, y, t, p: q, was: notes, sel, left: v.x, top: v.y, moved: false }, go = (m: Act['mode'], more: Partial<Act> = {}) => { act.current = { ...base, ...more, mode: m }; };
+    if (spots.current.size > 2) return; const foot = RULER + high, t = T(x), q = P(y), base: Act = { mode: 'move', x, y, t, p: q, was: notes, sel, left: v.x, top: v.y, moved: false, by: e.pointerId }, go = (m: Act['mode'], more: Partial<Act> = {}) => { act.current = { ...base, ...more, mode: m }; };
     if (e.button === 1) { e.preventDefault(); go('pan'); return; }
     if (x < side && y >= RULER && y < foot) { if (!e.button) { b.strike(q, clamp(0.35 + (x / side) * 0.6, 0.2, 1), sh.track); go('key', { last: String(q) }); } return; }
     if (y < RULER) { if (e.button) return; if (Math.abs(x - X(sh.span) + 4) < 12) go('span'); else { go('seek'); seek(t); } return; }
@@ -157,7 +158,7 @@ const Roll: React.FC<{ s: Studio; sh: NonNullable<ReturnType<typeof useSheet>>; 
     const box = tool === 'select' || (ctrl && hands.add === 'click'), puts = !box && (hands.add === 'click' || (hands.add === 'mod' && ctrl) || (hands.add === 'double' && twice) || tool === 'paint' || touch);
     if (touch && tool !== 'paint' && !box) { go('pan', { add: true }); return; }
     if (!puts || box) { if (hands.add === 'double' && tool === 'select' && twice) { /* Two clicks add with every tool there. */ } else { if (!e.shiftKey) setSel(new Set()); go('box', { x2: x, y2: y, sel: e.shiftKey ? sel : new Set() }); return; } }
-    const n = putDown(floor(t, e.altKey), q), ids = new Set(n.map((k) => k.id)); draft.current = [...notes, ...n]; setSel(ids); hear(q); if (n.length > 1) n.slice(1).forEach((k) => { b.strike(k.p, k.v, sh.track); setTimeout(() => b.release(k.p), 220); });
+    const n = putDown(floor(t, e.altKey), q), ids = new Set(n.map((k) => k.id)); draft.current = [...notes, ...n]; setSel(ids); hear(q); if (n.length > 1) n.slice(1).forEach((k) => b.ping(k.p, k.v, sh.track));
     go(tool === 'paint' ? 'paint' : hands.add === 'click' && !e.shiftKey ? 'move' : 'end', { was: draft.current, sel: ids, id: n[0]?.id, moved: true, last: `${n[0]?.t}/${q}` }); dirty.current = true;
   };
   const seek = (t: number) => { if (sh.clip) s.player.seek(Math.max(0, sh.clip.start - sh.clip.from + Math.min(t, sh.span) * beat)); };
@@ -168,7 +169,7 @@ const Roll: React.FC<{ s: Studio; sh: NonNullable<ReturnType<typeof useSheet>>; 
     const c = e.currentTarget as HTMLCanvasElement, r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (!c.hasPointerCapture(e.pointerId)) { const f = y >= RULER && y < RULER + high && x >= side ? find(x, y) : null; c.style.cursor = x < side && y >= RULER ? 'pointer' : y < RULER ? (Math.abs(x - X(sh.span) + 4) < 12 ? 'ew-resize' : 'pointer') : y >= RULER + high ? (y < RULER + high + 5 ? 'ns-resize' : 'default') : tool === 'erase' ? 'cell' : f ? (f.end || (f.start && hands.add !== 'click') ? 'ew-resize' : 'grab') : tool === 'select' || hands.add !== 'click' ? 'default' : 'crosshair'; return; }
     spots.current.set(e.pointerId, { x, y }); const z = two.current; if (z && spots.current.size === 2) { const [a, k] = [...spots.current.values()], mx = (a.x + k.x) / 2, my = (a.y + k.y) / 2; v.px = clamp((z.px * Math.max(30, Math.abs(a.x - k.x))) / z.gapX, LEAST.px, MOST.px); v.row = clamp((z.row * Math.max(30, Math.abs(a.y - k.y))) / z.gapY, LEAST.row, MOST.row); v.x = z.t - (mx - side) / v.px; v.y = z.y - (my - RULER) / v.row; bounds(); dirty.current = true; keepView(); return; }
-    const a = act.current; if (!a) return; if (!a.moved && Math.hypot(x - a.x, y - a.y) < (e.pointerType === 'touch' ? 9 : 3)) return; a.moved = true; const free = e.altKey; dirty.current = true;
+    const a = act.current; if (!a || a.by !== e.pointerId) return; if (!a.moved && Math.hypot(x - a.x, y - a.y) < (e.pointerType === 'touch' ? 9 : 3)) return; a.moved = true; const free = e.altKey; dirty.current = true;
     if (a.mode === 'pan') { v.x = a.left - (x - a.x) / v.px; v.y = a.top - (y - a.y) / v.row; bounds(); return; }
     if (a.mode === 'key') { const q = P(y); if (String(q) !== a.last) { b.release(Number(a.last)); b.strike(q, 0.8, sh.track); a.last = String(q); } return; }
     if (a.mode === 'seek') { seek(Math.max(0, T(x))); return; } if (a.mode === 'span') { const g = Math.max(grid || 0.25, unit(p)), t = Math.max(g, free ? T(x) : Math.round(T(x) / g) * g); if (Math.abs(t - sh.span) > 1e-6) commit((l) => l, 'span', t); return; }
@@ -184,8 +185,9 @@ const Roll: React.FC<{ s: Studio; sh: NonNullable<ReturnType<typeof useSheet>>; 
   };
   const end = (e: React.PointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; spots.current.delete(e.pointerId); if (two.current) { if (spots.current.size < 2) two.current = null; if (!spots.current.size) act.current = null; return; }
-    const a = act.current; act.current = null; dirty.current = true; if (!a) return; /* Moving a note and taking it again at once is not a double tap. */ if (draft.current && Math.hypot(x - a.x, y - a.y) > 4) tap.current.at = 0; if (a.mode === 'key') { b.release(Number(a.last)); return; }
-    if (a.mode === 'pan' && a.add && !a.moved && e.type === 'pointerup') { const f = find(x, y, true); if (f) return; if (sel.size > 1) { setSel(new Set()); return; } const n = putDown(floor(T(x), false), P(y)); setSel(new Set(n.map((k) => k.id))); n.forEach((k) => { b.strike(k.p, k.v, sh.track); setTimeout(() => b.release(k.p), 220); }); commit((l) => [...l, ...n]); return; }
+    const a = act.current; if (a && a.by !== e.pointerId) return; act.current = null; dirty.current = true; if (!a) return; /* Moving a note and taking it again at once is not a double tap. */ if (draft.current && Math.hypot(x - a.x, y - a.y) > 4) tap.current.at = 0; if (a.mode === 'key') { b.release(Number(a.last)); return; }
+    if (a.mode === 'pan' && a.add && !a.moved && e.type === 'pointerup') { const f = find(x, y, true); if (f) return; if (sel.size > 1) { setSel(new Set()); return; } const n = putDown(floor(T(x), false), P(y)); setSel(new Set(n.map((k) => k.id))); n.forEach((k) => b.ping(k.p, k.v, sh.track)); commit((l) => [...l, ...n]); return; }
+    /* A note that was pulled over the edge is still in sight afterwards. */ const it = a.mode === 'move' && draft.current?.find((n) => n.id === a.id); if (it) { const i = at[it.p], many = high / v.row; if (i < v.y + 1) v.y = i - 1; else if (i > v.y + many - 2) v.y = i - many + 2; bounds(); }
     if (a.mode === 'slice') cut(a, x, y); const next = draft.current; draft.current = null; if (next && next !== sh.notes && e.type !== 'pointercancel') commit(() => next, a.mode === 'hit' ? 'hit' : undefined);
   };
 
