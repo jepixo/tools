@@ -44,7 +44,7 @@ test('every tool has one of its own, and plays it more than anything else', () =
 
 test('an open studio goes round what is inside it', () => {
   let n = 9; const dice = () => { n = (n * 48271) % 2147483647; return n / 2147483647; };
-  for (const [tool, least] of [['video-studio', 14], ['audio-studio', 9], ['image-studio', 15], ['studio', 15], ['vector-studio', 8], ['document-studio', 4], ['sheet-studio', 5], ['slides-studio', 4]] as const) {
+  for (const [tool, least] of [['video-studio', 18], ['audio-studio', 9], ['image-studio', 15], ['studio', 15], ['vector-studio', 8], ['document-studio', 4], ['sheet-studio', 5], ['slides-studio', 4]] as const) {
     const own = ACTS.filter((a) => a.tools?.includes(tool)).map((a) => a.id); expect(own.length, tool).toBeGreaterThanOrEqual(least);
     let recent: string[] = []; const seen = new Set<string>(); for (let k = 0; k < 40; k++) { const a = draw({ tool, recent, dice, date: new Date(2027, 6, 1) }); seen.add(a.id); recent = [a.id, ...recent].slice(0, 10); }
     expect(own.filter((id) => seen.has(id)).length, `${tool}, different ones in 40 plays`).toBeGreaterThanOrEqual(Math.min(7, least));
