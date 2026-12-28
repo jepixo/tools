@@ -204,7 +204,8 @@ export class Water {
   get places() { return this.p.a; } get speeds() { return this.v.a; } get full() { return this.rich; } private get rich() { return this.rich_.a; } get solids() { return this.walls; }
   /** Whether something solid stands in it. */ get blocked() { return this.last.size > 0; }
   get bytes() { return this.cap * 48 + this.n.w * this.n.h * 8 * 8 + this.levels.reduce((a, l) => a + l.g.w * l.g.h * 24, 0); }
-  reset() { const c = this.card; c.clear(this.p.a, this.p.b, [0, 0, 0, -1]); c.clear(this.v.a, this.v.b, this.sum, this.how, this.rich_.a, this.rich_.b, this.on.a, this.on.b, this.deep.a, this.deep.b, this.u.a, this.u.b, this.was, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.born = 0; this.owed = []; this.last.clear(); this.solid = ''; this.steps = 0; this.time = 0; this.foam?.reset(); }
+  /** Counts how often it began anew, so that nobody takes step 30 of now for step 30 of before a change. */ life = 0;
+  reset() { this.life++; const c = this.card; c.clear(this.p.a, this.p.b, [0, 0, 0, -1]); c.clear(this.v.a, this.v.b, this.sum, this.how, this.rich_.a, this.rich_.b, this.on.a, this.on.b, this.deep.a, this.deep.b, this.u.a, this.u.b, this.was, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.born = 0; this.owed = []; this.last.clear(); this.solid = ''; this.steps = 0; this.time = 0; this.foam?.reset(); }
   drop() { this.foam?.drop(); this.card.free(this.p, this.v, this.sum, this.how, this.rich_, this.on, this.deep, this.u, this.was, this.walls, this.moves, this.thin, this.edges, this.third, this.bent, this.blank, ...this.levels.flatMap((l) => [l.k, l.p])); }
 
   step(s: Pool, dt: number) {
