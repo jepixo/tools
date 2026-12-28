@@ -1,12 +1,12 @@
 import React from 'react';
 import { bend, dropPicked, isBent, keepNow, lineUp, longNow, picks, setLong, severalNow, shapeThem, split, straighten } from '../../../studio/PointTools';
 import { perUnit, unitOf } from '../../../studio/guide';
-import { selected, useStudio } from '../../../studio/store';
+import { selected, set, useStudio } from '../../../studio/store';
 import { canPath } from '../../../studio/commands';
 import { mirrorTwin, untwin } from '../../../studio/ops';
 import { twinOf } from '../../../studio/twins';
 import { elasticOn, foldOn, marksOn, underOf } from '../../../studio/pattern/pieces';
-import { COLLARS, addCollar, addPocket, below, foldBetween, isOpen, layLine, lineIt, neckOf, openEdge, sewOnto, lineAs } from '../../../studio/pattern/layers';
+import { COLLARS, addCollar, addPocket, addRows, below, dropLines, foldBetween, isOpen, layLine, lineIt, neckOf, openEdge, sewOnto, lineAs } from '../../../studio/pattern/layers';
 import { layElastic, layFold, openFold, patternNow } from '../../../studio/pattern/seams';
 import { openMenu } from '../../media/Ctx';
 import type { PathNode } from '../../../studio/model';
@@ -17,7 +17,7 @@ const STAYS = { from: 'One end stays', to: 'One end stays', mid: 'The middle sta
 /** A band in an edge, like a waist or a cuff. */
 const Elastic: React.FC<{ n: PathNode; edge: { s: number; from: number; to: number } }> = ({ n, edge: e }) => { const had = elasticOn(n).find((q) => q.sub === e.s && q.from === e.from && q.to === e.to), put = (share: number) => layElastic(patternNow()!.id, n, e.s, e.from, e.to, share); return <><Chip on={!!had} tip="A band pulls this edge together, like a waist or a cuff" onClick={() => put(had ? 1 : 0.7)}>Elastic</Chip>{had && <Nr label="Pulled to" tip="How short the band pulls the edge" value={had.share * 100} unit="%" min={20} max={99} onChange={(v) => put(v / 100)} />}</>; };
 /** What a line that is drawn on a piece does. */
-const Along: React.FC<{ n: PathNode; sub: number }> = ({ n, sub }) => { const as = marksOn(n).find((m) => m.sub === sub)?.as, put = (v: 'fold' | 'stitch') => lineAs(patternNow()!.id, n, sub, as === v ? undefined : v); return <><Chip on={as === 'fold'} tip="The piece is folded over along this line" onClick={() => put('fold')}>Fold</Chip><Chip on={as === 'stitch'} tip="A row of stitches through all layers, as on a quilted jacket" onClick={() => put('stitch')}>Stitches</Chip></>; };
+const Along: React.FC<{ n: PathNode; sub: number }> = ({ n, sub }) => { const as = marksOn(n).find((m) => m.sub === sub)?.as, put = (v: 'fold' | 'stitch') => lineAs(patternNow()!.id, n, sub, as === v ? undefined : v); return <><Chip on={as === 'fold'} tip="The piece is folded over along this line" onClick={() => put('fold')}>Fold</Chip><Chip on={as === 'stitch'} tip="A row of stitches through all layers, as on a quilted jacket" onClick={() => put('stitch')}>Stitches</Chip><Chip onClick={() => { set({ tool: 'select' }); dropLines(patternNow()!.id, n.id, sub); }}>Remove line</Chip></>; };
 /** What can be done with the points and the edge that are picked. */
 export const PointBar: React.FC = () => {
   useStudio((s) => s.rev); useStudio((s) => s.tool); const doc = useStudio((s) => s.doc), p = picks(), k = perUnit(doc), long = longNow(), several = <Chip on={!!p?.more} tip="Each tap adds a point. Shift does the same." onClick={severalNow}>Several</Chip>; if (!p || (!p.on.length && !p.edge)) return null;
@@ -31,6 +31,6 @@ export const PairBar: React.FC = () => {
   const at = pattern && pattern.nodes.some((q) => q.id === n.id) ? pattern : undefined, line = n.type === 'path' && n.subs.every((s) => !s.closed), base = at && below(at, n), on = at && underOf(at, n), id = at?.id ?? '';
   if (at && line) return base ? <><Chip tip={`${base.name} is folded over along this line`} onClick={() => layLine(id, n.id, 'fold')}>Fold here</Chip><Chip tip="A row of stitches through all layers, as on a quilted jacket" onClick={() => layLine(id, n.id, 'stitch')}>Stitch here</Chip></> : null;
   return <>{at && (on || base) && <Chip on={!!on} tip={on ? 'Press to take it off again' : 'As a pocket is: all around, but for its upper edge'} onClick={() => sewOnto(id, n.id, !on)}>{on ? `Sewn onto ${on.name}` : `Sew onto ${base!.name}`}</Chip>}
-    {at && !on && <button type="button" className="im-chip" data-tip="Pockets and collars for this piece" onClick={(e) => openMenu(e, [{ name: 'Pocket', run: () => addPocket(id, n.id) }, ...(neckOf(at, n.id) ? Object.entries(COLLARS).map(([k, c]) => ({ name: c.name, run: () => { addCollar(id, n.id, k as keyof typeof COLLARS); } })) : [])], 'Add')}>Add</button>}
+    {at && !on && <button type="button" className="im-chip" data-tip="Pockets, collars and stitches for this piece" onClick={(e) => openMenu(e, [{ name: 'Pocket', run: () => addPocket(id, n.id) }, ...(neckOf(at, n.id) ? Object.entries(COLLARS).map(([k, c]) => ({ name: c.name, run: () => { addCollar(id, n.id, k as keyof typeof COLLARS); } })) : []), { name: 'Rows of stitches', run: () => addRows(id, n.id, 100) }, { name: 'Diamonds of stitches', run: () => addRows(id, n.id, 100, true) }, ...(marksOn(n).some((m) => m.as === 'stitch') ? [{ name: 'No stitches', run: () => dropLines(id, n.id) }] : [])], 'Add')}>Add</button>}
     {at && <Chip on={!!(n.type === 'path' && n.cloth?.lined)} tip="A lining keeps it stiff, as in a cuff" onClick={() => lineIt(id, n.id, !(n.type === 'path' && n.cloth?.lined))}>Lined</Chip>}{two ? <Chip on tip="A change to one is made to both. Press to let each go its own way." onClick={untwin}>Mirrored pair</Chip> : pattern && !fold && <Chip tip="A second one in the mirror, like the other sleeve. A change to one is made to both." onClick={mirrorTwin}>Mirrored pair</Chip>}{fold && <Chip on tip="Only half of it is drawn. Press to open it and draw both halves." onClick={() => openFold(pattern!.id, n.id)}>On the fold</Chip>}</>;
 };
