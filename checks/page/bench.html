@@ -29,7 +29,7 @@ pre{margin:12px 0;padding:12px;background:light-dark(#eef4f4,#0a2a32);font:14px/
 @media(min-width:800px){header,#desk{padding-inline:max(24px,calc(50vw - 640px))}#cases{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 4px;align-items:start}#dials{grid-template-columns:repeat(2,minmax(0,1fr))}#test{width:auto;justify-self:start}}
 @media(min-width:1300px){#cases{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style></head><body>
-<header><h1>Which engine for water?</h1><p>Your phone works out the same water in two ways, the one I use now and a newer one that Chrome has. It takes about half a minute, and the lower number wins.</p></header>
+<header><h1>Which engine for water?</h1><p>Your phone works out the same water in two ways, the one I use now and a newer one that Chrome has. The first version of this page timed the old way wrongly. This one waits until the chip has really finished. It takes about a minute, and lower is better.</p></header>
 <main><section id="desk" style="padding-top:0"><div><button type="button" id="test">Run the test</button>
 <div id="result" hidden><table style="margin-top:14px"><thead><tr><th>Milliseconds</th><th>Now</th><th>Newer</th></tr></thead><tbody id="rows"></tbody></table><pre id="text"></pre><div class="row"><button type="button" id="copy">Copy this line</button></div><p id="note" class="quiet" role="status"></p></div></div></section></main>
 <script>
@@ -56,6 +56,9 @@ float noise(vec3 p,int s){vec3 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);ivec3
 `;
   var BEFORE = HEAD.replace("in vec2 u;", "").replace(/^ivec3 cell.*$/m, "");
   var PLAIN = "#version 300 es\nprecision highp float;precision highp int;";
+  var TILE = 8;
+  var TILES = `uniform Grid T_,O_;uniform sampler2D ON_;uniform int WIDE_;void main(){ivec3 m=(T_.n+${TILE - 1})/${TILE};int i=gl_InstanceID;ivec3 b=ivec3(i%m.x,(i/m.x)%m.y,i/(m.x*m.y)),a=ivec3(b.xy*${TILE},b.z)*WIDE_/${TILE};bool on=false;for(int j=0;j<WIDE_*WIDE_;j++)on=on||get(ON_,a+ivec3(j%WIDE_,j/WIDE_,0),O_).x>0.;
+  ivec2 k=min((b.xy+ivec2(gl_VertexID&1,gl_VertexID>>1))*${TILE},T_.n.xy),f=ivec2(b.z%T_.t.x,b.z/T_.t.x)*T_.n.xy+k;gl_Position=on?vec4(vec2(f)/vec2(T_.n.xy*T_.t)*2.-1.,0.,1.):vec4(9.,9.,9.,1.);}`;
   var Card = class {
     constructor(g) {
       this.g = g;
@@ -147,13 +150,13 @@ float noise(vec3 p,int s){vec3 i=floor(p),f=p-i;f=f*f*f*(f*(f*6.-15.)+10.);ivec3
       }
     }
     prog(code, vert) {
-      const key = vert ? `${vert}
+      const tiled = vert === TILES, key = vert ? `${vert}
 //
 ${code}` : code;
       let p = this.progs.get(key);
       if (p || this.progs.has(key)) return p;
       const g = this.g, x = g.createProgram();
-      for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert ? PLAIN + code : HEAD + code]]) {
+      for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert && !tiled ? PLAIN + code : tiled ? HEAD.replace("in vec2 u;", "") + code : HEAD + code]]) {
         const s = g.createShader(k);
         g.shaderSource(s, t);
         g.compileShader(s);
@@ -188,6 +191,16 @@ ${code}` : code;
       }
       this.fill(p, vals);
       g.drawArrays(g.TRIANGLES, 0, 3);
+      g.activeTexture(g.TEXTURE0);
+    }
+    /** Runs a program over the parts of flat textures where something is going on: `on` is a map with a number for every eight cubes each way, `wide` how many of its cubes one of these is across. Everywhere else what was there stays. */
+    some(code, to, vals, grid, on, wide = 1) {
+      const g = this.g, p = this.prog(code, TILES);
+      if (!p) return;
+      this.frame(to);
+      g.viewport(0, 0, to[0].w, to[0].h);
+      this.fill(p, { ...vals, T_: grid, O_: on.grid, ON_: on.map, WIDE_: { i: wide } });
+      g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, Math.ceil(grid.n[0] / TILE) * Math.ceil(grid.n[1] / TILE) * grid.n[2]);
       g.activeTexture(g.TEXTURE0);
     }
     /** Draws many small squares into a texture and adds their light to it. `vert` says where each one is. */
@@ -275,85 +288,225 @@ ${code}` : code;
   var $ = (id) => document.getElementById(id);
   var ms = (x) => x < 10 ? x.toFixed(2) : x.toFixed(1);
   var SIZES = [["64", [64, 64, 64], 1 << 17], ["128", [128, 128, 128], 1 << 19]];
-  var nap = () => new Promise((r) => setTimeout(r, 30));
+  var ROUNDS = 12;
+  var nap = () => new Promise((r) => setTimeout(r, 40));
+  var quick = new URLSearchParams(location.search).has("quick");
   var often = async (one, done) => {
     one();
     await done();
-    let n = 2;
+    let n = 1;
+    const enough = quick ? 60 : 350;
     for (; ; ) {
       const t = performance.now();
       for (let i = 0; i < n; i++) one();
       await done();
       const d = performance.now() - t;
-      if (d > 250 || n >= 256) return d / n;
-      n = Math.min(256, Math.ceil(n * Math.max(2, Math.min(6, 300 / Math.max(d, 1)))));
-      await nap();
+      if (d > enough || n >= 512) {
+        await nap();
+        return d / n;
+      }
+      n = Math.min(512, Math.ceil(n * Math.max(2, Math.min(5, enough * 1.2 / Math.max(d, 1)))));
     }
   };
-  var HASH = "fn h(n:u32)->f32{var x=n*747796405u+2891336453u;x=((x>>((x>>28u)+4u))^x)*277803737u;x=(x>>22u)^x;return f32(x&0xffffffu)/16777216.;}";
   var old = async (c, n, many) => {
-    const g = c.g, N = gridOf(n), side = Math.ceil(Math.sqrt(many)), P = c.tex(side, side, "rgba32"), V = c.tex(side, side), P2 = c.tex(side, side, "rgba32"), V2 = c.tex(side, side), A = c.tex(N.w, N.h), B = c.tex(N.w, N.h), K = c.tex(N.w, N.h, "rgba16", false), X = c.pair(N.w, N.h, "rg32"), px = new Uint8Array(4), done = async () => {
-      g.bindFramebuffer(g.FRAMEBUFFER, null);
-      g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+    const g = c.g, N = gridOf(n), side = Math.ceil(Math.sqrt(many)), a = { P: c.tex(side, side, "rgba32"), V: c.tex(side, side) }, b = { P: c.tex(side, side, "rgba32"), V: c.tex(side, side) }, A = c.tex(N.w, N.h), B = c.tex(N.w, N.h), K = c.tex(N.w, N.h, "rgba16", false), X = c.pair(N.w, N.h, "rg32"), seen = c.pair(1, 1, "rgba32"), out = new Float32Array(4);
+    const look = (x) => c.turn("uniform sampler2D S,L;out vec4 o;void main(){o=texelFetch(S,ivec2(0),0)*.5+texelFetch(L,textureSize(L,0)/2,0);}", seen, "S", { L: x });
+    const done = () => {
+      const f = g.createFramebuffer();
+      g.bindFramebuffer(g.FRAMEBUFFER, f);
+      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, seen.a.t, 0);
+      g.readPixels(0, 0, 1, 1, g.RGBA, g.FLOAT, out);
+      g.deleteFramebuffer(f);
+      if (g.getError()) throw new Error("GL error");
     };
-    c.run("uniform Grid N;layout(location=0) out vec4 o;layout(location=1) out vec4 v;void main(){ivec3 f=ivec3(gl_FragCoord.xy,1);o=vec4(2.+h13(f,1)*(float(N.n.x)-4.),2.+h13(f,2)*(float(N.n.y)*.5-2.),2.+h13(f,3)*(float(N.n.z)-4.),0.);v=vec4(h13(f,4),h13(f,5),h13(f,6),0.);}", [P, V], { N });
+    const seed = (mixed) => c.run(`uniform Grid N;uniform int SIDE,MANY,MIXED;layout(location=0) out vec4 o;layout(location=1) out vec4 v;void main(){ivec2 f=ivec2(gl_FragCoord.xy);uint i=uint(f.y*SIDE+f.x),m=uint(MANY-1);if(MIXED>0){i=(i*2654435769u)&m;i^=i>>9u;i=(i*1664525u)&m;}int k=int(i>>3u);ivec3 w=N.n-4,q=ivec3(k%w.x,0,0);k/=w.x;q.z=k%w.z;q.y=k/w.z;ivec3 r=ivec3(f,i);o=vec4(vec3(q+2)+.02+.96*vec3(h13(r,1),h13(r,2),h13(r,3)),0.);v=vec4(h13(r,4),h13(r,5),h13(r,6),0.);}`, [a.P, a.V], { N, SIDE: { i: side }, MANY: { i: many }, MIXED: { i: mixed ? 1 : 0 } });
     c.run("uniform Grid N;out vec4 o;void main(){o=vec4(1.,1.,1.,6.);}", [K], { N });
     c.run("uniform Grid N;out vec4 o;void main(){o=vec4(0.,h13(cell(N),1)-.5,0.,0.);}", [X.a], { N });
     const DROP = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out vec3 r;flat out vec3 vel;flat out ivec3 b;void main(){int i=gl_VertexID/3,k=gl_VertexID-i*3-1;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(P,f,0);ivec3 c=ivec3(floor(p.xyz)),l=c+ivec3(0,0,k);ivec2 q=at(l,N);r=p.xyz-vec3(c);vel=texelFetch(V,f,0).xyz;b=ivec3(q,k);gl_PointSize=3.;gl_Position=vec4((vec2(q)+.5)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`, LAND = `flat in vec3 r;flat in vec3 vel;flat in ivec3 b;layout(location=0) out vec4 o;layout(location=1) out vec4 w;void main(){ivec2 e=ivec2(gl_FragCoord.xy)-b.xy;vec3 d=vec3(e,b.z)-r,s=max(1.-abs(d),0.),m=max(1.-abs(d+.5),0.);w=vec4(s.x*m.y*m.z,m.x*s.y*m.z,m.x*m.y*s.z,m.x*m.y*m.z);o=vec4(w.xyz*vel,e==ivec2(0)&&b.z==0?1.:0.);}`;
-    const splat = await often(() => {
+    const DROP2 = `uniform sampler2D P,V;uniform Grid N;uniform int SIDE;flat out vec3 r;flat out vec3 vel;flat out ivec3 b;void main(){int i=gl_VertexID>>1,k=gl_VertexID&1;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(P,f,0);ivec3 c=ivec3(floor(p.xyz-.5)),l=c+ivec3(0,0,k);ivec2 q=at(l,N);r=p.xyz-.5-vec3(c);vel=texelFetch(V,f,0).xyz;b=ivec3(q,k);gl_PointSize=2.;gl_Position=vec4((vec2(q)+1.)/vec2(N.n.xy*N.t)*2.-1.,0.,1.);}`, LAND2 = `flat in vec3 r;flat in vec3 vel;flat in ivec3 b;out vec4 o;void main(){vec3 e=vec3(ivec2(gl_FragCoord.xy)-b.xy,b.z),m=1.-abs(e-r);float w=m.x*m.y*m.z;o=vec4(vel*w,w);}`;
+    const splat = () => {
       c.clear(A, B);
-      c.points(DROP, LAND, many * 3, [A, B], { P, V, N, SIDE: { i: side } });
-    }, done);
-    await nap();
-    const BACK = `uniform sampler2D P,V,A,B;uniform Grid N;vec3 flow(sampler2D s,vec3 p){return vec3(tri(s,p+vec3(.5,0.,0.),N).x,tri(s,p+vec3(0.,.5,0.),N).y,tri(s,p+vec3(0.,0.,.5),N).z);}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(P,f,0),v=texelFetch(V,f,0);vec3 a=flow(A,p.xyz),b=flow(B,p.xyz);o=vec4(p.xyz+a*1e-6,0.);o2=vec4(v.xyz+(a-b)*1e-6,0.);}`;
-    const back = await often(() => c.run(BACK, [P2, V2], { P, V, A, B, N }), done);
-    await nap();
+      c.points(DROP, LAND, many * 3, [A, B], { P: a.P, V: a.V, N, SIDE: { i: side } });
+    }, light = () => {
+      c.clear(A);
+      c.points(DROP2, LAND2, many * 2, [A], { P: a.P, V: a.V, N, SIDE: { i: side } });
+    };
+    const BACK = `uniform sampler2D P,V,A,B;uniform Grid N;vec3 flow(sampler2D s,vec3 p){return vec3(tri(s,p+vec3(.5,0.,0.),N).x,tri(s,p+vec3(0.,.5,0.),N).y,tri(s,p+vec3(0.,0.,.5),N).z);}layout(location=0) out vec4 o;layout(location=1) out vec4 o2;void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(P,f,0),v=texelFetch(V,f,0);vec3 a=flow(A,p.xyz),b=flow(B,p.xyz);o=vec4(p.xyz+a*1e-7,0.);o2=vec4(v.xyz+(a-b)*1e-6,0.);}`;
+    const back = () => {
+      c.run(BACK, [b.P, b.V], { P: a.P, V: a.V, A, B, N });
+      [a.P, b.P] = [b.P, a.P];
+      [a.V, b.V] = [b.V, a.V];
+    };
     const SMOOTH = `uniform sampler2D X,K;uniform Grid N;out vec4 o;void main(){ivec3 c=cell(N);vec4 k=texelFetch(K,ivec2(gl_FragCoord.xy),0);o=texelFetch(X,ivec2(gl_FragCoord.xy),0);if(k.w<=0.)return;const ivec2 e=ivec2(1,0);float s=get(X,c+e.xyy,N).x*k.x+get(X,c-e.xyy,N).x*k.x+get(X,c+e.yxy,N).x*k.y+get(X,c-e.yxy,N).x*k.y+get(X,c+e.yyx,N).x*k.z+get(X,c-e.yyx,N).x*k.z;o.x=(o.y+s)/k.w;}`;
-    const smooth = await often(() => c.turn(SMOOTH, X, "X", { K, N }), done);
-    c.free(P, V, P2, V2, A, B, K, X);
-    return { splat, back, smooth };
+    const round = () => c.turn(SMOOTH, X, "X", { K, N }), r = {};
+    seed(true);
+    r.splat = await often(() => {
+      splat();
+      look(A);
+    }, done);
+    r.light = await often(() => {
+      light();
+      look(A);
+    }, done);
+    splat();
+    r.back = await often(() => {
+      back();
+      look(a.P);
+    }, done);
+    r.round = await often(() => {
+      round();
+      look(X.a);
+    }, done);
+    r.step = await often(() => {
+      splat();
+      for (let i = 0; i < ROUNDS; i++) round();
+      back();
+      look(a.P);
+      look(X.a);
+    }, done);
+    seed(false);
+    r.sorted = await often(() => {
+      splat();
+      look(A);
+    }, done);
+    r.lightSorted = await often(() => {
+      light();
+      look(A);
+    }, done);
+    c.free(a.P, a.V, b.P, b.V, A, B, K, X, seen);
+    return r;
   };
   var neu = async (d, n, many) => {
-    const cells = n[0] * n[1] * n[2], S = 128 | 4 | 8, buf = (size) => d.createBuffer({ size, usage: S }), p = buf(many * 16), v = buf(many * 16), grid = buf(cells * 16), vel = buf(cells * 16), x = buf(cells * 4), y = buf(cells * 4), r = buf(cells * 4), done = () => d.queue.onSubmittedWorkDone(), DIM = `const N=vec3i(${n});fn at(c:vec3i)->i32{return c.x+N.x*(c.y+N.y*c.z);}`;
-    const make = (code, b2) => {
-      const m = d.createShaderModule({ code }), pipe = d.createComputePipeline({ layout: "auto", compute: { module: m, entryPoint: "main" } }), group = d.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: b2.map((buffer, binding) => ({ binding, resource: { buffer } })) });
+    const cells = n[0] * n[1] * n[2], S = 128 | 4 | 8, all = [], buf = (size, u = S) => {
+      const x2 = d.createBuffer({ size, usage: u });
+      all.push(x2);
+      return x2;
+    }, p = buf(many * 16), v = buf(many * 16), p2 = buf(many * 16), v2 = buf(many * 16), grid = buf(cells * 16), x = buf(cells * 4), y = buf(cells * 4), rest = buf(cells * 4), off = buf(cells * 4 + 4), s1 = buf(Math.ceil(cells / 256) * 4 + 4), s2 = buf(Math.ceil(cells / 65536) * 4 + 4), spot = buf(16), N = gridOf(n);
+    const DIM = `const N=vec3i(${n});const M=${many}u;fn at(c:vec3i)->i32{return c.x+N.x*(c.y+N.y*c.z);}`, HASH = "fn h(n:u32)->f32{var x=n*747796405u+2891336453u;x=((x>>((x>>28u)+4u))^x)*277803737u;x=(x>>22u)^x;return f32(x&0xffffffu)/16777216.;}";
+    const B = (i, type, w = false) => `@group(0) @binding(${i}) var<storage,${w ? "read_write" : "read"}> b${i}:${type};`, FOR = (s = 64) => `@compute @workgroup_size(${s}) fn main(@builtin(global_invocation_id) g:vec3u)`;
+    const make = async (code, b) => {
+      const m = d.createShaderModule({ code: DIM + code }), pipe = await d.createComputePipelineAsync({ layout: "auto", compute: { module: m, entryPoint: "main" } }), group = d.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: b.map((q, binding) => ({ binding, resource: q.createView ? q.createView() : { buffer: q } })) });
       return { pipe, group };
-    }, run = (...l) => {
-      const e = d.createCommandEncoder();
-      for (const [q, a2, b2 = 1, c = 1] of l) {
-        const t = e.beginComputePass();
-        t.setPipeline(q.pipe);
-        t.setBindGroup(0, q.group);
-        t.dispatchWorkgroups(a2, b2, c);
-        t.end();
-      }
-      d.queue.submit([e.finish()]);
     };
-    run([make(`${HASH}${DIM}@group(0) @binding(0) var<storage,read_write> p:array<vec4f>;@group(0) @binding(1) var<storage,read_write> v:array<vec4f>;@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){let i=g.x;if(i>=arrayLength(&p)){return;}p[i]=vec4f(2.+h(i*7u)*(f32(N.x)-4.),2.+h(i*7u+1u)*(f32(N.y)*.5-2.),2.+h(i*7u+2u)*(f32(N.z)-4.),0.);v[i]=vec4f(h(i*7u+3u),h(i*7u+4u),h(i*7u+5u),0.);}`, [p, v]), many / 64]);
+    let enc;
+    const go = (q, a, b = 1, c = 1) => {
+      const t = enc.beginComputePass();
+      t.setPipeline(q.pipe);
+      t.setBindGroup(0, q.group);
+      t.dispatchWorkgroups(Math.ceil(a), Math.ceil(b), Math.ceil(c));
+      t.end();
+    }, submit = (f) => {
+      enc = d.createCommandEncoder();
+      f();
+      d.queue.submit([enc.finish()]);
+    };
+    const done = async () => {
+      submit(() => enc.copyBufferToBuffer(p, 0, spot, 0, 16));
+      await d.queue.onSubmittedWorkDone();
+    };
+    const over = (q, each = 64) => {
+      const w = Math.ceil(cells / each);
+      if (w <= 65535) go(q, w);
+      else throw new Error("too many");
+    };
+    const seed = await make(`${HASH}${B(0, "array<vec4f>", true)}${B(1, "array<vec4f>", true)}${FOR()}{let j=g.x;if(j>=M){return;}var i=(j*2654435769u)&(M-1u);i^=i>>9u;i=(i*1664525u)&(M-1u);var k=i32(i>>3u);let w=N-4;var q=vec3i(k%w.x,0,0);k/=w.x;q.z=k%w.z;q.y=k/w.z;b0[j]=vec4f(vec3f(q+2)+.02+.96*vec3f(h(j*7u),h(j*7u+1u),h(j*7u+2u)),0.);b1[j]=vec4f(h(j*7u+3u),h(j*7u+4u),h(j*7u+5u),0.);}`, [p, v]), fill = await make(`${HASH}${B(0, "array<f32>", true)}${FOR(256)}{b0[g.x]=h(g.x)-.5;}`, [rest]);
+    submit(() => {
+      go(seed, many / 64);
+      over(fill, 256);
+    });
     await done();
-    const wide = Math.min(65535, cells / 64), zero = make(`@group(0) @binding(0) var<storage,read_write> a:array<vec4i>;@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){a[g.x]=vec4i(0);}`, [grid]);
-    const sum = make(`${DIM}@group(0) @binding(0) var<storage,read> p:array<vec4f>;@group(0) @binding(1) var<storage,read> v:array<vec4f>;@group(0) @binding(2) var<storage,read_write> a:array<atomic<i32>>;@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){let q=p[g.x].xyz;let u=v[g.x].xyz;let c=vec3i(floor(q));let f=q-vec3f(c)-.5;let w=array<vec3f,3>(.5*(.5-f)*(.5-f),.75-f*f,.5*(.5+f)*(.5+f));for(var z=0;z<3;z++){for(var y=0;y<3;y++){for(var x=0;x<3;x++){let k=w[x].x*w[y].y*w[z].z*16384.;let j=at(c+vec3i(x-1,y-1,z-1))*4;atomicAdd(&a[j],i32(u.x*k));atomicAdd(&a[j+1],i32(u.y*k));atomicAdd(&a[j+2],i32(u.z*k));atomicAdd(&a[j+3],i32(k));}}}}`, [p, v, grid]);
-    const splat = await often(() => run([zero, wide], [sum, many / 64]), done);
-    await nap();
-    const p2 = buf(many * 16), v2 = buf(many * 16), back = await often(/* @__PURE__ */ ((q) => () => run([q, many / 64]))(make(`${DIM}@group(0) @binding(0) var<storage,read> p:array<vec4f>;@group(0) @binding(1) var<storage,read> v:array<vec4f>;@group(0) @binding(2) var<storage,read> a:array<vec4i>;@group(0) @binding(3) var<storage,read_write> o:array<vec4f>;@group(0) @binding(4) var<storage,read_write> o2:array<vec4f>;@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){let q=p[g.x].xyz;let c=vec3i(floor(q));let f=q-vec3f(c)-.5;let w=array<vec3f,3>(.5*(.5-f)*(.5-f),.75-f*f,.5*(.5+f)*(.5+f));var s=vec4f(0.);for(var z=0;z<3;z++){for(var y=0;y<3;y++){for(var x=0;x<3;x++){s+=vec4f(a[at(c+vec3i(x-1,y-1,z-1))])*w[x].x*w[y].y*w[z].z;}}}o[g.x]=vec4f(q+s.xyz*1e-12,0.);o2[g.x]=vec4f(v[g.x].xyz+s.xyz*1e-12,0.);}`, [p, v, grid, p2, v2])), done);
-    await nap();
-    const S7 = `${DIM}@group(0) @binding(0) var<storage,read> x:array<f32>;@group(0) @binding(1) var<storage,read> r:array<f32>;@group(0) @binding(2) var<storage,read_write> y:array<f32>;fn f(c:vec3i)->f32{return x[at(clamp(c,vec3i(0),N-1))];}@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) g:vec3u){let c=vec3i(g);y[at(c)]=(r[at(c)]+f(c+vec3i(1,0,0))+f(c-vec3i(1,0,0))+f(c+vec3i(0,1,0))+f(c-vec3i(0,1,0))+f(c+vec3i(0,0,1))+f(c-vec3i(0,0,1)))/6.;}`, a = make(S7, [x, r, y]), b = make(S7, [y, r, x]);
-    let odd = false;
-    const smooth = await often(() => {
-      odd = !odd;
-      run([odd ? a : b, n[0] / 8, n[1] / 8, n[2] / 4]);
-    }, done);
-    for (const q of [p, v, grid, vel, x, y, r, p2, v2]) q.destroy();
-    return { splat, back, smooth };
+    const zero = await make(`${B(0, "array<vec4i>", true)}${FOR(256)}{b0[g.x]=vec4i(0);}`, [grid]), BELL = "let f=q-vec3f(c)-.5;let w=array<vec3f,3>(.5*(.5-f)*(.5-f),.75-f*f,.5*(.5+f)*(.5+f));";
+    const ADD = `${B(0, "array<vec4f>")}${B(1, "array<vec4f>")}${B(2, "array<atomic<i32>>", true)}${FOR()}{if(g.x>=M){return;}let q=b0[g.x].xyz;let u=b1[g.x].xyz;let c=vec3i(floor(q));${BELL}for(var z=0;z<3;z++){for(var y=0;y<3;y++){for(var x=0;x<3;x++){let k=w[x].x*w[y].y*w[z].z*16384.;let j=at(c+vec3i(x-1,y-1,z-1))*4;atomicAdd(&b2[j],i32(u.x*k));atomicAdd(&b2[j+1],i32(u.y*k));atomicAdd(&b2[j+2],i32(u.z*k));atomicAdd(&b2[j+3],i32(k));}}}}`;
+    const add = await make(ADD, [p, v, grid]), addSorted = await make(ADD, [p2, v2, grid]), r = {};
+    r.splat = await often(() => submit(() => {
+      over(zero, 256);
+      go(add, many / 64);
+    }), done);
+    const none = await make(`${B(0, "array<u32>", true)}${FOR(256)}{b0[g.x]=0u;}`, [off]), count = await make(`${B(0, "array<vec4f>")}${B(1, "array<atomic<u32>>", true)}${FOR()}{if(g.x>=M){return;}atomicAdd(&b1[at(vec3i(floor(b0[g.x].xyz)))],1u);}`, [p, off]);
+    const SUM = `${B(0, "array<u32>")}${B(1, "array<u32>", true)}${FOR()}{let a=g.x*256u;let e=min(a+256u,arrayLength(&b0)-1u);if(g.x>=arrayLength(&b1)){return;}var s=0u;for(var i=a;i<e;i++){s+=b0[i];}b1[g.x]=s;}`, up1 = await make(SUM, [off, s1]), up2 = await make(SUM, [s1, s2]), last = await make(`${B(0, "array<u32>", true)}@compute @workgroup_size(1) fn main(){var s=0u;for(var i=0u;i<arrayLength(&b0);i++){let k=b0[i];b0[i]=s;s+=k;}}`, [s2]), DOWN = `${B(0, "array<u32>")}${B(1, "array<u32>", true)}${FOR()}{let a=g.x*256u;let e=min(a+256u,arrayLength(&b1));if(a>=e||g.x>=arrayLength(&b0)){return;}var s=b0[g.x];for(var i=a;i<e;i++){let k=b1[i];b1[i]=s;s+=k;}}`, dn1 = await make(DOWN, [s2, s1]), dn0 = await make(DOWN, [s1, off]);
+    const place = await make(`${B(0, "array<vec4f>")}${B(1, "array<vec4f>")}${B(2, "array<atomic<u32>>", true)}${B(3, "array<vec4f>", true)}${B(4, "array<vec4f>", true)}${FOR()}{if(g.x>=M){return;}let q=b0[g.x];let j=atomicAdd(&b2[at(vec3i(floor(q.xyz)))],1u);b3[j]=q;b4[j]=b1[g.x];}`, [p, v, off, p2, v2]);
+    const sort = () => {
+      over(none, 256);
+      go(count, many / 64);
+      go(up1, cells / 256 / 64 + 1);
+      go(up2, 1);
+      go(last, 1);
+      go(dn1, cells / 65536 / 64 + 1);
+      go(dn0, cells / 256 / 64 + 1);
+      go(place, many / 64);
+    };
+    submit(sort);
+    await done();
+    r.sort = await often(() => submit(sort), done);
+    r.sorted = await often(() => submit(() => {
+      over(zero, 256);
+      go(addSorted, many / 64);
+    }), done);
+    const gather = await make(`${B(0, "array<vec4f>")}${B(1, "array<vec4f>")}${B(2, "array<u32>")}${B(3, "array<vec4i>", true)}@compute @workgroup_size(8,4,4) fn main(@builtin(global_invocation_id) g:vec3u){let c=vec3i(g);var s=vec4f(0.);if(all(c>vec3i(0))&&all(c<N-1)){let m=vec3f(c)+.5;for(var z=-1;z<2;z++){for(var y=-1;y<2;y++){let j=at(c+vec3i(-1,y,z));let a=b2[max(j-1,0)];let e=b2[j+2];for(var i=a;i<e;i++){let d=abs(b0[i].xyz-m);let w=select(select(vec3f(0.),.5*(1.5-d)*(1.5-d),d<vec3f(1.5)),.75-d*d,d<vec3f(.5));s+=vec4f(b1[i].xyz,1.)*(w.x*w.y*w.z);}}}}b3[at(c)]=vec4i(s*16384.);}`, [p2, v2, off, grid]);
+    r.gather = await often(() => submit(() => go(gather, n[0] / 8, n[1] / 4, n[2] / 4)), done);
+    const BACK = `${B(0, "array<vec4f>")}${B(1, "array<vec4f>")}${B(2, "array<vec4i>")}${B(3, "array<vec4f>", true)}${B(4, "array<vec4f>", true)}${FOR()}{if(g.x>=M){return;}let q=b0[g.x].xyz;let c=vec3i(floor(q));${BELL}var s=vec4f(0.);for(var z=0;z<3;z++){for(var y=0;y<3;y++){for(var x=0;x<3;x++){s+=vec4f(b2[at(c+vec3i(x-1,y-1,z-1))])*w[x].x*w[y].y*w[z].z;}}}b3[g.x]=vec4f(q+s.xyz*1e-12,0.);b4[g.x]=vec4f(b1[g.x].xyz+s.xyz*1e-12,0.);}`, backRandom = await make(BACK, [p, v, grid, p2, v2]), back = await make(BACK, [p2, v2, grid, p, v]);
+    r.back = await often(() => submit(() => go(back, many / 64)), done);
+    const S7 = `${B(0, "array<f32>")}${B(1, "array<f32>")}${B(2, "array<f32>", true)}fn f(c:vec3i)->f32{return b0[at(clamp(c,vec3i(0),N-1))];}@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) g:vec3u){let c=vec3i(g);b2[at(c)]=(b1[at(c)]+f(c+vec3i(1,0,0))+f(c-vec3i(1,0,0))+f(c+vec3i(0,1,0))+f(c-vec3i(0,1,0))+f(c+vec3i(0,0,1))+f(c-vec3i(0,0,1)))/6.;}`, ab = [await make(S7, [x, rest, y]), await make(S7, [y, rest, x])];
+    let odd = 0;
+    const round = () => go(ab[odd++ & 1], n[0] / 8, n[1] / 8, n[2] / 4);
+    r.round = await often(() => submit(round), done);
+    r.step = await often(() => submit(() => {
+      sort();
+      go(gather, n[0] / 8, n[1] / 4, n[2] / 4);
+      for (let i = 0; i < ROUNDS; i++) round();
+      go(back, many / 64);
+    }), done);
+    const view = d.createShaderModule({ code: `${DIM}struct O{@builtin(position) at:vec4f,@location(0) @interpolate(flat) r:vec3f,@location(1) @interpolate(flat) v:vec3f,@location(2) @interpolate(flat) b:vec3i};${B(0, "array<vec4f>")}${B(1, "array<vec4f>")}
+@vertex fn vs(@builtin(vertex_index) k:u32,@builtin(instance_index) j:u32)->O{let i=j/3u;let l=i32(j%3u)-1;let q=b0[i].xyz;let c=vec3i(floor(q));let z=c.z+l;let m=vec2i((z%${N.t[0]})*N.x+c.x,(z/${N.t[0]})*N.y+c.y);let e=vec2f(m)+vec2f(f32(k&1u),f32(k>>1u))*3.-1.;return O(vec4f(e.x/${N.w}.*2.-1.,1.-e.y/${N.h}.*2.,0.,1.),q-vec3f(c),b1[i].xyz,vec3i(m,l));}
+struct Q{@location(0) o:vec4f,@location(1) w:vec4f};@fragment fn fs(i:O)->Q{let e=vec2i(floor(i.at.xy))-i.b.xy;let d=vec3f(vec3i(e,i.b.z))-i.r;let s=max(1.-abs(d),vec3f(0.));let m=max(1.-abs(d+.5),vec3f(0.));let w=vec4f(s.x*m.y*m.z,m.x*s.y*m.z,m.x*m.y*s.z,m.x*m.y*m.z);return Q(vec4f(w.xyz*i.v,1.),w);}` });
+    const two = [0, 1].map(() => {
+      const t = d.createTexture({ size: [N.w, N.h], format: "rgba16float", usage: 16 | 4 });
+      all.push(t);
+      return t;
+    }), sum = { srcFactor: "one", dstFactor: "one", operation: "add" }, draw = await d.createRenderPipelineAsync({ layout: "auto", vertex: { module: view, entryPoint: "vs" }, fragment: { module: view, entryPoint: "fs", targets: two.map(() => ({ format: "rgba16float", blend: { color: sum, alpha: sum } })) }, primitive: { topology: "triangle-strip" } });
+    const drawn = (a, b) => {
+      const group = d.createBindGroup({ layout: draw.getBindGroupLayout(0), entries: [a, b].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+      return () => {
+        const t = enc.beginRenderPass({ colorAttachments: two.map((q) => ({ view: q.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] })) });
+        t.setPipeline(draw);
+        t.setBindGroup(0, group);
+        t.draw(4, many * 3);
+        t.end();
+      };
+    }, one = drawn(p, v);
+    const over_ = await make(`@group(0) @binding(0) var a:texture_2d<f32>;@group(0) @binding(1) var b:texture_2d<f32>;@group(0) @binding(2) var<storage,read_write> o:array<vec4i>;@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) g:vec3u){if(g.x>=${N.w}u||g.y>=${N.h}u){return;}let t=vec2i(g.xy)/N.xy;let z=t.y*${N.t[0]}+t.x;if(z>=N.z){return;}let c=vec3i(vec2i(g.xy)-t*N.xy,z);o[at(c)]=vec4i((textureLoad(a,vec2i(g.xy),0)+textureLoad(b,vec2i(g.xy),0))*16384.);}`, [two[0], two[1], grid]);
+    submit(() => go(seed, many / 64));
+    await done();
+    r.drawn = await often(() => submit(() => {
+      one();
+      go(over_, N.w / 8, N.h / 8);
+    }), done);
+    r.stepDrawn = await often(() => submit(() => {
+      one();
+      go(over_, N.w / 8, N.h / 8);
+      for (let i = 0; i < ROUNDS; i++) round();
+      go(backRandom, many / 64);
+    }), done);
+    submit(() => {
+      go(seed, many / 64);
+      sort();
+    });
+    await done();
+    r.drawnSorted = await often(/* @__PURE__ */ ((f) => () => submit(() => {
+      f();
+      go(over_, N.w / 8, N.h / 8);
+    }))(drawn(p2, v2)), done);
+    for (const q of all) q.destroy();
+    return r;
   };
-  var NAMES = { splat: "Water into cubes", back: "Cubes to water", smooth: "One pressure round" };
+  var ROWS = [["splat", "Water into cubes", "", "splat", "splat"], ["order", "The same, in order", "", "sorted", "sorted"], ["light", "A lighter kind", "", "light", "gather"], ["lightorder", "Lighter, in order", "", "lightSorted", void 0], ["drawn", "Drawn", "", void 0, "drawn"], ["drawnorder", "Drawn, in order", "", void 0, "drawnSorted"], ["sort", "Putting in order", "", void 0, "sort"], ["back", "Cubes to water", "", "back", "back"], ["round", "One pressure round", "", "round", "round"], ["step", "A whole step", "", "step", "step"], ["stepdrawn", "A whole step, drawn", "", void 0, "stepDrawn"]];
   $("test").onclick = async () => {
     const btn = $("test"), said = [];
     btn.disabled = true;
     $("result").hidden = false;
     $("rows").replaceChildren();
-    $("text").textContent = "Working";
-    const cv = document.createElement("canvas"), g = cv.getContext("webgl2", { powerPreference: "high-performance" }), info = g?.getExtension("WEBGL_debug_renderer_info"), chip = g ? String(g.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : g.RENDERER)).replace(/^ANGLE \(|, OpenGL.*$/g, "") : "no WebGL2";
+    $("text").textContent = "Working. Leave this page open.";
+    const g = document.createElement("canvas").getContext("webgl2", { powerPreference: "high-performance" }), info = g?.getExtension("WEBGL_debug_renderer_info"), chip = g ? String(g.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : g.RENDERER)).replace(/^ANGLE \(|, OpenGL.*$/g, "") : "no WebGL2";
     let dev, why = "";
     try {
       const gpu = navigator.gpu, ad = await gpu?.requestAdapter({ powerPreference: "high-performance" });
@@ -362,44 +515,42 @@ ${code}` : code;
         const l = ad.limits;
         dev = await ad.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: Math.min(l.maxStorageBufferBindingSize, 1 << 28), maxBufferSize: Math.min(l.maxBufferSize, 1 << 28) } });
         dev.addEventListener("uncapturederror", (e) => {
-          why ||= String(e.error.message).slice(0, 160);
+          if (!why.includes("!")) why += ` ! ${String(e.error.message).slice(0, 200)}`;
           console.error(e.error.message);
         });
-        said.push(`limits ${Math.round(l.maxStorageBufferBindingSize / 1048576)} MB${ad.features.has("subgroups") ? ", subgroups" : ""}${ad.features.has("shader-f16") ? ", f16" : ""}`);
       }
     } catch (e) {
       why = String(e).slice(0, 120);
     }
     for (const [name, n, many] of SIZES) {
-      btn.textContent = `Testing box ${name}`;
+      btn.textContent = `Testing ${name}, ${name === "64" ? "part 1" : "part 2"} of 2`;
       await nap();
       let a, b;
       try {
         if (g) a = await old(new Card(g), n, many);
       } catch (e) {
-        why += ` GL: ${String(e).slice(0, 80)}`;
+        why += ` GL: ${String(e).slice(0, 120)}`;
       }
       await nap();
       try {
         if (dev) b = await neu(dev, n, many);
       } catch (e) {
-        why += ` GPU: ${String(e).slice(0, 80)}`;
+        why += ` GPU: ${String(e).slice(0, 160)}`;
       }
       const part = [];
-      for (const k of ["splat", "back", "smooth"]) {
-        const tr = document.createElement("tr");
-        for (const x of [`${NAMES[k]}, ${name}`, a ? ms(a[k]) : "-", b ? ms(b[k]) : "-"]) {
+      for (const [id, words, , x, y] of ROWS) {
+        const l = x && a ? a[x] : void 0, r = y && b ? b[y] : void 0, tr = document.createElement("tr");
+        for (const q of [`${words}, ${name}`, l === void 0 ? "" : ms(l), r === void 0 ? "" : ms(r)]) {
           const td = document.createElement("td");
-          td.textContent = x;
+          td.textContent = q;
           tr.append(td);
         }
-        if (a && b) tr.className = b[k] < a[k] ? "good" : "slow";
         $("rows").append(tr);
-        part.push(`${k} ${a ? ms(a[k]) : "-"}/${b ? ms(b[k]) : "-"}`);
+        part.push(`${id} ${l === void 0 ? "-" : ms(l)}/${r === void 0 ? "-" : ms(r)}`);
       }
       said.push(`${name}: ${part.join(", ")}`);
     }
-    $("text").textContent = `Water engines on ${chip}, ms WebGL2/WebGPU. ${said.join(". ")}.${why ? ` Note: ${why}` : ""}`;
+    $("text").textContent = `Water engines 2 on ${chip}, ms WebGL2/WebGPU. ${said.join(". ")}.${why ? ` Note: ${why}` : ""}`;
     btn.disabled = false;
     btn.textContent = "Run it again";
   };
