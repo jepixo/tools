@@ -12,7 +12,7 @@ export interface Choice { id: string; name: string; names: string[]; reset: numb
 export interface Ctx { /** Whether an output is wired to something. */ uses(id: string): boolean;
   o: Opts; /** The code of an input. */ i: Record<string, string>; /** Whether something is wired in. */ on: (id: string) => boolean;
   /** Keeps a value under a short name. */ keep: (t: string, code: string) => string; put: (code: string) => void; /** The inputs as a function that can be called again, with a variable for each. */ fn: (ids: string[]) => { call: string; got: string[] }; /** The same as code that gives one value beside the pixel. */ beside: (id: string) => string;
-  world: boolean; sunk: boolean; /** It colours a fire. */ burns: boolean; /** The code of a picture's texture. */ pic: (id: string) => string; curve: () => string; dial: (id: string) => string; text: (id: string) => string; num: (id: string) => number; say: (id: string) => string;
+  world: boolean; sunk: boolean; /** It colours a fire. */ burns: boolean; /** The code of a picture's texture. With `small` it also has halves, quarters and so on of itself, for reading what is there on the whole. */ pic: (id: string, small?: boolean) => string; curve: () => string; dial: (id: string) => string; text: (id: string) => string; num: (id: string) => number; say: (id: string) => string;
   bundle: (id: string) => Bundle | undefined; closure: (id: string) => string | undefined; zone: () => string; pair: () => { zone: string; ins: (id: string) => string } | undefined; code: string; random: string;
 }
 export type Bundle = (item: string) => string | undefined;
