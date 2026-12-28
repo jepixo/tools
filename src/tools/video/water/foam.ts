@@ -36,6 +36,8 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(F,f,0),v=texelFetch
     {vec2 z=vec2(N.n.xz),e=vec2(1.3,0.),q=p.xz/z;vec2 g=vec2(texture(LAY,q+e.xy/z).x-texture(LAY,q-e.xy/z).x,texture(LAY,q+e.yx/z).x-texture(LAY,q-e.yx/z).x);float m=length(g);if(m>1e-3)to.xz+=g/m*min(m*.35,.1)*(1.-smoothstep(.7,1.5,texture(LAY,q).x)*1.6)/H;}
    v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
   else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.3+.7*big),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
+  // What drifts back to where a paddle pushes would pile up there.
+  if(all(greaterThan(p.xyz,QA))&&all(lessThan(p.xyz,QB)))p.w-=DT*3.;
   p.xyz+=v.xyz*DT;float d=tri(W,p.xyz,N).w;if(d<0.){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}p.xyz+=normalize(g+1e-5)*-d;v.xyz*=.5;if(full<.3)p.w-=DT*5.;}
   vec3 lo=vec3(1.02),hi=vec3(N.n)-1.02;for(int i=0;i<3;i++){if(p[i]<lo[i]){if(LO[i]>.5){p[i]=lo[i];v[i]=max(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}if(p[i]>hi[i]){if(HI[i]>.5){p[i]=hi[i];v[i]=min(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}}
   o=p;o2=v;}`;
