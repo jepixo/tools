@@ -2,7 +2,8 @@ import { type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { FABRICS } from '../../src/tools/video/cloth/fabrics';
 import { dress, sewShirt, shirtOf, weigh } from '../../src/tools/video/cloth/dress';
-import { clothAt, piecesOf } from '../../src/tools/video/cloth/nodes';
+import { clothAt, flatOf, piecesOf } from '../../src/tools/video/cloth/nodes';
+import { moved, placeOn, reachOf, readCut, type Cutting } from '../../src/tools/video/cloth/pattern';
 import type { ColourNode } from '../../src/tools/video/nodes';
 import '../../src/tools/video/render/nodes';
 import { pose, readBody, skin } from '../../src/tools/video/cloth/person';
@@ -154,4 +155,11 @@ test('clothes are taken in at one place, and let out at another', () => {
   test.setTimeout(240_000); /* How wide a piece is between two heights, in the middle of the body. */ const wide = (c: Solver, piece: number, low: number, high: number) => { const l = points(c, piece).filter((p) => p[1] > low && p[1] < high && Math.abs(p[0]) < 0.3); return Math.max(...l.map((p) => p[2])) - Math.min(...l.map((p) => p[2])); }, around = (id: string, v: Record<string, number>, low: number, high: number) => wide(ready(id, v).to(100), 0, low, high);
   const waist = [0, 1, 2].map((x) => around('jacket', { 'g.waist': x }, 0.98, 1.05)); expect(waist[0]).toBeLessThan(waist[1] - 0.03); expect(waist[2]).toBeGreaterThan(waist[1]);
   /* Nothing changes elsewhere, and a dial that rests changes nothing at all. */ const chest = [0, 1].map((x) => around('jacket', { 'g.waist': x }, 1.25, 1.32)); expect(Math.abs(chest[0] - chest[1])).toBeLessThan(0.05); const a = ready('jacket', { 'g.waist': 1 }).to(40), b = ready('jacket').to(40); expect(Array.from(a.x)).toEqual(Array.from(b.x));
+});
+test('clothes are laid flat, and cut anew where an outline was moved', () => {
+  test.setTimeout(240_000); const l = settled(drape([newNode()], CLOTH_SETS.find((x) => x.id === 'trousers')!).list), legs = l.find((n) => n.op === 'clothpiece')!, sim = l.find((n) => n.op === 'clothsim')!, all = flatOf(l, legs); expect(all.map((p) => p.name)).toEqual(['Right front leg', 'Right back leg', 'Left front leg', 'Left back leg']); expect(all[0].twin).toEqual({ name: 'Left front leg', flip: true });
+  /* Threads are as long flat as they are worn, but for a little that no body allows. */ const made = piecesOf(l, sim)[0].laid!, reach = reachOf(made), p = made.panels![0], at = placeOn(all[0]); let off = 0; for (let j = 0; j < p.ny; j++) { const a = at(0.5, j / p.ny), b = at(0.5, (j + 1) / p.ny), i = p.o + j * (p.nx + 1) + p.nx / 2; off += Math.abs(Math.hypot(a[0] - b[0], a[1] - b[1]) / reach(Math.floor(i), Math.floor(i) + p.nx + 1) - 1) / p.ny; } expect(off).toBeLessThan(0.06);
+  /* Shorts: the hems of both legs go up, on both sides of the body. */ let c: Cutting = { pieces: {} }; for (const name of ['Right front leg', 'Right back leg']) for (const t of [0, 1]) c = moved(c, all, name, { side: 0, t, by: [0, 40] }); expect(Object.keys(c.pieces).length).toBe(4); expect(readCut(JSON.stringify(c))).toEqual(c); expect(readCut('{"pieces":{"a":{"moves":[{"side":9}]}}}')).toEqual({ pieces: {} });
+  const cut = [...l.map((n) => (n === legs ? { ...n, ins: { ...n.ins, cut: 'paper:t' } } : n)), { ...newNode(), id: 'paper', kind: 'shade', op: 'clothcut', ins: {}, say: { cut: JSON.stringify(c) } } as ColourNode], less = piecesOf(cut, sim)[0].laid!; expect(Math.min(...less.x.filter((_, i) => i % 3 === 1))).toBeGreaterThan(0.42); expect(less.panels![0].ny).toBeLessThan(p.ny * 0.75);
+  /* An empty pattern changes nothing. */ expect(piecesOf(cut.map((n) => (n.id === 'paper' ? { ...n, say: {} } : n)), sim)[0].laid!.x).toEqual(made.x);
 });
