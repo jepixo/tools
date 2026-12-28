@@ -35,7 +35,7 @@ export class Runs {
     let b = this.runs.get(key); const had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const card = this.start(); if (!card) return undefined;
     const time = kind.timing(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, frame = kind.frame(now, sim, card, q), sig = kind.words(q, now).run;
     if (b && b.frame !== frame) { this.drop(key); b = undefined; }
-    if (!b) { const work = kind.make(card, now, sim, q); if (!work) return undefined; b = { work, frame, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: 0 }; this.runs.set(key, b); this.few(); }
+    if (!b) { const work = kind.make(card, now, sim, q); if (!work) return undefined; b = { work, frame, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), /* The newest one, or it would be the first to be let go. */ used: ++this.turn }; this.runs.set(key, b); this.few(); }
     b.used = ++this.turn; const run = b, { work } = b, live = q.how === 'live', over = () => { work.reset(); run.skip = 0; run.clean = true; run.sig = sig; };
     const step = () => { const i = work.steps + run.skip - pre, m = q.at(q.from + Math.max(0, i) / time.rate), s = kind.sim(m, q.step.id); if (s) work.step(m, q, i / time.rate + time.before, kind.timing(m, s).speed / time.rate); };
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else over(); }
