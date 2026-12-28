@@ -1,3 +1,4 @@
+import type { Shot } from '../fire/fires';
 import type { Grid, V3 } from '../fire/grid';
 import { turned } from '../fire/look';
 import { FORCE_KINDS, SHAPE_KINDS, type Force, type Shape } from '../fire/solver';
@@ -11,6 +12,8 @@ import { EACH, cubesOf, longOf, roomOf, type Pool, type Source, type Tank } from
  *  Each particle also knows how the flow turns and stretches around it (APIC, Jiang and others, 2015) and keeps its own speed as well (as in Fei and others, 2021), so there is less noise and swirls stay.
  *
  *  Metres and seconds outside, cubes and seconds inside, with one row of cubes around the box as its walls: the floor is at y = 1. */
+/** A picture that water is made of is kept with so many points each way. */
+const PICTURE = 512;
 const ROWS = 6, SRC = 10, SOURCES = 4, WAVES = 2, BLOCKS = 4, DRAINS = 2, FORCES = 6;
 /** Whole numbers stand for speeds and shares while particles add them up. */
 const SPEED = 4096, SHARE = 262144;
@@ -58,7 +61,7 @@ fn rim(c:vec3i)->bool{return any(c<=vec3i(0))||any(c>=N-1);}`;
     kit.also('SUM', kit.store('SUMS', cells * 8, 'i32', 4), 'atomic<i32>'); const lot = kit.store('OFF', blocks + 1, 'u32', 4); kit.also('COUNT', lot, 'atomic<u32>'); kit.store('OVER', sums, 'u32', 4); kit.store('ON', blocks * 3, 'u32', 4); kit.store('LIST', blocks, 'u32', 4);
     // The surface, on cubes half as wide: how far it is, and how many particles say so. And which particles are in which cube.
     kit.store('Y', cells * 8, 'u32', 4); kit.store('IDX', this.cap, 'u32', 4);
-    this.meta = kit.store('META', 8, 'u32', 4); kit.also('METAS', this.meta, 'atomic<u32>'); kit.store('BUB', BUBBLES, 'Bub', 32); kit.store('BUBN', 4, 'atomic<u32>', 4); this.args = kit.store('ARGS', 16, 'u32', 4, GPUBufferUsage.INDIRECT);
+    this.meta = kit.store('META', 8, 'u32', 4); kit.also('METAS', this.meta, 'atomic<u32>'); kit.store('BUB', BUBBLES, 'Bub', 32); kit.store('PIC', PICTURE ** 2 / 4, 'u32', 4); kit.store('BUBN', 4, 'atomic<u32>', 4); this.args = kit.store('ARGS', 16, 'u32', 4, GPUBufferUsage.INDIRECT);
     this.build(); this.reset();
   }
   get bytes() { return this.kit.bytes; } get said() { return this.kit.said; }
@@ -79,9 +82,12 @@ fn rim(c:vec3i)->bool{return any(c<=vec3i(0))||any(c>=N-1);}`;
     both('birth', `// writes P\n${GO}${WORLD}${SWIRL}${BODY('SO', 'mouth')}fn even(i:u32,k:u32)->vec3f{return vec3f(vec3u(i)*vec3u(3679390609u,3152041523u,2700274805u)+k*2654435769u)/4294967296.;}
 fn main(${EACH_}){let m=g.y*262144u+g.x;if(m>=Q.BORN){return;}var o=0;var left=i32(m);for(var j=0;j<Q.SON;j++){let much=i32(Q.SO[j*${SRC}+7].x);if(left<much){o=j*${SRC};break;}left-=much;o=-1;}if(o<0){return;}
   let id=u32(Q.SO[o+6].w)+u32(left);let k=i32(Q.SO[o].x);let r=Q.SO[o+5].xyz;let e=even(id,u32(Q.SO[o+9].x));var q=e*2.-1.;let t=6.2831853*e.x;let c=vec2f(cos(t),sin(t));
-  if(k==0){q=vec3f(c*sqrt(max(0.,1.-q.z*q.z)),q.z)*pow(e.y,.33333)*r;}else if(k==2){let w=c*sqrt(e.y);q=vec3f(w.x,q.z,w.y)*r;}else if(k==3){let s=6.2831853*e.z;let w=sqrt(e.y)*r.y;q=vec3f(c.x*(r.x+cos(s)*w),sin(s)*w,c.y*(r.z+cos(s)*w));}else if(k==4){let w=pow(e.z,.33333);q=vec3f(c.x*sqrt(e.y)*w,1.-2.*w,c.y*sqrt(e.y)*w)*r;}else{q*=r;}
+  if(k==0){q=vec3f(c*sqrt(max(0.,1.-q.z*q.z)),q.z)*pow(e.y,.33333)*r;}else if(k==2){let w=c*sqrt(e.y);q=vec3f(w.x,q.z,w.y)*r;}else if(k==3){let s=6.2831853*e.z;let w=sqrt(e.y)*r.y;q=vec3f(c.x*(r.x+cos(s)*w),sin(s)*w,c.y*(r.z+cos(s)*w));}else if(k==4){let w=pow(e.z,.33333);q=vec3f(c.x*sqrt(e.y)*w,1.-2.*w,c.y*sqrt(e.y)*w)*r;}
+  else if(k==5){var ok=false;for(var j=0u;j<24u;j++){let h=even(id*24u+j,u32(Q.SO[o+9].x)).xy;let a=vec2u(h*${PICTURE}.);let b=a.y*${PICTURE}u+a.x;if(((PIC[b/4u]>>((b&3u)*8u))&255u)>127u){q=vec3f(h*2.-1.,q.z)*r;ok=true;break;}}if(!ok){return;}}else{q*=r;}
   let rows=Q.SO[o+9].w;if(rows>0.){let w=vec3i(N-2)*2;let l=left/(w.x*w.z);let c=vec3i(left,l,7);let e=(vec3f(h13(c,1),h13(c,2),h13(c,3))-.5)*vec3f(.8,select(.5,0.,l==0),.8);q=vec3f((f32(left%w.x)+.5+e.x)*2./f32(w.x)-1.,1.-(f32(l)+.5+e.y)*2./rows,(f32((left/w.x)%w.z)+.5+e.z)*2./f32(w.z)-1.)*r;}
   let go=Q.SO[o+6].xyz;let x=Q.SO[o+1].xyz+Q.SO[o+2].xyz*q.x+Q.SO[o+3].xyz*q.y+Q.SO[o+4].xyz*q.z;var p=(x+vec3f(Q.SZ.x*.5,0.,Q.SZ.z*.5))/Q.H+1.;p+=go*Q.SO[o+7].y*(f32(id*2313257605u)/4294967296.);let level=Q.SO[o+8];var d:Drop;d.x=p;d.v=go;d.air=Q.SO[o+7].z;d.age=0.;let wild=Q.SO[o+9].y;if(wild>0.){d.v+=swirl(p,go,min(r.x,r.z)/Q.H,wild,-mouth(o,x)/Q.H);}
+  // What melts comes loose from its lower edge up. Until then its air says below 0 for how long it still waits.
+  let melt=Q.SO[o+7].w;if(melt>0.){d.v=vec3f(0.);d.air=-melt*clamp(.1+.42*(q.y/r.y*.5+.5)+.55*(.5+.9*noise(vec3f(x.x*9.,x.y*2.,x.z*4.),25)),.01,1.);}
   if(dot(x,level.xyz)>level.w||W[at(vec3i(p))].w<-.3||any(p<vec3f(1.01))||any(p>vec3f(N)-1.01)||D[at1(vec3i(p))+DN*2]>2.5){return;}let to=atomicAdd(&METAS[0],1u);if(to<CAP){P[to]=d;}}`);
     /** Still water starts with particles near its surface only. */
     one('still', `// writes D\n${WORLD}fn main(${EACH_}){let t=vec3i(g);if(any(t>=DC*4)){return;}for(var j=0;j<Q.SON;j++){let o=j*${SRC};if(Q.SO[o+9].z<.5){continue;}let l=Q.SO[o+8];let deep=(l.w-dot(world(vec3f(t*2)+1.),l.xyz))/Q.H;let solid=W[at(t*2)].w;D[of_(t,DC)+DN*2]=select(0.,select(2.,3.,deep>8.&&solid>8.),deep>6.&&solid>6.);}}`, '4,4,4');
@@ -179,7 +185,7 @@ fn main(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) li:u32)
     both('move', `// writes P\n${AXIS}${WORLD}${SOLID}fn far(p:vec3f)->f32{let i=floor(p-.5);let f=p-.5-i;let c=vec3i(i);var s=0.;for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);let w=mix(1.-f,f,vec3f(o));s+=w.x*w.y*w.z*min(W[at(c+o)].w,9.);}return s;}\n${FLOW('2')}${BODY('DR', 'drain')}
 fn some(p:vec3f)->f32{let i=floor(p-.5);let f=p-.5-i;let c=vec3i(i);var s=0.;for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);let w=mix(1.-f,f,vec3f(o));s+=w.x*w.y*w.z*F[at(c+o)];}return s;}
 fn soft(p:vec3f)->f32{let i=floor(p-.5);let f=p-.5-i;let c=vec3i(i);var s=0.;for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);let w=mix(1.-f,f,vec3f(o));s+=w.x*w.y*w.z*F[at(c+o)+CELLS*4];}return s;}
-fn main(${EACH_}){${DROP_}var d=P[i];let p=d.x;var was=vec3f(0.);var now=vec3f(0.);var C=array<vec3f,3>(vec3f(0.),vec3f(0.),vec3f(0.));
+fn main(${EACH_}){${DROP_}var d=P[i];if(d.air<0.){d.air=min(d.air+Q.DT,0.);d.v=vec3f(0.);d.c=vec4u(0u);P[i]=d;return;}let p=d.x;var was=vec3f(0.);var now=vec3f(0.);var C=array<vec3f,3>(vec3f(0.),vec3f(0.),vec3f(0.));
   for(var s=0;s<3;s++){var q=p-.5;q[s]+=.5;let i0=floor(q);let t=q-i0;for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);let w=mix(1.-t,t,vec3f(o));let e=vec3f(o)*2.-1.;let a=at(vec3i(i0)+o);let u=U[a+CELLS*2][s];let m=w.x*w.y*w.z;now[s]+=m*u;was[s]+=m*U[a][s];C[s]+=u*vec3f(e.x*w.y*w.z,w.x*e.y*w.z,w.x*w.y*e.z);}}
   var v=mix(now,d.v+now-was,Q.LIVELY);let full=some(p);// The flow moves on with the water. Looking half a step ahead in a flow that is held still would feed every small wave on a falling stream until it tears it apart.
   // Only where it runs into something slower does it look ahead, or in a long step it would be inside before it is held back.
@@ -230,7 +236,11 @@ fn main(${EACH_}){${DROP_}var d=P[i];let p=d.x;var was=vec3f(0.);var now=vec3f(0
 fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k,B);let p=vec3f(c);var o=vec4f(1.,1.,1.,near(p+.5));for(var i=0;i<3;i++){if(wall(c)||wall(c-AX[i])){o[i]=0.;continue;}var f=vec3f(.5);f[i]=0.;if(o.w<3.){o[i]=clamp(near(p+f)+.5,0.,1.);}if(o[i]<.02){o[i]=0.;}}W[k]=o;}`);
   }
 
+  private seen?: Shot;
+  /** The picture that a shape is made of. Only how much there is of it counts. */
+  private see(x: Shot) { this.seen = x; const o = new Uint8Array(PICTURE ** 2); for (let j = 0; j < PICTURE; j++) for (let i = 0; i < PICTURE; i++) o[j * PICTURE + i] = x.d[(Math.floor(((j + 0.5) * x.h) / PICTURE) * x.w + Math.floor(((i + 0.5) * x.w) / PICTURE)) * 4 + 3]; this.d.queue.writeBuffer(this.buffer('PIC'), 0, o); }
   step(s: Pool, dt: number) {
+    if (s.shot && s.shot !== this.seen) this.see(s.shot);
     const { d, levels, k, twice } = this, { flow } = s, T = Number, t = this.tank, lean = ((t.slope ?? 0) * Math.PI) / 180, born = this.pour(s, dt);
     this.ask(s, dt, [-Math.sin(lean) * flow.gravity, -Math.cos(lean) * flow.gravity, 0], born, T);
     const e = d.createCommandEncoder(), p = e.beginComputePass(); p.setBindGroup(1, this.asks); const { go, by, wide } = this.ways(p), ps = 0, bs = 4, size = (l: Level) => l.b as [number, number, number], two = (n: string) => twice[n][this.turn];
@@ -287,7 +297,7 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
   /** Lets water in, as a list of how many each source brings now. */
   private lets: { q: Source; shape: Shape; now: number; first: number; fresh: number; level: number[]; seed: number; /** Still water lies in this many layers, so that its surface is flat. */ rows: number }[] = [];
   private pour(s: Pool, dt: number) {
-    const t = this.tank, lean = ((t.slope ?? 0) * Math.PI) / 180, up = [Math.sin(lean), Math.cos(lean)]; this.lets = []; let all = 0; for (const q of s.sources) if (q.on && q.kind === 'pool') this.deep = (dt * Math.sqrt(2 * s.flow.gravity * this.size[1])) / this.h < 10; const rough = s.sources.reduce((a, q) => (q.on && q.kind === 'flow' ? Math.max(a, (q.wild ?? 0) * 0.09) : q.on && q.kind !== 'pool' ? 1 : a), 0); this.air = this.bubbly ? 0.785 * (1 + 3.375 * Math.exp(-70 * rough)) : 0;
+    const t = this.tank, lean = ((t.slope ?? 0) * Math.PI) / 180, up = [Math.sin(lean), Math.cos(lean)]; this.lets = []; let all = 0; if (s.sources.some((q) => q.kind === 'fill' && q.melt)) this.band = false; for (const q of s.sources) if (q.on && q.kind === 'pool') this.deep = (dt * Math.sqrt(2 * s.flow.gravity * this.size[1])) / this.h < 10; const rough = s.sources.reduce((a, q) => (q.on && q.kind === 'flow' ? Math.max(a, (q.wild ?? 0) * 0.09) : q.on && q.kind !== 'pool' ? 1 : a), 0); this.air = this.bubbly ? 0.785 * (1 + 3.375 * Math.exp(-70 * rough)) : 0;
     s.sources.forEach((q, i) => {
       if (!q.on || q.kind === 'wave' || this.lets.length >= SOURCES) return; const pool = q.kind === 'pool', shape = pool ? this.still(q.much) : q.kind === 'flow' ? this.stout(q.shape) : q.shape, filled = pool ? 1 : (s.filled ?? 1), room = (roomOf(shape, filled) / this.h ** 3) * EACH, layers = pool && !lean ? Math.max(1, Math.round((Math.min(q.much, this.size[1]) / this.h) * 2)) : 0, many = layers ? layers * 4 * (this.n[0] - 2) * (this.n[2] - 2) : pool ? room : q.kind === 'fill' ? room * Math.min(1, q.much) : (room * Math.hypot(...q.push) * dt * q.much) / Math.max(this.h, longOf(shape, q.push, filled));
       this.owed[i] = (this.owed[i] ?? 0) + many; const now = Math.min(this.cap, Math.floor(this.owed[i])); this.owed[i] -= Math.floor(this.owed[i]); if (now < 1) return;
@@ -302,7 +312,7 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
     const pull = flow.tension > 0 ? (Math.min(flow.tension, (this.free * this.h ** 3) / (10 * Math.PI * dt * dt)) * dt) / this.h ** 3 : 0;
     f.set([...G, dt, T(t.sides), T(t.floor), T(t.sides), this.h, T(t.sides), T(t.top), T(t.sides), this.time, ...this.size], 0); i[15] = Math.round(s.seed); f.set([flow.lively, flow.drag, pull, this.crowd, EACH, Math.cos(((flow.angle ?? 60) * Math.PI) / 180), (pull * dt * this.steady) / 2, this.air], 16); i.set([born, this.lets.length, waves.length, Math.min(FORCES, s.forces.length), Math.min(DRAINS, s.drains.length), Math.min(BLOCKS, s.blocks.length)], 24); f.set([0, 0.25], 30);
     f.set([thick, 4 / (low + high) ** 2, ((high - low) / (high + low)) ** 2, 0], 32); let at = 36; const put = (l: number[][], each: number, most: number) => { l.slice(0, most).forEach((x, j) => f.set(x, at + j * each * 4)); at += each * most * 4; };
-    put(this.lets.map((l) => [...rows(l.shape), ...l.q.push.map((x) => x / this.h), l.first, l.now, l.fresh, l.q.air ?? 0, 0, ...l.level, l.seed, l.q.kind === 'flow' ? (l.q.wild ?? 0) : 0, l.q.kind === 'pool' && this.band && this.deep ? 1 : 0, l.rows]), SRC, SOURCES);
+    put(this.lets.map((l) => [...rows(l.shape), ...l.q.push.map((x) => x / this.h), l.first, l.now, l.fresh, l.q.air ?? 0, l.q.kind === 'fill' ? (l.q.melt ?? 0) : 0, ...l.level, l.seed, l.q.kind === 'flow' ? (l.q.wild ?? 0) : 0, l.q.kind === 'pool' && this.band && this.deep ? 1 : 0, l.rows]), SRC, SOURCES);
     put(waves.map((q) => [...rows(q.kind === 'flow' ? this.stout(q.shape) : q.shape), ...q.push.map((x) => (x * (q.kind === 'flow' ? 1 : q.much)) / this.h), q.kind === 'flow' ? 2 + (q.wild ?? 0) : Math.sin((this.time * 2 * Math.PI) / Math.max(0.05, q.beat ?? 2))]), ROWS + 1, WAVES);
     put(s.forces.map((x) => [...x.pos, FORCE_KINDS.indexOf(x.kind), ...x.dir, x.radius, x.power, x.grain, x.pace, 0]), 3, FORCES); put(s.drains.map((x) => rows(x.shape)), ROWS, DRAINS); put(s.blocks.map((x) => { const was = this.stood.get(x.id), r = turned(x.shape.turn), v = was ? x.shape.pos.map((y, j) => (y - was.pos[j]) / dt / this.h) : [0, 0, 0], w = [0, 0, 0]; if (was) { const q = turned(was.turn); for (let j = 0; j < 3; j++) { const a = q[j], b = r[j]; w[0] += (a[1] * b[2] - a[2] * b[1]) / 2 / dt; w[1] += (a[2] * b[0] - a[0] * b[2]) / 2 / dt; w[2] += (a[0] * b[1] - a[1] * b[0]) / 2 / dt; } } return [...rows(x.shape), ...v, 0, ...w, 0]; }), ROWS + 2, BLOCKS); this.stood = new Map(s.blocks.map((x) => [x.id, { pos: x.shape.pos, turn: x.shape.turn }])); this.d.queue.writeBuffer(this.params, 0, a);
   }

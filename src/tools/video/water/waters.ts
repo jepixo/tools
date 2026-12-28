@@ -20,7 +20,7 @@ class WaterWork implements Work {
   /** The bubbles in it, four numbers each: place and size in metres. */ bubbles() { return this.water instanceof FineWater ? this.water.bubbles() : undefined; }
   step(l: ColourNode[], q: Ask, time: number, dt: number) {
     const sim = poolOf(l, q.step.id)!; if (q.picture && q.picture !== this.shot) { this.shot = q.picture; this.stuff = bringIn(this.card, this.stuff, q.picture); const { d } = q.picture; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++; this.filled = n / (d.length / 4); }
-    if (this.water instanceof FineWater) this.water.quick = q.how === 'live'; this.made++; this.owed += dt; if (this.pairs && this.water.steps && this.made % 2) return; const all = this.owed; this.owed = 0; for (let i = 0; i < this.turns; i++) this.water.step({ ...poolAt(l, sim, time + (dt * i) / this.turns, this.water.steps === 0, all / this.turns, half(l, q)), tank: this.water.tank, picture: this.stuff, filled: this.filled }, all / this.turns);
+    if (this.water instanceof FineWater) this.water.quick = q.how === 'live'; this.made++; this.owed += dt; if (this.pairs && this.water.steps && this.made % 2) return; const all = this.owed; this.owed = 0; for (let i = 0; i < this.turns; i++) this.water.step({ ...poolAt(l, sim, time + (dt * i) / this.turns, this.water.steps === 0, all / this.turns, half(l, q)), tank: this.water.tank, picture: this.stuff, shot: this.shot, filled: this.filled }, all / this.turns);
   }
   paint(l: ColourNode[], q: Ask, w: number, h: number) {
     if (q.behind && q.behind !== this.seen) { this.seen = q.behind; this.back = bringIn(this.card, this.back, q.behind, true); } if (q.under) this.under = bringIn(this.card, this.under, q.under, true);

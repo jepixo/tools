@@ -1,4 +1,5 @@
 import { Card, gridOf, type Grid, type Pair, type Tex, type V3, type Val } from '../fire/grid';
+import type { Shot } from '../fire/fires';
 import { turned } from '../fire/look';
 import { Foam, type Froth } from './foam';
 import { FORCE_KINDS, SHAPE_KINDS, type Force, type Shape } from '../fire/solver';
@@ -17,7 +18,7 @@ export interface Block { /** Stays the same while it moves, so its speed is know
 export interface Drain { shape: Shape }
 export interface Tank { size: V3; /** Cubes along the longest side. */ detail: number; /** How much its floor rises from left to right, in degrees, as a beach does. */ slope?: number; floor: boolean; sides: boolean; top: boolean; /** The most particles there can be, and flakes of foam. */ most: number; flakes?: number }
 export interface Flow { /** Metres a second every second, downwards. */ gravity: number; /** 1 keeps all splashes, 0 is calm and thick. */ lively: number; /** How thick it is, in square metres a second. Honey is about 0.01, but in a big box it needs more to look like it. */ thick: number; /** How much the surface pulls itself together, in cubic metres a second squared: 0.000072 for water, half of that for honey. */ tension: number; /** The angle at which it meets a wall, in degrees: small when it spreads out on it, over 90 when it draws itself into beads. */ angle?: number; drag: number; rounds: number }
-export interface Pool { tank: Tank; flow: Flow; sources: Source[]; forces: Force[]; blocks: Block[]; drains: Drain[]; /** White water, if there is any. */ froth?: Froth; seed: number; /** What a shape is made of: how much is in it, in its alpha. */ picture?: Tex; /** The share of that picture that is filled. */ filled?: number }
+export interface Pool { tank: Tank; flow: Flow; sources: Source[]; forces: Force[]; blocks: Block[]; drains: Drain[]; /** White water, if there is any. */ froth?: Froth; seed: number; /** What a shape is made of: how much is in it, in its alpha. */ picture?: Tex; /** The same picture as points, for whoever cannot use a texture. */ shot?: Shot; /** The share of that picture that is filled. */ filled?: number }
 
 export const MOST_BLOCKS = 4, MOST_FORCES = 6, MOST_DRAINS = 2, MOST_WAVES = 2, EACH = 8;
 const ROWS = 6;
