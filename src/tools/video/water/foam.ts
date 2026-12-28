@@ -13,7 +13,8 @@ const FLOW = 'vec3 flow(sampler2D s,vec3 p){return vec3(tri(s,p+vec3(.5,0.,0.),N
 const AIR = `uniform sampler2D U,B,T,W;uniform Grid N;uniform float H;out vec4 o;void main(){ivec3 c=cell(N);o=vec4(0.);vec4 b=get(B,c,N);if(b.x<.08)return;const ivec2 e=ivec2(1,0);
   // What had to be taken out of the flow in this step, and how much it turns.
   float hit=abs(get(T,c,N).y)*H,open=0.;for(int i=0;i<6;i++){ivec3 d=ivec3(0);d[i>>1]=(i&1)*2-1;open=max(open,1.-get(B,c+d,N).x);}
-  vec3 x=get(U,c+e.xyy,N).xyz-get(U,c-e.xyy,N).xyz,y=get(U,c+e.yxy,N).xyz-get(U,c-e.yxy,N).xyz,z=get(U,c+e.yyx,N).xyz-get(U,c-e.yyx,N).xyz;vec3 v=(get(U,c,N).xyz+vec3(get(U,c+e.xyy,N).x,get(U,c+e.yxy,N).y,get(U,c+e.yyx,N).z))*.5*H;
+  // Over some centimetres, however small the cubes are, or a finer beach would have less foam.
+  int D=H>.012?clamp(int(.05/H+.5),1,4):1;vec3 x=get(U,c+e.xyy*D,N).xyz-get(U,c-e.xyy*D,N).xyz,y=get(U,c+e.yxy*D,N).xyz-get(U,c-e.yxy*D,N).xyz,z=get(U,c+e.yyx*D,N).xyz-get(U,c-e.yyx*D,N).xyz;hit*=sqrt(float(D));vec3 v=(get(U,c,N).xyz+vec3(get(U,c+e.xyy,N).x,get(U,c+e.yxy,N).y,get(U,c+e.yyx,N).z))*.5*H;
   float curl=length(vec3(y.z-z.y,z.x-x.z,x.y-y.x))*.5*H,fast=length(v);o=vec4((smoothstep(.12,1.1,hit)*1.5+smoothstep(.25,1.4,curl)*.7+(b.w>.01?b.z/b.w:0.)*.35*open)*smoothstep(.35,1.6,fast)*(.25+.75*smoothstep(.15,.7,open))*smoothstep(.2,1.4,get(W,c,N).w),0.,0.,1.);}`;
 /** Sizes, from a chance between 0 and 1: very many small ones and few big ones, about ten to one from end to end. Bubbles in breaking waves and drops from a splash both fall off so steeply that
  *  there are ten times fewer at twice the size (Deane and Stokes, 2002; Villermaux and Bossa, 2011). The number before the point says where one is: 2 in the air, 4 just fallen in. */
@@ -28,18 +29,19 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(F,f,0),v=texelFetch
     float full=tri(B,w.xyz,N).x;if(full<.95&&h13(id,47)<.72){const vec2 e=vec2(1.,0.);vec3 up=-vec3(tri(B,w.xyz+e.xyy,N).x-tri(B,w.xyz-e.xyy,N).x,tri(B,w.xyz+e.yxy,N).x-tri(B,w.xyz-e.yxy,N).x,tri(B,w.xyz+e.yyx,N).x-tri(B,w.xyz-e.yyx,N).x);up=normalize(up+vec3(0.,.35,0.));float s=length(go),far=h13(id,48);go-=up*min(dot(go,up),0.);go=go*.75+normalize(up+r*2.2)*s*(.08+.62*far*far*far*far);o.xyz+=up*(1.2-full);h+=2.;}
     else go+=r*.12*length(go);o2=vec4(go,h);return;}
   float full=tri(B,p.xyz,N).x,big=wide_(v.w);if(v.w>=4.){v.w=fract(v.w);}vec3 u=flow(U,p.xyz);bool fly=v.w>=2.;
-  if(full<.2){v.y-=GRAV/H*DT;v.xyz*=exp(-DT*(.15+.75/big));p.w-=DT*.35;if(!fly)v.w+=2.;}
+  // Foam that is a little above the water it lies on is no spray: it stays, and sinks back onto it.
+  if(full<.2&&!(!fly&&max(tri(B,p.xyz-vec3(0.,1.2,0.),N).x,tri(B,p.xyz-vec3(0.,.6,0.),N).x)>.15)){v.y-=GRAV/H*DT;v.xyz*=exp(-DT*(.15+.75/big));p.w-=DT*.35;if(!fly)v.w+=2.;}
   // A drop that falls in is water again. It leaves a ring of waves, and now and then a bubble.
   else if(fly){v.w=fract(v.w)+4.;v.xyz=u;if(h13(id,49)<exp(-LIFE*.45))p.w=min(p.w,DT*1.5);}
-  else if(full<.75){if((p.y<2.2&&LO.y>.5||tri(W,p.xyz,N).w<1.2)&&full<.45)p.w-=DT*2.5;vec3 to=u;to.y+=(.42-full)*-3.;
+  else if(full<.75){/* On a lone splash it bursts at once, on a thin sheet that runs up a shore it lasts. */if((p.y<2.2&&LO.y>.5||tri(W,p.xyz,N).w<1.2)&&full<.45){float m=0.;for(int i=0;i<8;i++){float a=float(i)*.7854;m+=tri(B,p.xyz+vec3(cos(a),0.,sin(a))*(i%2==0?2.:3.2),N).x;}p.w-=DT*mix(6.,.4,smoothstep(.2,1.1,m));}vec3 to=u;to.y+=(.42-full)*-3.;
     // Bubbles on water pull each other together, since each sits in a dent. So foam gathers in rafts and strings, up to where it is dense.
     {vec2 z=vec2(N.n.xz),e=vec2(1.3,0.),q=p.xz/z;vec2 g=vec2(texture(LAY,q+e.xy/z).x-texture(LAY,q-e.xy/z).x,texture(LAY,q+e.yx/z).x-texture(LAY,q-e.yx/z).x);float m=length(g);if(m>1e-3)to.xz+=g/m*min(m*.35,.1)*(1.-smoothstep(.7,1.5,texture(LAY,q).x)*1.6)/H;}
    v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
   else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.3+.7*big),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
   // What drifts back to where a paddle pushes would pile up there.
   if(all(greaterThan(p.xyz,QA))&&all(lessThan(p.xyz,QB)))p.w-=DT*3.;
-  p.xyz+=v.xyz*DT;float d=tri(W,p.xyz,N).w;if(d<0.){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}p.xyz+=normalize(g+1e-5)*-d;v.xyz*=.5;if(full<.3)p.w-=DT*5.;}
-  vec3 lo=vec3(1.02),hi=vec3(N.n)-1.02;for(int i=0;i<3;i++){if(p[i]<lo[i]){if(LO[i]>.5){p[i]=lo[i];v[i]=max(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}if(p[i]>hi[i]){if(HI[i]>.5){p[i]=hi[i];v[i]=min(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}}
+  p.xyz+=v.xyz*DT;float d=tri(W,p.xyz,N).w;if(d<0.){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=.6;g[i]=tri(W,p.xyz+e,N).w-tri(W,p.xyz-e,N).w;}p.xyz+=normalize(g+1e-5)*-d;v.xyz*=.5;if(fly)p.w-=DT*5.;}
+  vec3 lo=vec3(1.02),hi=vec3(N.n)-1.02;for(int i=0;i<3;i++){if(p[i]<lo[i]){if(LO[i]>.5){p[i]=lo[i];v[i]=max(0.,v[i]);if(fly)p.w-=DT*5.;}else p.w=0.;}if(p[i]>hi[i]){if(HI[i]>.5){p[i]=hi[i];v[i]=min(0.,v[i]);if(full<.3)p.w-=DT*5.;}else p.w=0.;}}
   o=p;o2=v;}`;
 
 /** Seen from above, foam is one layer that the water carries. Each flake on the surface adds its share to how much there is at a place. */

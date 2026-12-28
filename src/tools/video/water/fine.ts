@@ -30,12 +30,12 @@ export class FineWater implements Pick<Water, 'n' | 'h' | 'size' | 'tank' | 'ste
   get skin(): Tex {
     const now = this.core.steps + this.back; if (this.got === now) return this.t; this.got = now; if (this.sight) this.sight.got = ''; this.core.skin(1, true, this.back); this.core.onto(this.to, this.m); const g = this.card.g; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.t.t); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, this.canvas); if (this.core.said) this.card.said ||= this.core.said; return this.t;
   }
-  private sight?: { s: Sight; c: OffscreenCanvas; to: GPUCanvasContext; t: Tex; got: string };
+  private sight?: { s: Sight; c: OffscreenCanvas; to: GPUCanvasContext; t: Tex; got: string; view: string };
   /** Where rays of the eye meet the water, as numbers for the painter. The whole box stays with WebGPU. */
   met(w: number, h: number, k: Look, drop: number, laps = 1): Tex {
-    const g = this.card.g; if (!this.sight) { const c = new OffscreenCanvas(16, 16), to = c.getContext('webgpu') as GPUCanvasContext; to.configure({ device: device!, format: 'rgba8unorm', alphaMode: 'opaque' }); this.sight = { s: new Sight(this.core), c, to, t: this.card.tex(16, 16, 'rgba8', false), got: '' }; }
-    const a = this.sight, sig = `${this.core.steps}/${drop}/${laps}/${this.back}`, fresh = a.got !== sig; if (fresh) { a.got = sig; this.got = -1; this.core.skin(drop, false, this.back); }
-    a.s.take(w, h, k, fresh, laps, ([W, H]) => { if (a.c.width !== W || a.c.height !== H) { a.c.width = W; a.c.height = H; } return a.to; }); const [W, H] = a.s.size; if (a.t.w !== W || a.t.h !== H) { this.card.free(a.t); a.t = this.card.tex(W, H, 'rgba8', false); }
+    const g = this.card.g; if (!this.sight) { const c = new OffscreenCanvas(16, 16), to = c.getContext('webgpu') as GPUCanvasContext; to.configure({ device: device!, format: 'rgba8unorm', alphaMode: 'opaque' }); this.sight = { s: new Sight(this.core), c, to, t: this.card.tex(16, 16, 'rgba8', false), got: '', view: '' }; }
+    const a = this.sight, sig = `${this.core.life}/${this.core.steps}/${drop}/${laps}/${this.back}`, fresh = a.got !== sig, view = JSON.stringify([w, h, k]); if (!fresh && a.view === view) return a.t; a.view = view;
+    this.core.together((e) => { if (fresh) { a.got = sig; this.got = -1; this.core.skin(drop, false, this.back); } a.s.take(e, w, h, k, fresh, laps, ([W, H]) => { if (a.c.width !== W || a.c.height !== H) { a.c.width = W; a.c.height = H; } return a.to; }); }); const [W, H] = a.s.size; if (a.t.w !== W || a.t.h !== H) { this.card.free(a.t); a.t = this.card.tex(W, H, 'rgba8', false); }
     g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, a.t.t); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, a.c); if (this.core.said) this.card.said ||= this.core.said; return a.t;
   }
   private little?: { c: OffscreenCanvas; to: GPUCanvasContext; t: Tex; f: WebGLFramebuffer; d: Uint8Array };
