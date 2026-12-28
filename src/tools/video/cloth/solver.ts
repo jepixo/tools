@@ -272,8 +272,8 @@ export class Solver {
     for (const b of q) for (const f of b.firm) start[of(b, f) + 1]++; for (let i = 0; i < X * Y * Z; i++) start[i + 1] += start[i]; const next = start.slice(0, X * Y * Z);
     q.forEach((b, o) => { const was = this.worn[o]?.x.length === b.x.length ? this.worn[o].x : b.x; for (const f of b.firm) { const k = next[of(b, f)]++ * 4, e = f * 3; if (k + 3 >= seen.length) continue; for (let a = 0; a < 3; a++) { seen[k + a] = b.x[e + a]; side[k + a] = b.n[e + a]; gone[k + a] = b.x[e + a] - was[e + a]; } side[k + 3] = b.rough; } if (this.worn[o]?.x.length === b.x.length) this.worn[o].x.set(b.x); else this.worn[o] = { x: b.x.slice() }; });
     this.near_(X, Y, Z, l0, l1, l2, size, 0.07);
-    // Between points that are far apart cloth runs straight, and a knee would look out of it. So coarse cloth keeps more distance: as much as a bow of 2.5 cm stands out between two of its points.
-    const { m } = this, wall = this.wall, out = this.skinWay, more = m.gap.map((g) => Math.max(0, (g * g) / 0.2 - m.thick * 1.6)); if (more.some((q) => q > 0)) for (let i = 0; i < m.n; i++) { const far = more[m.of[i]]; if (far > 0 && out[i * 4 + 3]) for (let a = 0; a < 3; a++) wall[i * 4 + a] += out[i * 4 + a] * far; }
+    // Between points that are far apart cloth runs straight, and a knee would look out of it. So coarse cloth keeps more distance: as much as a bow of 3 cm stands out between two of its points.
+    const { m } = this, wall = this.wall, out = this.skinWay, more = m.gap.map((g) => Math.max(0, (g * g) / 0.25 - 0.004)); if (more.some((q) => q > 0)) for (let i = 0; i < m.n; i++) { const far = more[m.of[i]]; if (far > 0 && out[i * 4 + 3]) for (let a = 0; a < 3; a++) wall[i * 4 + a] += out[i * 4 + a] * far; }
   }
   private shapes(s: Scene, fine: number) {
     const l = s.solids.slice(0, MOST), F = this.F, base = this.I[this.place('shapes')] / 4; this.set({ solids: l.length });
