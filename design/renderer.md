@@ -124,7 +124,8 @@ Water ends at the sides of its box, and with nothing round it that reads as a bl
 
 In a corner waves from both sides meet and climb highest, about four times as high as in the open. That is real, so the drop is only as large as the tank can hold.
 
-In Toon and Anime water and glass show the finished drawing behind them, a little aside. What stands in front of them is in that drawing too. Where the look aside meets something closer it goes straight on instead (`later.ts` `ASIDE`).
+In Toon and Anime water and glass show the finished drawing behind them, a little aside. What stands in front of them is in that drawing too. Where the look aside meets something closer it goes straight on instead (`later.ts` `ASIDE`). Closer means on the outer side of the surface too: a thing on the bottom of a pool can be closer to the eye than water farther back. For glass the look goes to one place, as in a ball. In water it follows the bent way to the first thing that the drawing shows there (`sunk`), so a thing on the bottom is lifted a little and shows once. Where the way passes behind something, nobody has drawn what is there: it takes what is seen next to it.
+- The net of water knows at each corner which way the surface faces, from its own cube. For a still, an export and a traced picture the corners that hang together agree on it (`even`), or lines seen through a stream get teeth. Not over an edge, like that of a tank, and not while a film plays.
 - Rays meet a net with half as many points each way. It needs a layer of air all around, or it is open where the water stands at a side of its box, and light leaves there without being bent: the water then looks pale in the preview and blue in an export. And where it lies further in than the net that is drawn, the first surface that a ray meets is the way in, not the way out.
 - A picture for an export is never one that the preview drew (`Out.whole`).
 
