@@ -125,6 +125,14 @@ Water ends at the sides of its box, and with nothing round it that reads as a bl
 In a corner waves from both sides meet and climb highest, about four times as high as in the open. That is real, so the drop is only as large as the tank can hold.
 
 In Toon and Anime water and glass show the finished drawing behind them, a little aside. What stands in front of them is in that drawing too. Where the look aside meets something closer it goes straight on instead (`later.ts` `ASIDE`).
+- Rays meet a net with half as many points each way. It needs a layer of air all around, or it is open where the water stands at a side of its box, and light leaves there without being bent: the water then looks pale in the preview and blue in an export. And where it lies further in than the net that is drawn, the first surface that a ray meets is the way in, not the way out.
+- A picture for an export is never one that the preview drew (`Out.whole`).
+
+### On a tracked film
+A 3D Scene has an input `Stands on`. Wire a Place of a Tracker into it and the scene stands there, seen through the camera of the film: `follow.ts` works out where that camera is, which way it looks and how much it sees, in thirteen numbers, and writes them onto the node for that moment (`FILMED`). `Eye.full` hands them to everything that asks for the camera, so things, water, cloth, fire, foam and smoke all follow without knowing. The floor of the scene is the ground of the Place, and the Place is as wide as the space that the scene shows.
+- A film that is moved, turned or enlarged on the canvas looks past the middle of its picture. The matrix of the camera and the rays know that. Foam and smoke take it for a small shift, so they are only exact for a film that is centred.
+- `render/onfilm.ts` puts ready-made scenes there with one button of the Tracker. What was their floor only catches shadows then.
+- The light does not know the film yet: turn the surroundings by hand to where the sun stands.
 
 ### Firelight in Toon and Anime
 The light of flames is laid over the finished drawing (`blaze.ts` `POOL`). On stones, logs and figures it falls in rings with firm borders. On what is wide and even, like a floor, a wall or a box larger than the fire, it is a soft glow that fades out, because a ring that runs over a floor with every flicker is all one looks at. `Firelight on the floor` on the 3D Scene brings the rings back.
