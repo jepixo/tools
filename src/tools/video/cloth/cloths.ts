@@ -12,7 +12,7 @@ import { Solver, type Hand } from './solver';
 const SHOWN: Partial<Record<Ask['step']['show'], Show>> = { shade: 'shadow', light: 'light', taut: 'taut' };
 /** Cloth as a simulation that `Runs` can keep going. For the player it is worked out ahead and kept (see `Reel`), and right here, step by step, where every picture has to be exact. */
 export class ClothWork implements Work {
-  steps = 0; private reel?: Reel; /** Whether it is seen as the reel has it. */ private filmed = false; private cloth?: Solver; private tailor?: Tailor; private prints: { shot: Shot; tex: Tex }[] = []; private seen = 0; private now = 0;
+  steps = 0; private reel?: Reel; /** Whether it is seen as the reel has it. */ private filmed = false; /** It moves on by itself, without the film. */ private loose = false; private cloth?: Solver; private tailor?: Tailor; private prints: { shot: Shot; tex: Tex }[] = []; private seen = 0; private now = 0;
   constructor(private card: Card) {}
   /** What fingers in the player hold. It moves on for a while after they let go, also while the film stands still. */ private fingers: Hand[] = []; private until = 0;
   pull(l: Hand[]) { this.fingers = l; if (!l.length) this.until = performance.now() + 2500; }
@@ -21,11 +21,11 @@ export class ClothWork implements Work {
   reset() { this.cloth = undefined; this.steps = 0; }
   drop() { clothNews.delete(this); this.reel?.drop(); this.reel = undefined; this.tailor?.drop(); this.card.free(...this.prints.map((p) => p?.tex)); this.cloth = undefined; }
   film(l: ColourNode[], q: Ask, sig: string) {
-    this.filmed = true; this.cloth = undefined; const reel = (this.reel ??= new Reel()), sim = clothOf(l, q.step.id); if (!this.held && !(sim && q.how === 'still' && clothTiming(l, sim).idle)) reel.rest(); const mark = reel.look(q, sig); this.said = reel.bad || (sim && nobody(l, sim) ? 'The mannequin could not be loaded. It is tried again every ten seconds' : ''); if (this.said) clothNews.set(this, { text: this.said, at: Infinity }); else clothNews.delete(this); return { mark, all: true };
+    this.filmed = true; this.cloth = undefined; const reel = (this.reel ??= new Reel()), sim = clothOf(l, q.step.id); this.loose = this.held || (!!sim && q.how === 'still' && clothTiming(l, sim).idle); if (!this.loose) reel.rest(); const mark = reel.look(q, sig); this.said = reel.bad || (sim && nobody(l, sim) ? 'The mannequin could not be loaded. It is tried again every ten seconds' : ''); if (this.said) clothNews.set(this, { text: this.said, at: Infinity }); else clothNews.delete(this); return { mark, all: true };
   }
   /** What the user has to know. */ said = '';
   step(l: ColourNode[], q: Ask, time: number, dt: number) {
-    this.steps++; if (q.how !== 'exact') { if (this.held || q.how === 'still') this.reel?.move(l, q, time, dt, this.fingers); return; }
+    this.steps++; if (q.how !== 'exact') { if (this.loose) this.reel?.move(l, q, time, dt, this.fingers); return; }
     this.filmed = false; const sim = clothOf(l, q.step.id)!; if (!this.cloth) this.sheets = piecesOf(l, sim, q.prints); this.now = time; const s = clothAt(l, sim, time, this.sheets); if (!s.pieces.length) return;
     // A film that runs fast takes several steps, so that none gets too long.
     const all = dt * 60, n = Math.max(1, Math.ceil(all / 1.3)); this.cloth ??= new Solver(s); for (let i = 0; i < n; i++) this.cloth.step({ ...s, pace: all / n });
