@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { valueAt } from '../../src/tools/media/keys';
 import { moved, warped, cleared, held, project, solve, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
 
 /* The camera is found again from made-up scenes where the right answer is known. */
@@ -38,4 +39,10 @@ for (const [name, m, most] of [['a plain one keeps its shape', [0.9, -0.1, 0.05,
   let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => (r() + r() + r() + r() - 2) * 0.001, c: [number, number][] = [[-0.1, -0.08], [0.1, -0.08], [0.1, 0.08], [-0.1, 0.08]]; let all = 0;
   for (let k = 0; k < 20; k++) { const l = Array.from({ length: 14 }, (): [number, number, number, number] => { const x = (r() - 0.5) * 0.17, y = (r() - 0.5) * 0.13, [u, v] = warped(m, x, y); return [x, y, u + g(), v + g()]; }), q = moved(l, c)!; all += Math.max(...c.map(([x, y]) => { const a = warped(m, x, y), b = warped(q, x, y); return Math.hypot(a[0] - b[0], a[1] - b[1]) * 1920; })) / 20; }
   expect(all).toBeLessThan(most);
+});
+
+test('keyframes on something that was followed stand still as long as a picture of the film does', () => {
+  const r = { min: -10, max: 10 } as never, d = 1 / 25, keys = [{ t: 0.08, v: 0, how: 'line' as const, beat: d }, { t: 1.08, v: 1, how: 'line' as const, beat: d }];
+  // A film of 30 pictures a second shows each picture of one with 25 until the next one comes.
+  for (let i = 3; i < 32; i++) { const t = i / 30, shown = Math.floor(t * 25 + 0.05) / 25; expect(valueAt(keys, t, r)).toBeCloseTo(Math.max(0, Math.min(1, shown - 0.08)), 6); }
 });

@@ -3,7 +3,8 @@ import { WIDE, agreed, spotter, walk } from './camera';
 
 /** Leaves out moments that lie on the straight line between their neighbours, for many values at once. */
 export function thinned(l: { t: number; v: number[] }[], off: number): { t: number; v: number[] }[] { if (l.length < 3) return l; const a = l[0], b = l.at(-1)!; let far = 0, at = 0; l.forEach((p, i) => { const k = (p.t - a.t) / (b.t - a.t || 1), d = Math.max(...p.v.map((x, j) => Math.abs(x - a.v[j] - (b.v[j] - a.v[j]) * k))); if (d > far) { far = d; at = i; } }); return far <= off ? [a, b] : [...thinned(l.slice(0, at + 1), off).slice(0, -1), ...thinned(l.slice(at), off)]; }
-export const keysOf = (l: { t: number; v: number[] }[], j: number): Key[] => l.map((p) => ({ t: p.t, v: p.v[j], how: 'line' }));
+/** Points for one slider. `beat` is how long a picture of the film lasts that they follow. */
+export const keysOf = (l: { t: number; v: number[] }[], j: number, beat?: number): Key[] => l.map((p) => ({ t: p.t, v: p.v[j], how: 'line', ...(beat && { beat }) }));
 
 /** How the picture as a whole moves: where it is, how large and how turned at every moment that was looked at. */
 export interface Shake { way: number[][]; times: number[]; /** Height of the picture against its width. */ high: number }

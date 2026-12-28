@@ -55,7 +55,9 @@ export const times = (a: M3, b: M3): M3 => { const o = [] as number[]; for (let 
 export const spin = (x: number, y: number, z: number): M3 => { const a = Math.hypot(x, y, z); if (a < 1e-12) return [1, -z, y, z, 1, -x, -y, x, 1]; const c = Math.cos(a), s = Math.sin(a), k = 1 - c; x /= a; y /= a; z /= a; return [c + x * x * k, x * y * k - z * s, x * z * k + y * s, y * x * k + z * s, c + y * y * k, y * z * k - x * s, z * x * k - y * s, z * y * k + x * s, c + z * z * k]; };
 /** Solves a square set of sums that is the same mirrored at its diagonal. */
 export function cholesky(A: Float64Array, b: Float64Array, n: number): boolean {
-  for (let j = 0; j < n; j++) { let d = A[j * n + j]; for (let k = 0; k < j; k++) d -= A[j * n + k] ** 2; if (!(d > 1e-18)) return false; d = Math.sqrt(d); A[j * n + j] = d; for (let i = j + 1; i < n; i++) { let s = A[i * n + j]; const p = i * n, q = j * n; for (let k = 0; k < j; k++) s -= A[p + k] * A[q + k]; A[p + j] = s / d; } }
+  // Pictures far apart share no spots, so each row begins with a lot of nothing.
+  const from = new Int32Array(n); for (let i = 0; i < n; i++) { let k = 0; while (k < i && !A[i * n + k]) k++; from[i] = k; }
+  for (let i = 0; i < n; i++) { const p = i * n; for (let j = from[i]; j < i; j++) { const q = j * n; let s = A[p + j]; for (let k = Math.max(from[i], from[j]); k < j; k++) s -= A[p + k] * A[q + k]; A[p + j] = s / A[q + j]; } let d = A[p + i]; for (let k = from[i]; k < i; k++) d -= A[p + k] ** 2; if (!(d > 1e-18)) return false; A[p + i] = Math.sqrt(d); }
   for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= A[i * n + k] * b[k]; b[i] = s / A[i * n + i]; } for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let k = i + 1; k < n; k++) s -= A[k * n + i] * b[k]; b[i] = s / A[i * n + i]; } return true;
 }
 interface Obs { c: number; p: number; u: number; v: number }
@@ -234,6 +236,13 @@ async function worked(paths: Path[], count: number, on: (share: number) => boole
   const b = ends.sort((x, y) => x.e - y.e)[0]; if (!b || b.pts.size < 8) return null; return { shots: b.shots, points: [...b.pts].map(([id, p]) => ({ id, p })), focal: b.f, error: b.off * 1920, turns };
 }
 
+/** How long each picture of a film lasts, from the first few of them. */
+export async function rhythm(url: string, from: number, to: number): Promise<number> {
+  const n = Math.floor(Math.min(0.32, to - from) * 100); if (n < 4) return 1 / 25; const list = Array.from({ length: n }, (_, i) => from + i / 100), begins: number[] = [], turns: number[] = []; let last: Grey | undefined;
+  await walk(url, list, 48, (d, _h, share, at) => { const t = list[Math.round(share * n) - 1]; if (Math.abs(at - t) > 1e-6 && !begins.some((x) => Math.abs(x - at) < 0.003)) begins.push(at); if (last && d.some((x, i) => x !== last![i])) turns.push(t); last = d; return true; });
+  // The browser says when a picture begins. Where it does not, the moments at which the picture changes tell.
+  begins.sort((a, b) => a - b); const said = begins.length > 2 ? beat(begins) ?? median(begins.slice(1).map((x, i) => x - begins[i])) : 0, d = said || (turns.length > 2 ? (turns[turns.length - 1] - turns[0]) / (turns.length - 1) : 1 / 25); return Math.max(1 / 60, RATES.map((f) => 1 / f).find((x) => Math.abs(x / d - 1) < 0.03) ?? d);
+}
 /** Goes through a part of a video, picture by picture. */
 export async function walk(url: string, times: number[], w: number, on: (d: Grey, high: number, share: number, /** When this picture begins. */ at: number) => boolean | Promise<boolean>) {
   const el = document.createElement('video'); el.muted = true; el.playsInline = true; el.preload = 'auto'; el.src = url;
@@ -245,13 +254,15 @@ export type Area = [number, number, number, number];
 /** The paths without what happened in some parts of the picture. A path that goes through one comes out as two. */
 export const cleared = (paths: Path[], out: Area[], high: number): Path[] => (!out.length ? paths : paths.flatMap((p) => { const l: Path[] = []; let cur: Path | null = null; for (let i = 0; i < p.at.length; i += 2) { const x = p.at[i] + 0.5, y = p.at[i + 1] / high + 0.5; if (out.some((a) => x >= a[0] && x <= a[0] + a[2] && y >= a[1] && y <= a[1] + a[3])) { cur = null; continue; } if (!cur) l.push((cur = { from: p.from + i / 2, at: [] })); cur.at.push(p.at[i], p.at[i + 1]); } return l; }));
 export async function camera(url: string, from: number, to: number, on: (what: 'see' | 'solve', share: number) => boolean, out: Area[] = []): Promise<Solved | null> {
-  const n = Math.max(6, Math.min(180, Math.round((to - from) * 25) + 1)), list = Array.from({ length: n }, (_, i) => from + ((to - from) * i) / (n - 1)); let spots: ReturnType<typeof spotter> | undefined, high = 1; const seen: number[] = [], rest = () => new Promise((r) => setTimeout(r));
+  // Every picture of the film is looked at. In a longer piece every second or third is, and the ones between lie on the way.
+  const d = await rhythm(url, from, to), all = Math.floor((to - from) / d + 1e-3) + 1, step = Math.max(1, Math.ceil(all / 260)), n = Math.max(6, Math.ceil(all / step)), list = all < 6 ? Array.from({ length: n }, (_, i) => from + ((to - from) * i) / (n - 1)) : Array.from({ length: n }, (_, i) => Math.min(to, from + i * step * d + (i ? d * 0.25 : 0))); let spots: ReturnType<typeof spotter> | undefined, high = 1; const seen: number[] = [], rest = () => new Promise((r) => setTimeout(r));
   if (!(await walk(url, list, WIDE, (d, h, share, at) => { seen.push(at); spots ??= spotter((high = Math.round(WIDE * h) / WIDE), 360); spots.next(d, WIDE); return on('see', share); }))) return null;
-  const paths = cleared(spots!.paths, out, high), s = await solve(paths, seen.length, async (q) => { await rest(); return on('solve', q); }, high); return s && { ...s, times: seen.slice(0, s.shots.length), every: beat(seen), high, paths };
+  const paths = cleared(spots!.paths, out, high), s = await solve(paths, seen.length, async (q) => { await rest(); return on('solve', q); }, high); return s && { ...s, times: seen.slice(0, s.shots.length), every: beat([...seen, seen[0] + d]) ?? beat(seen), high, paths };
 }
 
 /** The length of one picture, when all the moments fit one of the usual rates. */
-const beat = (l: number[]) => [12, 15, 24000 / 1001, 24, 25, 30000 / 1001, 30, 48, 50, 60000 / 1001, 60].map((f) => 1 / f).find((d) => l.every((t) => { const k = (t - l[0]) / d; return Math.abs(k - Math.round(k)) * d < 0.0015; }));
+const RATES = [12, 15, 24000 / 1001, 24, 25, 30000 / 1001, 30, 48, 50, 60000 / 1001, 60];
+export const beat = (l: number[]) => RATES.map((f) => 1 / f).find((d) => l.every((t) => { const k = (t - l[0]) / d; return Math.abs(k - Math.round(k)) * d < 0.0015; }));
 /** The camera at any moment between two pictures. A film shows each picture until the next one comes, so it counts from when the one on screen began. */
 export function shotAt(s: Solved, now: number): Shot { const l = s.times, t = s.every ? l[0] + Math.floor((now - l[0]) / s.every + 0.05) * s.every : now; if (t <= l[0]) return s.shots[0]; const i = l.findIndex((x) => x > t); if (i < 0) return s.shots.at(-1)!; const k = (t - l[i - 1]) / (l[i] - l[i - 1]), a = s.shots[i - 1], b = s.shots[i], d = times(b.r, [a.r[0], a.r[3], a.r[6], a.r[1], a.r[4], a.r[7], a.r[2], a.r[5], a.r[8]]), r = times(spin(((d[7] - d[5]) / 2) * k, ((d[2] - d[6]) / 2) * k, ((d[3] - d[1]) / 2) * k), a.r); return { r, t: [0, 1, 2].map((j) => a.t[j] + (b.t[j] - a.t[j]) * k) as V3 }; }
 /** From space to shares of the picture, 0 to 1, and how far away it is. */
