@@ -47,7 +47,7 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);int i=f.y*SIDE+f.x,k=(i-FROM%CAP+CAP)
   v.xyz=air+(v.xyz-air)*exp(-FOLLOW*DT/big);v.y-=FALL*mix(1.,big,.7)*DT;p.xyz+=v.xyz*DT;if(FLOOR>.5&&p.y<0.&&v.y<0.){p.y=-p.y*BOUNCE;v.y*=-BOUNCE;v.xz*=.7;was=v.xyz;}o=p;o2=v;o3=vec4((v.xyz-was)/DT,length(v.xyz-air));}`;
 
 /** What stands before the code that puts points where they belong. */
-const BENDS = 6, SHOWN = (n: boolean) => `uniform sampler2D P,V,A,D;uniform Grid M;uniform vec3 EYE,AX,AY,AZ,SZ;uniform float TALL,ASP,H,DENSE,SIZE,STREAK,PX,COOL,BLINK,TI,THICK;uniform int SIDE;uniform vec4 RA[32];out vec3 col;out vec2 uv;${OWN}
+const BENDS = 6, SHOWN = (n: boolean, /** Things stand in front of some. */ held = false) => `${held ? 'uniform sampler2D FAR;uniform float FARK;' : ''}uniform sampler2D P,V,A,D;uniform Grid M;uniform vec3 EYE,AX,AY,AZ,SZ;uniform float TALL,ASP,H,DENSE,SIZE,STREAK,PX,COOL,BLINK,TI,THICK;uniform int SIDE;uniform vec4 RA[32];out vec3 col;out vec2 uv;${OWN}
 vec3 ramp(float x){x=clamp(x,0.,1.)*31.;int i=int(x);return mix(RA[i].rgb,RA[min(i+1,31)].rgb,x-float(i));}
 vec3 put(vec3 p){vec3 d=p-EYE;float z=dot(d,AZ);return vec3(dot(d,AX)/(TALL*TALL*ASP),dot(d,AY)/(TALL*TALL),z);}
 void main(){int i=gl_InstanceID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(P,f,0),v=texelFetch(V,f,0),b=texelFetch(A,f,0);col=vec3(0.);uv=vec2(0.);gl_Position=vec4(2.,2.,2.,1.);if(p.w<0.)return;
@@ -58,7 +58,7 @@ void main(){int i=gl_InstanceID;ivec2 f=ivec2(i%SIDE,i/SIDE);vec4 p=texelFetch(P
   // Coal glows brighter in wind, flickers as it tumbles, and fades to a dull red before it goes dark.
   float life=1.-p.w/max(v.w,1e-3),hot=pow(max(life,0.),COOL)*mix(.82,1.,h13(ivec3(i,4,0),5)),beat=TI*mix(9.,26.,h13(ivec3(i,5,0),5))+float(i),lit=mix(1.,.72+.38*sin(beat)+.3*sin(beat*2.3+1.),BLINK)*(.75+min(b.w*.22,.6)),see=smoothstep(0.,.22,life);
   ${n ? 'vec3 z=(p.xyz+vec3(SZ.x*.5,0.,SZ.z*.5))/H,g=normalize(EYE-p.xyz),t=(mix(vec3(0.),vec3(M.n),step(vec3(0.),g))-z)/(g+vec3(equal(g,vec3(0.)))*1e-6);float way=max(0.,min(t.x,min(t.y,t.z))),m=0.,fire=0.;if(all(greaterThan(z,vec3(-1.)))&&all(lessThan(z,vec3(M.n)+1.)))for(int j=0;j<12;j++){vec4 l=tri(D,z+g*way*(float(j)+.5)/12.,M);m+=l.x;fire+=l.w;}see*=exp(-m*way/12.*H*DENSE)*(.08+.92*exp(-fire*way/12.*H*THICK*2.2));' : ''}
-  col=ramp(hot)*max(lit,.1)*see*min(1.,(r*r)/(thin*thin))*thin/(thin+len*.5);gl_Position=vec4(at,0.,1.);}`;
+  col=ramp(hot)*max(lit,.1)*see*min(1.,(r*r)/(thin*thin))*thin/(thin+len*.5);gl_Position=vec4(at,0.,1.);${held ? 'float q_=textureLod(FAR,at*.5+.5,0.).w;if(q_>0.&&length(p.xyz-EYE)>q_*FARK)col=vec3(0.);' : ''}}`;
 /** Bright in front, thin and dim behind. */
 const DOT = 'in vec3 col;in vec2 uv;uniform float BRIGHT;out vec4 o;void main(){float x=uv.x,h=max(0.,(x-.35)/.65),w=mix(.25,1.,smoothstep(-1.1,.5,x))*sqrt(max(0.,1.-h*h)),k=max(w,fwidth(uv.y)*.85),y=uv.y/k,a=max(0.,1.-y*y);o=vec4(col*BRIGHT*a*a*(w/k)*smoothstep(-1.,-.5,x)*mix(.5,1.15,x*.5+.5),0.);}';
 
@@ -80,5 +80,5 @@ export class Particles {
     [p.a, p.b] = [p.b, p.a]; [v.a, v.b] = [v.b, v.a]; this.born += many; this.time += dt;
   }
   /** Adds their light to a picture. `through` is the smoke they can hide behind. */
-  draw(to: Tex, look: Glow, ramp: Float32Array, eye: Record<string, Val>, through: boolean) { this.card.dots(SHOWN(through), DOT, this.cap, to, { ...eye, P: this.s.p.a, V: this.s.v.a, A: this.s.a, SIDE: { i: this.side }, RA: ramp, SIZE: look.size, STREAK: look.streak, COOL: look.cool, BLINK: look.blink, BRIGHT: look.bright, TI: this.time }, BENDS * 2 + 2); }
+  draw(to: Tex, look: Glow, ramp: Float32Array, eye: Record<string, Val>, through: boolean) { this.card.dots(SHOWN(through, !!eye.FAR), DOT, this.cap, to, { ...eye, P: this.s.p.a, V: this.s.v.a, A: this.s.a, SIDE: { i: this.side }, RA: ramp, SIZE: look.size, STREAK: look.streak, COOL: look.cool, BLINK: look.blink, BRIGHT: look.bright, TI: this.time }, BENDS * 2 + 2); }
 }
