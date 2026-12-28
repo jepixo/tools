@@ -4,7 +4,7 @@ import type { Area } from './store';
 import { addMask, areaOn, layerPixels, patchUp, put, type Target } from './brush';
 import { newNode } from '../tools/video/nodes';
 import { canPath, rebox, toPath } from './commands';
-import { across, mirroredSubs } from './twins';
+import { crossCloth, mirroredSubs } from './twins';
 import { maskRect } from './fx';
 import { styleReach, boxOf, find, make, mapNodes, moveBy, outline, rad, scaleIn, uid, unionBox, walk, type ImageNode, type Node, type Page, type PathNode, type Rect } from './model';
 import { rasterNodes } from './render';
@@ -101,7 +101,7 @@ export function maskFrom(id: string, how: 'light' | 'dark') {
 const otherSide = (name: string) => { const to = name.replace(/\b(left|right)\b/gi, (w) => { const o = /left/i.test(w) ? 'right' : 'left'; return w[0] === w[0].toUpperCase() ? o[0].toUpperCase() + o.slice(1) : o; }); return to === name ? `${name}, mirrored` : to; };
 /** Puts a mirrored copy beside each selected shape. From then on a change to one is made to both. */
 export function mirrorTwin() {
-  const l = selected().filter(canPath), all = unionBox(l), gap = Math.max(20, all.w / 10); if (!l.length) return; const made = l.map((n) => { const q = toPath(n) as PathNode, id = uid(), b = boxOf(q), c = 2 * (all.x + all.w + gap / 2) - (b.x + b.w / 2); return { q: { ...q, twin: id } as PathNode, t: { ...q, id, twin: q.id, name: otherSide(q.name), subs: mirroredSubs(q.subs, q.w), x: c - q.w / 2, rot: -q.rot, ...(q.cloth?.fold && { cloth: { ...q.cloth, fold: q.cloth.fold.map(across) } }) } as PathNode }; });
+  const l = selected().filter(canPath), all = unionBox(l), gap = Math.max(20, all.w / 10); if (!l.length) return; const made = l.map((n) => { const q = toPath(n) as PathNode, id = uid(), b = boxOf(q), c = 2 * (all.x + all.w + gap / 2) - (b.x + b.w / 2); return { q: { ...q, twin: id } as PathNode, t: { ...q, id, twin: q.id, name: otherSide(q.name), subs: mirroredSubs(q.subs, q.w), x: c - q.w / 2, rot: -q.rot, ...(q.cloth && { cloth: crossCloth(q.cloth) }) } as PathNode }; });
   edit((d) => setNodes(d, get().page, (ns) => [...mapNodes(ns, (n) => made.find((m) => m.q.id === n.id)?.q ?? n), ...made.map((m) => m.t)]), '', { sel: made.map((m) => m.t.id), cell: null });
 }
 /** Each of the two goes its own way again. */
