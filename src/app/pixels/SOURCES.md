@@ -63,10 +63,67 @@ Everything here is drawn by the code in this folder, pixel by pixel. No picture,
 
 Most have `until`, a day from which they are not played any more. To keep one for longer, move the day; to end it, take it out. When all of them have ended, tools play instead.
 
+## Sounds
+
+Every sound in `public/pixel-sounds` is a recording that its maker gave away under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), so nobody has to be named. They were taken from the npm package [`game-sound-effects`](https://www.npmjs.com/package/game-sound-effects) 0.2.6, which brings together sounds by [Kenney](https://kenney.nl/assets/category:Audio) and by people on OpenGameArt and Freesound, all CC0. It does not name the single makers of the last two groups. The files were cut, brought to one level and made into small MP3s. No sound of a film, a game, a meme or a person is among them.
+
+| File | From, in that package |
+|---|---|
+| `bang` | `freesound/firework-1`, `freesound/firework-4` |
+| `chain` | `opengameart/chain-2`, `opengameart/chain-3` |
+| `clang` | `opengameart/clang-1` |
+| `clapping` | `opengameart/applause-1` |
+| `cloth` | `rpg-audio/cloth1`, `rpg-audio/cloth3` |
+| `clunk` | `rpg-audio/doorClose_1` |
+| `creak` | `rpg-audio/creak1`, `rpg-audio/creak2`, `rpg-audio/creak3` |
+| `crickets` | `opengameart/crickets-1` |
+| `crowd` | `opengameart/crowd-1` |
+| `ding` | `opengameart/ding-1` |
+| `flap` | `opengameart/wing_flap-2` |
+| `gasp` | `freesound/gasp-1` |
+| `glass` | `freesound/porcelain-1`, `freesound/porcelain-2` |
+| `key` | `opengameart/typewriter-1`, `opengameart/typewriter-2`, `opengameart/typewriter-3`, `opengameart/typewriter-4`, `opengameart/typewriter-5` |
+| `latch` | `rpg-audio/metalLatch` |
+| `lever` | `opengameart/lever-1`, `opengameart/lever-2` |
+| `metal` | `impact-sounds/impactMetal_heavy_000`, `impact-sounds/impactMetal_heavy_001`, `impact-sounds/impactMetal_heavy_002` |
+| `monkey` | `freesound/monkey-1` |
+| `page` | `rpg-audio/bookFlip1` |
+| `pencil` | `opengameart/pencil-1` |
+| `place` | `casino-audio/card-place-1`, `casino-audio/card-place-2`, `casino-audio/card-place-3` |
+| `plank` | `impact-sounds/impactPlank_medium_000`, `impact-sounds/impactPlank_medium_001`, `impact-sounds/impactPlank_medium_002` |
+| `plate` | `impact-sounds/impactPlate_heavy_000`, `impact-sounds/impactPlate_heavy_001`, `impact-sounds/impactPlate_heavy_002` |
+| `punch` | `impact-sounds/impactPunch_heavy_000`, `impact-sounds/impactPunch_heavy_002` |
+| `rain` | `opengameart/rain-1` |
+| `ratchet` | `opengameart/wrench-1` |
+| `roar` | `opengameart/roar-2` |
+| `shake` | `casino-audio/dice-shake-1` |
+| `shove` | `casino-audio/card-shove-1`, `casino-audio/card-shove-2` |
+| `shuffle` | `casino-audio/card-shuffle` |
+| `shut` | `rpg-audio/bookClose` |
+| `shutter` | `opengameart/camera-3` |
+| `slice` | `rpg-audio/knifeSlice` |
+| `slide` | `casino-audio/card-slide-1`, `casino-audio/card-slide-2`, `casino-audio/card-slide-3`, `casino-audio/card-slide-4` |
+| `snip` | `opengameart/scissors-1`, `opengameart/scissors-2`, `opengameart/scissors-3`, `opengameart/scissors-4` |
+| `soft` | `impact-sounds/impactSoft_heavy_000`, `impact-sounds/impactSoft_heavy_002` |
+| `spark` | `opengameart/electric-1` |
+| `spring` | `opengameart/spring-1` |
+| `step` | `impact-sounds/footstep_concrete_000`, `impact-sounds/footstep_concrete_001`, `impact-sounds/footstep_concrete_002`, `impact-sounds/footstep_concrete_003` |
+| `switch` | `ui-audio/switch1`, `ui-audio/switch2`, `ui-audio/switch3` |
+| `throw` | `casino-audio/dice-throw-1`, `casino-audio/dice-throw-2` |
+| `thump` | `rpg-audio/bookPlace1`, `rpg-audio/bookPlace2` |
+| `thunder` | `opengameart/thunder-1` |
+| `tick` | `opengameart/clock_tick-3`, `opengameart/clock_tick-4` |
+| `unlock` | `opengameart/unlock-1` |
+| `wave` | `opengameart/ocean_wave-1`, `opengameart/ocean_wave-4` |
+| `wood` | `impact-sounds/impactWood_light_000`, `impact-sounds/impactWood_light_001`, `impact-sounds/impactWood_light_002` |
+| `zip` | `opengameart/zipper-1` |
+
+`scores.ts` says which sound belongs to which moment, `sound.ts` plays them. Nothing is loaded before someone turns the sound on, and nothing is heard while a tool is open.
+
 ## Left out, because somebody holds the rights
 
 Minecraft, Tetris, Pac-Man, Mario, Mickey Mouse, Popeye, Tintin, King Kong, Tarzan, Zorro, Godzilla, the robot from Metropolis, and modern Indian films such as Ra.One, Krrish and 3 Idiots. Some of them are free in one country and not in another, or only in their very first version, and then with a trademark on the name. Of the memes: every one that shows a real person or lives off a character, such as the ones with SpongeBob, Gojo, Nick Wilde, Stuart Little or Robert Pattinson.
 
 ## Adding one
 
-Add an entry to `tools-*.ts` or `everyday.ts` for a tool, `famous.ts` or `pop.ts` for something known, `memes.ts`, `season.ts` or `wild.ts`. A new tool needs one that has the last part of its address in `tools`. It gets the grid from `grid.ts` (116 by 40 pixels, exactly the letters) and the time in seconds, and has to begin and end as the plain word. `e2e/pixels.spec.ts` checks that. If it points at something famous, add a line above.
+Add an entry to `tools-*.ts`, `small-*.ts`, `edit-*.ts` or `everyday.ts` for a tool, `famous.ts` or `pop.ts` for something known, `memes.ts`, `season.ts` or `wild.ts`. A new tool needs one that has the last part of its address in `tools`. It gets the grid from `grid.ts` (116 by 40 pixels, exactly the letters) and the time in seconds, and has to begin and end as the plain word. `e2e/pixels.spec.ts` checks that. If it points at something famous, add a line above.
