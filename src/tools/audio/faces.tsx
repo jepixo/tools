@@ -8,7 +8,7 @@ import { menu } from '../media/Ctx';
 import { KINDS, type Device, type Param } from './devices';
 import { Moves } from './Automation';
 import { Knob } from './Rack';
-import { DRUMS, FIRST, PADS, WAYS, type Mod, type Own, type Zone } from './synth/instruments';
+import { DRUMS, FIRST, PADS, WAYS, type Mod, type Own, type Zone, padNames } from './synth/instruments';
 import { waveAt } from './synth/tables';
 import { cargo, freqAt, freqTo, sheet, tint, useStudio, type Sound } from './studio';
 import { noteName } from './time';
@@ -80,7 +80,7 @@ const PADKNOBS = ['tune', 'decay', 'tone', 'snap', 'level', 'pan'];
 export const OWNSOUND = DRUMS.length - 1;
 export const padZone = (i: number, name: string, buffer: AudioBuffer): Zone => ({ id: `p${i}`, name, buffer, lo: FIRST + i, hi: FIRST + i, vl: 0, vh: 1, root: 60 });
 export const PadsFace: React.FC<FaceProps> = ({ d, track, turn, own }) => {
-  const s = useStudio(), b = s.band!, [at, setAt] = useState(0), [over, setOver] = useState(-1), names = useMemo(() => Array.from({ length: PADS }, (_, i) => d.own?.names?.[`p${i}`] ?? d.own?.zones?.find((z) => z.id === `p${i}` && Math.round(d.p[`p${i}_kind`]) === OWNSOUND)?.name ?? DRUMS[Math.round(d.p[`p${i}_kind`])]), [d.p, d.own]), params = KINDS[d.kind].params, kind = params.find((q) => q.id === `p${at}_kind`)!, lit = useDown();
+  const s = useStudio(), b = s.band!, [at, setAt] = useState(0), [over, setOver] = useState(-1), names = useMemo(() => padNames(d.p, d.own), [d.p, d.own]), params = KINDS[d.kind].params, kind = params.find((q) => q.id === `p${at}_kind`)!, lit = useDown();
   const give = (i: number, x: { name: string; buffer: AudioBuffer }) => { own((o) => ({ ...o, zones: [...(o.zones ?? []).filter((z) => z.id !== `p${i}`), padZone(i, x.name, x.buffer)], names: { ...o.names, [`p${i}`]: x.name } })); turn({ [`p${i}_kind`]: OWNSOUND, [`p${i}_tone`]: 1, [`p${i}_decay`]: 1, [`p${i}_snap`]: 1 }); };
   const files = async (i: number, l: FileList) => { const got = await Promise.all([...l].slice(0, PADS - i).map((f) => s.decode(f))); got.forEach((x, k) => { if (x) give(i + k, x); }); };
   return <div className="in-pads"><div className="in-grid" role="group" aria-label="Pads">{Array.from({ length: PADS }, (_, k) => { const i = 12 - Math.floor(k / 4) * 4 + (k % 4), key = FIRST + i; return <button key={i} type="button" className={cx(i === at && 'is-on', lit.has(key) && 'is-lit', over === i && 'is-over')} aria-pressed={i === at} onPointerDown={(e) => { if (e.button) return; setAt(i); const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.setPointerCapture(e.pointerId); b.strike(key, clamp(1.05 - (e.clientY - r.top) / r.height * 0.7, 0.3, 1), track); }} onPointerUp={() => b.release(key)} onPointerCancel={() => b.release(key)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.repeat) { setAt(i); b.strike(key, 0.85, track); setTimeout(() => b.release(key), 150); } }}

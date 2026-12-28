@@ -172,6 +172,11 @@ export const DRUMS = ['Kick', 'Deep kick', 'Hard kick', 'Snare', 'Tight snare', 
 /** What sits on the sixteen pads to begin with, on the keys that drum files use. */
 const KIT = [0, 5, 3, 6, 4, 11, 7, 11, 7, 11, 8, 11, 11, 10, 11, 9], KIT_TUNE = [0, 0, 0, 0, 0, -9, 0, -6, 0, -3, 0, 0, 3, 0, 7, 0];
 export const PADS = 16, FIRST = 36;
+/** What the sixteen pads are called. Several of one kind are told apart by how high they are. */
+export function padNames(p: Record<string, number>, own?: { names?: Record<string, string>; zones?: { id: string; name: string }[] }): string[] {
+  const kind = (i: number) => Math.round(p[`p${i}_kind`]), tune = (i: number) => p[`p${i}_tune`] ?? 0, all = Array.from({ length: PADS }, (_, i) => i), given = (i: number) => own?.names?.[`p${i}`] ?? own?.zones?.find((z) => z.id === `p${i}` && kind(i) === DRUMS.length - 1)?.name;
+  return all.map((i) => { const g = given(i), n = DRUMS[kind(i)]; if (g) return g; const same = all.filter((k) => kind(k) === kind(i) && !given(k)).sort((a, c) => tune(a) - tune(c) || a - c), at = same.indexOf(i), low = n.toLowerCase(); if (same.length < 2) return n; if (tune(same[0]) === tune(same[same.length - 1])) return at ? `${n} ${at + 1}` : n; return same.length === 2 ? `${['Low', 'High'][at]} ${low}` : same.length === 3 ? `${['Low', 'Mid', 'High'][at]} ${low}` : `${n} ${at + 1}`; });
+}
 const padKnobs = (i: number): Param[] => [pick(`p${i}_kind`, 'Sound', DRUMS, KIT[i]), P(`p${i}_tune`, 'Tune', -24, 24, KIT_TUNE[i], semi), P(`p${i}_decay`, 'Length', 0, 1, 0.5, pct), P(`p${i}_tone`, 'Tone', 0, 1, 0.5, pct), P(`p${i}_snap`, 'Snap', 0, 1, 0.5, pct), P(`p${i}_level`, 'Level', 0, 1, 0.8, pct), P(`p${i}_pan`, 'Pan', -1, 1, 0, { scale: 100 })];
 /** One octave up or down on a fixed pitch, as a share of its knob. */
 const OCT = 1 / Math.log2(12000 / 0.1), oct = (n: number) => n * OCT;
@@ -219,7 +224,7 @@ const drums: Inst = {
     const on = used(own), graphs = Array.from({ length: PADS }, (_, i) => drum(`p${i}`, Math.round(p[`p${i}_kind`]), { tune: p[`p${i}_tune`] + p.tune, decay: p[`p${i}_decay`], tone: p[`p${i}_tone`], snap: p[`p${i}_snap`], level: p[`p${i}_level`], pan: p[`p${i}_pan`] })), end = finish(p, 'sum', (id) => on.has(id));
     return { graph: { bricks: [...graphs.flatMap((g) => g.bricks), b('sum', 'eq'), ...end.bricks], cables: [...graphs.flatMap((g) => g.cables), ...graphs.map((_, i) => join(`p${i}.end`, 'sum')), ...end.cables] }, splits: graphs.map((_, i) => ({ id: `p${i}`, lo: FIRST + i, hi: FIRST + i, root: 60, choke: HATS.has(Math.round(p[`p${i}_kind`])) ? 1 : undefined })), play: { ...PLAY, poly: 24 } };
   },
-  keys: (p, own) => Object.fromEntries(Array.from({ length: PADS }, (_, i) => [FIRST + i, own?.names?.[`p${i}`] ?? own?.zones?.find((z) => z.id === `p${i}` && Math.round(p[`p${i}_kind`]) === DRUMS.length - 1)?.name ?? DRUMS[Math.round(p[`p${i}_kind`])]])),
+  keys: (p, own) => Object.fromEntries(padNames(p, own).map((n, i) => [FIRST + i, n])),
 };
 
 /* ---------- Own graphs ---------- */

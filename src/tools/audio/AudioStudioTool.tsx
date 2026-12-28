@@ -177,7 +177,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
         {compact ? <>
           {any ? <PhoneStage editors={SHOWN} open={sheet} onClose={() => setSheet('')} view={view} wide={lying} /> : <section className="ms-panel pn-phone">{hello}</section>}
           <section className="ms-panel ms-deck"><div>{back}{play}{rec}{round}<Clock2 player={player} total={total} />{tracks.some((k) => k.inst) ? <Beat {...{ tidy, setTidy, countIn, setCountIn }} /> : <Out player={player} />}</div></section>
-          <nav className="ms-keys">{[...MAKER_SHELF, ...SHELF, ...Object.keys(OWN)].map((id) => { const e = SHOWN[id]; return key(e.name, <e.icon size={22} />, () => flip(id), !any, any && (id === 'auto' ? strips : sheet === id)); })}</nav>
+          <nav className="ms-keys">{[...MAKER_SHELF, 'browser', ...SHELF.filter((x) => x !== 'browser'), ...Object.keys(OWN)].map((id) => { const e = SHOWN[id]; return key(e.name, <e.icon size={22} />, () => flip(id), !any, any && (id === 'auto' ? strips : sheet === id)); })}</nav>
         </> : <>
           <div className="pn-stage">{any ? <Panes key={`${way.id}${spaces.now.id}`} root={spaces.now.root} onRoot={spaces.setRoot} editors={SHOWN} hue={HUE.green} /> : <section className="ms-panel">{hello}</section>}</div>
           <section className="ms-panel ms-deck"><div><p className="au-now">{said || clip?.name || track?.name}</p></div><div>{back}{play}{rec}{round}<Clock2 player={player} total={total} /><Beat {...{ tidy, setTidy, countIn, setCountIn }} /></div><div><Out player={player} /></div></section>

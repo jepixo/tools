@@ -14,7 +14,8 @@ import { MASTER, SET, endOf, halves, lengthOf, mixdown, notesPiece, pieceOf, sun
 import { atTempo, barOf, beatOf, bpmOf, keyOf, type Note } from './time';
 import { INSTRUMENTS } from './synth/instruments';
 import { IDEAS, VOICE } from './ideas';
-import { PRESETS } from './synth/presets';
+import { along } from './scales';
+import { PRESETS, type Preset } from './synth/presets';
 import type { Band, Deck, Range, Ready, Sheet, Studio } from './studio';
 
 /** Yellow stays free for the trim handles. */
@@ -87,7 +88,7 @@ export function useDaw({ project, change, deck, playing, theme, compact, snap, s
   const deviceFrom = (r: Ready): Device => ({ id: uid(), kind: r.kind, on: true, p: { ...paramsOf(r.kind, r.p) }, own: { ...r.own, from: r.name } });
   const cast: Band['cast'] = useCallback((r, into) => {
     const d = deviceFrom(r), k = now.current.tracks.find((x) => x.id === into && !x.bus); if (k) { edit((l) => l.map((x) => (x.id === k.id ? { ...x, inst: [d], ...(!x.inst?.length || x.name === x.inst[0].own?.from ? { name: r.name } : {}), ...(r.fx && !x.fx.length && { fx: freshOf(r.fx) }) } : x))); return k.id; }
-    const n: Track = { ...trackOf(r.name, HUE[INSTRUMENTS[r.kind].hue] === HUE.yellow ? HUES[now.current.tracks.length % HUES.length] : HUE[INSTRUMENTS[r.kind].hue]), inst: [d], fx: freshOf(r.fx ?? []) }; edit((l) => { const at = l.findIndex((x) => x.bus); return at < 0 ? [...l, n] : [...l.slice(0, at), n, ...l.slice(at)]; }); now.current.choose(n.id, ''); setRange(null); return n.id;
+    const own = HUE[INSTRUMENTS[r.kind].hue], used = (h: string) => now.current.tracks.filter((k) => k.hue === h).length, n: Track = { ...trackOf(r.name, HUES.includes(own) && !used(own) ? own : HUES.reduce((a, h) => (used(h) < used(a) ? h : a))), inst: [d], fx: freshOf(r.fx ?? []) }; edit((l) => { const at = l.findIndex((x) => x.bus); return at < 0 ? [...l, n] : [...l.slice(0, at), n, ...l.slice(at)]; }); now.current.choose(n.id, ''); setRange(null); return n.id;
   }, [edit]);
   const newTrack: Band['newTrack'] = useCallback((name) => { const n = trackOf(name, HUES[now.current.tracks.length % HUES.length]); edit((l) => { const at = l.findIndex((x) => x.bus); return at < 0 ? [...l, n] : [...l.slice(0, at), n, ...l.slice(at)]; }); now.current.choose(n.id, ''); return n.id; }, [edit]);
   const isKit: Band['isKit'] = (id) => !!held.current.tracks.find((k) => k.id === id)?.inst?.some((d) => INSTRUMENTS[d.kind]?.keys);
@@ -124,10 +125,18 @@ export function useDaw({ project, change, deck, playing, theme, compact, snap, s
   };
   const keys = useRef({ down: new Set<number>(), subs: new Set<() => void>(), on: new Map<number, string>() }).current, tell = () => keys.subs.forEach((f) => f());
   const player = deck as unknown as Partial<{ boot: () => Promise<Rig> }>, rouse = async () => { const c = getAudioContext(); if (c.state === 'suspended') await c.resume(); return player.boot?.(); };
-  const strike: Band['strike'] = (p, v = 0.8, to) => { const id = to ?? (now.current.tracks.find((k) => k.id === now.current.trackId)?.inst ? now.current.trackId : now.current.tracks.find((k) => k.inst)?.id); keys.down.add(p); if (id) keys.on.set(p, id); tell(); onKey?.(p, v, id); if (!id) return; const go = (r?: Rig) => { if (keys.on.get(p) === id) r?.boxes(id).forEach((b) => b.on(p, v)); }; if (deck.rig && getAudioContext().state === 'running') go(deck.rig); else void rouse().then(go); };
+  const strike: Band['strike'] = (p, v = 0.8, to) => { const id = to ?? (now.current.tracks.find((k) => k.id === now.current.trackId)?.inst ? now.current.trackId : now.current.tracks.find((k) => k.inst)?.id); keys.down.add(p); if (id) keys.on.set(p, id); tell(); onKey?.(p, v, id); if (!id) return; const go = (r?: Rig, late = false) => { const on = keys.on.get(p) === id; if (on || late) r?.boxes(id).forEach((b) => { b.on(p, v); if (!on) setTimeout(() => b.off(p), 160); }); }; if (deck.rig && getAudioContext().state === 'running') go(deck.rig); else void rouse().then((r) => go(r, true)); };
   const release: Band['release'] = (p) => { const id = keys.on.get(p); keys.down.delete(p); keys.on.delete(p); tell(); onKey?.(p, 0, id); if (id) deck.rig?.boxes(id).forEach((b) => b.off(p)); };
+  // The first touch wakes the sound, so that the first key that is played is heard at once.
+  const plays = useRef(false); plays.current = tracks.some((k) => k.inst); useEffect(() => { if (!onBand) return; const wake = () => { if (plays.current && (!deck.rig || getAudioContext().state === 'suspended')) void rouse().catch(() => undefined); }; window.addEventListener('pointerdown', wake, true); window.addEventListener('keydown', wake, true); return () => { window.removeEventListener('pointerdown', wake, true); window.removeEventListener('keydown', wake, true); }; }); // eslint-disable-line react-hooks/exhaustive-deps
   const trial = useRef<{ key: string; p?: Record<string, number>; d: Device } | null>(null);
-  const audition: Band['audition'] = (r, notes) => { const key = `${r.kind}/${r.name}`; if (trial.current?.key !== key || trial.current.p !== r.p) trial.current = { key, p: r.p, d: deviceFrom(r) }; const d = trial.current.d; void rouse().then((g) => g?.audition(d, notes)); };
+  /** A few notes that show what a preset is for, in the key of the song. */
+  const phrase = (r: Ready): number[] => {
+    const k = keyOf(held.current), cat = (r as Partial<Preset>).cat ?? (INSTRUMENTS[r.kind]?.keys ? 'Drums' : 'Lead'), at = (o: number, by = 0) => along(k, 12 * o + k.root, by), n = (t: number, p: number, d: number, v = 0.8) => [t, p, v, d, 1];
+    if (cat === 'Drums') return [[0, 36], [0, 42], [0.25, 42], [0.5, 38], [0.5, 42], [0.75, 46], [1, 36], [1.125, 36], [1.25, 42], [1.5, 39], [1.5, 42], [1.75, 45]].flatMap(([t, q]) => n(t, q, 0.2, q === 42 ? 0.55 : 0.85)); if (cat === 'Bass') return [n(0, at(3), 0.42, 0.9), n(0.5, at(3), 0.18, 0.7), n(0.75, at(3, 2), 0.2), n(1, at(3, 4), 0.6, 0.9)].flat();
+    if (cat === 'Lead' || cat === 'Pluck' || cat === 'Bell and mallet') return [0, 2, 4, 7].flatMap((x, i) => n(i * 0.2, at(5, x), i === 3 ? 0.7 : 0.17)); if (cat === 'Sequence') return n(0, at(4), 2); return [0, 2, 4].flatMap((x) => n(0, at(5, x), 1.8, 0.7)).concat(n(0, at(4), 1.8, 0.7));
+  };
+  const audition: Band['audition'] = (r, notes = phrase(r)) => { const key = `${r.kind}/${r.name}`; if (trial.current?.key !== key || trial.current.p !== r.p) trial.current = { key, p: r.p, d: deviceFrom(r) }; const d = trial.current.d; void rouse().then((g) => g?.audition(d, notes)); };
   useEffect(() => { if (clipId) setPatterned(false); }, [clipId]);
   const openScene = (id: string) => { setPatterned(true); setScene(id); if (clipId) choose(trackId, ''); };
   const sheet = ((): Sheet | undefined => {
