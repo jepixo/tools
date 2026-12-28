@@ -14,16 +14,16 @@ title: "Dateikonvertierung"
 | GIF zu Video | Ein bewegtes GIF, WebP oder APNG in ein MP4 verwandeln, das überall läuft |
 | Video zu Bildern | Alle paar Sekunden ein Bild oder jedes einzelne als JPG oder PNG in einer ZIP speichern |
 | Folien zu Video oder GIF | Eine PowerPoint oder PDF in ein MP4 oder GIF verwandeln, auf Wunsch mit Übergängen und Musik |
-| Audio in WAV umwandeln | MP3, OGG, FLAC, M4A oder WebM in 16-Bit-PCM-WAV dekodieren |
-| Audiokonverter (WAV, M4A, Opus) | Jeden Klang in WAV, M4A oder Opus umwandeln, mit passender Bittiefe, Abtastrate oder Qualität |
-| Ton aus Video extrahieren | Ton aus MP4, MOV, MKV, AVI oder WebM holen und als WAV, M4A oder Opus speichern |
-| PDF zu Bildern | Jede Seite als PNG, JPEG oder WebP in einer ZIP |
-| Bilder zu PDF | Fotos in gewünschter Reihenfolge zu einem PDF verbinden |
-| Scan zu PDF | Gescannte Bilder zu einem sauberen A4-PDF zusammenfügen |
+| Audio in WAV umwandeln | MP3, M4A, OGG, FLAC und andere Töne in WAV umwandeln, einen oder viele |
+| Audiokonverter (MP3, WAV, M4A) | Töne und Filme in MP3, WAV, M4A oder Opus umwandeln, einzeln oder viele auf einmal |
+| Ton aus Video extrahieren | Den Ton aus Videos holen und als MP3, WAV, M4A oder Opus speichern |
+| PDF zu Bildern | Seiten als PNG, JPG oder WebP, einzeln oder als ein langes Bild |
+| Bilder zu PDF | Fotos in einer PDF, eins oder mehrere je Seite, mit oder ohne Rand |
+| Scan zu PDF | Fotos von Papier werden saubere Seiten: Blatt gefunden, begradigt, weiß gemacht |
 | PDF zu Text | Gesamten lesbaren Text extrahieren |
-| PDF zu Word (.docx) | PDF-Text in ein bearbeitbares Word-Dokument exportieren |
+| PDF zu Word (.docx) | Eine Word-Datei mit Überschriften, fetten Wörtern, Listen, Tabellen und Bildern |
 | Word-Viewer | Word-Dokumente ohne Word öffnen und Seite für Seite lesen |
-| Word zu PDF | Ein Word-Dokument mit Seiten, Tabellen und Bildern als PDF speichern |
+| Word zu PDF | Word-Dokumente als PDF mit Seiten, Tabellen und Bildern, eins oder viele zugleich |
 | Word zu Text, HTML & Markdown | Den Text eines Word-Dokuments als Text, HTML, Markdown oder RTF herausholen |
 | Word zu JPG & PNG | Jede Seite eines Word-Dokuments als Bild speichern |
 | Markdown-Viewer & Konverter | Markdown schreiben oder öffnen, gesetzt ansehen und als PDF, Word oder HTML speichern |
@@ -34,16 +34,16 @@ title: "Dateikonvertierung"
 | PSD-, AI- & Figma-Viewer | PSD-, AI--, Figma-, Sketch-, XD- und IDML-Dateien ohne ihre Programme ansehen |
 | Designdatei zu PNG & PDF | PSD-, AI--, Figma-, Sketch-, XD- oder IDML-Dateien als Bild, PDF oder SVG speichern |
 | PowerPoint-Viewer | Eine PowerPoint-Präsentation ohne PowerPoint öffnen und die Folien durchsehen |
-| PowerPoint zu PDF | Jede Folie einer Präsentation wird eine PDF-Seite |
+| PowerPoint zu PDF | Folien als PDF, 1, 2, 4 oder 6 je Seite, aus einer oder vielen Dateien |
 | PowerPoint zu JPG & PNG | Jede Folie einer Präsentation als Bild speichern, bis zur vierfachen Größe |
 | PowerPoint-Notizen | Die Notizen einer Präsentation lesen und als Text, Word oder Markdown speichern |
 | Folien im Vollbild zeigen | PowerPoint oder PDF im Vollbild vorführen, mit Tasten, Klicks, Wischen und Uhr |
-| Excel-Viewer | Eine Excel-Datei ohne Excel öffnen, mit Blättern, Formeln und Farben |
-| CSV-Viewer | Eine CSV- oder TSV-Datei als Tabelle ansehen, egal wie lang sie ist |
+| Excel-Viewer | Eine Excel-Datei ohne Excel öffnen und durchsuchen, mit Blättern, Formeln und Farben |
+| CSV-Viewer | Eine CSV als Tabelle zum Suchen, Sortieren und Filtern, auch zum Speichern |
 | CSV zu Excel | Eine CSV wird zur Excel-Datei, führende Nullen und lange Nummern bleiben |
 | Zeilen und Spalten tauschen | Aus Zeilen Spalten machen und umgekehrt, Formeln und Formatierung bleiben erhalten |
 | Excel zu CSV | Ein Blatt oder alle Blätter einer Excel-Datei als CSV speichern |
-| Excel zu PDF | Eine Tabelle als PDF-Seiten, mit allen Spalten auf der Seite |
+| Excel zu PDF | Tabellen als PDF-Seiten mit jeder Spalte auf der Seite, eine oder viele zugleich |
 | XLS & ODS zu Excel | Alte XLS-, OpenDocument-ODS- und XLSB-Tabellen ins heutige XLSX bringen |
 | SVG zu PDF | Eine SVG wird zum PDF, das in jeder Größe scharf bleibt |
 | SVG aufräumen | Eine SVG verkleinern, indem Reste von Programmen verschwinden, ohne dass sich das Aussehen ändert |
@@ -55,11 +55,11 @@ title: "Dateikonvertierung"
 | PDF reduzieren | Ausgefüllte Formularfelder fest in die Seite drucken, damit sie niemand mehr ändert |
 | Ausfüllbares PDF erstellen | Textfelder, Kästchen und Auswahllisten auf ein PDF setzen, zum Ausfüllen für andere |
 | PDF zu Excel (.xlsx) | Tabellen aus einer PDF als echte Zeilen und Spalten in Excel oder CSV |
-| PDF zu PowerPoint (.pptx) | PDF-Seiten in PowerPoint-Folien umwandeln |
+| PDF zu PowerPoint (.pptx) | Jede Seite als gleich aussehende Folie, mit Wörtern zum Ändern |
 | PDF zu HTML | Inhalt als eigenständige Webseite exportieren |
 | PDF zu JSON | Text seitenweise als strukturiertes JSON extrahieren |
-| OCR: Bild zu Text | Text aus Fotos oder Scans lokal mit Tesseract erkennen |
-| OCR: durchsuchbares PDF | Unsichtbare, markierbare Textebene in Scans einfügen |
+| OCR: Bild zu Text | Die Wörter in Fotos und Scans als Text zum Kopieren, in sieben Sprachen |
+| OCR: durchsuchbares PDF | Ein Scan, dessen Wörter sich suchen, markieren und kopieren lassen |
 | Bild zu JPG | PNG, WebP, AVIF, TIFF, PSD, HEIC oder SVG in JPG |
 | Bild zu PNG | JPG, WebP, AVIF, TIFF, PSD, TGA oder QOI in verlustfreies PNG |
 | Bild zu WebP | In modernes, kompaktes WebP umwandeln |
@@ -73,7 +73,7 @@ title: "Dateikonvertierung"
 | Bild zu TGA | In 32-Bit-Truevision-TGA umwandeln |
 | Bild zu QOI | In das verlustfreie QOI-Format umwandeln |
 | Bild zu PNM (PPM) | In Portable Pixmap (.ppm P6) umwandeln |
-| Bild zu SVG | Bild sauber in einen skalierbaren SVG-Container einbetten |
+| Bild zu SVG | Ein Foto unverändert in eine SVG-Datei setzen |
 | Bild zu Base64 | Bild in eine Base64-Data-URL umwandeln |
 | HEIC zu JPG | iPhone-Fotos (.heic / .heif) offline in JPG umwandeln |
 | JSON- und CSV-Konverter | JSON in eine CSV-Tabelle oder CSV in JSON umwandeln, jede Ziffer bleibt |

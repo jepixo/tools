@@ -17,9 +17,9 @@ title: "Images"
 | Grab a Frame | Stop a video at the right moment and save that picture in full size |
 | Photo Slideshow | Turn photos and clips into a video with transitions, a slow zoom and music |
 | Photo Histogram & Scopes | See the histogram, light and colours of a photo, and how much of it is pure black or white |
-| PDF to Images | Render every PDF page to PNG, JPEG, or WebP in a ZIP |
-| Images to PDF | Combine photos into one PDF in the order you pick |
-| Scan to PDF | Combine scanned page images into a clean A4 PDF |
+| PDF to Images | Pages as PNG, JPG or WebP, one by one, or all in one long picture |
+| Images to PDF | Photos in one PDF, one or several on a page, with or without a white edge |
+| Scan to PDF | Photos of paper become clean pages: the sheet is found, straightened and made white |
 | PSD, AI & Figma Viewer | Look into PSD, AI, Figma, Sketch, XD and IDML files without their apps |
 | Design File to PNG & PDF | Save PSD, AI, Figma, Sketch, XD or IDML files as pictures, PDF or SVG |
 | SVG to PDF | Turn an SVG into a PDF that stays sharp at any size |
@@ -30,14 +30,14 @@ title: "Images"
 | AI to SVG | Turn an Illustrator drawing into real SVG paths, or into PDF and PNG |
 | Combine SVG Shapes | Join shapes into one, cut one out of another, or keep only where they overlap |
 | Pen Tool Drawing | Draw clean curves and shapes with the pen and save them as SVG |
-| OCR: Image to Text | Extract text from photos or scans locally using Tesseract |
+| OCR: Image to Text | The words in photos and scans as text to copy, in seven languages |
 | Image Studio | Layers, brushes, blend modes, adjustments, filters and crop, with PSD in and out |
-| Compress Image | Shrink photos to a target KB size or quality with live preview |
-| Resize Image | Set a new pixel width while preserving aspect ratio |
-| Crop Image | Trim image edges with percentage sliders |
-| Rotate & Flip Image | Rotate 90°/180°/270° or mirror an image horizontally |
+| Compress Image | Make photos and GIFs smaller, or bring them under a size such as 50 KB |
+| Resize Image | Set the width and height in pixels, percent, cm or inches, or pick a ready size |
+| Crop Image | Drag a frame on the photo: free, square, 4:5, 16:9 or a circle |
+| Rotate & Flip Image | Turn photos left or right, or flip them |
 | Black & White Image | Convert a color photo to grayscale |
-| Watermark Image | Add a custom text watermark to photos |
+| Watermark Image | Put your name or logo on photos, in one corner or all over |
 | Strip Photo Metadata (EXIF) | Re-encode images cleanly to remove camera EXIF & GPS metadata |
 | Color Grade a Photo | Give a photo a film look like teal and orange, then set warmth, contrast and strength |
 | Apply a LUT to a Photo | Put the colours of a .cube LUT file on your photos, as strong as you like |
@@ -95,14 +95,14 @@ title: "Images"
 | Image to TGA | Convert images to 32-bit Truevision TGA |
 | Image to QOI | Convert images to Quite OK Image (.qoi) lossless format |
 | Image to PNM (PPM) | Convert images to Portable Pixmap (.ppm P6) |
-| Image to SVG | Wrap an image cleanly inside a scalable SVG container |
+| Image to SVG | Put a photo inside an SVG file, as it is |
 | Image to Base64 | Convert an image to a Base64 Data URL text string |
 | HEIC to JPG | Convert iPhone .heic / .heif photos to JPG offline |
-| GIF Maker (Animated GIF) | Combine multiple images into an animated GIF with custom FPS |
-| APNG Maker (Animated PNG) | Build lossless animated PNGs from frame images via upng-js |
-| Sprite Sheet Builder | Stitch frame images horizontally into a game sprite sheet |
+| GIF Maker (Animated GIF) | Turn pictures into a moving GIF, with your own speed, size and order |
+| APNG Maker (Animated PNG) | Turn pictures into a moving PNG with all its colors and see-through parts |
+| Sprite Sheet Builder | Put pictures on one sheet in rows and columns, with CSS and JSON |
 | Extract GIF Frames | Split an animated GIF into individual PNG frames (ZIP) |
-| Color Palette from Image | Extract dominant hex colors from any image |
-| Favicon Pack Generator | Generate multi-size PNGs, favicon.ico & site.webmanifest in a ZIP |
+| Color Palette from Image | The main colors of a photo, and the exact color of any spot you tap |
+| Favicon Pack Generator | Every icon a website needs from one logo, with the lines to paste |
 | Passport Photo Sheet | Passport and visa photos at their exact print size, on 4×6 inch paper or A4 |
-| Exam Photo & Signature | Resize and compress exam photos/signatures to exact KB & width |
+| Exam Photo & Signature | A photo or signature at the size and between the KB your form asks for |

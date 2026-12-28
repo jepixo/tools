@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import { Download } from 'lucide-react';
 import { copyToClipboard, triggerDownload } from '../../utils/format';
 import { Dial } from '../parts/Dial';
@@ -8,22 +7,6 @@ import { Drum } from '../parts/Drum';
 import type { ToolContextProps } from '../../types/tool';
 import { useI18n } from '../../i18n';
 import { Select } from '../parts/Select';
-
-/* 1. CGPA to Percentage */
-export const CgpaTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [cgpa, setCgpa] = useState(8.5);
-  const [scale, setScale] = useState(9.5);
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <div className="grid-2">
-        <label className="field"><span className="field-label">{t('student.cgpa')}</span><input className="input" type="number" step={0.01} value={cgpa} onChange={(e) => setCgpa(Number(e.target.value))} /></label>
-        <label className="field"><span className="field-label">{t('student.multiplier')}</span><input className="input" type="number" step={0.1} value={scale} onChange={(e) => setScale(Number(e.target.value))} /></label>
-      </div>
-      <div className="stat-card"><div className="stat-label">{t('student.equivalent')}</div><Drum>{(cgpa * scale).toFixed(2)}%</Drum></div>
-    </div>
-  );
-};
 
 /* 2. Attendance Calculator */
 export const AttendanceTool: React.FC<ToolContextProps> = () => {
@@ -45,88 +28,6 @@ export const AttendanceTool: React.FC<ToolContextProps> = () => {
         <div className="stat-card"><div className="stat-label">{t('student.current')}</div><Drum>{current.toFixed(1)}%</Drum></div>
         <div className="stat-card"><div className="stat-label">{t(current < target ? 'student.mustAttend' : 'student.canSkip')}</div><Drum>{Number.isFinite(need) && Number.isFinite(canSkip) ? t('student.classes', { count: current < target ? need : canSkip }) : '—'}</Drum></div>
       </div>
-    </div>
-  );
-};
-
-/* 3. Citation Generator */
-export const CitationTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [author, setAuthor] = useState('Doe, J.');
-  const [year, setYear] = useState('2025');
-  const [title, setTitle] = useState('Modern Offline Web Tools');
-  const [source, setSource] = useState('Journal of Web Engineering');
-  const [style, setStyle] = useState<'APA' | 'MLA' | 'Chicago'>('APA');
-  const out =
-    style === 'APA'
-      ? `${author} (${year}). ${title}. ${source}.`
-      : style === 'MLA'
-        ? `${author} "${title}." ${source}, ${year}.`
-        : `${author} "${title}." ${source} (${year}).`;
-  return (
-    <div className="field" style={{ gap: 10 }}>
-      <div className="grid-2">
-        <input className="input" placeholder={t('student.author')} value={author} onChange={(e) => setAuthor(e.target.value)} />
-        <input className="input" placeholder={t('student.year')} value={year} onChange={(e) => setYear(e.target.value)} />
-        <input className="input" placeholder={t('student.title')} value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input className="input" placeholder={t('student.source')} value={source} onChange={(e) => setSource(e.target.value)} />
-      </div>
-      <div className="row">
-        <Select style={{ maxWidth: 160 }} value={style} onChange={(v) => setStyle(v)}>
-          <option value="APA">APA</option><option value="MLA">MLA</option><option value="Chicago">Chicago</option>
-        </Select>
-        <button type="button" className="btn" onClick={() => copyToClipboard(out)}>{t('student.copyCitation')}</button>
-      </div>
-      <div className="notice">{out}</div>
-    </div>
-  );
-};
-
-/* 5. QR Code Generator */
-export const QrCodeTool: React.FC<ToolContextProps> = ({ preset, initialQuery }) => {
-  const { t, intlLocale } = useI18n();
-  const [text, setText] = useState((preset?.text as string) || (initialQuery?.startsWith('http') ? initialQuery : 'https://jepixo.com'));
-  const [dataUrl, setDataUrl] = useState('');
-  useEffect(() => {
-    if (!text.trim()) { setDataUrl(''); return; }
-    QRCode.toDataURL(text, { width: 320, margin: 2 }).then(setDataUrl).catch(() => setDataUrl(''));
-  }, [text]);
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <input className="input" placeholder={t('student.qrPlaceholder')} value={text} onChange={(e) => setText(e.target.value)} />
-      {dataUrl && (
-        <div className="row" style={{ gap: 16 }}>
-          <img src={dataUrl} alt={t('student.qrAlt')} style={{ width: 180, height: 180, borderRadius: 14 }} />
-          <button type="button" className="dl-link" onClick={async () => triggerDownload(await (await fetch(dataUrl)).blob(), 'qrcode.png')}>
-            <Download size={16} /> {t('student.downloadQr')}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-};
-
-/* 6. Password Generator */
-export const PasswordGenTool: React.FC<ToolContextProps> = () => {
-  const { t, intlLocale } = useI18n();
-  const [len, setLen] = useState(16);
-  const [symbols, setSymbols] = useState(true);
-  const gen = (length = len, symbolsToo = symbols) => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789' + (symbolsToo ? '!@#$%^&*_-+=' : '');
-    const arr = new Uint32Array(length);
-    crypto.getRandomValues(arr);
-    return Array.from(arr, (n) => chars[n % chars.length]).join('');
-  };
-  const [pw, setPw] = useState(() => gen());
-  return (
-    <div className="field" style={{ gap: 12 }}>
-      <div className="row">
-        <label className="row" style={{ gap: 6 }}><span>{t('student.length', { count: len })}</span><input type="range" min={8} max={48} value={len} onChange={(e) => { const n = Number(e.target.value); setLen(n); setPw(gen(n)); }} /></label>
-        <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={symbols} onChange={(e) => { setSymbols(e.target.checked); setPw(gen(len, e.target.checked)); }} /><span>{t('student.symbols')}</span></label>
-        <button type="button" className="btn" onClick={() => setPw(gen())}>{t('student.regenerate')}</button>
-        <button type="button" className="btn-ye" onClick={() => copyToClipboard(pw)}>{t('common.copy')}</button>
-      </div>
-      <div className="stat-card"><Drum each style={{ fontFamily: 'var(--mono)', fontSize: 18 }}>{pw}</Drum></div>
     </div>
   );
 };

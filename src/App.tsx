@@ -170,6 +170,7 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
     if (kind === 'compare') return tr('shell.uses.compare', { name, other: on[1].name });
     if (on.length === 1 && kind !== 'pdf' && !(kind === 'each' && formats > 1)) return tr('shell.uses.file', { name });
     const parts = (['image', 'pdf', 'audio', 'video'] as const).flatMap((k) => { const count = on.filter((f) => classifyFile(f) === k).length; return count ? tr(`shell.count.${k}`, { count }) : []; });
+    const rest = on.filter((f) => !['image', 'pdf', 'audio', 'video'].includes(classifyFile(f))).length; if (rest) parts.push(tr('q.off.files', { count: rest }));
     return tr(kind === 'pdf' ? 'shell.uses.toPdf' : kind === 'one' ? 'shell.uses.toOne' : 'shell.uses.toEach', { count: kind === 'each' ? on.length * formats : on.length, files: new Intl.ListFormat(intlLocale ?? 'en').format(parts) });
   };
   const own = isStudio || tool?.id === 'audio-studio';

@@ -14,16 +14,16 @@ title: "File Conversion"
 | GIF to Video | Turn a moving GIF, WebP or APNG into an MP4 that plays anywhere |
 | Video to Pictures | Save one picture every few seconds, or every single one, as JPG or PNG in a ZIP |
 | Slides to Video or GIF | Turn a PowerPoint or PDF into an MP4 or a GIF, with transitions and music if you like |
-| Convert Audio to WAV | Decode MP3, OGG, FLAC, M4A, or WebM to 16-bit PCM WAV with stereo/mono & normalize |
-| Audio Converter (WAV, M4A, Opus) | Turn any sound into WAV, M4A or Opus, with the depth, sample rate or quality you need |
-| Extract Audio from Video | Take the sound out of an MP4, MOV, MKV, AVI or WebM and save it as WAV, M4A or Opus |
-| PDF to Images | Render every PDF page to PNG, JPEG, or WebP in a ZIP |
-| Images to PDF | Combine photos into one PDF in the order you pick |
-| Scan to PDF | Combine scanned page images into a clean A4 PDF |
+| Convert Audio to WAV | Turn MP3, M4A, OGG, FLAC and other sounds into WAV, one or many |
+| Audio Converter (MP3, WAV, M4A) | Turn sounds and films into MP3, WAV, M4A or Opus, one or many at once |
+| Extract Audio from Video | Take the sound out of videos and save it as MP3, WAV, M4A or Opus |
+| PDF to Images | Pages as PNG, JPG or WebP, one by one, or all in one long picture |
+| Images to PDF | Photos in one PDF, one or several on a page, with or without a white edge |
+| Scan to PDF | Photos of paper become clean pages: the sheet is found, straightened and made white |
 | PDF to Text | Extract all readable text from a PDF document |
-| PDF to Word (.docx) | Export PDF text into an editable Word .docx document |
+| PDF to Word (.docx) | A Word file with its headings, bold words, lists, tables and pictures |
 | Word Viewer | Open and read a Word document without Word, page by page |
-| Word to PDF | Turn a Word document into a PDF with its pages, tables and pictures |
+| Word to PDF | Word documents as PDFs with their pages, tables and pictures, one or many at once |
 | Word to Text, HTML & Markdown | Take the words out of a Word document as plain text, HTML, Markdown or RTF |
 | Word to JPG & PNG | Save every page of a Word document as a picture |
 | Markdown Viewer & Converter | Write or open Markdown, see it laid out, and save it as PDF, Word or HTML |
@@ -34,16 +34,16 @@ title: "File Conversion"
 | PSD, AI & Figma Viewer | Look into PSD, AI, Figma, Sketch, XD and IDML files without their apps |
 | Design File to PNG & PDF | Save PSD, AI, Figma, Sketch, XD or IDML files as pictures, PDF or SVG |
 | PowerPoint Viewer | Open a PowerPoint presentation without PowerPoint and look through its slides |
-| PowerPoint to PDF | Turn every slide of a presentation into a page of a PDF |
+| PowerPoint to PDF | Slides as a PDF, 1, 2, 4 or 6 on a page, from one file or many |
 | PowerPoint to JPG & PNG | Save every slide of a presentation as a picture, up to 4 times its size |
 | PowerPoint Speaker Notes | Read the speaker notes of a presentation and save them as text, Word or Markdown |
 | Play Slides Full Screen | Present a PowerPoint or a PDF on the whole screen, with keys, clicks, swipes and a timer |
-| Excel Viewer | Open an Excel file without Excel, with its sheets, formulas and colours |
-| CSV Viewer | See a CSV or TSV file as a table, however long it is |
+| Excel Viewer | Open and search an Excel file without Excel, with its sheets, formulas and colors |
+| CSV Viewer | A CSV as a table to search, sort and filter, and save like that |
 | CSV to Excel | Turn a CSV into an Excel file that keeps leading zeros and long numbers |
 | Flip Rows & Columns | Turn the rows of a sheet into columns and the columns into rows, with formulas and formatting kept |
 | Excel to CSV | Save one sheet or every sheet of an Excel file as CSV |
-| Excel to PDF | Turn a spreadsheet into PDF pages with every column on the page |
+| Excel to PDF | Spreadsheets as PDF pages with every column on the page, one or many at once |
 | XLS & ODS to Excel | Bring old XLS, OpenDocument ODS and XLSB sheets into today’s XLSX |
 | SVG to PDF | Turn an SVG into a PDF that stays sharp at any size |
 | Clean Up SVG | Make an SVG smaller by taking out what editors leave behind, without changing how it looks |
@@ -55,11 +55,11 @@ title: "File Conversion"
 | Flatten PDF | Press filled form fields into the page, so nobody can change them any more |
 | Make a Fillable PDF | Put text fields, tick boxes and dropdowns on a PDF for others to fill in |
 | PDF to Excel (.xlsx) | Tables from a PDF as real rows and columns in Excel or CSV |
-| PDF to PowerPoint (.pptx) | Turn PDF pages into PowerPoint .pptx slides |
+| PDF to PowerPoint (.pptx) | Each page as a slide that looks the same, with words you can change |
 | PDF to HTML | Export PDF content as a standalone HTML web page |
 | PDF to JSON | Extract page-by-page PDF text into structured JSON |
-| OCR: Image to Text | Extract text from photos or scans locally using Tesseract |
-| OCR to Searchable PDF | Add an invisible selectable text layer to scanned PDFs |
+| OCR: Image to Text | The words in photos and scans as text to copy, in seven languages |
+| OCR to Searchable PDF | A scan whose words can be searched, picked and copied |
 | Image to JPG | Convert PNG, WebP, AVIF, TIFF, PSD, HEIC or SVG to JPG |
 | Image to PNG | Convert JPG, WebP, AVIF, TIFF, PSD, TGA or QOI to lossless PNG |
 | Image to WebP | Convert images to modern, compact WebP |
@@ -73,7 +73,7 @@ title: "File Conversion"
 | Image to TGA | Convert images to 32-bit Truevision TGA |
 | Image to QOI | Convert images to Quite OK Image (.qoi) lossless format |
 | Image to PNM (PPM) | Convert images to Portable Pixmap (.ppm P6) |
-| Image to SVG | Wrap an image cleanly inside a scalable SVG container |
+| Image to SVG | Put a photo inside an SVG file, as it is |
 | Image to Base64 | Convert an image to a Base64 Data URL text string |
 | HEIC to JPG | Convert iPhone .heic / .heif photos to JPG offline |
 | JSON & CSV Converter | Turn JSON into a CSV table or CSV into JSON, with every digit kept |

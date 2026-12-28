@@ -15,8 +15,8 @@ title: "Studium"
 | Folien im Vollbild zeigen | PowerPoint oder PDF im Vollbild vorführen, mit Tasten, Klicks, Wischen und Uhr |
 | Zeilen und Spalten tauschen | Aus Zeilen Spalten machen und umgekehrt, Formeln und Formatierung bleiben erhalten |
 | Excel-Formeln testen | Eine Formel an einer kleinen Tabelle ausprobieren und sehen, was herauskommt und was daran falsch ist |
-| CGPA in Prozent | CGPA mit eigenem Faktor in Prozent umrechnen |
+| CGPA in Prozent | CGPA in Prozent und zurück nach der Regel deiner Uni, oder aus deinen Noten berechnet |
 | Anwesenheitsrechner | Wie viele Stunden Pflicht sind oder ausfallen dürfen |
-| Zitatgenerator | Quellen nach APA, MLA und Chicago formatieren |
+| Zitatgenerator | APA, MLA, Chicago, Harvard und IEEE für Websites, Bücher, Zeitschriften und Videos, mit eigener Liste |
 | Pomodoro-Timer | Timer für Fokus und Pause, der pünktlich klingelt, mit eigenen Längen |
-| Prüfungsfoto und Unterschrift | Fotos/Unterschriften auf exakte KB und Breite bringen |
+| Prüfungsfoto und Unterschrift | Foto oder Unterschrift in der Größe und den KB, die dein Formular verlangt |

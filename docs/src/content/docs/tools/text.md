@@ -12,12 +12,12 @@ title: "Text"
 | PDF to Text | Extract all readable text from a PDF document |
 | Word Count for Word Files | Count the words, letters, pages and reading time of a Word document |
 | Text to SVG | Turn words into outlines as an SVG that looks the same everywhere and needs no font |
-| OCR: Image to Text | Extract text from photos or scans locally using Tesseract |
+| OCR: Image to Text | The words in photos and scans as text to copy, in seven languages |
 | Text Effect Maker | Put your words in neon, gold, 3D, comic or over a hundred other looks and save them as a see-through PNG |
 | Word Counter | Count words, characters, sentences and paragraphs, with reading and speaking time |
 | Case Converter | UPPER, lower, Title and Sentence case, or camelCase, snake_case and other names for code, line by line |
-| Clean Text | Strip extra spaces, line breaks, HTML tags & non-ASCII characters |
-| Line Tools | Deduplicate, sort, reverse, number & remove empty lines |
+| Clean Text | Take extra spaces, hidden characters, HTML, emoji and curly quotes out of a pasted text |
+| Line Tools | Sort, shuffle, number and dedupe lines, add text to each, or join and split them |
 | JSON Formatter | Format, check and minify JSON without changing long numbers, and see where an error is |
-| Base64 Encode & Decode | Encode UTF-8 text to Base64 or decode Base64 strings |
-| URL Encode & Decode | Percent-encode or decode URLs and query parameters |
+| Base64 Encode & Decode | Text, pictures and files to Base64 and back |
+| URL Encode & Decode | Encode or decode a link, and take it apart into its parts |
