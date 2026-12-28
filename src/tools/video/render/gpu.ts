@@ -29,7 +29,7 @@ export class Gpu {
   /** New rows of a texture that keeps its size. */
   rows(x: Tex, from: number, many: number, data: ArrayBufferView) { const g = this.g; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x.t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.texSubImage2D(g.TEXTURE_2D, 0, 0, from, x.w, many, x.form === 'rgba32u' ? g.RGBA_INTEGER : g.RGBA, x.form === 'rgba32u' ? g.UNSIGNED_INT : x.form === 'rgba8' ? g.UNSIGNED_BYTE : data instanceof Float32Array ? g.FLOAT : g.HALF_FLOAT, data); }
   free(...l: (Tex | undefined)[]) { for (const x of l) if (x && this.all.delete(x)) { const n = String(this.names.get(x.t)); for (const [k, f] of this.frames) if (k.split('/')[0].split(',').includes(n)) { this.g.deleteFramebuffer(f); this.frames.delete(k); } this.g.deleteTexture(x.t); } }
-  drop() { const g = this.g; this.free(...this.all); for (const l of this.progs.values()) for (const p of l.values()) if (p) g.deleteProgram(p.p); this.progs.clear(); if (this.flat) g.deleteVertexArray(this.flat); if (this.bare) g.deleteSampler(this.bare); this.flat = this.bare = undefined; this.none = {}; }
+  drop() { const g = this.g; this.free(...this.all); for (const x of new Set([this.progs, ...this.kinds.values()])) { for (const l of x.values()) for (const p of l.values()) if (p) g.deleteProgram(p.p); x.clear(); } if (this.flat) g.deleteVertexArray(this.flat); if (this.bare) g.deleteSampler(this.bare); this.flat = this.bare = undefined; this.none = {}; }
   /** Only this part of every texture is drawn into: from its left and bottom to its right and top, as shares. */ part?: number[];
   /** Draws from here on into these textures. `level` is for the smaller versions of a texture. */
   into(to: Tex[], depth?: Tex, level = 0): WebGLFramebuffer {
@@ -37,9 +37,11 @@ export class Gpu {
     const x = to[0] ?? depth!, w = Math.max(1, x.w >> level), h = Math.max(1, x.h >> level); g.viewport(0, 0, w, h); if (this.part) { const [a, b, c, d] = this.part.map((q, i) => (i < 2 ? Math.floor : Math.ceil)(q * (i % 2 ? h : w))); g.enable(g.SCISSOR_TEST); g.scissor(a, b, Math.max(0, c - a), Math.max(0, d - b)); } return f;
   }
   /** Puts a program together, once. */
+  /** Words that programs are made with, for what only some scenes have. */ private kinds = new Map<string, Map<string, Map<string, Prog | undefined>>>(); private with_ = '';
+  with(words: string) { if (words === this.with_) return; this.kinds.set(this.with_, this.progs); this.progs = this.kinds.get(words) ?? new Map(); this.with_ = words; }
   prog(vert: string, frag: string): Prog | undefined {
     let l = this.progs.get(frag); if (!l) this.progs.set(frag, (l = new Map())); if (l.has(vert)) return l.get(vert); const g = this.g, p = g.createProgram()!;
-    for (const [k, t] of [[g.VERTEX_SHADER, vert], [g.FRAGMENT_SHADER, frag]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said ||= g.getShaderInfoLog(s) || 'shader'; console.error(g.getShaderInfoLog(s)); } g.attachShader(p, s); g.deleteShader(s); }
+    for (const [k, t] of [[g.VERTEX_SHADER, vert], [g.FRAGMENT_SHADER, this.with_ ? frag.replace('\n', `\n#define ${this.with_}\n`) : frag]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said ||= g.getShaderInfoLog(s) || 'shader'; console.error(g.getShaderInfoLog(s)); } g.attachShader(p, s); g.deleteShader(s); }
     g.linkProgram(p); let made: Prog | undefined;
     if (g.getProgramParameter(p, g.LINK_STATUS)) { const at = new Map<string, Spot>(), units: Spot[] = [], n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS) as number; g.useProgram(p); this.now = undefined; for (let i = 0; i < n; i++) { const u = g.getActiveUniform(p, i)!, l = g.getUniformLocation(p, u.name); if (!l) continue; const kinds: number[] = [g.SAMPLER_2D, g.SAMPLER_2D_SHADOW, g.UNSIGNED_INT_SAMPLER_2D], s: Spot = { l, kind: u.type, many: u.size, unit: kinds.includes(u.type) ? units.length : -1 }; if (s.unit >= 0) { units.push(s); g.uniform1i(l, s.unit); } at.set(u.name.replace(/\[0\]$/, ''), s); } made = { p, at, units }; } else if (!g.isContextLost()) this.said ||= g.getProgramInfoLog(p) ?? 'link';
     l.set(vert, made); return made;

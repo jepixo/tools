@@ -1,9 +1,9 @@
 import { towards, viewOf, type View } from '../fire/look';
 import { HEAD, type Gpu, type Prog, type Tex, type Val } from './gpu';
 import { gathers, isCloth } from './later';
-import { BARE, GATHERED } from './light';
+import { BARE, GATHERED, VEIL } from './light';
 import { weave } from '../cloth/weave';
-import { type Net, type Scene, type Stuff, type Thing, type V3, wordOf } from './scene';
+import { type Lamp, type Net, type Scene, type Stuff, type Thing, type V3, wordOf } from './scene';
 
 /** Holds the things of a scene on the graphics card, says where everything is seen from, and draws the shadow maps that all looks use. */
 export type M4 = Float32Array;
@@ -11,8 +11,15 @@ export const SKIES = 16;
 export const mul = (a: M4, b: M4): M4 => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
 export const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** Undoes what a matrix does. */
+export const opposite = (m: M4): M4 => { const a = Array.from({ length: 4 }, (_, r) => [...Array.from({ length: 4 }, (_, c) => m[c * 4 + r]), ...[0, 1, 2, 3].map((c) => +(c === r))]); for (let c = 0; c < 4; c++) { let p = c; for (let r = c + 1; r < 4; r++) if (Math.abs(a[r][c]) > Math.abs(a[p][c])) p = r; [a[c], a[p]] = [a[p], a[c]]; const d = a[c][c] || 1e-30; for (let k = 0; k < 8; k++) a[c][k] /= d; for (let r = 0; r < 4; r++) if (r !== c) { const f = a[r][c]; for (let k = 0; k < 8; k++) a[r][k] -= f * a[c][k]; } } const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r][4 + c]; return o; };
 const seat = (eye: V3, x: V3, y: V3, z: V3): M4 => Float32Array.from([x[0], y[0], -z[0], 0, x[1], y[1], -z[1], 0, x[2], y[2], -z[2], 0, -dot(x, eye), -dot(y, eye), dot(z, eye), 1]);
 const lens = (tall: number, wide: number, n: number, f: number): M4 => Float32Array.from([1 / (tall * wide), 0, 0, 0, 0, 1 / tall, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, (2 * f * n) / (n - f), 0]), box = (r: number, n: number, f: number): M4 => Float32Array.from([1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, 2 / (n - f), 0, 0, 0, (f + n) / (n - f), 1]);
+/** How a lamp sees a round space. Everything behind it, seen from the lamp, falls into the same picture. */
+export const shone = (l: Lamp, mid: V3, R: number): M4 => {
+  if (l.kind === 'sun') { const d = towards(l.round, l.up), z = d.map((x) => -x) as V3, [x, y] = aside(z); return mul(box(R, 0, R * 2), seat(mid.map((q, i) => q + d[i] * R) as V3, x, y, z)); }
+  const far = Math.hypot(...mid.map((q, i) => q - l.pos[i])), among = far < R * 1.05, z: V3 = among ? [0, -1, 0] : unit(mid.map((q, i) => q - l.pos[i]) as V3), [x, y] = aside(z); return mul(among ? lens(4, 1, R * 0.02, R * 2) : lens(R / Math.sqrt(far * far - R * R), 1, far - R, far + R), seat(l.pos, x, y, z));
+};
 const aside = (z: V3): [V3, V3] => { const x = unit(cross(z, Math.abs(z[1]) > 0.98 ? [0, 0, 1] : [0, 1, 0])); return [x, cross(x, z)]; };
 /** Sides that light from all around is looked for on, spread evenly. */
 export const ROUND: V3[] = Array.from({ length: SKIES }, (_, i) => { const y = 1 - ((i + 0.5) / SKIES) * 1.7, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996323; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
@@ -32,14 +39,15 @@ const DARK = (holed: boolean) => `${HEAD}${holed ? BARE() : ''}uniform float SHE
 const LESS = 'uniform sampler2D S;void main(){gl_FragDepth=texelFetch(S,ivec2(gl_FragCoord.xy)*4+2,0).r;}';
 /** How much light reaches a place: from a lamp, with an edge that gets softer the farther away the thing is that stands in the way, and from all around. */
 export const SHADOWS = `uniform sampler2DShadow SH,SHS,AO;uniform sampler2D SHR,AOR;uniform mat4 LM[4];uniform vec4 LW[4];uniform vec4 SK[${SKIES}],SC[${SKIES}];uniform mat4 SM[${SKIES}];uniform float SLIP;uniform vec2 SOFTER;
-const mat2 GOLD=mat2(-.7373688,.6754903,-.6754903,-.7373688);
-float seen(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;q.z=min(q.z,1.);vec2 lo=vec2(ivec2(i&1,i>>1))*.5;if(min(q.x,q.y)<.002||max(q.x,q.y)>.998||c.w<=0.)return 1.;float n=0.,z=0.,big=LW[i].x;vec2 w0=vec2(cos(float(i)*1.3),sin(float(i)*1.3)),w=w0;
+const mat2 GOLD=mat2(-.7373688,.6754903,-.6754903,-.7373688);${VEIL}
+float cast_(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;q.z=min(q.z,1.);vec2 lo=vec2(ivec2(i&1,i>>1))*.5;if(min(q.x,q.y)<.002||max(q.x,q.y)>.998||c.w<=0.)return 1.;float n=0.,z=0.,big=LW[i].x;vec2 w0=vec2(cos(float(i)*1.3),sin(float(i)*1.3)),w=w0;
   vec2 at=q.xy*.5+lo;/* Closer together in the middle, so that nothing is missed that a wide lamp is mostly hidden by. */for(int k=0;k<12;k++){float d=float(k)/11.*big*.5;float r=textureLod(SHR,clamp(at+w*d,lo+.001,lo+.499),0.).r;if(r<q.z-LW[i].w){z+=r;n++;}w=GOLD*w;}
   if(n<.5)return 1.;z/=n;float r=clamp((q.z-z)*LW[i].y,SOFTER.x,big)*.5,s=0.;
   bool far=r>SOFTER.x*4.;float soft=q.z-(far?LW[i].w*2.:0.);w=w0;
   for(int k=0;k<16;k++){float d=sqrt((float(k)+.5)/16.)*r;vec3 e=vec3(clamp(at+w*d,lo+.002,lo+.498),soft);s+=far?texture(SHS,e):texture(SH,e);w=GOLD*w;}/* A lamp among the things does not see all of them. Its shadows end softly there. */if(c.w!=1.){vec2 b=min(q.xy,1.-q.xy);return mix(1.,s/16.,smoothstep(0.,.1,min(b.x,b.y)));}return s/16.;}
 /** The same with one look, for what is only seen in a mirror. */
-float glance(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;vec2 lo=vec2(ivec2(i&1,i>>1))*.5;if(min(q.x,q.y)<.002||max(q.x,q.y)>.998||c.w<=0.)return 1.;return texture(SHS,vec3(clamp(q.xy*.5+lo,lo+.002,lo+.498),min(q.z,1.)-LW[i].w*2.));}
+float glance_(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;vec2 lo=vec2(ivec2(i&1,i>>1))*.5;if(min(q.x,q.y)<.002||max(q.x,q.y)>.998||c.w<=0.)return 1.;return texture(SHS,vec3(clamp(q.xy*.5+lo,lo+.002,lo+.498),min(q.z,1.)-LW[i].w*2.));}
+float seen(int i,vec3 p){float k=cast_(i,p);return k>0.?k*VEILING(i,p):0.;}float glance(int i,vec3 p){float k=glance_(i,p);return k>0.?k*VEILING(i,p):0.;}
 /** Which of the sides heaven asks: all of them, or every second one where neighbours ask the others. */
 int H0=0,HS=1;
 /** Light from all sides that are free. Gives it, and how free the place is. With \`r\` also how free the side is that is mirrored. \`dice\` makes edges soft, the more the farther away the thing is that stands in the way: every point looks at another place, and the grain of that is taken out later. */

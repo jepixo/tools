@@ -5,8 +5,8 @@ import { flames, Painter, RAMP, spaceOf, type Lamp as FireLamp, type Look, type 
 import { bodyOf, glowsOf, lookOf, plain, sceneOf, timingOf } from '../fire/nodes';
 import { Solver, cubesOf } from '../fire/solver';
 import { shiny } from './real';
-import type { Lamp, Scene } from './scene';
-import { placed } from './stage';
+import type { Lamp, Scene, Veil } from './scene';
+import { opposite, placed, shone } from './stage';
 
 /** A phone. */
 const small_ = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -22,11 +22,16 @@ const DRAWN = `uniform sampler2D S;out vec4 o;void main(){vec4 s=texture(S,u);fl
 const POOL = `uniform sampler2D FAR;uniform vec3 EYE,AX,AY,AZ,AT,COL;uniform float POW,FLICK;out vec4 o;void main(){vec4 g=texture(FAR,u);o=vec4(0.,0.,0.,1.);if(g.w<=0.)return;vec2 q=u*2.-1.;vec3 P=EYE+normalize(AZ+AX*q.x+AY*q.y)*g.w,d=AT-P;float r=max(dot(d,d),.01),e=log2(POW*max(dot(g.xyz,d/sqrt(r))*.9+.1,0.)/r+1e-4)+FLICK,w=max(fwidth(e),1e-4)*.8;w=min(w,.5);
   float l=smoothstep(-2.2-w,-2.2+w,e)*.34+smoothstep(-.7-w,-.7+w,e)*.33+smoothstep(.8-w,.8+w,e)*.33;o=vec4(COL*l,1.-.32*l);}`;
 
+/** How much smoke stands in the way of each lamp, seen from the lamp: how thick it is in all, and between which depths it stands. Four small pictures beside each other. */
+const VEILS = `uniform sampler2D D;uniform Grid M;uniform vec4 BACK[16],INTO[4];uniform vec4 ON;uniform float DENSE;out vec4 o;void main(){vec2 q=u*2.;ivec2 e=ivec2(q);int i=e.x+e.y*2;o=vec4(0.,0.,1.,1.);if(ON[i]<=0.)return;vec2 t=(q-vec2(e))*2.-1.;mat4 B=mat4(BACK[i*4],BACK[i*4+1],BACK[i*4+2],BACK[i*4+3]),I=mat4(INTO[0],INTO[1],INTO[2],INTO[3]);vec4 c0=B*vec4(t,-1.,1.),c1=B*vec4(t,1.,1.);
+  vec3 a=(I*vec4(c0.xyz/c0.w,1.)).xyz,b=(I*vec4(c1.xyz/c1.w,1.)).xyz,d=b-a,v=1./(d+vec3(equal(d,vec3(0.)))*1e-9),n=vec3(M.n),p=min(-a*v,(n-a)*v),r=max(-a*v,(n-a)*v);float in_=max(max(p.x,p.y),max(p.z,0.)),out_=min(min(r.x,r.y),min(r.z,1.));if(in_>=out_)return;
+  float s=0.,x=-1.,y=0.,w=(out_-in_)/28.;for(int k=0;k<28;k++){float t=in_+(float(k)+.5)*w,m=tri(D,a+d*t,M).x;if(m>.004){if(x<0.)x=t-w*.5;y=t+w*.5;s+=m;}}if(x<0.)return;
+  /* How far along is told as the depth that the lamp's own map has there. */float W0=1./c0.w,W1=1./c1.w;vec2 z=vec2(x,y);z=(z*W1-(1.-z)*W0)/(z*W1+(1.-z)*W0)*.5+.5;o=vec4(s*w*length(d)*DENSE,z,1.);}`;
 /** Fire and smoke in a 3D Scene. It burns as anywhere else, but stands among the things of the scene: they hide it, the lamps of the scene shine through its smoke, and its flames light the things. */
 export class Blaze {
   private solver?: Solver; private painter?: Painter; private boxed = ''; private owed = 0; private told?: Tex; private sums = new Float32Array(0); private glow?: Lamp; private store?: { b: WebGLBuffer; sync?: WebGLSync; n: number }; private to?: Tex; private flat?: Tex; private toldAt = -1;
   constructor(private card: Card) {}
-  drop() { const { g } = this.card; this.painter?.drop(); this.solver?.drop(); this.card.free(this.told, this.to, this.flat, this.rings, this.void_, this.seen); this.void_ = this.seen = this.mirrored = undefined; this.rings = undefined; if (this.store) { g.deleteBuffer(this.store.b); if (this.store.sync) g.deleteSync(this.store.sync); } this.solver = this.painter = this.told = this.to = this.flat = this.store = this.glow = undefined; this.boxed = this.held = ''; this.owed = 0; this.toldAt = -1; }
+  drop() { const { g } = this.card; this.painter?.drop(); this.solver?.drop(); this.card.free(this.veils, this.told, this.to, this.flat, this.rings, this.void_, this.seen); this.void_ = this.seen = this.mirrored = undefined; this.veils = undefined; this.rings = undefined; if (this.store) { g.deleteBuffer(this.store.b); if (this.store.sync) g.deleteSync(this.store.sync); } this.solver = this.painter = this.told = this.to = this.flat = this.store = this.glow = undefined; this.boxed = this.held = ''; this.owed = 0; this.toldAt = -1; }
   reset() { this.solver?.reset(); this.mirrored = undefined; this.held = ''; this.owed = 0; this.toldAt = -1; this.glow = undefined; if (this.store?.sync) { this.card.g.deleteSync(this.store.sync); this.store.sync = undefined; } }
   step(l: ColourNode[], sim: ColourNode, time: number, dt: number) {
     const { card } = this, own = timingOf(l, sim), s = sceneOf(l, sim, time - own.before, { half: [1, 1], at: [0, 1, 0] }), boxed = JSON.stringify([s.box, card.most]); if (cubesOf(s.box).some((x) => !(x > 0))) return;
@@ -56,6 +61,16 @@ export class Blaze {
   pool(lamp: Lamp, view: View, far: Tex, w: number, h: number): Tex {
     const { card } = this, W = view.tall * (w / h); if (this.rings?.w !== w || this.rings.h !== h) { card.free(this.rings); this.rings = card.tex(w, h, 'rgba8'); } const top = Math.max(...lamp.colour), col = lamp.colour.map((c) => Math.min(1, (c / top) * 0.9 + 0.06)) as V3;
     card.run(POOL, [this.rings], { FAR: far, EYE: view.eye, AX: view.x.map((c) => c * W), AY: view.y.map((c) => c * view.tall), AZ: view.z, AT: lamp.pos, COL: col, POW: lamp.power, FLICK: Math.sin((this.solver?.steps ?? 0) * 2.4) * 0.08 }); return this.rings;
+  }
+  private veils?: Tex;
+  /** The shadow of its smoke. Light of its own flames knows nothing of it: that is held back by the smoke already. */
+  veil(l: ColourNode[], id: string, scene: Scene, all: Float32Array): Veil | undefined {
+    const { solver: s, card } = this; if (!s || !scene.lamps.length) return undefined; const look = this.look(l, id, scene, all), dense = look.colours.dense; if (!(dense > 0)) return undefined; const h = s.h / s.box.fine, side = small_ ? 192 : 384;
+    return { is: `${s.life}/${s.steps}/${dense}/${JSON.stringify(look.body)}`, draw: (lamps) => {
+      this.veils ??= card.tex(side, side); const space = spaceOf(look.body, s.size), at = (p: V3): V3 => { const q = space.into(p); return [(q[0] + s.size[0] / 2) / h, q[1] / h, (q[2] + s.size[2] / 2) / h]; }, o = at([0, 0, 0]), into = new Float32Array(16); for (let c = 0; c < 3; c++) { const p: V3 = [0, 0, 0]; p[c] = 1; at(p).forEach((x, r) => { into[c * 4 + r] = x - o[r]; }); } into.set([...o, 1], 12);
+      const back = new Float32Array(64), VM = new Float32Array(64), mid = space.out([0, s.size[1] / 2, 0]), R = (Math.hypot(...s.size) / 2) * look.body.scale; lamps.forEach((x, i) => { const m = shone(x, mid, R); VM.set(m, i * 16); back.set(opposite(m), i * 16); }); const on = [0, 1, 2, 3].map((i) => (lamps[i] && !lamps[i].flames ? 1 : 0));
+      card.run(VEILS, [this.veils], { D: s.smoke, M: s.m, BACK: back, INTO: into, ON: on, DENSE: dense * h }); return { VEIL: { ...this.veils, form: 'rgba16' }, VM, VEILS: on };
+    } };
   }
   private void_?: Tex; private mirrored?: { at: string; is: NonNullable<Scene['flames']> };
   /** The fire as the things see it that mirror it, from beside it: a small picture that stands where it burns. */
