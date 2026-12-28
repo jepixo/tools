@@ -15,7 +15,7 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: process.env.CI ? 15_000 : 6_000 },
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'line',
-  use: { baseURL: 'http://localhost:4173', channel, locale: 'en-US', viewport: { width: 1280, height: 800 }, trace: 'retain-on-failure' },
+  use: { baseURL: 'http://localhost:4173', channel, locale: 'en-US', viewport: { width: 1280, height: 800 }, trace: 'off', ...(process.env.E2E_ARGS ? { launchOptions: { args: process.env.E2E_ARGS.split(' ') } } : {}) },
   // @stress tests take huge files; they run on their own: npm run test:stress
   projects: [
     { name: 'e2e', grepInvert: /@stress/ },
