@@ -30,7 +30,7 @@ struct Net {
   I *c4; F *cs; I *o4; F *os;
   I *cell, *list, *key; F *flat; I cells;
   F *shapes; I stale; I back;
-  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas;
+  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas; F *hold; I beans;
 };
 struct Net net;
 struct Net *at(void) { return &net; }
@@ -94,6 +94,14 @@ static void airs(struct Net *s, F h) {
     }
     s->bagHas[b] = room; F lack = aim - room; if (sum < 1e-20f) continue; F l = lack / (sum + ease), top = s->spacing * .12f;
     for (I k = 0; k < s->count; k++) { I *c = q + k * 4, g = s->bagOf[of[c[0]]]; if (g != b + 1 && g != -b - 1) continue; V n = way[k]; F far = root(dot(n, n)) * (l < 0 ? -l : l) * w[c[0]], e = far > top ? l * top / far : l; for (I j = 0; j < 4; j++) x[c[j]] = ADD(x[c[j]], MUL(n, ALL(e * w[c[j]]))); }
+  }
+}
+/* Beans hold on to each other: what lies against them only moves when it is pushed harder than `hold` says, measured from how the whole bag goes. So a bag settles in a heap and keeps its dents. */
+static void beans(struct Net *s, F h) {
+  V *x = s->x, *p = s->p; F *hold = s->hold, hh = h * h; I *of = s->of; for (I b = 1; b <= s->bags; b++) {
+    /* What lies on something carries the rest, and is below 0 in `hold`. */
+    V mean = ALL(0), low = ALL(0); I many = 0, lies = 0; for (I i = 0; i < s->n; i++) { I g = s->bagOf[of[i]]; if ((g != b && g != -b) || hold[i] == 0) continue; V d = SUB(x[i], p[i]); mean = ADD(mean, d); many++; if (hold[i] < 0) { low = ADD(low, d); lies++; } } if (!many) continue; if (lies * 40 <= many) mean = MUL(mean, ALL(1 / (F)many)); else { /* It is heavy, so it does not slide far. */ mean = MUL(low, ALL(.98f / (F)lies)); F go = root(dot(mean, mean)), stop = 15 * hh; mean = go > stop ? MUL(mean, ALL(1 - stop / go)) : ALL(0); }
+    for (I i = 0; i < s->n; i++) { I g = s->bagOf[of[i]]; if ((g != b && g != -b) || hold[i] == 0 || s->w[i] == 0) continue; V d = SUB(SUB(x[i], p[i]), mean); F l = root(dot(d, d)), most = (hold[i] < 0 ? -hold[i] : hold[i]) * hh; x[i] = l <= most ? ADD(p[i], mean) : SUB(x[i], MUL(d, ALL(most / l))); }
   }
 }
 /* Where it touches itself */
@@ -212,7 +220,7 @@ void run(void) {
   for (I k = 1; k <= N; k++) {
     push(s, h, k & 1 ? 2 : 0); F part = (F)k / (F)N;
     for (I i = 0; i < s->n; i++) { p[i] = x[i]; x[i] = w[i] > 0 ? ADD(x[i], MUL(v[i], hh)) : ADD(x[i], MUL(SUB(aim[i], x[i]), ALL(1 / (F)(N - k + 1)))); } (void)part;
-    sews(s, h, 1); if (s->bags) airs(s, h); longs(s); threads(s, k > N - 4); bends(s); sews(s, h, 0); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor || s->walls) hits(s, k);
+    sews(s, h, 1); if (s->bags) airs(s, h); longs(s); threads(s, k > N - 4); bends(s); sews(s, h, 0); if (s->self) touch(s, h, k % rest == 0); if (s->solids || s->floor || s->walls) hits(s, k); if (s->beans) { beans(s, h); if (s->solids || s->floor || s->walls) hits(s, k); }
     for (I i = 0; i < s->n; i++) v[i] = MUL(SUB(x[i], p[i]), e);
   }
 }

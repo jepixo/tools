@@ -8,7 +8,7 @@ Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams se
 - A Fabric holds how cloth falls and how it looks. `cloth/fabrics.ts` has the ready ones, among them a net with holes that light and eyes go through.
 - Pins hold an edge, corners, points or what is in a Shape. A hand takes hold of one place at some time and pulls it to another. Points, to the mannequin, go where the person goes, as a cape does.
 - A Tear Line is weak, holds, or opens by itself: at a time, or by its slider.
-- Filled gives pieces that are sewn into a bag their air: about 0.6 is a bean bag, 0.85 a pillow, 1.25 a foil balloon.
+- Filled gives pieces that are sewn into a bag their air: about 1.2 is a full pillow or a foil balloon. Filling weighs is 0 for air and about 25 for beans, which settle in a heap and keep their dents.
 - The Cloth Picture has four outputs: the finished picture, Shadow, Light and Tension.
 - A Mannequin is a person made of one mesh that bones move. Cloth lies on the mesh itself.
 - `cloth/presets.ts` holds whole cloths. Each arrives as one group with its few dials.
@@ -23,6 +23,7 @@ Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams se
 - Tears start where a thread is pulled past what it can take, go on from the end of the last tear, and stop when the pull is gone. A Shape can cut it. No two threads are equally strong, and thin places lie next to each other, so a tear wanders. Tears crooked says how often it turns.
 - The net can only come apart along its own lines. The picture hides that: see below.
 - Air: what is sewn shut all around is found from its seams. Its room is kept as large as Filled says in each small step. A tear lets the air out.
+- Beans press on the cloth the more the deeper they lie, a third as much to the side as down. They hold on to each other: a point only moves when it is pushed harder than that, seen from what the bag lies on. That is why a heap stays a heap.
 - A hand that pulls in the player moves the same points as a Pins node with A hand. Kept in the film, it becomes that node with keyframes.
 - Only + - * / and square roots, so the same cloth makes the same film on every device.
 
