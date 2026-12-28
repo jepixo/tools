@@ -32,7 +32,7 @@ pre{margin:12px 0;padding:12px;background:light-dark(#eef4f4,#0a2a32);font:14px/
 <header><h1>The new tap, live</h1><p>Real water, worked out on your device while you watch. The tap has the size of a real one.</p></header>
 <main><div class="pool" id="pool"><canvas id="view" aria-label="Water running from a tap into a basin"></canvas><p class="fps" id="fpsbox"><b id="fps">0</b> fps</p></div>
 <section id="desk"><div class="row" role="group" aria-label="Look"><button type="button" data-look="fast" aria-pressed="true">Fast</button><button type="button" data-look="space" aria-pressed="false">3D, Realistic</button><button type="button" data-look="traced" aria-pressed="false">3D, Ray traced</button></div>
-<p class="quiet"><span id="slow">at real speed</span>. <span id="about"></span></p>
+<p class="quiet"><span id="slow">At real speed</span>. <span id="about"></span></p>
 <div class="row"><button type="button" id="pause" aria-pressed="false">Pause</button><button type="button" id="again">Start over</button><select id="fine" aria-label="How fine"></select></div>
 <div id="dials"><label><span>How far the tap is open</span><output id="pushsays">1.2 m/s</output><input id="push" type="range" min="0.5" max="2" step="0.1" value="1.2"></label><label><span>How rough the stream is</span><output id="wildsays">like most taps</output><input id="wild" type="range" min="0" max="2" step="0.1" value="0.8"></label></div>
 <div><h2>How fast is it here?</h2><p class="quiet" style="margin:6px 0 12px">Takes about half a minute. Lower is better.</p><button type="button" id="test">Run the test</button>
@@ -590,8 +590,8 @@ void main(){vec4 s=texture(S,u);if(SHOW>0){o=vec4(s.rgb,1.);return;}vec3 c=film(
               from = to;
             }
             for (let i = this.chain.length - 4; i >= 0; i -= 2) {
-              const small5 = i === this.chain.length - 4 ? this.chain[i + 2] : this.chain[i + 3];
-              c6.run(BACK, [this.chain[i + 1]], { S: small5, T: this.chain[i], PX: [1 / small5.w, 1 / small5.h] });
+              const small6 = i === this.chain.length - 4 ? this.chain[i + 2] : this.chain[i + 3];
+              c6.run(BACK, [this.chain[i + 1]], { S: small6, T: this.chain[i], PX: [1 / small6.w, 1 / small6.h] });
             }
           }
           c6.run(FILM, among ? [among.to] : null, { S: raw2, B: bloom ? this.chain[this.chain.length > 2 ? 1 : 0] : this.none, BLOOM: bloom ? k.bloom / (this.chain.length / 2) : 0, EXPO: k.exposure, SHOW: alone ? { i: 0 } : SHOW2, FLAT: { i: flat2 ? 1 : 0 } }, [w5, h]);
@@ -971,8 +971,8 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         }
         /** Once down to the coarsest box and up again. */
         round(i, D, LO, HI) {
-          const c6 = this.card, l = this.levels[i], so2 = l.solid && D ? { SO: l.solid } : {}, small5 = l.g.w * l.g.h < 2e5, smooth = (k) => {
-            for (let j = 0; j < (small5 ? k : k * 2); j++) c6.turn(D + (small5 ? BOTH : SMOOTH), l.p, "P", { ...so2, N: l.g, LO, HI, ODD: { i: j & 1 } });
+          const c6 = this.card, l = this.levels[i], so2 = l.solid && D ? { SO: l.solid } : {}, small6 = l.g.w * l.g.h < 2e5, smooth = (k) => {
+            for (let j = 0; j < (small6 ? k : k * 2); j++) c6.turn(D + (small6 ? BOTH : SMOOTH), l.p, "P", { ...so2, N: l.g, LO, HI, ODD: { i: j & 1 } });
           }, low2 = this.levels[i + 1];
           if (!low2) {
             smooth(5);
@@ -1205,7 +1205,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   });
 
   // ../ray/src/tools/video/water/nodes.ts
-  var WATER_GROUP, f2, v2, c2, w2, o2, SHAPE2, FORCE2, SOLID2, EYE2, LAMP2, POUR, SIM2, STUFF, node2, count, WATER_NODES, thickOf, nodesOf, poolOf, isSea, waterEye, frothOf, viewIn, poolAt;
+  var WATER_GROUP, f2, v2, c2, w2, o2, SHAPE2, FORCE2, SOLID2, EYE2, LAMP2, POUR, SIM2, STUFF, node2, count, WATER_NODES, thickOf, nodesOf, poolOf, isSea, bestOf, waterTiming, waterEye, frothOf, viewIn, poolAt;
   var init_nodes2 = __esm({
     "../ray/src/tools/video/water/nodes.ts"() {
       init_nodes();
@@ -1258,6 +1258,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
             v2("size", "Size", [1.6, 1.2, 1], 0.05, 20, { fold: "Box", step: 0.1 }),
             f2("detail", "Detail", 64, 24, 192, { fold: "Box", step: 8 }),
             f2("slope", "Floor rises", 0, -30, 30, { fold: "Box", unit: "\xB0", step: 0.5 }),
+            f2("best", "Finer in exports", 2, 1, 3, { fold: "Box", step: 0.25, unit: " \xD7", when: (q) => q.thick === 0 && q.foam === 0 }),
             f2("most", "Most particles", 500, 20, 2e3, { fold: "Box", step: 10, unit: " k" }),
             f2("speed", "Speed", 1, 0.05, 3, { fold: "Time" }),
             f2("before", "Flows already for", 0, 0, 10, { fold: "Time", unit: " s", step: 0.1 }),
@@ -1290,6 +1291,12 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
         return r && (r.at(n, "sim", "watersim") ?? r.at(n, "sim", "watersea"));
       };
       isSea = (n) => n?.op === "watersea";
+      bestOf = (sim) => Math.max(1, Math.min(3, nodesOf([]).f(sim, "best")));
+      waterTiming = (l, sim) => {
+        const r = nodesOf(l);
+        if (isSea(sim)) return { rate: 30, speed: r.f(sim, "speed"), before: r.f(sim, "before"), idle: false };
+        return { rate: [30, 60, 120, 240, 480][opt(sim, "rate")], speed: r.f(sim, "speed"), before: r.f(sim, "before"), idle: opt(sim, "idle") === 1 };
+      };
       waterEye = (l, id) => cameraOf(l, id);
       frothOf = (r, sim) => ({ much: r.f(sim, "foam") * 10, life: r.f(sim, "foamlife"), size: r.f(sim, "flake"), rise: r.f(sim, "rise") });
       viewIn = (l, id) => {
@@ -3224,9 +3231,9 @@ void main(){float n=${TILE2}.,e=1./(px*2.)/n;float x=(H(vec2(1.,0.))-H(vec2(-1.,
       SHOWS2 = ["picture", "shadow", "light", "taut"];
       SKIES = 16;
       HEAD3 = "#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DShadow;\n";
-      often = (code2, small5) => code2.replace("\n", `
-#define LOOKS ${small5 ? 8 : 16}
-#define SOFT ${small5 ? 2 : 4}
+      often = (code2, small6) => code2.replace("\n", `
+#define LOOKS ${small6 ? 8 : 16}
+#define SOFT ${small6 ? 2 : 4}
 `);
       VERT3 = `${HEAD3}layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;layout(location=2) in vec2 aU;uniform mat4 zB,zV;out vec3 zP,zN;out vec2 zU;out float zT;void main(){vec4 p=zB*vec4(aP.xyz,1.);zP=p.xyz;zN=mat3(zB)*aN.xyz;zU=aU;zT=aP.w;gl_Position=zV*p;}`;
       DARK = `${HEAD3}in vec2 zU;uniform sampler2D zPIC;uniform vec4 zFIT;uniform vec2 zSIZE;uniform int zCUT;uniform float zSHEER;void main(){if(zSHEER>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;if(zCUT>0){vec2 q=(zU/zSIZE-.5)*zFIT.xy+.5;if(min(q.x,q.y)<0.||max(q.x,q.y)>1.||textureLod(zPIC,q,1.).a<.5)discard;}}`;
@@ -3417,9 +3424,9 @@ if(zWHAT==2){zOUT=vec4(zSrgb(zFilm(zTONE*(lit+sky.rgb)*zEXPO)),1.);return;}full+
       Tailor = class {
         /** `small` spares what phones are slow at. */
         /** `over` keeps colours multiplied by how much is there, as a page wants them. */
-        constructor(g, small5 = false, over = false) {
+        constructor(g, small6 = false, over = false) {
           this.g = g;
-          this.small = small5;
+          this.small = small6;
           this.over = over;
         }
         g;
@@ -4514,8 +4521,8 @@ if(zWHAT==2){zOUT=vec4(zSrgb(zFilm(zTONE*(lit+sky.rgb)*zEXPO)),1.);return;}full+
           nets.set(key, n);
           return n;
         }
-        const [x, y, z] = [a / 2, b / 2, q / 2], small5 = Math.min(x, y, z);
-        n = kind === 0 ? block2(x, y, z, Math.min(small5 * 0.98, Math.max(small5 * 4e-3, round))) : kind === 1 ? stretch(ball(1), x, y, z) : kind === 2 ? stretch(tube(1, y / x, Math.min(0.98 * Math.min(1, y / x), Math.max(4e-3, round / x))), x, x, z) : kind === 3 ? stretch(cone(1, y / x), x, x, z) : kind === 4 ? stretch(ring(1 - hole, hole), x, x * (y / (x * hole)), z) : kind === 5 ? plane(x, z) : kind === 7 ? stretch(prism(1, y / x), x, x, z) : stretch(disc(1), x, 1, z);
+        const [x, y, z] = [a / 2, b / 2, q / 2], small6 = Math.min(x, y, z);
+        n = kind === 0 ? block2(x, y, z, Math.min(small6 * 0.98, Math.max(small6 * 4e-3, round))) : kind === 1 ? stretch(ball(1), x, y, z) : kind === 2 ? stretch(tube(1, y / x, Math.min(0.98 * Math.min(1, y / x), Math.max(4e-3, round / x))), x, x, z) : kind === 3 ? stretch(cone(1, y / x), x, x, z) : kind === 4 ? stretch(ring(1 - hole, hole), x, x * (y / (x * hole)), z) : kind === 5 ? plane(x, z) : kind === 7 ? stretch(prism(1, y / x), x, x, z) : stretch(disc(1), x, 1, z);
         nets.set(key, n);
         if (nets.size > 96) nets.delete(nets.keys().next().value);
         return n;
@@ -5289,13 +5296,13 @@ vec3 fog(int k,vec4 p){vec3 s=amb(N0);for(int i=0;i<LN;i++)s+=LC[i]*shade(i)*pha
   var init_runs = __esm({
     "../ray/src/tools/video/water/runs.ts"() {
       init_grid();
-      bringIn = (card2, had, p, small5 = false) => {
+      bringIn = (card2, had, p, small6 = false) => {
         const g = card2.g, canvas = !("d" in p), [w5, h] = canvas ? [p.width, p.height] : [p.w, p.h], form = !canvas && p.d instanceof Float32Array ? "rgba16" : "rgba8";
         let t2 = had;
         if (!t2 || t2.w !== w5 || t2.h !== h || t2.form !== form) {
           card2.free(t2);
           t2 = card2.tex(w5, h, form);
-          if (small5) {
+          if (small6) {
             g.bindTexture(g.TEXTURE_2D, t2.t);
             g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
           }
@@ -5309,7 +5316,7 @@ vec3 fog(int k,vec4 p){vec3 s=amb(N0);for(int i=0;i<LN;i++)s+=LC[i]*shade(i)*pha
           g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
           g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         } else g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, w5, h, g.RGBA, p.d instanceof Float32Array ? g.FLOAT : g.UNSIGNED_BYTE, p.d);
-        if (small5) g.generateMipmap(g.TEXTURE_2D);
+        if (small6) g.generateMipmap(g.TEXTURE_2D);
         return t2;
       };
     }
@@ -7219,7 +7226,7 @@ fn two(x:f32)->vec2f{let n=u32(clamp(x,0.,1.)*65535.+.5);return vec2f(f32(n>>8u)
   });
 
   // ../ray/src/tools/video/water/fine.ts
-  var device, looked, wake, ready2, canDo, FineWater;
+  var device, looked, wake, ready2, roomFor, canDo, FineWater;
   var init_fine2 = __esm({
     "../ray/src/tools/video/water/fine.ts"() {
       init_grid();
@@ -7241,6 +7248,7 @@ fn two(x:f32)->vec2f{let n=u32(clamp(x,0.,1.)*65535.+.5);return vec2f(f32(n>>8u)
         });
       };
       ready2 = () => !!device;
+      roomFor = (small6) => Math.min(small6 ? 13e5 : 9e6, Math.floor((device?.limits.maxStorageBufferBindingSize ?? 0) / 48 / 1.15));
       canDo = (s2) => s2.flow.thick <= 0 && !s2.blocks.length && !(s2.froth && s2.froth.much > 0) && s2.sources.every((q) => q.shape.kind !== "picture" && !q.melt && !q.air);
       FineWater = class {
         constructor(card2, tank) {
@@ -7636,7 +7644,7 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
   });
 
   // ../ray/src/tools/video/water/waters.ts
-  var WaterWork, half, NONE2, bare5, sizeOf, finer, tankOf;
+  var WaterWork, half, NONE2, bare5, sizeOf, finer, small2, tankOf;
   var init_waters = __esm({
     "../ray/src/tools/video/water/waters.ts"() {
       init_fires();
@@ -7654,6 +7662,8 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
       WaterWork = class {
         constructor(card2, l, sim, q) {
           this.card = card2;
+          this.turns = q.how === "exact" && finer(l, sim) ? Math.ceil(bestOf(sim)) : 1;
+          this.pairs = q.how !== "exact" && small2() && finer(l, sim) && waterTiming(l, sim).rate > 60;
           const tank = tankOf(l, sim, q, card2);
           this.water = finer(l, sim) ? new FineWater(card2, tank) : new Water(card2, tank);
           this.painter = new WaterPainter(card2, this.water);
@@ -7667,11 +7677,18 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
         back;
         under;
         seen;
+        made = 0;
+        owed = 0;
+        /** Steps made of one that is asked for. */
+        turns = 1;
+        /** On a phone two short steps are made as one long one. */
+        pairs = false;
         get steps() {
-          return this.water.steps;
+          return this.made;
         }
         reset() {
           this.water.reset();
+          this.made = this.owed = 0;
         }
         drop() {
           this.painter.drop();
@@ -7697,7 +7714,12 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
             this.filled = n / (d2.length / 4);
           }
           if (this.water instanceof FineWater) this.water.quick = q.how === "live";
-          this.water.step({ ...poolAt(l, sim, time2, this.water.steps === 0, dt, half(l, q)), tank: this.water.tank, picture: this.stuff, filled: this.filled }, dt);
+          this.made++;
+          this.owed += dt;
+          if (this.pairs && this.water.steps && this.made % 2) return;
+          const all2 = this.owed;
+          this.owed = 0;
+          for (let i = 0; i < this.turns; i++) this.water.step({ ...poolAt(l, sim, time2 + dt * i / this.turns, this.water.steps === 0, all2 / this.turns, half(l, q)), tank: this.water.tank, picture: this.stuff, filled: this.filled }, all2 / this.turns);
         }
         paint(l, q, w5, h) {
           if (q.behind && q.behind !== this.seen) {
@@ -7716,11 +7738,23 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
       bare5 = (l, sim) => poolAt(l, sim, 0, false, 1, NONE2).tank;
       sizeOf = (l, sim) => bare5(l, sim).size;
       finer = (l, sim) => ready2() && canDo(poolAt(l, sim, 0, true, 1, NONE2));
-      tankOf = (l, sim, _, card2) => {
-        const t2 = { ...bare5(l, sim) };
+      small2 = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+      tankOf = (l, sim, q, card2) => {
+        const t2 = { ...bare5(l, sim) }, exact2 = q?.how === "exact";
+        if (finer(l, sim)) {
+          if (exact2) t2.detail *= bestOf(sim);
+          const most = exact2 ? roomFor(small2()) : small2() ? 1.5e6 : 15e5;
+          for (; ; ) {
+            const n = cubesOf2(t2);
+            if (n[0] * n[1] * n[2] < most || t2.detail < 28) break;
+            t2.detail *= 0.95;
+          }
+          t2.detail = Math.round(t2.detail);
+        }
+        const least = finer(l, sim) && exact2 ? 12e7 : 34e6;
         for (let i = 0; i < 6; i++) {
           const n = cubesOf2(t2).map((x) => (x + 2) * 2), all2 = n[0] * n[1] * n[2];
-          if (all2 < (card2.most * 0.9) ** 2 && all2 < 34e6) break;
+          if (all2 < (card2.most * 0.9) ** 2 && all2 < least) break;
           t2.detail = Math.max(24, Math.round(t2.detail * 0.8));
         }
         return t2;
@@ -8306,9 +8340,9 @@ ${GATHERED}`;
       };
       Stage = class {
         /** \`small\` spares what phones are slow at. */
-        constructor(gpu, small5 = false) {
+        constructor(gpu, small6 = false) {
           this.gpu = gpu;
-          this.small = small5;
+          this.small = small6;
         }
         gpu;
         small;
@@ -8330,9 +8364,9 @@ ${GATHERED}`;
         weaves = [];
         /** Close-ups of a fabric and of a crumpled sheet, made when they are first needed. `see` asks for them before anything is drawn, because making them leaves the context in a mess. */
         woven(s2) {
-          const { gpu, small: small5 } = this, g = gpu.g, of2 = (k) => {
+          const { gpu, small: small6 } = this, g = gpu.g, of2 = (k) => {
             if (!(k in this.weaves)) {
-              const size2 = k === 6 || small5 ? 512 : 1024, t2 = weave(g, k, size2, (v6, f6) => {
+              const size2 = k === 6 || small6 ? 512 : 1024, t2 = weave(g, k, size2, (v6, f6) => {
                 const p = gpu.prog(v6, f6);
                 return p && { p: p.p, at: (n) => p.at.get(n)?.l ?? null };
               }, gpu.whole());
@@ -8410,7 +8444,7 @@ ${GATHERED}`;
         }
         /** Where everything is, with the maps of what is in the shade. */
         see(s2, w5, h, light2) {
-          const { gpu, small: small5 } = this, g = gpu.g;
+          const { gpu, small: small6 } = this, g = gpu.g;
           for (const t2 of s2.things) if (isCloth(t2)) this.woven(t2.stuff);
           let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
           const signs = [], floor = floorOf(s2), lying = s2.things.filter((t2) => t2.flat);
@@ -8441,7 +8475,7 @@ ${GATHERED}`;
             hi = [1, 1, 1];
           }
           const mid = lo.map((x, i) => (x + hi[i]) / 2), R = Math.max(0.05, Math.hypot(...hi.map((x, i) => x - lo[i])) / 2) * 1.02, reach3 = R * 2, lamps = s2.lamps.slice(0, 4), view2 = viewOf(s2.eye, s2.stage);
-          const LM = [], [LP, LC, LA, LW] = [0, 0, 0, 0].map(() => new Float32Array(16)), side = small5 ? 1024 : 2048;
+          const LM = [], [LP, LC, LA, LW] = [0, 0, 0, 0].map(() => new Float32Array(16)), side = small6 ? 1024 : 2048;
           lamps.forEach((l, i) => {
             if (l.kind === "sun") {
               const d2 = towards(l.round, l.up), z = d2.map((x2) => -x2), [x, y] = aside2(z), tan = Math.tan(Math.max(0.05, l.wide ?? 1.5) * Math.PI / 180);
@@ -8472,7 +8506,7 @@ ${GATHERED}`;
           };
           this.lampMap ??= gpu.tex(side, side, "depth");
           this.lessMap ??= gpu.tex(side / 4, side / 4, "depth");
-          this.skyMap ??= gpu.tex(small5 ? 768 : 1024, small5 ? 768 : 1024, "depth");
+          this.skyMap ??= gpu.tex(small6 ? 768 : 1024, small6 ? 768 : 1024, "depth");
           const sig = JSON.stringify([signs, lamps.map((l) => [l.kind, l.round, l.up, l.pos])]);
           if (sig !== this.drawn) {
             this.drawn = sig;
@@ -8623,7 +8657,7 @@ float fades(vec3 p){return 1.-smoothstep(FADE*.35,FADE,length(p.xz-MID.xz));}
   });
 
   // ../ray/src/tools/video/render/tree.ts
-  var LEAF, BINS, half2, grow, END, link, Forest, DOT2, END_, small2, RAYS2;
+  var LEAF, BINS, half2, grow, END, link, Forest, DOT2, END_, small3, RAYS2;
   var init_tree = __esm({
     "../ray/src/tools/video/render/tree.ts"() {
       init_stage();
@@ -8916,7 +8950,7 @@ float fades(vec3 p){return 1.-smoothstep(FADE*.35,FADE,length(p.xz-MID.xz));}
             const t2 = things[k], net2 = t2.ball ? DOT2 : t2.low ?? t2.net, m = placed(t2), { pos, order, tris: T3, say } = b, f6 = net2.face, scale = 1 / (Math.hypot(m[0], m[1], m[2]) || 1);
             for (let i = 0; i < say.length; i++) {
               const x = f6[i * 4] * scale, y = f6[i * 4 + 1] * scale, z = f6[i * 4 + 2] * scale;
-              say[i] = small2(m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z);
+              say[i] = small3(m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z);
             }
             for (let i = 0; i < order.length; i++) {
               const o6 = spot(tri2 + i, 3, p3), j = order[i] * 3;
@@ -8999,7 +9033,7 @@ float fades(vec3 p){return 1.-smoothstep(FADE*.35,FADE,length(p.xz-MID.xz));}
       };
       DOT2 = { x: new Float32Array(12), face: new Float32Array(12), tris: Uint32Array.from([0, 1, 2]), moved: 0, made: 0 };
       END_ = 4294967295;
-      small2 = (x, y, z) => {
+      small3 = (x, y, z) => {
         const l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
         let a = x / l, b = z / l;
         if (y < 0) {
@@ -9124,7 +9158,7 @@ void main(){int n=GRID*GRID,k=gl_InstanceID%n,w=gl_InstanceID/n;ivec2 i=ivec2(k%
           const spread2 = Math.max(0, s2.rainbow ?? 0) * 0.13, sig = JSON.stringify([this.stage.drawn, much > 0, spread2, pass, who.map(([t2]) => [t2.stuff.clear, t2.stuff.bend, t2.stuff.deep, t2.stuff.colour, t2.stuff.rough, t2.stuff.metal]), s2.lamps.map((l) => l.wide)]);
           if (sig === this.sig || late2 && this.vals.CAUS) return { ...this.vals, CMUCH: much };
           this.sig = sig;
-          const { gpu, stage } = this, g = gpu.g, small5 = stage.small, N2 = small5 ? 88 : 160, K = spread2 > 0 ? small5 ? 7 : 11 : 1, lamps = s2.lamps.slice(0, 4), one2 = lamps.length === 1, side = small5 ? 1024 : 2048, tile = one2 ? 1 : 0.5, LM = at.vals.LM, CM = new Float32Array(64), CD = new Float32Array(16);
+          const { gpu, stage } = this, g = gpu.g, small6 = stage.small, N2 = small6 ? 88 : 160, K = spread2 > 0 ? small6 ? 7 : 11 : 1, lamps = s2.lamps.slice(0, 4), one2 = lamps.length === 1, side = small6 ? 1024 : 2048, tile = one2 ? 1 : 0.5, LM = at.vals.LM, CM = new Float32Array(64), CD = new Float32Array(16);
           this.map ??= gpu.tex(side, side, "rgba16");
           if (this.hits[0]?.w !== N2) {
             gpu.free(...this.hits);
@@ -9149,7 +9183,7 @@ void main(){int n=GRID*GRID,k=gl_InstanceID%n,w=gl_InstanceID/n;ivec2 i=ivec2(k%
                 y1 = Math.max(y1, y);
               }
               return { k, x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.max(x1 - x0, y1 - y0) / 2 + 1e-4 };
-            }).filter((b) => b.r < 2).sort((a, b) => b.r - a.r).slice(0, small5 ? 4 : 8);
+            }).filter((b) => b.r < 2).sort((a, b) => b.r - a.r).slice(0, small6 ? 4 : 8);
             if (!boxes.length) return;
             const lo = [0, 1].map((a) => Math.max(-1, Math.min(...boxes.map((b) => (a ? b.y : b.x) - b.r * 4.5)))), hi = [0, 1].map((a) => Math.min(1, Math.max(...boxes.map((b) => (a ? b.y : b.x) + b.r * 4.5)))), half3 = Math.max(hi[0] - lo[0], hi[1] - lo[1]) / 2, mid = [0, 1].map((a) => (hi[a] + lo[a]) / 2), M2 = Float32Array.from(m);
             for (let c6 = 0; c6 < 4; c6++) for (let a = 0; a < 2; a++) M2[c6 * 4 + a] = (m[c6 * 4 + a] - mid[a] * m[c6 * 4 + 3]) / half3;
@@ -9264,7 +9298,7 @@ vec3 comes(vec3 p,vec3 d,float rough,out float found){float far;vec3 c=comes(p,d
 /** Through glass, and how much of what the picture will be laid over shows through: in, perhaps thrown back inside once or twice, and out again. */
 vec3 across(Pt s,float bend,out float bare){vec3 d=refract(-s.v,s.n,1./bend),p=s.p-d*SLIP*.02,left=vec3(1.);float f;LEFT_=ME;CLOSE_=SLIP*.05;for(int k=0;k<4;k++){Hit h=meet(p,d,1e4,.5);if(h.stuff<0||TT(4,h.stuff).a>0.)break;left*=exp(-DEEP*(1.-COL)*h.t*3.);p+=d*h.t;LEFT_=h.stuff;vec3 n=dot(h.n,d)>0.?-h.n:h.n,e=refract(d,n,bend);bool out_=dot(e,e)>.01;d=out_?e:reflect(d,n);p-=d*SLIP*.02;if(out_)break;}vec3 c=comes(p,d,0.,f);LEFT_=-1;/* The film is only seen where the way goes on about as it came. Light that was bent far aside comes from the surroundings. */float k=BEHIND>0?0.:(1.-f)*smoothstep(.45,.85,dot(d,-s.v));bare=k*dot(left,vec3(.3333));return left*c*(1.-k);}
 `;
-      DRAW_ = (cloth, rays, small5 = false, holed3 = false, burns = false, found = false) => `${HEAD4}${GRAIN}${POINT}${ROOM2}${BOUNCE}${LAMPS2}${SHADOWS}${FILM4}${SURFACE2(cloth, false, holed3)}${rays && !found ? MIRROR(burns) : ""}${LIT2.replace("uniform int HAS;", found ? `uniform int HAS;${FOUND}` : "uniform int HAS;").replace("/*OWN*/", burns ? "if(LP[i].w>.5&&LP[i].w<1.5&&LC[i].w>0.)b*=s.coat>0.?0.:smoothstep(.16,.42,s.rough);" : "").replace("/*RAYS*/", rays ? `float worth=max(max(g.r,max(g.g,g.b)),s.coat*(.04+.96*pow(1.-nv,5.)));if((s.rough<.42||s.coat>0.)${small5 ? "&&worth>.046" : ""}){${found ? "vec4 x;vec3 t=found4(s,x);if(x.a<0.)t=seenm;" : "float found;vec3 t=comes(s.p+s.g*SLIP*.1,r,s.rough,found);"}float k=s.coat>0.?1.:1.-smoothstep(.16,.42,s.rough);${small5 ? "k*=smoothstep(.046,.08,worth);" : ""}seenm=mix(seenm,t,k);open=mix(open,1.,k);coatm=mix(coatm,t,k);copen=mix(copen,1.,k);}` : "")}uniform float EXPO;${rays && !found ? "uniform int SELF;" : ""}out vec4 o;
+      DRAW_ = (cloth, rays, small6 = false, holed3 = false, burns = false, found = false) => `${HEAD4}${GRAIN}${POINT}${ROOM2}${BOUNCE}${LAMPS2}${SHADOWS}${FILM4}${SURFACE2(cloth, false, holed3)}${rays && !found ? MIRROR(burns) : ""}${LIT2.replace("uniform int HAS;", found ? `uniform int HAS;${FOUND}` : "uniform int HAS;").replace("/*OWN*/", burns ? "if(LP[i].w>.5&&LP[i].w<1.5&&LC[i].w>0.)b*=s.coat>0.?0.:smoothstep(.16,.42,s.rough);" : "").replace("/*RAYS*/", rays ? `float worth=max(max(g.r,max(g.g,g.b)),s.coat*(.04+.96*pow(1.-nv,5.)));if((s.rough<.42||s.coat>0.)${small6 ? "&&worth>.046" : ""}){${found ? "vec4 x;vec3 t=found4(s,x);if(x.a<0.)t=seenm;" : "float found;vec3 t=comes(s.p+s.g*SLIP*.1,r,s.rough,found);"}float k=s.coat>0.?1.:1.-smoothstep(.16,.42,s.rough);${small6 ? "k*=smoothstep(.046,.08,worth);" : ""}seenm=mix(seenm,t,k);open=mix(open,1.,k);coatm=mix(coatm,t,k);copen=mix(copen,1.,k);}` : "")}uniform float EXPO;${rays && !found ? "uniform int SELF;" : ""}out vec4 o;
 void main(){${rays && !found ? "NOT_=SELF;" : ""}Pt s=surface();float see=1.;if(s.sheer>0.){float f=abs(dot(s.g,s.v));see=mix(1.-s.sheer,1.,pow(1.-f,2.5));if(see<.004)discard;}${holed3 ? "if(HOLE<.02)discard;" : ""}
   float hole=0.;vec3 c=lit(s);
   if(s.clear>0.){float nv=max(dot(s.n,s.v),0.),k=.04+.96*pow(1.-nv,5.);${found ? "vec4 x;found4(s,x);if(x.a<0.)x=vec4(room(-s.v,0.),0.);c+=s.clear*(1.-k)*x.rgb;hole=s.clear*(1.-k)*x.a;" : rays ? "float bare;c+=s.clear*(1.-k)*across(s,BEND,bare);hole=s.clear*(1.-k)*bare;" : "vec3 d=refract(-s.v,s.n,1./BEND),e=normalize(mix(d,-s.v,.25)+d*.6);c+=s.clear*(1.-k)*pow(max(s.base,1e-3),vec3(DEEP*.5))*mix(room(e,s.rough),backdrop(-s.v),smoothstep(.35,.9,nv)*.5);"}}
@@ -10587,10 +10621,10 @@ void main(){ivec2 px=ivec2(gl_FragCoord.xy);SEEDP=mix32(uint(px.x)+mix32(uint(px
       COPY2 = "in vec2 u;uniform sampler2D S;out vec4 o;void main(){o=texture(S,u);}";
       words = (s2) => JSON.stringify([s2.caustics, s2.rainbow, s2.lamps, { ...s2.room, picture: 0 }, s2.ground, s2.eye, s2.stage, s2.exposure, s2.punch, s2.behind, s2.bounces, s2.toon, s2.things.map((t2) => [t2.id, t2.stuff.print ? { ...t2.stuff, print: { ...t2.stuff.print, tex: 0 } } : t2.stuff, t2.at && [...t2.at], t2.thin, t2.seen, t2.catch, t2.flat, t2.net.moved, t2.net.made])]);
       Renderer = class {
-        constructor(g, small5 = false) {
-          this.small = small5;
+        constructor(g, small6 = false) {
+          this.small = small6;
           this.gpu = new Gpu(g);
-          this.stage = new Stage(this.gpu, small5);
+          this.stage = new Stage(this.gpu, small6);
           this.forest = new Forest(this.gpu);
           this.real = new Real(this.gpu, this.stage, this.forest);
           this.traced = new Traced(this.gpu, this.stage, this.forest);
@@ -10877,7 +10911,7 @@ void main(){ivec2 px=ivec2(gl_FragCoord.xy);SEEDP=mix32(uint(px.x)+mix32(uint(px
   });
 
   // ../ray/src/tools/video/render/scenes.ts
-  var small3, kept3, halves, shapeNet, SceneWork;
+  var small4, kept3, halves, shapeNet, SceneWork;
   var init_scenes = __esm({
     "../ray/src/tools/video/render/scenes.ts"() {
       init_fray();
@@ -10898,7 +10932,7 @@ void main(){ivec2 px=ivec2(gl_FragCoord.xy);SEEDP=mix32(uint(px.x)+mix32(uint(px
       init_real();
       init_show();
       init_skin();
-      small3 = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+      small4 = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
       kept3 = (n) => ({ ...n, x: Float32Array.from(n.x), face: Float32Array.from(n.face) });
       halves = (q, a = 0, b = q.length / 4) => {
         const t2 = new Uint32Array((b - a) * 6);
@@ -10916,7 +10950,7 @@ void main(){ivec2 px=ivec2(gl_FragCoord.xy);SEEDP=mix32(uint(px.x)+mix32(uint(px
       SceneWork = class {
         constructor(card2) {
           this.card = card2;
-          this.renderer = new Renderer(card2.g, small3());
+          this.renderer = new Renderer(card2.g, small4());
         }
         card;
         made = 0;
@@ -11012,7 +11046,7 @@ void main(){ivec2 px=ivec2(gl_FragCoord.xy);SEEDP=mix32(uint(px.x)+mix32(uint(px
           if (!u || !water) return [];
           const v6 = viewIn(u.l, u.id), k = v6.stuff, live = q.how === "live";
           if (this.skinnedAt !== water.steps || live) {
-            const s2 = water.surface(v6), cells = s2.grid.n[0] * s2.grid.n[1] * s2.grid.n[2], step2 = cells > (q.how === "exact" ? 6e7 : small3() ? 3e5 : live ? 12e5 : 5e6) ? 2 : 1, had = (this.skin ??= new Skin(this.card)).take(s2, step2, !live || !this.skinned);
+            const s2 = water.surface(v6), cells = s2.grid.n[0] * s2.grid.n[1] * s2.grid.n[2], step2 = cells > (q.how === "exact" ? 6e7 : small4() ? 3e5 : live ? 12e5 : 5e6) ? 2 : 1, had = (this.skin ??= new Skin(this.card)).take(s2, step2, !live || !this.skinned);
             if (had) {
               const l2 = live ? void 0 : water.bubbles?.();
               this.skinned = q.how === "exact" ? { net: l2 ? holed(had.net, l2, l2.length > 12e3 ? 1 : 2) : had.net } : l2 ? { net: holed(had.net, l2, 0), low: had.low && holed(had.low, l2, 0) } : had;
@@ -11032,7 +11066,7 @@ void main(){ivec2 px=ivec2(gl_FragCoord.xy);SEEDP=mix32(uint(px.x)+mix32(uint(px
             let c6 = 0;
             for (let j = 0; j < m.mesh.n; j++) if (m.mesh.of[j] === i) c6++;
             return c6;
-          })), level = most > (small3() ? 2500 : 9e3) ? 1 : small3() ? 1 : 2;
+          })), level = most > (small4() ? 2500 : 9e3) ? 1 : small4() ? 1 : 2;
           if (this.fine?.level !== level) {
             this.fine = new Fine(level);
             this.nets = [];
@@ -13308,8 +13342,8 @@ ${id}`, () => t2.read(id));
     { id: "tornado", name: "Tornado", words: "twister whirlwind storm dust devil funnel weather", nodes: rest({ op: "firesim", ins: { o2: "wind", e1: "emit", o1: "twist", o3: "rough" }, v: { ...v32("size", [4, 4.2, 4]), lift: 0, weight: 0.3, fade: 0.32, swirl: 1.2, shred: 0, cool: 0.4, curls: 1, melt: 0, before: 3 } }, { shape: { op: "fireshape", v: { kind: 2, ...v32("pos", [0, 0.07, 0]), ...v32("size", [0.75, 0.07, 0.75]), rough: 2.6, grain: 5, pace: 4 } }, wind: WIND, rough: { op: "fireforce", name: "Rough air", v: { kind: 3, power: 14, grain: 1.7, pace: 1.6 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 0, heat: 0, smoke: 0.9 } }, twist: { op: "fireforce", name: "Tornado", v: { kind: 5, ...v32("pos", [0, 0, 0]), power: 5, radius: 0.5, sway: 0.9 } } }, { dye: { dense: 9, bright: 0, ...grey(0.52, 0.45, 0.37) }, lamp: { power: 3.4, up: 30, round: 70, skypow: 0.3 }, pic: { bloom: 0, above: 2, back: 1.1 } }), knobs: [["g.spin", [["twist", "power", less(0.4, 1.8)]]], ["g.width", [["twist", "radius", less(0.4, 1.8)], ["shape", "size.x", less(0.5, 1.6)], ["shape", "size.z", less(0.5, 1.6)]]], ["g.height", [["sim", "fade", [[0, 10], [1, 1], [2, 0.1]]], ["twist", "rise", less(0.6, 1.3)]]], ["g.dust", [["emit", "smoke", less(0.2, 2)]]], LEANS2(4), FINE2] },
     { id: "firenado", name: "Fire tornado", words: "firenado fire whirl twister whirlwind spin", nodes: rest({ op: "firesim", ins: { o2: "wind", e1: "emit", o1: "twist", o3: "rough", k1: "sparks" }, v: { ...v32("size", [3, 4, 3]), lift: 5, burn: 2.4, life: 0.42, soot: 0.06, shred: 26, swirl: 1.4, cool: 0.7, curls: 0.2, before: 2.5 } }, { shape: { op: "fireshape", v: { kind: 2, ...v32("pos", [0, 0.06, 0]), ...v32("size", [0.5, 0.06, 0.5]), rough: 1.8, grain: 6 } }, wind: WIND, rough: { op: "fireforce", name: "Rough air", v: { kind: 3, power: 16, grain: 2.2, pace: 1.6 } }, emit: { op: "fireemit", ins: { shape: "shape" }, v: { fuel: 1.5 } }, twist: { op: "fireforce", name: "Tornado", v: { kind: 5, ...v32("pos", [0, 0, 0]), power: 5.5, radius: 0.36, rise: 0.75, sway: 0.9 } }, sparks: { op: "firespark", ins: { shape: "shape" }, v: { rate: 220, life: 1.8, speed: 2.5, spread: 60, vary: 1, pops: 0.3, fall: 0.8, follow: 7, wild: 1, size: 6e-3, streak: 0.04, bright: 70, cool: 0.7, blink: 0.5 } } }, { dye: { ...REAL, bright: 6, thick: 2, contrast: 2.8 }, pic: { above: 2, back: 1.1 } }), knobs: [["g.spin", [["twist", "power", less(0.4, 1.7)]]], ["g.width", [["twist", "radius", less(0.45, 1.8)], ["shape", "size.x", less(0.55, 1.6)], ["shape", "size.z", less(0.55, 1.6)]]], ["g.height", [["sim", "life", less(0.3, 2)], ["twist", "rise", less(0.7, 1.25)]]], ["g.fire", [["emit", "fuel", less(0.45, 1.4)], ["dye", "bright", less(0.6, 1.4)]]], SPARKS, LEANS2(1.5), FINE2] }
   ];
-  function ignite(l, set2, small5 = false) {
-    const w5 = firm(l), ids = new Map(Object.keys(set2.nodes).map((k) => [k, uid()])), end = w5.find((n) => n.out), last2 = end ? end.kind === "shade" && end.port ? `${end.id}:${end.port}` : end.id : "in", of2 = (x) => ids.get(x) ?? last2, less5 = (p) => small5 && p.op === "firesim" ? { ...p.v, detail: Math.round((p.v?.detail ?? 80) * 0.6 / 8) * 8 } : small5 && p.op === "watersim" ? { ...p.v, detail: Math.round((p.v?.detail ?? 64) * 0.65 / 4) * 4, rate: Math.max(0, (p.v?.rate ?? 1) - 1), flakes: (p.v?.flakes ?? 96) / 3, flake: (p.v?.flake ?? 4e-3) * 1.7 } : p.v ?? {};
+  function ignite(l, set2, small6 = false) {
+    const w5 = firm(l), ids = new Map(Object.keys(set2.nodes).map((k) => [k, uid()])), end = w5.find((n) => n.out), last2 = end ? end.kind === "shade" && end.port ? `${end.id}:${end.port}` : end.id : "in", of2 = (x) => ids.get(x) ?? last2, less5 = (p) => small6 && p.op === "firesim" ? { ...p.v, detail: Math.round((p.v?.detail ?? 80) * 0.6 / 8) * 8 } : small6 && p.op === "watersim" ? { ...p.v, detail: Math.round((p.v?.detail ?? 64) * 0.65 / 4) * 4, rate: Math.max(0, (p.v?.rate ?? 1) - 1), flakes: (p.v?.flakes ?? 96) / 3, flake: (p.v?.flake ?? 4e-3) * 1.7 } : p.v ?? {};
     const made2 = Object.entries(set2.nodes).map(([k, p]) => ({ id: ids.get(k), kind: "shade", op: p.op, v: Object.fromEntries(Object.entries(less5(p)).map(([d2, x]) => [`s.${p.op}.${d2}`, x])), from: [], ins: Object.fromEntries(Object.entries(p.ins ?? {}).map(([i, x]) => [i, x.includes(":") ? `${of2(x.split(":")[0])}:${x.split(":")[1]}` : of2(x)])), ...k === "pic" ? { seen: true } : {} }));
     const over = { id: uid(), v: {}, kind: "merge", how: "over", from: [last2, ids.get("pic")], out: true }, dial = (piece, d2) => `s.${set2.nodes[piece].op}.${d2}`, knobs = set2.knobs.map(([id, to]) => ({ id, to: to.map(([piece, d2, at, plus2]) => ({ node: ids.get(piece), dial: dial(piece, d2), at, ...plus2 && { plus: plus2 } })) }));
     const [list5, dye] = set2.look ?? ["fire", "dye"], look3 = made2.find((n) => n.id === ids.get(dye)), group2 = { id: uid(), kind: "group", name: set2.name, v: { ...set2.at }, from: [], face: { knobs, ins: [`${over.id}|from|0`], outs: [over.id], ...set2.nodes[dye].v?.by ? {} : { pick: { list: list5, node: look3.id, own: look3.v } } } };
@@ -13465,6 +13499,53 @@ ${id}`, () => t2.read(id));
         { ...v34("size", [0.24, 0.24, 0.24]), above: 22, back: 1, "turn.y": -18, look: 1, expo: 0.9, punch: 0.7, passes: 64, bounces: 8 }
       );
     })(), knobs: DIALS },
+    { id: "object", name: "3D object", words: "ball sphere single one thing", look: ["stuff", "matter"], nodes: scene({ matter: stuff("gold"), thing: thing2(1, [0, 0, 0], [0.8, 0.8, 0.8], "matter"), ground: thing2(6, [0, 0, 0], [6, 1, 6], void 0, { as: 1 }) }, { t1: "thing", t2: "ground" }, { ...v34("size", [1.3, 0.9, 1.3]), above: 12, back: 1.3 }), knobs: DIALS },
+    { id: "still", name: "Things on a floor", words: "still life product table box ball ring glass gold clay", look: ["stuff", "matter"], nodes: scene({ matter: stuff("clay"), gold: stuff("gold"), glass: stuff("glass"), paint: stuff("paint"), stone: stuff("stone"), box: thing2(0, [-0.42, 0, -0.1], [0.46, 0.46, 0.46], "matter", { ...v34("turn", [0, 28, 0]) }), ring: thing2(4, [0.42, 0, 0.32], [0.46, 0.13, 0.46], "gold", { hole: 0.28 }), ball: thing2(1, [0.02, 0, 0.34], [0.3, 0.3, 0.3], "glass"), big: thing2(1, [0.3, 0, -0.32], [0.56, 0.56, 0.56], "paint"), floor: thing2(6, [0, 0, 0], [6, 1, 6], "stone") }, { t1: "box", t2: "ring", t3: "ball", t4: "big", t5: "floor" }, { ...v34("size", [1.5, 0.75, 1.5]), above: 17, back: 1.15 }), knobs: DIALS },
+    { id: "prism", name: "Light through glass", words: "caustics dispersion prism rainbow glass crystal lens gold ring sun", look: ["stuff", "matter"], nodes: { ...scene({ matter: stuff("glass"), amber: { ...stuff("glass"), name: "Amber glass", v: { ...stuff("glass").v, ...tint2("col", "fddcbb"), tint: 1.5 } }, gold: stuff("gold"), stone: { ...stuff("stone"), name: "Grey floor", v: { ...stuff("stone").v, ...tint2("col", "7d7d80") } }, ball: thing2(1, [-0.35, 0, 0.1], [0.4, 0.4, 0.4], "matter"), box: thing2(0, [0.1, 0, -0.1], [0.26, 0.26, 0.26], "amber", { ...v34("turn", [0, 33, 0]), round: 0.012 }), ring: thing2(4, [0.42, 0, 0.3], [0.4, 0.06, 0.4], "gold", { hole: 0.15 }), prism: thing2(7, [0.42, 0, -0.28], [0.17, 0.5, 0.17], "matter", { ...v34("turn", [0, 96, 0]) }), floor: thing2(6, [0, 0, 0], [6, 1, 6], "stone") }, { t1: "ball", t2: "box", t3: "ring", t4: "prism", t5: "floor", lamp: "sun" }, { ...v34("size", [1.2, 0.5, 1.2]), above: 30, back: 1.15, soft: 0.6 }), room: { op: "room3d", v: { turn: -102, bright: 0.8 } }, sun: { op: "firelamp", name: "Sun", v: { kind: 0, round: -140, up: 38, power: 2.6, "col.r": 1, "col.g": 0.96, "col.b": 0.9 } } }, knobs: [...DIALS.filter(([id]) => id !== "g.light"), ["g.light", [["room", "bright", less3(0, 2)], ["sun", "power", less3(0, 6)]]], ["g.caustics", [["pic", "caustics", [[0, 0], [1, 1], [2, 3]]]]], ["g.rainbow", [["pic", "rainbow", [[0, 0], [1, 0.5], [2, 1]]]]]] },
+    { id: "drape", name: "Cloth over a ball in 3D", words: "cloth fabric velvet drape reveal", look: ["cloth", "fabric"], nodes: scene({ fabric: { op: "clothfabric", v: { ...tint2("col", "b3202c"), ...tint2("two", "b9283a"), weave: 2, weight: 90, stiff: 0.12, rough: 0.5, silk: 0.8, fuzz: 0.12, thread: 0.9, deep: 0.08, crease: 0.03, back: 0.6 } }, sheet: { op: "clothpiece", v: { wide: 1.4, high: 1.4, detail: 48, ...v34("pos", [0, 1.05, 0]), ...v34("turn", [-90, 20, 0]) }, ins: { fabric: "fabric" } }, round: { op: "fireshape", v: { kind: 0, ...v34("pos", [0, 0.36, 0]), ...v34("size", [0.36, 0.36, 0.36]) } }, ball: { op: "firesolid", ins: { shape: "round" } }, sim: { op: "clothsim", v: { floor: 1, before: 0, ...v34("size", [1.8, 1.2, 1.8]) }, ins: { p1: "sheet", x1: "ball" } }, gold: stuff("gold"), side: thing2(1, [0.72, 0, 0.42], [0.3, 0.3, 0.3], "gold"), stone: stuff("stone"), floor: thing2(6, [0, 0, 0], [6, 1, 6], "stone") }, { cloth: "sim", t1: "side", t2: "floor" }, { ...v34("size", [1.7, 1, 1.7]), above: 16, back: 1.2 }), knobs: DIALS },
+    { id: "hero", name: "Hero in a cape", words: "cape hero person human walk anime wind cloth mannequin", look: ["cloth", "fabric"], nodes: {
+      fabric: { op: "clothfabric", v: { ...tint2("col", "c4161c"), ...tint2("two", "d8343a"), weave: 2, weight: 130, stiff: 0.14, rough: 0.6, silk: 0.35, fuzz: 0.3, thread: 0.9, deep: 0.08, crease: 0.03, back: 0.5 } },
+      disc: { op: "fireshape", v: { kind: 2, ...v34("pos", [0, -0.03, 0.02]), ...v34("size", [0.52, 0.03, 0.52]) } },
+      stage: { op: "firesolid", ins: { shape: "disc" } },
+      person: { op: "clothbody", v: { pace: 0.8 } },
+      wind: { op: "fireforce", name: "Wind", v: { ...v34("dir", [0.35, 0.04, -1]), power: 1.5 } },
+      pins: { op: "clothpin", v: { how: 6, many: 60, wide: 0, gather: 0.92 } },
+      sheet: { op: "clothpiece", name: "Cape", v: { kind: 9, wide: 1.15, high: 1.28, detail: 60, ...v34("pos", [0, 0.84, -0.06]), ...v34("turn", [6, 0, 0]) }, ins: { fabric: "fabric", i1: "pins" } },
+      sim: { op: "clothsim", v: { before: 1, ...v34("size", [1.2, 1.85, 1.2]) }, ins: { p1: "sheet", o1: "wind", x1: "person", x2: "stage" } },
+      earth: { op: "stuff3d", name: "Ground", v: { ...tint2("col", "6f8a4a"), rough: 0.95 } },
+      stone: stuff("stone"),
+      floor: thing2(6, [0, 4e-3, 0], [60, 1, 60], "earth"),
+      rock1: thing2(0, [-1.5, -0.1, 1.6], [0.8, 0.55, 0.6], "stone", { ...v34("turn", [8, 24, -6]), round: 0.12 }),
+      rock2: thing2(0, [2.3, -0.1, 2.6], [1.2, 0.9, 0.8], "stone", { ...v34("turn", [-6, 75, 5]), round: 0.16 }),
+      rock3: thing2(0, [1.15, -0.05, 0.9], [0.35, 0.25, 0.3], "stone", { ...v34("turn", [4, 10, 8]), round: 0.08 }),
+      room: { op: "room3d", v: { kind: 1, turn: 20 } },
+      pic: { op: "scene3d", v: { behind: 1, ...v34("size", [2.2, 1.9, 2.2]), ...v34("turn", [0, 150, 0]), above: 3, back: 1.1 }, ins: { cloth: "sim", t1: "floor", t2: "rock1", t3: "rock2", t4: "rock3", room: "room" } }
+    }, at: { "g.look": 3 }, knobs: [
+      ...DIALS.slice(0, 1),
+      ["g.wind", [["wind", "power", [[-1, -7], [0, 0], [1, 7]], true]]],
+      /* The light turns along, as if the camera went round. */
+      ...DIALS.slice(1).map((d2) => d2[0] === "g.turn" ? [d2[0], [...d2[1], ["room", "turn", [[-180, -180], [0, 0], [180, 180]], true]]] : d2)
+    ] },
+    { id: "blaze", name: "Campfire between stones", words: "fire campfire flames smoke night light glow bonfire", look: ["fire", "dye"], nodes: {
+      dye: { op: "firedye", v: { kelvin: 2150, contrast: 2.4, bright: 9, thick: 2.5, blue: 0.2, dense: 4, "smoke.r": 0.45, "smoke.g": 0.44, "smoke.b": 0.43 } },
+      shape: { op: "fireshape", v: { ...v34("pos", [0, 0.1, 0]) } },
+      wind: { op: "fireforce", name: "Wind", v: { power: 0, gust: 0.5, pace: 0.8 } },
+      emit: { op: "fireemit", ins: { shape: "shape" } },
+      sparks: { op: "firespark", ins: { shape: "shape" }, v: { rate: 65, life: 1.7, speed: 2.2, spread: 42, vary: 1, pops: 0.8, fall: 0.9, follow: 5.5, wild: 1.4, size: 4e-3, streak: 0.045, bright: 70, cool: 0.7, blink: 0.6 } },
+      sim: { op: "firesim", ins: { o1: "wind", e1: "emit", k1: "sparks" }, v: { curls: 0.1 } },
+      earth: { op: "stuff3d", name: "Ground", v: { ...tint2("col", "8a7f70"), rough: 0.9 } },
+      stone: stuff("stone"),
+      clay: stuff("clay"),
+      gold: stuff("gold"),
+      floor: thing2(6, [0, 0, 0], [30, 1, 30], "earth"),
+      rock1: thing2(0, [-0.62, -0.03, 0.34], [0.34, 0.24, 0.26], "stone", { ...v34("turn", [5, 28, -4]), round: 0.08 }),
+      rock2: thing2(0, [0.6, -0.03, 0.42], [0.3, 0.2, 0.3], "stone", { ...v34("turn", [-4, 50, 5]), round: 0.08 }),
+      rock3: thing2(0, [0.05, -0.03, -0.72], [0.4, 0.3, 0.26], "stone", { ...v34("turn", [4, 8, 6]), round: 0.09 }),
+      ball: thing2(1, [0.95, 0, -0.5], [0.5, 0.5, 0.5], "gold"),
+      box: thing2(0, [-1.05, 0, -0.45], [0.46, 0.46, 0.46], "clay", { ...v34("turn", [0, 24, 0]) }),
+      room: { op: "room3d", v: { kind: 3, bright: 0.6 } },
+      pic: { op: "scene3d", v: { behind: 1, ...v34("size", [2.6, 1.5, 2.6]), above: 12, back: 1.2 }, ins: { fire: "sim", dye: "dye", t1: "floor", t2: "rock1", t3: "rock2", t4: "rock3", t5: "ball", t6: "box", room: "room" } }
+    }, knobs: [...DIALS.slice(0, 1), ["g.strength", [["emit", "fuel", less3(0.6, 1.6)], ["sim", "lift", less3(0.8, 1.3)], ["sim", "life", less3(0.55, 1.6)], ["shape", "size.x", less3(0.55, 1.4)], ["shape", "size.z", less3(0.55, 1.4)]]], ["g.wind", [["wind", "power", [[-1, -2.5], [0, 0], [1, 2.5]], true]]], ...DIALS.slice(1)] },
     { id: "bath", name: "Splash between things", words: "water drop splash pool basin gold ball glass caustics", look: ["water", "look"], nodes: scene({
       look: { op: "waterlook", v: { ...tint2("tint", "c2ebf2"), deep: 0.6 } },
       still: { op: "wateremit", name: "Still water", v: { kind: 3, high: 0.24 } },
@@ -13535,7 +13616,7 @@ ${id}`, () => t2.read(id));
   init_waters();
   init_nodes4();
   var $ = (id) => document.getElementById(id);
-  var small4 = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
+  var small5 = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
   var view = $("view");
   var hidden = document.createElement("canvas");
   var gl = hidden.getContext("webgl2", { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, alpha: true, powerPreference: "high-performance" });
@@ -13548,7 +13629,7 @@ ${id}`, () => t2.read(id));
     return settled(made2.list).map((n) => n.op === "watersim" ? v6(n, { detail: detail2, rate: 1 }) : n.op === "scene3d" ? v6(n, { look: look3 === "traced" ? 1 : 0, passes: 200 }) : n.op === "wateremit" && n.v["s.wateremit.kind"] === 1 ? v6(n, { wild: wild2, "push.y": -push2 }) : n);
   };
   var look2 = "fast";
-  var detail = small4 ? 48 : 64;
+  var detail = small5 ? 48 : 64;
   var wild = 0.8;
   var push = 1.2;
   var list4 = [];
@@ -13567,7 +13648,7 @@ ${id}`, () => t2.read(id));
   var auto = true;
   var low = 0;
   var size = () => {
-    const w5 = view.clientWidth || 360, h = view.clientHeight || 450, most = look2 === "fast" ? 480 : 420, k = Math.min(devicePixelRatio || 1, (small4 ? most : 760) / w5);
+    const w5 = view.clientWidth || 360, h = view.clientHeight || 450, most = look2 === "fast" ? 480 : 420, k = Math.min(devicePixelRatio || 1, (small5 ? most : 760) / w5);
     const W2 = Math.round(w5 * k), H = Math.round(h * k);
     if (view.width !== W2 || view.height !== H) {
       view.width = W2;
@@ -13666,7 +13747,7 @@ ${id}`, () => t2.read(id));
     if (now3 - since > 1e3) {
       fps = frames * 1e3 / (now3 - since);
       $("fps").textContent = fps.toFixed(0);
-      $("slow").textContent = steps * 1e3 / (now3 - since) / RATE3 < 0.93 ? `runs at ${Math.round(steps * 1e3 / (now3 - since) / RATE3 * 100)}% of its speed` : "at real speed";
+      $("slow").textContent = steps * 1e3 / (now3 - since) / RATE3 < 0.93 ? `Runs at ${Math.round(steps * 1e3 / (now3 - since) / RATE3 * 100)}% of its speed` : "At real speed";
       const was = since;
       since = now3;
       frames = steps = 0;
@@ -13826,6 +13907,7 @@ ${id}`, () => t2.read(id));
   hidden.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     busy2 = true;
+    $("slow").textContent = "Stopped";
     $("about").textContent = "The graphics chip gave up on this. Load the page again and pick larger cubes.";
   });
   if (!card?.ok) $("about").textContent = "This device cannot draw it: its graphics card has no fine enough numbers.";
