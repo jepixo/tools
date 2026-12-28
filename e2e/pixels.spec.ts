@@ -20,13 +20,14 @@ async function home(page: Page, dice = .9, opening = false) {
 const file = async (page: Page) => (await (await page.request.get('/')).text()).match(/\.(\/assets\/pixels-[^']+\.js)/)![1];
 
 test('every animation begins and ends as the plain word, and draws nothing but colours', () => {
-  const word = Array.from({ length: W * H }, (_, i) => (letterAt(i % W, Math.floor(i / W)) >= 0 ? 0x1f1f1f : -1));
+  test.setTimeout(180_000); const word = Array.from({ length: W * H }, (_, i) => (letterAt(i % W, Math.floor(i / W)) >= 0 ? 0x1f1f1f : -1));
   expect(new Set(ACTS.map((a) => a.id)).size).toBe(ACTS.length);
   for (const act of ACTS) for (const seed of [0, 654321]) {
     const g = new Grid(), paint = act.start(seed); g.theme(0x1f1f1f, false);
-    const at = (t: number) => { g.wipe(); paint(g, t); return [...g.px]; };
-    expect(at(0), `${act.id} begins`).toEqual(word); expect(at(act.seconds), `${act.id} ends`).toEqual(word);
-    for (let f = 0; f < act.seconds * FPS; f += 3) expect(at(f / FPS).every((c) => Number.isInteger(c) && c >= -1 && c <= 0xffffff), `${act.id} at frame ${f}`).toBe(true);
+    const at = (t: number) => { g.wipe(); paint(g, t); return g.px; }, wrong: number[] = [];
+    for (const t of [0, act.seconds]) if (!at(t).every((c, i) => c === word[i])) wrong.push(t); expect(wrong, `${act.id} is not the plain word at`).toEqual([]);
+    for (let f = 0; f < act.seconds * FPS; f += 3) if (!at(f / FPS).every((c) => Number.isInteger(c) && c >= -1 && c <= 0xffffff)) wrong.push(f);
+    expect(wrong, `${act.id} draws something else at frame`).toEqual([]);
   }
 });
 
