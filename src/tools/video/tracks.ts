@@ -1,5 +1,5 @@
 import { uid } from '../media/small';
-import { cross, dense, dot, minus, onPicture, sheet, shotAt, times, turned, unit, type Shot, type Solved, type V3 } from './camera';
+import { cross, dense, dot, minus, onPicture, rayAt, sheet, shotAt, times, turned, unit, type Shot, type Solved, type V3 } from './camera';
 import type { Followed } from './flat';
 import { ignite, type FireSet } from './fire/presets';
 import { follow, isTracking, tied } from './follow';
@@ -41,9 +41,17 @@ export function heldIn(was: Track | undefined, file: string, from: number, to: n
 }
 /** The spots of a track that lie on one of its sides. */
 export const spotsOn = (s: Solved, x: Side) => s.points.filter((q) => Math.abs(dot(minus(q.p, x.o), x.n)) < Math.hypot(...minus(q.p, eyeOf(s.shots[s.shots.length >> 1]))) * 0.012 && Math.abs(dot(minus(q.p, x.o), x.right)) < x.wide * 0.6 + 1e-6);
+/** A wall that was drawn: two spots along the line where it meets the ground, and one at its top. A plain wall has nothing on it that could be followed, so it can't be found by itself. */
+export function wallOf(t: Track, now: number, [a, b, top]: Pt[]): Side | null {
+  const s = cameraIn(t), g = t.ground; if (!s || s.turns || !g) return null; const eye = eyeOf(shotAt(s, now)), up = (dot(minus(eye, g.o), g.n) < 0 ? g.n.map((x) => -x) : g.n) as V3, hit = (at: Pt, o: V3, n: V3): V3 | null => { const { way } = rayAt(s, now, at), k = dot(minus(o, eye), n) / dot(way, n); return k > 0 && k < 1e4 * Math.abs(dot(minus(eye, g.o), up)) ? (eye.map((x, i) => x + way[i] * k) as V3) : null; };
+  const A = hit(a, g.o, up), B = hit(b, g.o, up); if (!A || !B) return null; const right = unit(minus(B, A)), n0 = unit(cross(right, up)), n = (dot(n0, minus(eye, A)) < 0 ? n0.map((x) => -x) : n0) as V3, T = hit(top, A, n), tall = T ? dot(minus(T, A), up) : 0; if (!(tall > 0) || !(Math.hypot(...minus(B, A)) > 0)) return null;
+  return { o: A.map((x, i) => (x + B[i]) / 2 + (up[i] * tall) / 2) as V3, n, right, wide: Math.hypot(...minus(B, A)), tall, sure: 1, hand: true, drawn: true };
+}
+/** Whether a spot of the picture is on a wall that was drawn. A little further along it still is. */
+const onDrawn = (s: Solved, now: number, at: Pt, x: Side) => { const { eye, way } = rayAt(s, now, at), k = dot(minus(x.o, eye), x.n) / dot(way, x.n), d = minus(eye.map((e, i) => e + way[i] * k) as V3, x.o), along = dot(d, x.right), h = dot(d, unit(cross(x.right, x.n))); return k > 0 && Math.abs(along) < x.wide * 0.8 && Math.abs(h) < x.tall * 0.52 ? k : Infinity; };
 /** What a place in the picture is on: the output of the tracker that most of the spots around it belong to. */
 export function outAt(t: Track, now: number, at: Pt): string {
-  const s = cameraIn(t); if (!s || s.turns) return 'cloud'; const shot = shotAt(s, now), eye = eyeOf(shot), near = s.points.flatMap((q) => { const [x, y, z] = onPicture(s, shot, q.p); return z > 0 && x > -0.1 && x < 1.1 ? [{ p: q.p, d: Math.hypot(x - at[0], (y - at[1]) * t.high) }] : []; }).sort((a, b) => a.d - b.d).slice(0, 9), /* Far spots say little. On a bare road there are no others, and what lies under the horizon there is the ground. */ weight = (q: { d: number }, i: number) => Math.min(1, (0.05 / q.d) ** 2) / (2 + i), floor = t.ground && sheet(s, now, at, [], 'on', 0.1, 0, 1, t.ground) ? 0.25 : 0, sum = near.reduce((n, q, i) => n + weight(q, i), floor);
+  const s = cameraIn(t); if (!s || s.turns) return 'cloud'; const drawn = t.walls.map((w, i) => ({ i, k: w?.drawn ? onDrawn(s, now, at, w) : Infinity })).sort((a, b) => a.k - b.k)[0]; if (drawn && drawn.k < Infinity) return `wall${drawn.i + 1}`; const shot = shotAt(s, now), eye = eyeOf(shot), near = s.points.flatMap((q) => { const [x, y, z] = onPicture(s, shot, q.p); return z > 0 && x > -0.1 && x < 1.1 ? [{ p: q.p, d: Math.hypot(x - at[0], (y - at[1]) * t.high) }] : []; }).sort((a, b) => a.d - b.d).slice(0, 9), /* Far spots say little. On a bare road there are no others, and what lies under the horizon there is the ground. */ weight = (q: { d: number }, i: number) => Math.min(1, (0.05 / q.d) ** 2) / (2 + i), floor = t.ground && sheet(s, now, at, [], 'on', 0.1, 0, 1, t.ground) ? 0.25 : 0, sum = near.reduce((n, q, i) => n + weight(q, i), floor);
   const all = [['ground', t.ground] as const, ...t.walls.map((w, i) => [`wall${i + 1}`, w] as const)].flatMap(([id, x]) => (x ? [{ id, n: x.hand && id === 'ground' ? sum : near.reduce((n, q, i) => n + (Math.abs(dot(minus(q.p, x.o), x.n)) < Math.hypot(...minus(q.p, eye)) * 0.012 ? weight(q, i) : 0), id === 'ground' ? floor : 0) }] : [])).sort((a, b) => b.n - a.n); return all[0] && all[0].n > sum * 0.4 ? all[0].id : 'cloud';
 }
 /** A surface set by hand, through three corners of a sheet that lies on it. */

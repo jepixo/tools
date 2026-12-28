@@ -9,7 +9,7 @@ import { spaceOf, viewOf } from '../../src/tools/video/fire/look';
 import { bodyOf, cameraOf, isFire } from '../../src/tools/video/fire/nodes';
 import { fullOf } from '../../src/tools/video/model';
 import { newNode, type ColourNode } from '../../src/tools/video/nodes';
-import { baked, between, byHand, heldIn, laidOn, litOn, loose, noted, outAt, solvedIn, tiedTo, trackFor, type Put } from '../../src/tools/video/tracks';
+import { baked, between, byHand, heldIn, laidOn, litOn, loose, noted, outAt, solvedIn, tiedTo, trackFor, wallOf, type Put } from '../../src/tools/video/tracks';
 import { solve, type Path } from '../../src/tools/video/camera';
 
 /* What hangs on a place in a tracked film goes where that place goes. The film is made up, so it is known where that is. */
@@ -82,6 +82,12 @@ test('places: a fire on the ground lights up the ground where it stands', () => 
   }
   // Without a camera that was solved, nothing is added that would do nothing.
   expect(litOn([newNode()], { ...t, cam: undefined }, { ...PUT, wide: 0.1 }, FIRE_SETS[0], true).list.some((n) => n.op === 'firelight')).toBe(false);
+});
+test('places: a plain wall is drawn in three taps, and stays where it is', () => {
+  const t = trackOf(), up = (x: number, y: number, z: number, now = AT) => where(now, [x, y, z]).at as [number, number], w = wallOf(t, AT, [up(3, 0, 6), up(3, 0, 12), up(3, -2, 9)])!; expect(w.tall).toBeCloseTo(2, 2); expect(w.wide).toBeCloseTo(6, 1); near(w.o, [3, -1, 9], 0.02); near(w.n, [-1, 0, 0], 0.01);
+  const on = { ...t, walls: [null, w] }; expect(outAt(on, AT, up(3, -1, 8))).toBe('wall2'); expect(outAt(on, 0.2, up(3, -1, 8, 0.2))).toBe('wall2'); expect(outAt(on, AT, up(2, 0, 8))).toBe('ground'); expect(outAt(on, AT, up(3, -2.6, 9))).not.toBe('wall2');
+  // Above the ground on both ends, or a top under the foot, is no wall.
+  expect(wallOf(t, AT, [up(3, 0, 6), up(3, 0, 12), up(2, 0, 7)])).toBeNull(); expect(wallOf(t, AT, [[0.2, 0.05], [0.5, 0.05], [0.3, 0.01]])).toBeNull();
 });
 test('places: what was set by hand stays when the film is tracked again', () => {
   const a = solved(), b = solved(2.5, 1.1), m = between(a, b)!; expect(m.big).toBeCloseTo(2.5, 3); near(m.to([1, 0, 5]), turned(spin(1.1), [2.5, 0, 12.5]), 1e-3);
