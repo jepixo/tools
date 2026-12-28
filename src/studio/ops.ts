@@ -3,9 +3,10 @@ import { areaBox, areaOf, none, subject } from './area';
 import type { Area } from './store';
 import { addMask, areaOn, layerPixels, patchUp, put, type Target } from './brush';
 import { newNode } from '../tools/video/nodes';
-import { canPath, rebox } from './commands';
+import { canPath, rebox, toPath } from './commands';
+import { across, mirroredSubs } from './twins';
 import { maskRect } from './fx';
-import { styleReach, boxOf, find, make, mapNodes, moveBy, outline, rad, scaleIn, unionBox, walk, type ImageNode, type Node, type Page, type Rect } from './model';
+import { styleReach, boxOf, find, make, mapNodes, moveBy, outline, rad, scaleIn, uid, unionBox, walk, type ImageNode, type Node, type Page, type PathNode, type Rect } from './model';
 import { rasterNodes } from './render';
 import { asOne, add, curPage, edit, endGesture, fresh, get, patch, selected, set, setNodes, setPage } from './store';
 import { toast } from '../ui';
@@ -95,3 +96,13 @@ export function maskFrom(id: string, how: 'light' | 'dark') {
   g.drawImage(b.canvas, (b.x - r.x) * k, (b.y - r.y) * k, b.w * k, b.h * k); const im = g.getImageData(0, 0, c.width, c.height), d = im.data; for (let i = 0; i < d.length; i += 4) { const y = (d[i] * 77 + d[i + 1] * 151 + d[i + 2] * 28) >> 8, a = d[i + 3]; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = ((how === 'light' ? y : 255 - y) * a) / 255; } g.putImageData(im, 0, 0);
   const a = addCanvas(c, `${n.name} mask`); fresh.add(a.id); patch([id], { mask: { asset: a.id } }); fresh.delete(a.id);
 }
+
+/* ---- Two that mirror each other ---- */
+const otherSide = (name: string) => { const to = name.replace(/\b(left|right)\b/gi, (w) => { const o = /left/i.test(w) ? 'right' : 'left'; return w[0] === w[0].toUpperCase() ? o[0].toUpperCase() + o.slice(1) : o; }); return to === name ? `${name}, mirrored` : to; };
+/** Puts a mirrored copy beside each selected shape. From then on a change to one is made to both. */
+export function mirrorTwin() {
+  const l = selected().filter(canPath), all = unionBox(l), gap = Math.max(20, all.w / 10); if (!l.length) return; const made = l.map((n) => { const q = toPath(n) as PathNode, id = uid(), b = boxOf(q), c = 2 * (all.x + all.w + gap / 2) - (b.x + b.w / 2); return { q: { ...q, twin: id } as PathNode, t: { ...q, id, twin: q.id, name: otherSide(q.name), subs: mirroredSubs(q.subs, q.w), x: c - q.w / 2, rot: -q.rot, ...(q.cloth?.fold && { cloth: { ...q.cloth, fold: q.cloth.fold.map(across) } }) } as PathNode }; });
+  edit((d) => setNodes(d, get().page, (ns) => [...mapNodes(ns, (n) => made.find((m) => m.q.id === n.id)?.q ?? n), ...made.map((m) => m.t)]), '', { sel: made.map((m) => m.t.id), cell: null });
+}
+/** Each of the two goes its own way again. */
+export const untwin = () => { const ids = new Set(selected().flatMap((n) => (n.type === 'path' && n.twin ? [n.id, n.twin] : []))); if (ids.size) edit((d) => setNodes(d, get().page, (ns) => mapNodes(ns, (n) => (ids.has(n.id) && n.type === 'path' && n.twin ? { ...n, twin: undefined } : n)))); };

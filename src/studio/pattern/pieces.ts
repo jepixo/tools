@@ -1,4 +1,5 @@
-import { walk, type Edge, type Node, type Page, type Seam, type Sub } from '../model';
+import { mapNodes, pathFrom, walk, type Edge, type Node, type Page, type PathNode, type Pt, type Seam, type Sub } from '../model';
+import { across, twinOf } from '../twins';
 import { along, edgeAt, longOf, nearest, onPage, roomIn, type XY } from '../points';
 
 /* A sewing pattern on a canvas: its pieces are paths with a closed outline, and its seams hold on to points by their names. */
@@ -21,7 +22,7 @@ const known = new WeakMap<Page, Sewn[]>();
 /** The seams of a page that have both their edges. */
 export function sewnOn(p: Page): Sewn[] { let l = known.get(p); if (!l) known.set(p, (l = (p.seams ?? []).flatMap((seam) => { const a = find(p, seam.a), b = find(p, seam.b); return a && b ? [{ seam, a, b }] : []; }))); return l; }
 /** Seams that hold on to a point or a piece that was deleted. */
-export const loose = (p: Page): Seam[] => { const l = new Set(sewnOn(p).map((q) => q.seam)); return (p.seams ?? []).filter((q) => !l.has(q)); };
+export const loose = (p: Page): Seam[] => { const l = new Set(sewnOn(wholePage(p)).map((q) => q.seam.id)); return (p.seams ?? []).filter((q) => !l.has(q.id)); };
 
 /** The edge under a pointer, and how far away it is. */
 export function edgeNear(p: Page, x: number, y: number, reach: number): Way | undefined {
@@ -35,3 +36,39 @@ export const seamAt = (p: Page, w: Way) => sewnOn(p).find((q) => shares(q.a, w) 
 /** On which side of the line the cloth lies: 1 or -1. A hole has it on the outside. */
 export const side = (w: Way) => { const l = linesOf(w.n), rooms = l.map((s) => (s.closed ? roomIn(s) : 0)), most = rooms.reduce((a, r, i) => (Math.abs(r) > Math.abs(rooms[a]) ? i : a), 0); return Math.sign(rooms[w.sub]) * (w.sub === most ? 1 : -1); };
 
+
+/* ---- The other half ---- */
+const other = (id: string, fold?: [string, string]) => (fold?.includes(id) ? id : across(id));
+/** The line a piece is folded along, on the page, and in which of its lines that is. */
+export function foldOn(n: Node): { sub: number; from: number; to: number; line: [XY, XY]; names: [string, string] } | undefined {
+  const names = n.type === 'path' ? n.cloth?.fold : undefined; if (!names) return undefined; const l = linesOf(n), sub = l.findIndex((s) => s.closed && s.pts.some((q) => q.id === names[0]) && s.pts.some((q) => q.id === names[1])); if (sub < 0) return undefined; const p = l[sub].pts, from = p.findIndex((q) => q.id === names[0]), to = p.findIndex((q) => q.id === names[1]); return Math.hypot(p[from].x - p[to].x, p[from].y - p[to].y) < 1e-6 ? undefined : { sub, from, to, line: [[p[from].x, p[from].y], [p[to].x, p[to].y]], names };
+}
+const opened = new WeakMap<Node, PathNode>();
+/** A piece as it is when it is opened at its fold. Every other piece is what it was. */
+export function whole(n: Node): Node {
+  const f = foldOn(n); if (!f || n.type !== 'path') return n; const had = opened.get(n); if (had) return had; const [[ax, ay], [bx, by]] = f.line, L = Math.hypot(bx - ax, by - ay), [ux, uy] = [(bx - ax) / L, (by - ay) / L];
+  const at = (x: number, y: number): XY => { const k = (x - ax) * ux + (y - ay) * uy; return [2 * (ax + ux * k) - x, 2 * (ay + uy * k) - y]; };
+  // Seen in the mirror a line runs the other way round. It is walked from its other end, so that the cloth lies on the same side of it.
+  const seen = (p: Pt): Pt => { const [x, y] = at(p.x, p.y), q: Pt = { x, y, ...(p.id && { id: other(p.id, f.names) }) }; if (p.ox !== undefined) [q.ix, q.iy] = at(p.ox, p.oy!); if (p.ix !== undefined) [q.ox, q.oy] = at(p.ix, p.iy!); return q; };
+  const subs = linesOf(n).flatMap((s, i): Sub[] => { if (i !== f.sub) return s.closed ? [s, { ...s, pts: [...s.pts].reverse().map(seen) }] : [s]; const N = s.pts.length, half: Pt[] = []; for (let k = f.to; ; k = (k + 1) % N) { half.push(s.pts[k]); if (k === f.from) break; } const first = half[0], last = half[half.length - 1], a = seen(first), z = seen(last), mid = half.slice(1, -1);
+    return [{ closed: true, pts: [{ ...first, ix: a.ix, iy: a.iy }, ...mid, { ...last, ox: z.ox, oy: z.oy }, ...[...mid].reverse().map(seen)].map((p) => { const q = { ...p }; if (q.ix === undefined) { delete q.ix; delete q.iy; } if (q.ox === undefined) { delete q.ox; delete q.oy; } return q; }) }]; });
+  const made: PathNode = { ...n, ...pathFrom(subs), id: n.id, name: n.name, rot: 0, cloth: undefined }; opened.set(n, made); return made;
+}
+const folded = new WeakMap<Page, Page>();
+/** A pattern with all its halves opened. A seam that has a counterpart in the mirror is there twice: on the folded pieces, and on those that mirror each other. */
+export function wholePage(p: Page): Page {
+  const had = folded.get(p); if (had) return had; const all = byId(p), both = [...all.values()].some((n) => n.type === 'path' && (n.twin || n.cloth?.fold)); let out = p;
+  if (both) {
+    const mirrored = (e: Edge): Edge | undefined => { const n = all.get(e.n); if (!n) return undefined; const f = foldOn(n); if (f) return { n: e.n, from: other(e.from, f.names), to: other(e.to, f.names), ...(!e.back && { back: true }) }; const t = twinOf(p.nodes, n); return t && { ...e, n: t.id, from: across(e.from), to: across(e.to) }; };
+    const key = (e: Edge) => `${e.n}/${[e.from, e.to].sort().join('/')}`, name = (s: Seam) => [key(s.a), key(s.b)].sort().join('+'), had2 = new Set((p.seams ?? []).map(name)), seams: Seam[] = []; for (const s of p.seams ?? []) { const a = mirrored(s.a), b = mirrored(s.b), w = a && b && [find(p, s.a), find(p, s.b)], over = w?.[0] && w[1] && twisted(w[0], w[1]); /* Drawn on the same half of both, one of the two edges is meant on the other half. */ seams.push(over ? { ...s, b: b! } : s); const t = a && b && { id: `${s.id}~`, a, b: over ? s.b : b }; if (t && !had2.has(name(t))) { had2.add(name(t)); seams.push(t); } }
+    out = { ...p, nodes: mapNodes(p.nodes, whole), seams };
+  }
+  folded.set(p, out); return out;
+}
+/** Whether two edges would be sewn with one of the pieces inside out. */
+export const twisted = (a: Way, b: Way) => side(a) * (a.back ? -1 : 1) === side(b) * (b.back ? -1 : 1);
+/** Whether the first point of one edge belongs to the first of the other, where one of the pieces is folded: what is high goes to what is high, and what is near the middle to what is near the middle. */
+export function together(a: Way, b: Way): boolean | undefined {
+  if (!foldOn(a.n) && !foldOn(b.n)) return undefined; const way = (w: Way): XY => { const f = foldOn(w.n), l = f?.line, x = l ? 0 : w.n.x + w.n.w / 2, out = ([px, py]: XY) => (l ? Math.abs((px - l[0][0]) * (l[1][1] - l[0][1]) - (py - l[0][1]) * (l[1][0] - l[0][0])) / Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) : Math.abs(px - x)), s = w.line[0], e = w.line[w.line.length - 1]; return [out(e) - out(s), e[1] - s[1]]; };
+  const [u, v] = way(a), [s, t] = way(b), k = u * s + v * t; return Math.abs(k) < 1e-6 ? undefined : k > 0;
+}

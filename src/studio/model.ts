@@ -82,7 +82,7 @@ export interface RectNode extends Base { type: 'rect'; radius: number }
 export interface EllipseNode extends Base { type: 'ellipse' }
 export interface PolyNode extends Base { type: 'polygon' | 'star'; sides: number; inner: number; round?: number }
 /** Path points sit in the node's own box: 0..w, 0..h. */
-export interface PathNode extends Base { type: 'path'; subs: Sub[]; arrow?: boolean; evenodd?: boolean; round?: number }
+export interface PathNode extends Base { type: 'path'; subs: Sub[]; arrow?: boolean; evenodd?: boolean; round?: number; /** The layer that has the same form in the mirror. Each of the two names the other, and a change to one is made to both. */ twin?: string; /** What a piece of a sewing pattern is besides its outline. */ cloth?: { /** The edge that lies on the fold, by the names of its ends: the cloth goes on behind it, mirrored. */ fold?: [string, string] } }
 export interface TextStyle { font: string; size: number; weight: 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900; italic: boolean; underline: boolean; strike: boolean; align: 'left' | 'center' | 'right' | 'justify'; line: number; letter: number; word: number }
 export interface TextNode extends Base, TextStyle { type: 'text'; text: string; auto: boolean; valign: 'top' | 'middle' | 'bottom'; list: 'none' | 'bullet' | 'number'; /** The number a list begins with. */ first?: number; /** What stands before an item: a sign, or a number written like the first one, as in “a)” or “IV.”. */ mark?: string; /** How far the first line is set in. Below zero, all the others are. */ indent?: number; tabs?: TabStop[]; /** Its last line goes on elsewhere, so it is as wide as the others when both edges are straight. */ more?: boolean; marks?: Mark[]; /** A line the letters stand on, in a box of its own size. */ along?: { subs: Sub[]; w: number; h: number; from?: number; lift?: number; flip?: boolean } }
 export interface ImageNode extends Base { type: 'image'; asset: string; crop?: { x: number; y: number; w: number; h: number }; flipX?: boolean; flipY?: boolean; radius: number }
@@ -160,7 +160,7 @@ export function find(nodes: Node[], id: string): Node | undefined { for (const x
 /** Every bitmap a layer needs, without those of its children. */
 export const assetsOf = (n: Node): string[] => [...(n.type === 'image' ? [n.asset] : []), ...(n.mask ? [n.mask.asset] : []), ...[...(n.nodes ?? []), ...(n.comp ?? [])].flatMap((x) => (x.kind === 'source' && x.asset ? [x.asset] : []))];
 /** Copies with ids of their own. What their states say about each other goes along. */
-export function reIds(nodes: Node[]): Node[] { const to = new Map<string, string>(), go = (n: Node): Node => { const id = uid(); to.set(n.id, id); return n.type === 'group' ? { ...n, id, kids: n.kids.map(go) } : { ...n, id }; }; return graphsAlong(nodes.map(go), to); }
+export function reIds(nodes: Node[]): Node[] { const to = new Map<string, string>(), go = (n: Node): Node => { const id = uid(); to.set(n.id, id); return n.type === 'group' ? { ...n, id, kids: n.kids.map(go) } : { ...n, id }; }, l = nodes.map(go); let two = false; walk(l, (n) => { if (n.type === 'path' && n.twin) two = true; }); return graphsAlong(two ? mapNodes(l, (n) => (n.type === 'path' && n.twin && to.has(n.twin) ? { ...n, twin: to.get(n.twin) } : n)) : l, to); }
 export const reId = (node: Node): Node => reIds([node])[0];
 
 /* ---------- geometry ---------- */
