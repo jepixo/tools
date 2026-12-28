@@ -4,7 +4,7 @@ import type { V3 } from './things';
 export interface Laid {
   /** Places in the room, three numbers a point. */ x: number[]; /** Metres along and across, as for a sheet. */ uv: number[]; /** Column and row. */ at: number[]; quads: number[];
   /** Ropes: the points of each in order, with -1 after every one, and how thick each is. */ strands: number[]; girths: number[]; /** Points at the start and at the end. */ ends: [number[], number[]];
-  /** Metres between points. */ gap: number; /** It comes back to its shape: threads are as long as they are here, and not as on a flat sheet. */ shaped?: boolean; /** It has no edge at all. */ closed?: boolean; /** How far each point is from the edge of its panel, in metres. */ rim?: number[]; /** Points where three or more panels meet. The picture leaves them where they are, or the edges that end there would part. */ corners?: number[]; /** Points that are sewn together. */ sewn?: [number, number][]; /** Neighbours, four a point, where rows and columns do not say it. */ nb?: number[];
+  /** Metres between points. */ gap: number; /** It comes back to its shape: threads are as long as they are here, and not as on a flat sheet. */ shaped?: boolean; /** It has no edge at all. */ closed?: boolean; /** How far each point is from the edge of its panel, in metres, or RIB where it is knitted in ribs. */ rim?: number[]; /** Where threads are longer or shorter than the way from point to point here: how much along the columns' way and the rows' way, and how far apart points are here, four numbers a point. */ ease?: number[]; /** Points where three or more panels meet. The picture leaves them where they are, or the edges that end there would part. */ corners?: number[]; /** Points that are sewn together. */ sewn?: [number, number][]; /** Neighbours, four a point, where rows and columns do not say it. */ nb?: number[];
   /** Kilograms a metre of rope. */ heavy?: number; /** Boards, so thick. */ board?: number; /** Where the middle of what it holds was at the start, for each end. */ held?: [V3, V3];
 }
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], far = (a: V3, b: V3) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
@@ -14,6 +14,8 @@ export function hang(from: V3, to: V3, slack: number): { long: number; at: (s: n
   let lo = 0, hi = long; for (let i = 0; i < 40 && slack > 0; i++) { const m = (lo + hi) / 2; if (size(path(m)) < long) lo = m; else hi = m; } const l = path(slack > 0 ? (lo + hi) / 2 : 0), sum = [0]; for (let i = 1; i <= N; i++) sum.push(sum[i - 1] + far(l[i], l[i - 1]));
   return { long, at: (s) => { const q = Math.min(1, Math.max(0, s / long)) * sum[N]; let i = 1; while (i < N && sum[i] < q) i++; const k = (q - sum[i - 1]) / Math.max(1e-9, sum[i] - sum[i - 1]); return add(l[i - 1], add(l[i], l[i - 1], -1), k); } };
 }
+/** What `rim` says of ribbed cuffs. */
+export const RIB = -0.3;
 /** How thick a plank is. */
 export const PLANK = 0.028;
 const density = 700, weighs = (d: number) => (density * Math.PI * d * d) / 4;
