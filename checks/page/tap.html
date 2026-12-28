@@ -6818,7 +6818,7 @@ ${GO}${WORLD}${SWIRL2}${BODY3("SO", "mouth")}fn even(i:u32,k:u32)->vec3f{return 
 fn main(${EACH_}){let m=g.y*262144u+g.x;if(m>=Q.BORN){return;}var o=0;var left=i32(m);for(var j=0;j<Q.SON;j++){let much=i32(Q.SO[j*${SRC}+7].x);if(left<much){o=j*${SRC};break;}left-=much;o=-1;}if(o<0){return;}
   let id=u32(Q.SO[o+6].w)+u32(left);let k=i32(Q.SO[o].x);let r=Q.SO[o+5].xyz;let e=even(id,u32(Q.SO[o+9].x));var q=e*2.-1.;let t=6.2831853*e.x;let c=vec2f(cos(t),sin(t));
   if(k==0){q=vec3f(c*sqrt(max(0.,1.-q.z*q.z)),q.z)*pow(e.y,.33333)*r;}else if(k==2){let w=c*sqrt(e.y);q=vec3f(w.x,q.z,w.y)*r;}else if(k==3){let s=6.2831853*e.z;let w=sqrt(e.y)*r.y;q=vec3f(c.x*(r.x+cos(s)*w),sin(s)*w,c.y*(r.z+cos(s)*w));}else if(k==4){let w=pow(e.z,.33333);q=vec3f(c.x*sqrt(e.y)*w,1.-2.*w,c.y*sqrt(e.y)*w)*r;}else{q*=r;}
-  let rows=Q.SO[o+9].w;if(rows>0.){let w=vec3i(N-2)*2;let l=left/(w.x*w.z);q=vec3f((f32(left%w.x)+.5)*2./f32(w.x)-1.,1.-(f32(l)+.5)*2./rows,(f32((left/w.x)%w.z)+.5)*2./f32(w.z)-1.)*r;}
+  let rows=Q.SO[o+9].w;if(rows>0.){let w=vec3i(N-2)*2;let l=left/(w.x*w.z);let c=vec3i(left,l,7);let e=(vec3f(h13(c,1),h13(c,2),h13(c,3))-.5)*vec3f(.8,select(.5,0.,l==0),.8);q=vec3f((f32(left%w.x)+.5+e.x)*2./f32(w.x)-1.,1.-(f32(l)+.5+e.y)*2./rows,(f32((left/w.x)%w.z)+.5+e.z)*2./f32(w.z)-1.)*r;}
   let go=Q.SO[o+6].xyz;let x=Q.SO[o+1].xyz+Q.SO[o+2].xyz*q.x+Q.SO[o+3].xyz*q.y+Q.SO[o+4].xyz*q.z;var p=(x+vec3f(Q.SZ.x*.5,0.,Q.SZ.z*.5))/Q.H+1.;p+=go*Q.SO[o+7].y*(f32(id*2313257605u)/4294967296.);let level=Q.SO[o+8];var d:Drop;d.x=p;d.v=go;d.air=Q.SO[o+7].z;d.age=0.;let wild=Q.SO[o+9].y;if(wild>0.){d.v+=swirl(p,go,min(r.x,r.z)/Q.H,wild,-mouth(o,x)/Q.H);}
   if(dot(x,level.xyz)>level.w||any(p<vec3f(1.01))||any(p>vec3f(N)-1.01)||D[at1(vec3i(p))+DN*2]>2.5){return;}let to=atomicAdd(&METAS[0],1u);if(to<CAP){P[to]=d;}}`);
           one2("still", `// writes D
@@ -6892,6 +6892,13 @@ ${WALL}${GAP}${AXIS}fn main(${IN2}){${BLOCK3}if(K[k].w<=0.){R[k]=0.;X[k]=0.;retu
 `, all2 = i > 0, HERE = all2 ? `if(any(g.xyz>=vec3u(LN))){return;}let c=vec3i(g);let k=a_(c);` : BLOCK3, IN_ = all2 ? EACH_ : IN2, size2 = all2 ? "4,4,4" : "64";
             for (const odd of [0, 1]) one2(`calm${i}${odd}`, `// writes X
 ${NEXT3}fn main(${IN_}){${HERE}if(((c.x+c.y+c.z)&1)!=${odd}){return;}let q=K[k];if(q.w<=0.){X[k]=0.;return;}X[k]=(R[k]+next(c,q))/q.w;}`, size2);
+            one2(`laps${i}`, `// writes X
+${L}${AXIS}var<workgroup> w:array<f32,216>;fn spot(c:vec3i)->i32{return c.x+1+6*(c.y+1+6*(c.z+1));}
+fn main(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) li:u32){${all2 ? "let first=LF+(i32(wg.x)+LB.x*(i32(wg.y)+LB.y*i32(wg.z)))*64;let off=any(vec3i(wg)>=LB);" : "let id=wg.y*4096u+wg.x;let off=id>=META[1];let first=select(0,i32(LIST[min(id,NB-1)])*64,!off);".replace("NB-1", `${l.blocks - 1}u`)}if(off){return;}let c0=cellOf(first-LF,LB);
+  for(var j=0;j<4;j++){let a=i32(li)*4+j;if(a>=216){break;}let q=c0+vec3i(a%6,(a/6)%6,a/36)-1;w[a]=select(X[a_(clamp(q,vec3i(0),LN-1))],0.,any(q<vec3i(0))||any(q>=LN));}workgroupBarrier();
+  let k=first+i32(li);let o=vec3i(vec3u(li&3u,(li>>2u)&3u,li>>4u));let c=c0+o;let low=K[k];let r=R[k];var up=vec3f(0.);for(var i=0;i<3;i++){if(c[i]<LN[i]-1){up[i]=K[a_(c+AX[i])][i];}}let at_=spot(o);
+  for(var lap=0;lap<6;lap++){if(((o.x+o.y+o.z+lap)&1)==0){var x=0.;if(low.w>0.){let u=max(up,vec3f(0.));x=(r+low.x*w[at_-1]+low.y*w[at_-6]+low.z*w[at_-36]+u.x*w[at_+1]+u.y*w[at_+6]+u.z*w[at_+36])/low.w;}w[at_]=x;}workgroupBarrier();}
+  X[k]=w[at_];}`, "64");
             const m = this.levels[i + 1];
             if (!m) return;
             const M2 = `const MB=vec3i(${m.b});const MF=${m.from};fn m_(c:vec3i)->i32{return MF+of_(c,MB);}
@@ -6981,7 +6988,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
             this.solid = sig;
             wide(this.cells, k.things);
           }
-          if (this.band && levels.length > 1 && this.lets.some((l) => l.q.kind === "pool")) go(k.still, ...size2(levels[1]));
+          if (this.band && this.deep && levels.length > 1 && this.lets.some((l) => l.q.kind === "pool")) go(k.still, ...size2(levels[1]));
           if (born) wide(born, two2("birth"));
           if (this.steps) by(two2("again"), bs2);
           this.sort(go, by, wide);
@@ -7003,27 +7010,33 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
             go(k[`bulk${i - 1}`], ...size2(levels[i]));
             go(k[`join${i - 1}`], ...size2(levels[i]));
           }
-          const calm = (i, laps, first = 0) => {
-            for (let j = 0; j < laps * 2; j++) {
+          const calm = (i, laps2, first = 0) => {
+            for (let j = 0; j < laps2 * 2; j++) {
               const q = k[`calm${i}${j + first & 1}`];
               if (i) go(q, ...size2(levels[i]));
               else by(q, bs2);
             }
-          }, round = (i) => {
-            if (i === levels.length - 1) {
-              calm(i, 3);
+          }, quick = this.quick, laps = (i, n = 1) => {
+            for (let j = 0; j < n; j++) if (i) go(k[`laps${i}`], ...size2(levels[i]));
+            else by(k.laps0, bs2);
+          }, round = (i, end = levels.length - 1) => {
+            if (i === end) {
+              if (quick) laps(i, 2);
+              else calm(i, 3);
               return;
             }
-            calm(i, 2);
+            if (quick) laps(i);
+            else calm(i, 2);
             go(k[`less${i}`], ...size2(levels[i + 1]));
-            round(i + 1);
+            round(i + 1, end);
             if (i) go(k[`more${i}`], ...size2(levels[i]));
             else by(k.more0, bs2);
-            calm(i, 2, 1);
+            if (quick) laps(i);
+            else calm(i, 2, 1);
           };
           if (this.crowd > 0) {
             by(k.crowd, bs2);
-            round(0);
+            round(0, quick ? Math.min(2, levels.length - 1) : void 0);
             by(k.apart, bs2);
           }
           by(k.told, bs2);
@@ -7037,7 +7050,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
             by(two2("trap"), ps);
             wide(BUBBLES, k.fizz);
           }
-          if (levels.length > 1 && this.band) {
+          if (levels.length > 1 && this.band && this.deep) {
             const n = size2(levels[1]);
             go(k.deep0, ...n);
             go(k.deep1, ...n);
@@ -7137,7 +7150,8 @@ fn two(x:f32)->vec2f{let n=u32(clamp(x,0.,1.)*65535.+.5);return vec2f(f32(n>>8u)
         bubbly = true;
         /** From what speed on air is dragged in, in metres a second. A smooth stream goes in without a bubble where a rough one foams. 0 is never. */
         air = 0;
-        /** Whether what is deep under water is left to the grid. */
+        /** Whether what is deep under water is left to the grid. In steps so long that water falls through ten cubes at once, waves would reach down to where no drops are, and show it. */
+        deep = true;
         band = true;
         /** Lets water in, as a list of how many each source brings now. */
         lets = [];
@@ -7145,6 +7159,7 @@ fn two(x:f32)->vec2f{let n=u32(clamp(x,0.,1.)*65535.+.5);return vec2f(f32(n>>8u)
           const t2 = this.tank, lean = (t2.slope ?? 0) * Math.PI / 180, up = [Math.sin(lean), Math.cos(lean)];
           this.lets = [];
           let all2 = 0;
+          for (const q of s2.sources) if (q.on && q.kind === "pool") this.deep = dt * Math.sqrt(2 * s2.flow.gravity * this.size[1]) / this.h < 10;
           const rough = s2.sources.reduce((a, q) => q.on && q.kind === "flow" ? Math.max(a, (q.wild ?? 0) * 0.09) : q.on && q.kind !== "pool" ? 1 : a, 0);
           this.air = this.bubbly ? 0.785 * (1 + 3.375 * Math.exp(-70 * rough)) : 0;
           s2.sources.forEach((q, i) => {
@@ -7180,13 +7195,15 @@ fn two(x:f32)->vec2f{let n=u32(clamp(x,0.,1.)*65535.+.5);return vec2f(f32(n>>8u)
             l.slice(0, most).forEach((x, j) => f6.set(x, at + j * each3 * 4));
             at += each3 * most * 4;
           };
-          put2(this.lets.map((l) => [...rows4(l.shape), ...l.q.push.map((x) => x / this.h), l.first, l.now, l.fresh, l.q.air ?? 0, 0, ...l.level, l.seed, l.q.kind === "flow" ? l.q.wild ?? 0 : 0, l.q.kind === "pool" && this.band ? 1 : 0, l.rows]), SRC, SOURCES);
+          put2(this.lets.map((l) => [...rows4(l.shape), ...l.q.push.map((x) => x / this.h), l.first, l.now, l.fresh, l.q.air ?? 0, 0, ...l.level, l.seed, l.q.kind === "flow" ? l.q.wild ?? 0 : 0, l.q.kind === "pool" && this.band && this.deep ? 1 : 0, l.rows]), SRC, SOURCES);
           put2(waves.map((q) => [...rows4(q.kind === "flow" ? this.stout(q.shape) : q.shape), ...q.push.map((x) => x * (q.kind === "flow" ? 1 : q.much) / this.h), q.kind === "flow" ? 2 + (q.wild ?? 0) : Math.sin(this.time * 2 * Math.PI / Math.max(0.05, q.beat ?? 2))]), ROWS4 + 1, WAVES);
           put2(s2.forces.map((x) => [...x.pos, FORCE_KINDS.indexOf(x.kind), ...x.dir, x.radius, x.power, x.grain, x.pace, 0]), 3, FORCES);
           put2(s2.drains.map((x) => rows4(x.shape)), ROWS4, DRAINS);
           put2(s2.blocks.map((x) => [...rows4(x.shape), 0, 0, 0, 0]), ROWS4 + 1, BLOCKS);
           this.d.queue.writeBuffer(this.params, 0, a);
         }
+        /** Fewer, larger turns for the pressure, for a film that plays. */
+        quick = false;
         /** How much stronger surface tension may be than what is calm with steps this long. */
         free = 24;
         /** How much of the pull counts on the end of the step. */
@@ -7323,6 +7340,10 @@ fn two(x:f32)->vec2f{let n=u32(clamp(x,0.,1.)*65535.+.5);return vec2f(f32(n>>8u)
             if (r > 0) out.push((at(i) * core2.n[0] - 1) * h - size2[0] / 2, (at(i + 2) * core2.n[1] - 1) * h, (at(i + 4) * core2.n[2] - 1) * h - size2[2] / 2, r);
           }
           return Float32Array.from(out);
+        }
+        /** Whether a film plays, and time counts more than being exactly the same every time. */
+        set quick(x) {
+          this.core.quick = x;
         }
         step(s2, dt) {
           this.core.step(s2, dt);
@@ -7675,6 +7696,7 @@ void main(){int i=gl_InstanceID,v=gl_VertexID;float row=(float(i)+float(v&1))/${
             for (let i = 3; i < d2.length; i += 4) if (d2[i] > 127) n++;
             this.filled = n / (d2.length / 4);
           }
+          if (this.water instanceof FineWater) this.water.quick = q.how === "live";
           this.water.step({ ...poolAt(l, sim, time2, this.water.steps === 0, dt, half(l, q)), tank: this.water.tank, picture: this.stuff, filled: this.filled }, dt);
         }
         paint(l, q, w5, h) {
@@ -13500,7 +13522,7 @@ ${id}`, () => t2.read(id));
   var LOOK2 = ["water", "look"];
   var WATER_SETS = [
     // A tap as at home: a stream one centimetre wide that is as fast as it is there. It leaves the mouth smooth, and what is unsteady in it grows on the way down.
-    { id: "tap", name: "Tap into a basin", words: "tap faucet running stream pour basin sink pool splash", look: LOOK2, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "tap", d1: "over" }, v: { ...v35("size", [0.2, 0.22, 0.2]), detail: 80, rate: 2, tension: 1, lively: 0.97, foam: 0, most: 900 } }, { still: pool(0.04), over: { op: "fireshape", name: "Runs off here", v: { kind: 1, ...v35("pos", [-0.1, 0.092, 0]), ...v35("size", [6e-3, 0.05, 0.12]) } }, shape: { op: "fireshape", v: { kind: 2, ...v35("pos", [0, 0.205, 0]), ...v35("size", [5e-3, 8e-3, 5e-3]) } }, tap: { op: "wateremit", name: "Tap", ins: { shape: "shape" }, v: { kind: 1, wild: 0.4, ...v35("push", [0, -1, 0]) } } }, is2("pool"), { ground: 2, sides: 1, tile: 0.025, web: 1, smooth: 3, above: 26, back: 0.6, "turn.y": -20, "earth.r": 0.6, "earth.g": 0.7, "earth.b": 0.73 }, { round: 15, up: 48, power: 1.4, skypow: 0.28 }), knobs: [["g.amount", [["shape", "size.x", less4(0.6, 1.8)], ["shape", "size.z", less4(0.6, 1.8)]]], ["g.strength", [["tap", "push.y", less4(0.4, 2)]]], ["g.wild", [["tap", "wild", [[0, 0], [1, 1], [2, 2.4]]]]], SPEED3, FINE5] },
+    { id: "tap", name: "Tap into a basin", words: "tap faucet running stream pour basin sink pool splash", look: LOOK2, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "tap", d1: "over" }, v: { ...v35("size", [0.2, 0.22, 0.2]), detail: 80, rate: 2, tension: 1, lively: 0.97, foam: 0, most: 900 } }, { still: pool(0.04), over: { op: "fireshape", name: "Runs off here", v: { kind: 1, ...v35("pos", [-0.1, 0.092, 0]), ...v35("size", [6e-3, 0.05, 0.12]) } }, shape: { op: "fireshape", v: { kind: 2, ...v35("pos", [0, 0.205, 0]), ...v35("size", [5e-3, 8e-3, 5e-3]) } }, tap: { op: "wateremit", name: "Tap", ins: { shape: "shape" }, v: { kind: 1, wild: 0.8, ...v35("push", [0, -1.2, 0]) } } }, is2("pool"), { ground: 2, sides: 1, tile: 0.025, web: 1, smooth: 3, above: 26, back: 0.6, "turn.y": -20, "earth.r": 0.6, "earth.g": 0.7, "earth.b": 0.73 }, { round: 15, up: 48, power: 1.4, skypow: 0.28 }), knobs: [["g.amount", [["shape", "size.x", less4(0.6, 1.8)], ["shape", "size.z", less4(0.6, 1.8)]]], ["g.strength", [["tap", "push.y", less4(0.4, 2)]]], ["g.wild", [["tap", "wild", [[0, 0], [1, 1], [2, 2.4]]]]], SPEED3, FINE5] },
     { id: "beach", name: "Waves on a beach", words: "beach shore sand sea ocean surf coast waves", look: LOOK2, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "waves" }, v: { ...v35("size", [4, 0.85, 2.2]), slope: 6, rate: 0, detail: 80, foam: 3, foamlife: 3, flake: 32e-4, flakes: 131, before: 2.2 } }, { still: pool(0.36), shape: { op: "fireshape", v: { kind: 1, ...v35("pos", [-1.65, 0.3, 0]), ...v35("size", [0.35, 0.5, 3]) } }, waves: { op: "wateremit", name: "Wave maker", ins: { shape: "shape" }, v: { kind: 2, ...v35("push", [0.5, 0.6, 0]), beat: 2.2 } } }, is2("sea"), { ground: 2, web: 0.8, smooth: 4, trim: 1, ripple: 0.8, fade: 0.5, above: 12, back: 0.4, "turn.y": -64, "place.x": -0.35, "place.z": -0.72, "earth.r": 0.735, "earth.g": 0.655, "earth.b": 0.537 }, { round: -4, up: 42, power: 1.7, "col.r": 1, "col.g": 0.97, "col.b": 0.92 }), knobs: [["g.waves", [["waves", "push.x", less4(0.3, 1.4)], ["waves", "push.y", less4(0.3, 1.4)]]], SPEED3, FOAMS, CLEAR2, FINE5] },
     { id: "sea", name: "Open sea", words: "ocean storm swell horizon wind boat", look: LOOK2, nodes: rest2({ op: "watersea" }, {}, is2("sea"), { smooth: 0 }, { round: 200, up: 28, "col.r": 1, "col.g": 0.94, "col.b": 0.85, skypow: 0.4 }), knobs: [["g.gale", [["sim", "wind", [[0, 0.3], [1, 1], [2, 2]]], ["sim", "chop", less4(0.7, 1.15)]]], ["g.waves", [["sim", "high", less4(0.25, 1.8)]]], ["g.speed", [["sim", "speed", [[0, 0.2], [1, 1], [2, 1.8]]]]], ["g.foam", [["sim", "foam", [[0, 0], [1, 1], [2, 1.8]]]]], ["g.detail", [["sim", "fine", [[0, 0.75], [1, 0.875], [2, 1], [3, 1.125]]]]]] },
     { id: "drop", name: "Splash", words: "drop splash crown fall ball impact", look: LOOK2, nodes: rest2({ op: "watersim", ins: { e1: "still", e2: "drop" }, v: { ...v35("size", [1.4, 0.95, 1.4]), detail: 72, foam: 0.3, foamlife: 0.7, flake: 3e-3 } }, { still: pool(0.26), shape: { op: "fireshape", v: { kind: 0, ...v35("pos", [0, 0.68, 0]), ...v35("size", [0.12, 0.12, 0.12]) } }, drop: { op: "wateremit", name: "Drop", ins: { shape: "shape" }, v: { kind: 0, ...v35("push", [0, -3, 0]) } } }, is2("clear"), { ground: 0, smooth: 4, above: 14, back: 0.98 }), knobs: [["g.amount", [["shape", "size.x", less4(0.6, 1.5)], ["shape", "size.y", less4(0.6, 1.5)], ["shape", "size.z", less4(0.6, 1.5)]]], ["g.strength", [["drop", "push.y", less4(0.2, 2)]]], SPEED3, THICK, FOAMS, FINE5] },
@@ -13545,7 +13567,7 @@ ${id}`, () => t2.read(id));
   var auto = true;
   var low = 0;
   var size = () => {
-    const w5 = view.clientWidth || 360, h = view.clientHeight || 450, most = look2 === "fast" ? 560 : 460, k = Math.min(devicePixelRatio || 1, (small4 ? most : 760) / w5);
+    const w5 = view.clientWidth || 360, h = view.clientHeight || 450, most = look2 === "fast" ? 480 : 420, k = Math.min(devicePixelRatio || 1, (small4 ? most : 760) / w5);
     const W2 = Math.round(w5 * k), H = Math.round(h * k);
     if (view.width !== W2 || view.height !== H) {
       view.width = W2;
@@ -13677,7 +13699,7 @@ ${id}`, () => t2.read(id));
       fresh();
       if (l === "traced") {
         make2();
-        for (let i = 0; i < 60; i++) step();
+        for (let i = 0; i < 90; i++) step();
       } else make2();
     }
     says();
@@ -13800,6 +13822,11 @@ ${id}`, () => t2.read(id));
       getSelection().addRange(r);
       $("note").textContent = "Press and hold the line to copy it.";
     });
+  });
+  hidden.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    busy2 = true;
+    $("about").textContent = "The graphics chip gave up on this. Load the page again and pick larger cubes.";
   });
   if (!card?.ok) $("about").textContent = "This device cannot draw it: its graphics card has no fine enough numbers.";
   else {

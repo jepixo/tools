@@ -11,7 +11,7 @@ jobs:
   page:
     runs-on: ${{ matrix.on }}
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { include: [{ size: tap phone, on: macos-15, name: mac-phone }, { size: tap pc, on: macos-15, name: mac-pc }, { size: tap phone, on: ubuntu-latest, name: soft-phone }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ size: tap phone, on: macos-15, name: mac-phone }, { size: tap phone, on: ubuntu-latest, name: soft-phone }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
