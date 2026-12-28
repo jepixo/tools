@@ -1,0 +1,10 @@
+import { expect, test } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+fs.mkdirSync('out', { recursive: true });
+for (const [name, w, h, touch] of [['phone', 390, 780, true], ['pc', 1366, 768, false]] as const) test(`tap ${name}`, async ({ browser }) => {
+  test.setTimeout(1_000_000); const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1, colorScheme: name === 'pc' ? 'dark' : 'light' }), page = await c.newPage(), bad: string[] = [], log: string[] = []; page.setDefaultTimeout(120_000); page.on('pageerror', (e) => bad.push(e.message)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/Failed to load resource|ReadPixels/.test(m.text())) bad.push(m.text().slice(0, 400)); });
+  await page.goto(`file://${path.resolve('checks/page/tap.html')}`); const look = async (n: string, ms: number) => { await page.waitForTimeout(ms); log.push(`${name} ${n} fps ${await page.locator('#fps').innerText()} ${await page.locator('#slow').innerText()} ${await page.locator('#about').innerText()} ${await page.evaluate(() => (window as any).tapPage.said)}`); await page.screenshot({ path: `out/${name}-${n}.png`, timeout: 100_000 }); };
+  log.push(String(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))); await look('fast', 9000); await page.locator('[data-look=space]').click(); await look('space', 9000); await page.locator('[data-look=traced]').click(); await look('traced', 12000); await page.locator('[data-look=fast]').click(); await page.locator('#test').click(); await expect(page.locator('#test')).toHaveText('Run it again', { timeout: 600_000 }); log.push(await page.locator('#text').innerText()); await page.locator('#result').scrollIntoViewIfNeeded(); await page.screenshot({ path: `out/${name}-test.png` });
+  fs.writeFileSync(`out/${name}.txt`, [...log, ...bad].join('\n')); await c.close(); expect(bad.filter((x) => !/different format/.test(x))).toEqual([]);
+});

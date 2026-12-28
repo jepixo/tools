@@ -9,18 +9,19 @@ concurrency:
   cancel-in-progress: true
 jobs:
   page:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { size: [engines] } }
+    strategy: { fail-fast: false, matrix: { include: [{ size: tap phone, on: macos-15, name: mac-phone }, { size: tap pc, on: macos-15, name: mac-pc }, { size: tap phone, on: ubuntu-latest, name: soft-phone }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npx playwright test -c checks/page.config.ts -g ${{ matrix.size }} --timeout=1000000
+      - run: npx playwright test -c checks/page.config.ts -g "${{ matrix.size }}" --timeout=1000000
+        env: { MAC: "${{ matrix.on == 'macos-15' && 1 || '' }}" }
       - name: Lay the pictures on a branch of their own
         if: always()
         run: |
           [ -d out ] || exit 0
           git checkout -q --orphan water-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/water-out-$NAME
-        env: { NAME: "page-${{ matrix.size }}" }
+        env: { NAME: "page-${{ matrix.name }}" }
