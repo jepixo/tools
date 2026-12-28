@@ -17,7 +17,7 @@ const SPEED = 4096, SHARE = 262144;
 /** Room for bubbles. When there are more, the oldest make way. */
 export const BUBBLES = 8192;
 
-const PARAMS = `struct Params{G:vec3f,DT:f32,LO:vec3f,H:f32,HI:vec3f,TI:f32,SZ:vec3f,SEED:i32,LIVELY:f32,DRAG:f32,PULL:f32,CROWD:f32,REST:f32,WETS:f32,STILL:f32,AIRY:f32,BORN:u32,SON:i32,WAN:i32,FON:i32,DRN:i32,BLN:i32,SOFTER:f32,SPREAD:f32,THICK:f32,PUSHED:f32,KEPT:f32,NONE:f32,SO:array<vec4f,${SOURCES * SRC}>,WA:array<vec4f,${WAVES * (ROWS + 1)}>,FO:array<vec4f,${FORCES * 3}>,DR:array<vec4f,${DRAINS * ROWS}>,BL:array<vec4f,${BLOCKS * (ROWS + 1)}>};
+const PARAMS = `struct Params{G:vec3f,DT:f32,LO:vec3f,H:f32,HI:vec3f,TI:f32,SZ:vec3f,SEED:i32,LIVELY:f32,DRAG:f32,PULL:f32,CROWD:f32,REST:f32,WETS:f32,STILL:f32,AIRY:f32,BORN:u32,SON:i32,WAN:i32,FON:i32,DRN:i32,BLN:i32,SOFTER:f32,SPREAD:f32,THICK:f32,PUSHED:f32,KEPT:f32,NONE:f32,SO:array<vec4f,${SOURCES * SRC}>,WA:array<vec4f,${WAVES * (ROWS + 1)}>,FO:array<vec4f,${FORCES * 3}>,DR:array<vec4f,${DRAINS * ROWS}>,BL:array<vec4f,${BLOCKS * (ROWS + 2)}>};
 struct Bub{x:vec3f,r:f32,v:vec3f,age:f32};
 struct Drop{x:vec3f,air:f32,v:vec3f,age:f32,c:vec4u};
 fn hash(p:vec3u)->u32{var v=p*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>vec3u(16u);v.x+=v.y*v.z;return v.x^(v.x>>16u);}
@@ -31,12 +31,14 @@ const BODY = (list: string, name: string) => `fn ${name}(o:i32,x:vec3f)->f32{let
   else{let a=abs(q)-r;e=length(max(a,vec3f(0.)))+min(max(a.x,max(a.y,a.z)),0.);}return e;}\n`;
 /** Swirls that ride along with a stream, about as big as it is thick, up to a third of its speed. The pipe holds the water still at its rim, so a stream comes out smooth, and swirls from inside reach its surface on the way down. */
 const SWIRL = 'fn swirl(p:vec3f,go:vec3f,r:f32,m:f32,deep:f32)->vec3f{let q=(p-go*Q.TI)/max(r,1.);return length(go)*.32*m*smoothstep(.1,.7,deep/max(r,1.))*(vec3f(noise(q*1.3,61),noise(q*1.3,62),noise(q*1.3,63))+.6*vec3f(noise(q*2.7,64),noise(q*2.7,65),noise(q*2.7,66)));}\n';
+/** How fast the nearest solid thing moves at a place, in cubes a second. */
+const SOLID = `${BODY('BL', 'block')}fn goes(p:vec3f)->vec3f{let x=world(p);var r=1e3;var v=vec3f(0.);for(var i=0;i<Q.BLN;i++){let o=i*${ROWS + 2};let d=block(o,x);if(d<r){r=d;v=Q.BL[o+${ROWS}].xyz+cross(Q.BL[o+${ROWS + 1}].xyz,x-Q.BL[o+1].xyz)/Q.H;}}return v;}\n`;
 const WORLD = 'fn world(p:vec3f)->vec3f{return (p-1.)*Q.H-vec3f(Q.SZ.x*.5,0.,Q.SZ.z*.5);}\n';
 
 type Go = (q: Kernel, x: number, y?: number, z?: number) => void; type By = (q: Kernel, at: number) => void;
 interface Level { /** Blocks each way. */ b: V3; /** Where its numbers begin. */ from: number; blocks: number }
 export class Core {
-  readonly h: number; readonly size: V3; /** Cubes with the walls. */ readonly n: V3; /** And with what is needed to fill up blocks. */ readonly b: V3; readonly cap: number; private kit: Kit; private levels: Level[] = []; private k: Record<string, Kernel> = {}; private twice: Record<string, [Kernel, Kernel]> = {}; private turn = 0; private params: GPUBuffer; private asks: GPUBindGroup; private args: GPUBuffer; private meta: GPUBuffer; private drops: [GPUBuffer, GPUBuffer]; private cells: number; private whole: number; private owed: number[] = []; private born = 0; steps = 0; time = 0; private solid = ''; private last = new Map<string, V3>();
+  readonly h: number; readonly size: V3; /** Cubes with the walls. */ readonly n: V3; /** And with what is needed to fill up blocks. */ readonly b: V3; readonly cap: number; private kit: Kit; private levels: Level[] = []; private k: Record<string, Kernel> = {}; private twice: Record<string, [Kernel, Kernel]> = {}; private turn = 0; private params: GPUBuffer; private asks: GPUBindGroup; private args: GPUBuffer; private meta: GPUBuffer; private drops: [GPUBuffer, GPUBuffer]; private cells: number; private whole: number; private owed: number[] = []; private born = 0; steps = 0; time = 0; private solid = '';
   constructor(readonly d: GPUDevice, readonly tank: Tank) {
     const m = cubesOf(tank), n = (this.n = m.map((x) => x + 2) as V3); this.h = Math.max(...tank.size) / tank.detail; this.size = m.map((x) => x * this.h) as V3; this.b = n.map((x) => Math.ceil(x / 4)) as V3; this.cells = this.b[0] * this.b[1] * this.b[2] * 64; let from = 0;
     for (let b = this.b; ; b = b.map((x) => Math.ceil(x / 2)) as V3) { const blocks = b[0] * b[1] * b[2]; this.levels.push({ b, from, blocks }); from += blocks * 64; if (Math.max(...b) <= 1) break; } this.whole = from; const { cells, whole } = this, blocks = this.levels[0].blocks;
@@ -60,7 +62,7 @@ fn rim(c:vec3i)->bool{return any(c<=vec3i(0))||any(c>=N-1);}`;
     this.build(); this.reset();
   }
   get bytes() { return this.kit.bytes; } get said() { return this.kit.said; }
-  reset() { const e = this.d.createCommandEncoder(); for (const k of ['U', 'V', 'K', 'X', 'R', 'F', 'D', 'SUMS', 'ON', 'META', 'BUB']) e.clearBuffer(this.buffer(k)); this.d.queue.submit([e.finish()]); this.owed = []; this.born = 0; this.steps = 0; this.time = 0; this.turn = 0; this.last.clear(); this.solid = ''; }
+  reset() { const e = this.d.createCommandEncoder(); for (const k of ['U', 'V', 'K', 'X', 'R', 'F', 'D', 'SUMS', 'ON', 'META', 'BUB']) e.clearBuffer(this.buffer(k)); this.d.queue.submit([e.finish()]); this.owed = []; this.born = 0; this.steps = 0; this.time = 0; this.turn = 0; this.stood.clear(); this.solid = ''; }
   drop() { this.kit.drop(); this.params.destroy(); }
   buffer(name: string) { return (this.kit as unknown as { stores: Map<string, { b: GPUBuffer }> }).stores.get(name)!.b; }
   /** The particles as they are now. */ get now() { return this.drops[this.turn]; }
@@ -80,7 +82,7 @@ fn main(${EACH_}){let m=g.y*262144u+g.x;if(m>=Q.BORN){return;}var o=0;var left=i
   if(k==0){q=vec3f(c*sqrt(max(0.,1.-q.z*q.z)),q.z)*pow(e.y,.33333)*r;}else if(k==2){let w=c*sqrt(e.y);q=vec3f(w.x,q.z,w.y)*r;}else if(k==3){let s=6.2831853*e.z;let w=sqrt(e.y)*r.y;q=vec3f(c.x*(r.x+cos(s)*w),sin(s)*w,c.y*(r.z+cos(s)*w));}else if(k==4){let w=pow(e.z,.33333);q=vec3f(c.x*sqrt(e.y)*w,1.-2.*w,c.y*sqrt(e.y)*w)*r;}else{q*=r;}
   let rows=Q.SO[o+9].w;if(rows>0.){let w=vec3i(N-2)*2;let l=left/(w.x*w.z);let c=vec3i(left,l,7);let e=(vec3f(h13(c,1),h13(c,2),h13(c,3))-.5)*vec3f(.8,select(.5,0.,l==0),.8);q=vec3f((f32(left%w.x)+.5+e.x)*2./f32(w.x)-1.,1.-(f32(l)+.5+e.y)*2./rows,(f32((left/w.x)%w.z)+.5+e.z)*2./f32(w.z)-1.)*r;}
   let go=Q.SO[o+6].xyz;let x=Q.SO[o+1].xyz+Q.SO[o+2].xyz*q.x+Q.SO[o+3].xyz*q.y+Q.SO[o+4].xyz*q.z;var p=(x+vec3f(Q.SZ.x*.5,0.,Q.SZ.z*.5))/Q.H+1.;p+=go*Q.SO[o+7].y*(f32(id*2313257605u)/4294967296.);let level=Q.SO[o+8];var d:Drop;d.x=p;d.v=go;d.air=Q.SO[o+7].z;d.age=0.;let wild=Q.SO[o+9].y;if(wild>0.){d.v+=swirl(p,go,min(r.x,r.z)/Q.H,wild,-mouth(o,x)/Q.H);}
-  if(dot(x,level.xyz)>level.w||any(p<vec3f(1.01))||any(p>vec3f(N)-1.01)||D[at1(vec3i(p))+DN*2]>2.5){return;}let to=atomicAdd(&METAS[0],1u);if(to<CAP){P[to]=d;}}`);
+  if(dot(x,level.xyz)>level.w||W[at(vec3i(p))].w<-.3||any(p<vec3f(1.01))||any(p>vec3f(N)-1.01)||D[at1(vec3i(p))+DN*2]>2.5){return;}let to=atomicAdd(&METAS[0],1u);if(to<CAP){P[to]=d;}}`);
     /** Still water starts with particles near its surface only. */
     one('still', `// writes D\n${WORLD}fn main(${EACH_}){let t=vec3i(g);if(any(t>=DC*4)){return;}for(var j=0;j<Q.SON;j++){let o=j*${SRC};if(Q.SO[o+9].z<.5){continue;}let l=Q.SO[o+8];let deep=(l.w-dot(world(vec3f(t*2)+1.),l.xyz))/Q.H;let solid=W[at(t*2)].w;D[of_(t,DC)+DN*2]=select(0.,select(2.,3.,deep>8.&&solid>8.),deep>6.&&solid>6.);}}`, '4,4,4');
     /** Where the deep has come closer to the surface it gets its particles back. */
@@ -130,8 +132,8 @@ fn main(${IN}){${BLOCK}var o=U[k+CELLS*${a}];let own=edge(c);if(o.w>.5&&own>.02)
     /** What each cube hangs on to: `x`, `y` and `z` the ones below it, `w` all together. Air has 0. */
     one('task', `// writes K\n${GAP}${WET}${AXIS}fn main(${IN}){${BLOCK}var o=vec4f(0.);if(wet(c)){let w=W[k].xyz;for(var i=0;i<3;i++){let e=AX[i];let up=W[at(c+e)][i];if(wet(c-e)){o[i]=w[i];o.w+=w[i];}else if(w[i]>0.){o.w+=w[i]/gap(c,c-e);}if(wet(c+e)){o.w+=up;}else if(up>0.){o.w+=up/gap(c,c+e);}}if(o.w<.01){o=vec4f(0.);}}else if(rim(c)||W[k].w<-.5){o.w=-1.;}K[k]=o;}`);
     /** Thick liquids: neighbours drag each other along, but what only turns is not held back, so that a thread of honey can bend, fold and coil (Batty and Bridson, 2008). First which sides move, `w` in bits: whether a cube is wet, and whether liquid can pull along its three lower edges. */
-    one('stiff', `// writes U, V\n${AXIS}fn some(c:vec3i)->bool{return K[at(c)].w!=0.||any(c<vec3i(0))||any(c>=N);}fn main(${IN}){${BLOCK}var m=0;let w=K[k].w;if(w>0.){m=1;}let own=w!=0.;for(var i=0;i<3;i++){let a=AX[(i+1)%3];let b=AX[(i+2)%3];let x=some(c-a);let y=some(c-b);let z=some(c-a-b);if((own||x)&&(own||y)&&(z||x)&&(z||y)&&(own||x||y||z)){m|=2<<u32(i);}}
-  var v=U[k+CELLS].xyz;let o=W[k];for(var i=0;i<3;i++){if(o[i]<=0.||K[at(c-AX[i])].w<0.||w<0.){v[i]=0.;}}U[k+CELLS*2]=vec4f(v,f32(m));V[k]=vec4f(0.);}`);
+    one('stiff', `// writes U, V\n${AXIS}${WALL}${WORLD}${SOLID}fn some(c:vec3i)->bool{return K[at(c)].w!=0.||any(c<vec3i(0))||any(c>=N);}fn main(${IN}){${BLOCK}var m=0;let w=K[k].w;if(w>0.){m=1;}let own=w!=0.;for(var i=0;i<3;i++){let a=AX[(i+1)%3];let b=AX[(i+2)%3];let x=some(c-a);let y=some(c-b);let z=some(c-a-b);if((own||x)&&(own||y)&&(z||x)&&(z||y)&&(own||x||y||z)){m|=2<<u32(i);}}
+  var v=U[k+CELLS].xyz;let o=W[k];for(var i=0;i<3;i++){if(o[i]<=0.||K[at(c-AX[i])].w<0.||w<0.){v[i]=0.;if(Q.BLN>0&&!wall(c)&&!wall(c-AX[i])){var f=vec3f(.5);f[i]=0.;v[i]=goes(vec3f(c)+f)[i];}}}U[k+CELLS*2]=vec4f(v,f32(m));V[k]=vec4f(0.);}`);
     const MOVES = 'fn moves(c:vec3i,i:i32)->bool{let a=K[at(c)].w;let b=K[at(c-AX[i])].w;return a>=0.&&b>=0.&&(a>0.||b>0.)&&W[at(c)][i]>0.;}\n';
     one('drags', `// writes V\n${AXIS}${MOVES}fn u_(c:vec3i)->vec4f{return U[at(c)+CELLS*2];}fn edge(w:f32,i:i32)->f32{return select(0.,1.,(i32(w)&(2<<u32(i)))>0);}fn wet(w:f32)->f32{return select(0.,2.,(i32(w)&1)>0);}
 fn main(${IN}){${BLOCK}let a=u_(c);var o=vec3f(0.);let was=V[k].xyz;let to=U[k+CELLS].xyz;for(var i=0;i<3;i++){if(!moves(c,i)){continue;}let e=AX[i];let m=u_(c-e);let p=u_(c+e);let wm=wet(m.w);let wp=wet(a.w);var s=wp*(a[i]-p[i])+wm*(a[i]-m[i]);var n=wp+wm;
@@ -143,7 +145,7 @@ fn main(${IN}){${BLOCK}let a=u_(c);var o=vec3f(0.);let was=V[k].xyz;let to=U[k+C
     one('crowd', `// writes R, X, F\n${AXIS}fn main(${IN}){${BLOCK}F[k+CELLS*6]=X[k];X[k]=0.;R[k]=0.;if(K[k].w<=0.){return;}var f=F[k];if(f<1.){for(var i=0;i<3;i++){if(min(F[at(c+AX[i])],F[at(c-AX[i])])<.6){return;}}}R[k]=Q.CROWD/Q.DT*clamp(f-1.,-.4,1.);}`);
     one('apart', `// writes V\n${GAP}${AXIS}fn main(${IN}){${BLOCK}let w=W[k];let a=K[k].w>0.;let p=X[k];var o=vec3f(0.);for(var i=0;i<3;i++){let e=AX[i];let n=at(c-e);let b=K[n].w>0.&&c[i]>0;if(w[i]<=0.||(!a&&!b)){continue;}if(a&&b){o[i]=X[n]-p;}else if(a){o[i]=-p/gap(c,c-e);}else{o[i]=X[n]/gap(c-e,c);}}V[k]=vec4f(clamp(o,vec3f(-.5/Q.DT),vec3f(.5/Q.DT)),0.);}`);
     /** What flows out of each cube. */
-    one('told', `// writes R, X\n${WALL}${GAP}${AXIS}fn main(${IN}){${BLOCK}if(K[k].w<=0.){R[k]=0.;X[k]=0.;return;}let v=U[k+CELLS];X[k]=F[k+CELLS*6];let w=W[k];var d=0.;for(var i=0;i<3;i++){let e=AX[i];let a=at(c+e);let up=W[a][i];d+=up*U[a+CELLS][i]-w[i]*v[i];
+    one('told', `// writes R, X\n${WALL}${GAP}${AXIS}${WORLD}${SOLID}fn main(${IN}){${BLOCK}if(K[k].w<=0.){R[k]=0.;X[k]=0.;return;}let v=U[k+CELLS];X[k]=F[k+CELLS*6];let w=W[k];var d=0.;for(var i=0;i<3;i++){let e=AX[i];let a=at(c+e);let up=W[a][i];d+=up*U[a+CELLS][i]-w[i]*v[i];if(Q.BLN>0&&w.w<4.){var f=vec3f(.5);f[i]=0.;let x=vec3f(c)+f;if(up<1.&&!wall(c+e)){d+=(1.-up)*goes(x+vec3f(e))[i];}if(w[i]<1.&&!wall(c-e)){d-=(1.-w[i])*goes(x)[i];}}
     if(Q.PULL>0.){let b=at(c-e);if(up>0.&&K[a].w<=0.){d-=up*F[k+CELLS*5]/gap(c,c+e);}if(w[i]>0.&&K[b].w<=0.){d-=w[i]*F[k+CELLS*5]/gap(c,c-e);}}}R[k]=-d;}`);
     this.levels.forEach((l, i) => {
       const L = `const LB=vec3i(${l.b});const LF=${l.from};const LN=LB*4;fn a_(c:vec3i)->i32{return LF+of_(c,LB);}\n`, NEXT = `${L}${AXIS}fn next(c:vec3i,k:vec4f)->f32{var s=0.;for(var i=0;i<3;i++){let e=AX[i];if(k[i]>0.&&c[i]>0){s+=k[i]*X[a_(c-e)];}if(c[i]<LN[i]-1){let a=a_(c+e);let u=K[a][i];if(u>0.){s+=u*X[a];}}}return s;}\n`, all = i > 0, HERE = all ? `if(any(g.xyz>=vec3u(LN))){return;}let c=vec3i(g);let k=a_(c);` : BLOCK, IN_ = all ? EACH_ : IN, size = all ? '4,4,4' : '64';
@@ -167,14 +169,14 @@ fn main(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) li:u32)
       one(`more${i}`, `// writes X\n${L}${M}fn main(${IN_}){${HERE}if(K[k].w<=0.){return;}let b=c>>vec3u(1u);let e=(c&vec3i(1))*2-1;var s=0.;var n=0.;for(var i=0;i<8;i++){let t=vec3i(i&1,(i>>1u)&1,i>>2u);let q=b+t*e;let w=mix(vec3f(.75),vec3f(.25),vec3f(t));if(any(q<vec3i(0))||any(q>=MB*4)){continue;}let a=m_(q);let f=w.x*w.y*w.z;if(K[a].w<=0.){if(K[a].w==0.){n+=f;}continue;}s+=f*X[a];n+=f;}if(n>0.){X[k]+=s/n;}}`, size);
     });
     /** Takes the pressure out of the flow. */
-    one('free', `// writes U\n${WALL}${BITS}${GAP}${AXIS}fn main(${IN}){${BLOCK}var v=U[k+CELLS];let w=W[k];var known=bits(v.w);let p=X[k];let a=K[k].w>0.;var o=vec3f(0.);for(var i=0;i<3;i++){let e=AX[i];let n=at(c-e);let b=K[n].w>0.&&c[i]>0;
-    if(w[i]<=0.){let x=wall(c);let y=wall(c-e);known[i]=!(x&&y)&&(x||y||max(w.w,W[n].w)>0.);o[i]=0.;continue;}if(!a&&!b){known[i]=false;continue;}var h=0.;if(Q.PULL>0.&&!(a&&b)){h=F[select(n,k,a)+CELLS*5];}var g=0.;if(a&&b){g=p-X[n];}else if(a){g=p/gap(c,c-e)-h/gap(c,c-e);}else{g=h/gap(c-e,c)-X[n]/gap(c-e,c);}o[i]=v[i]-g;known[i]=true;}U[k+CELLS]=vec4f(o,pack(known));}`);
+    one('free', `// writes U\n${WALL}${BITS}${GAP}${AXIS}${WORLD}${SOLID}fn main(${IN}){${BLOCK}var v=U[k+CELLS];let w=W[k];var known=bits(v.w);let p=X[k];let a=K[k].w>0.;var o=vec3f(0.);for(var i=0;i<3;i++){let e=AX[i];let n=at(c-e);let b=K[n].w>0.&&c[i]>0;
+    if(w[i]<=0.){let x=wall(c);let y=wall(c-e);known[i]=!(x&&y)&&(x||y||max(w.w,W[n].w)>0.);o[i]=0.;if(Q.BLN>0&&!x&&!y){var f=vec3f(.5);f[i]=0.;o[i]=goes(vec3f(c)+f)[i];}continue;}if(!a&&!b){known[i]=false;continue;}var h=0.;if(Q.PULL>0.&&!(a&&b)){h=F[select(n,k,a)+CELLS*5];}var g=0.;if(a&&b){g=p-X[n];}else if(a){g=p/gap(c,c-e)-h/gap(c,c-e);}else{g=h/gap(c-e,c)-X[n]/gap(c-e,c);}o[i]=v[i]-g;known[i]=true;}U[k+CELLS]=vec4f(o,pack(known));}`);
     /** Lets the flow go on a little into the air. */
     const REACH = (a: number, b: number) => `// writes U\n${BITS}${AXIS}fn main(${IN}){${BLOCK}var o=U[k+CELLS*${a}];var known=bits(o.w);if(!all(known)){var s=vec3f(0.);var n=vec3f(0.);for(var i=0;i<6;i++){let q=c+AX[i>>1u]*((i&1)*2-1);if(any(q<vec3i(0))||any(q>=N)){continue;}let v=U[at(q)+CELLS*${a}];let b=vec3f(bits(v.w));s+=v.xyz*b;n+=b;}for(var i=0;i<3;i++){if(!known[i]&&n[i]>0.){o[i]=s[i]/n[i];known[i]=true;}}o.w=pack(known);}U[k+CELLS*${b}]=o;}`;
     one('reach1', REACH(1, 2)); one('reach2', REACH(2, 1));
 
     /** Moves the particles. They keep their own speed and add what the grid changed, with a little of the grid's own speed for calm, and learn how it turns and stretches around them. */
-    both('move', `// writes P\n${AXIS}${WORLD}${FLOW('2')}${BODY('DR', 'drain')}
+    both('move', `// writes P\n${AXIS}${WORLD}${SOLID}fn far(p:vec3f)->f32{let i=floor(p-.5);let f=p-.5-i;let c=vec3i(i);var s=0.;for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);let w=mix(1.-f,f,vec3f(o));s+=w.x*w.y*w.z*min(W[at(c+o)].w,9.);}return s;}\n${FLOW('2')}${BODY('DR', 'drain')}
 fn some(p:vec3f)->f32{let i=floor(p-.5);let f=p-.5-i;let c=vec3i(i);var s=0.;for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);let w=mix(1.-f,f,vec3f(o));s+=w.x*w.y*w.z*F[at(c+o)];}return s;}
 fn soft(p:vec3f)->f32{let i=floor(p-.5);let f=p-.5-i;let c=vec3i(i);var s=0.;for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);let w=mix(1.-f,f,vec3f(o));s+=w.x*w.y*w.z*F[at(c+o)+CELLS*4];}return s;}
 fn main(${EACH_}){${DROP_}var d=P[i];let p=d.x;var was=vec3f(0.);var now=vec3f(0.);var C=array<vec3f,3>(vec3f(0.),vec3f(0.),vec3f(0.));
@@ -190,6 +192,7 @@ fn main(${EACH_}){${DROP_}var d=P[i];let p=d.x;var was=vec3f(0.);var now=vec3f(0
   // The ground holds back a film on it, and the more so the thinner it is.
   if(Q.LO.y>.5&&p.y<2.6){let e=clamp(some(vec3f(p.x,1.5,p.z)),.15,3.)*Q.H;let k=exp(-Q.DT*3e-6/(e*e));v=vec3f(v.x*k,v.y,v.z*k);q=vec3f(mix(p.x,q.x,k),q.y,mix(p.z,q.z,k));}
   if(Q.SPREAD>0.&&Q.CROWD<=0.&&full>1.05){let e=vec2f(1.,-1.);let g=e.xyy*some(p+e.xyy*.5)+e.yyx*some(p+e.yyx*.5)+e.yxy*some(p+e.yxy*.5)+e.xxx*some(p+e.xxx*.5);q-=clamp(g*Q.SPREAD,vec3f(-.1),vec3f(.1));}
+  if(Q.BLN>0){let l=far(q);if(l<.15){let e=vec2f(.7,0.);var n=vec3f(far(q+e.xyy)-far(q-e.xyy),far(q+e.yxy)-far(q-e.yxy),far(q+e.yyx)-far(q-e.yyx));let m=length(n);if(m>1e-3){n/=m;q+=n*min(.15-l,2.);v-=n*min(dot(v-goes(q),n),0.);}}}
   let lo=vec3f(1.02);let hi=vec3f(N)-1.02;let r=vec3i(p*4096.);for(var s=0;s<3;s++){if(q[s]<lo[s]){if(Q.LO[s]>.5){q[s]=lo[s]+h13(r,s)*.25;v[s]=max(v[s],0.);}else{d.x.x=-1.;}}if(q[s]>hi[s]){if(Q.HI[s]>.5){q[s]=hi[s]-h13(r,s)*.25;v[s]=min(v[s],0.);}else{d.x.x=-1.;}}}
   for(var j=0;j<Q.DRN;j++){if(drain(j*${ROWS},world(q))<0.){d.x.x=-1.;}}
   if(d.x.x>=0.){d.x=q;}d.v=v;d.age+=Q.DT;d.c=vec4u(pack2x16float(C[0].xy),pack2x16float(vec2f(C[0].z,C[1].x)),pack2x16float(C[1].yz),pack2x16float(C[2].xy));P[i]=d;}`);
@@ -223,7 +226,7 @@ fn main(${EACH_}){${DROP_}var d=P[i];let p=d.x;var was=vec3f(0.);var now=vec3f(0
     let p=clamp((vec3f(c)+(vec3f(o)+.5)*.5),vec3f(1.75),vec3f(N)-1.75);let m=vec3i(p);var s=vec4f(0.);for(var n=0;n<27;n++){let q=at(m+vec3i(n%3,(n/3)%3,n/9)-1);for(var i=SUMS[q+CELLS];i<SUMS[q];i++){let d=(P[IDX[i]].x-p)*2.;var w=max(0.,1.-dot(d,d)*R2);w*=w*w;s+=vec4f(d*w,w);}}
     Y[k*8+j]=pack2x16float(vec2f(select(1.,min(length(s.xyz/max(s.w,1e-6))-Q.SOFTER*mix(${LONE},.88,smoothstep(.4,2.6,s.w)),1.),s.w>1e-4),min(s.w,60.)));}}`);
     /** Solids and walls: how open the three lower sides are, and how far the middle is from a solid, in cubes. */
-    one('things', `// writes W\n${WALL}${AXIS}${WORLD}${BODY('BL', 'block')}fn near(p:vec3f)->f32{var r=1e3;let x=world(p);for(var i=0;i<Q.BLN;i++){r=min(r,block(i*${ROWS + 1},x)/Q.H);}return r;}
+    one('things', `// writes W\n${WALL}${AXIS}${WORLD}${BODY('BL', 'block')}fn near(p:vec3f)->f32{var r=1e3;let x=world(p);for(var i=0;i<Q.BLN;i++){r=min(r,block(i*${ROWS + 2},x)/Q.H);}return r;}
 fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k,B);let p=vec3f(c);var o=vec4f(1.,1.,1.,near(p+.5));for(var i=0;i<3;i++){if(wall(c)||wall(c-AX[i])){o[i]=0.;continue;}var f=vec3f(.5);f[i]=0.;if(o.w<3.){o[i]=clamp(near(p+f)+.5,0.,1.);}if(o[i]<.02){o[i]=0.;}}W[k]=o;}`);
   }
 
@@ -280,6 +283,7 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
   }
   /** Whether water drags air in. */ bubbly = true; /** From what speed on air is dragged in, in metres a second. A smooth stream goes in without a bubble where a rough one foams. 0 is never. */ air = 0;
   /** Whether what is deep under water is left to the grid. In steps so long that water falls through ten cubes at once, waves would reach down to where no drops are, and show it. */ private deep = true; band = true;
+  /** Where solid things were in the last step, which tells how fast they go. */ private stood = new Map<string, { pos: V3; turn: V3 }>();
   /** Lets water in, as a list of how many each source brings now. */
   private lets: { q: Source; shape: Shape; now: number; first: number; fresh: number; level: number[]; seed: number; /** Still water lies in this many layers, so that its surface is flat. */ rows: number }[] = [];
   private pour(s: Pool, dt: number) {
@@ -300,7 +304,7 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
     f.set([thick, 4 / (low + high) ** 2, ((high - low) / (high + low)) ** 2, 0], 32); let at = 36; const put = (l: number[][], each: number, most: number) => { l.slice(0, most).forEach((x, j) => f.set(x, at + j * each * 4)); at += each * most * 4; };
     put(this.lets.map((l) => [...rows(l.shape), ...l.q.push.map((x) => x / this.h), l.first, l.now, l.fresh, l.q.air ?? 0, 0, ...l.level, l.seed, l.q.kind === 'flow' ? (l.q.wild ?? 0) : 0, l.q.kind === 'pool' && this.band && this.deep ? 1 : 0, l.rows]), SRC, SOURCES);
     put(waves.map((q) => [...rows(q.kind === 'flow' ? this.stout(q.shape) : q.shape), ...q.push.map((x) => (x * (q.kind === 'flow' ? 1 : q.much)) / this.h), q.kind === 'flow' ? 2 + (q.wild ?? 0) : Math.sin((this.time * 2 * Math.PI) / Math.max(0.05, q.beat ?? 2))]), ROWS + 1, WAVES);
-    put(s.forces.map((x) => [...x.pos, FORCE_KINDS.indexOf(x.kind), ...x.dir, x.radius, x.power, x.grain, x.pace, 0]), 3, FORCES); put(s.drains.map((x) => rows(x.shape)), ROWS, DRAINS); put(s.blocks.map((x) => [...rows(x.shape), 0, 0, 0, 0]), ROWS + 1, BLOCKS); this.d.queue.writeBuffer(this.params, 0, a);
+    put(s.forces.map((x) => [...x.pos, FORCE_KINDS.indexOf(x.kind), ...x.dir, x.radius, x.power, x.grain, x.pace, 0]), 3, FORCES); put(s.drains.map((x) => rows(x.shape)), ROWS, DRAINS); put(s.blocks.map((x) => { const was = this.stood.get(x.id), r = turned(x.shape.turn), v = was ? x.shape.pos.map((y, j) => (y - was.pos[j]) / dt / this.h) : [0, 0, 0], w = [0, 0, 0]; if (was) { const q = turned(was.turn); for (let j = 0; j < 3; j++) { const a = q[j], b = r[j]; w[0] += (a[1] * b[2] - a[2] * b[1]) / 2 / dt; w[1] += (a[2] * b[0] - a[0] * b[2]) / 2 / dt; w[2] += (a[0] * b[1] - a[1] * b[0]) / 2 / dt; } } return [...rows(x.shape), ...v, 0, ...w, 0]; }), ROWS + 2, BLOCKS); this.stood = new Map(s.blocks.map((x) => [x.id, { pos: x.shape.pos, turn: x.shape.turn }])); this.d.queue.writeBuffer(this.params, 0, a);
   }
   /** Fewer, larger turns for the pressure, for a film that plays. */ quick = false; /** How much stronger surface tension may be than what is calm with steps this long. */ free = 24; /** How much of the pull counts on the end of the step. */ steady = 1; /** How much of the crowding is undone in each step. */ crowd = 0.5;
 }
