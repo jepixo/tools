@@ -4,7 +4,7 @@ import type { Followed } from './flat';
 import { ignite, type FireSet } from './fire/presets';
 import { follow, isTracking, tied } from './follow';
 import { after, firm, outOf, room } from './graph';
-import { inside, still, valueOf, type Layer, type Project, type Selection } from './model';
+import { inside, selOf, still, valueOf, type Layer, type Project, type Selection } from './model';
 import { named, newNode, type ColourNode, type Pt } from './nodes';
 import { cameraIn, kept, whole, written, type Held, type Side, type Track } from './place';
 import { SIDES } from './placing';
@@ -50,7 +50,7 @@ export function outAt(t: Track, now: number, at: Pt): string {
 export const byHand = (q: V3[]): Side => { const x = minus(q[1], q[0]), y = minus(q[0], q[3]); return { o: [0, 1, 2].map((j) => (q[0][j] + q[2][j]) / 2) as V3, n: unit(cross(x, y)), right: unit(x), wide: Math.hypot(...x), tall: Math.hypot(...y), sure: 1, hand: true }; };
 
 /** Which outputs a Tracker shows for a track. */
-const shows = (t: Track): Record<string, number> => Object.fromEntries([['cam', t.cam && !t.cam.turns], ['ground', t.ground], ...Array.from({ length: SIDES }, (_, i) => [[`wall${i + 1}`, t.walls[i]], [`thing${i + 1}`, t.things[i]]]).flat()].map(([k, on]) => [`s.tracker.${k}`, on ? 1 : 0]));
+export const shows = (t: Track): Record<string, number> => Object.fromEntries([['cam', t.cam && !t.cam.turns], ['ground', t.ground], ...Array.from({ length: SIDES }, (_, i) => [[`wall${i + 1}`, t.walls[i]], [`thing${i + 1}`, t.things[i]]]).flat()].map(([k, on]) => [`s.tracker.${k}`, on ? 1 : 0]));
 /** Puts a track into a project, in the place of the one that had its name, and tells every Tracker about it. */
 export function noted(p: Project, t: Track): Project {
   const v = shows(t), on = <T extends Layer>(x: T): T => (x.nodes?.some((n) => n.op === 'tracker' && n.say?.track === t.id) ? { ...x, nodes: x.nodes.map((n) => (n.op === 'tracker' && n.say?.track === t.id ? { ...n, v: { ...n.v, ...v } } : n)) } : x);
@@ -80,6 +80,8 @@ export function litOn(l: ColourNode[], t: Track, p: Put, set: FireSet, small: bo
   return { list: room(firm(a.list.map((n) => (n.id === sim.id ? { ...n, v: { ...n.v, 's.firesim.size.x': wide } } : n.id === pic.id ? { ...n, ins: { ...n.ins, on: a.id, ...(eye ? { eye: `${a.tracker}:cam` } : {}) } } : n.id === made.id ? { ...n, name: `${set.name} on the move` } : n)))), id: a.id, fire: made.id };
 }
 
+/** The nodes of tracking as they are added by hand: a Tracker for a film that was tracked, a Place at what the film shows now. */
+export const freshTracker = (t: Track): Partial<ColourNode> => ({ kind: 'shade', op: 'tracker', v: shows(t), say: { track: t.id } });
 /** What a layer looks like once everything that hangs on a track is written out as keyframes, and the track is let go of. */
 export function baked<T extends Layer>(p: Project, sel: NonNullable<Selection>, x: T): T {
   const its = inside(p, sel); if (!its || !tied(x)) return x; const a = its.of(its.from), b = its.of(its.to), track = p.tracks?.find((t) => x.nodes!.some((n) => n.op === 'tracker' && n.say?.track === t.id)), every = track?.cam?.every ?? track?.things.find((h) => h?.every)?.every, own = 'asset' in x && x.asset === track?.file, step = own && every ? every : 1 / 30, first = own && every ? (track!.cam?.times ?? track!.things.find((h) => h)!.list.map((q) => q.t)).find((t) => t >= a - step) ?? a : a, times_: number[] = []; for (let t = first; t <= b + 1e-6 && times_.length < 4000; t += step) times_.push(Math.max(a, Math.min(b, t + (own ? step * 0.2 : 0))));
@@ -87,3 +89,5 @@ export function baked<T extends Layer>(p: Project, sel: NonNullable<Selection>, 
   for (const id of ids) { const v = at.map((y) => valueOf(y as Layer, id)), was = still(x, times_[0], true), lo = Math.min(...v), hi = Math.max(...v); if (hi - lo < 1e-6) { if (!id.startsWith('n:') && Math.abs(v[0] - valueOf(was as Layer, id)) > 1e-6) out = { ...out, [id]: v[0] } as Layer; continue; } const big = Math.max(1e-6, hi - lo) * 0.0004, l = thinned(times_.map((t, i) => ({ t: t - (own ? step * 0.2 : 0), v: [v[i] / big] })), 1).map((q) => ({ t: q.t, v: [q.v[0] * big] })); keys[id] = keysOf(l, 0, own ? every : undefined); }
   return { ...out, keys: { ...Object.fromEntries(Object.entries(x.keys ?? {}).filter(([k]) => !k.startsWith('n:') || nodes.some((n) => n.id === k.split(':')[1]))), ...keys } } as T;
 }
+/** Lets go of the track of a layer, and leaves keyframes that do the same. */
+export const keyed = (s: { onAll: (fn: (p: Project) => Project) => void }, x: Layer) => s.onAll((p) => { const on = <T extends Layer>(y: T): T => (y.id === x.id ? baked(p, selOf(y), y) : y); return { ...p, clips: p.clips.map(on), texts: p.texts.map(on), ...(p.whole && { whole: on(p.whole) }) }; });

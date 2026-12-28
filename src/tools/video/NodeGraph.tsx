@@ -17,6 +17,8 @@ import { Mark, ShadeRow, helpOf, kindName, sockClass } from './ShadeRows';
 import { works } from './grader';
 import { above, again, bundled, doorSays, doors, groupable, inner, isGroup, plainRef, portName, shown, standIn, tailOf, unbundled, type Door, heart, worked } from './group';
 import { bagOf, unbag, inside, numberAt, fullOf, type Asset, type Bag, type Layer } from './model';
+import { isTracking } from './follow';
+import { keyed } from './tracks';
 import { NUMBERS, leans, numOf, type NumKind } from './numbers';
 import { Gives, OPEN, ROW, Row, TILES, drive, driveActs, highOf, inPart, isShade, linesOf, nameOf, sockTop, tilesOf, isTile, type Line, type Part, type TileLine } from './sockets';
 import { DRAG_TYPE, NodeContext, useStudio, type Studio } from './studio';
@@ -218,7 +220,7 @@ export const NodesBody: React.FC<PaneProps> = ({ w, h }) => {
     n.kind === 'shade' && pic && { name: 'Picture on the node', on: !!n.seen, run: () => flip(n, { seen: !n.seen || undefined }) }, pic && { name: 'Show it in the player', keys: '1', on: s.colour.view === n.id, run: () => see(n) }, pic && { name: 'Send to Out', on: !!n.out, run: () => put(connect(list, n.id, 'out', 'from')) }, n.kind !== 'merge' && (n.kind !== 'shade' || pic) && { name: n.kind === 'shade' ? 'It cuts the picture (Alpha)' : 'Its mask goes to Alpha', on: !!n.alpha, run: () => put(n.alpha ? cut(list, 'alpha', 'mask') : connect(list, n.id, 'alpha', 'mask')) }, null,
     { name: 'Rename', keys: 'F2', run: () => setNaming(n.id) }, { name: 'Colour', icon: <i className="ng-hue" style={{ background: n.hue }} />, more: () => [{ name: 'None', on: !n.hue, run: () => flip(n, { hue: undefined }) }, ...HUES.map((hue, i) => ({ name: ['Red', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink'][i], hue, on: n.hue === hue, run: () => flip(n, { hue }) }))] },
     own && { name: 'Copy', keys: 'Ctrl C', icon: <IconCopy size={17} />, run: () => copy(n) }, own && { name: 'Paste its settings here', off: !copied || copied.n.kind !== n.kind || copied.n.op !== n.op, run: () => paste(n.id, true) }, own && { name: 'Duplicate', off: list.length >= MOST, run: () => double(n) }, { name: 'Earlier', keys: 'Shift ←', off: !back, icon: <IconArrowLeft size={17} />, run: () => put(back || null) }, { name: 'Later', keys: 'Shift →', off: !on, icon: <IconArrowRight size={17} />, run: () => put(on || null) }, { name: 'Frame', more: () => framePick(n) }, { name: 'Group', icon: <IconFolderPlus size={17} />, more: () => groupPick(n) }, null,
-    own && { name: 'Reset', run: () => fresh(n) }, { name: 'Delete', keys: 'Del', bad: true, icon: <IconTrash size={17} />, run: () => kill(n) }]; };
+    isTracking(n) && !!clip && { name: 'Turn it into keyframes', run: () => keyed(s, clip) }, own && { name: 'Reset', run: () => fresh(n) }, { name: 'Delete', keys: 'Del', bad: true, icon: <IconTrash size={17} />, run: () => kill(n) }]; };
   /** On a phone an unfolded node comes close enough for fingers. */
   const near = (p: P, n?: Wired) => { if (!s.compact) return; /* In a low panel its settings matter more than its picture. */ const skip = n && h < 460 ? headOf(n) - 30 : 0; const z = clamp((w - 70) / OPEN, 0.7, 1.5); setCam({ z, x: (w - OPEN * z) / 2 - p[0] * z, y: 10 - (p[1] + skip) * z }); };
   const see = (n: Wired) => { const id = isGroup(n) ? doors(list, n.id).outs[0]?.a ?? '' : n.id; s.setColour({ board: g.board, node: n.id, view: s.colour.view === id ? '' : id }); };

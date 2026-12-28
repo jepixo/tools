@@ -12,10 +12,11 @@ import { surface, type Shape } from './flat';
 import { FIRE_SETS, handheld, type FireSet } from './fire/presets';
 import { cameraIn, spotAt, whole, type Side, type Track } from './place';
 import { SIDES } from './placing';
+import { seenPlace } from './follow';
 import { calm, steadyKeys } from './steady';
 import { byHand, heldIn, laidOn, litOn, noted, outAt, solvedIn, spotsOn, tiedTo, trackFor, type Put } from './tracks';
-import { assetOf, inside, layerOf, listOf, selOf, type Asset, type Clip, type Layer, type Project } from './model';
-import { named, newNode, type ColourNode, type Pt } from './nodes';
+import { assetOf, inside, layerOf, listOf, selOf, still, type Asset, type Clip, type Layer, type Project } from './model';
+import { named, newNode, nodeValue, type ColourNode, type Pt } from './nodes';
 
 /* What was found out about a file. It is not part of the project, so nothing here can be undone or needs to be. */
 interface Flat { /** The corners at one moment, or at many once they were followed. */ list: { t: number; p: Pt[] }[]; /** Which of them were put there by hand. */ at?: number; /** What the surface is a part of, like the car around its back. */ shape?: Shape }
@@ -117,9 +118,18 @@ export const TrackBody: React.FC<PaneProps> = () => {
       {f.ids.length > 0 && <button type="button" className="ms-btn" onClick={() => change(id, { ids: [] })}>{`Use all points again (${f.ids.length} chosen)`}</button>}</>}</div>;
 };
 
+/** The place whose node is chosen: a sheet that is dragged by its middle and sized by a corner. */
+const PlaceOver: React.FC<Parameters<typeof TrackOver>[0]> = ({ g, frame, pull }) => {
+  const t = momentOf(g), n = g.node, q = n && g.clip ? seenPlace(g.clip, t, n.id) : undefined; if (!q || !n) return null; const now = still(g.clip!, t, true).nodes!.find((x) => x.id === n.id)!, set = (v: Record<string, number>) => g.s.turn(g.sel, Object.fromEntries(Object.entries(v).map(([k, x]) => [named(n.id, `s.place.${k}`), Math.round(x * 1e5) / 1e5])), 'placed'), p = q.quad, on = (u: number, v: number): Pt => p!.length ? [0, 1].map((i) => (p![0][i] * (1 - u) + p![1][i] * u) * (1 - v) + (p![3][i] * (1 - u) + p![2][i] * u) * v) as Pt : q.at;
+  // Dragging it puts it down anew at this moment, as large in the scene as it is.
+  const move = (e: React.PointerEvent) => { const was = q; pull(e, (to, from) => { const a = was.back(from), b = was.back(to); set({ u: was.bare.at[0] + b[0] - a[0], w: was.bare.at[1] + b[1] - a[1], t: was.now, wide: was.bare.wide }); }); }, size = nodeValue(now, 's.place.size'), free = q.first && !q.held;
+  return <div className="cg-frame tk is-place" style={frame}><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>{p && <><polygon className="tk-quad" points={p.map((x) => `${x[0] * 100},${x[1] * 100}`).join(' ')} vectorEffect="non-scaling-stroke" />{[0.25, 0.5, 0.75].flatMap((k) => [[on(k, 0), on(k, 1)], [on(0, k), on(1, k)]]).map((l, i) => <polyline key={i} className="tk-grid" points={l.map((x) => `${x[0] * 100},${x[1] * 100}`).join(' ')} vectorEffect="non-scaling-stroke" />)}</>}</svg>
+    {free && <i className="tk-corner is-mid" role="button" aria-label="Move the place" style={{ left: `${q.at[0] * 100}%`, top: `${q.at[1] * 100}%` }} onPointerDown={move} />}
+    {p && <i className="tk-corner" role="button" aria-label="Size of the place" style={{ left: `${p[2][0] * 100}%`, top: `${p[2][1] * 100}%` }} onPointerDown={(e) => { const c = q.at, far = (x: Pt) => Math.max(0.005, Math.hypot(x[0] - c[0], (x[1] - c[1]) * 0.5625)); pull(e, (to, from) => set({ size: clamp((size * far(to)) / far(from), 0.01, 20) })); }} />}</div>;
+};
 /** The points, the sheet and the corners on top of the picture. */
 export const TrackOver: React.FC<{ g: Grade; frame: React.CSSProperties; local: (e: { clientX: number; clientY: number }) => Pt; pull: (e: React.PointerEvent, on: (p: Pt, start: Pt) => void) => void }> = ({ g, frame, local, pull }) => {
-  const id = assetOf(g.clip) ?? '', f = together(g.s.project, g.clip, useFound(id)); useClock(g.s.engine.clock); if (!open || !g.clip) return null; const t = momentOf(g), poly = (p: Pt[]) => p.map((q) => `${q[0] * 100},${q[1] * 100}`).join(' ');
+  const id = assetOf(g.clip) ?? '', f = together(g.s.project, g.clip, useFound(id)); useClock(g.s.engine.clock); if (!g.clip) return null; if (!open) return g.node?.op === 'place' ? <PlaceOver g={g} frame={frame} local={local} pull={pull} /> : null; const t = momentOf(g), poly = (p: Pt[]) => p.map((q) => `${q[0] * 100},${q[1] * 100}`).join(' ');
   if (f.view === 'flat' && f.flat) { const p = cornersAt(f.flat, t); if (!p) return null; return <div className="cg-frame tk" style={frame}><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden><polygon className="tk-quad" points={poly(p)} vectorEffect="non-scaling-stroke" /></svg>{p.map((q, i) => <i key={i} className="tk-corner" role="button" aria-label={`Corner ${i + 1}`} style={{ left: `${q[0] * 100}%`, top: `${q[1] * 100}%` }} onPointerDown={(e) => { const was = p; pull(e, (to, from) => { const next = was.map((x, j): Pt => (j === i ? [x[0] + to[0] - from[0], x[1] + to[1] - from[1]] : x)); const l = f.flat!.list; change(id, { flat: { list: l.length < 2 ? [{ t, p: next }] : l.some((x) => Math.abs(x.t - t) < 0.034) ? l.map((x) => (Math.abs(x.t - t) < 0.034 ? { t: x.t, p: next } : x)) : [...l, { t, p: next }].sort((a, b) => a.t - b.t) } }); }); }} />)}</div>; }
   const r = f.solved, put = (i: number, a: Area | null) => change(id, { out: f.out.flatMap((x, j) => (j !== i ? [x] : a ? [a] : [])) }), fit = (v: number, a: number, b: number) => clamp(v, a, Math.max(a, b));
   const boxes = f.view === 'camera' && f.out.map(([x, y, w, h], i) => <div key={i} className="tk-out" role="button" aria-label={`Area ${i + 1} that is left out`} style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} onPointerDown={(e) => { e.stopPropagation(); pull(e, (to, from) => put(i, [fit(x + to[0] - from[0], 0, 1 - w), fit(y + to[1] - from[1], 0, 1 - h), w, h])); }}>

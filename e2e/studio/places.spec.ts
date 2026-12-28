@@ -8,7 +8,9 @@ import { seen } from '../../src/tools/video/fire/handles';
 import { spaceOf, viewOf } from '../../src/tools/video/fire/look';
 import { bodyOf, cameraOf, isFire } from '../../src/tools/video/fire/nodes';
 import { fullOf } from '../../src/tools/video/model';
-import type { ColourNode } from '../../src/tools/video/nodes';
+import { newNode, type ColourNode } from '../../src/tools/video/nodes';
+import { baked, between, byHand, heldIn, laidOn, litOn, loose, noted, outAt, solvedIn, tiedTo, trackFor, type Put } from '../../src/tools/video/tracks';
+import { solve, type Path } from '../../src/tools/video/camera';
 
 /* What hangs on a place in a tracked film goes where that place goes. The film is made up, so it is known where that is. */
 const N = 61, HIGH = 0.5625, F = 0.9, spin = (a: number): M3 => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)], cam = (k: number, big = 1): Shot => { const r = spin(0.15 * k), c: V3 = [0.8 * k * big, -1.4 * big, 4 * k * big]; return { r, t: turned(r, [-c[0], -c[1], -c[2]]) }; };
@@ -58,4 +60,29 @@ test('places: on a thing that moves by itself', () => {
 });
 test('places: walls keep their numbers when the film is tracked again', () => {
   const a: Side = { o: [-3, -1, 8], n: [1, 0, 0], right: [0, 0, 1], wide: 1, tall: 1, sure: 1 }, b: Side = { ...a, o: [3, -1, 9] }, c: Side = { ...a, o: [0, -2, 14] }, s = solved(); expect(kept([a, b], s, [c, b, a], s)).toEqual([a, b, c]); expect(kept([a, b], s, [b], s)).toEqual([null, b]); expect(kept([], undefined, [b], s)).toEqual([b]);
+});
+
+const PUT: Put = { out: 'ground', at: a0.at as [number, number], t: AT, wide: 0.2, how: 0, turn: 0 };
+test('places: one tap makes the nodes, and they stay out of the picture', () => {
+  const t = trackOf(), l = [newNode()], a = laidOn(l, t, PUT, 'sign'), b = laidOn(a.list, t, { ...PUT, how: 1 }, 'sign'); expect(a.list.map((n) => n.op ?? n.fx ?? n.how ?? n.kind ?? 'plain').sort()).toEqual(['over', 'pinned', 'place', 'plain', 'source', 'tracker']); expect(b.list.filter((n) => n.op === 'tracker')).toHaveLength(1); expect(b.list.filter((n) => n.op === 'place')).toHaveLength(2);
+  const c = clip(b.list); put({ clips: [c] }); const now = still(c, 1).nodes!; expect(now.filter((n) => n.fx === 'pin')).toHaveLength(2); expect(now.some(isTracking)).toBe(false); expect(now.every((n) => (n.from ?? []).every((x) => x === 'in' || now.some((m) => m.id === x)))).toBe(true); expect(now.filter((n) => n.out)).toHaveLength(1);
+  const one = tiedTo(l, t, PUT), two = tiedTo(one.list, t, PUT); expect(two.list.filter((n) => n.op === 'goes')).toHaveLength(1); expect(two.list.filter((n) => n.op === 'place')).toHaveLength(1); expect(loose(two.list).some(isTracking)).toBe(false);
+});
+test('places: turned into keyframes it all stays where it was', () => {
+  const t = trackOf(), c = clip(litOn(laidOn([newNode()], t, PUT, 'sign').list, t, { ...PUT, wide: 0.1 }, FIRE_SETS[0], true).list), x: TextItem = { ...text, id: 'k', nodes: tiedTo([newNode()], t, PUT).list }, p = put({ clips: [c], texts: [x] }), c1 = baked(p, { kind: 'clip', id: 'c' }, c), x1 = baked(p, { kind: 'text', id: 'k' }, x); expect([c1, x1].some((y) => y.nodes?.some((n) => isTracking(n) || n.ins?.on))).toBe(false); expect(c1.keys).toBeTruthy(); expect(baked(p, { kind: 'clip', id: 'c' }, c1)).toBe(c1);
+  for (const k of [0, 9, 22, 41, 60]) { const at = k / 30 + 0.005, a = still(c, at).nodes!, b = still(c1, at).nodes!; for (const n of a) { const m = b.find((y) => y.id === n.id)!; expect(m, n.id).toBeTruthy(); for (const [id, v] of Object.entries(n.v)) if (n.fx === 'pin' || n.op === 'fire' || n.op === 'firecam') expect(Math.abs((m.v[id] ?? 0) - v), `${id} at ${at}`).toBeLessThan(id.includes('firecam') ? 0.05 : 0.004); } const u = still(x, k / 30), w = still(x1, k / 30); near([u.x, u.y, u.size / 50], [w.x, w.y, w.size / 50], 0.003); }
+});
+test('places: what was set by hand stays when the film is tracked again', () => {
+  const a = solved(), b = solved(2.5, 1.1), m = between(a, b)!; expect(m.big).toBeCloseTo(2.5, 3); near(m.to([1, 0, 5]), turned(spin(1.1), [2.5, 0, 12.5]), 1e-3);
+  const x = (s: Solved, big: number, r: number) => [[-1, 5], [1, 5], [1, 3], [-1, 3]].map(([u, v]) => turned(spin(r), [u * big, 0, v * big])) as V3[], mine = byHand(x(a, 1, 0)); expect(Math.abs(mine.n[1])).toBeCloseTo(1, 6); const t = { ...trackOf(), ground: mine, walls: [null, { ...mine, o: [3, -1, 6] as V3, n: [-1, 0, 0] as V3 }], real: true, metre: 0.7 };
+  const now = solvedIn(t, 'film', 0, 2, { ...b, paths: b.points.map(() => ({ from: 0, at: [] })) }); expect(now.id).toBe('T'); expect(now.made).toBeGreaterThan(1); expect(now.metre).toBeCloseTo(0.7 / 2.5, 4); near(now.ground!.n, mine.n, 1e-6); near(now.walls[1]!.o, turned(spin(1.1), [7.5, -2.5, 15]), 1e-3); expect(now.walls[1]!.hand).toBe(true);
+});
+test('places: a followed thing keeps its number, and every Tracker hears of it', () => {
+  const list = (x: number) => Array.from({ length: 10 }, (_, i) => ({ t: i / 30, p: [[x, 0.4], [x + 0.1, 0.4], [x + 0.1, 0.5], [x, 0.5]] as [number, number][] })), a = heldIn(undefined, 'film', 0, 2, HIGH, { list: list(0.2), at: 0 }, 1 / 30), b = heldIn(a.track, 'film', 0, 2, HIGH, { list: list(0.6), at: 0 }, 1 / 30), c = heldIn(b.track, 'film', 0, 2, HIGH, { list: list(0.21), at: 0 }, 1 / 30); expect([a.at, b.at, c.at]).toEqual([0, 1, 0]); expect(c.track.things).toHaveLength(2);
+  const n: ColourNode = { ...tracker, say: { track: a.track.id }, v: {} }, p = noted({ ...BLANK, clips: [clip([newNode(), n])] }, b.track); expect(p.clips[0].nodes![1].v).toMatchObject({ 's.tracker.thing1': 1, 's.tracker.thing2': 1, 's.tracker.thing3': 0, 's.tracker.ground': 0 }); expect(trackFor(p, 'film', 1, 5)?.id).toBe(a.track.id); expect(trackFor(p, 'film', 3, 5)).toBeUndefined(); expect(noted(p, c.track).tracks).toHaveLength(1);
+});
+test('places: a drive that is worked out twice puts everything in the same spots', async () => {
+  test.setTimeout(90_000); let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd()), pts = Array.from({ length: 420 }, (_, i): V3 => (i % 2 ? [rnd() * 9 - 4, 0, 1 + rnd() * 22] : [i % 4 ? -5 : 5.5, -rnd() * 4, 2 + rnd() * 24]));
+  const once = async () => { const paths: Path[] = []; for (const p of pts) { let cur: Path | null = null; for (let k = 0; k < N; k++) { const [u, v, z] = project(cam(k / (N - 1)), p, F); if (!(z > 0.1 && Math.abs(u) < 0.49 && Math.abs(v) < 0.275)) { cur = null; continue; } if (!cur) paths.push((cur = { from: k, at: [] })); cur.at.push(u + noise() * 0.0002, v + noise() * 0.0002); } } return { ...(await solve(paths, N, () => true, HIGH, F))!, paths, high: HIGH, times: Array.from({ length: N }, (_, i) => i / 30), every: 1 / 30 }; };
+  const a = solvedIn(undefined, 'film', 0, 2, await once()); expect(a.ground).toBeTruthy(); expect(a.walls.filter(Boolean).length).toBeGreaterThan(0); expect(outAt(a, AT, PUT.at)).toBe('ground'); expect(JSON.stringify(a).length).toBeLessThan(120_000); const c = clip(litOn(laidOn([newNode()], a, PUT, 'sign').list, a, PUT, FIRE_SETS[0], true).list), x = { ...text, nodes: tiedTo([newNode()], a, PUT).list }, look = () => [0, 0.6, 1.2].map((t) => { const l = still(c, t).nodes!, y = still(x, t), pin = l.find((n) => n.fx === 'pin')!; return [...Object.values(pin.v), y.x, y.y, y.size / 100]; }); put({ clips: [c], texts: [x] }, a); const was = look(), b = solvedIn(a, 'film', 0, 2, await once()); expect(b.id).toBe(a.id); put({ clips: [c], texts: [x] }, b); look().forEach((l, i) => near(l, was[i], 0.004)); for (const t of [0, 1.2]) near(spotAt(b, chainOf(x.nodes, x.nodes.find((n) => n.op === 'place')!.id)!, t)!.at, where(t).at, 0.004);
 });
