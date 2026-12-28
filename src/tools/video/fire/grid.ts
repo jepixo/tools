@@ -32,10 +32,17 @@ export const BLOCK = 4;
 /** Draws into flat textures. Everything the simulation and its picture need from WebGL2. */
 export class Card {
   readonly ok: boolean; readonly fine: boolean; /** What does not compile here is only tried once. */ private progs = new Map<string, Prog | undefined>(); private frames = new Map<string, WebGLFramebuffer>(); private all = new Set<Tex>(); /** What went wrong, for the person at the screen. */ said = '';
+  private mine: WebGLVertexArrayObject;
   constructor(readonly g: WebGL2RenderingContext) {
+    this.mine = g.createVertexArray()!; g.bindVertexArray(this.mine);
     this.fine = !!g.getExtension('EXT_color_buffer_float'); this.ok = this.fine || !!g.getExtension('EXT_color_buffer_half_float'); g.getExtension('OES_texture_float_linear');
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.disable(g.DEPTH_TEST); g.disable(g.BLEND);
   }
+  /** The graphics context may be shared with the program that puts the nodes together. So everything that it leaves set is put right before this one works, and what it counts on is put back afterwards. */
+  enter() { const g = this.g; g.bindVertexArray(this.mine); for (const k of [g.DEPTH_TEST, g.BLEND, g.SCISSOR_TEST, g.CULL_FACE]) g.disable(k); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_ALIGNMENT, 4); }
+  leave() { const g = this.g; g.bindVertexArray(null); g.bindFramebuffer(g.FRAMEBUFFER, null); g.activeTexture(g.TEXTURE0); }
+  /** What is in a texture of four bytes a point, the lowest row first. */
+  bytes(x: Tex): Uint8Array { const g = this.g, d = new Uint8Array(x.w * x.h * 4); this.frame([x]); g.readPixels(0, 0, x.w, x.h, g.RGBA, g.UNSIGNED_BYTE, d); return d; }
   /** The widest texture there is. */
   get most() { return this.g.getParameter(this.g.MAX_TEXTURE_SIZE) as number; }
   tex(w: number, h: number, form: Form = 'rgba16', soft = form !== 'rg32' && form !== 'rgba32'): Tex {
