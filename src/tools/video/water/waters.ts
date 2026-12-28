@@ -24,7 +24,7 @@ class WaterWork implements Work {
   }
   paint(l: ColourNode[], q: Ask, w: number, h: number) {
     if (q.behind && q.behind !== this.seen) { this.seen = q.behind; this.back = bringIn(this.card, this.back, q.behind, true); } if (q.under) this.under = bringIn(this.card, this.under, q.under, true);
-    this.painter.paint(viewIn(l, q.step.id), w, h, { pic: q.behind && this.back, under: q.under && this.under }, q.step.show as WaterShow, q.how === 'exact' ? 2 : 1);
+    this.painter.paint(viewIn(l, q.step.id), w, h, { pic: q.behind && this.back, under: q.under && this.under }, q.step.show as WaterShow, q.how === 'exact' ? 2 : 1, q.how === 'live');
   }
 }
 /** The open sea, which needs no box. */
