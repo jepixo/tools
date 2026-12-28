@@ -1,5 +1,5 @@
 import { type Gpu, HEAD, type Tex, once } from './gpu';
-import { CLEAR, isCloth, large, NEAR4, ways } from './later';
+import { ASIDE, CLEAR, isCloth, large, NEAR4, ways } from './later';
 import { BOUNCE, FILM, GRAIN, LAMPS, POINT, ROOM } from './light';
 import { SURFACE } from './real';
 import type { Around } from './room';
@@ -39,7 +39,7 @@ const EDGE = `in vec2 u;uniform sampler2D B,N,S,M,NS,MAY;uniform float INK,SEED_
     /* A jump in how far it is: a fold that hides what is behind it. */
     float jump=(m.w+l.w-2.*n.w)/n.w;if(jump>.012)out_=max(out_,smoothstep(.012,.03,jump));if(kind<.5||kind>3.5){ivec2 f=d*max(2,int(H*.003));vec2 f_=vec2(f)/vec2(z+1);vec4 u=texture(M,at_+f_),v=texture(M,at_-f_);float c=1.-dot(u.xyz,v.xyz);fold=max(fold,smoothstep(.55,1.2,c));}}
   if(out_+fold<=0.)return;vec2 q_=gl_FragCoord.xy/H;float light=s_.x,swell=.72+.45*wave(q_*7.+SEED_*13.)+.25*wave(q_*19.+SEED_*5.);swell*=mix(1.35,.62,smoothstep(-.25,.55,light));o=vec4(max(out_*max(swell,.22),fold*max(swell-.35,0.)*.75)*INK,roomy(p,id,n.w,INK,H),0.,1.);}`;
-const PAINT_ = (cloudy: boolean) => `in vec2 u;uniform sampler2D B,N,S,E,UNDER,NS,NEARINK,SLOW0,SLOW1;uniform int OVER,BEHIND,SAME_;uniform float SEED_,H,RANGE;uniform vec3 SHADE,LINE,EYE,AX,AY,AZ,LAMP;uniform vec4 LC[4];uniform int MANY;uniform float EXPO;${NOISE}${CLEAR}${ROOM}${FILM}${NEAR4}out vec4 o;
+const PAINT_ = (cloudy: boolean) => `in vec2 u;uniform sampler2D B,N,S,E,UNDER,NS,NEARINK,SLOW0,SLOW1;uniform int OVER,BEHIND,SAME_;uniform float SEED_,H,RANGE;uniform vec3 SHADE,LINE,EYE,AX,AY,AZ,LAMP;uniform vec4 LC[4];uniform int MANY;uniform float EXPO;${NOISE}${CLEAR}${ROOM}${FILM}${NEAR4}uniform sampler2D REST;bool hid(vec2 q,float d){float w=texelFetch(REST,ivec2(clamp(q,0.,.9999)*vec2(textureSize(REST,0))),0).w;return w>0.&&w<d*.998;}${ASIDE}out vec4 o;
 vec3 rich(vec3 c,float k){float l=dot(c,vec3(.3,.59,.11));return max(mix(vec3(l),c,k),0.);}
 /** An edge as sharp as a drawn one. */
 float cut(float x,float at){float w=max(fwidth(x)*.75,1e-4);return smoothstep(at-w,at+w,x);}
@@ -51,7 +51,7 @@ void main(){vec2 px=gl_FragCoord.xy,q=px/H,z=vec2(textureSize(B,0));vec4 slow=te
     vec3 lit=rich((a*1.06+.03)*white,1.12),dim=rich(a*SHADE*gloom,1.3),deep=rich(a*SHADE*SHADE*.9*gloom,1.25);a*=white;
     if(kind>2.5&&kind<3.5){/* The ground is painted: washes of colour and one sharp shadow. */c=lit*(1.+wash*.045+grit*.012);float t=cut(f.x,.22);vec3 sh=rich(b.rgb*1.06*SHADE*gloom*vec3(.94,.92,1.04),1.35)*(1.+wash*.05);c=mix(sh,c,t);}
     else if(kind>.5&&kind<1.5){/* Metal: hard bands, dark along the horizon and white where the lamp is. */float e=f.z;vec3 dark=rich(a*a*vec3(.4,.3,.42),1.35),mid=rich(a*vec3(.84,.74,.72),1.35),high=mix(rich(a,1.1),vec3(1.),.35);c=mix(mid,rich(a*vec3(.95,.9,.9),1.2),cut(-e,.62));c=mix(c,dark,cut(e,-.2));c=mix(c,mid,cut(e,.06));c=mix(c,high,cut(e,.2));c=mix(c,rich(a,1.15),cut(e,.62));c=mix(c,vec3(1.,1.,.97),cut(f.y,.978));}
-    else if(kind>1.5&&kind<2.5){/* Glass shows the finished drawing behind it, bent. */vec4 g=f;vec2 e=(px+hand*.6)/z*2.-1.;vec3 d=normalize(AZ+AX*e.x+AY*e.y),P=EYE+d*n.w;vec4 o_=glass(texture(UNDER,bent(P,-d,n.xyz,g.z,1.5,EYE,AX,AY,AZ)),a,P,vec3(0.),-d,n.xyz,LAMP,g.y,g.z,AX,AY);see=o_.a;if(g.z<0.){vec3 r=reflect(d,n.xyz);o_=liquid(texture(UNDER,bent(P,-d,normalize(mix(-d,n.xyz,.55)),-g.z*.3,1.33,EYE,AX,AY,AZ)),a,-d,n.xyz,LAMP,srgb(film(room(vec3(r.x,abs(r.y)+.15,r.z),.5)*EXPO)));see=o_.a;}c=o_.rgb/max(see,.01);}
+    else if(kind>1.5&&kind<2.5){/* Glass shows the finished drawing behind it, bent. */vec4 g=f;vec2 e=(px+hand*.6)/z*2.-1.;vec3 d=normalize(AZ+AX*e.x+AY*e.y),P=EYE+d*n.w;vec4 o_=glass(texture(UNDER,aside(bent(P,-d,n.xyz,g.z,1.5,EYE,AX,AY,AZ),u,1./vec2(textureSize(REST,0)),n.w)),a,P,vec3(0.),-d,n.xyz,LAMP,g.y,g.z,AX,AY);see=o_.a;if(g.z<0.){vec3 r=reflect(d,n.xyz);o_=liquid(texture(UNDER,aside(bent(P,-d,normalize(mix(-d,n.xyz,.55)),-g.z*.3,1.33,EYE,AX,AY,AZ),u,1./vec2(textureSize(REST,0)),n.w)),a,-d,n.xyz,LAMP,srgb(film(room(vec3(r.x,abs(r.y)+.15,r.z),.5)*EXPO)));see=o_.a;}c=o_.rgb/max(see,.01);}
     else{float t=cut(far,.16),t2=cut(far,-.22);c=mix(deep,dim,t2);c=mix(c,lit,t);/* A thin line of full colour where light turns into shade, if there is room for one: a thin rope would be all line. */float w=fwidth(far)*2.4+1e-4;c=mix(c,rich(a*vec3(.98,.72,.72),1.7),(1.-smoothstep(0.,1.,abs(far-.16+w*.4)/w))*.55*smoothstep(.45,.15,fwidth(far)));
       if(kind>4.5){float s=cut(f.y,.9+.0*far)*step(.0,1.);c=mix(c,rich(a*1.25+.1,1.05),cut(f.y*step(.3,far),.86));}else c=mix(c,mix(a,vec3(1.),.82),cut(f.y,.982)*t);
       /* Air: a soft brush over the flat colours, warm from above. */c*=1.+.06*n.y;c+=vec3(.05,.03,.0)*max(n.y,0.)*t;}
@@ -62,9 +62,9 @@ void main(){vec2 px=gl_FragCoord.xy,q=px/H,z=vec2(textureSize(B,0));vec4 slow=te
 const PAINT = once(PAINT_);
 
 export class Anime {
-  private t: Tex[] = []; private depth?: Tex; private less?: Tex; private near: Tex[] = []; private slow: Tex[] = []; private sig = '';
+  private t: Tex[] = []; /** How far everything is that nothing shines through. */ private rest?: Tex; private depth?: Tex; private less?: Tex; private near: Tex[] = []; private slow: Tex[] = []; private sig = '';
   constructor(private gpu: Gpu, private stage: Stage) {}
-  drop() { this.gpu.free(...this.t, this.depth, this.less, ...this.near, ...this.slow); this.t = []; this.near = []; this.slow = []; this.sig = ''; this.depth = this.less = undefined; }
+  drop() { this.gpu.free(...this.t, this.rest, this.depth, this.less, ...this.near, ...this.slow); this.t = []; this.near = []; this.slow = []; this.sig = ''; this.rest = this.depth = this.less = undefined; }
   /** `part` is how large the picture is that light is worked out in. */
   paint(s: Scene, at: Sight, all: Around, to: Tex, drawing = 0, part = 1) {
     const { gpu, stage } = this, g = gpu.g, { w, h } = to, W2 = Math.max(2, Math.round(w * part)), H2 = Math.max(2, Math.round(h * part)), two = part < 1, sig = `${w}/${h}/${W2}/${H2}`;
@@ -73,7 +73,7 @@ export class Anime {
     gpu.run(SLOW, this.slow, { ...at.vals, ...ways(at), ROOM: all.blur, SOFT: all.soft, WH: [w, h], SEED_: drawing, H: h, WOB: h * 0.0016 });
     // What is clear is drawn onto the finished drawing of everything else, and only where it is.
     for (const over of any ? [false, true] : [false]) {
-      if (over) { const from = gpu.into([to]); gpu.into([under]); g.bindFramebuffer(g.READ_FRAMEBUFFER, from); g.blitFramebuffer(0, 0, w, h, 0, 0, w, h, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); gpu.part = this.spot(seen.filter(clear), at, ink / h + 0.012); }
+      if (over) { this.rest ??= gpu.tex(W2, H2, 'rgba16', { soft: false }); const far = gpu.into([N2]); gpu.into([this.rest]); g.bindFramebuffer(g.READ_FRAMEBUFFER, far); g.blitFramebuffer(0, 0, W2, H2, 0, 0, W2, H2, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); const from = gpu.into([to]); gpu.into([under]); g.bindFramebuffer(g.READ_FRAMEBUFFER, from); g.blitFramebuffer(0, 0, w, h, 0, 0, w, h, g.COLOR_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); gpu.part = this.spot(seen.filter(clear), at, ink / h + 0.012); }
       const draw = (code: (holed: boolean) => string, into: Tex[], depth?: Tex) => {
         gpu.into(into, depth); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE); const vals = { ...at.vals, ROOM: all.blur, SOFT: all.soft };
         const own = (t: Thing) => { const m = t.stuff, kind = t.flat ? 3 : clear(t) ? 2 : (m.metal ?? 0) > 0.5 ? 1 : isCloth(t) ? ((m.silk ?? 0) > 0.2 ? 5 : 4) : 0; return { ...stuffed(m), ID: s.things.indexOf(t) + 1, KIND: kind, ...(kind === 2 ? { LARGE: large(t), BALL: t.ball ? 1 : 0, LIQUID: t.liquid ? 1 : 0 } : {}) }; }, lay = (l: Thing[]) => stage.lay(l, code, vals, own), hide = (on: boolean) => g.colorMask(!on, !on, !on, !on);
@@ -82,7 +82,7 @@ export class Anime {
       draw(LOOK, [B2, N2, S0, P], this.less ?? this.depth); if (two) draw(SHAPE, [B, N], this.depth);
       let [a, b] = [S0, S1]; gpu.run(EVEN, [even], { S: N2, P, W: Math.max(1, Math.round(2.5 * k)) }); for (const W of [1.5, 3, 6, 9, 5, 2]) { gpu.run(EVEN, [b], { S: a, P, W: Math.max(1, Math.round(W * k)) }); [a, b] = [b, a]; }
       const range = Math.min(12, Math.ceil(ink * 1.6)), [may, wide] = this.near; gpu.run(MAYBE, [may], { P, M: even, K: W2 / w }); gpu.run(WIDER, [wide], { S: may, R: Math.ceil((range + h * 0.0025) / 8) }); gpu.run(EDGE, [E], { B, N, M: even, S: a, NS: N2, MAY: may, MANYPARTS: partsOf(s.things), INK: ink, SEED_: drawing, H: h }); gpu.run(SIDE, [side], { E, NEARINK: wide, R: range });
-      gpu.run(PAINT((s.room.clouds ?? 0) > 0), [to], { ...at.vals, ...ways(at), ROOM: all.blur, SOFT: all.soft, EYE: at.view.eye, LAMP: at.vals.LP ? [...(at.vals.LP as Float32Array).slice(0, 3)] : [0.3, 1, 0.3], B, N, S: a, NS: N2, E: side, NEARINK: wide, SLOW0: this.slow[0], SLOW1: this.slow[1], SAME_: two ? 0 : 1, UNDER: over ? under : undefined, OVER: over ? 1 : 0, BEHIND: s.behind ? 1 : 0, SEED_: drawing, H: h, RANGE: range, SHADE: s.toon.shade.map((x) => x ** (1 / 2.2)), LINE: s.toon.line.map((x) => x ** (1 / 2.2) * 0.75) });
+      gpu.run(PAINT((s.room.clouds ?? 0) > 0), [to], { ...at.vals, ...ways(at), ROOM: all.blur, SOFT: all.soft, EYE: at.view.eye, LAMP: at.vals.LP ? [...(at.vals.LP as Float32Array).slice(0, 3)] : [0.3, 1, 0.3], B, N, S: a, NS: N2, E: side, NEARINK: wide, SLOW0: this.slow[0], SLOW1: this.slow[1], SAME_: two ? 0 : 1, UNDER: over ? under : undefined, REST: over ? this.rest : undefined, OVER: over ? 1 : 0, BEHIND: s.behind ? 1 : 0, SEED_: drawing, H: h, RANGE: range, SHADE: s.toon.shade.map((x) => x ** (1 / 2.2)), LINE: s.toon.line.map((x) => x ** (1 / 2.2) * 0.75) });
     }
     gpu.tidy();
   }

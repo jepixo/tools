@@ -15,6 +15,10 @@ export const gathers = (s: Scene, t: Thing) => (s.caustics ?? 0) > 0 && bends(t)
 export const MOST = 32;
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** Drawn looks work light out in a smaller picture and only cut it into shapes in the large one, so their edges stay as sharp as the screen. Of the four points there around a place, those on the same surface count. */
+/** Glass and water look for what lies behind them in the finished drawing. A bar right in front of them is in there too, so where one is hit the look goes straight on. `hid` says whether something at a place of the picture stands closer than `d`. */
+export const ASIDE = `bool hid4(vec2 q,vec2 one,float d){return hid(q+one*vec2(1.5,.5),d)||hid(q+one*vec2(-.5,1.5),d)||hid(q+one*vec2(-1.5,-.5),d)||hid(q+one*vec2(.5,-1.5),d);}
+vec2 aside(vec2 q,vec2 at,vec2 one,float d){return hid4(q,one,d)?at:q;}
+`;
 export const NEAR4 = `vec4 near4(sampler2D S,sampler2D D,vec2 at,vec3 g,float d){vec2 z=vec2(textureSize(S,0)),q=at*z-.5,f=fract(q);ivec2 i=ivec2(floor(q)),m=ivec2(z)-1;vec4 a=vec4(0.);float w=0.;for(int k=0;k<4;k++){ivec2 e=ivec2(k&1,k>>1),p=clamp(i+e,ivec2(0),m);vec4 h=texelFetch(D,p,0);float n=max(dot(h.xyz,g),0.),x=(e.x>0?f.x:1.-f.x)*(e.y>0?f.y:1.-f.y)*(n*n+1e-3)*exp(-abs(h.w-d)/(d*.02))+1e-7;a+=texelFetch(S,p,0)*x;w+=x;}return a/w;}
 `;
 /** How far a thing reaches from its middle, in metres. */
