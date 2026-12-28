@@ -7,6 +7,8 @@ let device: GPUDevice | undefined, looked = false;
 /** Asks for the device, so that it is there when the first water is made. `then` is called when it is known. */
 export const wake = (then?: () => void) => { if (looked) return; looked = true; void deviceOf().then((d) => { device = d; if (d) { void d.lost.then(() => { device = undefined; looked = false; }); then?.(); } }); };
 export const ready = () => !!device;
+/** The most cubes that the device can hold on to, with room left for everything else. */
+export const roomFor = (small: boolean) => Math.min(small ? 1.3e6 : 9e6, Math.floor((device?.limits.maxStorageBufferBindingSize ?? 0) / 48 / 1.15));
 /** What the new core cannot do yet stays with the old one. */
 export const canDo = (s: Pool) => s.flow.thick <= 0 && !s.blocks.length && !(s.froth && s.froth.much > 0) && s.sources.every((q) => q.shape.kind !== 'picture' && !q.melt && !q.air);
 
@@ -30,6 +32,7 @@ export class FineWater implements Pick<Water, 'n' | 'h' | 'size' | 'tank' | 'ste
     g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t.t, 0); g.pixelStorei(g.PACK_ALIGNMENT, 1); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, d); g.bindFramebuffer(g.FRAMEBUFFER, null);
     const at = (i: number) => (d[i] * 256 + d[i + 1]) / 65535; for (let i = 0; i < d.length; i += 8) { const r = at(i + 6) * 0.008; if (r > 0) out.push((at(i) * core.n[0] - 1) * h - size[0] / 2, (at(i + 2) * core.n[1] - 1) * h, (at(i + 4) * core.n[2] - 1) * h - size[2] / 2, r); } return Float32Array.from(out);
   }
+  /** Whether a film plays, and time counts more than being exactly the same every time. */ set quick(x: boolean) { this.core.quick = x; }
   step(s: Pool, dt: number) { this.core.step(s, dt); }
   reset() { this.core.reset(); this.got = -1; }
   drop() { this.core.drop(); this.card.free(this.blank, this.t, this.little?.t); if (this.little) this.card.g.deleteFramebuffer(this.little.f); }

@@ -3,9 +3,9 @@ import { Fires, type Ask, type Baked, type Shot } from '../fire/fires';
 import type { Card, Tex, V3 } from '../fire/grid';
 import type { Show } from '../fire/look';
 import { isFire, kinOf, pictured } from '../fire/nodes';
-import { FineWater, canDo, ready, wake } from './fine';
+import { FineWater, canDo, ready, roomFor, wake } from './fine';
 import { WaterPainter, type WaterShow } from './look';
-import { isSea, isWaterPicture, poolAt, poolOf, viewIn, waterEye, waterTiming, windOf } from './nodes';
+import { isSea, bestOf, isWaterPicture, poolAt, poolOf, viewIn, waterEye, waterTiming, windOf } from './nodes';
 import { Runs, bringIn, type Kind, type Work } from './runs';
 import { Sea } from './sea';
 import { Water, cubesOf } from './solver';
@@ -16,16 +16,16 @@ import { SPACE } from '../render/space';
 
 /** Water as a simulation that `Runs` can keep going. */
 export class WaterWork implements Work {
-  private water: Water | FineWater; private painter: WaterPainter; private stuff?: Tex; private shot?: Shot; private filled = 1; private back?: Tex; private under?: Tex; private seen?: Shot;
-  constructor(private card: Card, l: ColourNode[], sim: ColourNode, q: Ask) { const tank = tankOf(l, sim, q, card); this.water = finer(l, sim) ? new FineWater(card, tank) : new Water(card, tank); this.painter = new WaterPainter(card, this.water); }
-  get steps() { return this.water.steps; }
-  reset() { this.water.reset(); }
+  private water: Water | FineWater; private painter: WaterPainter; private stuff?: Tex; private shot?: Shot; private filled = 1; private back?: Tex; private under?: Tex; private seen?: Shot; private made = 0; private owed = 0; /** Steps made of one that is asked for. */ private turns = 1; /** On a phone two short steps are made as one long one. */ private pairs = false;
+  constructor(private card: Card, l: ColourNode[], sim: ColourNode, q: Ask) { this.turns = q.how === 'exact' && finer(l, sim) ? Math.ceil(bestOf(sim)) : 1; this.pairs = q.how !== 'exact' && small() && finer(l, sim) && waterTiming(l, sim).rate > 60; const tank = tankOf(l, sim, q, card); this.water = finer(l, sim) ? new FineWater(card, tank) : new Water(card, tank); this.painter = new WaterPainter(card, this.water); }
+  get steps() { return this.made; }
+  reset() { this.water.reset(); this.made = this.owed = 0; }
   drop() { this.painter.drop(); this.water.drop(); this.card.free(this.stuff, this.back, this.under); }
   /** Its surface, for a scene that draws it. */ surface(k: { smooth: number; drop: number }) { return this.painter.surface(k); }
   /** The bubbles in it, four numbers each: place and size in metres. */ bubbles() { return this.water instanceof FineWater ? this.water.bubbles() : undefined; }
   step(l: ColourNode[], q: Ask, time: number, dt: number) {
     const sim = poolOf(l, q.step.id)!; if (q.picture && q.picture !== this.shot) { this.shot = q.picture; this.stuff = bringIn(this.card, this.stuff, q.picture); const { d } = q.picture; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++; this.filled = n / (d.length / 4); }
-    this.water.step({ ...poolAt(l, sim, time, this.water.steps === 0, dt, half(l, q)), tank: this.water.tank, picture: this.stuff, filled: this.filled }, dt);
+    if (this.water instanceof FineWater) this.water.quick = q.how === 'live'; this.made++; this.owed += dt; if (this.pairs && this.water.steps && this.made % 2) return; const all = this.owed; this.owed = 0; for (let i = 0; i < this.turns; i++) this.water.step({ ...poolAt(l, sim, time + (dt * i) / this.turns, this.water.steps === 0, all / this.turns, half(l, q)), tank: this.water.tank, picture: this.stuff, filled: this.filled }, all / this.turns);
   }
   paint(l: ColourNode[], q: Ask, w: number, h: number) {
     if (q.behind && q.behind !== this.seen) { this.seen = q.behind; this.back = bringIn(this.card, this.back, q.behind, true); } if (q.under) this.under = bringIn(this.card, this.under, q.under, true);
@@ -50,8 +50,9 @@ const half = (l: ColourNode[], q: Ask): { half: [number, number]; at: V3 } => { 
 const NONE = { half: [1, 1] as [number, number], at: [0, 1, 0] as V3 }, bare = (l: ColourNode[], sim: ColourNode) => poolAt(l, sim, 0, false, 1, NONE).tank, sizeOf = (l: ColourNode[], sim: ColourNode) => bare(l, sim).size;
 /** Whether the new core takes it: where the browser has WebGPU, and for what it can do. */
 const finer = (l: ColourNode[], sim: ColourNode) => ready() && canDo(poolAt(l, sim, 0, true, 1, NONE));
-/** The box, as fine as the graphics card can take it. The surface has eight cubes for each of the flow. */
-const tankOf = (l: ColourNode[], sim: ColourNode, _: Ask | undefined, card: Card) => { const t = { ...bare(l, sim) }; for (let i = 0; i < 6; i++) { const n = cubesOf(t).map((x) => (x + 2) * 2), all = n[0] * n[1] * n[2]; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; t.detail = Math.max(24, Math.round(t.detail * 0.8)); } return t; };
+const small = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+/** The box, as fine as the graphics card can take it. The surface has eight cubes for each of the flow. A film that plays has to keep up, an export has time: there the new core makes smaller cubes. */
+const tankOf = (l: ColourNode[], sim: ColourNode, q: Ask | undefined, card: Card) => { const t = { ...bare(l, sim) }, exact = q?.how === 'exact'; if (finer(l, sim)) { if (exact) t.detail *= bestOf(sim); const most = exact ? roomFor(small()) : small() ? 1.6e5 : 1.5e6; for (;;) { const n = cubesOf(t); if (n[0] * n[1] * n[2] < most || t.detail < 28) break; t.detail *= 0.95; } t.detail = Math.round(t.detail); } const least = finer(l, sim) && exact ? 1.2e8 : 34e6; for (let i = 0; i < 6; i++) { const n = cubesOf(t).map((x) => (x + 2) * 2), all = n[0] * n[1] * n[2]; if (all < (card.most * 0.9) ** 2 && all < least) break; t.detail = Math.max(24, Math.round(t.detail * 0.8)); } return t; };
 
 export const WATER: Kind = {
   sorry: 'This device cannot work out water: its graphics card has no fine enough numbers', sim: poolOf, timing: waterTiming,
@@ -59,7 +60,7 @@ export const WATER: Kind = {
     const l = q.moving ? q.at(q.from) : now, sim = poolOf(l, q.step.id), run = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []), word = (runs: boolean) => JSON.stringify([kinOf(l, q.step.id).filter((n) => run.has(n.id) === runs).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]), pic = pictured(l, q.step.id);
     return { run: word(true) + (pic && sim && !isSea(sim) ? JSON.stringify(waterEye(l, q.step.id)) : ''), look: word(false), stuff: q.stuff };
   },
-  frame: (l, sim, card) => (isSea(sim) ? 'sea' : JSON.stringify([bare(l, sim), card.most, finer(l, sim)])), make: (card, l, sim, q) => (isSea(sim) ? new SeaWork(card) : cubesOf(bare(l, sim)).some((x) => !(x > 0)) ? undefined : new WaterWork(card, l, sim, q)),
+  frame: (l, sim, card, q) => (isSea(sim) ? 'sea' : JSON.stringify([bare(l, sim), card.most, finer(l, sim), finer(l, sim) && q?.how === 'exact' ? bestOf(sim) : 0])), make: (card, l, sim, q) => (isSea(sim) ? new SeaWork(card) : cubesOf(bare(l, sim)).some((x) => !(x > 0)) ? undefined : new WaterWork(card, l, sim, q)),
 };
 
 /** All simulations of the studio, whatever they are made of. Each question goes to those of its kind. */
