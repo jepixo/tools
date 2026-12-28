@@ -1,4 +1,4 @@
-import { cross, dot, minus, onPicture, sheet, shotAt, solvedLike, unit, type Shot, type Solved, type V3 } from './camera';
+import { cross, dot, lensAt, minus, onPicture, sheet, shotAt, solvedLike, unit, type Shot, type Solved, type V3 } from './camera';
 import { along, goer, type Shape } from './flat';
 import type { ColourNode, Pt } from './nodes';
 import { SIDES } from './placing';
@@ -87,6 +87,15 @@ export function spotAt(t: Track, c: Chain, now: number, tall = 1): Spot | undefi
   // Seen round it and from above. Up is away from the ground, also for what hangs on a wall.
   const eye = !s.turns && sky ? (() => { const d = unit(minus(eyeOf(shot), f.o)), d0 = unit(minus(eyeOf(first), f.o)), flat = (v: V3) => unit(add(v, sky, -dot(v, sky))), z = flat(d0), x = unit(cross(sky, z)), h = flat(d); return { round: (Math.atan2(dot(h, x), dot(h, z)) * 180) / Math.PI, up: (Math.asin(within(dot(d, sky), -1, 1)) * 180) / Math.PI }; })() : undefined;
   return { at: [mid[0], mid[1]], size: (size * f.far * long) / mid[2], turn: lean(shot) - lean(first), spin, eye, wide: (2 * half * s.focal * long) / mid[2], quad: q.every(ok) ? q.map((p): Pt => [p[0], p[1]]) : undefined, lay: (x, y) => { const p = corner(x * one * size, -y * one * size); return ok(p) ? [p[0], p[1]] : undefined; } };
+}
+/** What a fire on a place shines on, as the camera sees it at a moment: ahead is z, down is y, and one step is as long as the place is wide. `lens` is how far away one step is that fills the width of the picture. The sides are the ground and the walls, each as a direction and how far along it they lie. */
+export interface Around { lens: number; at: V3; up: V3; sides: [number, number, number, number][] }
+export function aroundAt(t: Track, c: Chain, now: number): Around | undefined {
+  const s = cameraIn(t), g = s && !c.out.startsWith('thing') ? framed(t, c) : null, sides = [t.ground, ...t.walls].filter((x): x is Side => !!x);
+  // Without a space of which something is known it shines on a wall just behind it, straight across.
+  if (!s || !g || s.turns || !sides.length) { const p = spotAt(t, c, now); return p && !p.behind ? { lens: 1, at: [(p.at[0] - 0.5) / p.wide, ((p.at[1] - 0.5) * t.high) / p.wide, 1 / p.wide], up: [0, -1, 0], sides: [[0, 0, -1, -1 / p.wide - 0.6]] } : undefined; }
+  const shot = shotAt(s, now), one = 2 * g.f.half, way = (d: V3): V3 => [0, 1, 2].map((i) => shot.r[i * 3] * d[0] + shot.r[i * 3 + 1] * d[1] + shot.r[i * 3 + 2] * d[2]) as V3, put = (p: V3): V3 => { const q = way(p); return [0, 1, 2].map((i) => (q[i] + shot.t[i]) / one) as V3; };
+  return { lens: lensAt(s, shot), at: put(g.f.o), up: way(t.ground?.n ?? g.f.n), sides: sides.map((x) => { const n = way(x.n); return [...n, dot(n, put(x.o))]; }) };
 }
 /** On something that was followed by itself. It has no space around it that is known, only its surface, and how far back its parts are. */
 function onThing(t: Track, c: Chain, now: number, tall: number): Spot | undefined {
