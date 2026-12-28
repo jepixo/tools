@@ -1,9 +1,9 @@
 import { rebox, toPath } from '../commands';
-import { mapNodes, uid, type Doc, type Node, type Page, type PathNode, type Seam, type Sub } from '../model';
+import { find as findNode, mapNodes, uid, type Doc, type Node, type Page, type PathNode, type Seam, type Sub } from '../model';
 import { after, edgeAt, ends, inNode, longOf, nearest, parted, roomIn, steps, straightened, type XY } from '../points';
-import { edit, get, setPage } from '../store';
+import { asOne, edit, get, setPage } from '../store';
 import { linesOf, sewnOn, shares, side, together, whole, wholePage, type Way } from './pieces';
-import { along } from '../points';
+import { along, run, spotOn } from '../points';
 
 /* What the sewing tools do to a pattern. */
 
@@ -53,4 +53,16 @@ export function layFold(page: string, n: PathNode, sub: number, from: number, to
 /** Opens a piece at its fold: both halves are there to be drawn on, and sewn as they were. */
 export function openFold(page: string, id: string) {
   edit((d) => setPage(d, page, (p) => { const all = wholePage(p).seams ?? [], had = new Set((p.seams ?? []).map((q) => q.id)), its = (q: Seam) => q.a.n === id || q.b.n === id, more = all.filter((q) => !had.has(q.id) && its(q)).map((q) => ({ ...q, id: uid('s') })); return { ...p, nodes: mapNodes(p.nodes, (n) => (n.id === id ? whole(n) : n)), ...((p.seams || more.length) && { seams: [...(p.seams ?? []).map((q) => (its(q) ? all.find((x) => x.id === q.id) ?? q : q)), ...more] }) }; }));
+}
+/** How much of a longer edge belongs to a shorter one: half, a third and so on where that nearly fits, and otherwise as much as the shorter one is long. */
+export const shareOf = (short: number, long: number) => { const n = Math.round(long / short); return n > 1 && Math.abs(long / short - n) < 0.3 ? 1 / n : Math.min(1, short / long); };
+/** Sews an edge to only a part of a longer one, from the end that is closer to `by`. The rest stays free for the next edge, as with the two sides of an armhole and one sleeve. */
+export function sewPart(page: string, a: Way, b: Way, by: XY) {
+  return asOne(() => {
+    const s = linesOf(b.n)[b.sub], all = b.long, share = shareOf(a.long, all), first = Math.hypot(b.line[0][0] - by[0], b.line[0][1] - by[1]) <= Math.hypot(b.line[b.line.length - 1][0] - by[0], b.line[b.line.length - 1][1] - by[1]), fore = first !== b.back, at = fore ? share : 1 - share;
+    // A point that is there already is taken when it is close, like the one at the top of a sleeve.
+    const inner = run(s, b.from, b.to).slice(1, -1).map((i) => ({ i, off: Math.abs(longOf(along(s, b.from, i)) / all - at) })).sort((x, y) => x.off - y.off)[0]; let from = b.from, to = b.to, cut: number;
+    if (inner && inner.off < 0.02) cut = inner.i; else { const spot = spotOn(s, b.from, b.to, at), r = parted(s, spot.i, spot.t); cut = r.at; if (r.sub.pts.length > s.pts.length) { if (from > spot.i) from++; if (to > spot.i) to++; } edit((d) => setPage(d, page, (p) => ({ ...p, nodes: mapNodes(p.nodes, (n) => { if (n.id !== b.n.id) return n; const q = toPath(n), l = q.subs[b.sub], m = parted(l, spot.i, spot.t); return rebox(q, q.subs.map((x, i) => (i === b.sub ? m.sub : x))); }) }))); }
+    const now = get().doc.pages.find((p) => p.id === page)!, n = findNode(now.nodes, b.n.id)!, [f, t] = fore ? [from, cut] : [cut, to], line = along(linesOf(n)[b.sub], f, t); return sew(page, a.n.id === n.id ? { ...a, n } : a, { n, sub: b.sub, from: f, to: t, back: false, line, long: longOf(line) });
+  });
 }

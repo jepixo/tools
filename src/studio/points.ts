@@ -30,8 +30,8 @@ export function ends(s: Sub, i: number): boolean {
   const out = p.ox !== undefined ? way([p.x, p.y], [p.ox, p.oy!]) : way([p.x, p.y], [a.ix ?? a.x, a.iy ?? a.y]), into = p.ix !== undefined ? way([p.ix, p.iy!], [p.x, p.y]) : way([b.ox ?? b.x, b.oy ?? b.y], [p.x, p.y]), turn = Math.abs(Math.atan2(Math.sin(out - into), Math.cos(out - into))); return turn > 0.35;
 }
 /** The edge that a stretch belongs to, from corner to corner. A round line without corners has two halves. */
-export function edgeAt(s: Sub, i: number): [number, number] {
-  const n = s.pts.length, stop = Array.from({ length: n }, (_, k) => ends(s, k)); if (s.closed && stop.filter(Boolean).length < 2) { const k = Math.max(0, stop.indexOf(true)); stop[k] = true; stop[(k + (n >> 1)) % n] = true; }
+export function edgeAt(s: Sub, i: number, /** Where else an edge ends. */ also?: (p: Pt) => boolean): [number, number] {
+  const n = s.pts.length, stop = Array.from({ length: n }, (_, k) => ends(s, k) || !!also?.(s.pts[k])); if (s.closed && stop.filter(Boolean).length < 2) { const k = Math.max(0, stop.indexOf(true)); stop[k] = true; stop[(k + (n >> 1)) % n] = true; }
   let a = i, b = (i + 1) % n; for (let k = 0; k < n && !stop[a]; k++) a = (a - 1 + n) % n; for (let k = 0; k < n && !stop[b]; k++) b = (b + 1) % n; return [a, b];
 }
 /** The places along a line from one of its points to another, walked the way it was drawn, or `back` against it. */
