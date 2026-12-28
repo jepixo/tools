@@ -13,14 +13,14 @@ type More = Partial<Pick<Sock, 'when' | 'fold' | 'step' | 'unit'>>;
 const f = (id: string, name: string, def: number, min: number, max: number, more: More = {}): Sock => ({ id, name, t: 'f', def: [def], min, max, ...more }), v = (id: string, name: string, def: number[], min: number, max: number, more: More = {}): Sock => ({ id, name, t: 'v', def, min, max, ...more }), c = (id: string, name: string, def: number[], more: More = {}): Sock => ({ id, name, t: 'c', def, min: 0, max: 1, ...more }), w = (id: string, name: string, t: SockKind, more: More = {}): Sock => ({ id, name, t, def: [], min: 0, max: 0, ...more });
 const o = (id: string, name: string, names: string[], reset = 0, when?: Choice['when']): Choice => ({ id, name, names, reset, when });
 const node = (id: string, name: string, ins: Sock[], outs: Sock[], opts: Choice[], help: string, keys = ''): Shader => ({ id, name, group: SPACE_GROUP, keys: `3d three dimensional space render blender ${keys}`, ins, outs, opts, help, code: () => Object.fromEntries(outs.map((x) => [x.id, x.t === 'c' ? 'vec3(0.)' : '0.'])) });
-const THING = 'T', STUFF = 'M', ROOM = 'R', EYE = 'y', LAMP = 'u', CLOTH = 'z', WATER = 'a', WET = 'g', SOLID = 'x';
+const THING = 'T', STUFF = 'M', ROOM = 'R', EYE = 'y', LAMP = 'u', CLOTH = 'z', WATER = 'a', WET = 'g', SOLID = 'x', FIRE = 'm', DYE = 'd';
 /** Things that a scene has room for, besides simulations. */
 export const THINGS = 12;
 export const LOOKS: LookKind[] = ['real', 'traced', 'toon', 'anime', 'painted'];
 const toon = (q: Record<string, number>) => q.look === 2, drawn = (q: Record<string, number>) => q.look === 2 || q.look === 3, painted = (q: Record<string, number>) => q.look === 4, traced = (q: Record<string, number>) => q.look === 1;
 
 export const SPACE_NODES: Shader[] = [
-  node('scene3d', '3D Scene', [...Array.from({ length: THINGS }, (_, i) => w(`t${i + 1}`, `Thing ${i + 1}`, THING, i < 4 ? {} : { fold: 'More things' })), w('cloth', 'Cloth simulation', CLOTH), w('water', 'Water simulation', WATER), w('wet', 'Look of the water', WET, { when: (q) => q.water !== 0 }), w('room', 'Surroundings', ROOM), w('lamp', 'Light', LAMP), ...LAMPS.slice(1).map((id, i) => w(id, `Light ${i + 2}`, LAMP, { fold: 'More lights' })), w('eye', 'Camera', EYE),
+  node('scene3d', '3D Scene', [...Array.from({ length: THINGS }, (_, i) => w(`t${i + 1}`, `Thing ${i + 1}`, THING, i < 4 ? {} : { fold: 'More things' })), w('cloth', 'Cloth simulation', CLOTH), w('water', 'Water simulation', WATER), w('wet', 'Look of the water', WET, { when: (q) => q.water !== 0 }), w('fire', 'Fire simulation', FIRE), w('dye', 'Colours of the fire', DYE, { when: (q) => q.fire !== 0 }), w('room', 'Surroundings', ROOM), w('lamp', 'Light', LAMP), ...LAMPS.slice(1).map((id, i) => w(id, `Light ${i + 2}`, LAMP, { fold: 'More lights' })), w('eye', 'Camera', EYE),
     f('expo', 'Exposure', 1, 0, 8), f('punch', 'Contrast', 0.4, 0, 1), f('soft', 'Softness of shadows', 3, 0, 20, { step: 0.1 }),
     f('caustics', 'Light gathered by glass', 1, 0, 3, { when: (q) => !drawn(q) }), f('rainbow', 'Rainbow', 0.35, 0, 1, { when: (q) => !drawn(q) && q.caustics !== 0 }),
     f('steps', 'Steps of light', 3, 2, 6, { step: 1, when: toon }), f('ink', 'Ink', 4.5, 0, 20, { step: 0.1, when: drawn }), c('line', 'Colour of the ink', [0.15, 0.13, 0.22], { when: drawn }), c('shade', 'Colour of shadows', [0.68, 0.64, 0.83], { when: drawn }), f('rim', 'Light along edges', 0.5, 0, 2, { when: toon }),
@@ -61,6 +61,8 @@ const thingOf = (l: ColourNode[], n: ColourNode, all: Float32Array): Thing => {
 export const clothIn = (l: ColourNode[], id: string) => { const n = l.find((x) => x.id === id); return n && !n.off ? nodesOf(l).at(n, 'cloth', 'clothsim') : undefined; };
 /** The simulation of water that is wired into a scene, as if a picture of water asked for it: that is what it knows. The open sea has no box and stays a picture. */
 export const waterIn = (l: ColourNode[], id: string) => { const n = l.find((x) => x.id === id), sim = n && !n.off ? nodesOf(l).at(n, 'water', 'watersim') : undefined; if (!n || !sim) return undefined; const pic: ColourNode = { id: `${id}/water`, v: {}, kind: 'shade', op: 'water', ins: { sim: n.ins!.water, ...(n.ins!.wet ? { look: n.ins!.wet } : {}) } }; return { sim, id: pic.id, l: [...l, pic] }; };
+/** The simulation of fire that is wired into a scene. */
+export const fireIn = (l: ColourNode[], id: string) => { const n = l.find((x) => x.id === id); return n && !n.off ? nodesOf(l).at(n, 'fire', 'firesim') : undefined; };
 export interface Shown { scene: Scene; look: LookKind; loose: number; relief: number; smear: number; /** Traced also while the film plays. */ live: boolean; passes: number; clean: number; solids: boolean; /** Where the whole scene is. */ all: Float32Array }
 /** The scene as it is at a moment, without what simulations bring. */
 export const sceneIn = (l: ColourNode[], id: string): Shown => {

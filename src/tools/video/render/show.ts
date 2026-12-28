@@ -1,3 +1,4 @@
+import type { View } from '../fire/look';
 import { Anime } from './anime';
 import { Gpu, type Tex } from './gpu';
 import { Painted } from './paint';
@@ -32,6 +33,8 @@ export class Renderer {
     // The realistic picture stands in until the first pass is there.
     const before = this.made.startsWith('traced/') && this.made.includes(sig); if (!before) { this.real.paint(s, at, this.all, out); end(`traced/${sig}/0`); } if (this.traced.go(s, at, this.all, w, h, sig, q.ms)) { const n = this.traced.passes, done = n >= most; if (done || n < 8 || (n < 40 ? n % 4 : n % 12) === 0) { this.traced.show(s, out, q.clean ?? 1); end(`traced/${sig}/${done ? 'done' : n}`); } if (done) return { tex: out, done }; } return { tex: out, done: false };
   }
-  /** Puts a picture onto the canvas of the context. */
-  onto(t: Tex, w: number, h: number) { const { g } = this.gpu; g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, w, h); this.gpu.pass(COPY, { S: t }); this.gpu.tidy(); }
+  /** What the camera sees and how far away it is, for fire that stands among the things. */
+  far(s: Scene, w: number, h: number): { view: View; far: Tex } { const at = this.stage.see(s, w, h, this.all!.from); return { view: at.view, far: this.real.far(s, at, w, h) }; }
+  /** Puts a picture onto the canvas of the context, or `over` what is there, or as `light` that falls on it. */
+  onto(t: Tex, w: number, h: number, over: boolean | 'light' = false) { const { g } = this.gpu; g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, w, h); if (over) { g.enable(g.BLEND); g.blendFunc(over === 'light' ? g.DST_COLOR : g.ONE, over === 'light' ? g.SRC_ALPHA : g.ONE_MINUS_SRC_ALPHA); } this.gpu.pass(COPY, { S: t }); g.disable(g.BLEND); this.gpu.tidy(); }
 }

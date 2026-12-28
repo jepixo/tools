@@ -75,7 +75,7 @@ export const earthOf = (s: Scene) => (light: (d: V3) => V3): V3 | undefined => {
 export class Real {
   private room?: { w: number; h: number; many: number; f: WebGLFramebuffer; c: WebGLRenderbuffer; d: WebGLRenderbuffer }; private half: Tex[] = []; private deep?: Tex; private marks: Tex[] = []; private under?: Tex; private focus: Focus;
   constructor(private gpu: Gpu, private stage: Stage, private forest: Forest) { this.focus = new Focus(gpu, stage); }
-  drop() { this.focus.drop(); this.gpu.free(...this.half, this.deep, this.under, ...this.marks, ...this.dims); this.dims = []; this.under = undefined; this.half = []; this.marks = []; this.deep = undefined; this.let_(); }
+  drop() { this.focus.drop(); this.gpu.free(this.near, this.nearDeep, ...this.half, this.deep, this.under, ...this.marks, ...this.dims); this.dims = []; this.near = this.nearDeep = undefined; this.under = undefined; this.half = []; this.marks = []; this.deep = undefined; this.let_(); }
   private let_() { const g = this.gpu.g, r = this.room; if (r) { g.deleteFramebuffer(r.f); g.deleteRenderbuffer(r.c); g.deleteRenderbuffer(r.d); } this.room = undefined; }
   private space(w: number, h: number, most = 4) {
     const g = this.gpu.g, many = Math.min(most, g.getParameter(g.MAX_SAMPLES) as number); if (this.room?.w === w && this.room.h === h && this.room.many === many) return this.room; this.let_(); const f = g.createFramebuffer()!, [c, d] = [g.createRenderbuffer()!, g.createRenderbuffer()!]; g.bindFramebuffer(g.FRAMEBUFFER, f);
@@ -103,6 +103,12 @@ export class Real {
   /** While a film plays, what mirrors show and where glass gathers light may be up to two pictures old. Nobody sees that, and both take long when things move. Not for a thing that could then meet its own old self. */
   private due(s: Scene, easy: boolean): [boolean, boolean] {
     const held = s.things.map((t) => (!t.catch && shiny(t) && !t.convex && !isCloth(t) ? `${t.id},${(t.low ?? t.net).moved},${(t.low ?? t.net).made},${t.at ? [...t.at].join() : ''}` : `${t.id}${t.catch ? '~' : ''}`)).join('/'), late = easy && held === this.held; this.held = held; this.beat = late ? (this.beat + 1) % 3 : 0; return [this.beat === 0, this.beat === 0 ? !late : this.beat === 1];
+  }
+  private near?: Tex; private nearDeep?: Tex;
+  /** How far away the closest thing is at each point, for what is drawn on top and stands between the things. Glass does not count: one can see through it. */
+  far(s: Scene, at: Sight, w: number, h: number): Tex {
+    const { gpu, stage } = this, g = gpu.g; if (this.near?.w !== w || this.near.h !== h) { gpu.free(this.near, this.nearDeep); this.near = gpu.tex(w, h, 'rgba16', { soft: false }); this.nearDeep = gpu.tex(w, h, 'depth'); }
+    gpu.into([this.near], this.nearDeep); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE); stage.lay(s.things.filter((t) => (t.seen !== false || t.catch) && !t.stuff.sheer && !((t.stuff.clear ?? 0) > 0.5)), PLACE, at.vals); g.disable(g.DEPTH_TEST); gpu.tidy(); return this.near;
   }
   /** Draws a scene into a texture. `part` is how large the picture is that the toon look works out light in. `easy` is for a film that plays. */
   paint(s: Scene, at: Sight, all: Around, to: Tex, toon = false, rays = true, part = 1, easy = false) {
