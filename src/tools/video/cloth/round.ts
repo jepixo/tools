@@ -3,10 +3,10 @@ import type { Mesh } from './mesh';
 export type Net = Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed'>>;
 
 /** How a closed skin is made finer (Catmull and Clark 1978). It has no rows and columns that go all the way round, so each point asks the squares around it. */
-export function closedOf(quads: ArrayLike<number>, of: ArrayLike<number>, closed: boolean[], n: number) {
+export function closedOf(quads: ArrayLike<number>, of: ArrayLike<number>, closed: number[], n: number) {
   const faces: number[][] = Array.from({ length: n }, () => []); for (let k = 0; k < quads.length; k += 4) if (closed[of[quads[k]]]) for (let e = 0; e < 4; e++) faces[quads[k + e]].push(k);
   return {
-    point: (i: number): [number, number][] | undefined => { const f = faces[i], c = f.length; if (!c) return undefined; const l = new Map<number, number>([[i, (c - 3) / c]]), put = (j: number, w: number) => l.set(j, (l.get(j) ?? 0) + w); for (const k of f) { for (let e = 0; e < 4; e++) put(quads[k + e], 0.25 / (c * c)); const at = [0, 1, 2, 3].find((e) => quads[k + e] === i)!; for (const o of [1, 3]) { put(i, 0.5 / (c * c)); put(quads[k + ((at + o) & 3)], 0.5 / (c * c)); } } return [...l]; },
+    point: (i: number): [number, number][] | undefined => { const f = faces[i], c = f.length; if (!c) return undefined; /* Where it is tied it stays a point. */ if (closed[of[quads[f[0]]]] === i + 1) return [[i, 1]]; const l = new Map<number, number>([[i, (c - 3) / c]]), put = (j: number, w: number) => l.set(j, (l.get(j) ?? 0) + w); for (const k of f) { for (let e = 0; e < 4; e++) put(quads[k + e], 0.25 / (c * c)); const at = [0, 1, 2, 3].find((e) => quads[k + e] === i)!; for (const o of [1, 3]) { put(i, 0.5 / (c * c)); put(quads[k + ((at + o) & 3)], 0.5 / (c * c)); } } return [...l]; },
     edge: (a: number, b: number): [number, number][] | undefined => { const f = faces[a].filter((k) => [0, 1, 2, 3].some((e) => quads[k + e] === b)); if (!f.length) return undefined; const l = new Map<number, number>([[a, 0.25], [b, 0.25]]); if (f.length < 2) return [[a, 0.5], [b, 0.5]]; for (const k of f) for (let e = 0; e < 4; e++) l.set(quads[k + e], (l.get(quads[k + e]) ?? 0) + 0.0625); return [...l]; },
   };
 }
