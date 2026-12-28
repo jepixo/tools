@@ -80,3 +80,26 @@ at(['desktop', 'upright'], () => {
   });
 });
 void choose;
+
+/* Wiring a graph by hand: with a mouse on open parts, with a finger on folded ones. */
+at(['desktop', 'upright', 'sideways'], () => {
+  test('parts are added, wired, turned and taken out by hand, and it is heard', async ({ aud: page, size }) => {
+    await page.evaluate(() => { const b = window.A().band; b.cast({ kind: 'nodes', name: 'Mine', p: {} }); }); await page.waitForTimeout(300); await page.locator('.tk-inst').first().click(); const g = page.getByRole('application', { name: 'Parts and cables' }); await expect(g).toBeVisible(); await page.waitForTimeout(400);
+    const graph = () => page.evaluate(() => { const o = window.A().project.tracks[0].inst[0].own?.graph; return { parts: (o?.bricks ?? []).map((b: any) => b.k), cables: (o?.cables ?? []).map((c: any) => [o.bricks.find((b: any) => b.id === c.a).k, o.bricks.find((b: any) => b.id === c.b).k, c.to, c.amt]) }; });
+    const drag = async (from: [number, number], to: [number, number]) => { if (size === 'desktop') { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 }); await page.mouse.move(...to, { steps: 4 }); await page.mouse.up(); } else await (await finger(page)).swipe(from[0], from[1], to[0] - from[0], to[1] - from[1]); await page.waitForTimeout(150); };
+    const mid = async (l: ReturnType<Page['locator']>): Promise<[number, number]> => { const b = (await l.boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2]; }, part = (n: string) => g.locator(`section[aria-label="${n}"]`).last();
+    await page.locator('.gr-tools').getByRole('button', { name: 'Part' }).click(); await page.locator('.pn-pop:popover-open .pn-kinds button').filter({ hasText: /^Swing$/ }).click(); await expect.poll(async () => (await graph()).parts.filter((k: string) => k === 'lfo').length).toBeGreaterThan(0); await page.waitForTimeout(300);
+    const had = (await graph()).cables.length, out = part('Swing').locator('.gr-dot.is-out, .gr-out .gr-dot').first(), wired = async () => { await expect.poll(async () => (await graph()).cables.length).toBe(had + 1); expect((await graph()).cables.at(-1)!.slice(0, 3)).toEqual(['lfo', 'filter', 'freq']); };
+    if (size === 'desktop') { await drag(await mid(out), await mid(g.getByRole('button', { name: 'Into Cutoff of Filter' }).last())); await wired(); }
+    else {
+      const f = await finger(page); await page.getByRole('button', { name: 'Lay a cable' }).tap(); await page.waitForTimeout(200); await f.tap(...await mid(part('Filter'))); await page.waitForTimeout(200); await choose(page, 'Cutoff'); await wired();
+      // Pulled with a finger from its dot, to where nothing is: what goes there is asked for.
+      const n = (await graph()).parts.length, o = await mid(out), r = (await g.boundingBox())!; await drag(o, [Math.max(r.x + 40, o[0] - 130), o[1] + 4]); const ask = g.locator('.gr-ask'); if (await ask.count()) { await ask.locator('button').filter({ hasText: /^Bender$/ }).click(); await expect.poll(async () => (await graph()).parts.length).toBe(n + 1); await undo(page); }
+      await expect.poll(async () => (await graph()).parts.length).toBe(n);
+    }
+    // The cable is there to be heard: a fast, deep movement makes the loudness of a held note go up and down.
+    const sway = () => page.evaluate(async () => { const a = window.A(), t = a.project.tracks[0].id; a.band.strike(48, 0.9, t); await new Promise((r) => setTimeout(r, 500)); const l: number[] = [], d = new Float32Array(1024), f = a.player.rig.strips.get(t).tap.f as AnalyserNode; for (let i = 0; i < 40; i++) { f.getFloatTimeDomainData(d); l.push(Math.sqrt(d.reduce((s, x) => s + x * x, 0) / d.length)); await new Promise((r) => setTimeout(r, 30)); } a.band.release(48); await new Promise((r) => setTimeout(r, 500)); const m = l.reduce((s, x) => s + x, 0) / l.length; return m < 1e-4 ? -1 : (Math.max(...l) - Math.min(...l)) / m; });
+    await page.evaluate(() => { const a = window.A(), k = a.project.tracks[0]; a.band.setInst(k.id, (l: any[]) => l.map((d) => ({ ...d, own: { ...d.own, graph: { bricks: d.own.graph.bricks.map((b: any) => (b.k === 'lfo' ? { ...b, p: { ...b.p, rate: 5 } } : b)), cables: d.own.graph.cables.map((c: any, i: number, m: any[]) => (i === m.length - 1 ? { ...c, amt: 0.9 } : c)) } } }))); }); await page.waitForTimeout(200); const on = await sway(); expect(on).toBeGreaterThan(0.2);
+    await undo(page); await undo(page); await expect.poll(async () => (await graph()).cables.length).toBe(had); await page.waitForTimeout(200); const off = await sway(); expect(off).toBeGreaterThanOrEqual(0); expect(off).toBeLessThan(on * 0.7);
+  });
+});
