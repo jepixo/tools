@@ -3,6 +3,7 @@ import { freeNet, type FreeNet, type Loop, type P2 } from './free';
 import type { Laid } from './ropes';
 import type { V3 } from './things';
 import { ARM, LEG, TRUNK } from './wear';
+import { lies } from './fitted';
 
 /* Patterns that somebody draws: pieces of any outline with holes and darts, what is sewn to what, and where on the body each piece begins. */
 
@@ -12,8 +13,8 @@ export interface Dot { x: number; y: number; ix?: number; iy?: number; ox?: numb
 export interface Line { kind: 'edge' | 'hole' | 'dart'; pts: Dot[] }
 export const BODIES = ['body', 'left arm', 'right arm', 'left leg', 'right leg'] as const;
 /** What a piece is laid around: with its middle so many degrees from the front, on arms from above, and so high: metres above the ground, or below the shoulder on an arm. */
-export interface Place { on: (typeof BODIES)[number]; turn: number; high: number; /** Metres away from the body, more than it needs. */ off?: number }
-export interface Part { name: string; /** What it is called, where its name is only a number. */ title?: string; lines: Line[]; /** Degrees that its threads are turned by. */ grain?: number; place: Place; /** Edges with a band in them that pulls them together to a share of their length. */ bands?: { line: number; from: number; to: number; share: number }[] }
+export interface Place { on: (typeof BODIES)[number]; turn: number; high: number; /** Metres away from the body, more than it needs. */ off?: number; /** It lies as this piece of a ready-made garment does: see `fitted`. */ as?: string }
+export interface Part { name: string; /** The part before it that this one is the mirror of: the same points in the same order, on the other side. */ twin?: string; /** What it is called, where its name is only a number. */ title?: string; lines: Line[]; /** Degrees that its threads are turned by. */ grain?: number; place: Place; /** Edges with a band in them that pulls them together to a share of their length. */ bands?: { line: number; from: number; to: number; share: number }[] }
 /** A part of a line, from one of its points to another, in the order they were drawn in, or `back` the other way. */
 export interface Stretch { part: string; line: number; from: number; to: number; back?: boolean }
 /** Two edges that are sewn to each other, beginning to beginning. The longer one is gathered into the shorter one. */
@@ -68,7 +69,8 @@ function reachesOf(p: Place, line: P2[]): { x: number; y: number } & Reaches {
 /** The way every piece is bent around the part of the body that it is laid around, from its own metres. */
 function bends(o: Own): (k: number, p: P2) => V3 {
   const reach = o.parts.map((p) => reachesOf(p.place, p.lines[0] ? drawn(p.lines[0].pts).at : [[0, 0]])), bent = new Map(BODIES.map((on) => { const l = reach.filter((q) => q.p.on === on && q.high > q.low); return [on, l.length ? wraps(on, l) : undefined] as const; }));
-  return (k, [a, e]) => { const { place } = o.parts[k], mine = reach[k]; return (bent.get(place.on) ?? (() => [0, place.high, 0] as V3))(place, a - mine.x, place.on.endsWith('arm') ? place.high - (e - mine.y) : place.high + e - mine.y); };
+  const own = o.parts.map((p) => { const at = p.place.as && p.lines[0] ? lies(p.place.as) : undefined; if (!at) return undefined; const l = drawn(p.lines[0].pts).at, xs = l.map((q) => q[0]), ys = l.map((q) => q[1]), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x || 1, h = Math.max(...ys) - y || 1; return ([a, e]: P2) => at((a - x) / w, (e - y) / h); });
+  return (k, [a, e]) => { const worn = own[k]?.([a, e]); if (worn) return worn; const { place } = o.parts[k], mine = reach[k]; return (bent.get(place.on) ?? (() => [0, place.high, 0] as V3))(place, a - mine.x, place.on.endsWith('arm') ? place.high - (e - mine.y) : place.high + e - mine.y); };
 }
 /** The outlines of all pieces as they stand around the body before they are sewn, in metres, with the middle of each. */
 export function standing(o: Own): { name: string; title: string; place: Place; line: V3[]; mid: V3 }[] { const put = bends(o); return o.parts.map((p, k) => { const { at } = drawn(p.lines[0]?.pts ?? [{ x: 0, y: 0 }]), xs = at.map((q) => q[0]), ys = at.map((q) => q[1]); return { name: p.name, title: p.title ?? p.name, place: p.place, line: at.map((q) => put(k, q)), mid: put(k, [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]) }; }); }
@@ -88,7 +90,7 @@ function bandAt(l: { out: P2[]; share: number }[], u: number, v: number): [numbe
   let a = 1, b = 1; for (const { out, share } of l) { let best = Infinity, tx = 1, ty = 0; for (let i = 1; i < out.length; i++) { const [q, w] = [out[i - 1], out[i]], dx = w[0] - q[0], dy = w[1] - q[1], z = Math.min(1, Math.max(0, ((u - q[0]) * dx + (v - q[1]) * dy) / (dx * dx + dy * dy + 1e-15))), d = (q[0] + dx * z - u) ** 2 + (q[1] + dy * z - v) ** 2; if (d < best) { best = d; const k = Math.sqrt(dx * dx + dy * dy) || 1; tx = dx / k; ty = dy / k; } } const k = Math.min(1, Math.max(0, (Math.sqrt(best) - 0.012) / 0.028)), s = 1 - (1 - share) * (1 - k * k * (3 - 2 * k)); a = Math.min(a, 1 - (1 - s) * tx * tx); b = Math.min(b, 1 - (1 - s) * ty * ty); } return [a, b];
 }
 export function sewnUp(o: Own, gap: number, bad: Trouble[] = []): Laid {
-  const ease: number[] = [], pulled = o.parts.some((p) => p.bands?.length); const x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], flat: number[] = [], rim: number[] = [], trunk: number[] = [], sewn: [number, number][] = [], ties: [number, number, number][] = [], joins = joinsOf(o); let cols = 0, rows = 0, tall = 0, right = 0;
+  const waist: number[] = [], ease: number[] = [], pulled = o.parts.some((p) => p.bands?.length); const x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], flat: number[] = [], rim: number[] = [], trunk: number[] = [], sewn: [number, number][] = [], ties: [number, number, number][] = [], joins = joinsOf(o); let cols = 0, rows = 0, tall = 0, right = 0;
   const made = new Map<string, { net: FreeNet; o: number; of: number[][]; line: P2[][] }>();
   const put = bends(o);
   for (const p of o.parts) {
@@ -103,6 +105,8 @@ export function sewnUp(o: Own, gap: number, bad: Trouble[] = []): Laid {
     net.at.forEach(([u, v], i) => { const a = u * c - v * s, e = v * c + u * s; x.push(...put(k_, [a, e])); uv.push(u + right, v); flat.push(u + right, v); trunk.push(arm ? 0 : 1); if (pulled) ease.push(...bandAt(bands, u, v), gap / 2, gap / 2); at.push(net.cell[i][0] + cols, net.cell[i][1] + rows); });
     // How far each point is from the closest edge.
     const segs = loops.flatMap((q) => q.at.map((a, i): [P2, P2] => [a, q.at[(i + 1) % q.at.length]])); net.at.forEach(([u, v], i) => { if (net.edge.has(i)) { rim.push(0); return; } let d = Infinity; for (const [q, w] of segs) { const dx = w[0] - q[0], dy = w[1] - q[1], z = Math.min(1, Math.max(0, ((u - q[0]) * dx + (v - q[1]) * dy) / (dx * dx + dy * dy + 1e-15))); d = Math.min(d, (q[0] + dx * z - u) ** 2 + (q[1] + dy * z - v) ** 2); } rim.push(Math.sqrt(d)); });
+    // Trousers hang from their waistband.
+    if (p.place.as?.startsWith('trousers')) for (const e of p.bands ?? []) { const S = net.long[e.line], of = lines[e.line]?.of; if (!S || of[e.from] === undefined || of[e.to] === undefined) continue; const all = S[S.length - 1], a = S[of[e.from]], long = (S[of[e.to]] - a + all) % all; for (const [i, [line, s]] of net.edge) if (line === e.line && (s - a + all) % all <= long + gap * 1e-4) waist.push(i + base); }
     for (const q of net.quads) quads.push(q + base); cols += net.nx + 4; tall = Math.max(tall, net.ny); right += r - l + 0.1; made.set(p.name, { net, o: base, of: lines.map((q) => q.of), line: loops.map((q) => q.at) });
   }
   // Points of an edge, each with how far along it is.
@@ -110,14 +114,14 @@ export function sewnUp(o: Own, gap: number, bad: Trouble[] = []): Laid {
   for (const q of joins) {
     const a = along(q.a), b = along(q.b); if (a.length < 2 || b.length < 2) continue; stitched(a, b, sewn, ties);
   }
-  return { x, uv, at, quads, strands: [], girths: [], ends: [[], []], gap, shaped: true, drawn: true, sewn, ...(ties.length ? { ties } : {}), ...(pulled ? { ease } : {}), rim, flat, trunk, corners: [...made.values()].flatMap(({ net, o }) => net.held.map((i) => i + o)) };
+  return { x, uv, at, quads, strands: [], girths: [], ends: [[], waist], gap, shaped: true, drawn: true, sewn, ...(ties.length ? { ties } : {}), ...(pulled ? { ease } : {}), rim, flat, trunk, corners: [...made.values()].flatMap(({ net, o }) => net.held.map((i) => i + o)) };
 }
 
 /** Reads what was saved. Gives nothing when it is no pattern. */
 export function readOwn(text?: string): Own | undefined {
   if (!text) return undefined; try {
     const j = JSON.parse(text) as Own, ok = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) < 1e4, dot = (p: Dot): Dot => ({ x: p.x, y: p.y, ...(ok(p.ix) && ok(p.iy) ? { ix: p.ix, iy: p.iy } : {}), ...(ok(p.ox) && ok(p.oy) ? { ox: p.ox, oy: p.oy } : {}) }); if (!Array.isArray(j?.parts)) return undefined;
-    const parts = j.parts.slice(0, 40).filter((p) => typeof p?.name === 'string' && Array.isArray(p.lines) && BODIES.includes(p.place?.on) && ok(p.place.turn) && ok(p.place.high)).map((p): Part => ({ name: p.name, lines: p.lines.slice(0, 40).filter((l) => ['edge', 'hole', 'dart'].includes(l?.kind) && Array.isArray(l.pts)).map((l) => ({ kind: l.kind, pts: l.pts.slice(0, 400).filter((q) => ok(q?.x) && ok(q.y)).map(dot) })), ...(ok(p.grain) ? { grain: p.grain } : {}), place: { on: p.place.on, turn: p.place.turn, high: p.place.high, ...(ok(p.place.off) ? { off: p.place.off } : {}) } }));
+    const parts = j.parts.slice(0, 40).filter((p) => typeof p?.name === 'string' && Array.isArray(p.lines) && BODIES.includes(p.place?.on) && ok(p.place.turn) && ok(p.place.high)).map((p): Part => ({ name: p.name, lines: p.lines.slice(0, 40).filter((l) => ['edge', 'hole', 'dart'].includes(l?.kind) && Array.isArray(l.pts)).map((l) => ({ kind: l.kind, pts: l.pts.slice(0, 400).filter((q) => ok(q?.x) && ok(q.y)).map(dot) })), ...(ok(p.grain) ? { grain: p.grain } : {}), place: { on: p.place.on, turn: p.place.turn, high: p.place.high, ...(ok(p.place.off) ? { off: p.place.off } : {}), ...(typeof p.place.as === 'string' ? { as: p.place.as } : {}) } }));
     const edge = (e?: Stretch): e is Stretch => !!e && Number.isInteger(e.from) && Number.isInteger(e.to) && e.from !== e.to && Math.min(e.from, e.to) >= 0 && !!parts.find((p) => p.name === e.part)?.lines[e.line]?.pts[Math.max(e.from, e.to)], trim = ({ part, line, from, to, back }: Stretch): Stretch => ({ part, line, from, to, ...(back ? { back: true } : {}) });
     return parts.length ? { parts, seams: (Array.isArray(j.seams) ? j.seams : []).slice(0, 200).filter((q) => typeof q?.id === 'string' && edge(q.a) && edge(q.b)).map(({ id, a, b }) => ({ id, a: trim(a), b: trim(b) })) } : undefined;
   } catch { return undefined; }

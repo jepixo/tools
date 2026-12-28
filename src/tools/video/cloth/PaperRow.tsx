@@ -14,7 +14,7 @@ const more = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export const PaperRow: React.FC<{ n: ColourNode; assets: Asset[]; open: (how?: string, calm?: boolean) => void }> = ({ n, assets, open }) => {
   const l = patternsOf(assets), now = n.asset ? `${n.asset}|${n.say?.page ?? ''}` : '', got = patternIn(n), own = got === 'empty' ? undefined : got;
-  return <><label className="nr-pick"><span>Canvas</span><Select<string> label="Canvas" value={l.some((p) => `${p.asset}|${p.page}` === now) ? now : ''} items={[...(now ? [] : [['', 'None yet'] as const]), ...l.map((p) => [`${p.asset}|${p.page}`, p.name] as const), ['new', 'New, empty'], ['tunic', 'New, from a tunic'], ['gown', 'New, from a dress']]} onChange={(v) => { if (v) open(v, v.includes('|')); }} /></label>
+  return <><label className="nr-pick"><span>Canvas</span><Select<string> label="Canvas" value={l.some((p) => `${p.asset}|${p.page}` === now) ? now : ''} items={[...(now ? [] : [['', 'None yet'] as const]), ...l.map((p) => [`${p.asset}|${p.page}`, p.name] as const), ['new', 'New, empty'], ['tunic', 'New, from a tunic'], ['gown', 'New, from a dress'], ['jeans', 'New, from jeans'], ['jacket', 'New, from a jacket']]} onChange={(v) => { if (v) open(v, v.includes('|')); }} /></label>
     <button type="button" className="ct-sheet" title="Open the pattern" aria-label="Open the pattern" onClick={() => open()}>{own?.parts.length ? <Sheet own={own} /> : <span><IconScissors size={20} />{n.asset ? 'Nothing drawn yet' : 'Draw a pattern'}</span>}</button>
     <p className="ct-count">{own?.parts.length ? <><IconNeedleThread size={13} />{more(own.parts.length, 'piece')}, {more(own.seams.length, 'seam')}</> : 'Pieces and seams show here'}</p></>;
 };

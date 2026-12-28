@@ -22,7 +22,6 @@ import { hushed } from './sound';
 import { ScopesBody, ScopesHead } from './Scopes';
 import { Stage } from './Stage';
 import { ClothNews } from './cloth/ClothNews';
-import { TableBody, TableHead } from './cloth/Table';
 import { FireOver, useFireOver } from './fire/FireOver';
 import { useCut, useLayer, useNear, useStudio } from './studio';
 import { openMenu } from '../media/Ctx';
@@ -163,7 +162,6 @@ export const EDITORS: Record<string, Editor> = {
   project: { name: 'Project', group: 'Project', icon: IconSettings, hue: HUE.yellow, Body: () => <ProjectSettings /> },
   formulas: { name: 'Formulas', group: 'Project', icon: IconMathFunction, hue: HUE.blue, Body: FormulasBody },
   export: { name: 'Export', group: 'Project', icon: IconDownload, hue: HUE.green, Body: ExportBody },
-  pattern: { name: 'Pattern', group: 'Compositing', icon: IconScissors, hue: HUE.yellow, Head: TableHead, Body: TableBody },
   scopes: { name: 'Scopes', group: 'Measure', icon: IconChartHistogram, hue: HUE.red, Head: ScopesHead, Body: ScopesBody },
   // The audio studio, with the sound of the video on its tracks.
   ...Object.fromEntries(Object.entries(AUDIO_EDITORS).map(([id, e]) => [`au.${id}`, { ...e, group: 'Audio' }])),

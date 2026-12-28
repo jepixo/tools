@@ -3,6 +3,9 @@ import { make, pathFrom, uid, type Page as Sheet } from '../../src/studio/model'
 import { gown, tunic } from '../../src/tools/video/cloth/drawn';
 import { sewnUp } from '../../src/tools/video/cloth/own';
 import { drawnOut, ownOf } from '../../src/tools/video/cloth/paper';
+import { flatten } from '../../src/tools/video/cloth/pattern';
+import { readyMade } from '../../src/tools/video/cloth/ready';
+import { jacket, trousers } from '../../src/tools/video/cloth/wear';
 import { choose, expect, menu, seek, shut, still, test } from './kit';
 
 /* Sewing patterns of the shared canvas in a video: a Pattern node points at one, and a person wears it. */
@@ -37,4 +40,21 @@ test('a pattern that is laid on the canvas is the same cloth as before, and its 
     expect(b.x.length).toBe(a.x.length); expect(b.quads).toEqual(a.quads); expect(b.sewn).toHaveLength(a.sewn!.length); expect(a.x.reduce((m, v, i) => Math.max(m, Math.abs(v - b.x[i])), 0)).toBeLessThan(0.01);
     ownOf({ ...page })!.parts.forEach((p, i) => { const { on, turn, high } = o.parts[i].place; expect(p.place).toMatchObject({ on, turn }); expect(Math.abs(p.place.high - high)).toBeLessThan(0.03); });
   }
+});
+
+test('jeans and a jacket are opened as patterns: their pieces and seams, left and right as pairs, lying where they are worn', () => {
+  for (const [kind, dials, many, sewn, pairs] of [['trousers', [1, 1, 0], 4, 6, 4], ['trousers', [1.4, 0.5, 1], 4, 6, 4], ['jacket', [1, 1, 0.85, 0, 1, 0], 6, 14, 4], ['jacket', [1.3, 0.9, 0.98, 1, 0.6, 1], 6, 14, 4]] as const) {
+    const o = readyMade(kind, [...dials]), l = kind === 'trousers' ? trousers(dials[0], dials[1], dials[2], 40) : jacket(dials[0], dials[1], dials[2], dials[3]!, 40, dials[4], !!dials[5]); expect(o.parts.map((p) => p.title)).toEqual(flatten(l).map((p) => p.name)); expect(o.parts).toHaveLength(many);
+    const { nodes, seams, put } = drawnOut(o, (r, subs, name) => ({ ...make.path(r, []), ...pathFrom(subs), name }), uid), page = { ...make.page(1, 1), loose: true, nodes, seams } as Sheet; expect(nodes.filter((n) => n.type === 'path' && n.twin)).toHaveLength(pairs);
+    const again = ownOf(page, JSON.stringify(put))!, bad: never[] = []; expect(again.seams).toHaveLength(sewn); const w = sewnUp(again, 0.022, bad); expect(bad).toEqual([]);
+    // It stands where the ready-made one does, so nothing jumps when it is opened.
+    const ys = (x: number[]) => { const a = x.filter((_, i) => i % 3 === 1); return [Math.min(...a), Math.max(...a)]; }, a = ys(Array.from(l.x)), b = ys(Array.from(w.x)); expect(Math.abs(a[0] - b[0])).toBeLessThan(0.03); expect(Math.abs(a[1] - b[1])).toBeLessThan(0.03);
+    expect(w.ends[1].length > 10).toBe(kind === 'trousers');
+  }
+});
+test('the pattern of jeans that somebody wears opens on the canvas, and they look the same', async ({ vid: page }) => {
+  test.setTimeout(400_000); page.setDefaultTimeout(60_000); await still(page, '#000000'); await lay(page, [{ id: 'z', v: {}, from: ['in'], out: true }]); await page.evaluate(() => window.S().show('nodes', { mode: 'nodes' })); await page.locator('.ng-view:visible').first().waitFor(); await page.waitForTimeout(500);
+  await menu(page, page.locator('.ng-node[data-node="z"]').first()); await choose(page, 'Add a node', 'Cloth', 'Mannequin in trousers'); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'clothbody'), { timeout: 60_000 }).toBe(true); await shut(page);
+  const piece = async () => (await nodes(page)).find((n) => n.op === 'clothpiece')!; await lay(page, (await nodes(page)).map((n) => (n.op === 'clothpiece' ? { ...n, v: { ...n.v, 's.clothpiece.detail': 20 } } : n))); const before = await exact(page, 2);
+  await page.getByRole('button', { name: 'Open the pattern' }).first().click(); await expect(page.locator('.pt-seams')).toHaveAttribute('data-seams', '4'); expect((await piece()).v['s.clothpiece.kind']).toBe(13); await page.waitForTimeout(1500); await shot(page, 'jeans-canvas'); const same = await exact(page, 2); expect(apart(before, same)).toBeLessThan(6); await shot(page, 'jeans-same');
 });
