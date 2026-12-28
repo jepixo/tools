@@ -28,6 +28,8 @@ Four nodes (`placing.ts`), all wired with place sockets (`P`):
 - **Tracker** gives the ground, walls, moving things, any spot, and the camera.
 - **Place** stands on one of them. It keeps where in the picture and when it was put down, and not where in space that is, so it finds its spot again in another solve. Its sliders count in metres. A Place can hang on a Place.
 - **Picture on a Place** lays a picture on it, in perspective. Wired straight to a moving thing it goes just between its corners.
+- **Firelight** lets a fire on a place light up the film round it: the ground and the walls that were found, less with the square of the distance and the more a side faces the flames. A fire that is put on the ground gets one by itself, inside its group, with the dial "Light around". What stands on the ground, like a car, is lit as the ground behind it would be, as nobody knows its shape.
+- **Draw a wall**: a plain wall has nothing on it that could be followed, so no spots tell of it. Two taps along its foot put a line on the ground, a third says how high it goes. It then is a wall like the others, with an end at its top.
 - **Goes with** takes a whole text or clip along. When the Place was put down the layer is just where its sliders say, and from there it goes, grows and turns with it.
 - A Fire Picture has an input for it too. With the camera of the Tracker it is seen from where the film sees it: from the side when the film goes past it.
 
@@ -159,3 +161,10 @@ At six pictures a second the road in front of a car jumps and grows from one pic
 Most films hardly tell how long the lens is: with quite another one everything fits as well. The road camera has 0.905 widths, and eight pieces of five seconds gave 0.76 to 1.18. So after the solve it is worked out once more with a usual lens (0.86 widths, 31 mm). When that fits within 6%, and no single picture gets worse, it is taken, and `told` is false. Shake stays the same. On ten road films that is 5% off where it was up to 30%. Around the fox's head (1.274) the film does tell, and 1.278 stays.
 
 Depth Anything 3 Small was tried as a hint for the same thing: 0.83 to 0.97 on the ten road films, so about as good as the usual lens there. Around the fox it says 0.95, which would be wrong. It is worth more only for unusual lenses. Its distances are 6 to 16% off against our places, whichever lens is taken, so they neither tell the lens nor help the points.
+## Things that move by themselves, up close
+
+- The box around a moving thing comes from the spots on it. A few spots of what is behind it get in now and then, so those far from the middle are left out.
+- It is followed against the first picture, which does not drift. Where that jumps, as when something passes behind, it goes on from the picture before.
+- Every picture is asked for a little after it begins. Right at its edge a browser may still show the one before, and then a picture is missing. One that is missed all the same lies between its neighbours.
+- What stands next to the thing, like letters over a car, goes from picture to picture by how the thing moves, grows and turns. How it leans is taken only over a dozen pictures, because a small error there counts several times over next to it. Against the number plate the usual shake at 1280 went from 0.30 to 0.20 pixels while the car is close, and from 0.22 to 0.13 after.
+

@@ -43,7 +43,7 @@ const turn = (x: string, a: SockKind, b: SockKind): string => {
 };
 
 type Slot = { n: number; at: number; keys: string[]; rest: number[]; light?: boolean; ran?: boolean };
-export type Pic = { ref: string } | { curve: number };
+export type Pic = { ref: string; /** Smaller versions of it are read too. */ small?: boolean } | { curve: number };
 export interface Built { code: string; slots: Slot[]; room: number; pics: Pic[]; /** Changes by itself. */ moves: boolean; scripts: number }
 /** Shader nodes that one program does the work of. */
 export interface Group { key: string; nodes: ColourNode[]; built: Built; plain: () => Built; /** What takes the place of the clip, in graphs that were joined. */ base?: string; /** It is no program but a picture of a fire. */ fire?: FireStep & { /** What of the picture counts: how see-through it is, how bright or how dark. */ by: number } }
@@ -98,7 +98,7 @@ const words = (c: string) => new Set(c.match(/[A-Za-z_]\w*/g));
 const needed = (order: Piece[], code: string) => { const on = new Set<Piece>(), go = [code]; while (go.length) { const w = words(go.pop()!); for (const p of order) if (!on.has(p) && w.has(p.gives[0])) { on.add(p); go.push(p.code); } } return order.filter((p) => on.has(p)).map((p) => p.code).join('\n'); };
 
 class Maker {
-  private levels: Piece[][] = [[], [], [], []]; private made = new Map<string, string>(); private globals = new Set<string>(); private slots: Slot[] = []; private floats: [number, number] | null = null; private room = 0; private pics: Pic[] = []; private scripts = 0; private n = 0;
+  private levels: Piece[][] = [[], [], [], []]; private made = new Map<string, string>(); private globals = new Set<string>(); private slots: Slot[] = []; private floats: [number, number] | null = null; private room = 0; private pics: Pic[] = []; private scripts = 0; private n = 0; private smallIn = false;
   constructor(private list: ColourNode[], private by: Map<string, ColourNode>, private bad: boolean, refs: string[], private burns = false) { this.most = burns ? 8 : MOST_PICS; for (const w of [...refs, ...list.flatMap(wiresOf)]) { const m = by.get(bare(w)), o = m?.kind === 'shade' ? outletOf(m, portOf(w)) : undefined; if (o) this.used.add(`${m!.id}:${o.id}`); } }
   private used = new Set<string>(); private most: number;
   private at(n: ColourNode) { return this.list.indexOf(n); }
@@ -111,7 +111,7 @@ class Maker {
     else { if (keys.length > 1) { at = this.room * 4; code = `U[${this.room++}].xyz`; } else { if (!this.floats) this.floats = [this.room++, 0]; const [r, c] = this.floats; at = r * 4 + c; code = `U[${r}].${'xyzw'[c]}`; this.floats = c === 3 ? null : [r, c + 1]; } this.slots.push({ n: this.at(n), at, keys, rest, light, ran }); }
     this.made.set(k, code); return code;
   }
-  private picture(ref: string) { const i = this.pics.findIndex((p) => 'ref' in p && p.ref === ref); if (i >= 0) return `uT${i}`; if (this.pics.length >= this.most) return 'uNO'; return `uT${this.pics.push({ ref }) - 1}`; }
+  private picture(ref: string, small = false) { const i = this.pics.findIndex((p) => 'ref' in p && p.ref === ref), had = this.pics[i]; if (had && small && 'ref' in had) had.small = true; if (i >= 0) return `uT${i}`; if (this.pics.length >= this.most) return 'uNO'; return `uT${this.pics.push({ ref, ...(small && { small }) }) - 1}`; }
   /** A function of its own, so it can be asked again at another place. */
   private func(key: string, level: number, s: Scope, body: (name: string, s: Scope) => string) { const k = `${key}/${s.world ? 1 : 0}${s.sunk ? 1 : 0}`, had = this.made.get(k); if (had) return had; const name = `F${++this.n}`; const code = body(name, s); this.levels[level].push({ gives: [name], code }); this.made.set(k, name); return name; }
   private levelOf(s: Scope) { return s.world ? 0 : s.sunk ? 1 : 2; }
@@ -151,7 +151,7 @@ class Maker {
       o: optsOf(n), i: new Proxy({}, { get: (_, id: string) => get(s, id) }) as Record<string, string>, on: wired, uses: (id) => this.used.has(`${n.id}:${id}`), world: s.world, sunk: s.sunk, burns: this.burns, code: '', keep: (t, code) => { const a = /^(\w+)\[(\d+)\]$/.exec(t); return a ? this.keep(s, `${a[1]}[${a[2]}]`, code) : this.keep(s, t, code); }, put: (code) => void s.lines.push(code),
       fn: (ids) => { const t = ids.map((id) => GL[kind(id)]!), name = this.func(`fn:${n.id}:${ids.join()}`, this.levelOf(s), s, (me) => { const z = this.inner(s), r = ids.map((id) => get(z, id)); ids.forEach((_, i) => this.globals.add(`${t[i]} ${me}${'abcdefgh'[i]};`)); return `void ${me}(){${z.lines.join('')}${r.map((x, i) => `${me}${'abcdefgh'[i]}=${x};`).join('')}}`; }); return { call: `${name}();`, got: ids.map((_, i) => `${name}${'abcdefgh'[i]}`) }; },
       beside: (id) => `${this.func(`at:${n.id}:${id}`, this.levelOf(s), s, (me) => { const z = this.inner(s), x = get(z, id), t = GL[kind(id)]!; return s.world ? `${t} ${me}(vec2 o){${SAVE}vec3 d=normalize(DR+perp(DR)*o.x+cross(DR,perp(DR))*o.y);PO=GE=DR=d;${z.lines.join('')}${t} r=${x};${BACK}return r;}` : `${t} ${me}(vec2 o){${SAVE}Q+=o/KK*.5;place();${z.lines.join('')}${t} r=${x};${BACK}return r;}`; })}(@)`,
-      pic: (id) => { const w = wireOf(n, id); return w && bare(w) !== IN && this.by.has(bare(w)) ? this.picture(this.by.get(bare(w))!.kind === 'shade' ? tidy(this.by.get(bare(w))!, portOf(w)) : bare(w)) : 'uIN'; },
+      pic: (id, small) => { const w = wireOf(n, id); if (w && bare(w) !== IN && this.by.has(bare(w))) return this.picture(this.by.get(bare(w))!.kind === 'shade' ? tidy(this.by.get(bare(w))!, portOf(w)) : bare(w), small); if (small) this.smallIn = true; return 'uIN'; },
       curve: () => { const i = this.pics.findIndex((p) => 'curve' in p && p.curve === k); return i >= 0 ? `uT${i}` : this.pics.length >= this.most ? 'uNO' : `uT${this.pics.push({ curve: k }) - 1}`; },
       dial: (id) => { const d = moreDials(sh).find((x) => x.id === dialId(sh.id, id)); return this.uniform(n, [dialId(sh.id, id)], [d?.reset ?? 0], sh.id === 'ramp' && /^[rgb]\d$/.test(id)); },
       text: (id) => this.text(s, n, id), num: (id) => this.still(s, n, id), say, bundle: (id) => this.bundle(s, n, id), random: this.uniform(this.list[0], ['ran'], [0], false, true),
@@ -175,7 +175,7 @@ class Maker {
   drive(n: ColourNode, ids: string[]): Built {
     const s = this.scope(), ins = inputsOf(n), got = ids.map((id) => { const i = ins.find((x) => x.id === id)!; return [`${GL[i.t]} dv_${id};`, `dv_${id}=${this.wire(s, wireOf(n, id)!, i.t)};`]; }), last = `void DRIVE(){${s.lines.join('')}${got.map((x) => x[1]).join('')}}`;
     const where: Piece = { gives: ['place'], code: 'void place(){PO.xy=vec2(Q.x-.5,Q.y)*KK*2.;GE.xy=Q*KK*2./(2.*min(KK.x,KK.y));}' }, sky: Piece = { gives: ['world'], code: `vec3 world(vec3 d){${ROOM}return s*.75;}` }, order = [...early, ...BASE, { gives: ['behind'], code: 'vec4 behind(vec2 q){return vec4(0.);}' }, where, ...this.levels[3], ...this.levels[0], sky, ...this.levels[1], ...PLAIN, ...late, ...LAST, ...this.levels[2]];
-    const body = needed(order, last), all = `${body}\n${last}`, clip = words(all).has('uIN'), pics = [...this.pics, ...(clip ? [{ ref: IN }] : [])];
+    const body = needed(order, last), all = `${body}\n${last}`, clip = words(all).has('uIN'), pics = [...this.pics, ...(clip ? [{ ref: IN, ...(this.smallIn && { small: true }) }] : [])];
     const code = apart(`uniform vec4 W;uniform vec4 U[${Math.max(1, this.room)}];${this.pics.map((_, i) => `uniform sampler2D uT${i};`).join('')}${clip ? 'uniform sampler2D uIN;' : ''}uniform sampler2D uNO;
 #define ONE int(W.w)
 ${GLOBALS}${got.map((x) => x[0]).join('')}
@@ -204,7 +204,7 @@ ${all}`); return { code, slots: this.slots, room: Math.max(1, this.room), pics, 
     // Only what is asked for, from the end to the start, so that small graphs are small programs.
     const pick = (code: string) => needed(order, code);
     let last = main(false), body = pick(last); const needs = [...words(body + last)].some((w) => ['LD', 'LC', 'LN', 'LI', 'LP', 'LM', 'LS'].includes(w)); if (needs) { last = main(true); body = pick(last); }
-    const all = `${body}\n${last}`, used = words(all), units = this.pics.map((_, i) => `uniform sampler2D uT${i};`).join(''), pics = [...this.pics]; const clip = used.has('uIN') ? 'uniform sampler2D uIN;' : ''; if (clip) pics.push({ ref: IN });
+    const all = `${body}\n${last}`, used = words(all), units = this.pics.map((_, i) => `uniform sampler2D uT${i};`).join(''), pics = [...this.pics]; const clip = used.has('uIN') ? 'uniform sampler2D uIN;' : ''; if (clip) pics.push({ ref: IN, ...(this.smallIn && { small: true }) });
     const code = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;in vec2 u;out vec4 OUT;uniform vec4 W;uniform vec4 U[${Math.max(1, this.room)}];${units}${clip}uniform sampler2D uNO;
 #define ONE int(W.w)

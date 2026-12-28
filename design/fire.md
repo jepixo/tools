@@ -6,6 +6,7 @@ First step: fire and smoke. Liquids and solid things that fall come later, as no
 ## Nodes
 Shape → Emitter → Simulation → Fire Picture. Forces, Solids and Sparks go into the Simulation; Colours, Camera and up to four Lights into the Fire Picture.
 - The box ("domain") belongs to the Simulation: Size in metres, Detail is the number of cubes on its longest side.
+- "In an export: Finer up close" makes the cubes up to 1.6 times as fine where they would be wider than 6.5 points on the picture at any moment of the clip. The whole clip gets the same box, so nothing changes in the middle of it. It burns alike up to there: twice as fine and more, flames begin to go other ways than in the preview. Ready-made fires have it on, older ones stay as they were.
 - The Fire Picture has four outputs: the finished picture, and Flames, Smoke and Heat in grey, to colour with any other node.
 - A Shape can be a picture: what is wired in, or the layer itself, burns where it is not see-through.
 - Every input of Fire Colours takes other nodes. They are worked out at each place in the fire (`Maker.drive` in `shade.ts` writes the code, `Skin` in `fire/look.ts` takes it). Fire Info, Volume Info and the texture coordinates tell what is there.

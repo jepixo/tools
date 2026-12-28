@@ -9,7 +9,7 @@ import { spaceOf, viewOf } from '../../src/tools/video/fire/look';
 import { bodyOf, cameraOf, isFire } from '../../src/tools/video/fire/nodes';
 import { fullOf } from '../../src/tools/video/model';
 import { newNode, type ColourNode } from '../../src/tools/video/nodes';
-import { baked, between, byHand, heldIn, laidOn, litOn, loose, noted, outAt, solvedIn, tiedTo, trackFor, type Put } from '../../src/tools/video/tracks';
+import { baked, between, byHand, heldIn, laidOn, litOn, loose, noted, outAt, solvedIn, tiedTo, trackFor, wallOf, type Put } from '../../src/tools/video/tracks';
 import { solve, type Path } from '../../src/tools/video/camera';
 
 /* What hangs on a place in a tracked film goes where that place goes. The film is made up, so it is known where that is. */
@@ -58,6 +58,10 @@ test('places: a fire stands on it, and goes by what its own sliders add', () => 
 test('places: on a thing that moves by itself', () => {
   const list = Array.from({ length: N }, (_, i) => { const x = 0.2 + i * 0.005, s = 0.1 + i * 0.001; return { t: i / 30, p: [[x, 0.4], [x + s, 0.4], [x + s, 0.4 + s], [x, 0.4 + s]] as [number, number][] }; }), t: Track = { ...trackOf(), cam: undefined, ground: undefined, things: [null, { list, every: 1 / 30, at: 0, sure: 1 }] }, c = chainOf([tracker, { ...place({}, 't:thing2'), v: { 's.place.u': 0.25, 's.place.w': 0.45, 's.place.t': 0, 's.place.wide': 0.05 } }], 'p')!, s = spotAt(t, c, 1)!; near(s.at, [0.35 + 0.065, 0.4 + 0.065], 1e-3); expect(s.size).toBeCloseTo(1.3, 2); near(s.quad![0], [0.415 - 0.0325, 0.465 - 0.0325 / HIGH], 2e-3);
 });
+test('places: a picture that was missed while a thing was followed does not make it stop', () => {
+  const list = Array.from({ length: N }, (_, i) => { const x = 0.2 + i * 0.005; return { t: i / 30, p: [[x, 0.4], [x + 0.1, 0.4], [x + 0.1, 0.5], [x, 0.5]] as [number, number][] }; }), of = (l: typeof list): Track => ({ ...trackOf(), cam: undefined, ground: undefined, things: [{ list: l, every: 1 / 30, at: 0, sure: 1 }] }), all = of(list), some = of(list.filter((_, i) => i % 7 !== 3 && i !== 11)), c = chainOf([tracker, { ...place({}, 't:thing1'), v: { 's.place.u': 0.25, 's.place.w': 0.45, 's.place.t': 0, 's.place.wide': 0.05 } }], 'p')!;
+  for (let i = 0; i < N - 1; i++) for (const part of [0.05, 0.5, 0.9]) near(spotAt(some, c, (i + part) / 30)!.at, spotAt(all, c, (i + part) / 30)!.at, 1e-4);
+});
 test('places: walls keep their numbers when the film is tracked again', () => {
   const a: Side = { o: [-3, -1, 8], n: [1, 0, 0], right: [0, 0, 1], wide: 1, tall: 1, sure: 1 }, b: Side = { ...a, o: [3, -1, 9] }, c: Side = { ...a, o: [0, -2, 14] }, s = solved(); expect(kept([a, b], s, [c, b, a], s)).toEqual([a, b, c]); expect(kept([a, b], s, [b], s)).toEqual([null, b]); expect(kept([], undefined, [b], s)).toEqual([b]);
 });
@@ -71,6 +75,23 @@ test('places: one tap makes the nodes, and they stay out of the picture', () => 
 test('places: turned into keyframes it all stays where it was', () => {
   const t = trackOf(), c = clip(litOn(laidOn([newNode()], t, PUT, 'sign').list, t, { ...PUT, wide: 0.1 }, FIRE_SETS[0], true).list), x: TextItem = { ...text, id: 'k', nodes: tiedTo([newNode()], t, PUT).list }, p = put({ clips: [c], texts: [x] }), c1 = baked(p, { kind: 'clip', id: 'c' }, c), x1 = baked(p, { kind: 'text', id: 'k' }, x); expect([c1, x1].some((y) => y.nodes?.some((n) => isTracking(n) || n.ins?.on))).toBe(false); expect(c1.keys).toBeTruthy(); expect(baked(p, { kind: 'clip', id: 'c' }, c1)).toBe(c1);
   for (const k of [0, 9, 22, 41, 60]) { const at = k / 30 + 0.005, a = still(c, at).nodes!, b = still(c1, at).nodes!; for (const n of a) { const m = b.find((y) => y.id === n.id)!; expect(m, n.id).toBeTruthy(); for (const [id, v] of Object.entries(n.v)) if (n.fx === 'pin' || n.op === 'fire' || n.op === 'firecam') expect(Math.abs((m.v[id] ?? 0) - v), `${id} at ${at}`).toBeLessThan(id.includes('firecam') ? 0.05 : 0.004); } const u = still(x, k / 30), w = still(x1, k / 30); near([u.x, u.y, u.size / 50], [w.x, w.y, w.size / 50], 0.003); }
+});
+test('places: a fire on the ground lights up the ground where it stands', () => {
+  const t = { ...trackOf(), walls: [{ o: [3, 0, 6], n: [-1, 0, 0], right: [0, 0, 1], wide: 9, tall: 3, sure: 1 } as Side] }, made = litOn([newNode()], t, { ...PUT, wide: 0.1 }, FIRE_SETS[0], true).list, c = clip(made), light = made.find((n) => n.op === 'firelight')!; expect(light.within).toBeTruthy(); expect(made.find((n) => n.kind === 'merge')!.from![0]).toBe(light.id); expect(made.find((n) => n.kind === 'group')!.face!.knobs!.some((k) => k.id === 'g.around')).toBe(true);
+  const p = put({ clips: [c] }); settle({ project: { ...p, tracks: [t] }, assets });
+  for (const now of [0, 0.5, 1.2]) {
+    const x = still(c, now), n = x.nodes!.find((y) => y.op === 'firelight')!, g = (k: string) => n.v[`s.firelight.${k}`], [X, Y] = where(now).at, ray: V3 = [g('rox') + g('rux') * X + g('rvx') * Y, g('roy') + g('ruy') * X + g('rvy') * Y, 1], side = (i: number) => [g(`s${i}x`), g(`s${i}y`), g(`s${i}z`)], far = (i: number) => g(`s${i}d`) / side(i).reduce((a, q, k) => a + q * ray[k], 0); expect(n.ins!.on).toBeUndefined(); expect(x.nodes!.some(isTracking)).toBe(false);
+    // The pixel at the fire's foot looks at the ground just there, and the light hangs 0.9 of its width over that. The wall is on the other side of it.
+    const hit = ray.map((q) => q * far(0)), up = [g('ax') - hit[0], g('ay') - hit[1], g('az') - hit[2]]; expect(Math.hypot(...up)).toBeCloseTo(0.9, 2); expect(Math.abs(up.reduce((a, q, k) => a + q * side(0)[k], 0))).toBeCloseTo(0.9, 2); expect(far(1) < 0 || far(1) > far(0)).toBe(true); expect(g('bx')).toBeCloseTo(X, 2);
+  }
+  // Without a camera that was solved, nothing is added that would do nothing.
+  expect(litOn([newNode()], { ...t, cam: undefined }, { ...PUT, wide: 0.1 }, FIRE_SETS[0], true).list.some((n) => n.op === 'firelight')).toBe(false);
+});
+test('places: a plain wall is drawn in three taps, and stays where it is', () => {
+  const t = trackOf(), up = (x: number, y: number, z: number, now = AT) => where(now, [x, y, z]).at as [number, number], w = wallOf(t, AT, [up(3, 0, 6), up(3, 0, 12), up(3, -2, 9)])!; expect(w.tall).toBeCloseTo(2, 2); expect(w.wide).toBeCloseTo(6, 1); near(w.o, [3, -1, 9], 0.02); near(w.n, [-1, 0, 0], 0.01);
+  const on = { ...t, walls: [null, w] }; expect(outAt(on, AT, up(3, -1, 8))).toBe('wall2'); expect(outAt(on, 0.2, up(3, -1, 8, 0.2))).toBe('wall2'); expect(outAt(on, AT, up(2, 0, 8))).toBe('ground'); expect(outAt(on, AT, up(3, -2.6, 9))).not.toBe('wall2');
+  // Above the ground on both ends, or a top under the foot, is no wall.
+  expect(wallOf(t, AT, [up(3, 0, 6), up(3, 0, 12), up(2, 0, 7)])).toBeNull(); expect(wallOf(t, AT, [[0.2, 0.05], [0.5, 0.05], [0.3, 0.01]])).toBeNull();
 });
 test('places: what was set by hand stays when the film is tracked again', () => {
   const a = solved(), b = solved(2.5, 1.1), m = between(a, b)!; expect(m.big).toBeCloseTo(2.5, 3); near(m.to([1, 0, 5]), turned(spin(1.1), [2.5, 0, 12.5]), 1e-3);

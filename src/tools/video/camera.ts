@@ -217,6 +217,8 @@ export function dense(s: Solved): Point[] {
   let l = thick.get(s); if (l) return l; const used = new Set(s.points.map((q) => q.id)), far = away(s.shots), zoom = s.shots.some((x) => x.z), plain = (p: Path): Path => (s.bend || zoom ? { from: p.from, at: p.at.map((_, i) => { const j = i & ~1, [X, Y] = sight(s, p.at[j] + 0.5, p.at[j + 1] / s.high + 0.5, s.shots[p.from + (i >> 1)]); return (i & 1 ? Y : X) * s.focal; }) } : p), more = s.turns ? [] : s.paths.flatMap((p, id) => { if (used.has(id) || p.at.length < 16) return []; const q = looks(plain(p), s.shots, 10); if (q.length < 5) return []; const x = spot(q, s.focal, far); return x.e < 0.0012 + 0.006 * slackOf(q) ? [{ id, p: x.p }] : []; });
   thick.set(s, (l = [...s.points, ...more])); return l;
 }
+/** Where the camera is at a moment, and which way a spot of the picture lies from there. */
+export function rayAt(s: Solved, now: number, at: [number, number]): { eye: V3; way: V3 } { const q = shotAt(s, now); return { eye: back(q.r, [-q.t[0], -q.t[1], -q.t[2]]), way: unit(back(q.r, sight(s, at[0], at[1], q))) }; }
 /** The ground around a place in the picture. Many spots lie on it and hardly any under it, it is roughly level in the picture, and a camera that goes somewhere goes along it. */
 export function groundOf(s: Solved, now: number, at: [number, number], ids: number[] = []): Ground | null {
   const shot = shotAt(s, now), eyes = s.shots.map((x) => back(x.r, [-x.t[0], -x.t[1], -x.t[2]])), eye = back(shot.r, [-shot.t[0], -shot.t[1], -shot.t[2]]), up = back(shot.r, [0, -1, 0]), ray = unit(back(shot.r, sight(s, at[0], at[1], shot))), go = minus(eyes[eyes.length - 1], eyes[0]), way = Math.hypot(...go);
