@@ -110,9 +110,10 @@ fn main(${EACH_}){let m=g.y*262144u+g.x;if(m>=Q.BORN){return;}var o=0;var left=i
     /** Still water starts with particles near its surface only. */
     one('still', `// writes D\n${WORLD}fn main(${EACH_}){let t=vec3i(g);if(any(t>=DC*4)){return;}for(var j=0;j<Q.SON;j++){let o=j*${SRC};if(Q.SO[o+9].z<.5){continue;}let l=Q.SO[o+8];let deep=(l.w-dot(world(vec3f(t*2)+1.),l.xyz))/Q.H;let solid=W[at(t*2)].w;D[of_(t,DC)+DN*2]=select(0.,select(2.,3.,deep>8.&&solid>8.),deep>6.&&solid>6.);}}`, '4,4,4');
     /** Where the deep has come closer to the surface it gets its particles back. */
-    both('again', `// writes P\n${GO}${AXIS}${FLOW('2')}fn main(${IN}){${BLOCK}if(rim(c)){return;}let a=at1(c);if(D[a+DN*2]>2.5){return;}var many=8;
-  // Beside the deep, water comes up without drops and goes down with them, so what is short here is filled up.
-  if(D[a+DN*3]<2.5){var by=false;for(var i=0;i<6&&!by;i++){by=D[at1(c+AX[i>>1u]*((i&1)*4-2))+DN*2]>2.5;}if(!by){return;}many=8-i32(F[k+CELLS]);if(many<3){return;}}
+    both('again', `// writes P\n${GO}${AXIS}${FLOW('2')}fn main(${IN}){${BLOCK}if(rim(c)){return;}let a=at1(c);if(D[a+DN*2]>2.5){return;}let many=8;
+  // Water that has come out of the deep in the last step brought no drops along. What went in lost its own, so as much is born here as has come through each side, or water would be lost where it turns over.
+  if(D[a+DN*3]<2.5){for(var i=0;i<6;i++){let e=AX[i>>1u]*((i&1)*2-1);if(rim(c+e)||D[at1(c+e)+DN*3]<2.5){continue;}let into=min(-dot(flow2(vec3f(c)+.5+vec3f(e)*.5),vec3f(e))*Q.DT,1.);if(into<=0.){continue;}
+    let n=i32(into*8.+h13(c,Q.SEED+20+i));if(n<1){continue;}let to=atomicAdd(&METAS[0],u32(n));if(to+u32(n)>CAP){return;}for(var j=0;j<n;j++){let g=c*2+vec3i(j&1,(j>>1u)&1,j>>2u);var r=vec3f(h13(g,Q.SEED+31+i),h13(g,Q.SEED+42+i),h13(g,Q.SEED+53+i));let s=i>>1u;r[s]=select(r[s]*into,1.-r[s]*into,(i&1)==1);var d:Drop;d.x=vec3f(c)+clamp(r,vec3f(.001),vec3f(.999));d.v=flow2(d.x);d.air=0.;d.age=1.;P[to+u32(j)]=d;}}return;}
   let to=atomicAdd(&METAS[0],u32(many));if(to+u32(many)>CAP){return;}let turn=i32(h13(c,Q.SEED+4)*7.99);
   for(var i=0;i<many;i++){let j=(i*3+turn)&7;let o=vec3i(j&1,(j>>1u)&1,j>>2u);let r=vec3f(h13(c*2+o,Q.SEED+1),h13(c*2+o,Q.SEED+2),h13(c*2+o,Q.SEED+3));var d:Drop;d.x=vec3f(c)+(vec3f(o)+.1+.8*r)*.5;d.v=flow2(d.x);d.air=0.;d.age=1.;P[to+u32(i)]=d;}}`.replace(BLOCK, BLOCK.replace('META[1]', 'atomicLoad(&METAS[1])')));
     // Sorting: count, add up, put in place.
