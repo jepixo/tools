@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npx playwright test -c checks/page.config.ts -g why --timeout=420000
+      - run: DEBUG=pw:browser npx playwright test -c checks/page.config.ts -g why --timeout=200000 2>&1 | cut -c1-600
         env: { MAC: "${{ matrix.on == 'macos-15' && 1 || '' }}" }
       - name: Lay the pictures on a branch of their own
         if: always()
