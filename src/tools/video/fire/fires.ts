@@ -20,20 +20,23 @@ export interface Ask {
 type Same = Pick<Ask, 'at' | 'moving' | 'stuff' | 'from' | 'step'>;
 /** Steps in one go while the film plays. When it needs more, the fire runs slower than the film. */
 const MOST_LIVE = 4, MOST_FIRES = 4, MOST_AT_ONCE = 12, MOST_BATCH = 48;
-interface Out { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; stamp: string }
+interface Out { canvas: HTMLCanvasElement; stamp: string; /** The picture, where the nodes are put together in the same graphics context. The canvas is empty then, and only stands for it. */ tex?: Tex; /** The same with points that can be read. */ flat?: HTMLCanvasElement }
+/** Where the graphics context of somebody else is, who can take a texture instead of a canvas. Going from one context to another costs more than drawing the fire: about two copies of every picture, and waiting for both. */
+export interface Host { canvas: HTMLCanvasElement; g: WebGL2RenderingContext; hand: (c: HTMLCanvasElement, t: WebGLTexture, read: () => HTMLCanvasElement) => void }
 interface Burn { solver: Solver; painter: Painter; boxSig: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; outs: Map<string, Out>; used: number; picture?: Tex; shot?: Shot; looks: { shot: Shot; tex: Tex }[]; looked: number; changed: number }
 /** Pushes a canvas to be read again by whoever has it. */
 type Touch = (c: HTMLCanvasElement) => void;
 
 export class Fires {
-  private canvas = document.createElement('canvas'); private card?: Card; private burns = new Map<string, Burn>(); private turn = 0; private lost = false; private fence?: WebGLSync; private since = 0; private batch = 4; private waiting = false;
-  /** Nothing to see. */ private blank?: HTMLCanvasElement; /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out>();
-  constructor(private touch: Touch = () => {}) { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.burns.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
+  private canvas = document.createElement('canvas'); private card?: Card; private host?: Host; private burns = new Map<string, Burn>(); private turn = 0; private lost = false; private fence?: WebGLSync; private since = 0; private batch = 4; private waiting = false;
+  /** Nothing to see. */ private blank?: HTMLCanvasElement; /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out & { g: CanvasRenderingContext2D }>();
+  constructor(private touch: Touch = () => {}, private share?: () => Host | undefined) {}
+  private guarded = false; private guard(c: HTMLCanvasElement) { c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); c.addEventListener('webglcontextrestored', () => { this.burns.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
   /** Why there is no fire, if there is none. */
   get trouble() { return this.lost ? 'The graphics card stopped for a moment' : this.card && !this.card.ok ? 'This device cannot work out fire: its graphics card has no fine enough numbers' : this.card?.said ?? ''; }
   /** Whether a picture made ahead is still being opened. */
   get finding() { return this.opening > 0; }
-  private start(): Card | undefined { if (this.lost) return undefined; if (!this.card) { const g = this.canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, alpha: true }); if (!g) return undefined; this.card = new Card(g); } return this.card.ok ? this.card : undefined; }
+  private start(): Card | undefined { if (this.lost) return undefined; if (!this.card) { this.host = this.share?.(); const g = this.host?.g ?? this.canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, alpha: true }); if (!g) return undefined; if (!this.guarded) { this.guarded = true; this.guard(this.host?.canvas ?? this.canvas); } this.card = new Card(g); } if (!this.card.ok) { this.card.leave(); return undefined; } this.card.enter(); return this.card; }
   /** Whether the graphics card has caught up with what it was given. Also finds out how much it can take at once. */
   private idle(): boolean {
     const g = this.card!.g; if (!this.fence) return true; const s = g.clientWaitSync(this.fence, g.SYNC_FLUSH_COMMANDS_BIT, 0); if (s === g.TIMEOUT_EXPIRED) return false;
@@ -42,13 +45,14 @@ export class Fires {
   private mark() { const g = this.card!.g; if (this.fence) return; this.fence = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined; this.since = performance.now(); g.flush(); }
   private later(again: () => void) { if (this.waiting) return; this.waiting = true; requestAnimationFrame(() => { this.waiting = false; again(); }); }
 
-  ask(q: Ask): HTMLCanvasElement | undefined {
+  ask(q: Ask): HTMLCanvasElement | undefined { try { return this.burn(q); } finally { this.card?.leave(); } }
+  private burn(q: Ask): HTMLCanvasElement | undefined {
     const now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = simOf(now, q.step.id); if (!node || !sim) return undefined;
     const sig = sigOf(q, now, true) + (pictured(now, q.step.id) ? JSON.stringify(cameraOf(now, q.step.id)) : ''), key = `${q.layer}/${sim.id}`, baked = node.baked; if (baked && baked.shows[q.step.show] && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (baked.shows[q.step.show]!.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
     let b = this.burns.get(key); const name = `${node.id}/${q.step.show}`, had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const card = this.start(); if (!card) return undefined;
     const time = timingOf(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, eye = cameraOf(now, q.step.id), scene0 = this.scene(now, sim, 0, eye, q.w / q.h), boxSig = JSON.stringify([scene0.box, card.most]);
     if (cubesOf(scene0.box).some((x) => !(x > 0))) return undefined;
-    if (b && b.boxSig !== boxSig) { this.drop(key); b = undefined; }
+    if (b && b.boxSig !== boxSig) { this.drop(key, had); b = undefined; }
     if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: ++this.turn, looks: [], looked: 0, changed: 0 }; this.burns.set(key, b); this.few(); }
     b.used = ++this.turn; if (q.picture && q.picture !== b.shot) { b.shot = q.picture; b.picture = this.catch_(card, b.picture, q.picture); } const s = b.solver, live = q.how === 'live', over = () => { s.reset(); b.skip = 0; b.clean = true; b.sig = sig; };
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else { over(); b.changed = performance.now(); } }
@@ -82,12 +86,17 @@ export class Fires {
   }
   private draw(b: Burn, q: Ask, now: ColourNode[], name: string, busy: boolean): HTMLCanvasElement {
     const k = Math.min(1, (q.how === 'exact' ? 4096 : 1280) / Math.max(q.w, q.h)), w = Math.max(2, Math.round(q.w * k)), h = Math.max(2, Math.round(q.h * k)), skin = this.skin(b, q, this.card!, w, h), sim = simOf(now, q.step.id), glows = sim ? glowsOf(now, sim) : [], look = { ...lookOf(now, q.step.id), skin }, stamp = `${b.sig}#${b.solver.steps}/${w}x${h}${q.how === 'live' ? '' : '+'}/${JSON.stringify([{ ...look, skin: skin?.sig }, glows])}`; let o = b.outs.get(name);
-    if (o && (o.stamp === stamp || (busy && o.stamp))) return o.canvas; if (!o) { const canvas = document.createElement('canvas'); o = { canvas, g: canvas.getContext('2d')!, stamp: '' }; b.outs.set(name, o); }
-    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } if (o.canvas.width !== w || o.canvas.height !== h) { o.canvas.width = w; o.canvas.height = h; }
+    if (o && (o.stamp === stamp || (busy && o.stamp))) return o.canvas; if (!o) { o = { canvas: document.createElement('canvas'), stamp: '' }; b.outs.set(name, o); }
+    const out = o, { host } = this, card = this.card!; if (host) { if (out.tex?.w !== w || out.tex.h !== h) { card.free(out.tex); out.tex = card.tex(w, h, 'rgba8'); } } else if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } if (o.canvas.width !== w || o.canvas.height !== h) { o.canvas.width = w; o.canvas.height = h; }
     for (const [id, glow] of glows) { const x = b.solver.sparks.get(id); if (x) x.glow = glow; }
-    b.painter.paint(look, w, h, q.step.show, false, q.how === 'live'); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = busy ? '' : stamp; this.touch(o.canvas); return o.canvas;
+    b.painter.onto = out.tex; b.painter.paint(look, w, h, q.step.show, false, q.how === 'live'); out.flat = undefined; if (host) host.hand(out.canvas, out.tex!.t, () => this.read(out)); else { const g = o.canvas.getContext('2d')!; g.globalCompositeOperation = 'copy'; g.drawImage(this.canvas, 0, 0); } o.stamp = busy ? '' : stamp; this.touch(o.canvas); return o.canvas;
   }
-  private drop(key: string) { const b = this.burns.get(key); if (!b) return; b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex)); this.burns.delete(key); }
+  /** The points of a picture that only is on the graphics card. */
+  private read(o: Out): HTMLCanvasElement {
+    if (!o.tex || !this.card) return o.canvas; if (o.flat) return o.flat; const { w, h } = o.tex, d = this.card.bytes(o.tex), c = document.createElement('canvas'), out = new ImageData(w, h), to = out.data; c.width = w; c.height = h;
+    for (let y = 0; y < h; y++) for (let x = 0, i = (h - 1 - y) * w * 4, k = y * w * 4; x < w; x++, i += 4, k += 4) { const a = d[i + 3]; if (!a) continue; const q = 255 / a; to[k] = d[i] * q; to[k + 1] = d[i + 1] * q; to[k + 2] = d[i + 2] * q; to[k + 3] = a; } c.getContext('2d')!.putImageData(out, 0, 0); o.flat = c; return c;
+  }
+  private drop(key: string, but?: Out) { const b = this.burns.get(key); if (!b) return; b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex), ...[...b.outs.values()].map((x) => (x === but ? undefined : x.tex))); this.burns.delete(key); }
   /** Lets go of the fire that was not looked at for the longest time. One that is in the picture right now stays, even when there are many, or they would all be begun anew for every picture. */
   private few() { const n = this.burns.size; if (n <= MOST_FIRES) return; const [k, b] = [...this.burns].sort((a, b) => a[1].used - b[1].used)[0]; if (b.used < this.turn - 2 * n || n > MOST_AT_ONCE) this.drop(k); }
   /** Lets go of everything, when the studio is left. */
@@ -105,7 +114,7 @@ export class Fires {
   fits(q: Same, b: Baked) { return b.sig === whole(q); }
   sign(q: Same) { return whole(q); }
   /** The picture that a fire has just made. */
-  made(layer: string, id: string, show: Show): HTMLCanvasElement | undefined { for (const [k, b] of this.burns) if (k.startsWith(`${layer}/`)) { const o = b.outs.get(`${id}/${show}`); if (o) return o.canvas; } return undefined; }
+  made(layer: string, id: string, show: Show): HTMLCanvasElement | undefined { for (const [k, b] of this.burns) if (k.startsWith(`${layer}/`)) { const o = b.outs.get(`${id}/${show}`); if (o) { try { return this.read(o); } finally { this.card?.leave(); } } } return undefined; }
 }
 let count = 0; const tags = new WeakMap<Baked, number>(), tagOf = (b: Baked) => { let n = tags.get(b); if (!n) tags.set(b, (n = ++count)); return n; };
 /** Everything that decides how a fire burns, or how it looks, as one word. */

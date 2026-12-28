@@ -23,7 +23,7 @@ import { BLANK, PLAIN, cssFilter, easel, endOf, inside, layerOf, lengthOf, fullO
 import { isTracking, restsOn, settle, tied } from './follow';
 
 /** The fires of all layers. They burn on when a panel closes, and go when the studio does. */
-let fires_: Fires | undefined; export const fires = () => (fires_ ??= new Fires(touched)); let engines = 0;
+let fires_: Fires | undefined; export const fires = () => (fires_ ??= new Fires(touched, () => grader().host)); let engines = 0;
 let second: Grader | undefined; const helper = () => (second ??= new Grader());
 type Playable = HTMLVideoElement | HTMLAudioElement;
 /** Where an item is on the picture: its centre and size in pixels, and its turn in degrees. */
