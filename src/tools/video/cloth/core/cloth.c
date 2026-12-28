@@ -209,14 +209,14 @@ static void hits(struct Net *s, I k) {
   if (s->floor) for (I j = 0; j < s->n; j++) { F d = GET(x[j], 1) - s->coat; if (d >= 0 || w[j] == 0) continue; V go = wasm_f32x4_replace_lane(SUB(x[j], p[j]), 1, 0); F tl = root(dot(go, go)); x[j] = wasm_f32x4_replace_lane(x[j], 1, s->coat); if (tl > 1e-12f) x[j] = SUB(x[j], MUL(go, ALL(least(s->floorRough * -d / tl, 1)))); }
 }
 
-/* Finds the piece of skin that is closest to each point. The points of the skin are sorted into cells `size` wide that begin at a, b, c, so nine short rows hold all that can be close. A few of them together make the skin smooth between them. */
+/* Finds the piece of skin that is closest to each point. It looks where the skin is when the step begins, as the cloth does, and goes along with it from there: a foot moves by centimetres in a step, and at its end another side of it may be closer. The points of the skin are sorted into cells `size` wide that begin at a, b, c, so nine short rows hold all that can be close. A few of them together make the skin smooth between them. */
 void lay(I X, I Y, I Z, F a, F b, F c, F size, F far) {
   struct Net *s = &net; V *x = s->x, *at = s->skinAt, *out = s->skinOut, *go = s->skinGo, low = wasm_f32x4_make(a, b, c, 0), per = ALL(1 / size); I *cell = s->skinCell;
   for (I i = 0; i < s->n; i++) {
     s->out[i] = ALL(0); V p = x[i], q = MUL(SUB(p, low), per); F fx = GET(q, 0), fy = GET(q, 1), fz = GET(q, 2); if (!(fx >= 1 && fy >= 1 && fz >= 1 && fx < X - 1 && fy < Y - 1 && fz < Z - 1)) continue;
     I e = ((I)fz * Y + (I)fy) * X + (I)fx; F best = far * far; for (I z = -1; z < 2; z++) for (I y = -1; y < 2; y++) { I r = e + (z * Y + y) * X; for (I j = cell[r - 1], end = cell[r + 2]; j < end; j++) { V d = SUB(at[j], p); F l = dot(d, d); if (l < best) best = l; } } if (best >= far * far) continue;
     V P = ALL(0), N = ALL(0), G = ALL(0); F all = 0, k = 1 / (.00035f + best * .3f); for (I z = -1; z < 2; z++) for (I y = -1; y < 2; y++) { I r = e + (z * Y + y) * X; for (I j = cell[r - 1], end = cell[r + 2]; j < end; j++) { V d = SUB(at[j], p); F t = 1 - (dot(d, d) - best) * k; if (t <= 0) continue; t *= t; V w = ALL(t); all += t; P = ADD(P, MUL(d, w)); N = ADD(N, MUL(out[j], w)); G = ADD(G, MUL(go[j], w)); } }
-    F rough = GET(N, 3); N = wasm_f32x4_replace_lane(N, 3, 0); F l = root(dot(N, N)); if (l < all * .3f) continue; V one = ALL(1 / all); s->wall[i] = wasm_f32x4_replace_lane(ADD(p, MUL(P, one)), 3, rough / all); s->out[i] = wasm_f32x4_replace_lane(MUL(N, ALL(1 / l)), 3, 1); s->go[i] = wasm_f32x4_replace_lane(MUL(G, one), 3, 0);
+    F rough = GET(N, 3); N = wasm_f32x4_replace_lane(N, 3, 0); F l = root(dot(N, N)); if (l < all * .3f) continue; V one = ALL(1 / all); s->wall[i] = wasm_f32x4_replace_lane(ADD(p, MUL(ADD(P, G), one)), 3, rough / all); s->out[i] = wasm_f32x4_replace_lane(MUL(N, ALL(1 / l)), 3, 1); s->go[i] = wasm_f32x4_replace_lane(MUL(G, one), 3, 0);
   }
 }
 void run(void) {
