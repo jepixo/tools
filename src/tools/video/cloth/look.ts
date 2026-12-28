@@ -7,8 +7,8 @@ import { posed, type Shape, type Thing, type V3 } from './things';
 
 /** Makes a picture of cloth in the graphics context of whoever asks, so that the picture that is printed on it never has to leave the graphics card.
  *  Shadows of up to four lamps, light of the sky from sixteen sides, and threads that are worked out at each point. */
-export type Weave = 'plain' | 'twill' | 'satin' | 'knit' | 'leather' | 'smooth';
-export const WEAVES: Weave[] = ['plain', 'twill', 'satin', 'knit', 'leather', 'smooth'];
+export type Weave = 'plain' | 'twill' | 'satin' | 'knit' | 'leather' | 'smooth' | 'worn' | 'rope' | 'wood';
+export const WEAVES: Weave[] = ['plain', 'twill', 'satin', 'knit', 'leather', 'smooth', 'worn', 'rope', 'wood'];
 /** What a fabric looks like. Colours are in linear light. */
 export interface Skin { colour: V3; /** Threads that run across. */ second: V3; /** 0 the same on its back, 1 in the colour of the threads that run across. */ back: number; rough: number; /** Soft shine at grazing light, as of cotton and velvet. */ fuzz: number; /** Long bright streaks along the threads. */ silk: number; /** How much light comes through from behind. */ through: number; /** 0 is solid, 1 like a veil. */ sheer: number; /** Metres from knot to knot when it is a net. 0 has no holes. */ net?: number; weave: Weave; /** Metres from thread to thread. */ thread: number; deep: number; /** Small creases that are too fine for the net. */ crease: number; /** Metres from the edge to the stitches that hold it, or 0 for a cut edge. Pieces that were cut into a shape have none. */ hem?: number; /** Colour of those stitches. */ stitch?: V3; /** How long the loose threads are where it is torn: 0 none, 1 as far as the tear wanders. */ fray?: number;
   /** What nodes decide at every place. */ dye?: { code: string; ids: string[]; set: (g: WebGL2RenderingContext, at: (name: string) => WebGLUniformLocation | null, unit: number) => number; sig: string } }
@@ -20,13 +20,13 @@ export interface Look { skins: Skin[]; prints: (Print | undefined)[]; lamps: Lam
 export type Show = 'picture' | 'shadow' | 'light' | 'taut';
 export const SHOWS: Show[] = ['picture', 'shadow', 'light', 'taut'];
 /** One moment of a cloth, moved or remembered. */
-export interface Moment { mesh: Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version' | 'size' | 'gap' | 'torn'>; x: Float32Array; taut: Float32Array; sewn: [number, number][] }
+export interface Moment { mesh: Pick<Mesh, 'n' | 'count' | 'quads' | 'nb' | 'uv' | 'of' | 'version' | 'size' | 'gap' | 'torn'> & Partial<Pick<Mesh, 'strands' | 'girths' | 'boards' | 'closed' | 'hems' | 'quilts' | 'meets'>>; x: Float32Array; taut: Float32Array; sewn: [number, number][] }
 const SKIES = 16;
 
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DShadow;\n';
 /** How often the soft edge of a shadow is looked at. Phones look half as often. */
 const often = (code: string, small: boolean) => code.replace('\n', `\n#define LOOKS ${small ? 8 : 16}\n#define SOFT ${small ? 2 : 4}\n`);
-const VERT = `${HEAD}layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;layout(location=2) in vec2 aU;uniform mat4 zB,zV;out vec3 zP,zN;out vec2 zU;out float zT;void main(){vec4 p=zB*vec4(aP.xyz,1.);zP=p.xyz;zN=mat3(zB)*aN.xyz;zU=aU;zT=aP.w;gl_Position=zV*p;}`;
+const VERT = `${HEAD}layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;layout(location=2) in vec2 aU;uniform mat4 zB,zV;out vec3 zP,zN;out vec2 zU;out float zT,zE;void main(){zE=aN.w;vec4 p=zB*vec4(aP.xyz,1.);zP=p.xyz;zN=mat3(zB)*aN.xyz;zU=aU;zT=aP.w;gl_Position=zV*p;}`;
 /** Only how far away things are, for shadows. What is cut out of a picture throws none. */
 const DARK = `${HEAD}in vec2 zU;uniform sampler2D zPIC;uniform vec4 zFIT;uniform vec2 zSIZE;uniform int zCUT;uniform float zSHEER;void main(){if(zSHEER>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;if(zCUT>0){vec2 q=(zU/zSIZE-.5)*zFIT.xy+.5;if(min(q.x,q.y)<0.||max(q.x,q.y)>1.||textureLod(zPIC,q,1.).a<.5)discard;}}`;
 const LIGHTS = `uniform vec4 zLP[4],zLC[4],zLA[4];uniform mat4 zLM[4];uniform int zLAMPS;uniform sampler2DShadow zSH,zAO;uniform vec4 zSK[${SKIES}];uniform mat4 zSM[${SKIES}];uniform vec3 zSKY,zEYE,zRT,zRG,zRC[4],zSE[${SKIES}];uniform vec4 zRD[4];uniform float zTHICK,zSOFT,zFULL;
@@ -45,7 +45,7 @@ vec3 zSrgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-
 vec3 zFilm(vec3 x){vec3 k=max(x-.75,0.);return min(x,.75)+.25*(1.-exp(-k*4.));}`;
 const CLOTH = (dye?: { code: string; ids: string[] }, print = false) => { const on = (id: string) => !!dye?.ids.includes(id), col = (id: string, or: string) => (on(id) ? `max(dv_${id},0.)` : or), num = (id: string, or: string) => (on(id) ? `clamp(dv_${id},0.,1.)` : or); return `${HEAD}${dye?.code ?? ''}
 in vec3 zP,zN;in vec2 zU;in float zT;out vec4 zOUT;${LIGHTS}
-uniform sampler2D zWV,zWN;uniform vec3 zCOL,zTWO,zSTITCH;uniform float zHEM, zBACK,zROUGH,zFUZZ,zSILK,zTHRU,zSHEER,zSTEP,zDEEP,zCREASE,zEXPO,zSEED;uniform int zWEAVE,zSHOW;uniform vec2 zSIZE;uniform sampler2D zTORN;uniform vec3 zFRAY;uniform float zNET;${print ? 'uniform sampler2D zPIC;uniform vec4 zFIT;uniform int zCUT;' : ''}
+in float zE;uniform sampler2D zWV,zWN;uniform vec3 zCOL,zTWO,zSTITCH;uniform float zHEM, zBACK,zROUGH,zFUZZ,zSILK,zTHRU,zSHEER,zSTEP,zDEEP,zCREASE,zEXPO,zSEED;uniform int zWEAVE,zSHOW;uniform vec2 zSIZE;uniform sampler2D zTORN;uniform vec3 zFRAY;uniform float zNET;${print ? 'uniform sampler2D zPIC;uniform vec4 zFIT;uniform int zCUT;' : ''}
 /** Light that bounces off along the threads and across them (an anisotropic GGX), with Smith's shadow of small bumps on each other. */
 float zLot(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*3.);}
 float zWander(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(zLot(i),zLot(i+vec2(1,0)),f.x),mix(zLot(i+vec2(0,1)),zLot(i+1.),f.x),f.y);}
@@ -64,11 +64,13 @@ void main(){
   /* A net: two sets of cords that cross aslant, with a knot where they meet. */
   if(zNET>0.){vec2 e=vec2(zU.x+zU.y,zU.x-zU.y)*.70710678/zNET,f=fract(e+.5)-.5,fw=max(vec2(length(vec2(dFdx(e.x),dFdy(e.x))),length(vec2(dFdx(e.y),dFdy(e.y)))),1e-5);vec2 ed=min(zU,zSIZE-zU)/zNET;float edge=min(ed.x,ed.y),r=.065,knot=length(f),cord=max(smoothstep(r+fw.x*.6,r-fw.x*.6,abs(f.x))*min(1.,r*2./fw.x),smoothstep(r+fw.y*.6,r-fw.y*.6,abs(f.y))*min(1.,r*2./fw.y));cord=max(cord,smoothstep(r*2.1+fw.x,r*2.1-fw.x,knot));cord=max(cord,smoothstep(.16+fw.x,.16-fw.x,edge));
     see*=cord;bool one=abs(f.x)<abs(f.y);float o=clamp((one?f.x:f.y)/r,-1.,1.);if(edge>.16&&knot>r*2.1)g+=(one?vec2(1.,1.):vec2(1.,-1.))*-o*.9;float lay=(one?e.y:e.x)*9.+o*.8;high*=.8+.2*sin(lay*6.2831853)*(1.-smoothstep(.05,.3,max(fw.x,fw.y)*9.));top=1.;}
-  float hem=0.,sew=0.;if(zHEM>0.){vec2 ed=min(zU,zSIZE-zU),es=vec2(zU.x<zSIZE.x*.5?1.:-1.,zU.y<zSIZE.y*.5?1.:-1.);bool sideways=ed.x<ed.y;float e=min(ed.x,ed.y),al=sideways?zU.y:zU.x,fw=max(length(vec2(dFdx(e),dFdy(e))),1e-6),fine=1.-smoothstep(zHEM*.1,zHEM*.45,fw);hem=1.-smoothstep(zHEM-fw,zHEM+fw,e);
+  float hem=0.,sew=0.;if(zHEM>0.){vec2 ed=min(zU,zSIZE-zU),es=vec2(zU.x<zSIZE.x*.5?1.:-1.,zU.y<zSIZE.y*.5?1.:-1.);bool sideways=ed.x<ed.y;float e=zE<0.?1.:min(ed.x,ed.y);if(zE>0.){/* Clothes: every panel has an edge, and says how far away it is. */float ex=dFdx(zE),ey=dFdy(zE),r=1./((ux.x*uy.y-ux.y*uy.x)+1e-18);vec2 to=vec2(ex*uy.y-ey*ux.y,ey*ux.x-ex*uy.x)*r;sideways=abs(to.x)>abs(to.y);es=vec2(to.x>0.?1.:-1.,to.y>0.?1.:-1.);e=zE-.001;}float al=sideways?zU.y:zU.x,fw=max(length(vec2(dFdx(e),dFdy(e))),1e-6),fine=1.-smoothstep(zHEM*.1,zHEM*.45,fw);hem=1.-smoothstep(zHEM-fw,zHEM+fw,e);
     float edge=exp(-pow((e-zHEM)/(zHEM*.13+fw),2.)),lip=exp(-e/(zHEM*.16+fw)),d=(e-zHEM*.78)/(zHEM*.07+fw*.6),run=fract(al/(zHEM*.42)),dash=smoothstep(0.,.12,run)*smoothstep(.78,.66,run);sew=exp(-d*d)*mix(.6,dash,fine)*fine;vec2 pull=sideways?vec2(es.x,0.):vec2(0.,es.y);g+=pull*(-edge*.5+lip*.7+d*exp(-d*d)*-.6*dash)*fine;high*=1.-edge*.28*fine-.22*exp(-d*d*.35)*(1.-sew)*fine;}
+  /* Knitted in ribs: cuffs, hems and collars. */float rib=zE<0.?smoothstep(-.02,-.05,zE):0.;if(rib>0.){float w=zU.x/.009,f=1.-smoothstep(.15,.6,length(vec2(ux.x,uy.x))/.009),c0=cos(w*6.2832);g=mix(g,vec2(sin(w*6.2832)*.9*f,0.),rib);high*=mix(1.,.72+.28*c0*f,rib);}
   n=normalize(n-side*(t*g.x*side+b*g.y));if(dot(n,v)<.02)n=normalize(n+v*(.04-dot(n,v)));t=normalize(t-n*dot(t,n));b=cross(n,t);
   ${dye ? 'Q=q01;KK=zSIZE/min(zSIZE.x,zSIZE.y);PO=vec3((q01*2.-1.)*KK,0.);GE=vec3(q01*KK,0.);AS=zSIZE.x/zSIZE.y;PX=.004;VW=v;N0=NT=n;DR=-v;TI=W.z;FI=vec4(zT);DRIVE();' : ''}
-  vec3 warp=${col('col', 'zCOL')},weft=${col('two', 'zTWO')};float rough=${num('rough', 'zROUGH')},sheer=${num('sheer', 'zSHEER')};if(!front){vec3 w=mix(warp,weft,zBACK);weft=mix(weft,warp,zBACK);warp=w;}
+  vec3 warp=${col('col', 'zCOL')},weft=${col('two', 'zTWO')};float rough=mix(${num('rough', 'zROUGH')},.95,rib),sheer=${num('sheer', 'zSHEER')};if(!front){vec3 w=mix(warp,weft,zBACK);weft=mix(weft,warp,zBACK);warp=w;}
+  if(rib>0.){warp*=mix(1.,.42,rib);weft=mix(weft,warp,rib);}
   /* Where it was creased the outermost threads are rubbed off, and no thread is dyed quite like the next one. */
   top=clamp(top-worn*zCREASE*1.4,0.,1.);float yarns=(texture(zWN,zU*vec2(9.7,.7)).a+texture(zWN,zU*vec2(.8,8.9)+.5).a-1.)*(zWEAVE>3?.25:zWEAVE==3?.4:.85)*min(zDEEP*1.5,1.);
   vec3 base=mix(weft,warp,top)*(1.+yarns*.45);${print ? 'float inked=pic.a*(front?1.:1.-zBACK*.75);vec3 ink=pow(max(pic.rgb,0.),vec3(2.2));base=mix(base,ink*(1.+yarns*.12),inked);warp=mix(warp,ink,inked);' : ''}

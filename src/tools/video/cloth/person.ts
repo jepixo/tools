@@ -17,11 +17,11 @@ const align = (a: V3, b: V3): M3 => { const la = Math.hypot(...a), lb = Math.hyp
 /** Down along an arm or a leg that is turned forwards by some degrees and outwards by some more. */
 const down = (fore: number, out: number): V3 => [Math.sin(out * rad), -Math.cos(fore * rad) * Math.cos(out * rad), Math.sin(fore * rad) * Math.cos(out * rad)];
 
-export interface Body { /** Points. */ n: number; rest: Float32Array; quads: Uint16Array; bone: Uint8Array; share: Uint8Array; /** Those that cloth can lie on. Hands, feet and face are too fine for it. */ firm: Uint32Array }
+export interface Body { /** Points. */ n: number; rest: Float32Array; quads: Uint16Array; bone: Uint8Array; share: Uint8Array; /** Those that cloth can lie on. Hands, toes and face are too fine for it. */ firm: Uint32Array }
 let kept: Promise<Body> | undefined, here: Body | undefined, lost = 0;
 export const readBody = (b: ArrayBuffer): Body => {
   const d = new DataView(b), n = d.getUint32(0, true), m = d.getUint32(4, true), at = Array.from({ length: 6 }, (_, i) => d.getFloat32(8 + i * 4, true)), p = new Uint16Array(b, 32, n * 3), rest = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) rest[i] = (at[i % 3] + (p[i] / 65535) * (at[3 + (i % 3)] - at[i % 3])) * SCALE;
-  let o = 32 + n * 6; const quads = new Uint16Array(b.slice(o, o + m * 8)); o += m * 8; const bone = new Uint8Array(b, o, n * 3), share = new Uint8Array(b, o + n * 3, n * 3), firm: number[] = []; for (let i = 0; i < n; i++) { const k = bone[i * 3], part = k < MIDDLE ? k : MIDDLE + ((k - MIDDLE) % SIDE); if (BONES[part] !== 'hand' && BONES[part] !== 'foot' && !(BONES[part] === 'head' && rest[i * 3 + 2] > 0.06 * SCALE)) firm.push(i); }
+  let o = 32 + n * 6; const quads = new Uint16Array(b.slice(o, o + m * 8)); o += m * 8; const bone = new Uint8Array(b, o, n * 3), share = new Uint8Array(b, o + n * 3, n * 3), firm: number[] = []; for (let i = 0; i < n; i++) { const k = bone[i * 3], part = k < MIDDLE ? k : MIDDLE + ((k - MIDDLE) % SIDE); if (BONES[part] !== 'hand' && !(BONES[part] === 'foot' && rest[i * 3 + 2] > 0.15) && !(BONES[part] === 'head' && rest[i * 3 + 2] > 0.06 * SCALE)) firm.push(i); }
   return { n, rest, quads, bone, share, firm: Uint32Array.from(firm) };
 };
 /** Fetches the mesh the first time somebody needs it. */
@@ -34,15 +34,15 @@ export const ready = () => here;
 
 /** What each bone does at a moment: how it is turned in the room, and where its joint is. */
 export interface Pose { turn: M3[]; at: V3[]; from: V3[]; speed: number }
-export interface Moves { /** 0 stands, 1 walks, 2 strides. */ pace: number; /** Seconds until it lowers its arms, so that it can be dressed first. 0 has them down from the start. */ dressed: number; /** Turns around on the spot, in degrees a second. */ spin?: number }
-export function pose(t: number, { pace, dressed, spin = 0 }: Moves): Pose {
+export interface Moves { /** 0 stands, 1 walks, 2 strides. */ pace: number; /** Seconds until it lowers its arms, so that it can be dressed first. 0 has them down from the start. */ dressed: number; /** Turns around on the spot, in degrees a second. */ spin?: number; /** How far a thick jacket holds the arms out, in degrees. */ apart?: number }
+export function pose(t: number, { pace, dressed, spin = 0, apart = 0 }: Moves): Pose {
   const all: V3[] = [...AT, ...AT.slice(MIDDLE).map(([x, y, z]): V3 => [-x, y, z])].map(([x, y, z]): V3 => [x * SCALE, y * SCALE, z * SCALE]), up = (i: number) => (i >= MIDDLE + SIDE ? (PARENT[i - SIDE] >= MIDDLE ? PARENT[i - SIDE] + SIDE : PARENT[i - SIDE]) : PARENT[i]);
   const start = dressed > 0 ? dressed + 0.6 : 0, go = ease((t - start) / 1.4) * Math.min(1, Math.max(0, pace) * 4), arms = dressed > 0 ? 1 - ease((t - dressed) / 1.1) : 0, ph = Math.max(0, t - start) * (3.1 + 2.3 * pace), sw = Math.sin(ph), breath = Math.sin(t * 1.7) * 0.6, turn: M3[] = [], big = 0.7 + 0.3 * pace;
   const whole = about(1, spin * Math.max(0, t - start)), put = (i: number, m: M3) => { turn[i] = times(whole, m); };
   put(0, turned(2 * go, -7 * sw * go * big, 3.2 * Math.cos(ph) * go)); put(1, turned(2 * go, -2 * sw * go, 0.8 * Math.cos(ph) * go)); put(2, turned(2.5 * go - breath * 0.5, 6 * sw * go * big, -1.8 * Math.cos(ph) * go)); put(3, turned(1 * go, 3 * sw * go, -0.6 * Math.cos(ph) * go)); put(4, turned(-1 * go, 0.8 * sw * go, 0));
   const low: number[] = []; for (const s of [1, -1]) {
     const o = s > 0 ? MIDDLE : MIDDLE + SIDE, limb = (k: number, to: V3, extra?: M3) => { const a = all[o + k], b = all[o + k + 1], m = align([b[0] - a[0], b[1] - a[1], b[2] - a[2]], to); put(o + k, extra ? times(extra, m) : m); };
-    const chest = turned(2.5 * go, 6 * sw * go * big, -1.8 * Math.cos(ph) * go), swing = (-24 * sw * s * big - 3) * go, out = (9 + 66 * arms) * s; put(o, times(chest, about(2, 11 * arms * s))); limb(1, on(chest, down(swing, out))); limb(2, on(chest, down(swing + (18 + 16 * Math.max(0, -sw * s)) * go + 9, out * 0.85 - 5 * s * (1 - arms)))); turn[o + 3] = turn[o + 2];
+    const chest = turned(2.5 * go, 6 * sw * go * big, -1.8 * Math.cos(ph) * go), swing = (-24 * sw * s * big * (1 - apart / 60) - 3) * go, out = (9 + 66 * arms + apart * (1 - arms)) * s; put(o, times(chest, about(2, 11 * arms * s))); limb(1, on(chest, down(swing, out))); limb(2, on(chest, down(swing + (18 + 16 * Math.max(0, -sw * s)) * go + 9, out * 0.85 - 5 * s * (1 - arms)))); turn[o + 3] = turn[o + 2];
     const p = ph + (s > 0 ? 0 : Math.PI), fore = (3 + 24 * Math.sin(p)) * go * big, knee = 3 + (4 + 56 * Math.max(0, Math.cos(p + 0.35)) ** 1.5) * go * big; limb(4, down(fore + 1, 3.5 * s)); limb(5, down(fore - knee, 2 * s)); put(o + 6, turned(-((fore - knee) * 0.5 + 14 * Math.sin(p) * go * big), 0, 0));
     // How far below the hips this foot is.
     const hipAt = on(times(turn[0], [1, 0, 0, 0, 1, 0, 0, 0, 1]), [all[o + 4][0] - all[0][0], all[o + 4][1] - all[0][1], all[o + 4][2] - all[0][2]]), a = on(turn[o + 4], [all[o + 5][0] - all[o + 4][0], all[o + 5][1] - all[o + 4][1], all[o + 5][2] - all[o + 4][2]]), b = on(turn[o + 5], [all[o + 6][0] - all[o + 5][0], all[o + 6][1] - all[o + 5][1], all[o + 6][2] - all[o + 5][2]]), sole = Math.min(...[[0, -0.071, -0.05], [0.01 * s, -0.071, 0.15]].map((q) => on(turn[o + 6], q as V3)[1])); low.push(hipAt[1] + a[1] + b[1] + sole);

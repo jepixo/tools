@@ -24,7 +24,7 @@ const lies = (t: Thing): [number, number] => { const m = placed(t), l = Math.hyp
 /** The floor that things stand on, if somebody has put one there: the largest sheet that faces up. It throws light back up. */
 export const floorOf = (s: Scene): Thing | undefined => s.things.filter((t) => t.flat && !t.catch && t.seen !== false && !(t.stuff.clear || t.stuff.sheer) && lies(t)[0] > 0.9).sort((a, b) => lies(b)[1] - lies(a)[1])[0];
 
-export const VERT = `${HEAD}invariant gl_Position;layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;layout(location=2) in vec2 aU;uniform mat4 zB,zV;out vec3 zP,zN;out vec2 zU;void main(){vec4 p=zB*vec4(aP.xyz,1.);zP=p.xyz;zN=mat3(zB)*aN.xyz;zU=aU;gl_Position=zV*p;}`;
+export const VERT = `${HEAD}invariant gl_Position;layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;layout(location=2) in vec2 aU;uniform mat4 zB,zV;out vec3 zP,zN;out vec2 zU;out float zE;void main(){vec4 p=zB*vec4(aP.xyz,1.);zP=p.xyz;zE=aN.w;zN=mat3(zB)*aN.xyz;zU=aU;gl_Position=zV*p;}`;
 /** What stands before the first place a sun map can see still throws its shadow into it. */
 const CAST = VERT.replace('gl_Position=zV*p;', 'gl_Position=zV*p;if(zV[3][3]==1.)gl_Position.z=max(gl_Position.z,-gl_Position.w);');
 const DARK = (holed: boolean) => `${HEAD}${holed ? BARE() : ''}uniform float SHEER;void main(){${holed ? 'if(NET<=0.&&left_()<.5)discard;' : ''}if(SHEER>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}`;
