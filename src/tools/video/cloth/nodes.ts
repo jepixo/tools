@@ -9,7 +9,7 @@ import { FORCE_KINDS, SHAPE_KINDS, type Force } from '../fire/solver';
 import { WEAVES, type Look, type Skin } from './look';
 import { SIDES, type Piece } from './mesh';
 import type { Cut, Fabric, Hand, Pin, Scene, Seam, Solid, TearLine } from './solver';
-import type { Shape } from './things';
+import { posed, type Shape, type Thing } from './things';
 
 /** The nodes for cloth. A Cloth Piece is a sheet of a Fabric, Pins hold it, a Seam sews two pieces together, the Cloth Simulation lets them fall, and the Cloth Picture shows them.
  *  Shapes, forces, solids, lights and the camera are those of fire. */
@@ -54,7 +54,7 @@ const RATE = 60;
 const nodesOf = (l: ColourNode[]) => reader(new Map(l.map((n) => [n.id, n]))), wires = (l: ColourNode[], n: ColourNode, k: string, many: number, op: string) => { const r = nodesOf(l); return count(many, (i) => r.at(n, `${k}${i}`, op)).filter((x): x is ColourNode => !!x); };
 export const clothOf = (l: ColourNode[], id: string) => { const n = l.find((x) => x.id === id); return n && !n.off ? nodesOf(l).at(n, 'sim', 'clothsim') ?? nodesOf(l).at(n, 'cloth', 'clothsim') : undefined; };
 /** What a cloth is made of and what it lies on, for whoever draws it in a scene. */
-export const wornBy = (l: ColourNode[], sim: ColourNode, now: number) => ({ skins: wires(l, sim, 'p', PIECES, 'clothpiece').map((p) => skinOf(l, p)), bodies: bodiesOf(l, sim, now), solids: solidsOf(l, sim).map((s) => s.shape) });
+export const wornBy = (l: ColourNode[], sim: ColourNode, now: number) => ({ skins: wires(l, sim, 'p', PIECES, 'clothpiece').map((p) => skinOf(l, p)), bodies: bodiesOf(l, sim, now), solids: solidsOf(l, sim, false).map((s) => s.shape) });
 export const clothTiming = (l: ColourNode[], sim: ColourNode): Timing => { const r = nodesOf(l); return { rate: RATE, speed: r.f(sim, 'speed'), before: r.f(sim, 'before'), idle: opt(sim, 'idle') === 1 }; };
 /** Stiffness on the slider, to newton metres. From a veil over cotton and denim to leather and card. */
 export const stiffOf = (x: number) => 1e-6 * 10 ** (Math.min(1, Math.max(0, x)) * 4), stiffAt = (y: number) => Math.min(1, Math.max(0, Math.log10(y / 1e-6) / 4));
@@ -90,14 +90,19 @@ export const clothWait = (l: ColourNode[], sim: ColourNode) => (!ready() && peop
 /** Each person as a mesh, at a moment. Memory is used again. */
 const shown = new Map<string, { at: string; x: Float32Array; n: Float32Array; speed: number }>();
 export const bodiesOf = (l: ColourNode[], sim: ColourNode, time: number) => { const b = ready(); return !b ? [] : peopleOf(l, sim).map((p) => { const at = JSON.stringify([time, p.moves]); let k = shown.get(p.id); if (!k) { if (shown.size > 8) shown.clear(); shown.set(p.id, (k = { at: '', x: new Float32Array(b.n * 3), n: new Float32Array(b.n * 3), speed: 0 })); } if (k.at !== at) { const q = pose(time, p.moves); skin(b, q, k.x, k.n); k.speed = q.speed; k.at = at; } return { ...k, firm: b.firm, quads: b.quads, rough: 0.5, colour: p.colour, dressed: p.moves.dressed, spin: p.moves.spin }; }); };
-const solidsOf = (l: ColourNode[], sim: ColourNode): Solid[] => wires(l, sim, 'x', 6, 'firesolid').map((n) => ({ shape: shapeOf(l, nodesOf(l).at(n, 'shape', 'fireshape') ?? plain('fireshape')), rough: 0.35 })).filter((s) => s.shape.kind !== 'picture');
+/** What a 3D Object is for cloth. A plane is a slab under what is seen of it. Its foot is at its place. */
+const blockOf = (l: ColourNode[], n: ColourNode): Thing => { const r = nodesOf(l), k = opt(n, 'kind'), flat = k === 5 || k === 6, [x, y, z] = r.v(n, 'size').map((q) => Math.max(5e-4, Math.abs(q) / 2)), [a, b, c] = r.v(n, 'pos'), turn = r.v(n, 'turn'), low = posed({ pos: [0, 0, 0], turn, size: [1, 1, 1] }).way([0, flat ? -SLAB : 0, 0]); return { kind: (['box', 'ball', 'tube', 'cone', 'ring', 'box', 'tube', 'prism'] as const)[k], pos: [a + low[0], b + low[1] + (flat ? 0 : y), c + low[2]], turn, size: k === 4 ? [x * (1 - r.f(n, 'hole')), y, z * (1 - r.f(n, 'hole'))] : [x, flat ? SLAB : y, z], soft: 0, rough: 0, grain: 1, pace: 0 }; }, SLAB = 0.06;
+/** Things with sharp edges are a hair larger for cloth than they look, because it goes round their corners in short straight pieces. */
+const gapOf = (l: ColourNode[], sim: ColourNode) => Math.min(0.03, ...wires(l, sim, 'p', PIECES, 'clothpiece').map((p) => Math.max(nodesOf(l).f(p, 'wide'), nodesOf(l).f(p, 'high')) / Math.max(4, nodesOf(l).f(p, 'detail')))), SHARP = ['box', 'tube', 'cone', 'prism'];
+const objectsOn = (l: ColourNode[], sim: ColourNode) => { const gap = gapOf(l, sim); return wires(l, sim, 'x', 6, 'object3d').map((n) => blockOf(l, n)).map((s) => (SHARP.includes(s.kind) && s.size[1] !== SLAB && Math.min(...s.size) > gap ? { ...s, size: s.size.map((x) => x + gap * 0.35) as V3 } : s)); };
+const solidsOf = (l: ColourNode[], sim: ColourNode, objects = true): Solid[] => [...wires(l, sim, 'x', 6, 'firesolid').map((n) => shapeOf(l, nodesOf(l).at(n, 'shape', 'fireshape') ?? plain('fireshape'))).filter((s) => s.kind !== 'picture'), ...(objects ? objectsOn(l, sim) : [])].map((shape) => ({ shape, rough: 0.35 }));
 /** How it is seen. Prints come from whoever draws it. */
 export const clothLook = (l: ColourNode[], id: string, now = 0): Omit<Look, 'prints'> => {
-  const r = nodesOf(l), n = l.find((x) => x.id === id) ?? plain('cloth'), sim = clothOf(l, id) ?? plain('clothsim'), wired = LAMPS.flatMap((x) => r.at(n, x, 'firelamp') ?? []), all = wired.length || n.ins?.lamp ? wired : [plain('firelamp')], suns = all.filter((u) => !opt(u, 'kind')), own = wires(l, sim, 'p', PIECES, 'clothpiece'), gap = Math.min(0.03, ...own.map((p) => Math.max(r.f(p, 'wide'), r.f(p, 'high')) / Math.max(4, r.f(p, 'detail'))));
+  const r = nodesOf(l), n = l.find((x) => x.id === id) ?? plain('cloth'), sim = clothOf(l, id) ?? plain('clothsim'), wired = LAMPS.flatMap((x) => r.at(n, x, 'firelamp') ?? []), all = wired.length || n.ins?.lamp ? wired : [plain('firelamp')], suns = all.filter((u) => !opt(u, 'kind')), own = wires(l, sim, 'p', PIECES, 'clothpiece'), gap = gapOf(l, sim);
   const lamps = all.map((u): Lamp => ({ kind: (['sun', 'lamp', 'spot'] as const)[opt(u, 'kind')], round: r.f(u, 'round'), up: r.f(u, 'up'), pos: r.v(u, 'pos'), aim: r.v(u, 'aim'), cone: r.f(u, 'cone'), edge: r.f(u, 'soft'), colour: r.c(u, 'col'), power: r.f(u, 'power') * 0.55, forward: 0 }));
   return { skins: own.map((p) => skinOf(l, p)), lamps, sky: suns.length ? (suns.map((u) => r.c(u, 'sky').map((x) => x * r.f(u, 'skypow') * 1.1)).reduce((a, b) => a.map((x, i) => x + b[i])) as V3) : [0.04, 0.04, 0.04], eye: cameraOf(l, id), body: bodyOf(l, id), stage: r.v(sim, 'size').map((x) => Math.max(0.1, x)) as V3, exposure: r.f(n, 'expo'), shadow: r.f(n, 'dark'), floor: opt(sim, 'floor') === 1,
     // Things with sharp edges are drawn a hair smaller, because cloth goes round their corners in short straight pieces.
-    bodies: bodiesOf(l, sim, now), things: solidsOf(l, sim).map(({ shape: s }) => (['box', 'tube', 'cone'].includes(s.kind) && Math.min(...s.size) > gap ? { ...s, size: s.size.map((x) => x - gap * 0.35) as V3 } : s)), show: (['hidden', 'cut', 'seen'] as const)[opt(n, 'things')], thick: Math.max(0.001, ...own.map((p) => r.f(fabricOf(l, p), 'thick'))), time: 0 };
+    bodies: bodiesOf(l, sim, now), things: solidsOf(l, sim).map(({ shape: s }) => (SHARP.includes(s.kind) && s.size[1] !== SLAB && Math.min(...s.size) > gap ? { ...s, size: s.size.map((x) => x - gap * 0.35) as V3 } : s)), show: (['hidden', 'cut', 'seen'] as const)[opt(n, 'things')], thick: Math.max(0.001, ...own.map((p) => r.f(fabricOf(l, p), 'thick'))), time: 0 };
 };
 /** How each print lies on its piece. */
 export const fitsOf = (l: ColourNode[], id: string): { fit: 'stretch' | 'cover' | 'inside'; many: number; cut: boolean }[] => { const sim = clothOf(l, id); return sim ? wires(l, sim, 'p', PIECES, 'clothpiece').map((n) => ({ fit: (['stretch', 'cover', 'inside'] as const)[opt(n, 'kind') === 3 ? 0 : opt(n, 'fit')], many: Math.round(nodesOf(l).f(n, 'many')), cut: opt(n, 'kind') === 3 })) : []; };
