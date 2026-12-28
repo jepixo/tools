@@ -163,9 +163,10 @@ fn main(${EACH_}){${DROP_}var d=P[i];let p=d.x;var was=vec3f(0.);var now=vec3f(0
   // Only where it runs into something slower does it look ahead, or in a long step it would be inside before it is held back.
   let quick=length(now);let ahead=flow2(clamp(p+now*Q.DT*.5,vec3f(1.),vec3f(N)-1.));var go=mix(now,ahead,smoothstep(.06,.25,1.-dot(ahead,now)/max(quick*quick,1e-3))*smoothstep(.3,1.,quick*Q.DT));for(var s=0;s<3;s++){var q=p-.5;q[s]+=.5;let i0=floor(q);let t=q-i0;for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);let w=mix(1.-t,t,vec3f(o));go[s]+=w.x*w.y*w.z*V[at(vec3i(i0)+o)][s];}}
   // A bump as small as a cube is too small for the grid to feel its bend, but surface tension takes it back at once, unless it is quick enough to tear off (Weber number above 8).
-  var held=0.;if(Q.PULL>0.&&full<.8){let a=soft(p);if(a<.42){let e=vec2f(.7,0.);var n=vec3f(soft(p+e.xyy)-soft(p-e.xyy),soft(p+e.yxy)-soft(p-e.yxy),soft(p+e.yyx)-soft(p-e.yyx));let l=length(n);if(l>.05){n/=l;let i=p+n*1.6;if(soft(i)>.55){let away=max(0.,-dot(d.v-flow2(i),n));held=smoothstep(.42,.28,a)*(1.-smoothstep(.6,1.,away*away*Q.DT/(8.*Q.PULL)));go+=n*held*min(.4/Q.DT,.5*sqrt(Q.PULL/Q.DT));v=mix(v,now,held);}}}}
+  // What is torn off gathers into round drops in the same way.
+  var held=0.;var pull=vec3f(0.);if(Q.PULL>0.&&full<.8){let a=soft(p);if(a<.42){let e=vec2f(.7,0.);var n=vec3f(soft(p+e.xyy)-soft(p-e.xyy),soft(p+e.yxy)-soft(p-e.yxy),soft(p+e.yyx)-soft(p-e.yyx));let l=length(n);if(l>.01){n/=l;let i=p+n*1.6;let quick_=min(.4/Q.DT,.5*sqrt(Q.PULL/Q.DT));if(soft(i)>.55){let away=max(0.,-dot(d.v-flow2(i),n));held=smoothstep(.42,.28,a)*(1.-smoothstep(.6,1.,away*away*Q.DT/(8.*Q.PULL)));pull=n*held*quick_;v=mix(v,now,held);}else{let k=smoothstep(.01,.12,l)*smoothstep(.42,.3,a);pull=n*k*quick_*.6;v=mix(v,now,k*.5);}}}}
   // What flies alone goes its own way.
-  if(full<.35){let k=max(held,smoothstep(.1,.35,full));go=mix(v,go,k);for(var s=0;s<3;s++){C[s]*=k;}}var q=p+go*Q.DT;
+  if(full<.35){let k=max(held,smoothstep(.1,.35,full));go=mix(v,go,k);for(var s=0;s<3;s++){C[s]*=k;}}var q=p+(go+pull)*Q.DT;
   // The ground holds back a film on it, and the more so the thinner it is.
   if(Q.LO.y>.5&&p.y<2.6){let e=clamp(some(vec3f(p.x,1.5,p.z)),.15,3.)*Q.H;let k=exp(-Q.DT*3e-6/(e*e));v=vec3f(v.x*k,v.y,v.z*k);q=vec3f(mix(p.x,q.x,k),q.y,mix(p.z,q.z,k));}
   if(Q.SPREAD>0.&&Q.CROWD<=0.&&full>1.05){let e=vec2f(1.,-1.);let g=e.xyy*some(p+e.xyy*.5)+e.yyx*some(p+e.yyx*.5)+e.yxy*some(p+e.yxy*.5)+e.xxx*some(p+e.xxx*.5);q-=clamp(g*Q.SPREAD,vec3f(-.1),vec3f(.1));}
