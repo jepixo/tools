@@ -1,6 +1,6 @@
 # Cloth
 
-Cloth inside the node graph of the Video Studio: it falls, folds, touches itself, stretches, tears and is sewn. It runs live, and it can be baked like fire and water. While somebody watches, a worker takes the steps beside the picture. Exports and exact pictures take them in order on the page, so they are always the same.
+Cloth inside the node graph of the Video Studio: it falls, folds, touches itself, stretches, tears and is sewn. It runs live, and it can be baked like fire and water. While somebody watches, a worker takes the steps ahead of the film (see The player). Exports and exact pictures take them in order on the page, so they are always the same.
 
 ## Nodes
 Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams sew two pieces together, Tear Lines say where one gives way, Forces and Solids are those of fire, and so are Lights, Camera and Shapes.
@@ -38,6 +38,19 @@ Each point of the cloth finds the closest piece of its skin once a step, and tre
 - Silk shines along its threads in its own colour, velvet at its edge, and thin cloth lets light through.
 - Hems have a turned edge and stitches.
 - A torn edge ends along a line of its own that wanders inside the last row of squares, with loose threads that stand out of it. `cloth/fray.ts` makes a small map of how close each place is to a tear, and the graphics card draws the rest. Frays says how long the threads are; leather has none.
+
+## The player (`cloth/reel.ts`, `cloth/desk.ts`, `cloth/news.ts`)
+The player does not step cloth picture by picture. A worker works the film out from its start and up to twelve seconds ahead, and sends every second step back: 16 bits for each coordinate, seven bytes a point. `Reel` keeps them, up to 48 MB on a touch device and 220 MB elsewhere, and shows the moment that belongs to the film's time, between two kept ones where needed. So the first pass, running back and playing again all show what an export shows: in a check of six setups no point was off by more than 0.011 mm at the steps that are kept.
+
+- Where a step takes more than 11 ms, a quick cloth with 45 to 80 percent of the points along a side runs in front, and the fine one takes its place once it is far enough. Folds of the quick one differ a little. When the film stands still, the fine one is shown as soon as it is there.
+- When even the quick one is behind, the newest moment is shown, and the mannequin stands where it stood at that moment. A scene is drawn without its cloth rather than not at all.
+- A knob that is turned while the film plays lets the cloth go on from where it is. At the next pass, or when the film stands still, it is worked out from the start again.
+- A finger that pulls, and a simulation that moves on while paused, start a cloth of their own from the moment that is seen.
+- A worker that does not answer within 1.5 seconds is left alone, and the page does the work in small lots. If it answers later, it takes over. The player says when this is so, how far the cloth is, and when a mannequin could not be loaded or a cloth failed.
+
+Milliseconds a step in Chrome on GitHub's machine, whose processor also draws the picture there, with the worker made twice as slow, fine and quick: hero in a cape 41.5 (3,355 points) and 8.6 (700), mannequin in a T-shirt 15.5 and 9.3, cloth over a ball 8 and 4.1, flag 3.2. With everything four times slower the hero takes 137 and 21, so there even the quick one is behind on the first pass and right on the next.
+
+`e2e/studio/cloth-live.spec.ts` presses play on a page as large as a phone and looks for the cape, the person and movement: right away, after the film stood still, and with a worker that stays silent. Before this, the last of them showed nothing at all.
 
 ## In a 3D Scene (`render/scenes.ts`)
 Wire a Cloth Simulation into `Cloth simulation` of a 3D Scene, and it is drawn there in every look, with torn edges and nets. A 3D Object has two outputs: `Thing` goes into the scene, `Solid` into the simulation, and then cloth falls on it right where it is seen. An object of which only `Solid` is wired holds cloth up and is not seen. Boxes, tubes, cones and prisms are a hair larger for cloth than they look (0.35 of the distance from point to point), because cloth goes round their corners in short straight pieces. A plane is a slab of 12 cm under what is seen of it. Two ready-made scenes show it: Cloth over things in 3D, and Pillow in 3D.
