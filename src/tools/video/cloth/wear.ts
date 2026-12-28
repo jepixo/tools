@@ -23,7 +23,7 @@ class Pattern {
   done(gap: number, ends: [number[], number[]]): Laid {
     const rim: number[] = []; for (const { o, nx, ny, rib, soft, across } of this.grids) { const all_ = rib && rib[0] <= 0 && rib[1] >= ny, [lo, hi] = !rib ? [0, ny] : rib[0] > 0 ? [0, rib[0]] : [rib[1], ny]; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = (a: number) => this.uv[(o + j * (nx + 1) + a) * 2], v = (b: number) => this.uv[(o + b * (nx + 1) + i) * 2 + 1]; rim.push(all_ || (rib && (j < lo || j > hi)) ? RIB : Math.min((u(i) - u(0)) * soft, (u(nx) - u(i)) * soft, Math.abs(v(j) - v(lo)), Math.abs(v(hi) - v(j)), ...across.map((r) => Math.abs(v(r) - v(j))))); } }
     const had = new Map<string, number>(), all = new Map<string, number[]>(), sewn: [number, number][] = []; for (let i = 0; i < this.x.length / 3; i++) { const key = [0, 1, 2].map((k) => Math.round(this.x[i * 3 + k] * 1e4)).join(), a = had.get(key); if (a !== undefined) sewn.push([a, i]); had.set(key, i); all.set(key, [...(all.get(key) ?? []), i]); }
-    return { x: this.x, uv: this.uv, at: this.at, quads: this.quads, strands: [], girths: [], ends, gap, shaped: true, sewn, rim, ease: this.ease, corners: [...all.values()].filter((l) => l.length > 2).flat() };
+    return { x: this.x, uv: this.uv, at: this.at, quads: this.quads, strands: [], girths: [], ends, gap, shaped: true, sewn, rim, ease: this.ease, panels: this.grids, corners: [...all.values()].filter((l) => l.length > 2).flat() };
   }
 }
 

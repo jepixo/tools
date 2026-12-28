@@ -2,7 +2,8 @@ import { type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { FABRICS } from '../../src/tools/video/cloth/fabrics';
 import { dress, sewShirt, shirtOf, weigh } from '../../src/tools/video/cloth/dress';
-import { clothAt, piecesOf } from '../../src/tools/video/cloth/nodes';
+import { clothAt, flatOf, piecesOf } from '../../src/tools/video/cloth/nodes';
+import { moved, placeOn, reachOf, readCut, type Cutting } from '../../src/tools/video/cloth/pattern';
 import type { ColourNode } from '../../src/tools/video/nodes';
 import '../../src/tools/video/render/nodes';
 import { pose, readBody, skin } from '../../src/tools/video/cloth/person';
@@ -149,4 +150,28 @@ for (const id of ['jacket', 'puffer']) test(`the jeans stay under the ${id} whil
 test('a flag waves, but does not tremble from picture to picture', () => {
   const all = ready('flag'), last: Float32Array[] = []; let sum = 0, many = 0; for (let t = 0; t <= 180; t++) { const c = all.to(t); last.push(c.x.slice(0, c.m.n * 4)); if (last.length > 5) last.shift(); if (t < 60) continue; const [a, b, d, e, f] = last; for (let i = 0; i < c.m.n; i++) { sum += Math.hypot(...[0, 1, 2].map((k) => (a[i * 4 + k] - 4 * b[i * 4 + k] + 6 * d[i * 4 + k] - 4 * e[i * 4 + k] + f[i * 4 + k]) / 16)); many++; } }
   /* Metres that a point is off a smooth way. It was twice as much when the wind lifted every ripple at once. */ expect(sum / many).toBeLessThan(0.0045);
+});
+test('clothes are taken in at one place, and let out at another', () => {
+  test.setTimeout(240_000); /* How wide a piece is between two heights, in the middle of the body. */ const wide = (c: Solver, piece: number, low: number, high: number) => { const l = points(c, piece).filter((p) => p[1] > low && p[1] < high && Math.abs(p[0]) < 0.3); return Math.max(...l.map((p) => p[2])) - Math.min(...l.map((p) => p[2])); }, around = (id: string, v: Record<string, number>, low: number, high: number) => wide(ready(id, v).to(100), 0, low, high);
+  const waist = [0, 1, 2].map((x) => around('jacket', { 'g.waist': x }, 0.98, 1.05)); expect(waist[0]).toBeLessThan(waist[1] - 0.03); expect(waist[2]).toBeGreaterThan(waist[1]);
+  /* Nothing changes elsewhere, and a dial that rests changes nothing at all. */ const chest = [0, 1].map((x) => around('jacket', { 'g.waist': x }, 1.25, 1.32)); expect(Math.abs(chest[0] - chest[1])).toBeLessThan(0.05); const a = ready('jacket', { 'g.waist': 1 }).to(40), b = ready('jacket').to(40); expect(Array.from(a.x)).toEqual(Array.from(b.x));
+});
+test('clothes are laid flat, and cut anew where an outline was moved', () => {
+  test.setTimeout(240_000); const l = settled(drape([newNode()], CLOTH_SETS.find((x) => x.id === 'trousers')!).list), legs = l.find((n) => n.op === 'clothpiece')!, sim = l.find((n) => n.op === 'clothsim')!, all = flatOf(l, legs); expect(all.map((p) => p.name)).toEqual(['Right front leg', 'Right back leg', 'Left front leg', 'Left back leg']); expect(all[0].twin).toEqual({ name: 'Left front leg', flip: true });
+  /* Threads are as long flat as they are worn, but for a little that no body allows. */ const made = piecesOf(l, sim)[0].laid!, reach = reachOf(made), p = made.panels![0], at = placeOn(all[0]); let off = 0; for (let j = 0; j < p.ny; j++) { const a = at(0.5, j / p.ny), b = at(0.5, (j + 1) / p.ny), i = p.o + j * (p.nx + 1) + p.nx / 2; off += Math.abs(Math.hypot(a[0] - b[0], a[1] - b[1]) / reach(Math.floor(i), Math.floor(i) + p.nx + 1) - 1) / p.ny; } expect(off).toBeLessThan(0.06);
+  /* Shorts: the hems of both legs go up, on both sides of the body. */ let c: Cutting = { pieces: {} }; for (const name of ['Right front leg', 'Right back leg']) for (const t of [0, 1]) c = moved(c, all, name, { side: 0, t, by: [0, 40] }); expect(Object.keys(c.pieces).length).toBe(4); expect(readCut(JSON.stringify(c))).toEqual(c); expect(readCut('{"pieces":{"a":{"moves":[{"side":9}]}}}')).toEqual({ pieces: {} });
+  const cut = [...l.map((n) => (n === legs ? { ...n, ins: { ...n.ins, cut: 'paper:t' } } : n)), { ...newNode(), id: 'paper', kind: 'shade', op: 'clothcut', ins: {}, say: { cut: JSON.stringify(c) } } as ColourNode], less = piecesOf(cut, sim)[0].laid!; expect(Math.min(...less.x.filter((_, i) => i % 3 === 1))).toBeGreaterThan(0.42); expect(less.panels![0].ny).toBeLessThan(p.ny - 5);
+  /* An empty pattern changes nothing. */ expect(piecesOf(cut.map((n) => (n.id === 'paper' ? { ...n, say: {} } : n)), sim)[0].laid!.x).toEqual(made.x);
+  /* A longer front of a jacket is still sewn to its sleeves stitch by stitch, also when there are few points. */ const J = settled(drape([newNode()], CLOTH_SETS.find((x) => x.id === 'jacket')!).list), worn = J.find((n) => n.op === 'clothpiece' && flatOf(J, n).length === 6)!, sew = J.find((n) => n.op === 'clothsim')!, F = flatOf(J, worn); let long: Cutting = { pieces: {} }; for (const g of F[0].grips.filter((g) => g.side === 0)) long = moved(long, F, F[0].name, { side: 0, t: g.t, by: [0, -11] });
+  const J2 = [...J.map((n) => (n === worn ? { ...n, ins: { ...n.ins, cut: 'paper' } } : n)), { ...newNode(), id: 'paper', kind: 'shade', op: 'clothcut', ins: {}, say: { cut: JSON.stringify(long) } } as ColourNode], holes = (l: ColourNode[], share: number) => { const m = piecesOf(l, sew, [], share).map((x) => x.laid!).find((x) => x.panels!.length === 6)!, of = (i: number) => m.panels!.findLastIndex((q) => i >= q.o); return m.sewn!.filter(([a, b]) => of(a) !== of(b) && Math.max(of(a), of(b)) > 3).length; }; for (const share of [1, 0.5]) expect(holes(J2, share)).toBe(holes(J, share));
+});
+
+at(['desktop', 'upright'], () => {
+  test('the pattern of trousers opens from their node, and a hem pulled down makes both legs longer, in one step back', async ({ vid: page }) => {
+    test.setTimeout(180_000); await black(page); page.setDefaultTimeout(60_000); await lay(page, [sh('denim', 'clothfabric'), sh('jeans', 'clothpiece', { fabric: 'denim' }, { kind: 11 }, { open: true }), { id: 'z', v: {}, from: ['in'], out: true }]); await show(page);
+    await box(page, 'jeans').getByRole('button', { name: 'Open the pattern' }).evaluate((b: HTMLElement) => b.click()); const table = page.locator('.ct-table:visible'); await table.waitFor(); await expect(table.locator('.ct-piece')).toHaveCount(2); await expect(table.locator('.ct-name').first()).toHaveText('Front leg ×2'); /* On a phone a piece is tapped first, and comes closer. */ if (page.viewportSize()!.width < 600) { await expect(table.locator('.ct-grip')).toHaveCount(0); await table.locator('.ct-piece').first().click(); } else await expect(table.locator('.ct-grip').first()).toBeVisible();
+    const cut = async (): Promise<Cutting> => readCut((await nodes(page)).find((n) => n.op === 'clothcut')?.say?.cut), hem = await table.locator('g > path.ct-grab').first().evaluate((e) => { const q = e as SVGPathElement, p = q.getPointAtLength(q.getTotalLength() * 0.3), m = q.getScreenCTM()!; return [p.x * m.a + m.e, p.y * m.d + m.f]; });
+    await page.mouse.move(hem[0], hem[1]); await page.mouse.down(); await page.mouse.move(hem[0], hem[1] - 40, { steps: 4 }); await expect(page.locator('.ct-says:visible')).toContainText('Moved'); await page.mouse.up(); await expect.poll(async () => Object.keys((await cut()).pieces).sort()).toEqual(['Left front leg', 'Right front leg']); const a = await cut(); for (const l of Object.values(a.pieces)) for (const m of l.moves!) expect(m.by[1]).toBeGreaterThan(3); await expect(table.locator('.ct-was')).toHaveCount(1); expect((await nodes(page)).find((n) => n.id === 'jeans')!.ins.cut).toBeTruthy();
+    await undo(page); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'clothcut')).toBe(false);
+  });
 });

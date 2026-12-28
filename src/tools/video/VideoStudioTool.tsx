@@ -58,7 +58,7 @@ import type { Doc } from '../../studio/model';
 const DrawHost = lazy(() => import('./Sketch').then((m) => ({ default: m.DrawHost })));
 /** Editors that need more height than the space over the timeline when a phone lies on its side. */
 const onAll = (p: Project, id: string, on: <T extends Layer>(c: T) => T): Project => (id === 'whole' ? { ...p, whole: on(wholeOf(p)) } : { ...p, clips: p.clips.map(on), texts: p.texts.map(on) });
-const BIG = new Set([...COLOUR, 'effects', ...AUDIO, 'curves', 'scopes', 'project', 'export']);
+const BIG = new Set([...COLOUR, 'effects', ...AUDIO, 'curves', 'scopes', 'pattern', 'project', 'export']);
 /** Scrolls the row of keys to the one that is open. */
 const inView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', inline: 'center' });
 export const VideoStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) => {

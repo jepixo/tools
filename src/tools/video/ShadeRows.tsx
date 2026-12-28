@@ -1,5 +1,5 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
-import { IconFolderOpen, IconLogout2, IconArrowsLeftRight, IconArrowsHorizontal, IconChevronDown, IconFlame, IconMinus, IconPlus, IconRotateClockwise2, IconX } from '@tabler/icons-react';
+import { IconFolderOpen, IconLogout2, IconArrowsLeftRight, IconArrowsHorizontal, IconChevronDown, IconFlame, IconMinus, IconScissors, IconPlus, IconRotateClockwise2, IconX } from '@tabler/icons-react';
 import { cx, toast } from '../../ui';
 import { menu, type Acts } from '../media/Ctx';
 import { clamp } from '../media/kit';
@@ -7,6 +7,7 @@ import { Select } from '../media/Select';
 import { CurveBody, afresh, useGrade, usePicture, type Grade } from './colour';
 import { FIRE_LOOKS, lookNode } from './fire/presets';
 import { FABRICS } from './cloth/fabrics';
+import { garmentOf } from './cloth/garment';
 import { fabricNode } from './cloth/presets';
 import { above, heart, plainRef, portName, shown } from './group';
 import { STUFFS, matterNode } from './render/presets';
@@ -81,6 +82,7 @@ export const ShadeRow: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: Col
   const acts = (): Acts => [!!key && !!outer && { name: stays ? `Take it off the outside of ${labelOf(outer, g.nodes)}` : `Put it on the outside of ${labelOf(outer, g.nodes)}`, off: !!x.door && x.fed, icon: <IconLogout2 size={17} />, run: () => g.edit((l) => shown(l, outer.id, side, key)) }, x.open !== undefined && { name: x.open ? 'Fold' : 'Unfold', run: turn }, !!ids.length && { name: 'Reset', icon: <IconRotateClockwise2 size={17} />, run: () => afresh({ ...g, node: n, at: g.nodes.findIndex((q) => q.id === n.id) }, x.dials!.map((d) => d.id), (q) => q) }];
   if (x.shade === 'pick') return <div className="nr-extra is-line" style={style}><Pick g={g} n={n} name={x.name} /></div>;
   if (x.shade === 'enter') return <div className="nr-extra is-line" style={style}><button type="button" className="nr-act" onClick={() => { s.setColour({ into: n.id, node: heart(g.nodes, n.id) ?? NONE }); }}><IconFolderOpen size={13} />Open the group</button></div>;
+  if (x.shade === 'table') return <div className="nr-extra is-line" style={style}><button type="button" className="nr-act" onClick={() => { const worn = garmentOf(g.nodes, n); s.select(sel); s.setColour({ node: NONE }); s.show('pattern', worn && { node: worn.id }); }}><IconScissors size={13} />Open the pattern</button></div>;
   if (x.shade === 'out') return <div className="nr nr-sock is-out" style={style} {...(key ? menu(acts, x.name) : {})}><span>{x.name}</span>{port}</div>;
   if (x.shade === 'fold') return <button type="button" className={cx('nr-tile', x.used && 'is-used')} data-tile={x.id} aria-expanded={x.open} style={{ paddingLeft: 9 }} onPointerDown={(e) => e.stopPropagation()} onClick={turn} {...menu(acts, x.name)}><IconChevronDown size={13} /><span>{x.name}</span>{x.used && <i />}</button>;
   if (x.shade === 'ramp') return <div className="nr-extra is-ramp" style={style} {...menu(acts, x.name)}><Ramp s={s} sel={sel} n={n} dials={x.dials!} at={Number(x.id)} flip={flip} /></div>;
