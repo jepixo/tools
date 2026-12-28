@@ -3,7 +3,7 @@ import type { ColourNode } from '../nodes';
 import type { Ask, Shot } from '../fire/fires';
 import type { Card, Tex } from '../fire/grid';
 import { turned } from '../fire/look';
-import { bodyOf } from '../fire/nodes';
+import { kinOf, bodyOf } from '../fire/nodes';
 import { CLOTH, ClothWork } from '../cloth/cloths';
 import { Fine } from '../cloth/fine';
 import { stitchOf, WEAVES } from '../cloth/look';
@@ -34,7 +34,12 @@ export class SceneWork implements Work {
   private made = 0; private renderer: Renderer; private cloth?: ClothWork; private water?: WaterWork; private blaze?: Blaze; private skin?: Skin; private skinned?: Skinned; private skinnedAt = -1; private fine?: Fine; private low = new Fine(0); private nets: { net: Net; low: Net }[] = []; private people: Net[] = []; /** Where each sheet is torn. */ private rips: (Flat | undefined)[] = []; private solids = new Map<string, Net>(); private prints: { shot: Shot; tex: Tex; made: number; mean: V3 }[] = []; private count = 1; private seen?: object; private seenAt = -1; private stood: string[] = []; open = false; rough = false;
   constructor(private card: Card) { this.renderer = new Renderer(card.g, small()); }
   get steps() { return this.made; } get away() { return !!this.cloth?.away; } get said() { return this.cloth?.said; } get held() { return !!this.cloth?.held; }
-  reset() { this.made = 0; this.cloth?.reset(); this.water?.reset(); this.blaze?.reset(); this.skinned = this.drawing = undefined; this.skinnedAt = -1; }
+  /** How far water and fire are, each by itself, and what they were made of. */ private at = { water: 0, fire: 0 }; private made_ = { water: '', fire: '' }; private graph?: unknown;
+  private partsOf(l: ColourNode[], q: Ask) { const at = q.moving ? q.at(q.from) : l, u = waterIn(at, q.step.id), f = fireIn(at, q.step.id), of = (id?: string) => (id ? JSON.stringify([kinOf(at, id).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins]), q.moving ?? 0]) : ''); return { water: of(u?.sim.id), fire: of(f?.id) }; }
+  reset(now?: Parameters<Work['reset']>[0]) {
+    this.made = 0; this.cloth?.reset(); const own = now && this.partsOf(now.l, now.q), stays = (k: 'water' | 'fire') => !!own && !!own[k] && own[k] === this.made_[k] && this.at[k] <= now!.want;
+    if (!stays('water')) { this.water?.reset(); this.at.water = 0; } if (!stays('fire')) { this.blaze?.reset(); this.at.fire = 0; } this.skinned = this.drawing = undefined; this.skinnedAt = -1;
+  }
   drop() { this.cloth?.drop(); this.water?.drop(); this.blaze?.drop(); this.skin?.drop(); this.renderer.drop(); this.card.free(...this.prints.map((p) => p?.tex)); }
   /** Cloth is worked out ahead. Whatever else is in the scene takes its steps here. */
   film(l: ColourNode[], q: Ask, sig: string) {
@@ -43,9 +48,11 @@ export class SceneWork implements Work {
     if (mark) this.bare = 0; else this.bare ||= performance.now(); return { mark: mark || (performance.now() - this.bare > 400 ? 'bare' : ''), all: !rest, sure, waits };
   }
   private words = { sig: '', own: '' }; private bare = 0;
-  step(l: ColourNode[], q: Ask, time: number, dt: number) { this.made++; if (clothIn(l, q.step.id)) (this.cloth ??= new ClothWork(this.card)).step(l, q, time, dt); else { this.cloth?.drop(); this.cloth = undefined; }
-    const u = waterIn(l, q.step.id); if (u) { const ask = { ...q, step: { ...q.step, id: u.id } }; (this.water ??= new WaterWork(this.card, u.l, u.sim, ask)).step(u.l, ask, time, dt); } else if (this.water) { this.water.drop(); this.water = undefined; this.skinned = undefined; this.skinnedAt = -1; }
-    const f = fireIn(l, q.step.id); if (f) (this.blaze ??= new Blaze(this.card)).step(l, f, time, dt); else { this.blaze?.drop(); this.blaze = undefined; } }
+  step(l: ColourNode[], q: Ask, time: number, dt: number) {
+    this.made++; if (this.graph !== q.at || !this.at.water || !this.at.fire) { this.graph = q.at; const own = this.partsOf(l, q); /* Changed under way: it is neither what it was nor what it is now. */ for (const k of ['water', 'fire'] as const) if (!this.at[k]) this.made_[k] = own[k]; else if (this.made_[k] !== own[k]) this.made_[k] = ''; }
+    if (clothIn(l, q.step.id)) (this.cloth ??= new ClothWork(this.card)).step(l, q, time, dt); else { this.cloth?.drop(); this.cloth = undefined; }
+    const u = waterIn(l, q.step.id); if (u) { if (this.at.water < this.made) { this.at.water++; const ask = { ...q, step: { ...q.step, id: u.id } }; (this.water ??= new WaterWork(this.card, u.l, u.sim, ask)).step(u.l, ask, time, dt); } } else if (this.water) { this.water.drop(); this.water = undefined; this.at.water = 0; this.skinned = undefined; this.skinnedAt = -1; }
+    const f = fireIn(l, q.step.id); if (f) { if (this.at.fire < this.made) { this.at.fire++; (this.blaze ??= new Blaze(this.card)).step(l, f, time, dt); } } else { this.blaze?.drop(); this.blaze = undefined; this.at.fire = 0; } }
   /** Water as a thing. While a film plays its net may be a picture old, because the graphics card is not kept waiting. */
   private wet(l: ColourNode[], q: Ask, all: Float32Array): Thing[] {
     const u = waterIn(l, q.step.id), { water } = this; if (!u || !water) return []; const v = viewIn(u.l, u.id), k = v.stuff, live = q.how === 'live';
