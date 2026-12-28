@@ -184,3 +184,10 @@ Read, not copied. No code of Blender is in here: Eevee and Blender are under the
 - Sixteen textures is all a shader may read. A scene only puts in the code of what is in it.
 - Speeds are only true when measured on a real device. The machines that build this have no graphics chip.
 - Dec 28, on a phone (Mali-G610, 1280 by 720): the same scene ran at 54 with the quick cloth and at 31 with the fine one, so points cost there. While a film plays, a phone now draws a sheet with the points that move, each put onto the smooth surface, and not with four times as many. Which points make a triangle goes to the graphics chip once, not with every picture.
+
+## Open
+
+- Water's WebGPU engine: its saved moments (a jump back) are not checked on a real graphics chip yet. Those of the WebGL engine are.
+- Exports of Realistic in 16 pieces are not checked on a Mac yet, where one frame in one go had lost the graphics chip.
+- A scene that stands on a Tracker takes its light from the scene, not from the film: it is turned by hand.
+- A few light points stay on creases of cloth, and seams need the lap of the newest cloth.
