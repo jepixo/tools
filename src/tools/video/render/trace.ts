@@ -1,7 +1,7 @@
 import { Focus } from './focus';
-import { type Gpu, HEAD, type Tex, type Val } from './gpu';
+import { type Gpu, HEAD, type Tex, type Val, once } from './gpu';
 import { BOUNCE, FILM, GATHERED, GRAIN, LAMPS, POINT, ROOM } from './light';
-import { isCloth, MOST, TABLE, tabled } from './later';
+import { BURNING, isCloth, MOST, TABLE, tabled } from './later';
 import { SURFACE } from './real';
 import { CELLS, type Around } from './room';
 import type { Scene } from './scene';
@@ -18,10 +18,11 @@ uint owen(uint x,uint s){x=flip(x);x+=s;x^=x*0x6c50b47cu;x^=x*0xb82f1e52u;x^=x*0
 vec2 dice(){uint s=mix32(SEEDP+SEEDD*0x9e3779b9u);SEEDD++;uint i=owen(SEEDI,s),y=0u,v=0x80000000u,j=i;for(int k=0;k<32&&j!=0u;k++){if((j&1u)!=0u)y^=v;j>>=1;v^=v>>1;}return vec2(owen(flip(i),mix32(s^0xa511e9b3u))>>8,owen(y,mix32(s^0x63d83595u))>>8)/16777216.;}
 `;
 /** The first look: where each point is, which way it faces, and what it is made of. */
-const FIRST = (cloth: boolean, holed: boolean) => `${HEAD}${POINT}${TURN}${SURFACE(cloth, false, holed)}uniform float ID,PASS;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;
+const FIRST_ = (cloth: boolean, holed: boolean) => `${HEAD}${POINT}${TURN}${SURFACE(cloth, false, holed)}uniform float ID,PASS;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;
 void main(){Pt s=surface();if(s.sheer>0.${holed ? '||HOLE<1.' : ''}){float f=abs(dot(s.g,s.v)),see=mix(1.-s.sheer,1.,pow(1.-f,2.5))${holed ? '*HOLE' : ''},r=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy)+PASS*5.588238,vec2(.06711056,.00583715))));if(r>see)discard;}
   vec3 x=spin(s.n),y=cross(s.n,x);float turn=fract(atan(dot(s.t,y),dot(s.t,x))/3.14159265+1.);o0=vec4(s.p,1.+ID+turn*.99);o1=vec4(fold(s.n),fold(s.g));o2=vec4(sqrt(clamp(s.base,0.,1.)),s.metal);o3=vec4(s.rough,s.fuzz,s.silk,s.through);}`;
-const WALK = `${HEAD}${GRAIN}${POINT}${TURN}${ROOM}uniform sampler2D ROOM0,PICKS;${BOUNCE}${LAMPS}${RAYS}${TABLE}${GATHERED}${DICE}
+const FIRST = once(FIRST_);
+const WALK = `${HEAD}${GRAIN}${POINT}${TURN}${ROOM}uniform sampler2D ROOM0,PICKS;${BOUNCE}${LAMPS}${RAYS}/*FIRE*/${TABLE}${GATHERED}${DICE}
 in vec2 u;uniform sampler2D G0,G1,G2,G3;uniform vec3 EYE,AX,AY,AZ;uniform vec2 JIT;uniform int PASS,TIMES,BEHIND,CATCH;uniform float DARK,SLIP;layout(location=0) out vec4 o;layout(location=1) out vec4 alb;layout(location=2) out vec4 gui;
 vec3 cone(vec3 z,float tan_,vec2 r){vec3 x=spin(z),y=cross(z,x);float a=r.x*6.2831853,q=sqrt(r.y)*tan_;return normalize(z+(x*cos(a)+y*sin(a))*q);}
 /** One side the surroundings mostly shine from, and how likely it was. */
@@ -63,7 +64,8 @@ void main(){ivec2 px=ivec2(gl_FragCoord.xy);SEEDP=mix32(uint(px.x)+mix32(uint(px
     LEFT_=id;CLOSE_=SLIP*.05;Hit h=meet(from,ray,1e4,dice().x);LEFT_=-1;float e2=below(from,ray);if(!soft_){vec4 y=burning(from,ray,e2>0.?min(e2,h.t):h.t);sum+=thr*y.rgb;thr*=1.-y.a;}if(id>=0&&dot(ray,s.g)<0.&&h.stuff>=0)thr*=exp(-TT(2,id).w*(1.-TT(0,id).rgb)*h.t*3.);if(e2>0.&&e2<h.t&&fades(from+ray*e2)>.01&&CATCH==0){id=-1;s=earth();s.p=from+ray*e2;s.n=s.g=vec3(0.,ray.y<0.?1.:-1.,0.);s.t=vec3(1.,0.,0.);s.v=-ray;continue;}
     if(h.stuff<0){if(straight&&!soft){cover=1.-dot(thr,vec3(.3333));break;}sum+=thr*(b==0&&!soft&&BEHIND>0?backdrop(ray):min(around(ray).rgb,vec3(soft?6.:60.)));break;}id=h.stuff;s=made(id);s.p=from+ray*h.t;s.v=-ray;s.n=h.n;s.g=h.g;if(s.clear<.5&&dot(s.g,ray)>0.){s.g=-s.g;s.n=-s.n;}s.t=spin(s.n);}
   if(!(sum.r+sum.g+sum.b<1e6))sum=vec3(0.);o=vec4(mix(back,sum,fog),cover);}`;
-const CLOUDY = WALK.replace('/*SKY*/backdrop(ray)/*SKY*/', 'clouds(ray,backdrop(ray),false)');
+const walk_ = (cloudy: boolean, burns: boolean) => { const w = WALK.replace('/*FIRE*/', BURNING(burns)); return cloudy ? w.replace('/*SKY*/backdrop(ray)/*SKY*/', 'clouds(ray,backdrop(ray),false)') : w; };
+const walk = once(walk_);
 /** Adds a finished pass to the mean of those before it. */
 const GATHER = `uniform sampler2D A0,A1,A2,N0,N1,N2;uniform float K;layout(location=0) out vec4 a;layout(location=1) out vec4 b;layout(location=2) out vec4 c;void main(){ivec2 p=ivec2(gl_FragCoord.xy);a=mix(texelFetch(A0,p,0),texelFetch(N0,p,0),K);b=mix(texelFetch(A1,p,0),texelFetch(N1,p,0),K);c=mix(texelFetch(A2,p,0),texelFetch(N2,p,0),K);}`;
 /** Takes grain out of the light. Each point becomes the mean of points around it that lie on the same surface and face the same way (Dammertz and others, 2010). The colours of things are taken out before and come back after, so prints and threads stay sharp. */
@@ -100,7 +102,7 @@ export class Traced {
   /** Goes on for one piece. \`ms\` is how long the graphics card may be busy with it; 0 finishes the pass. Says whether there is something new to show. */
   go(s: Scene, at: Sight, all: Around, w: number, h: number, sig: string, ms = 0): boolean {
     const { gpu } = this, g = gpu.g; if (!gpu.ok) return false; this.room(w, h); const moved = this.forest.follow(s); if (moved || sig !== this.sig) { this.sig = sig; this.passes = this.row = 0; this.first = -1; } if (ms && !this.idle(ms, h)) return false;
-    const J = nudge(this.passes).map((x, i) => (x * 2) / (i ? h : w)) as [number, number], code = (s.room.clouds ?? 0) > 0 ? CLOUDY : WALK; if (this.first !== this.passes) { this.first = this.passes; this.lit = this.focus.follow(s, at, all, this.forest, this.passes); this.look(s, at, w, h, J); this.row = 0; }
+    const J = nudge(this.passes).map((x, i) => (x * 2) / (i ? h : w)) as [number, number], code = walk((s.room.clouds ?? 0) > 0, !!s.flames); if (this.first !== this.passes) { this.first = this.passes; this.lit = this.focus.follow(s, at, all, this.forest, this.passes); this.look(s, at, w, h, J); this.row = 0; }
     const p = gpu.prog(PLAINV, code); if (!p) return false; const many = ms ? Math.min(h - this.row, this.rows) : h - this.row; gpu.into(this.now); g.disable(g.DEPTH_TEST); g.enable(g.SCISSOR_TEST); g.scissor(0, this.row, w, many); gpu.use(p, { ...tabled(s, at, all, this.forest), ...this.lit, G0: this.g[0], G1: this.g[1], G2: this.g[2], G3: this.g[3], JIT: J, PASS: this.passes }); gpu.cover(); g.disable(g.SCISSOR_TEST); this.row += many; let anew = false;
     if (this.row >= h) { const [A, B, N] = [this.a, this.b, this.now]; gpu.run(GATHER, B, { A0: A[0], A1: A[1], A2: A[2], N0: N[0], N1: N[1], N2: N[2], K: 1 / (this.passes + 1) }); this.a = B; this.b = A; this.passes++; this.row = 0; anew = true; }
     if (ms) { const f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); if (f) this.fences.push({ f, at: performance.now(), rows: many }); g.flush(); } gpu.tidy(); return anew;

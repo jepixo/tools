@@ -37,11 +37,13 @@ vec4 glass(vec4 back,vec3 tint,vec3 p,vec3 mid,vec3 v,vec3 n,vec3 l,float flat_,
   float turn=dot(n,l)*.6+n.y*.4;c*=mix(vec3(1.),turn>.45?vec3(1.16,1.18,1.2):turn>-.05?vec3(.98,1.02,1.06):vec3(.66,.78,.9),flat_);k=max(k,flat_*.12);p-=mid;float b=(dot(p,x)+dot(p,y)*.8)/most+n.x*.35-n.z*.2,bw=max(fwidth(b),1e-3);float band=smoothstep(-bw,bw,.13-abs(b-.12))+smoothstep(-bw,bw,.035-abs(b-.36));k=max(k,band*flat_*.42);on=mix(on,vec3(1.),band*flat_);
   on=mix(on,vec3(1.),shine);k=mix(k,1.,shine);k=max(k,.06);float see=back.a+(1.-back.a)*k;return vec4(mix(c,on,k),see);}
 `;
-/** Close up is not needed there. */
-export const TABLE = `uniform sampler2D FLAME;uniform vec4 FLAMEM;uniform vec2 FLAMEW;
+/** The flames in what mirrors them. Left out of the program where nothing burns. */
+export const BURNING = (on: boolean) => (on ? `uniform sampler2D FLAME;uniform vec4 FLAMEM;uniform vec2 FLAMEW;
 /** The fire, where a ray goes through it before it has gone this far. */
 vec4 burning(vec3 p,vec3 d,float far){if(FLAMEM.w<=0.)return vec4(0.);vec3 n=p-FLAMEM.xyz;n.y=0.;float l=length(n);if(l<FLAMEW.x*.3)return vec4(0.);n/=l;float k=dot(d,n);if(k>-1e-3)return vec4(0.);float t=-l/k;if(t>far)return vec4(0.);vec3 q=p+d*t-FLAMEM.xyz;vec2 c=vec2(dot(q,vec3(n.z,0.,-n.x)),q.y)/FLAMEW;if(max(abs(c.x),abs(c.y))>=1.)return vec4(0.);vec4 s=textureLod(FLAME,c*.5+.5,0.);return vec4(s.rgb*FLAMEM.w,clamp(s.a,0.,1.));}
-uniform vec4 GR0,GR1;uniform float HIGH0,FADE;uniform vec3 MID;uniform int GROUND;
+` : 'vec4 burning(vec3 p,vec3 d,float far){return vec4(0.);}\n');
+/** Close up is not needed there. */
+export const TABLE = `uniform vec4 GR0,GR1;uniform float HIGH0,FADE;uniform vec3 MID;uniform int GROUND;
 Pt made(int i){Pt s;s.base=TT(0,i).rgb;s.warp=s.base;s.rough=TT(0,i).a;s.metal=TT(1,i).x;s.coat=TT(1,i).y;s.fuzz=TT(1,i).z;s.silk=TT(1,i).w;s.through=TT(2,i).x;s.sheer=0.;s.clear=TT(2,i).y;s.high=1.;return s;}
 Pt earth(){Pt s;s.base=GR0.rgb;s.warp=s.base;s.rough=GR0.a;s.metal=GR1.x;s.coat=GR1.y;s.fuzz=s.silk=s.through=s.sheer=s.clear=0.;s.high=1.;return s;}
 /** Where a ray meets the ground. */
