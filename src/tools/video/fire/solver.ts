@@ -146,7 +146,8 @@ export class Solver {
   get smoke() { return this.d.a; } get flow() { return this.v.a; }
   /** Bytes it takes up on the graphics card. */
   get bytes() { return (this.n.w * this.n.h * 5 + this.m.w * this.m.h * 3) * 8 + this.levels.reduce((a, l) => a + l.g.w * l.g.h * 16, 0); }
-  reset() { this.card.clear(this.busy, this.curl, this.mid, this.v.a, this.v.b, this.d.a, this.d.b, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.steps = 0; this.time = 0; this.full = false; this.sparks.forEach((x) => x.its.reset()); }
+  /** Counts how often it began anew, so that nobody takes step 30 of now for step 30 of before a change. */ life = 0;
+  reset() { this.life++; this.card.clear(this.busy, this.curl, this.mid, this.v.a, this.v.b, this.d.a, this.d.b, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.steps = 0; this.time = 0; this.full = false; this.sparks.forEach((x) => x.its.reset()); }
   drop() { this.sparks.forEach((x) => x.its.drop()); this.sparks.clear(); this.card.free(this.v, this.d, this.carried, this.mid, this.f, this.curl, this.blank, this.whirls, this.busy, this.soon, ...this.levels.flatMap((l) => [l.p, l.solid])); }
 
   step(s: Scene, dt: number) {
