@@ -6,7 +6,7 @@ import { LAMPS, bodyOf, cameraOf, kinOf, opt, plain, reader, simOf } from './nod
 
 /** What of a fire can be grabbed in the player. Every grip stands for sliders of a node, so the graph, the player and keyframes always say the same. */
 export type GripKind = 'sun' | 'lamp' | 'spot' | 'aim' | 'shape' | 'force';
-export interface Grip { /** The node it belongs to. */ id: string; kind: GripKind; name: string; /** The sliders it moves: a place, or round and up. */ dial: string; /** In metres, where it is in space. */ at: V3; /** It belongs to the box and moves along with it. */ inside?: boolean; /** For a sun. */ round?: number; up?: number; colour?: V3; /** A wire decides it, so it cannot be pulled. */ held: boolean }
+export interface Grip { /** The node it belongs to. */ id: string; kind: GripKind; name: string; /** The sliders it moves: a place, or round and up. */ dial: string; /** In metres, where it is in space. */ at: V3; /** It belongs to the box and moves along with it. */ inside?: boolean; /** A thing in a scene. */ thing?: boolean; /** For a sun. */ round?: number; up?: number; colour?: V3; /** A wire decides it, so it cannot be pulled. */ held: boolean }
 export interface Line { id: string; p: V3[]; soft?: boolean }
 export interface Handles { view: View; size: V3; body: Body; space: ReturnType<typeof spaceOf>; /** The middle of the box in space. */ mid: V3; /** The outline of the box for a finger, as places in space. */ corners: V3[]; ball: Ball; grips: Grip[]; lines: Line[] }
 /** Suns are far away. In the player they stand on a ball around the box. */
@@ -44,7 +44,7 @@ export function handlesOf(l: ColourNode[], pic: ColourNode): Handles | undefined
     if (once.has(n.id)) continue; once.add(n.id); const kind = opt(n, 'kind'), pos = r.v(n, 'pos'), s = r.v(n, 'size').map(Math.abs) as V3, high = kind === 5 || kind === 6 ? 0 : s[1] / 2, m = turned(r.v(n, 'turn')), put = (a: number, b: number, c: number): V3 => { const q = [(a * s[0]) / 2, b * high, (c * s[2]) / 2]; return out([0, 1, 2].map((i) => pos[i] + (i === 1 ? high : 0) + m[0][i] * q[0] + m[1][i] * q[1] + m[2][i] * q[2]) as V3); }, turn_ = (fn: (c: number, d: number) => V3) => lines.push({ id: n.id, p: Array.from({ length: 33 }, (_, q) => fn(Math.cos((q * Math.PI) / 16), Math.sin((q * Math.PI) / 16))) });
     if (kind === 0 || kind === 5) { for (const h of kind ? [0] : [-1, 1]) lines.push({ id: n.id, p: [put(-1, h, -1), put(1, h, -1), put(1, h, 1), put(-1, h, 1), put(-1, h, -1)] }); if (!kind) for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) lines.push({ id: n.id, p: [put(a, -1, c), put(a, 1, c)] }); }
     else if (kind === 1) { turn_((c, d) => put(c, 0, d)); turn_((c, d) => put(c, d, 0)); turn_((c, d) => put(0, c, d)); } else { if (kind !== 6) turn_((c, d) => put(c, kind === 4 ? 0 : -1, d)); if (kind === 2 || kind === 6) turn_((c, d) => put(c, 1, d)); if (kind === 2 || kind === 3) for (const [a, c] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) lines.push({ id: n.id, p: [put(a, -1, c), kind === 2 ? put(a, 1, c) : put(0, 1, 0)] }); }
-    grips.push({ id: n.id, kind: 'shape', name: called(n, SHAPES[kind]), dial: 'pos', at: out(pos), inside: true, held: held(n, 'pos') });
+    grips.push({ id: n.id, kind: 'shape', thing: true, name: called(n, SHAPES[kind]), dial: 'pos', at: out(pos), inside: true, held: held(n, 'pos') });
   }
   return { view, size, body, space, mid, corners: [0, 1].flatMap((h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => corner(a, h, c))), ball, grips, lines };
 }
