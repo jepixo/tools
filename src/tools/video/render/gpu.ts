@@ -27,10 +27,11 @@ export class Gpu {
   rows(x: Tex, from: number, many: number, data: ArrayBufferView) { const g = this.g; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x.t); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.texSubImage2D(g.TEXTURE_2D, 0, 0, from, x.w, many, x.form === 'rgba32u' ? g.RGBA_INTEGER : g.RGBA, x.form === 'rgba32u' ? g.UNSIGNED_INT : x.form === 'rgba8' ? g.UNSIGNED_BYTE : data instanceof Float32Array ? g.FLOAT : g.HALF_FLOAT, data); }
   free(...l: (Tex | undefined)[]) { for (const x of l) if (x && this.all.delete(x)) { const n = String(this.names.get(x.t)); for (const [k, f] of this.frames) if (k.split('/')[0].split(',').includes(n)) { this.g.deleteFramebuffer(f); this.frames.delete(k); } this.g.deleteTexture(x.t); } }
   drop() { const g = this.g; this.free(...this.all); for (const p of this.progs.values()) if (p) g.deleteProgram(p.p); this.progs.clear(); if (this.flat) g.deleteVertexArray(this.flat); if (this.bare) g.deleteSampler(this.bare); this.flat = this.bare = undefined; this.none = {}; }
+  /** Only this part of every texture is drawn into: from its left and bottom to its right and top, as shares. */ part?: number[];
   /** Draws from here on into these textures. `level` is for the smaller versions of a texture. */
-  into(to: Tex[], depth?: Tex, level = 0) {
+  into(to: Tex[], depth?: Tex, level = 0): WebGLFramebuffer {
     const g = this.g, key = `${[...to, ...(depth ? [depth] : [])].map((x) => this.names.get(x.t))}/${level}`; let f = this.frames.get(key); g.bindFramebuffer(g.FRAMEBUFFER, f ?? (f = g.createFramebuffer()!)); if (!this.frames.has(key)) { this.frames.set(key, f); to.forEach((x, i) => g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0 + i, g.TEXTURE_2D, x.t, level)); if (depth) g.framebufferTexture2D(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.TEXTURE_2D, depth.t, 0); if (to.length) g.drawBuffers(to.map((_, i) => g.COLOR_ATTACHMENT0 + i)); else { g.drawBuffers([g.NONE]); g.readBuffer(g.NONE); } }
-    const x = to[0] ?? depth!; g.viewport(0, 0, Math.max(1, x.w >> level), Math.max(1, x.h >> level));
+    const x = to[0] ?? depth!, w = Math.max(1, x.w >> level), h = Math.max(1, x.h >> level); g.viewport(0, 0, w, h); if (this.part) { const [a, b, c, d] = this.part.map((q, i) => (i < 2 ? Math.floor : Math.ceil)(q * (i % 2 ? h : w))); g.enable(g.SCISSOR_TEST); g.scissor(a, b, Math.max(0, c - a), Math.max(0, d - b)); } return f;
   }
   /** Puts a program together, once. */
   prog(vert: string, frag: string): Prog | undefined {
@@ -61,5 +62,5 @@ export class Gpu {
   /** The same into whatever is drawn into now. */
   pass(frag: string, vals: Record<string, Val>): boolean { const p = this.prog(FULL, HEAD + frag); if (!p) return false; this.use(p, vals); this.cover(); return true; }
   /** Leaves the context as others expect it. */
-  tidy() { const g = this.g; g.bindVertexArray(null); for (const k of [g.DEPTH_TEST, g.BLEND, g.CULL_FACE, g.SCISSOR_TEST, g.POLYGON_OFFSET_FILL, g.SAMPLE_ALPHA_TO_COVERAGE]) g.disable(k); g.depthMask(true); g.colorMask(true, true, true, true); for (let i = 0; i < 16; i++) g.bindSampler(i, null); g.activeTexture(g.TEXTURE0); g.useProgram(null); this.now = undefined; }
+  tidy() { const g = this.g; this.part = undefined; g.bindVertexArray(null); for (const k of [g.DEPTH_TEST, g.BLEND, g.CULL_FACE, g.SCISSOR_TEST, g.POLYGON_OFFSET_FILL, g.SAMPLE_ALPHA_TO_COVERAGE]) g.disable(k); g.depthMask(true); g.colorMask(true, true, true, true); for (let i = 0; i < 16; i++) g.bindSampler(i, null); g.activeTexture(g.TEXTURE0); g.useProgram(null); this.now = undefined; }
 }
