@@ -204,12 +204,14 @@ fn main(${EACH_}){${DROP_}var d=P[i];let p=d.x;var was=vec3f(0.);var now=vec3f(0
     both('bin', `fn main(${EACH_}){${DROP_}atomicAdd(&SUM[at(vec3i(P[i].x))],1);}`);
     one('begin', `// writes SUMS\nfn main(@builtin(global_invocation_id) g:vec3u){let id=g.y*4096u+g.x;if(id>=META[1]){return;}let b=i32(LIST[id]);var s=0;if(b>0){s=i32(OFF[b-1]);}for(var j=b*64;j<b*64+64;j++){let n=SUMS[j];SUMS[j]=s;SUMS[j+CELLS]=s;s+=n;}}`, '1');
     both('put', `// writes IDX\nfn main(${EACH_}){${DROP_}IDX[atomicAdd(&SUM[at(vec3i(P[i].x))],1)]=i;}`);
+    // A drop wider than about a centimetre is torn apart in the air. Where cubes are larger than that, lone particles stand for a spray and are drawn small.
+    const t = Math.min(1, Math.max(0, (this.h - 0.005) / 0.015)), LONE = (1.4 - 1 * t).toFixed(3);
     both('skin', `// writes Y\n${GO}const R2=${(1 / 2.45 ** 2).toFixed(6)};fn main(${IN}){${BLOCK}if(D[at1(c)+DN*2]>1.5){for(var j=0;j<8;j++){Y[k*8+j]=pack2x16float(vec2f(-1.,2.));}return;}
   // Beside a wall it is as it is a little further in, so that water lies flat against it.
   var some=0;var full=true;for(var j=0;j<27;j++){let q=at(c+vec3i(j%3,(j/3)%3,j/9)-1);some+=SUMS[q]-SUMS[q+CELLS];full=full&&F[q]>.6;}
   for(var j=0;j<8;j++){let o=vec3i(j&1,(j>>1u)&1,j>>2u);if(some==0&&!rim(c)){Y[k*8+j]=pack2x16float(vec2f(1.,0.));continue;}if(full&&!rim(c)){Y[k*8+j]=pack2x16float(vec2f(-1.,2.));continue;}
     let p=clamp((vec3f(c)+(vec3f(o)+.5)*.5),vec3f(1.75),vec3f(N)-1.75);let m=vec3i(p);var s=vec4f(0.);for(var n=0;n<27;n++){let q=at(m+vec3i(n%3,(n/3)%3,n/9)-1);for(var i=SUMS[q+CELLS];i<SUMS[q];i++){let d=(P[IDX[i]].x-p)*2.;var w=max(0.,1.-dot(d,d)*R2);w*=w*w;s+=vec4f(d*w,w);}}
-    Y[k*8+j]=pack2x16float(vec2f(select(1.,min(length(s.xyz/max(s.w,1e-6))-Q.SOFTER*mix(1.4,.88,smoothstep(.4,2.6,s.w)),1.),s.w>1e-4),min(s.w,60.)));}}`);
+    Y[k*8+j]=pack2x16float(vec2f(select(1.,min(length(s.xyz/max(s.w,1e-6))-Q.SOFTER*mix(${LONE},.88,smoothstep(.4,2.6,s.w)),1.),s.w>1e-4),min(s.w,60.)));}}`);
     /** Solids and walls: how open the three lower sides are, and how far the middle is from a solid, in cubes. */
     one('things', `// writes W\n${WALL}${AXIS}${WORLD}${BODY('BL', 'block')}fn near(p:vec3f)->f32{var r=1e3;let x=world(p);for(var i=0;i<Q.BLN;i++){r=min(r,block(i*${ROWS + 1},x)/Q.H);}return r;}
 fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k,B);let p=vec3f(c);var o=vec4f(1.,1.,1.,near(p+.5));for(var i=0;i<3;i++){if(wall(c)||wall(c-AX[i])){o[i]=0.;continue;}var f=vec3f(.5);f[i]=0.;if(o.w<3.){o[i]=clamp(near(p+f)+.5,0.,1.);}if(o[i]<.02){o[i]=0.;}}W[k]=o;}`);
