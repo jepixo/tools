@@ -3,8 +3,9 @@ import { IconArrowsExchange, IconNeedleThread, IconTrash, IconTriangleInverted }
 import { say } from '../guide';
 import type { Gesture, ToolAt, Way as View } from '../Stage';
 import { get, set, useStudio, type Tool } from '../store';
-import type { XY } from '../points';
-import { edgeNear, loose, piecesOf, seamAt, sewnOn, shares, type Way } from './pieces';
+import { steps, type XY } from '../points';
+import type { Sub } from '../model';
+import { edgeNear, foldOn, linesOf, loose, piecesOf, seamAt, sewnOn, shares, whole, wholePage, type Way } from './pieces';
 import { dart, flipSeam, patternNow, sew, unsew } from './seams';
 import './pattern.css';
 
@@ -44,7 +45,9 @@ export const Seams: React.FC<{ w: View }> = ({ w }) => {
   useEffect(() => { if (tool !== 'sew') return; const stage = document.querySelector('.stage'), go = (e: Event) => { const m = e as PointerEvent; if (m.buttons || m.pointerType !== 'mouse') return; const p = patternNow(), b = stage!.getBoundingClientRect(), { view } = get(); if (!p) return; const x = (m.clientX - b.left - view.x) / view.z, y = (m.clientY - b.top - view.y) / view.z, h = edgeNear(p, x, y, 12 / view.z), same = h?.n.id === now.hot?.n.id && h?.from === now.hot?.from && h?.sub === now.hot?.sub; if (same && !now.a) return; now.hot = h; now.to = now.a ? [x, y] : undefined; set({}); }; stage?.addEventListener('pointermove', go); return () => stage?.removeEventListener('pointermove', go); }, [tool]);
   if (!page || page.id !== w.page.id) return null; const at = ([x, y]: XY) => `${w.X(x).toFixed(1)} ${w.Y(y).toFixed(1)}`, d = (l: XY[]) => `M${l.map(at).join('L')}`, l = sewnOn(page), order = new Map(page.seams?.map((s, i) => [s.id, i])), chosen = l.find((q) => q.seam.id === now.seam);
   const pull = now.dart; let wedge: XY[] | undefined; if (pull) { const [a, b] = [pull.from, pull.tip], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (-(b[1] - a[1]) / L) * (now.wide / 2), y = ((b[0] - a[0]) / L) * (now.wide / 2); wedge = [[a[0] + x, a[1] + y], b, [a[0] - x, a[1] - y]]; }
+  const all = wholePage(page), halves = all === page ? [] : piecesOf(page).flatMap((n) => { const f = foldOn(n); return f ? [{ n, line: f.line, subs: linesOf(whole(n)) }] : []; }), others = all === page ? [] : sewnOn(all).filter((q) => !l.some((x) => x.seam.id === q.seam.id)), round = (s: Sub) => `${d(s.pts.flatMap((_, i) => steps(s, i, 16)))}Z`;
   return <svg className={`im-ants pt-seams${on ? ' is-on' : ''}`} width={w.dim.w} height={w.dim.h} data-seams={l.length}>
+    {halves.map((h) => <React.Fragment key={h.n.id}><path className="pt-half" d={h.subs.map(round).join('')} /><path className="pt-fold" d={d(h.line)} /></React.Fragment>)}{others.map((q) => <g key={q.seam.id} className="is-other" style={{ stroke: HUES[(order.get(q.seam.id.replace(/~$/, '')) ?? 0) % HUES.length] }}><path d={d(q.a.line)} /><path d={d(q.b.line)} /></g>)}
     {l.map((q) => { const i = order.get(q.seam.id)!, hue = HUES[i % HUES.length], is = q === chosen; return <g key={q.seam.id} style={{ stroke: hue, fill: hue }} className={is ? 'is-chosen' : ''}>{[q.a, q.b].map((e, k) => <React.Fragment key={k}><path d={d(e.line)} />{on && e.long * w.z > 24 && <><circle cx={w.X(e.line[0][0])} cy={w.Y(e.line[0][1])} r={is ? 5.5 : 3.5} />{(() => { const [x, y] = mid(e.line); return <text x={w.X(x)} y={w.Y(y)} dy={4}>{i + 1}</text>; })()}</>}</React.Fragment>)}{is && [0, 1].map((t) => <path key={t} className="pt-tie" d={`M${at(q.a.line[t ? q.a.line.length - 1 : 0])}L${at(q.b.line[t ? q.b.line.length - 1 : 0])}`} />)}</g>; })}
     {now.hot && <path className="pt-hot" d={d(now.hot.line)} />}{now.a && <path className="pt-first" d={d(now.a.line)} />}{now.a && now.to && <path className="pt-tie" d={`M${at(mid(now.a.line))}L${at(now.hot ? mid(now.hot.line) : now.to)}`} />}{wedge && <path className="pt-wedge" d={d(wedge)} />}
   </svg>;

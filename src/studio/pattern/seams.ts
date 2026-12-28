@@ -1,8 +1,9 @@
 import { rebox, toPath } from '../commands';
 import { mapNodes, uid, type Doc, type Node, type Page, type PathNode, type Seam, type Sub } from '../model';
-import { after, edgeAt, ends, inNode, longOf, nearest, parted, roomIn, steps, type XY } from '../points';
+import { after, edgeAt, ends, inNode, longOf, nearest, parted, roomIn, steps, straightened, type XY } from '../points';
 import { edit, get, setPage } from '../store';
-import { sewnOn, shares, side, type Way } from './pieces';
+import { linesOf, sewnOn, shares, side, together, whole, wholePage, type Way } from './pieces';
+import { along } from '../points';
 
 /* What the sewing tools do to a pattern. */
 
@@ -10,7 +11,7 @@ import { sewnOn, shares, side, type Way } from './pieces';
 const calls = (n: Node, sub: number, at: number[], as: Map<string, string>): Node => { const q = toPath(n), subs = q.subs.map((s, i) => (i !== sub ? s : { ...s, pts: s.pts.map((p, j) => { if (!at.includes(j)) return p; const id = p.id ?? uid('p'); as.set(`${n.id}/${sub}/${j}`, id); return p.id ? p : { ...p, id }; }) })); return { ...q, subs }; };
 /** Sews one edge to another. Both pieces are seen from outside, so the two edges run against each other. What was sewn there before is undone. */
 export function sew(page: string, a: Way, b: Way) {
-  const back = side(a) === side(b), id = uid('s');
+  const back = together(a, b) === undefined ? side(a) === side(b) : !together(a, b), id = uid('s');
   edit((d) => setPage(d, page, (p) => {
     const as = new Map<string, string>(), nodes = mapNodes(p.nodes, (n) => { let q = n; for (const w of [a, b]) if (w.n.id === n.id) q = calls(q, w.sub, [w.from, w.to], as); return q; }), name = (w: Way, k: number) => as.get(`${w.n.id}/${w.sub}/${k}`)!;
     const gone = new Set(sewnOn(p).filter((q) => [a, b].some((w) => shares(q.a, w) || shares(q.b, w))).map((q) => q.seam.id));
@@ -43,3 +44,13 @@ export function dart(page: string, n: Node, from: XY, tip: XY, wide: number, onE
   edit((d: Doc) => setPage(d, page, (g) => ({ ...g, nodes: mapNodes(g.nodes, (x) => (x.id === node ? rebox(q as PathNode, subs) : x)), seams: [...(g.seams ?? []), seam] }))); return seam.id;
 }
 export const patternNow = (s = get()) => { const p = s.doc.pages.find((q) => q.id === s.page); return p && s.doc.boards?.find((b) => b.id === p.board)?.kind === 'pattern' ? p : undefined; };
+
+/** Lays an edge on the fold: only half of the piece is drawn, and the cloth goes on behind that edge in the mirror. A fold is straight, and nothing is sewn to it. */
+export function layFold(page: string, n: PathNode, sub: number, from: number, to: number) {
+  const s = linesOf(n)[sub], line = along(s, from, to), way: Way = { n, sub, from, to, back: false, line, long: longOf(line) };
+  edit((d) => setPage(d, page, (p) => { const as = new Map<string, string>(), gone = new Set(sewnOn(p).filter((q) => shares(q.a, way) || shares(q.b, way)).map((q) => q.seam.id)); return { ...p, nodes: mapNodes(p.nodes, (x) => { if (x.id !== n.id) return x; const q = calls(x, sub, [from, to], as) as PathNode, name = (k: number) => as.get(`${n.id}/${sub}/${k}`)!, fold: [string, string] = [name(from), name(to)]; return { ...rebox(q, q.subs.map((l, i) => (i === sub ? straightened(l, from, to) : l))), cloth: { ...q.cloth, fold } }; }), ...(p.seams && { seams: p.seams.filter((q) => !gone.has(q.id)) }) }; }));
+}
+/** Opens a piece at its fold: both halves are there to be drawn on, and sewn as they were. */
+export function openFold(page: string, id: string) {
+  edit((d) => setPage(d, page, (p) => { const all = wholePage(p).seams ?? [], had = new Set((p.seams ?? []).map((q) => q.id)), its = (q: Seam) => q.a.n === id || q.b.n === id, more = all.filter((q) => !had.has(q.id) && its(q)).map((q) => ({ ...q, id: uid('s') })); return { ...p, nodes: mapNodes(p.nodes, (n) => (n.id === id ? whole(n) : n)), ...((p.seams || more.length) && { seams: [...(p.seams ?? []).map((q) => (its(q) ? all.find((x) => x.id === q.id) ?? q : q)), ...more] }) }; }));
+}
