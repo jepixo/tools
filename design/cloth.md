@@ -10,6 +10,9 @@ Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams se
 - A Tear Line is weak, holds, or opens by itself: at a time, or by its slider.
 - Filled gives pieces that are sewn into a bag their air: about 1.2 is a full pillow or a foil balloon. Filling weighs is 0 for air and about 25 for beans, which settle in a heap. Beans that are pressed closer together stay so, up to a fifth less room, and that is why a dent stays.
 - The Cloth Picture has four outputs: the finished picture, Shadow, Light and Tension.
+- A Rope hangs between two places, a little longer than the way. It is a Piece like a sheet, so it takes Pins, Forces and Solids. Tied to What it touches sews it to every piece that is within 12 mm of it at the start: that is how washing hangs on a line and planks lie on the ropes of a bridge. It snaps when it is pulled, or at a time and place. Its other kinds are the ropes of a bridge, the planks of a bridge, and a string for each balloon of the same simulation.
+- Cloth Piece has three cuts that are not a sheet: a Balloon is a closed skin that Floats lifts, and Trousers and Jacket are cut to the measure of the Mannequin and begin where they are worn. Pins to the mannequin hold trousers by their whole waistband.
+- A Fabric can be quilted: a line of stitches every so many millimetres, and how far it stands out between them.
 - A Mannequin is a person made of one mesh that bones move. Cloth lies on the mesh itself.
 - `cloth/presets.ts` holds whole cloths. Each arrives as one group with its few dials.
 - No ready-made cloth has a floor. A shadow falls only on what is drawn, like a table or a stage, and scraps that tear off fall out of the frame. The Cloth Simulation can still have a floor, where a scene has something to be one.
@@ -26,6 +29,16 @@ Fabric and Pins → Cloth Piece → Cloth Simulation → Cloth Picture. Seams se
 - Beans press on the cloth the more the deeper they lie, a third as much to the side as down. They hold on to each other: a point only moves when it is pushed harder than that, seen from what the bag lies on. That is why a heap stays a heap.
 - A hand that pulls in the player moves the same points as a Pins node with A hand. Kept in the film, it becomes that node with keyframes.
 - Only + - * / and square roots, so the same cloth makes the same film on every device.
+
+## Ropes, balloons and clothes (`cloth/ropes.ts`, `cloth/wear.ts`, `cloth/round.ts`)
+What is not cut from a sheet is laid out point by point (`Laid`), and the solver takes it like any other piece.
+- A rope is a row of points with threads between them. Its weight comes from its thickness (700 kg a cubic metre), and the air pulls at it from the side. It does not know that it turns around itself, so it never kinks or curls up like a telephone cord. Two ropes do not feel each other, but a rope feels sheets, planks and solids.
+- Points along ropes and planks are evenly spaced. Stiffness here wants a point in the middle between its neighbours, and with uneven ones it pulls everything out of shape and shakes it.
+- Threads of ropes and planks give two hundred times less than those of cloth. With those of cloth a bridge that snaps bounced back up.
+- A balloon weighs what its skin, its gas and the air that goes along with it weigh. That is why it moves slowly.
+- Clothes are sewn from panels, as real ones are: trousers from four, a jacket from a back, two fronts, two sleeves and a collar. The panels are laid out around the body at the start, and wherever two edges lie on each other they are sewn. So nothing has to fly together first, and trousers can walk from the first picture. A jacket is put on with the arms held out, which `before` hides.
+- Threads of clothes are as long as they are around the body, plus some room, and not as on a flat sheet.
+- `round.ts` makes the surface: tubes for ropes, boards for planks, a finer closed skin for balloons (Catmull and Clark), and the bulges of quilting. Points say how far they are from the edge of their panel, and the fabric's shader stitches along it.
 
 ## The mannequin (`cloth/person.ts`, `cloth/person.bin`)
 The mesh, its joints and how much each point follows which bone come from [MakeHuman](https://github.com/makehumancommunity/makehuman), which gives its assets away under CC0 1.0. It is a mean of its shapes, its head was replaced by an egg, and chest and lap were smoothed.
@@ -53,7 +66,7 @@ Milliseconds a step in Chrome on GitHub's machine, whose processor also draws th
 `e2e/studio/cloth-live.spec.ts` presses play on a page as large as a phone and looks for the cape, the person and movement: right away, after the film stood still, and with a worker that stays silent. Before this, the last of them showed nothing at all.
 
 ## In a 3D Scene (`render/scenes.ts`)
-Wire a Cloth Simulation into `Cloth simulation` of a 3D Scene, and it is drawn there in every look, with torn edges and nets. A 3D Object has two outputs: `Thing` goes into the scene, `Solid` into the simulation, and then cloth falls on it right where it is seen. An object of which only `Solid` is wired holds cloth up and is not seen. Boxes, tubes, cones and prisms are a hair larger for cloth than they look (0.35 of the distance from point to point), because cloth goes round their corners in short straight pieces. A plane is a slab of 12 cm under what is seen of it. Two ready-made scenes show it: Cloth over things in 3D, and Pillow in 3D.
+Wire a Cloth Simulation into `Cloth simulation` of a 3D Scene, and it is drawn there in every look, with torn edges and nets. A 3D Object has two outputs: `Thing` goes into the scene, `Solid` into the simulation, and then cloth falls on it right where it is seen. An object of which only `Solid` is wired holds cloth up and is not seen. Boxes, tubes, cones and prisms are a hair larger for cloth than they look (0.35 of the distance from point to point), because cloth goes round their corners in short straight pieces. A plane is a slab of 12 cm under what is seen of it. Ready-made scenes show it, among them Cloth over things in 3D, Rope bridge in 3D and Puffer jacket on a mannequin in 3D.
 
 One moving picture of 640 by 360 on a machine without a graphics card (4 cores, everything in software), a sheet of 73 by 73 points over a box and a ball: Cloth Picture 450 ms, Realistic 461, Toon 174, Anime 130, Painted 644, one pass of Ray traced 453. The steps of the cloth itself take 8 ms and are the same in each.
 
@@ -66,9 +79,11 @@ One moving picture of 640 by 360 on a machine without a graphics card (4 cores, 
 | Tears, rags, cloth that opens along a line | Ready-made, Tear Line |
 | Dress, T-shirt, long sleeves, cape | Ready-made. A wider shirt has longer sleeves |
 | Sail, tent roof, net | Ready-made |
-| Trousers, jacket, collar, pockets, buttons | Not yet. Trousers need a cut of their own; the rest needs more than four pieces and several layers on top of each other |
+| Trousers, jacket with collar and zip, puffer jacket | Ready-made. The zip is drawn as a seam |
+| Pockets, buttons, belt, hood | Not yet |
 | Clothes on somebody's own 3D model | Waits until a 3D Object can be a file |
-| Rope, cable, string, chain | Not yet. A line of points that also turns round itself, not a sheet |
+| Rope, washing line, rope bridge, balloons on strings | Ready-made. A bridge can snap |
+| Chain, a rope that kinks or is coiled, knots | Not yet. Needs a line of points that also turns round itself, and ropes that feel each other |
 | Tent or bouncy castle out of many inflated parts | Not yet, more pieces are needed |
 | A Tear Line drawn as a picture | Not yet. A Shape cuts today, and a line can wander |
 | Skin, muscle, jelly, rubber | Not cloth. They keep their volume inside and need a soft body simulation of their own |
