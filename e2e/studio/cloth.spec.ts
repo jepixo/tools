@@ -146,3 +146,7 @@ for (const id of ['jacket', 'puffer']) test(`the jeans stay under the ${id} whil
   }
   /* A point or two may touch the hem for a moment. Without `under` in the solver it is 2 to 3 in a hundred. */ expect(seen).toBeGreaterThan(200); expect(out / seen).toBeLessThan(0.008);
 });
+test('a flag waves, but does not tremble from picture to picture', () => {
+  const all = ready('flag'), last: Float32Array[] = []; let sum = 0, many = 0; for (let t = 0; t <= 180; t++) { const c = all.to(t); last.push(c.x.slice(0, c.m.n * 4)); if (last.length > 5) last.shift(); if (t < 60) continue; const [a, b, d, e, f] = last; for (let i = 0; i < c.m.n; i++) { sum += Math.hypot(...[0, 1, 2].map((k) => (a[i * 4 + k] - 4 * b[i * 4 + k] + 6 * d[i * 4 + k] - 4 * e[i * 4 + k] + f[i * 4 + k]) / 16)); many++; } }
+  /* Metres that a point is off a smooth way. It was twice as much when the wind lifted every ripple at once. */ expect(sum / many).toBeLessThan(0.0045);
+});

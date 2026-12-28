@@ -30,7 +30,7 @@ struct Net {
   I *c4; F *cs; I *o4; F *os;
   I *cell, *list, *key; F *flat; I cells;
   F *shapes; I stale; I back;
-  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas; F *hold; I beans;
+  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas; F *hold; I beans; F *lag; I fresh;
 };
 struct Net net;
 struct Net *at(void) { return &net; }
@@ -39,13 +39,17 @@ struct Net *at(void) { return &net; }
 static void push(struct Net *s, F h, I airs) {
   V *x = s->x, *v = s->v, *wind = s->wind, slow = ALL(s->slow), g = wasm_f32x4_make(0, -s->gravity * h, 0, 0), hh = ALL(h), cap = ALL(s->cap); F *w = s->w;
   for (I i = 0; i < s->n; i++) if (w[i] > 0) v[i] = ADD(MUL(ADD(v[i], MUL(s->air[i], hh)), slow), g);
+  F late = h * (F)airs / (.008f + h * (F)airs);
   if (s->drag > 0 && airs) for (I k = 0, *q = s->quads; k < s->count; k++, q += 4) {
     I a = q[0], b = q[1], c = q[2], d = q[3]; V n = cross(SUB(x[c], x[a]), SUB(x[d], x[b])); F two = root(dot(n, n)); if (two < 1e-12f) continue; n = MUL(n, ALL(1 / two));
-    V r = MUL(SUB(ADD(ADD(wind[a], wind[b]), ADD(wind[c], wind[d])), ADD(ADD(v[a], v[b]), ADD(v[c], v[d]))), ALL(.25f)); F fast = root(dot(r, r)), into = dot(r, n);
+    V r = MUL(SUB(ADD(ADD(wind[a], wind[b]), ADD(wind[c], wind[d])), ADD(ADD(v[a], v[b]), ADD(v[c], v[d]))), ALL(.25f)); F fast = root(dot(r, r)), full = dot(MUL(ADD(ADD(wind[a], wind[b]), ADD(wind[c], wind[d])), ALL(.25f)), n);
+    /* Air needs a moment to flow around a new shape. Without that each small ripple would be lifted at once, and the wind would shake light cloth faster than the pictures go. What slows the cloth down works at once. */
+    F was = s->fresh ? full : s->lag[k] + (full - s->lag[k]) * late, into = dot(r, n) - full + was; s->lag[k] = was;
     /* A quarter for each corner. It never turns the way round that the square goes, however light it is. */
     F share = s->drag * two * .125f * h * (F)airs, wm = (w[a] + w[b] + w[c] + w[d]) * .25f, lim = wm > 0 ? .5f / wm : 0; V j = ADD(MUL(n, ALL(into * least(share * fast * 2, lim))), MUL(r, ALL(least(share * fast * .06f, lim))));
     v[a] = ADD(v[a], MUL(j, ALL(w[a]))); v[b] = ADD(v[b], MUL(j, ALL(w[b]))); v[c] = ADD(v[c], MUL(j, ALL(w[c]))); v[d] = ADD(v[d], MUL(j, ALL(w[d])));
   }
+  if (airs) s->fresh = 0;
   F c2 = s->cap * s->cap; for (I i = 0; i < s->n; i++) { F l = dot(v[i], v[i]); if (l > c2) v[i] = MUL(v[i], DIV(cap, ALL(root(l)))); }
 }
 /* Four threads at once. None of the four shares a point with another. */
