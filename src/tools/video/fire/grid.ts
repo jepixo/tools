@@ -50,6 +50,8 @@ export class Card {
     if (form === 'rgba8') g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); else if (form === 'rg32') g.texImage2D(g.TEXTURE_2D, 0, this.fine ? g.RG32F : g.RG16F, w, h, 0, g.RG, this.fine ? g.FLOAT : g.HALF_FLOAT, null); else if (form === 'rgba32' && this.fine) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, w, h, 0, g.RGBA, g.FLOAT, null); else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, w, h, 0, g.RGBA, g.HALF_FLOAT, null);
     this.all.add(x); this.clear(x); return x;
   }
+  /** A table of numbers, four to a point. */
+  table(w: number, h: number, d: Float32Array): Tex { const g = this.g, x = this.tex(w, h, 'rgba32'); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, w, h, g.RGBA, g.FLOAT, d); return x; }
   pair(w: number, h: number, form: Form = 'rgba16'): Pair { return { a: this.tex(w, h, form), b: this.tex(w, h, form) }; }
   free(...l: (Tex | Pair | undefined)[]) { for (const x of l) { if (!x) continue; if ('a' in x) { this.free(x.a, x.b); continue; } if (!this.all.delete(x)) continue; for (const [k, f] of this.frames) if (this.uses.get(k)?.includes(x)) { this.g.deleteFramebuffer(f); this.frames.delete(k); this.uses.delete(k); } this.g.deleteTexture(x.t); } }
   private uses = new Map<string, Tex[]>(); private names = new WeakMap<Tex, number>(); private count = 0;
