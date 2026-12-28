@@ -7,7 +7,7 @@ jobs:
   film:
     runs-on: ${{ matrix.name == 'coarse' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 120
-    strategy: { fail-fast: false, max-parallel: 5, matrix: { name: [one] } }
+    strategy: { fail-fast: false, max-parallel: 5, matrix: { name: [t0, t1, t2, t3, t4] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
