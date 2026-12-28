@@ -87,6 +87,7 @@ export function useBridge(o: { theme: string; compact: boolean; show: Studio['sh
     onClip: (at, p, tag) => lay(at, (n) => back(n, { ...clipOf(n), ...p }), tag), onLayer: (at, p, tag) => lay(at, (n) => back(n, { ...clipOf(n), ...p } as Clip), tag),
     turn: (s, p, tag) => lay(s.id, (n) => back(n, Object.entries(p).reduce<Item>((x, [k, v]) => base(x, k, v), clipOf(n))), tag),
     setKeys: (s, k, keys, last, tag) => keep(s.id, { [k]: { keys, last } }, tag), setFns: (s, k, l, tag) => rekey([s.id], (n) => { const fns = { ...n.fns }; if (l?.length) fns[k] = l; else delete fns[k]; return { ...n, fns: Object.keys(fns).length ? fns : undefined }; }, tag ? `${s.id}${tag}` : ''), dropKeys: nope,
+    onAll: () => {},
     setMany: (s, all, tag) => keep(s.id, all, tag),
     feed: (at, dial, from, tag) => lay(at, (n) => { const d = { ...n.drives }; if (from) d[dial] = from; else delete d[dial]; return { ...n, drives: Object.keys(d).length ? d : undefined }; }, tag),
     onNodes, colour, setColour, stills, keepStill: (x) => setStills((l) => [x, ...l]), dropStill: (x) => setStills((l) => l.filter((y) => y.id !== x)),

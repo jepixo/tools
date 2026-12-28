@@ -5,7 +5,7 @@ export type How = 'line' | 'smooth' | 'hold' | 'free' | 'bounce' | 'spring';
 /** A handle beside a point: seconds along, and up or down as a share of the slider's travel. */
 export type Handle = [number, number];
 /** A point on a curve. `how` and `bend` shape the way to the next one. When that way is `free` it follows this point's `out` and the next one's `into`. */
-export interface Key { t: number; v: number; how?: How; bend?: number; out?: Handle; into?: Handle; /** Its two handles turn on their own. */ loose?: boolean; /** The first point of a clip: wherever the layer is when it starts. */ live?: boolean; /** A step from the start, not a place. */ by?: boolean; /** A drawn curve or outline, for a row that holds those instead of numbers. */ p?: [number, number][] }
+export interface Key { t: number; v: number; how?: How; /** It follows something in a film: the value goes on when the next picture of the film comes, which is after this many seconds, and stands still until then as the picture does. */ beat?: number; bend?: number; out?: Handle; into?: Handle; /** Its two handles turn on their own. */ loose?: boolean; /** The first point of a clip: wherever the layer is when it starts. */ live?: boolean; /** A step from the start, not a place. */ by?: boolean; /** A drawn curve or outline, for a row that holds those instead of numbers. */ p?: [number, number][] }
 export type Keys = Record<string, Key[]>;
 /** Something that keeps changing a value by itself, on top of its points. `at` is where its time starts. */
 export type Fn = { id: string; off?: boolean; at: number } & (
@@ -46,7 +46,7 @@ const free = (a: Key, b: Key, t: number, p0: number, p3: number) => {
 export function valueAt(keys: Key[], t: number, r: Span): number {
   const n = keys.length; if (t <= keys[0].t) return keys[0].v; if (t >= keys[n - 1].t) return keys[n - 1].v;
   let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (keys[m].t <= t) lo = m; else hi = m; } const a = keys[lo], b = keys[hi]; if (a.how === 'hold') return a.v;
-  const p0 = upTo(r, a.v), p3 = upTo(r, b.v); if (a.how === 'free') return downOf(r, free(a, b, t, p0, p3));
+  if (a.beat) t = Math.min(b.t, a.t + Math.floor((t - a.t) / a.beat + 0.05) * a.beat); const p0 = upTo(r, a.v), p3 = upTo(r, b.v); if (a.how === 'free') return downOf(r, free(a, b, t, p0, p3));
   const p = p0 + (p3 - p0) * shape((t - a.t) / (b.t - a.t), a); return a.how === 'spring' ? downOf(r, p) : downTo(r, p);
 }
 
@@ -77,7 +77,7 @@ export const keyNear = (keys: Key[] | undefined, t: number) => keys?.find((k) =>
 export const putKey = (keys: Key[] | undefined, t: number, v: number, how?: How): Key[] => { const had = keyNear(keys, t); return had ? keys!.map((k) => (k === had ? { ...k, v } : k)) : [...(keys ?? []), { t, v, how }].sort((a, b) => a.t - b.t); };
 /** Points and functions moved along in time together, and stretched before that. */
 export const moveKeys = (x: { keys?: Keys; fns?: Fns }, by: number, long = 1): { keys?: Keys; fns?: Fns } => ({
-  keys: x.keys && Object.fromEntries(Object.entries(x.keys).map(([id, l]) => [id, l.map((k) => ({ ...k, t: k.t * long + by, ...(long !== 1 && { out: k.out && ([k.out[0] * long, k.out[1]] as Handle), into: k.into && ([k.into[0] * long, k.into[1]] as Handle) }) }))])),
+  keys: x.keys && Object.fromEntries(Object.entries(x.keys).map(([id, l]) => [id, l.map((k) => ({ ...k, t: k.t * long + by, ...(long !== 1 && { ...(k.beat && { beat: k.beat * long }), out: k.out && ([k.out[0] * long, k.out[1]] as Handle), into: k.into && ([k.into[0] * long, k.into[1]] as Handle) }) }))])),
   fns: x.fns && Object.fromEntries(Object.entries(x.fns).map(([id, l]) => [id, l.map((f) => ({ ...f, at: f.at * long + by }))])),
 });
 

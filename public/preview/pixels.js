@@ -14,60 +14,60 @@ var __export = (target, all2) => {
 };
 
 // ../../../../../home/claude/tools/src/app/pixels/scores.ts
-var TAKES, hit, run, each2, from, LEVEL, SCORES;
+var TAKES, hit2, run, each2, from, LEVEL, SCORES;
 var init_scores = __esm({
   "../../../../../home/claude/tools/src/app/pixels/scores.ts"() {
     TAKES = { snip: 4, pencil: 1, key: 5, ding: 1, zip: 1, lever: 2, latch: 1, clunk: 1, chain: 2, ratchet: 1, thunder: 1, rain: 1, crowd: 1, clapping: 1, crickets: 1, spark: 1, roar: 1, wave: 2, spring: 1, clang: 1, flap: 1, shutter: 1, tick: 2, unlock: 1, bang: 2, monkey: 1, gasp: 1, slide: 4, shove: 2, place: 3, shuffle: 1, shake: 1, throw: 2, thump: 2, creak: 3, cloth: 2, page: 1, punch: 2, plank: 3, glass: 2, metal: 3, plate: 3, soft: 2, wood: 3, step: 4, switch: 3 };
-    hit = (at, name2, loud2 = 0.6, speed = 1, side = 0, last) => ({ at, name: name2, loud: loud2, speed, side, last });
+    hit2 = (at, name2, loud2 = 0.6, speed = 1, side = 0, last) => ({ at, name: name2, loud: loud2, speed, side, last });
     run = (at, last, name2, loud2 = 0.4, speed = 1, side = 0) => ({ at, name: name2, loud: loud2, speed, side, last });
     each2 = (n, f) => Array.from({ length: n }, (_, k) => f(k)).flat();
     from = (i) => (i - 2) * 0.3;
     LEVEL = { crop: 1.7, scanner: 1.35, signature: 1.35, whiteout: 1.35, "stack-up": 1.55, "film-strip": 1.75, "dice-roll": 1.9, checkmate: 1.2, "rain-song": 1.2, "one-punch": 1.25, fireworks: 1.3, "six-seven": 1.5, robot: 1.2, "first-show": 0.7, "almost-man": 0.7, "off-screen-man": 0.85, "awkward-monkey": 0.85, kraken: 0.85 };
     SCORES = {
       // Tools
-      crop: () => [run(0.15, 0.6, "shove", 0.4), run(1.05, 0.8, "slide", 0.5, 0.75, 0.3), hit(1.95, "switch", 0.55), run(3.3, 0.7, "slide", 0.5, 0.7, 0.1), hit(4.15, "switch", 0.5, 0.9), hit(4.65, "snip", 0.7)],
-      scanner: () => [hit(0.05, "clunk", 0.45, 1.1), run(0.25, 1.55, "zip", 0.3, 0.72, -0.3), hit(1.9, "latch", 0.4), run(2.15, 1.5, "zip", 0.3, 0.8, 0.3), hit(3.72, "clunk", 0.4)],
-      cassette: () => [hit(0.3, "clunk", 0.55, 1.15), hit(0.95, "latch", 0.5), hit(1.35, "lever", 0.75), run(1.5, 3.4, "rain", 0.05, 1.5), ...each2(9, (k) => hit(1.6 + k * 0.37, "tick", 0.07, 1.5)), hit(4.95, "lever", 0.8, 0.9), hit(5.4, "clunk", 0.45)],
-      typing: () => [...each2(5, (k) => hit(0.75 + k * 0.19, "key", 0.5, 1.12, from(4 - k))), ...each2(5, (k) => hit(1.97 + k * 0.3, "key", 0.7, 1, from(k))), hit(3.55, "ding", 0.3, 1.25)],
-      password: () => [...each2(5, (k) => hit(0.17 + k * 0.2, "key", 0.45, 1.2, from(k))), hit(1.5, "latch", 0.4), hit(1.85, "chain", 0.6), hit(2.1, "chain", 0.5, 1.1), hit(2.75, "unlock", 0.7), ...each2(5, (k) => hit(3.25 + k * 0.13, "wood", 0.25, 1.3, from(k)))],
-      signature: () => [run(0.3, 1.25, "pencil", 0.6, 0.95, -0.3), run(1.5, 0.75, "pencil", 0.6, 1.1, 0.2), run(2.4, 0.5, "slide", 0.5, 0.8), hit(2.95, "lever", 0.3, 1.3)],
+      crop: () => [run(0.15, 0.6, "shove", 0.4), run(1.05, 0.8, "slide", 0.5, 0.75, 0.3), hit2(1.95, "switch", 0.55), run(3.3, 0.7, "slide", 0.5, 0.7, 0.1), hit2(4.15, "switch", 0.5, 0.9), hit2(4.65, "snip", 0.7)],
+      scanner: () => [hit2(0.05, "clunk", 0.45, 1.1), run(0.25, 1.55, "zip", 0.3, 0.72, -0.3), hit2(1.9, "latch", 0.4), run(2.15, 1.5, "zip", 0.3, 0.8, 0.3), hit2(3.72, "clunk", 0.4)],
+      cassette: () => [hit2(0.3, "clunk", 0.55, 1.15), hit2(0.95, "latch", 0.5), hit2(1.35, "lever", 0.75), run(1.5, 3.4, "rain", 0.05, 1.5), ...each2(9, (k) => hit2(1.6 + k * 0.37, "tick", 0.07, 1.5)), hit2(4.95, "lever", 0.8, 0.9), hit2(5.4, "clunk", 0.45)],
+      typing: () => [...each2(5, (k) => hit2(0.75 + k * 0.19, "key", 0.5, 1.12, from(4 - k))), ...each2(5, (k) => hit2(1.97 + k * 0.3, "key", 0.7, 1, from(k))), hit2(3.55, "ding", 0.3, 1.25)],
+      password: () => [...each2(5, (k) => hit2(0.17 + k * 0.2, "key", 0.45, 1.2, from(k))), hit2(1.5, "latch", 0.4), hit2(1.85, "chain", 0.6), hit2(2.1, "chain", 0.5, 1.1), hit2(2.75, "unlock", 0.7), ...each2(5, (k) => hit2(3.25 + k * 0.13, "wood", 0.25, 1.3, from(k)))],
+      signature: () => [run(0.3, 1.25, "pencil", 0.6, 0.95, -0.3), run(1.5, 0.75, "pencil", 0.6, 1.1, 0.2), run(2.4, 0.5, "slide", 0.5, 0.8), hit2(2.95, "lever", 0.3, 1.3)],
       whiteout: () => [...each2(3, (k) => run(0.3 + k * 0.55, 0.5, "zip", 0.34, 1.35 + k * 0.08)), run(2.7, 1.2, "pencil", 0.5, 1, -0.3), run(3.8, 1.05, "pencil", 0.5, 1.08, 0.3)],
-      redacted: () => [...each2(6, (k) => run(0.28 + k * 0.32, 0.3, "slide", 0.5, 0.85 + k % 3 * 0.06, [-0.3, 0.3, -0.3, 0.5, 0.5, -0.6][k])), hit(2.88, "thump", 1, 0.85), hit(2.9, "plank", 0.4, 0.8), run(4.6, 0.5, "shove", 0.4)],
-      "press-down": () => [hit(0.85, "metal", 0.3, 0.7), hit(1.05, "creak", 0.4, 0.8), hit(1.75, "creak", 0.5, 0.62), hit(2.35, "creak", 0.55, 0.5), hit(2.7, "plank", 0.5, 0.6), hit(3.62, "clunk", 0.5), hit(3.75, "spring", 0.6, 0.95)],
-      claw: () => [run(0.2, 0.8, "ratchet", 0.25, 1.1, 0.3), hit(1, "chain", 0.35), hit(1.5, "latch", 0.5), hit(1.95, "soft", 0.4), hit(2.6, "chain", 0.35), hit(3.1, "latch", 0.6, 0.9), run(3.3, 0.7, "ratchet", 0.3, 1.2), hit(4.8, "latch", 0.4), hit(5.05, "soft", 0.9), hit(5.3, "soft", 0.4, 1.2)],
-      "stack-up": () => [...each2(5, (k) => hit(0.42 + k * 0.3, "place", 0.7, 1, from(k))), run(2.6, 0.7, "shuffle", 0.5), hit(3.3, "thump", 0.6), hit(3.5, "shutter", 0.3), run(4.4, 0.6, "shuffle", 0.4, 1.1)],
-      "film-strip": () => [...each2(3, (k) => [run(1.2 + k * 1.2, 0.75, "ratchet", 0.28, 1.5), hit(1.98 + k * 1.2, "shutter", 0.55)])],
-      "dice-roll": () => [run(0.8, 1.2, "shake", 0.6), hit(2.05, "throw", 0.8), ...each2(13, (k) => hit(2.4 + 1.5 * (1 - (1 - (k + 1) / 14) ** (1 / 3)), "wood", 0.28, 1.15)), hit(3.95, "ding", 0.35)],
+      redacted: () => [...each2(6, (k) => run(0.28 + k * 0.32, 0.3, "slide", 0.5, 0.85 + k % 3 * 0.06, [-0.3, 0.3, -0.3, 0.5, 0.5, -0.6][k])), hit2(2.88, "thump", 1, 0.85), hit2(2.9, "plank", 0.4, 0.8), run(4.6, 0.5, "shove", 0.4)],
+      "press-down": () => [hit2(0.85, "metal", 0.3, 0.7), hit2(1.05, "creak", 0.4, 0.8), hit2(1.75, "creak", 0.5, 0.62), hit2(2.35, "creak", 0.55, 0.5), hit2(2.7, "plank", 0.5, 0.6), hit2(3.62, "clunk", 0.5), hit2(3.75, "spring", 0.6, 0.95)],
+      claw: () => [run(0.2, 0.8, "ratchet", 0.25, 1.1, 0.3), hit2(1, "chain", 0.35), hit2(1.5, "latch", 0.5), hit2(1.95, "soft", 0.4), hit2(2.6, "chain", 0.35), hit2(3.1, "latch", 0.6, 0.9), run(3.3, 0.7, "ratchet", 0.3, 1.2), hit2(4.8, "latch", 0.4), hit2(5.05, "soft", 0.9), hit2(5.3, "soft", 0.4, 1.2)],
+      "stack-up": () => [...each2(5, (k) => hit2(0.42 + k * 0.3, "place", 0.7, 1, from(k))), run(2.6, 0.7, "shuffle", 0.5), hit2(3.3, "thump", 0.6), hit2(3.5, "shutter", 0.3), run(4.4, 0.6, "shuffle", 0.4, 1.1)],
+      "film-strip": () => [...each2(3, (k) => [run(1.2 + k * 1.2, 0.75, "ratchet", 0.28, 1.5), hit2(1.98 + k * 1.2, "shutter", 0.55)])],
+      "dice-roll": () => [run(0.8, 1.2, "shake", 0.6), hit2(2.05, "throw", 0.8), ...each2(13, (k) => hit2(2.4 + 1.5 * (1 - (1 - (k + 1) / 14) ** (1 / 3)), "wood", 0.28, 1.15)), hit2(3.95, "ding", 0.35)],
       // Famous and popular
-      press: () => [...each2(4, (k) => hit(0.4 + k * 0.39, "cloth", 0.5, 0.9, -0.5 + k * 0.33)), hit(2, "creak", 0.5, 0.8), hit(2.38, "plank", 0.8, 0.7), hit(2.42, "thump", 0.7), hit(2.95, "creak", 0.4, 0.9), run(3.2, 0.5, "page", 0.5)],
-      checkmate: () => [hit(1.78, "wood", 0.7), hit(3.28, "wood", 0.9, 0.9, 0.5), hit(3.36, "gasp", 0.5), hit(4.45, "wood", 0.7, 0.8, 0.5), hit(4.62, "wood", 0.4, 1.05, 0.5), hit(4.72, "wood", 0.2, 1.15, 0.5)],
-      "rain-song": () => [run(0.2, 6.6, "rain", 0.32), hit(0.85, "flap", 0.7, 0.9), run(1.5, 2.8, "thunder", 0.45), ...each2(3, (k) => run(2.2 + k * 1.2, 0.5, "step", 0.15, 0.8)), hit(4.4, "flap", 0.7, 0.75), hit(4.75, "flap", 0.5, 0.9, 0.4)],
-      "first-show": () => [run(0.2, 1.7, "crowd", 0.22), hit(1.7, "plank", 0.5, 0.7), run(1.7, 4.6, "clapping", 0.4), run(1.75, 4.5, "crowd", 0.5, 1.12)],
-      "one-punch": () => [hit(0.5, "cloth", 0.5, 0.8, -0.5), hit(1.4, "punch", 1), hit(1.43, "plank", 0.5, 0.7), hit(1.5, "glass", 0.35, 0.9, 0.4), run(1.75, 3.2, "thunder", 0.5, 0.55), ...each2(4, (k) => hit(5.75 + k * 0.2, "soft", 0.7 - k * 0.08, 1, from(k + 1))), hit(6.6, "step", 0.2)],
-      fireworks: () => each2(11, (k) => [hit(0.3 + k * 0.42 + 0.4, "bang", 0.5 + k % 3 * 0.12, 0.85 + k % 4 * 0.11, [-0.6, 0.4, 0, 0.7, -0.3][k % 5])]),
+      press: () => [...each2(4, (k) => hit2(0.4 + k * 0.39, "cloth", 0.5, 0.9, -0.5 + k * 0.33)), hit2(2, "creak", 0.5, 0.8), hit2(2.38, "plank", 0.8, 0.7), hit2(2.42, "thump", 0.7), hit2(2.95, "creak", 0.4, 0.9), run(3.2, 0.5, "page", 0.5)],
+      checkmate: () => [hit2(1.78, "wood", 0.7), hit2(3.28, "wood", 0.9, 0.9, 0.5), hit2(3.36, "gasp", 0.5), hit2(4.45, "wood", 0.7, 0.8, 0.5), hit2(4.62, "wood", 0.4, 1.05, 0.5), hit2(4.72, "wood", 0.2, 1.15, 0.5)],
+      "rain-song": () => [run(0.2, 6.6, "rain", 0.32), hit2(0.85, "flap", 0.7, 0.9), run(1.5, 2.8, "thunder", 0.45), ...each2(3, (k) => run(2.2 + k * 1.2, 0.5, "step", 0.15, 0.8)), hit2(4.4, "flap", 0.7, 0.75), hit2(4.75, "flap", 0.5, 0.9, 0.4)],
+      "first-show": () => [run(0.2, 1.7, "crowd", 0.22), hit2(1.7, "plank", 0.5, 0.7), run(1.7, 4.6, "clapping", 0.4), run(1.75, 4.5, "crowd", 0.5, 1.12)],
+      "one-punch": () => [hit2(0.5, "cloth", 0.5, 0.8, -0.5), hit2(1.4, "punch", 1), hit2(1.43, "plank", 0.5, 0.7), hit2(1.5, "glass", 0.35, 0.9, 0.4), run(1.75, 3.2, "thunder", 0.5, 0.55), ...each2(4, (k) => hit2(5.75 + k * 0.2, "soft", 0.7 - k * 0.08, 1, from(k + 1))), hit2(6.6, "step", 0.2)],
+      fireworks: () => each2(11, (k) => [hit2(0.3 + k * 0.42 + 0.4, "bang", 0.5 + k % 3 * 0.12, 0.85 + k % 4 * 0.11, [-0.6, 0.4, 0, 0.7, -0.3][k % 5])]),
       // Memes
-      "six-seven": () => each2(11, (k) => hit(0.88 + k * 0.37, "wood", 0.75, k % 2 ? 1.22 : 0.88, k % 2 ? 0.35 : -0.35)),
-      "off-screen-man": () => [...each2(6, (k) => hit(0.6 + k * 0.28, "step", 0.5, 1, -0.8 + k * 0.3)), hit(2.25, "punch", 0.7, 1, 0.9), hit(2.5, "glass", 0.6, 1, 0.9), hit(2.72, "metal", 0.5, 0.8, 0.9), hit(2.95, "punch", 0.8, 0.9, 0.9), hit(3.2, "plank", 0.7, 0.7, 0.9), hit(3.4, "clang", 0.3, 0.8, 0.9), hit(3.62, "plank", 0.7, 0.6), run(3.75, 2.4, "crowd", 0.45, 1.08)],
+      "six-seven": () => each2(11, (k) => hit2(0.88 + k * 0.37, "wood", 0.75, k % 2 ? 1.22 : 0.88, k % 2 ? 0.35 : -0.35)),
+      "off-screen-man": () => [...each2(6, (k) => hit2(0.6 + k * 0.28, "step", 0.5, 1, -0.8 + k * 0.3)), hit2(2.25, "punch", 0.7, 1, 0.9), hit2(2.5, "glass", 0.6, 1, 0.9), hit2(2.72, "metal", 0.5, 0.8, 0.9), hit2(2.95, "punch", 0.8, 0.9, 0.9), hit2(3.2, "plank", 0.7, 0.7, 0.9), hit2(3.4, "clang", 0.3, 0.8, 0.9), hit2(3.62, "plank", 0.7, 0.6), run(3.75, 2.4, "crowd", 0.45, 1.08)],
       // Everybody already cheers for him, and then nobody does.
-      "almost-man": () => [...each2(4, (k) => hit(0.65 + k * 0.27, "step", 0.5, 0.9, -0.7 + k * 0.2)), hit(1.95, "metal", 0.3, 0.9), run(2, 1.3, "thunder", 0.6, 1.25), run(1.9, 1.35, "crowd", 0.55, 1.15), hit(3.25, "spark", 0.9, 1, 0.3, 0.5), hit(3.27, "punch", 0.7, 0.8), hit(3.87, "clang", 0.5, 1.05), run(4.35, 2.2, "crickets", 0.55)],
-      "awkward-monkey": () => [run(1.5, 3, "crickets", 0.3), hit(2.5, "wood", 0.2, 1.3), hit(4.1, "plate", 0.12, 1.4), run(4.15, 1.4, "monkey", 0.75)],
+      "almost-man": () => [...each2(4, (k) => hit2(0.65 + k * 0.27, "step", 0.5, 0.9, -0.7 + k * 0.2)), hit2(1.95, "metal", 0.3, 0.9), run(2, 1.3, "thunder", 0.6, 1.25), run(1.9, 1.35, "crowd", 0.55, 1.15), hit2(3.25, "spark", 0.9, 1, 0.3, 0.5), hit2(3.27, "punch", 0.7, 0.8), hit2(3.87, "clang", 0.5, 1.05), run(4.35, 2.2, "crickets", 0.55)],
+      "awkward-monkey": () => [run(1.5, 3, "crickets", 0.3), hit2(2.5, "wood", 0.2, 1.3), hit2(4.1, "plate", 0.12, 1.4), run(4.15, 1.4, "monkey", 0.75)],
       // Rare ones
-      kraken: () => [run(0.1, 3.2, "wave", 0.5, 0.85), hit(1, "soft", 0.6, 0.7), run(1.6, 2.4, "roar", 0.6, 0.72), ...each2(3, (k) => hit(2.9 + k * 0.5, "creak", 0.5, 0.6 + k * 0.08)), hit(3.9, "plank", 0.5, 0.6), run(4.5, 2, "roar", 0.35, 0.9), run(5.7, 2.2, "wave", 0.7, 1.05), hit(5.8, "soft", 0.8, 0.8)],
+      kraken: () => [run(0.1, 3.2, "wave", 0.5, 0.85), hit2(1, "soft", 0.6, 0.7), run(1.6, 2.4, "roar", 0.6, 0.72), ...each2(3, (k) => hit2(2.9 + k * 0.5, "creak", 0.5, 0.6 + k * 0.08)), hit2(3.9, "plank", 0.5, 0.6), run(4.5, 2, "roar", 0.35, 0.9), run(5.7, 2.2, "wave", 0.7, 1.05), hit2(5.8, "soft", 0.8, 0.8)],
       robot: () => {
         const n = 21, wait = (k) => k * 7 % n / n;
         return [
-          hit(0.25, "metal", 0.3, 0.7),
-          hit(0.45, "latch", 0.4),
+          hit2(0.25, "metal", 0.3, 0.7),
+          hit2(0.45, "latch", 0.4),
           run(0.75, 1.6, "ratchet", 0.22, 0.9),
           run(1.7, 1.4, "ratchet", 0.2, 1.05),
-          ...each2(n, (k) => k % 2 ? [] : [hit(1.8 + wait(k) * 1.1, ["latch", "plate", "metal"][k % 3], 0.22 + k % 5 * 0.05, 0.8 + k % 4 * 0.1, (k % 5 - 2) * 0.2)]),
-          hit(3.05, "plate", 0.7, 0.6),
-          hit(3.32, "lever", 0.5),
-          ...each2(4, (k) => hit(5.07 + k * 0.35, "metal", 0.45, 0.55 + k % 2 * 0.06, k % 2 ? 0.25 : -0.25)),
+          ...each2(n, (k) => k % 2 ? [] : [hit2(1.8 + wait(k) * 1.1, ["latch", "plate", "metal"][k % 3], 0.22 + k % 5 * 0.05, 0.8 + k % 4 * 0.1, (k % 5 - 2) * 0.2)]),
+          hit2(3.05, "plate", 0.7, 0.6),
+          hit2(3.32, "lever", 0.5),
+          ...each2(4, (k) => hit2(5.07 + k * 0.35, "metal", 0.45, 0.55 + k % 2 * 0.06, k % 2 ? 0.25 : -0.25)),
           run(6.2, 0.8, "spark", 0.3, 0.6),
           run(6.95, 1.5, "ratchet", 0.22, 1.1),
-          ...each2(n, (k) => k % 2 ? [hit(7.95 + (1 - wait(k)) * 1.1, ["latch", "plate"][k % 4 > 1 ? 1 : 0], 0.2 + k % 5 * 0.05, 0.9 + k % 4 * 0.1, (k % 5 - 2) * 0.2)] : []),
-          hit(9.1, "clunk", 0.6, 0.8)
+          ...each2(n, (k) => k % 2 ? [hit2(7.95 + (1 - wait(k)) * 1.1, ["latch", "plate"][k % 4 > 1 ? 1 : 0], 0.2 + k % 5 * 0.05, 0.9 + k % 4 * 0.1, (k % 5 - 2) * 0.2)] : []),
+          hit2(9.1, "clunk", 0.6, 0.8)
         ];
       }
     };
@@ -1928,7 +1928,32 @@ var AUDIO = [
   }
 ];
 
+// ../../../../../home/claude/tools/src/app/pixels/small.ts
+var bent = (g, look) => {
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const at = look(x, y);
+    if (at && letterAt(Math.round(at[0]), Math.round(at[1])) >= 0) g.dot(x, y, at[2] ?? g.ink);
+  }
+};
+var over_ = (g, dx, dy, c, p = 1) => {
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (letterAt(x - Math.round(dx), y - Math.round(dy)) >= 0 && (p >= 1 || dither(x, y, p))) g.dot(x, y, c);
+};
+var SECONDS = 6;
+var actsAbout = (...about) => (id, title, tool, best, paint) => ({ id, title, tier: "common", tools: [tool], about, seconds: SECONDS, best, start: (seed) => (g, t) => {
+  const k = stay(t, 0.3, 5.7, 0.8);
+  if (k <= 0) g.word();
+  else paint(g, t, k, seed);
+} });
+var page = (g) => g.dark ? 2434341 : 16777215;
+var hit = (t, n = 1.6) => (1 - t * n % 1) ** 1.8;
+var sin = Math.sin;
+var low = (g, k, s = 0.58, c = g.ink, dy = () => 0) => WORD.forEach((_, i) => g.letter(i, c, { sy: 1 - (1 - s) * k, foot: 1, dy: dy(i) }));
+var back_ = (g, k, q = 0.8) => g.word(mix(g.ink, g.faint, k * q));
+var away = (g, k, x, y, w, c) => small(g, x * k, y * k, W + (w - W) * k, H + (w / W * H - H) * k, c ?? g.ink);
+var during = (t, a, b, n = 0.3) => stay(t, a, b, n);
+
 // ../../../../../home/claude/tools/src/app/pixels/edit-video.ts
+var films = actsAbout("video");
 var grey2 = (c) => (c >> 16) * 0.3 + (c >> 8 & 255) * 0.59 + (c & 255) * 0.11;
 var wash = (c, by) => {
   const v = grey2(c) / 255;
@@ -2460,35 +2485,125 @@ var VIDEO = [
       for (let u = 5; u < w; u += slow ? 9 : 4) g.rect(2 + u, 36, 1, 3, C.black);
       if (t > 1) tag(g, slow ? "25%" : "400%", 100, 1, slow ? C.blue : C.gold, 1);
     }
-  }
+  },
+  films("campfire", "Campfire", "video-studio", 0.55, (g, t, k) => {
+    const up = k * Math.min(1, clamp((t - 0.8) / 0.6)) * (1 - over(t, 4.8, 5.5)), heat2 = (x, y) => {
+      const n = sin(x * 0.21 + t * 5) + sin(x * 0.37 - t * 7.3) * 0.7 + sin(x * 0.11 + t * 3.1) * 0.9 + sin(x * 0.83 + t * 11) * 0.35, h = (15 + n * 4.6) * up * (0.72 + 0.28 * sin(clamp(x / W) * Math.PI));
+      return h > 0.5 ? 1 - (22 - y) / h : -1;
+    };
+    low(g, k, 0.52, (x, y) => mix(g.ink, mix(2758418, rnd(x >> 1, (y >> 1) + frameOf(t, 5)) > 0.72 ? C.orange : 9316880, clamp(1.1 - (y - 19) / 13) * up), k));
+    if (up < 0.05) return;
+    for (let x = 0; x < W; x++) for (let y = 0; y < 22; y++) {
+      const v = heat2(x + sin(y * 0.5 + t * 9) * 1.6, y);
+      if (v <= 0) continue;
+      g.dot(x, y, v > 0.78 ? 16774064 : v > 0.52 ? C.gold : v > 0.26 ? C.orange : C.red);
+    }
+    for (let q = 0; q < 22; q++) {
+      const f = (t * (0.7 + rnd(q) * 0.7) + rnd(q, 3)) % 1, x = rnd(q, Math.floor(t * (0.7 + rnd(q) * 0.7) + rnd(q, 3)) + 1) * W + sin(f * 9 + q) * 4;
+      if (up > 0.5) g.rect(x, 20 - f * 22, 1 + +(f < 0.3), 1 + +(f < 0.3), f < 0.4 ? C.gold : f < 0.75 ? C.orange : C.red);
+    }
+  }),
+  films("fire-tornado", "The tornado", "video-studio", 0.5, (g, t, k) => {
+    const p = clamp((t - 0.6) / 4.4), cx = -26 + p * 168;
+    WORD.forEach((_, i) => {
+      const m = mid(i), d = cx - m, near2 = Math.exp(-((d / 17) ** 2)), gone = clamp((d + 6) / 24) * (1 - over(t, 4.9 + i * 0.06, 5.5 + i * 0.06)) * +(t < 5.8);
+      if (near2 > 0.05 && d < 10) {
+        turned(g, i, sin(t * 14 + i) * 0.5 * near2, mix(g.ink, C.orange, near2 * 0.8), { dx: d * near2 * 0.3, dy: -near2 * 14 });
+      } else {
+        const land = clamp((d - 10) / 22);
+        g.letter(i, mix(mix(g.ink, C.red, gone * 0.75), g.ink, over(t, 4.6, 5.6)), { dy: land < 1 && d > 0 ? -(1 - land) * 9 * near2 * 2 : 0 });
+      }
+    });
+    if (k < 0.2) return;
+    for (let y = 0; y < H; y++) {
+      const u = 1 - y / H, w = 2.5 + u * u * 20, X = cx + sin(t * 4 + u * 4) * 5 * (1 - u * 0.4);
+      for (let x = Math.floor(X - w); x <= X + w; x++) {
+        const a = (x - X) / w, s = (Math.asin(clamp(a, -1, 1)) / TAU * 5 + u * 3.2 - t * 3.4) % 1, q = (s % 1 + 1) % 1;
+        if (q > 0.72 && !dither(x, y, 0.5)) continue;
+        if (Math.abs(a) > 0.86 && dither(x, y, 0.4)) continue;
+        g.dot(x, y, q < 0.2 ? 16774064 : q < 0.42 ? C.gold : q < 0.62 ? C.orange : q < 0.72 ? C.red : 4857880);
+      }
+    }
+    for (let q = 0; q < 16; q++) {
+      const a = t * (5 + rnd(q) * 4) + q * 2, u = rnd(q, 2), r = 6 + u * 24;
+      g.rect(cx + Math.cos(a) * r, 38 - u * 36 + sin(a) * 3, 2, 1 + q % 2, q % 3 ? C.orange : g.dark ? 9279392 : 4870746);
+    }
+  }),
+  films("nailed-to-the-road", "It stays on the road", "video-studio", 0.55, (g, t, k) => {
+    const hz = 13, go = Math.max(0, t - 0.8) * 1.15;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!dither(x, y, k)) {
+        if (letterAt(x, y) >= 0) g.dot(x, y, g.ink);
+        continue;
+      }
+      if (y < hz) {
+        const hill = hz - 3 - sin(x * 0.07 + 1) * 3 - sin(x * 0.17) * 1.4;
+        g.dot(x, y, y > hill ? 5078876 : mix(9425138, 15267583, y / hz));
+        continue;
+      }
+      const z = 9 / (y - hz + 0.6), u = (x - 58) * z / 9, side = Math.abs(u), v = z + go * 1.6;
+      const c = side > 5.4 ? Math.floor(v * 2.2) % 2 ? 4165455 : 4694104 : side > 5 ? C.white : side < 0.2 && Math.floor(v * 2) % 2 ? C.white : 4869975;
+      g.dot(x, y, c);
+    }
+    if (k < 0.95) return;
+    for (let q = 0; q < 34; q++) {
+      const v0 = q * 0.19, z = ((v0 - go * 1.6) % 6.4 + 6.4) % 6.4, u = (rnd(q) - 0.5) * 15;
+      if (z < 0.32 || z > 5) continue;
+      const y = hz - 0.6 + 9 / z, x = 58 + u * 9 / z;
+      if (y > H || Math.abs(u) < 2.6) continue;
+      const c = q % 5 ? C.leaf : C.gold;
+      g.rect(x - 1, y, 3, 1, c);
+      g.rect(x, y - 1, 1, 3, c);
+    }
+    const T = (t - 1) % 2.3, n = Math.floor((t - 1) / 2.3);
+    if (t > 1 && n < 2 && T < 2.15) {
+      const z = Math.max(0.24, 3.5 - T * 1.15 * 1.6 * 0.92), s = 9 / z, w = 7.4 * s / 1.5, h = w * 0.345, foot2 = hz - 0.6 + s;
+      for (const [d, c] of [[1.5, 1118481], [0, n ? C.gold : C.red]]) for (let y = Math.floor(foot2 - h); y <= foot2; y++) for (let x = Math.floor(58 - w / 2); x < 58 + w / 2; x++) if (letterAt(Math.floor((x - 58 + w / 2) / w * W), Math.floor((y - foot2 + h) / h * H)) >= 0) g.dot(x + d, y + d * 0.6, c);
+    }
+  }),
+  films("boom-then-smoke", "A flash, then smoke", "video-studio", 0.5, (g, t, k) => {
+    const T = t - 1.9, back2 = over(t, 4.3, 5.4);
+    if (T < 0) {
+      g.word();
+      if (k < 0.3) return;
+      const f = clamp((t - 0.4) / 1.5);
+      g.disc(58, 26, 11, NONE);
+      g.disc(58, 26, 10, 1776418);
+      g.disc(54, 22, 2.4, C.white);
+      g.rect(54, 13, 8, 5, NONE);
+      g.rect(55, 14, 6, 4, 4869975);
+      for (let q = 0; q < 1 - f; q += 0.015) g.rect(58 + 34 * q, 14 - 12 * q ** 2, 2, 2, C.tan);
+      const ex = 58 + 34 * (1 - f), ey = 14 - 12 * (1 - f) ** 2;
+      for (let q = 0; q < 7; q++) {
+        const a = rnd(q, frameOf(t, 20)) * TAU, r = 1 + rnd(frameOf(t, 20), q) * 4;
+        g.rect(ex + Math.cos(a) * r, ey + sin(a) * r, 1, 1, q % 2 ? C.gold : C.white);
+      }
+      g.rect(ex, ey, 2, 2, C.orange);
+      return;
+    }
+    if (T < 0.1) {
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) g.dot(x, y, 16776168);
+      return;
+    }
+    g.word((x, y) => {
+      const d = Math.hypot(x - 58, y - 20), hot = clamp(1.4 - T * 0.9 - d / 90);
+      return mix(mix(g.ink, 3351068, clamp(1 - T * 0.3) * (1 - back2)), C.orange, hot * (1 - back2));
+    });
+    for (let q = 0; q < 30; q++) {
+      const a = q / 30 * TAU + rnd(q), sp = 14 + rnd(q, 2) * 44, e = 1 - Math.exp(-T * 2.6), x = 58 + Math.cos(a) * sp * e * 1.15, y = 22 + sin(a) * sp * 0.42 * e - T * T * 1.4 - T * 2, r = (4 + rnd(q, 3) * 5) * Math.min(1, T * 6) * clamp(1.25 - T / 3), h = T * 1.1 + rnd(q, 5) * 0.5;
+      if (r < 0.6) continue;
+      const c = h < 0.35 ? 16774064 : h < 0.6 ? C.gold : h < 0.9 ? C.orange : h < 1.2 ? C.red : mix(3814454, g.dark ? 7038568 : 9407116, clamp(h - 1.2));
+      g.disc(x, y, r, (u, v) => T > 1.5 && dither(Math.floor(u), Math.floor(v), clamp((T - 1.5) / 1.2)) ? g.get(Math.floor(u), Math.floor(v)) : u - x + (v - y) < -r * 0.5 ? mix(c, C.white, 0.22) : c);
+    }
+    for (let q = 0; q < 18; q++) {
+      const a = rnd(q, 8) * TAU, x = 58 + Math.cos(a) * T * 70, y = 20 + sin(a) * T * 34 + T * T * 26;
+      if (T < 1.2) g.rect(x, y, 2, 2, q % 2 ? 1776418 : C.orange);
+    }
+  })
 ];
 
 // ../../../../../home/claude/look/preview.ts
 init_sound();
-
-// ../../../../../home/claude/tools/src/app/pixels/small.ts
-var bent = (g, look) => {
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const at = look(x, y);
-    if (at && letterAt(Math.round(at[0]), Math.round(at[1])) >= 0) g.dot(x, y, at[2] ?? g.ink);
-  }
-};
-var over_ = (g, dx, dy, c, p = 1) => {
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (letterAt(x - Math.round(dx), y - Math.round(dy)) >= 0 && (p >= 1 || dither(x, y, p))) g.dot(x, y, c);
-};
-var SECONDS = 6;
-var actsAbout = (...about) => (id, title, tool, best, paint) => ({ id, title, tier: "common", tools: [tool], about, seconds: SECONDS, best, start: (seed) => (g, t) => {
-  const k = stay(t, 0.3, 5.7, 0.8);
-  if (k <= 0) g.word();
-  else paint(g, t, k, seed);
-} });
-var page = (g) => g.dark ? 2434341 : 16777215;
-var hit2 = (t, n = 1.6) => (1 - t * n % 1) ** 1.8;
-var sin = Math.sin;
-var low = (g, k, s = 0.58, c = g.ink, dy = () => 0) => WORD.forEach((_, i) => g.letter(i, c, { sy: 1 - (1 - s) * k, foot: 1, dy: dy(i) }));
-var back_ = (g, k, q = 0.8) => g.word(mix(g.ink, g.faint, k * q));
-var away = (g, k, x, y, w, c) => small(g, x * k, y * k, W + (w - W) * k, H + (w / W * H - H) * k, c ?? g.ink);
-var during = (t, a, b, n = 0.3) => stay(t, a, b, n);
 
 // ../../../../../home/claude/tools/src/app/pixels/edit-office.ts
 var words = actsAbout("text", "pdf");
@@ -6216,10 +6331,10 @@ var SMALL_AUDIO = [
     g.sprite(["bb............", ".bb...........", ".wwb..ww......", ".wwwwwwwwwwww.", "..wwwwwwwwwwwk", "......bww.....", ".....bww......", "....bb........"], at, 3, { w: g.dark ? C.white : 10134702, b: C.red, k: C.black }, { edge: true });
   }),
   act("choir-of-three", "The choir", "chorus-effect", 0.5, (g, t, k) => {
-    low(g, k, 0.56, g.ink, (i) => i === 0 || i === 2 || i === 4 ? -hit2(t + i * 0.06, 1.2) * 1.5 * k : 0);
+    low(g, k, 0.56, g.ink, (i) => i === 0 || i === 2 || i === 4 ? -hit(t + i * 0.06, 1.2) * 1.5 * k : 0);
     if (k < 0.95) return;
     [0, 2, 4].forEach((i, n) => {
-      const x = [9, 62, 104][n], y = 11 + sin(t * 3 + n) * 1.2 - hit2(t + n * 0.06, 1.2) * 1.5, o = 1 + 1.8 * Math.abs(sin(t * 3.8 + n * 0.15));
+      const x = [9, 62, 104][n], y = 11 + sin(t * 3 + n) * 1.2 - hit(t + n * 0.06, 1.2) * 1.5, o = 1 + 1.8 * Math.abs(sin(t * 3.8 + n * 0.15));
       g.disc(x, y, 7.4, NONE);
       g.disc(x, y, 6.4, C.skin);
       for (let u = -6; u <= 6; u++) g.rect(x + u, y - 7 + Math.abs(u) * 0.35, 1, 3, [C.brown, C.black, C.orange][n]);
@@ -6329,7 +6444,7 @@ var SMALL_AUDIO = [
     }
   }),
   act("woofer", "The cones move", "bass-booster", 0.5, (g, t, k) => {
-    const b = k === 1 ? hit2(t, 1.5) : 0;
+    const b = k === 1 ? hit(t, 1.5) : 0;
     WORD.forEach((_, i) => {
       if (i === 1 || i === 2) return;
       g.letter(i, g.ink, { dy: -Math.max(0, b - 0.35) * 9 * (i === 4 ? 1.2 : 1), sy: 1 - 0.1 * b * k, foot: 1 });
@@ -6375,7 +6490,7 @@ var SMALL_AUDIO = [
   act("needle-in-the-red", "Into the red", "loudness-meter", 0.5, (g, t, k) => {
     back_(g, k, 0.85);
     if (k < 0.4) return;
-    const v = clamp(0.42 + 0.3 * sin(t * 2.1) + 0.34 * hit2(t, 1.7)), h = 38 * k;
+    const v = clamp(0.42 + 0.3 * sin(t * 2.1) + 0.34 * hit(t, 1.7)), h = 38 * k;
     g.rect(17, H - h - 1, 83, h + 1, NONE);
     g.rect(18, H - h, 81, h, 15984580);
     g.rect(18, H - h, 81, 1, C.brown);
@@ -6623,7 +6738,7 @@ var SMALL_AUDIO = [
     if (stop > 0.05) g.sprite(HAND, 66 + sin(turn2 * 3) * 2, 32 - 14 * stop, HANDS, { edge: true, flip: false, scale: stop > 0.1 ? 2 : 1 });
   }),
   act("plugged-in", "Plugged in", "guitar-amp", 0.6, (g, t, k) => {
-    const inn = over(t, 0.7, 1.6) * (1 - over(t, 4.8, 5.4)), live = t > 1.65 && t < 4.8, b = live ? hit2(t - 1.65, 1.6) : 0;
+    const inn = over(t, 0.7, 1.6) * (1 - over(t, 4.8, 5.4)), live = t > 1.65 && t < 4.8, b = live ? hit(t - 1.65, 1.6) : 0;
     WORD.forEach((_, i) => g.letter(i, mix(g.ink, C.orange, b * 0.8), { dx: sin(t * 70 + i * 2) * 1.6 * b, dy: Math.cos(t * 61 + i) * 1.4 * b }));
     if (inn > 0) {
       const y = 46 - 24 * inn;
@@ -6781,10 +6896,10 @@ var SMALL_AUDIO = [
     const lift = over(t, 2.2, 3) * (1 - over(t, 4.6, 5.3)), grab = over(t, 1.4, 1.9), y = -30 + 28 * grab * (1 - over(t, 5.3, 5.7)) - lift * 26;
     WORD.forEach((_, i) => {
       if (i === 2) return;
-      const b = hit2(t + i * 0.125, 2) * k;
+      const b = hit(t + i * 0.125, 2) * k;
       g.letter(i, g.ink, { dy: -b * 3, sy: 1 - 0.06 * b });
     });
-    g.letter(2, mix(g.ink, C.red, k * during(t, 1.4, 5.4, 0.3)), { dy: -lift * 34 - (t < 1.6 ? hit2(t + 0.25, 2) * 3 * k : 0), sx: 1 - 0.2 * lift, sy: 1 - 0.2 * lift, foot: 0.5 });
+    g.letter(2, mix(g.ink, C.red, k * during(t, 1.4, 5.4, 0.3)), { dy: -lift * 34 - (t < 1.6 ? hit(t + 0.25, 2) * 3 * k : 0), sx: 1 - 0.2 * lift, sy: 1 - 0.2 * lift, foot: 0.5 });
     if (t > 1.2 && t < 5.7) {
       g.rect(61, y - 14, 3, 18, NONE);
       g.rect(62, y - 14, 1, 18, C.grey);
@@ -8774,7 +8889,7 @@ var SMALL_VIDEO = [
     tag(g, slow ? "1/8" : "2X", 14, 1, slow ? C.blue : C.red, 1);
   }),
   film("hush", "Not a sound", "mute-video", 0.62, (g, t, k) => {
-    const off = over(t, 2.5, 2.7), b = hit2(t, 2) * (1 - off) * k;
+    const off = over(t, 2.5, 2.7), b = hit(t, 2) * (1 - off) * k;
     WORD.forEach((_, i) => g.letter(i, mix(g.ink, g.faint, k * 0.75), { dy: -b * 4 * (i % 2 ? 0.5 : 1), foot: 1 }));
     if (k < 0.6) return;
     const s = 1 + b * 0.12;
@@ -8787,7 +8902,7 @@ var SMALL_VIDEO = [
       }
     }
     if (off < 0.5) {
-      for (let r = 0; r < 3; r++) if (hit2(t, 2) > 0.25 + r * 0.16) for (let a = -7; a <= 7; a++) g.rect(60 + Math.cos(a * 0.1) * (5 + r * 6), 20 + sin(a * 0.1) * (7 + r * 6) * 1.3, 2, 2, C.blue);
+      for (let r = 0; r < 3; r++) if (hit(t, 2) > 0.25 + r * 0.16) for (let a = -7; a <= 7; a++) g.rect(60 + Math.cos(a * 0.1) * (5 + r * 6), 20 + sin(a * 0.1) * (7 + r * 6) * 1.3, 2, 2, C.blue);
     }
     if (off > 0) {
       const p = back(off);

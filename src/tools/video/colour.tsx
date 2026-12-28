@@ -15,6 +15,7 @@ import { IconButton, Pick, clamp, uid, useClock } from '../media/kit';
 import { Pop, type Editor, type PaneProps } from '../media/panes';
 import { Grader, works } from './grader';
 import { Turn } from './Inspector';
+import { isGroup } from './group';
 import { assetOf, fullOf, inside, layerOf, listOf, selOf, still, valueOf, type Clip, type Layer } from './model';
 import { NodesBody } from './NodeGraph';
 import { AddMenu, FX_CARD, layEffect, plant, plantEffect, spotOf, topped } from './AddNode';
@@ -34,9 +35,11 @@ import { Select } from '../media/Select';
 export function useGrade() {
   const s = useStudio(), clip = useLayer(s), only = useContext(NodeContext), board: Board = 'nodes', nodes = clip ? listOf(clip, board) : [], node = nodes.find((n) => n.id === (only ?? s.colour.node)) ?? nodes.at(-1), at = node ? nodes.indexOf(node) : -1, idle = !only && s.colour.node === NONE, sel = clip ? selOf(clip) : { kind: 'clip' as const, id: '' };
   /** Changes the graph the panel works on. */
-  const edit = (fn: (l: ColourNode[]) => ColourNode[], tag?: string, then?: Then) => { if (clip) s.onNodes(clip.id, fn, tag, board, then); };
+  /** The group that is open. What is added while it is goes into it. */
+  const into = s.colour.into && nodes.some((n) => n.id === s.colour.into && isGroup(n)) ? s.colour.into : '';
+  const edit = (fn: (l: ColourNode[]) => ColourNode[], tag?: string, then?: Then) => { if (clip) s.onNodes(clip.id, into ? (l) => { const had = new Set(l.map((n) => n.id)); return fn(l).map((n) => (n.within || had.has(n.id) ? n : { ...n, within: into })); } : fn, tag, board, then); };
   const patch = (fn: (n: ColourNode) => ColourNode, tag?: string) => { if (node && !idle) edit((l) => l.map((n) => (n.id === node.id ? fn(n) : n)), tag); };
-  return { s, clip, nodes, node, idle, at, sel, board, edit, patch };
+  return { s, clip, nodes, node, idle, at, sel, board, edit, patch, into };
 }
 export type Then = Parameters<Studio['onNodes']>[4];
 export type Grade = ReturnType<typeof useGrade>; type Form = FormId;
@@ -234,7 +237,7 @@ function settle({ s, patch }: Grade) {
 }
 
 /** What the colour panels put on the picture: the window's outline and the colour picker. */
-export const useOver = () => { const { s, clip, node } = useGrade(), { tool, window: w } = s.colour; return !!clip && !!node && !s.engine.exporting && (!!tool || !!s.colour.track || ((w || s.colour.tool !== '') && !!node.window)); };
+export const useOver = () => { const { s, clip, node } = useGrade(), { tool, window: w } = s.colour; return !!clip && !!node && !s.engine.exporting && (!!tool || !!s.colour.track || (node.op === 'place' && s.colour.node === node.id && !s.playing) || ((w || s.colour.tool !== '') && !!node.window)); };
 export const Over: React.FC = () => {
   const g = useGrade(), { s, clip, node, at } = g, { engine } = s; useClock(engine.clock); const [, again] = useState(0); useEffect(() => again((n) => n + 1), [s.project]);
   const taken = useRef<number[][]>([]), src = useRef<HTMLCanvasElement | null>(null), ref = useRef<HTMLDivElement>(null), held = useRef(false);

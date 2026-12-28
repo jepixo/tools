@@ -10,6 +10,13 @@ import { works } from './grader';
 import { inside, layerOf, listOf, selOf, type Asset } from './model';
 import { NUMBERS, type NumKind } from './numbers';
 import { bare, givesPicture, passes, portOf, suits } from './shade';
+import { above, isGroup, tailOf } from './group';
+import { FIRE_LOOKS, FIRE_SETS, handheld, ignite, lookNode, type FireLook } from './fire/presets';
+import { pictureOf } from './fire/handles';
+import { FIRE_GROUP } from './fire/nodes';
+import { filmAt } from './follow';
+import { TRACKING } from './placing';
+import { freshTracker } from './tracks';
 import { SHADERS, SHADE_GROUPS, inputsOf, outputsOf, type SockKind } from './shaders';
 import { TILES } from './sockets';
 import type { ColourView, Studio } from './studio';
@@ -17,9 +24,9 @@ import { NONE, OPLIST as OPS, newNode, type ColourNode, type Join, type WindowKi
 
 export type G = ReturnType<typeof useGrade>;
 /** The node that new ones go behind: the chosen one, or the last one while none is chosen. */
-export const spotOf = (g: G) => (g.s.colour.node === NONE ? outOf(g.nodes) : g.node?.id ?? '');
+export const spotOf = (g: G) => { const id = g.s.colour.node === NONE ? outOf(g.nodes) : tailOf(g.nodes, g.node?.id ?? ''); return g.into && !above(g.nodes, id).includes(g.into) ? tailOf(g.nodes, g.into) : id; };
 /** Puts a new node beside the one with this id and chooses it. */
-export const plant = (g: G, id: string, fn: (l: ColourNode[], id: string, n: ColourNode) => ColourNode[] | null, more: Partial<ColourNode> = {}, then?: Then) => { if (!g.clip) return; if (g.nodes.length >= MOST) { toast(`There is room for ${MOST} nodes`); return; } const n = { ...newNode(), ...more }; g.edit((l) => { const out = fn(l, id, n); return out ? room(out) : l; }, undefined, then); g.s.setColour({ board: g.board, node: n.id }); };
+export const plant = (g: G, id: string, fn: (l: ColourNode[], id: string, n: ColourNode) => ColourNode[] | null, more: Partial<ColourNode> = {}, then?: Then) => { if (!g.clip) return; if (g.nodes.length >= MOST) { toast(`There is room for ${MOST} nodes`); return; } const n = { ...newNode(), ...more }; g.edit((l) => { const out = fn(l, tailOf(l, id), n); return out ? room(out) : l; }, undefined, then); g.s.setColour({ board: g.board, node: n.id }); };
 export const MASKS: [WindowKind, string][] = [['circle', 'Circle'], ['box', 'Box'], ['fade', 'Gradient'], ['pen', 'Pen outline'], ['roto', 'Roto shapes'], ['magic', 'Magic mask']];
 /** Makes a node that is only a mask and wires it into the mask socket of another one. */
 export const maskFor = (g: G, id: string, kind: WindowKind) => {
@@ -30,7 +37,7 @@ export const maskFor = (g: G, id: string, kind: WindowKind) => {
   g.s.setColour({ board: g.board, node: n.id, tool: kind === 'pen' || kind === 'roto' || kind === 'magic' ? kind : '', shape: '', window: true });
 };
 /** Brings in another file and lays it over what comes out of a node. */
-export const topped = (g: G, id: string, asset: string, below = false) => { if (g.nodes.length > MOST - 2) return; const src: ColourNode = { ...newNode(), kind: 'source', asset, from: [] }, m: ColourNode = { ...newNode(), kind: 'merge', how: 'over' }; g.edit((l) => { const w = after(firm(l), id, m); return room(firm([src, ...w.map((n) => (n.id === m.id ? { ...n, from: below ? [src.id, n.from![0]] : [n.from![0], src.id] } : n))])); }); g.s.setColour({ board: g.board, node: m.id }); };
+export const topped = (g: G, id: string, asset: string, below = false) => { if (g.nodes.length > MOST - 2) return; const src: ColourNode = { ...newNode(), kind: 'source', asset, from: [] }, m: ColourNode = { ...newNode(), kind: 'merge', how: 'over' }; g.edit((l) => { const w = after(firm(l), tailOf(l, id), m); return room(firm([src, ...w.map((n) => (n.id === m.id ? { ...n, from: below ? [src.id, n.from![0]] : [n.from![0], src.id] } : n))])); }); g.s.setColour({ board: g.board, node: m.id }); };
 /** Adds an effect after a node, or in it while it is still untouched. */
 /** What an effect carries when it is dragged onto the graph. */
 export const FX_CARD = 'text/x-jpxo-effect';
@@ -62,6 +69,13 @@ export const splitUp = (g: G, id = spotOf(g)) => { if (!g.clip) return; if (g.no
 const PLACES: [string, string, (l: ColourNode[], id: string, n: ColourNode) => ColourNode[], boolean?][] = [['Serial, after this one', 'Alt S', after], ['Serial, before this one', 'Shift S', ahead, true], ['Parallel', 'Alt P', (l, a, x) => beside(l, a, x, 'parallel'), true], ['Layer on top', 'Alt L', (l, a, x) => beside(l, a, x, 'layers'), true], ['Outside its mask', 'Alt O', outside], ['At the end', 'Alt K', (l, _, x) => after(l, outOf(l), x)]];
 export const place = (g: G, keys: string, id = spotOf(g)) => { const p = PLACES.find((x) => x[1] === keys), kind = g.nodes.find((x) => x.id === id)?.kind; if (p && !(kind && p[3]) && !(p[2] === outside && kind === 'merge')) plant(g, id, p[2]); };
 const single = (g: G, id: string, node: Partial<ColourNode>) => plant(g, id, (l, _, x) => firm([...l, x]), { ...node, from: [] });
+/** Puts a whole fire into the graph, over what the layer shows. */
+const LOOKS_GROUP = 'Fire looks';
+export const burnIn = (g: G, set = FIRE_SETS[0]) => { if (!g.clip) return; if (g.nodes.length + Object.keys(set.nodes).length + 1 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = ignite(g.nodes, set, handheld()); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
+/** Puts a look into the graph. The fire that is chosen takes it right away, and so does the only one there is. */
+export const dress = (g: G, look: FireLook, id = spotOf(g)) => { const own = isGroup(g.node) && !g.idle && g.node!.face?.pick; if (own && own.list === 'fire') { g.edit((l) => l.map((n) => (n.id === own.node ? { ...n, ...lookNode(look), id: n.id } : n))); return; } const fires = g.nodes.filter((n) => n.op === 'fire'), fire = pictureOf(g.nodes, id) ?? (fires.length === 1 ? fires[0] : undefined); plant(g, id, (l, _, x) => firm([...l.map((n) => (n.id === fire?.id ? { ...n, ins: { ...n.ins, dye: x.id } } : n)), x]), { ...lookNode(look), from: [] }); };
+/** The second of the tracked film that is seen now. */
+const filmNow = ({ s, clip }: G) => { const t = s.project.tracks?.find((x) => clip!.nodes?.some((n) => n.say?.track === x.id)) ?? s.project.tracks?.[0]; return t ? Math.round(filmAt(s.project, s.byId, clip!, inside(s.project, selOf(clip!))?.of(s.engine.clock.t) ?? 0, t.file) * 1e4) / 1e4 : 0; };
 /** Everything there is to add. All menus are made from this list. */
 export const kindsOf = (g: G, id = spotOf(g)): Kind[] => {
   const { s, clip } = g, own = clip && 'asset' in clip ? (clip.asset as string) : undefined, kind = g.nodes.find((x) => x.id === id)?.kind, files = s.assets.filter((a) => a.kind !== 'audio' && !a.hidden), mask = (w: WindowKind, name: string): Kind => ({ name: `${name} mask`, group: 'Masks', node: kindOf(w, `${name} mask`), tool: toolOf(w) ?? '', takes: '', gives: 'm', run: () => maskFor(g, id, w) });
@@ -75,7 +89,9 @@ export const kindsOf = (g: G, id = spotOf(g)): Kind[] => {
     ...MASKS.map(([w, name]) => mask(w, name)), { name: 'Mask mixer', group: 'Masks', node: { kind: 'masks', how: 'add' }, takes: 'm', gives: 'm', run: () => single(g, id, { kind: 'masks', how: 'add' }) },
     ...files.map((a): Kind => ({ name: a.name, group: 'Files', thumb: a.thumb, node: { kind: 'source', asset: a.id }, takes: '', gives: 'pm', run: () => topped(g, id, a.id) })),
     ...(own ? [{ name: 'This frame, standing still', group: 'Files', node: stillOf(g, own), takes: '', gives: 'pm', run: () => loose(g, id, stillOf(g, own)) }] : []), { name: 'From this device', group: 'Files', takes: '', gives: 'pm', ask: (on) => fromDevice(s, on) },
-    ...SHADERS.map((sh): Kind => { const node: Partial<ColourNode> = { kind: 'shade', op: sh.id }, n = { ...newNode(), ...node }; return { name: sh.name, group: sh.group, words: sh.keys, node, takes: '', gives: '', run: () => (passes(n) ? plant(g, id, after, node) : single(g, id, node)) }; }),
+    ...(s.fire ? FIRE_SETS : []).map((x): Kind => ({ name: x.name, group: FIRE_GROUP, words: `fire ready made whole ${x.words}`, takes: '', gives: '', run: () => burnIn(g, x) })), ...(s.fire ? FIRE_LOOKS : []).map((x): Kind => ({ name: x.name, group: LOOKS_GROUP, words: `fire look shading material preset colours ${x.words}`, node: lookNode(x), takes: '', gives: '', run: () => dress(g, x, id) })),
+    ...(s.fire && clip ? (s.project.tracks ?? []) : []).map((t, _, l): Kind => { const node = freshTracker(t), name = s.byId.get(t.file)?.name; return { name: l.length > 1 && name ? `Tracker of ${name}` : 'Tracker', group: TRACKING, words: 'track tracking camera solve follow', node, takes: '', gives: '', run: () => single(g, id, node) }; }), ...(s.fire && !s.project.tracks?.length ? [{ name: 'Tracker', group: TRACKING, words: 'track tracking camera solve follow', takes: '', gives: '', run: () => { toast('Track a film first, then its Tracker is here', 'info'); s.show('track'); } }] : []),
+    ...SHADERS.filter((sh) => (s.fire || (sh.group !== FIRE_GROUP && sh.group !== TRACKING)) && sh.id !== 'tracker').map((sh): Kind => { const node: Partial<ColourNode> = { kind: 'shade', op: sh.id, ...(sh.id === 'place' && clip && { v: { 's.place.t': filmNow(g) } }) }, n = { ...newNode(), ...node }; return { name: sh.name, group: sh.group, words: sh.keys, node, takes: '', gives: '', run: () => (passes(n) ? plant(g, id, after, node) : single(g, id, node)) }; }),
     ...NUMBERS.map((m): Kind => ({ name: m.name, group: 'Numbers', takes: '', gives: '', run: () => plantNum(g, m.id) }))];
 };
 export const plantNum = (g: G, num: NumKind, pos?: [number, number]) => { const n: ColourNode = { id: uid(), num, v: {}, pos: pos?.map(Math.round) as [number, number] | undefined }; if (g.clip) g.s.onNodes(g.clip.id, (l) => [...l, n], undefined, 'nums'); return n.id; };
@@ -101,7 +117,7 @@ const add = (g: G, k: Kind, hold?: Loose, id = spotOf(g)) => {
 /** The same list as entries of a right-click menu, sorted into kinds. */
 export const nodeTypes = (g: G, id = spotOf(g), num?: (k: NumKind) => void): Acts => {
   const all = kindsOf(g, id), of = (group: string, cut = 0): Acts => all.filter((k) => k.group === group).map((k) => ({ name: cut ? k.name.slice(cut) : k.name, keys: k.keys, run: () => add(g, k, undefined, id) }));
-  return ['Add a node', { name: 'Shader', more: () => SHADE_GROUPS.map((name) => ({ name: name.replace('Shader ', '').replace(/^./, (c) => c.toUpperCase()), more: () => of(name) })) }, { name: 'Colour tool', more: () => of('Colour') }, { name: 'Next to the chosen one', more: () => of('Next to the chosen one') }, { name: 'Effect', more: () => GROUPS.map((name) => ({ name, more: () => of(name) })) },
+  return ['Add a node', { name: 'Shader', more: () => SHADE_GROUPS.filter((name) => name !== FIRE_GROUP && name !== TRACKING).map((name) => ({ name: name.replace('Shader ', '').replace(/^./, (c) => c.toUpperCase()), more: () => of(name) })) }, g.s.fire && { name: FIRE_GROUP, more: () => [...of(FIRE_GROUP).slice(0, FIRE_SETS.length), null, { name: LOOKS_GROUP, more: () => of(LOOKS_GROUP) }, null, ...of(FIRE_GROUP).slice(FIRE_SETS.length)] }, g.s.fire && { name: TRACKING, more: () => of(TRACKING) }, { name: 'Colour tool', more: () => of('Colour') }, { name: 'Next to the chosen one', more: () => of('Next to the chosen one') }, { name: 'Effect', more: () => GROUPS.map((name) => ({ name, more: () => of(name) })) },
     { name: 'Merge', more: () => [...OPS.map(([group, l]) => ({ name: group, more: () => l.map(([how, name]) => ({ name, run: () => plant(g, id, after, { kind: 'merge', how }) })) })), null, ...of('Merge').filter((a) => a && typeof a === 'object' && !a.name.startsWith('Merge:'))] },
     { name: 'Mask it with a shape', more: () => of('Masks') }, { name: 'Picture, video or frame', more: () => bringActs(g, id) }, { name: 'Number node', more: () => NUMBERS.map((m) => ({ name: m.name, run: () => { if (num) num(m.id); else plantNum(g, m.id); } })) }];
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconArrowsLeftRight, IconBrush, IconColorFilter, IconLetterT, IconMicrophone, IconMoodSmile, IconMovie, IconMusic, IconPhotoVideo, IconPlus, IconSparkles, IconX } from '@tabler/icons-react';
+import { IconArrowsLeftRight, IconBrush, IconFlame, IconColorFilter, IconLetterT, IconMicrophone, IconMoodSmile, IconMovie, IconMusic, IconPhotoVideo, IconPlus, IconSparkles, IconX } from '@tabler/icons-react';
 import { cx } from '../../ui';
 import { openMenu, type Acts } from '../media/Ctx';
 import { Fader, NameBox, Wave, brief } from '../media/kit';
@@ -20,7 +20,7 @@ export const Tray: React.FC<{ label: string; icon: React.ReactNode; onClick: () 
 
 export const Library: React.FC<{
   tab: LibraryTab; assets: Asset[]; used: Set<string>; busy: boolean; recording: boolean; theme: string; /** The clip that a filter goes on. */ clip?: Clip; still?: string; /** The clip whose way in a transition changes. */ cut?: Clip; canCut: boolean;
-  onImport: (kind: 'media' | 'audio') => void; /** Starts a drawing over the film. */ onDraw?: () => void; /** Starts a timeline of its own. */ onLine?: () => void; onName?: (id: string, name: string) => void; onAdd: (a: Asset) => void; onHide: (a: Asset) => void; onRecord: () => void; onText: (style: Omit<TextItem, 'id' | 'start' | 'duration'>) => void;
+  onImport: (kind: 'media' | 'audio') => void; /** Starts a drawing over the film. */ onDraw?: () => void; /** Lays a fire over the film. */ onFire?: () => void; /** Starts a timeline of its own. */ onLine?: () => void; onName?: (id: string, name: string) => void; onAdd: (a: Asset) => void; onHide: (a: Asset) => void; onRecord: () => void; onText: (style: Omit<TextItem, 'id' | 'start' | 'duration'>) => void;
   onGrade: (g: Grade) => void; onTransition: (kind: TransitionKind | null) => void; onLength: (s: number) => void; onAllCuts: () => void; /** What a right click on a file offers. */ actsOf: (a: Asset) => Acts; /** Other words, where there is no timeline. */ words?: { media: string; look: string; add: string };
 }> = (p) => {
   if (p.tab === 'media' || p.tab === 'audio') {
@@ -35,6 +35,7 @@ export const Library: React.FC<{
         <div className={sound ? 'ms-sounds' : 'ms-grid'}>
           {!sound && list.length > 0 && <button type="button" className="ms-tray is-tile" onClick={() => p.onImport('media')}><svg aria-hidden><rect x="1.5" y="1.5" rx="10" /></svg><IconPlus size={26} stroke={2.2} /><span>{p.busy ? 'Reading…' : 'Import'}</span></button>}
           {!sound && list.length > 0 && p.onDraw && <button type="button" className="ms-tray is-tile" onClick={p.onDraw}><svg aria-hidden><rect x="1.5" y="1.5" rx="10" /></svg><IconBrush size={26} stroke={2.2} /><span>New drawing</span></button>}
+          {!sound && p.onFire && <button type="button" className="ms-tray is-tile" onClick={p.onFire}><svg aria-hidden><rect x="1.5" y="1.5" rx="10" /></svg><IconFlame size={26} stroke={2.2} /><span>New fire</span></button>}
           {!sound && p.onLine && <button type="button" className="ms-tray is-tile" onClick={p.onLine}><svg aria-hidden><rect x="1.5" y="1.5" rx="10" /></svg><IconMovie size={26} stroke={2.2} /><span>New timeline</span></button>}
           {list.map((a) => (
             <div key={a.id} className={cx('ms-asset', p.used.has(a.id) && 'is-used', a.line && 'is-line')} onContextMenu={(e) => openMenu(e, p.actsOf(a), a.name)} draggable onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, a.id); e.dataTransfer.effectAllowed = 'copy'; }}>

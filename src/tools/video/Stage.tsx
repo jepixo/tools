@@ -3,6 +3,7 @@ import { IconRefresh } from '@tabler/icons-react';
 import { clamp, useClock } from '../media/kit';
 import type { Engine } from './engine';
 import { inside, ratioOf, still, type Clip, type Project, type Selection, type TextItem } from './model';
+import { carriedBy } from './follow';
 
 type Patch = { x?: number; y?: number; rotation?: number; /** How many times bigger than before the drag. */ grow?: number };
 /** The picture, with a frame around what is selected: drag it to move, a corner to resize, the round handle to turn. */
@@ -21,7 +22,8 @@ export const Stage: React.FC<{ engine: Engine; project: Project; sel: Selection;
     if (e.button || engine.exporting) return; const r = frame.current!.getBoundingClientRect(), hit = engine.hit((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
     if (plain) { if (hit) onSelect(hit); return; } onSelect(hit); if (!hit) return; if (engine.playing) engine.pause();
     const its = inside(project, hit)!, it = still(its.item, its.of(engine.clock.t), true) as Clip | TextItem;
-    run(e, (dx, dy) => { let x = it.x + dx / r.width, y = it.y + dy / r.height; const mx = Math.abs(x) < 0.012, my = Math.abs(y) < 0.012; if (mx) x = 0; if (my) y = 0; setGuide({ x: mx, y: my }); onShape(hit, project, { x, y }); });
+    const on = carriedBy(its.item, its.of(engine.clock.t)), free = on.size === 1 && !on.turn, rad = (-on.turn * Math.PI) / 180;
+    run(e, (px, py) => { const dx = (px * Math.cos(rad) - py * Math.sin(rad)) / on.size, dy = (px * Math.sin(rad) + py * Math.cos(rad)) / on.size; let x = it.x + dx / r.width, y = it.y + dy / r.height; const mx = free && Math.abs(x) < 0.012, my = free && Math.abs(y) < 0.012; if (mx) x = 0; if (my) y = 0; setGuide({ x: mx, y: my }); onShape(hit, project, { x, y }); });
   };
   return (
     <div className="ms-stage"><div ref={frame} className="ms-frame" style={{ '--ratio': w / h, aspectRatio: `${w} / ${h}` } as React.CSSProperties} onPointerDown={down} onContextMenu={(e) => { const r = e.currentTarget.getBoundingClientRect(); onMenu(e, engine.hit((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)); }}>
