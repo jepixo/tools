@@ -15,19 +15,11 @@ import { isScenePicture } from '../render/nodes';
 import { SPACE } from '../render/space';
 
 /** Water as a simulation that `Runs` can keep going. */
-<<<<<<< HEAD
 export class WaterWork implements Work {
-  private water: Water | FineWater; private painter: WaterPainter; private stuff?: Tex; private shot?: Shot; private filled = 1; private back?: Tex; private under?: Tex; private seen?: Shot;
-  constructor(private card: Card, l: ColourNode[], sim: ColourNode, q: Ask) { const tank = tankOf(l, sim, q, card); this.water = finer(l, sim) ? new FineWater(card, tank) : new Water(card, tank); this.painter = new WaterPainter(card, this.water); }
-  get steps() { return this.water.steps; }
-  reset() { this.water.reset(); }
-=======
-class WaterWork implements Work {
   private water: Water | FineWater; private painter: WaterPainter; private stuff?: Tex; private shot?: Shot; private filled = 1; private back?: Tex; private under?: Tex; private seen?: Shot; private made = 0; private owed = 0; /** Steps made of one that is asked for. */ private turns = 1; /** On a phone two short steps are made as one long one. */ private pairs = false;
   constructor(private card: Card, l: ColourNode[], sim: ColourNode, q: Ask) { this.turns = q.how === 'exact' && finer(l, sim) ? Math.ceil(bestOf(sim)) : 1; this.pairs = q.how !== 'exact' && small() && finer(l, sim) && waterTiming(l, sim).rate > 60; const tank = tankOf(l, sim, q, card); this.water = finer(l, sim) ? new FineWater(card, tank) : new Water(card, tank); this.painter = new WaterPainter(card, this.water); }
   get steps() { return this.made; }
   reset() { this.water.reset(); this.made = this.owed = 0; }
->>>>>>> water
   drop() { this.painter.drop(); this.water.drop(); this.card.free(this.stuff, this.back, this.under); }
   /** Its surface, for a scene that draws it. */ surface(k: { smooth: number; drop: number }) { return this.painter.surface(k); }
   /** The bubbles in it, four numbers each: place and size in metres. */ bubbles() { return this.water instanceof FineWater ? this.water.bubbles() : undefined; }
