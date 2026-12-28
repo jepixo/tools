@@ -64,6 +64,8 @@ const shell: Record<keyof typeof en, Message> = {
   'shell.recents': 'സമീപകാലം',
   'shell.light': 'ലൈറ്റ് മോഡ്',
   'shell.dark': 'ഡാർക്ക് മോഡ്',
+  'shell.soundOn': 'ആനിമേഷൻ ശബ്ദങ്ങൾ ഓണാക്കുക',
+  'shell.soundOff': 'ആനിമേഷൻ ശബ്ദങ്ങൾ ഓഫാക്കുക',
   'shell.yourFiles': 'നിങ്ങളുടെ ഫയലുകൾ ({count})',
   'shell.files.find': 'ഫയലുകൾ തിരയുക',
   'shell.files.tune': 'ക്രമവും ഫിൽട്ടറും',

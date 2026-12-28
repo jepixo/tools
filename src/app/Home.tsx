@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { IconArrowUpRight, IconBook2, IconMoon, IconPlus, IconSun, IconX } from '@tabler/icons-react';
+import { IconArrowUpRight, IconBook2, IconMoon, IconPlus, IconSun, IconVolume, IconVolumeOff, IconX } from '@tabler/icons-react';
 import type { HistoryEntry, ToolCategory, ToolDefinition } from '../types/tool';
 import { LOCALES, LOCALE_NAMES, useI18n } from '../i18n';
 import { Belt } from './Belt';
@@ -7,7 +7,7 @@ import { CATEGORY_HUE, hueOf, ToolIcon } from './ToolIcon';
 import { Scene } from './Scene';
 import { Shelf, type ShelfProps } from './Shelf';
 import { ToolStage, ToolView } from './ToolView';
-import { idlePixels, tapPixels } from './pixels';
+import { idlePixels, soundOn, tapPixels, turnSound } from './pixels';
 import { S } from './strings';
 import { useTheme } from './theme';
 import './home.css';
@@ -114,6 +114,8 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
     const away = (e: PointerEvent) => { if (!(e.target as Element).closest('.landing-ask, .tool-ask')) setChat(false); };
     addEventListener('pointerdown', away, true); return () => { removeEventListener('pointerdown', away, true); if (keys) keys.overlaysContent = false; };
   }, [roomy, chat]);
+  // The animations in the word are silent until someone asks for their sounds.
+  const [heard, setHeard] = useState(soundOn);
   const close = () => { setSheet(null); if (browsing) onBrowsed(); };
   const onOpen = (t: ToolDefinition) => { setSheet(null); openTool(t); };
   const go = () => { if (pick) onOpen(pick); else if (tool && !typed) setSheet('tools'); else onGo(); };
@@ -135,6 +137,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
         <span ref={word} className="t-tools" onClick={(e) => tapPixels(e.currentTarget)} data-for={(inUse ?? now)?.slug}>TOOLs<i className="t-base" /></span>{' '}
         <span className="t-rest"><span className="t-in">{S.homeRest}</span></span>
       </h1>
+      <button type="button" className="t-sound" aria-pressed={heard} aria-label={heard ? S.soundOff : S.soundOn} data-tip={heard ? S.soundOff : S.soundOn} onClick={() => { setHeard(!heard); turnSound(!heard, word.current); }}>{heard ? <IconVolume /> : <IconVolumeOff />}</button>
       {working && <button type="button" className="logo-home" aria-label={S.navHome} onClick={onHome} />}
       <nav className="landing-links" aria-label={S.nav}>
         <button type="button" onClick={() => setSheet('tools')}>{S.navTools}<ToolIcon id="ui-toolkit" /></button>
