@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { choose, menu, shut, still, test } from './kit';
 /* Clips as the studio exports them: name, look, passes, detail, steps a second, speed, from, to. */
-const L: [string, number, number, number, number, number, number, number][] = [['real', 0, 0, 176, 480, 1, 0, 2], ['traced', 1, 48, 176, 480, 1, 0.3, 0.7], ['coarse', 1, 48, 80, 120, 1, 0.3, 0.7]];
+const L: [string, number, number, number, number, number, number, number][] = [['real', 0, 0, 176, 480, 1, 0, 2], ['traced', 1, 160, 176, 480, 1, 0.3, 0.7], ['coarse', 1, 160, 80, 120, 1, 0.3, 0.7]];
 for (const [name, look, passes, detail, rate, speed, from, to] of L) test(`clip ${name} end`, async ({ vid: page }) => {
   test.setTimeout(3_000_000); page.setDefaultTimeout(60_000); const said: string[] = []; page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('ReadPixels')) said.push(m.text()); }); fs.mkdirSync('out', { recursive: true });
   said.push(await page.evaluate(async () => { const a = await (navigator as any).gpu?.requestAdapter({ powerPreference: 'high-performance' }), i = a?.info; const g = document.createElement('canvas').getContext('webgl2'), x = g?.getExtension('WEBGL_debug_renderer_info'); return `WebGPU ${i ? [i.vendor, i.architecture, i.device, i.description, a.limits.maxStorageBufferBindingSize, a.features.has('timestamp-query')].join(' ') : 'none'} / WebGL ${g && x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'none'}`; }));
