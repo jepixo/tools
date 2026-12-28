@@ -32,7 +32,8 @@ export class Runs {
 
   /** What runs under a name, made of the layer and the simulation. */
   hold(key: string): Work | undefined { return this.runs.get(key)?.work; }
-  ask(q: Ask): HTMLCanvasElement | undefined {
+  ask(q: Ask): HTMLCanvasElement | undefined { try { return this.ask_(q); } catch (e) { console.error('RUNS', String(e), (e as Error)?.stack); throw e; } }
+  private ask_(q: Ask): HTMLCanvasElement | undefined {
     const { kind } = this, now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = kind.sim(now, q.step.id); if (!node || !sim) return undefined;
     const name = `${node.id}/${q.step.show}`, key = `${q.layer}/${sim.id}`, baked = node.baked, l = baked?.shows[q.step.show]; if (baked && l && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (l.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
     let b = this.runs.get(key); const had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const wait = kind.wait?.(now, sim); if (wait) { this.opening++; void wait.catch(() => {}).finally(() => { this.opening--; this.later(q.again); }); return had?.canvas; } const card = this.start(); if (!card) return undefined;
