@@ -48,7 +48,9 @@ The player does not step cloth picture by picture. A worker works the film out f
 - A finger that pulls, and a simulation that moves on while paused, start a cloth of their own from the moment that is seen.
 - A worker that does not answer within 1.5 seconds is left alone, and the page does the work in small lots. If it answers later, it takes over. The player says when this is so, how far the cloth is, and when a mannequin could not be loaded or a cloth failed.
 
-`e2e/studio/cloth-live.spec.ts` presses play on a page as large as a phone and looks for the cape, the person and movement, also with a worker that stays silent.
+Milliseconds a step in Chrome on GitHub's machine, whose processor also draws the picture there, with the worker made twice as slow, fine and quick: hero in a cape 41.5 (3,355 points) and 8.6 (700), mannequin in a T-shirt 15.5 and 9.3, cloth over a ball 8 and 4.1, flag 3.2. With everything four times slower the hero takes 137 and 21, so there even the quick one is behind on the first pass and right on the next.
+
+`e2e/studio/cloth-live.spec.ts` presses play on a page as large as a phone and looks for the cape, the person and movement: right away, after the film stood still, and with a worker that stays silent. Before this, the last of them showed nothing at all.
 
 ## In a 3D Scene (`render/scenes.ts`)
 Wire a Cloth Simulation into `Cloth simulation` of a 3D Scene, and it is drawn there in every look, with torn edges and nets. A 3D Object has two outputs: `Thing` goes into the scene, `Solid` into the simulation, and then cloth falls on it right where it is seen. An object of which only `Solid` is wired holds cloth up and is not seen. Boxes, tubes, cones and prisms are a hair larger for cloth than they look (0.35 of the distance from point to point), because cloth goes round their corners in short straight pieces. A plane is a slab of 12 cm under what is seen of it. Two ready-made scenes show it: Cloth over things in 3D, and Pillow in 3D.
