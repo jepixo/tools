@@ -1,0 +1,4 @@
+camera
+Splash between things
+Hero in a cape
+Things on a floor
