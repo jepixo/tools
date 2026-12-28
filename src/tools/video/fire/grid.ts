@@ -51,6 +51,8 @@ export class Card {
     const g = this.g, k = l.map((x) => this.name(x)).join(); let f = this.frames.get(k); if (f) { g.bindFramebuffer(g.FRAMEBUFFER, f); return; }
     f = g.createFramebuffer()!; g.bindFramebuffer(g.FRAMEBUFFER, f); l.forEach((x, i) => g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0 + i, g.TEXTURE_2D, x.t, 0)); g.drawBuffers(l.map((_, i) => g.COLOR_ATTACHMENT0 + i)); this.frames.set(k, f); this.uses.set(k, l);
   }
+  /** Says that nothing of what was there is needed. Phones otherwise fetch it all from memory before they draw over it. */
+  private fresh(n: number) { const g = this.g; g.invalidateFramebuffer(g.FRAMEBUFFER, Array.from({ length: n }, (_, i) => g.COLOR_ATTACHMENT0 + i)); }
   clear(...l: (Tex | number[])[]) { const g = this.g, [r, q, b, a] = (l.find(Array.isArray) as number[] | undefined) ?? [0, 0, 0, 0]; for (const x of l) { if (Array.isArray(x)) continue; this.frame([x]); g.viewport(0, 0, x.w, x.h); g.clearColor(r, q, b, a); g.clear(g.COLOR_BUFFER_BIT); } }
   private prog(code: string, vert?: string): Prog | undefined {
     const key = vert ? `${vert}\n//\n${code}` : code; let p = this.progs.get(key); if (p || this.progs.has(key)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert ? PLAIN + code : HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
@@ -58,8 +60,8 @@ export class Card {
   }
   /** Runs a program over whole textures, or over the canvas. `part` is all of a texture that can get something, from its left and bottom to its right and top, as shares. The rest is emptied. */
   run(code: string, to: Tex[] | null, vals: Record<string, Val>, size?: [number, number], part?: number[]) {
-    const g = this.g, p = this.prog(code); if (!p) return; if (to) { this.frame(to); g.viewport(0, 0, to[0].w, to[0].h); } else { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, size![0], size![1]); }
-    if (part && to) { this.clear(...to); const { w, h } = to[0], [a, b, c, d] = [part[0] * w - 5, part[1] * h - 5, part[2] * w + 5, part[3] * h + 5].map((x, i) => Math.min(i % 2 ? h : w, Math.max(0, Math.round(x)))); if (c <= a || d <= b) return; this.frame(to); g.enable(g.SCISSOR_TEST); g.scissor(a, b, c - a, d - b); }
+    const g = this.g, p = this.prog(code); if (!p) return; if (to) { this.frame(to); if (!part) this.fresh(to.length); g.viewport(0, 0, to[0].w, to[0].h); } else { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, size![0], size![1]); }
+    if (part && to) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); const { w, h } = to[0], [a, b, c, d] = [part[0] * w - 5, part[1] * h - 5, part[2] * w + 5, part[3] * h + 5].map((x, i) => Math.min(i % 2 ? h : w, Math.max(0, Math.round(x)))); if (c <= a || d <= b) return; g.enable(g.SCISSOR_TEST); g.scissor(a, b, c - a, d - b); }
     this.fill(p, vals); g.drawArrays(g.TRIANGLES, 0, 3); if (part) g.disable(g.SCISSOR_TEST); g.activeTexture(g.TEXTURE0);
   }
   /** Draws many small squares into a texture and adds their light to it. `vert` says where each one is. */
