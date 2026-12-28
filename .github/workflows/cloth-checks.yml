@@ -1,0 +1,24 @@
+name: Cloth checks (scratch branch, never merged)
+on: { push: { branches: [cloth-checks, cloth-checks-2, cloth-checks-3] } }
+permissions: { contents: write }
+concurrency: { group: "cloth-checks-${{ github.ref }}", cancel-in-progress: true }
+env: { E2E_CHANNEL: chrome }
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, max-parallel: 4, matrix: { include: [{ name: near, what: 'studio/shots', grep: 'cut near' }, { name: jeans, what: 'studio/shots', grep: 'cut jeans' }, { name: all, what: 'studio/cloth.spec' }] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { SLOW: '${{ matrix.slow }}', CPU: '${{ matrix.cpu }}', K: '${{ matrix.k }}', Q: '${{ matrix.q }}', LONG: '${{ matrix.long }}', ONLY: '${{ matrix.only }}' }
+        run: npx playwright test --project=e2e --retries=0 --workers=1 ${{ matrix.what }} -g "${{ matrix.grep || '.' }}" 2>&1 | grep -v 'WebServer\|^$'
+        shell: bash
+      - name: Lay the pictures on a branch of their own
+        if: always()
+        run: |
+          [ -d out ] || exit 0
+          git checkout -q --orphan cloth-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/cloth-out-$NAME
+        env: { NAME: "${{ matrix.name }}" }
