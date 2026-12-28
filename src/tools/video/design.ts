@@ -9,6 +9,7 @@ import { formed } from '../../studio/sheet/formula';
 import { uid } from '../media/kit';
 import { book } from '../media/links';
 import { touched } from './grader';
+import './cloth/paper';
 import { easel, type Asset, type Design } from './model';
 
 /* Designs of the Image Studio inside a video. They stay what they are, with their layers, brushes and keyframes, and each frame is drawn from them. */

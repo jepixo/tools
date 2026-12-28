@@ -1,3 +1,4 @@
+import type { Doc } from '../../../studio/model';
 import { freeNet, type FreeNet, type Loop, type P2 } from './free';
 import type { Laid } from './ropes';
 import type { V3 } from './things';
@@ -12,12 +13,20 @@ export interface Line { kind: 'edge' | 'hole' | 'dart'; pts: Dot[] }
 export const BODIES = ['body', 'left arm', 'right arm', 'left leg', 'right leg'] as const;
 /** What a piece is laid around: with its middle so many degrees from the front, on arms from above, and so high: metres above the ground, or below the shoulder on an arm. */
 export interface Place { on: (typeof BODIES)[number]; turn: number; high: number; /** Metres away from the body, more than it needs. */ off?: number }
-export interface Part { name: string; lines: Line[]; /** Degrees that its threads are turned by. */ grain?: number; place: Place }
+export interface Part { name: string; /** What it is called, where its name is only a number. */ title?: string; lines: Line[]; /** Degrees that its threads are turned by. */ grain?: number; place: Place }
 /** A part of a line, from one of its points to another, in the order they were drawn in, or `back` the other way. */
 export interface Stretch { part: string; line: number; from: number; to: number; back?: boolean }
 /** Two edges that are sewn to each other, beginning to beginning. The longer one is gathered into the shorter one. */
 export interface Join { id: string; a: Stretch; b: Stretch }
 export interface Own { parts: Part[]; seams: Join[] }
+
+/** What reads a pattern off a canvas. It is empty until there is a drawing in the video. `now` holds the drawings. */
+export const papers: { now: Map<string, { design?: { doc: Doc; page: string } }>; read?: (d: Doc, page?: string, put?: string) => Own | undefined; stamp?: (d: Doc, page?: string) => number } = { now: new Map() };
+const paperIn = (n?: { asset?: string }) => (n?.asset ? papers.now.get(n.asset)?.design?.doc : undefined);
+/** The pattern of a Pattern node: what is drawn on the canvas it points to, or what it holds itself. `empty` while nothing is drawn there. */
+export function patternIn(n?: { asset?: string; say?: Record<string, string> }): Own | 'empty' | undefined { if (!n?.asset) return readOwn(n?.say?.own); const d = paperIn(n); return (d && papers.read?.(d, n.say?.page, n.say?.put)) || 'empty'; }
+/** Changes when the drawing does. */
+export const stampOf = (n: { asset?: string; say?: Record<string, string> }) => { const d = paperIn(n); return d ? papers.stamp?.(d, n.say?.page) ?? 0 : 0; };
 
 const rad = Math.PI / 180, STEPS = 14;
 /** A line in metres, y up, with the place of each of its points. */

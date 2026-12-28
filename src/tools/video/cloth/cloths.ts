@@ -6,6 +6,7 @@ import { bringIn, type Kind, type Work } from '../water/runs';
 import { Tailor, type Moment, type Print, type Show } from './look';
 import { clothAt, clothLook, clothOf, clothTiming, clothWait, fitsOf, nobody, piecesOf } from './nodes';
 import { clothNews } from './news';
+import { stampOf } from './own';
 import { Reel } from './reel';
 import { Solver, type Hand } from './solver';
 
@@ -45,7 +46,7 @@ const FEEL = ['weight', 'stiff', 'give', 'slant', 'calm', 'thick', 'grip', 'tear
 const some = (v: Record<string, number>, on: (k: string) => boolean) => Object.fromEntries(Object.entries(v).filter(([k]) => on(k)));
 /** What decides how cloth moves. What is printed on it does so only where it is cut like its print. */
 const moves = (l: ColourNode[], sim: ColourNode) => { const cut = (n: ColourNode) => opt(n, 'kind') === 3, plain = l.map((n) => (n.op === 'clothpiece' && !cut(n) && n.ins?.print ? { ...n, ins: Object.fromEntries(Object.entries(n.ins).filter(([k]) => k !== 'print')) } : n)); return kinOf(plain, sim.id).map((n) => (n.op === 'clothfabric' ? { ...n, v: some(n.v, (k) => FEEL.includes(k)) } : n.op === 'clothpiece' ? { ...n, v: some(n.v, (k) => !PRINTED.includes(k)) } : n)); };
-const word = (l: ColourNode[], moving: unknown) => JSON.stringify([l.map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), moving ?? 0]);
+const word = (l: ColourNode[], moving: unknown) => JSON.stringify([l.map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say, ...(n.op === 'clothcut' && n.asset ? [stampOf(n)] : [])])]), moving ?? 0]);
 
 export const CLOTH: Kind = {
   slow: 13, sorry: 'This device cannot show cloth: its graphics card has no fine enough numbers', sim: clothOf, timing: clothTiming,

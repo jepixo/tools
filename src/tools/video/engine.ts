@@ -9,6 +9,7 @@ import { getAudioContext } from '../../utils/audioCore';
 import { Clock, clamp } from '../media/kit';
 import { frameAt } from '../media/open';
 import type { Baked, Shot } from './fire/fires';
+import { papers } from './cloth/own';
 import { isGroup } from './group';
 import { Sims } from './water/waters';
 import { isFire, showsUsed } from './fire/nodes';
@@ -70,7 +71,7 @@ export class Engine {
   }
   /** Takes on a project and lets go of films it does not use. */
   private adopt(project: Project, assets: Map<string, Asset>) {
-    if (project === this.project && assets === this.assets) return; this.project = project; this.assets = assets; this.places = placesOf(project.clips); this.overs = stackOf(project.clips).flat(); this.total = endOf(project);
+    if (project === this.project && assets === this.assets) return; this.project = project; this.assets = papers.now = assets; this.places = placesOf(project.clips); this.overs = stackOf(project.clips).flat(); this.total = endOf(project);
     const used = new Map([...project.clips, ...project.audios].map((x) => [x.id, x.asset])); [...project.clips, ...project.texts, wholeOf(project)].forEach((c) => [...(c.nodes ?? []), ...(c.comp ?? [])].forEach((n) => n.asset && used.set(`${c.id}/${n.id}`, n.asset)));
     for (const [id, el] of this.media) if (used.get(id) !== this.whose.get(el)) this.drop(id, el);
     for (const [id, x] of this.inner) if (used.get(id) !== x.of || !assets.get(x.of)?.line) { x.e.quit(); this.inner.delete(id); }
