@@ -21,4 +21,12 @@ PDF, PSD, SVG, Figma, Sketch, Pencil, Billblaze und gängige Bildformate. Als **
 
 ## Audiostudio
 
-Tonspuren anordnen, schneiden und bearbeiten, dann als WAV exportieren.
+Musik machen, oder Aufnahmen schneiden, säubern und mischen. Der Anfang ist ein fertiges Lied, ein paar Teile, ein Instrument oder eigene Dateien.
+
+- **Notes** ist eine Piano-Roll mit Akkorden, Tonleitern und Ideen. **Steps** ist für Beats.
+- Jede Spur mit Noten hat ein Instrument. Ein Druck auf seinen Namen wechselt den Klang oder öffnet es als Graph.
+- **Browser** enthält Instrumente, Effekte, Lieder und eine Klangbibliothek. Eigene Dateien, Zips und Ordner bleiben in diesem Browser.
+- **Launcher** startet Muster von Hand.
+- **Mode**, oben rechts, ordnet Tasten, Maus und Fenster so an, wie man es von FL Studio, Ableton Live, Pro Tools oder Logic Pro kennt.
+
+MIDI-Dateien lassen sich öffnen und speichern. **Export** schreibt WAV, MP3 und andere Formate.

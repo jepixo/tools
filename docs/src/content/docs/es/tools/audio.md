@@ -8,7 +8,7 @@ title: "Audio"
 
 | Herramienta | Qué hace |
 | --- | --- |
-| Estudio de audio (DAW multipista) | Editor multipista: grabar, recortar, fundidos, EQ, reverberación, eco y voces |
+| Estudio de audio (DAW multipista) | Crea música y edita sonido: sintetizadores, piano roll, ritmos, MIDI, biblioteca de sonidos, grabación, mezcla y efectos |
 | Estudio de video | Editor de video con línea de tiempo: recortar, dividir y ordenar clips, color, texto, audio y exportación WebM |
 | Imagen y sonido a video | Una imagen y un sonido se vuelven un video, listo para YouTube |
 | Grabadora de voz | Graba con el micrófono, haz pausas cuando quieras y guarda en WAV, M4A u Opus |
