@@ -1,0 +1,22 @@
+name: Water beach (scratch branch, never merged)
+on: { push: { branches: [water-checks-beach] } }
+permissions: { contents: write }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+env: { E2E_CHANNEL: chrome, E2E_ARGS: '--ignore-gpu-blocklist --enable-gpu --use-angle=metal --enable-unsafe-webgpu' }
+jobs:
+  film:
+    runs-on: ${{ matrix.name == 'coarse' && 'ubuntu-latest' || 'macos-15' }}
+    timeout-minutes: 55
+    strategy: { fail-fast: false, max-parallel: 5, matrix: { name: [beach] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run test:e2e -- studio/shots -g "clip $NAME end" --retries=0 --workers=1
+        env: { NAME: "${{ matrix.name }}", E2E_ARGS: "${{ matrix.name == 'coarse' && '--ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-features=Vulkan' || '--ignore-gpu-blocklist --enable-gpu --use-angle=metal --enable-unsafe-webgpu' }}" }
+      - if: always()
+        run: |
+          [ -d out ] || exit 0
+          git checkout -q --orphan water-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/water-out-$NAME
+        env: { NAME: "${{ matrix.name }}" }
