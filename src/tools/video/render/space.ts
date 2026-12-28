@@ -15,11 +15,6 @@ export const SPACE: Kind = {
   // Without anything that has to happen first, any moment can be drawn right away.
   timing: (l, sim) => { const c = clothIn(l, sim.id), u = waterIn(l, sim.id), f = fireIn(l, sim.id); return u ? waterTiming(l, u.sim) : c ? clothTiming(l, c) : f ? timingOf(l, f) : { rate: 1e-6, speed: 1, before: 0, idle: false }; },
   words: (q, now) => { const l = q.moving ? q.at(q.from) : now; const u = waterIn(l, q.step.id), f = fireIn(l, q.step.id); return { run: (clothIn(l, q.step.id) ? CLOTH.words(q, now).run : '') + (u ? word(kinOf(l, u.sim.id), q.moving) : '') + (f ? word(kinOf(l, f.id), q.moving) : ''), look: word(kinOf(now, q.step.id), q.moving), stuff: q.stuff }; },
-<<<<<<< HEAD
-  frame: (l, sim, card) => { const c = clothIn(l, sim.id); const u = waterIn(l, sim.id), f = fireIn(l, sim.id); return (c ? CLOTH.frame(l, c, card) : '') + (u ? WATER.frame(l, u.sim, card) : '') + (f ? JSON.stringify(sceneOf(l, f, 0, { half: [1, 1], at: [0, 1, 0] }).box) : ''); }, make: (card) => loaded && new loaded.SceneWork(card), /* Whatever stands still is sharp, and drawn lines always are. */ most: (q, now) => (q.how !== 'live' || /^[23]$/.test(String(now.find((n) => n.id === q.step.id)?.v['s.scene3d.look'] ?? 0)) ? 1920 : 1280),
-  wait: (l, sim) => { const c = clothIn(l, sim.id); return loaded ? c && clothWait(l, c) : import('./scenes').then((m) => { loaded = m; }, (e) => { console.error('SCENES', String(e), (e as Error)?.stack); throw e; }); },
-=======
   frame: (l, sim, card, q) => { const c = clothIn(l, sim.id); const u = waterIn(l, sim.id), f = fireIn(l, sim.id); return (c ? CLOTH.frame(l, c, card) : '') + (u ? WATER.frame(l, u.sim, card, q) : '') + (f ? JSON.stringify(sceneOf(l, f, 0, { half: [1, 1], at: [0, 1, 0] }).box) : ''); }, make: (card) => loaded && new loaded.SceneWork(card), /* Whatever stands still is sharp, and drawn lines always are. */ most: (q, now) => (q.how !== 'live' || /^[23]$/.test(String(now.find((n) => n.id === q.step.id)?.v['s.scene3d.look'] ?? 0)) ? 1920 : 1280),
   wait: (l, sim) => { const c = clothIn(l, sim.id); return loaded ? c && clothWait(l, c) : import('./scenes').then((m) => { loaded = m; }); },
->>>>>>> 5ec78946c8b9e23ca9c555c6660e12f72ef367520c72328ce61437fc40b1fac9
 };
