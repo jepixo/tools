@@ -4,6 +4,7 @@ import { after, edgeAt, ends, inNode, longOf, nearest, parted, roomIn, steps, st
 import { asOne, edit, get, setPage } from '../store';
 import { linesOf, sewnOn, shares, side, together, whole, wholePage, type Way } from './pieces';
 import { along, run, spotOn } from '../points';
+import { across, twinOf } from '../twins';
 
 /* What the sewing tools do to a pattern. */
 
@@ -65,4 +66,11 @@ export function sewPart(page: string, a: Way, b: Way, by: XY) {
     if (inner && inner.off < 0.02) cut = inner.i; else { const spot = spotOn(s, b.from, b.to, at), r = parted(s, spot.i, spot.t); cut = r.at; if (r.sub.pts.length > s.pts.length) { if (from > spot.i) from++; if (to > spot.i) to++; } edit((d) => setPage(d, page, (p) => ({ ...p, nodes: mapNodes(p.nodes, (n) => { if (n.id !== b.n.id) return n; const q = toPath(n), l = q.subs[b.sub], m = parted(l, spot.i, spot.t); return rebox(q, q.subs.map((x, i) => (i === b.sub ? m.sub : x))); }) }))); }
     const now = get().doc.pages.find((p) => p.id === page)!, n = findNode(now.nodes, b.n.id)!, [f, t] = fore ? [from, cut] : [cut, to], line = along(linesOf(n)[b.sub], f, t); return sew(page, a.n.id === n.id ? { ...a, n } : a, { n, sub: b.sub, from: f, to: t, back: false, line, long: longOf(line) });
   });
+}
+/** Puts a band into an edge that pulls it together to a share of its length, changes that share, or takes the band out with 1. A piece that mirrors this one gets the same. */
+export function layElastic(page: string, n: PathNode, sub: number, from: number, to: number, share: number) {
+  edit((d) => setPage(d, page, (p) => {
+    const as = new Map<string, string>(), t = twinOf(p.nodes, n), set_ = (x: PathNode, a: string, b: string): PathNode => { const l = (x.cloth?.elastic ?? []).filter((e) => e.from !== a || e.to !== b); if (share < 0.995) l.push({ from: a, to: b, share }); return { ...x, cloth: { ...x.cloth, elastic: l.length ? l : undefined } }; };
+    let nodes = mapNodes(p.nodes, (x) => (x.id === n.id ? calls(x, sub, [from, to], as) : x)); const [a, b] = [from, to].map((k) => as.get(`${n.id}/${sub}/${k}`)!); nodes = mapNodes(nodes, (x) => (x.type !== 'path' ? x : x.id === n.id ? set_(x, a, b) : x.id === t?.id ? set_(x, across(a), across(b)) : x)); return { ...p, nodes };
+  }), 'elastic');
 }

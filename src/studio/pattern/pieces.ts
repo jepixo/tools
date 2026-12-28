@@ -59,7 +59,7 @@ export function whole(n: Node): Node {
   const seen = (p: Pt): Pt => { const [x, y] = at(p.x, p.y), q: Pt = { x, y, ...(p.id && { id: other(p.id, f.names) }) }; if (p.ox !== undefined) [q.ix, q.iy] = at(p.ox, p.oy!); if (p.ix !== undefined) [q.ox, q.oy] = at(p.ix, p.iy!); return q; };
   const subs = linesOf(n).flatMap((s, i): Sub[] => { if (i !== f.sub) return s.closed ? [s, { ...s, pts: [...s.pts].reverse().map(seen) }] : [s]; const N = s.pts.length, half: Pt[] = []; for (let k = f.to; ; k = (k + 1) % N) { half.push(s.pts[k]); if (k === f.from) break; } const first = half[0], last = half[half.length - 1], a = seen(first), z = seen(last), mid = half.slice(1, -1);
     return [{ closed: true, pts: [{ ...first, ix: a.ix, iy: a.iy }, ...mid, { ...last, ox: z.ox, oy: z.oy }, ...[...mid].reverse().map(seen)].map((p) => { const q = { ...p }; if (q.ix === undefined) { delete q.ix; delete q.iy; } if (q.ox === undefined) { delete q.ox; delete q.oy; } return q; }) }]; });
-  const made: PathNode = { ...n, ...pathFrom(subs), id: n.id, name: n.name, rot: 0, cloth: undefined }; opened.set(n, made); return made;
+  const made: PathNode = { ...n, ...pathFrom(subs), id: n.id, name: n.name, rot: 0, cloth: n.cloth?.elastic ? { elastic: n.cloth.elastic.flatMap((e) => [e, { from: other(e.to, f.names), to: other(e.from, f.names), share: e.share }]) } : undefined }; opened.set(n, made); return made;
 }
 const folded = new WeakMap<Page, Page>();
 /** A pattern with all its halves opened. A seam that has a counterpart in the mirror is there twice: on the folded pieces, and on those that mirror each other. */
@@ -78,4 +78,8 @@ export const twisted = (a: Way, b: Way) => side(a) * (a.back ? -1 : 1) === side(
 export function together(a: Way, b: Way): boolean | undefined {
   if (!foldOn(a.n) && !foldOn(b.n)) return undefined; const way = (w: Way): XY => { const f = foldOn(w.n), l = f?.line, x = l ? 0 : w.n.x + w.n.w / 2, out = ([px, py]: XY) => (l ? Math.abs((px - l[0][0]) * (l[1][1] - l[0][1]) - (py - l[0][1]) * (l[1][0] - l[0][0])) / Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) : Math.abs(px - x)), s = w.line[0], e = w.line[w.line.length - 1]; return [out(e) - out(s), e[1] - s[1]]; };
   const [u, v] = way(a), [s, t] = way(b), k = u * s + v * t; return Math.abs(k) < 1e-6 ? undefined : k > 0;
+}
+/** The edges of a piece that a band pulls together. */
+export function elasticOn(n: Node): { sub: number; from: number; to: number; share: number; line: XY[] }[] {
+  const all = n.type === 'path' ? n.cloth?.elastic : undefined; return all ? all.flatMap((e) => { const l = linesOf(n), sub = l.findIndex((s) => s.closed && s.pts.some((q) => q.id === e.from) && s.pts.some((q) => q.id === e.to)); if (sub < 0) return []; const at = (id: string) => l[sub].pts.findIndex((q) => q.id === id), from = at(e.from), to = at(e.to); return from === to ? [] : [{ sub, from, to, share: e.share, line: along(l[sub], from, to) }]; }) : [];
 }
