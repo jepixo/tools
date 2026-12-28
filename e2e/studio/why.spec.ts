@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { FIRE_SETS, ignite } from '../../src/tools/video/fire/presets';
 import { newNode, type ColourNode } from '../../src/tools/video/nodes';
-import { plays } from './chip.spec';
+import { plays } from './plays';
 import { enter, test } from './kit';
 /* Where the time goes when fires play in the studio: the same three seconds again and again, each time without one part of the work. Only on the scratch branch. */
 const patch = (page: Page) => page.addInitScript(() => {

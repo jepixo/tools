@@ -4,15 +4,10 @@ import path from 'node:path';
 import { FIRE_SETS, ignite } from '../../src/tools/video/fire/presets';
 import { newNode, type ColourNode } from '../../src/tools/video/nodes';
 import { test } from './kit';
+import { plays } from './plays';
 /* Fire while the film plays, in the studio's own player at the size of a phone, on a real graphics chip. Only on the scratch branch. */
 fs.mkdirSync('out', { recursive: true });
 const chip = (page: Page) => page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2')!, e = g.getExtension('WEBGL_debug_renderer_info'); return [e && g.getParameter(e.UNMASKED_RENDERER_WEBGL), !!g.getExtension('EXT_disjoint_timer_query_webgl2')].join(' | '); });
-/** Plays for a while without looking at the picture, which would slow it down: how many pictures came, how many of them had a new fire in them, and how long the page itself worked on each. */
-export const plays = (page: Page, from: number, secs: number) => page.evaluate(async ({ from, secs }) => {
-  const e = window.S().engine, w = window as any; e.seek(from); await new Promise((r) => setTimeout(r, 1500)); if (!w.hooked) { w.hooked = true; w.fences = 0; w.busy = 0; const p = WebGL2RenderingContext.prototype, f = p.fenceSync; p.fenceSync = function (this: any, a: any, b: any) { w.fences++; return f.call(this, a, b); }; const d = e.draw.bind(e); e.draw = (l: any) => { const t = performance.now(); d(l); w.busy += performance.now() - t; w.draws = (w.draws ?? 0) + 1; }; }
-  const gaps: number[] = []; e.play(); await new Promise((r) => setTimeout(r, 700)); const t0 = performance.now(), f0 = w.fences, b0 = w.busy, d0 = w.draws; let was = t0; while (performance.now() - t0 < secs * 1000) { await new Promise((r) => requestAnimationFrame(r)); const now = performance.now(); gaps.push(now - was); was = now; }
-  const ms = performance.now() - t0, at = e.clock.t, fires = w.fences - f0, busy = (w.busy - b0) / Math.max(1, w.draws - d0), draws = w.draws - d0, pic = (e.picture as HTMLCanvasElement).toDataURL('image/jpeg', 0.8).split(',')[1]; e.pause(); gaps.sort((a, b) => a - b); return { size: `${e.picture.width}x${e.picture.height}`, screen: +(gaps.length / ms * 1000).toFixed(1), draws: +(draws / ms * 1000).toFixed(1), fire: +(fires / ms * 1000).toFixed(1), page: +busy.toFixed(1), slowest: +gaps[Math.floor(gaps.length * 0.95)].toFixed(0), film: +((at - from) / ((ms + 700) / 1000)).toFixed(2), pic };
-}, { from, secs });
 test('page', async ({ browser }) => {
   test.setTimeout(600_000); const c = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2.6 }), page = await c.newPage(); page.on('pageerror', (e) => console.log('error', e.message)); await page.goto(`file://${path.resolve('checks/page/index.html')}`); await page.waitForTimeout(8000); console.log(await chip(page)); console.log('running', await page.locator('#fps').innerText(), await page.locator('dl').innerText()); await page.screenshot({ path: 'out/page-live.png' });
   await page.locator('#test').click(); await page.waitForFunction(() => document.getElementById('test')!.textContent === 'Run the speed test again', undefined, { timeout: 500_000 }); console.log(await page.locator('#text').innerText()); await page.screenshot({ path: 'out/page-test.png', fullPage: true }); await c.close();
