@@ -83,6 +83,8 @@ const skinOf = (l: ColourNode[], n: ColourNode): Skin => { const r = nodesOf(l),
 const shapeOf = (l: ColourNode[], s: ColourNode): Shape => { const r = nodesOf(l); return { kind: SHAPE_KINDS[opt(s, 'kind')], pos: r.v(s, 'pos'), turn: r.v(s, 'turn'), size: r.v(s, 'size').map((x) => Math.max(1e-3, Math.abs(x))) as V3, soft: 0, rough: 0, grain: 1, pace: 0 }; };
 /** The nodes of the sheets, in the order the solver has them. */
 export const sheetsOf = (l: ColourNode[], sim: ColourNode) => ownOf(l, sim);
+/** Whether it is cut to the measure of a person, so that it has a pattern. */
+export const isFitted = (n: ColourNode) => n.op === 'clothpiece' && opt(n, 'kind') > BALLOON;
 /** The flat pieces of a garment as its own settings cut them, before anything was changed on the table. They are worked out once, with few points, because only their form counts. */
 const flats = new Map<string, Flat[]>();
 export const flatOf = (l: ColourNode[], n: ColourNode): Flat[] => { const r = nodesOf(l), padded = r.f(fabricOf(l, n), 'quilt') > 0, [cut, long, cuff, zip, arm] = ['loose', 'long', 'cuff', 'zip', 'arm'].map((k) => r.f(n, k)), key = JSON.stringify([opt(n, 'kind'), cut, long, cuff, zip, arm, padded]), had = flats.get(key); if (had) return had; const now = flatten(opt(n, 'kind') === TROUSERS ? trousers(cut, long, cuff, 24) : jacket(cut, long, zip, cuff, 24, arm, padded)); if (flats.size > 24) flats.delete(flats.keys().next().value!); flats.set(key, now); return now; };

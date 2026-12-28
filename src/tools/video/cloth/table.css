@@ -1,0 +1,10 @@
+.ct { position: relative; height: 100%; overflow: hidden; }
+.ct-table { display: block; touch-action: none; user-select: none; cursor: grab; background: radial-gradient(circle, color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px; }
+.ct-none { padding: 18px; text-align: center; }
+.ct .ct-says { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); max-width: calc(100% - 16px); margin: 0; padding: 3px 10px; border-radius: 9px; background: color-mix(in srgb, var(--ground) 86%, transparent); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.ct-piece { fill: color-mix(in srgb, var(--hue) 16%, var(--ground)); stroke: var(--text); stroke-linejoin: round; } .ct-one { transition: opacity .16s; } .ct-one.is-dim { opacity: .3; }
+.ct-was { fill: none; stroke: color-mix(in srgb, var(--text) 45%, transparent); }
+.ct-edge { fill: none; stroke: transparent; stroke-linecap: round; pointer-events: none; } .ct-edge.is-on { stroke: var(--hue); }
+.ct-grab { fill: transparent; stroke: transparent; cursor: move; } path.ct-grab { fill: none; pointer-events: stroke; stroke-linecap: butt; } .ct-grab:focus { outline: none !important; }
+.ct-grip circle:first-child { fill: var(--ground); stroke: var(--text); } .ct-grip.is-set circle:first-child { fill: var(--hue); stroke: var(--ground); } .ct-grip:has(:focus-visible) circle:first-child { stroke: var(--hue); stroke-width: .9; }
+.ct-name { fill: var(--text); opacity: .7; text-anchor: middle; pointer-events: none; }
