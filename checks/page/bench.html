@@ -4733,15 +4733,34 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
     c3.height = h;
     const g = c3.getContext("webgl2", { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false, depth: false, alpha: true }), px = new Uint8Array(4);
     W2.G = g;
-    W2.done = () => {
-      g.bindFramebuffer(g.FRAMEBUFFER, null);
-      g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+    {
+      const bind = g.bindFramebuffer.bind(g), f4 = new Float32Array(4);
+      let last = null;
+      g.bindFramebuffer = (t2, f3) => {
+        last = f3;
+        bind(t2, f3);
+      };
+      W2.done = () => {
+        const f3 = last;
+        bind(g.FRAMEBUFFER, f3);
+        if (f3) g.readPixels(0, 0, 1, 1, g.RGBA, g.FLOAT, f4);
+        else g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+        const e = g.getError();
+        if (e) W2.bad = e;
+      };
+    }
+    const none = new Card(g), wipe = new Card(g), now3 = new Card(g);
+    none.fresh = () => {
     };
-    W2.cards = { now: new Card(g), was: new Card4(g) };
+    wipe.fresh = () => {
+      g.clearColor(0, 0, 0, 0);
+      g.clear(g.COLOR_BUFFER_BIT);
+    };
+    W2.cards = { now: now3, none, wipe, was: new Card4(g) };
   };
   W2.turns = async (fire, size, rounds = 6, more2) => {
-    const c3 = document.getElementById("c"), out = { wasStep: [], nowStep: [], wasPic: [], nowPic: [] }, runs = { was: make2(WAS, W2.cards.was, fire, size, more2), now: make2(NOW, W2.cards.now, fire, size, more2) };
-    for (const k of ["was", "now"]) {
+    const c3 = document.getElementById("c"), KS = ["was", "now", "none", "wipe"], out = Object.fromEntries(KS.flatMap((k) => [[`${k}Step`, []], [`${k}Pic`, []]])), runs = Object.fromEntries(KS.map((k) => [k, make2(k === "was" ? WAS : NOW, W2.cards[k], fire, size, more2)]));
+    for (const k of KS) {
       for (let i = 0; i < 45; i++) {
         runs[k].step();
         if (i % 5 === 4) W2.done();
@@ -4749,7 +4768,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
       runs[k].paint(c3.width, c3.height);
       W2.done();
     }
-    for (let q = 0; q < rounds; q++) for (const k of q % 2 ? ["was", "now"] : ["now", "was"]) {
+    for (let q = 0; q < rounds; q++) for (const k of q % 2 ? KS : [...KS].reverse()) {
       const r = runs[k];
       await nap(30);
       for (let i = 0; i < 4; i++) {
@@ -4771,8 +4790,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
     }
     runs.now.paint(c3.width, c3.height);
     const pic = c3.toDataURL("image/jpeg", 0.85).split(",")[1];
-    runs.was.drop();
-    runs.now.drop();
+    KS.forEach((k) => runs[k].drop());
     return { ...Object.fromEntries(Object.entries(out).map(([k, l]) => [k, r2(mid(l))])), pic };
   };
   W2.parts = async (fire, size, more2) => {
@@ -4813,7 +4831,7 @@ void next(sampler2D P,ivec3 c,Grid N,out float s,out float d){s=0.;d=0.;for(int 
   W2.NAMES = [["CARRY", "uniform float UP;uniform sampler2D ON;uniform Grid K;bool none"], ["BURN", "uniform sampler2D A;"], ["RAY", "uniform sampler2D D,LI,LJ,GL,BU"]];
   W2.small = () => {
     const card = W2.cards.now, a = card.pair(16, 16), code = "uniform sampler2D S;out vec4 o;void main(){o=texture(S,u)*.99;}", out = {};
-    for (const c3 of ["was", "now"]) {
+    for (const c3 of ["was", "now", "none", "wipe", "was", "now", "none", "wipe"]) {
       const k = W2.cards[c3];
       for (const w2 of [16, 256, 1024]) {
         const p = k.pair(w2, w2);
