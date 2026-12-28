@@ -8,7 +8,7 @@ import { menu } from '../media/Ctx';
 import { KINDS, type Device, type Param } from './devices';
 import { Moves } from './Automation';
 import { Knob } from './Rack';
-import { DRUMS, FIRST, PADS, WAYS, type Mod, type Own, type Zone, padNames } from './synth/instruments';
+import { DRUMS, FIRST, PADS, WAYS, type Own, type Zone, padNames } from './synth/instruments';
 import { waveAt } from './synth/tables';
 import { cargo, freqAt, freqTo, sheet, tint, useStudio, type Sound } from './studio';
 import { noteName } from './time';
@@ -67,27 +67,25 @@ export const StepsFace: React.FC<FaceProps> = ({ d, of, own }) => {
 };
 
 /* ---------- Movements ---------- */
-export const ModsFace: React.FC<FaceProps & { from: Record<string, string>; reach: Record<string, [string, string][]>; names: Record<string, string> }> = ({ d, own, from, reach, names }) => {
-  const mods = d.own?.mods ?? [], put = (id: string, p: Partial<Mod>, tag?: string) => own((o) => ({ ...o, mods: (o.mods ?? []).map((m) => (m.id === id ? { ...m, ...p } : m)) }), tag);
-  const src = Object.entries(from).map(([v, n]) => [v, d.own?.names?.[v] ?? n] as const), to = Object.keys(reach).map((v) => [v, names[v] ?? v] as const);
-  return <div className="in-mods">{mods.map((m) => <div key={m.id}><Select label="What moves" value={m.from} items={src} onChange={(v) => put(m.id, { from: v })} /><span aria-hidden>→</span><Select label="What it moves" find value={m.to} items={to} onChange={(v) => put(m.id, { to: v })} />
-    <input type="range" aria-label={`How far ${names[m.to] ?? m.to} moves`} min={-1} max={1} step={0.01} value={m.amt} style={{ '--p': (m.amt + 1) / 2 } as React.CSSProperties} onChange={(e) => put(m.id, { amt: Math.abs(Number(e.target.value)) < 0.025 ? 0 : Number(e.target.value) }, m.id)} onDoubleClick={() => put(m.id, { amt: 0 })} /><output>{Math.round(m.amt * 100)}</output><IconButton tip="Remove" onClick={() => own((o) => ({ ...o, mods: o.mods?.filter((x) => x.id !== m.id) }))}><IconTrash size={15} /></IconButton></div>)}
-    <button type="button" className="ms-btn" onClick={() => own((o) => ({ ...o, mods: [...(o.mods ?? []), { id: uid(), from: src.find(([v]) => v === 'l1') ? 'l1' : src[0][0], to: reach.f1_freq ? 'f1_freq' : to[0][0], amt: 0.25 }] }))}><IconPlus size={16} />Add a movement</button>{!mods.length && <p className="ms-note">Or press a source above, then the knob it should move.</p>}</div>;
-};
-
 /* ---------- Drums ---------- */
-const PADKNOBS = ['tune', 'decay', 'tone', 'snap', 'level', 'pan'];
 export const OWNSOUND = DRUMS.length - 1;
 export const padZone = (i: number, name: string, buffer: AudioBuffer): Zone => ({ id: `p${i}`, name, buffer, lo: FIRST + i, hi: FIRST + i, vl: 0, vh: 1, root: 60 });
-export const PadsFace: React.FC<FaceProps> = ({ d, track, turn, own }) => {
-  const s = useStudio(), b = s.band!, [at, setAt] = useState(0), [over, setOver] = useState(-1), names = useMemo(() => padNames(d.p, d.own), [d.p, d.own]), params = KINDS[d.kind].params, kind = params.find((q) => q.id === `p${at}_kind`)!, lit = useDown();
+/** What the pads of a kit can be given: a drum, a recording, a file, or a sound of the song. */
+export function usePads({ d, turn, own }: Pick<FaceProps, 'd' | 'track' | 'turn' | 'own'>) {
+  const s = useStudio(), [over, setOver] = useState(-1);
   const give = (i: number, x: { name: string; buffer: AudioBuffer }) => { own((o) => ({ ...o, zones: [...(o.zones ?? []).filter((z) => z.id !== `p${i}`), padZone(i, x.name, x.buffer)], names: { ...o.names, [`p${i}`]: x.name } })); turn({ [`p${i}_kind`]: OWNSOUND, [`p${i}_tone`]: 1, [`p${i}_decay`]: 1, [`p${i}_snap`]: 1 }); };
   const files = async (i: number, l: FileList) => { const got = await Promise.all([...l].slice(0, PADS - i).map((f) => s.decode(f))); got.forEach((x, k) => { if (x) give(i + k, x); }); };
-  return <div className="in-pads"><div className="in-grid" role="group" aria-label="Pads">{Array.from({ length: PADS }, (_, k) => { const i = 12 - Math.floor(k / 4) * 4 + (k % 4), key = FIRST + i; return <button key={i} type="button" className={cx(i === at && 'is-on', lit.has(key) && 'is-lit', over === i && 'is-over')} aria-pressed={i === at} onPointerDown={(e) => { if (e.button) return; setAt(i); const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.setPointerCapture(e.pointerId); b.strike(key, clamp(1.05 - (e.clientY - r.top) / r.height * 0.7, 0.3, 1), track); }} onPointerUp={() => b.release(key)} onPointerCancel={() => b.release(key)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.repeat) { setAt(i); b.strike(key, 0.85, track); setTimeout(() => b.release(key), 150); } }}
-    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setOver(i); }} onDragLeave={() => setOver(-1)} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(-1); const c = cargo.now; cargo.now = null; setAt(i); if (e.dataTransfer.files.length) void files(i, e.dataTransfer.files); else if (c?.type === 'sound') give(i, c.sound); else if (c?.type === 'made') void c.get().then((x: Sound) => give(i, x)); }} {...menu(() => [{ name: 'Sound', more: () => DRUMS.slice(0, -1).map((n, k2) => ({ name: n, on: Math.round(d.p[`p${i}_kind`]) === k2, run: () => { turn({ [`p${i}_kind`]: k2 }); own((o) => { const { [`p${i}`]: _, ...rest } = o.names ?? {}; return { ...o, names: rest }; }); } })) }, { name: 'Use a sound of this song', off: !s.sounds.length, more: () => s.sounds.map((x) => ({ name: x.name, run: () => give(i, x) })) }], names[i])}><span>{names[i]}</span></button>; })}</div>
-    <div className="in-pad"><NameBox className="ms-field" label="Name of this pad" value={names[at]} onName={(n) => own((o) => ({ ...o, names: { ...o.names, [`p${at}`]: n } }))} /><Select label="Sound" value={Math.round(d.p[kind.id])} items={DRUMS.map((n, i) => [i, n] as const)} onChange={(v) => { turn({ [kind.id]: v }); own((o) => { const { [`p${at}`]: _, ...rest } = o.names ?? {}; return { ...o, names: rest }; }); }} />
-      <div className="au-knobs">{PADKNOBS.map((x) => { const q = params.find((y) => y.id === `p${at}_${x}`)!; return <Moves key={q.id} at={{ home: track, dev: d.id }} q={q}>{(v, on, extra) => <Knob small={s.compact} param={q} value={v} onChange={on} extra={extra} />}</Moves>; })}</div>
-      <button type="button" className="ms-btn" disabled={!s.clip || !!s.clip.notes} data-tip="Cuts the picked clip where it hits and lays the pieces on the pads" onClick={() => { const c = s.clip!; chopped(c.buffer, c.from, c.to, PADS).forEach((x, i) => give(i, { name: `Cut ${i + 1}`, buffer: x })); }}>Chop the picked clip</button></div></div>;
+  const drum = (i: number, k: number) => { turn({ [`p${i}_kind`]: k }); own((o) => { const { [`p${i}`]: _, ...rest } = o.names ?? {}; return { ...o, names: rest }; }); };
+  const on = (i: number) => ({ 'data-over': over === i || undefined, onDragOver: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setOver(i); }, onDragLeave: () => setOver(-1), onDrop: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setOver(-1); const c = cargo.now; cargo.now = null; if (e.dataTransfer.files.length) void files(i, e.dataTransfer.files); else if (c?.type === 'sound') give(i, c.sound); else if (c?.type === 'made') void c.get().then((x: Sound) => give(i, x)); },
+    ...menu(() => [{ name: 'Sound', more: () => DRUMS.slice(0, -1).map((n, k) => ({ name: n, on: Math.round(d.p[`p${i}_kind`]) === k, run: () => drum(i, k) })) }, { name: 'Use a sound of this song', off: !s.sounds.length, more: () => s.sounds.map((x) => ({ name: x.name, run: () => give(i, x) })) }], padNames(d.p, d.own)[i]) });
+  return { give, files, drum, on };
+}
+/** What one pad has besides its knobs. */
+export const PadTool: React.FC<FaceProps & { at: number; pads: ReturnType<typeof usePads> }> = ({ d, at, pads }) => {
+  const s = useStudio(), file = useRef<HTMLInputElement>(null);
+  return <div className="wr-pad"><Select className="ms-field" label="Drum" value={Math.round(d.p[`p${at}_kind`])} items={DRUMS.map((n, i) => [i, n] as const).filter(([i]) => i !== OWNSOUND || Math.round(d.p[`p${at}_kind`]) === OWNSOUND || d.own?.zones?.some((z) => z.id === `p${at}`))} onChange={(v) => pads.drum(at, v)} /><button type="button" className="ms-btn" onClick={() => file.current?.click()}><IconFileMusic size={16} />Use a file</button>
+    {s.clip && !s.clip.notes && <button type="button" className="ms-btn" data-tip="Cuts the picked clip where it hits and lays the pieces on the pads" onClick={() => { const c = s.clip!; chopped(c.buffer, c.from, c.to, PADS).forEach((x, i) => pads.give(i, { name: `Cut ${i + 1}`, buffer: x })); }}>Chop the picked clip</button>}
+    <input ref={file} type="file" accept="audio/*" multiple hidden onChange={(e) => { if (e.target.files?.length) void pads.files(at, e.target.files); e.target.value = ''; }} /></div>;
 };
 /** The keys that are held now. */
 export function useDown() { const b = useStudio().band, [, up] = useState(0); useEffect(() => b?.hear(() => up((n) => n + 1)), [b]); return b?.down ?? new Set<number>(); }

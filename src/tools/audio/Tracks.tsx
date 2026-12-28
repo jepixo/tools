@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { IconArrowAutofitWidth, IconArrowsJoin, IconChevronRight, IconCopy, IconCut, IconMagnet, IconMusicPlus, IconPiano, IconPlugConnected, IconScissors, IconSlice, IconTrash, IconZoomScan } from '@tabler/icons-react';
+import { IconArrowAutofitWidth, IconArrowsJoin, IconChevronRight, IconCopy, IconCut, IconFileMusic, IconMagnet, IconMicrophone, IconMusicPlus, IconPiano, IconPlugConnected, IconScissors, IconSlice, IconTrash, IconZoomScan } from '@tabler/icons-react';
 import { useI18n } from '../../i18n';
 import { cx } from '../../ui';
 import { Others } from '../media/Others';
@@ -15,6 +15,7 @@ import { MASTER, ampOf, endOf, lengthOf, notesPiece, pieceOf, totalOf, type Piec
 import { cargo, receive, useStudio, type Studio } from './studio';
 import { Mini } from './Steps';
 import { PresetList } from './Inst';
+import { InstTag, playedWith } from './PickTrack';
 import { useWay } from './hands';
 import { barOf, beatOf, inBars } from './time';
 
@@ -40,7 +41,7 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
   const scroller = useRef<HTMLDivElement>(null), drag = useRef<Drag | null>(null), mark = useRef<number | null>(null);
   const [ghost, setGhost] = useState<{ track: string; clip: Piece } | null>(null);
   const { w: view } = useSize(scroller);
-  const head = compact ? 92 : 190, high = compact ? 76 : 80, total = totalOf(tracks), width = PAD + total * pps + Math.max(200, view * 0.4);
+  const played = !!band && tracks.some((k) => k.inst), side = compact ? (played ? 124 : 92) : 190, head = side, high = compact ? 76 : played ? 86 : 80, total = totalOf(tracks), width = PAD + total * pps + Math.max(200, view * 0.4);
   const timeAt = (x: number) => { const box = scroller.current!; return Math.max(0, (x - box.getBoundingClientRect().left - head + box.scrollLeft - PAD) / pps); };
   const left = (s: number) => PAD + s * pps;
 
@@ -48,13 +49,13 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
   const marking = !!opt.marking, touch = useRef(false), hold = useRef<{ t: number; x: number } | null>(null), last = useRef({ x: 0, y: 0 });
   useLayoutEffect(() => { const h = hold.current; if (h && scroller.current) scroller.current.scrollLeft = PAD + h.t * pps - h.x; hold.current = null; }, [pps]);
   const zoom = useRef(setPps); zoom.current = setPps; const scale = useRef(pps); scale.current = pps; const long = useRef(total); long.current = total;
-  useEffect(() => { const box = scroller.current; if (!box) return; const side = compact ? 92 : 190, grab = (x: number, t?: number) => { const at = x - box.getBoundingClientRect().left - side; hold.current = { x: at, t: t ?? Math.max(0, (at + box.scrollLeft - PAD) / scale.current) }; };
+  useEffect(() => { const box = scroller.current; if (!box) return; const grab = (x: number, t?: number) => { const at = x - box.getBoundingClientRect().left - side; hold.current = { x: at, t: t ?? Math.max(0, (at + box.scrollLeft - PAD) / scale.current) }; };
     let two: { gap: number; pps: number; t: number } | null = null; const read = (e: TouchEvent) => ({ gap: Math.max(20, Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY)), x: (e.touches[0].clientX + e.touches[1].clientX) / 2 });
     const down = (e: TouchEvent) => { if (e.touches.length !== 2) return; e.preventDefault(); drag.current = null; mark.current = null; setGhost(null); const r = read(e); grab(r.x); two = { gap: r.gap, pps: scale.current, t: hold.current!.t }; hold.current = null; };
     const pull = (e: TouchEvent) => { if (!two || e.touches.length !== 2) return; e.preventDefault(); const r = read(e), next = clamp((two.pps * r.gap) / two.gap, widest(long.current, 4), 600); grab(r.x, two.t); if (Math.abs(next - scale.current) < 0.01) { box.scrollLeft = PAD + two.t * next - hold.current!.x; hold.current = null; } else zoom.current(next); };
     const up = (e: TouchEvent) => { if (e.touches.length < 2) two = null; };
     const f = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); grab(e.clientX); zoom.current(clamp(scale.current * Math.exp(-e.deltaY / 400), widest(long.current, 4), 600)); }; box.addEventListener('wheel', f, { passive: false }); box.addEventListener('touchstart', down, { passive: false }); box.addEventListener('touchmove', pull, { passive: false }); box.addEventListener('touchend', up); box.addEventListener('touchcancel', up);
-    return () => { box.removeEventListener('wheel', f); box.removeEventListener('touchstart', down); box.removeEventListener('touchmove', pull); box.removeEventListener('touchend', up); box.removeEventListener('touchcancel', up); }; }, [compact]);
+    return () => { box.removeEventListener('wheel', f); box.removeEventListener('touchstart', down); box.removeEventListener('touchmove', pull); box.removeEventListener('touchend', up); box.removeEventListener('touchcancel', up); }; }, [side]);
 
   /** Pulls a time to a nearby edge, the playhead or the start. */
   const near = (s: number, not: string) => { if (!snap) return s; let best = grid ? Math.round(s / grid) * grid : s, gap = grid ? Math.min(6 / pps, Math.abs(best - s)) : 8 / pps; for (const x of [0, player.clock.t, ...tracks.flatMap((k) => k.clips.filter((c) => c.id !== not).flatMap((c) => [c.start, endOf(c)]))]) if (Math.abs(x - s) < gap) { gap = Math.abs(x - s); best = x; } return best; };
@@ -90,7 +91,7 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
     const len = lengthOf(c), px = Math.max(4, len * pps), on = c.id === clip, hit = on && range && range.b > c.start && range.a < endOf(c) ? { a: Math.max(range.a, c.start) - c.start, b: Math.min(range.b, endOf(c)) - c.start } : null;
     return (
       <div key={c.id} data-clip={c.id} className={cx('ms-item', 'is-sound', c.notes && 'is-notes', on && 'is-sel', c.off && 'is-mute', ghost?.clip.id === c.id && 'is-lifted')} style={{ left: left(c.start), width: px, background: k.hue }} onDoubleClick={() => { if (c.notes && band) { onPick(k.id, c.id); band.show('notes'); } }} onContextMenu={(e) => { if (way.hands.right === 'erase' && !compact && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); edit((l) => l.map((x) => (x.id === k.id ? { ...x, clips: x.clips.filter((y) => y.id !== c.id) } : x))); return; } if (c.id !== clip) onPick(k.id, c.id); openMenu(e, clipActs(() => live.current, k, c, () => setFolds({ ...folds, [k.id]: true })), c.name); }} onPointerMove={move} onPointerUp={drop} onPointerCancel={() => { drag.current = null; setGhost(null); }} onClick={(e) => { if (!touch.current) return; onPick(k.id, c.id); if (!marking && (e.target as Element).closest('.ms-body')) player.seek(timeAt(e.clientX)); }}>
-        <div className="ms-bar-b" tabIndex={0} role="button" aria-label={c.name} data-tip={compact ? undefined : t('daw.dragClip')} onPointerDown={begin('move', c, k.id)} onKeyDown={(e) => { if (e.key === 'Enter') onPick(k.id, c.id); }}><span>{c.name}{c.fx.length > 0 && <IconPlugConnected size={13} />}</span></div>
+        <div className="ms-bar-b" tabIndex={0} role="button" aria-label={c.name} data-tip={compact ? undefined : t('daw.dragClip')} onPointerDown={begin('move', c, k.id)} onKeyDown={(e) => { if (e.key === 'Enter') onPick(k.id, c.id); }}><span>{c.name}{c.notes && px > 150 && <small>{playedWith(k)}</small>}{c.fx.length > 0 && <IconPlugConnected size={13} />}</span></div>
         <div className="ms-body" onPointerDown={(e) => { if (e.button) return; touch.current = e.pointerType !== 'mouse'; if (touch.current && !marking) return; onPick(k.id, c.id); e.currentTarget.setPointerCapture(e.pointerId); const s = timeAt(e.clientX); mark.current = s; onRange(null); player.seek(s); }}
           onPointerMove={(e) => { if (mark.current === null) return; const s = clamp(timeAt(e.clientX), c.start, endOf(c)), a = Math.min(mark.current, s), b = Math.max(mark.current, s); if ((b - a) * pps > 4) onRange({ a, b }); }} onPointerUp={() => { mark.current = null; }} onPointerCancel={() => { mark.current = null; }}>
           {c.notes ? <Mini notes={c.notes} span={c.span ?? 4} from={c.from / beat} to={c.to / beat} /> : <Wave peaks={peaks(c.buffer)} rate={RATE} from={c.from} to={c.to} width={px} height={high - BAR - 8} gain={ampOf(c)} theme={theme} />}{c.notes && c.span ? Array.from({ length: Math.min(200, Math.floor((c.to / beat - 1e-6) / c.span)) }, (_, i) => (i + 1) * c.span! * beat - c.from).filter((x) => x > 0).map((x) => <u key={x} className="nt-round" style={{ left: x * pps }} />) : null}
@@ -108,14 +109,15 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
         e.preventDefault(); e.stopPropagation(); const el = e.target as Element, row = el.closest<HTMLElement>('.ms-row[data-track]')?.dataset.track, over = el.closest<HTMLElement>('[data-clip]')?.dataset.clip, c = cargo.now;
         if (e.dataTransfer.files.length) s0.open([...e.dataTransfer.files], row, timeAt(e.clientX)); else if (c && c.type !== 'new' && c.type !== 'move') { cargo.now = null; if (c.type !== 'mod') void take(c, row, timeAt(e.clientX)); } else if (over ?? row) receive(s0, (over ?? row)!, undefined, e.ctrlKey);
       }}>
-      <div className="ms-lines-in" style={{ width: head + width }}>
+      <div className="ms-lines-in" style={{ width: head + width }} onClick={(e) => { if (band && e.target === e.currentTarget) onPick('', ''); }}>
         <div className="ms-row is-ruler"><div className="ms-head" /><Ruler scroller={scroller} pps={pps} pad={PAD} head={head} width={width} theme={theme} bars={bars ? { bar, beat: beat * (4 / (p0.set?.unit ?? 4)) } : undefined} onSeek={(s) => player.seek(s)} /></div>
         {tracks.map((k) => (
-          <React.Fragment key={k.id}><div className={cx('ms-row is-track', k.id === track && 'is-on')} data-track={k.id} onPointerDown={(e) => { touch.current = e.pointerType !== 'mouse'; if (!e.button && !touch.current) blank(e, k.id); }} onClick={(e) => { if (touch.current) blank(e, k.id); }}>
+          <React.Fragment key={k.id}><div className={cx('ms-row is-track', played && 'is-played', k.id === track && 'is-on')} data-track={k.id} style={played ? ({ '--hue': k.hue } as React.CSSProperties) : undefined} onPointerDown={(e) => { touch.current = e.pointerType !== 'mouse'; if (!e.button && !touch.current) blank(e, k.id); }} onClick={(e) => { if (touch.current) blank(e, k.id); }}>
             <div className="ms-head" onContextMenu={(e) => { const box = e.currentTarget; if (k.id !== track) onPick(k.id, k.clips[0]?.id ?? ''); menu(() => trackActs(() => live.current, k, () => box.querySelector<HTMLInputElement>('input:not([type=range])')?.focus(), () => setFolds({ ...folds, [k.id]: !open(k.id) })), k.name).onContextMenu(e); }}>
               <button type="button" className="ms-unfold" aria-expanded={open(k.id)} aria-label={`Keyframes of ${k.name}`} data-tip="Show every knob" onClick={() => { onPick(k.id, clip && k.clips.some((c) => c.id === clip) ? clip : k.clips[0]?.id ?? ''); setFolds({ ...folds, [k.id]: !open(k.id) }); }}><IconChevronRight size={16} stroke={2.6} /></button>
               <i style={{ background: k.hue }} />
               <NameBox label={k.name} value={k.name} onName={(name) => onTrack(k.id, { name })} />
+              {played && <InstTag k={k} keep={clip && k.clips.some((c) => c.id === clip) ? clip : ''} />}
               <button type="button" className={cx('ms-tog', k.muted && 'is-mute')} aria-label={t('daw.mute')} data-tip={t('daw.mute')} aria-pressed={k.muted} onClick={() => onTrack(k.id, { muted: !k.muted })}>M</button>
               <button type="button" className={cx('ms-tog', k.solo && 'is-solo')} aria-label={t('daw.solo')} data-tip={t('daw.solo')} aria-pressed={k.solo} onClick={() => onTrack(k.id, { solo: !k.solo })}>S</button>
               {!compact && <Moves at={{ home: k.id }} q={VOLUME}>{(v, on) => <input type="range" aria-label={t('daw.volume')} data-tip={t('daw.volume')} min={0} max={1.5} step={0.01} value={Math.min(1.5, v)} style={{ '--p': Math.min(1, v / 1.5) } as React.CSSProperties} onChange={(e) => on(Number(e.target.value))} />}</Moves>}
@@ -128,12 +130,15 @@ export const TracksBody: React.FC<PaneProps> = ({ opt, set }) => {
           {open(k.id) && (compact ? <Strips home={k.id} own={k.name} clips={k.clips} pps={pps} pad={PAD} /> : <Rows id={k.id} own={k.name} clip={k.clips.find((c) => c.id === clip)} pps={pps} head={!compact} folds={folds} setFolds={setFolds} />)}</React.Fragment>
         ))}
         {strips && [...s0.project.tracks.filter((k) => k.bus), { id: MASTER, name: 'Master', hue: 'var(--text)' }].map((k) => <React.Fragment key={k.id}><div className="ms-row is-out" style={{ '--c': k.hue } as React.CSSProperties}><b><i />{k.name}</b></div><Strips home={k.id} own={k.name} pps={pps} pad={PAD} /></React.Fragment>)}
-        <div className="ms-row is-new"><button type="button" className="ms-btn" aria-label={t('daw.addTrack')} onClick={s0.browse}><IconMusicPlus size={18} />{compact ? 'Track' : t('daw.addTrack')}</button>{band && <Pop tip="Add an instrument" wide className="ms-inst-b" button={<><IconPiano size={18} />Instrument</>}>{(shut) => <PresetList onPick={(x) => { shut(); band.cast(x); }} />}</Pop>}</div>
+        <div className="ms-row is-new">{band && played ? <NewTrack /> : <><button type="button" className="ms-btn" aria-label={t('daw.addTrack')} onClick={s0.browse}><IconMusicPlus size={18} />{compact ? 'Track' : t('daw.addTrack')}</button>{band && <Pop tip="Add an instrument" wide className="ms-inst-b" button={<><IconPiano size={18} />Instrument</>}>{(shut) => <PresetList onPick={(x) => { shut(); band.cast(x); }} />}</Pop>}</>}</div>
         <Playhead clock={player.clock} scroller={scroller} pps={pps} pad={PAD} head={head} playing={playing} /><Others pps={pps} left={head + PAD} mark="data-clip" />
       </div>
     </div>
   );
 };
+
+/** One button for every kind of new track. */
+const NewTrack: React.FC = () => { const s = useStudio(), b = s.band!, [list, setList] = useState(false); return <Pop tip="Add a track" wide className="ms-inst-b" button={<><IconMusicPlus size={18} />Add a track</>}>{(shut) => list ? <PresetList onPick={(x) => { shut(); setList(false); b.cast(x); }} /> : <><button type="button" onClick={() => setList(true)}><IconPiano size={17} />An instrument</button><button type="button" onClick={() => { shut(); s.browse(); }}><IconFileMusic size={17} />A sound file</button><button type="button" onClick={() => { shut(); b.newTrack('Recordings'); }}><IconMicrophone size={17} />An empty one to record on</button></>}</Pop>; };
 
 export const TracksHead: React.FC<PaneProps> = ({ opt, set, w }) => {
   const { t } = useI18n(), s = useStudio(), total = totalOf(s.project.tracks), pps = (opt.pps as number) ?? 80, [cross, setCross] = useState(1), many = s.project.tracks.filter((k) => k.clips.length).length;

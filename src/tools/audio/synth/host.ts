@@ -1,6 +1,7 @@
 import type { Device } from '../devices';
 import { build, shapeOf, turns, type Brick, type Built } from './graph';
-import { INSTRUMENTS, effectSound, type Own, type Zone } from './instruments';
+import type { Own, Zone } from './instruments';
+import { played } from './spots';
 import { tableOf } from './tables';
 
 /* Between the studio and the sound engine on the audio thread: what an instrument needs is put together here, and what is turned on it is passed on. */
@@ -17,8 +18,7 @@ export const dataOf = (own?: Own) => (b: Brick): unknown[] => {
 };
 /** The instrument as the engine wants it. Knobs that move by themselves keep their parts, even while they are at nothing. */
 export function soundOf(d: Device): Built {
-  const own: Own | undefined = d.keys || d.fns ? { ...d.own, moving: [...Object.keys(d.keys ?? {}), ...Object.keys(d.fns ?? {})] } : d.own, inst = INSTRUMENTS[d.kind];
-  return build(inst ? inst.sound(d.p, own) : effectSound(d.p, own), dataOf(own));
+  return build(played(d), dataOf(d.own));
 }
 const flat = (b: Built) => b.nodes.flatMap((n) => n.data).flatMap((x) => (x && typeof x === 'object' && 'zones' in x ? (x as { zones: unknown[] }).zones : [x]));
 const alike = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i]);

@@ -34,7 +34,6 @@ export interface Studio {
   split: () => void; remove: () => void; copy: () => void; keep: () => void; merge: (cross: number) => Promise<void>;
   board: { current: AudioBuffer | null };
   /** Opens a file as a sound. Says so itself when it cannot. */ decode: (f: File) => Promise<Sound | null>;
-  /** Opens the node editor at an effect or an instrument. */ nodes?: (home: string, dev: string) => void;
   /** What only a studio with instruments has. The video studio has none. */
   band?: Band;
 }

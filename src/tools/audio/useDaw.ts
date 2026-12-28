@@ -15,7 +15,7 @@ import { atTempo, barOf, beatOf, bpmOf, keyOf, type Note } from './time';
 import { INSTRUMENTS } from './synth/instruments';
 import { IDEAS, VOICE } from './ideas';
 import { along } from './scales';
-import { PRESETS, type Preset } from './synth/presets';
+import { PRESETS, type Cat, type Preset } from './synth/presets';
 import type { Band, Deck, Range, Ready, Sheet, Studio } from './studio';
 
 /** Yellow stays free for the trim handles. */
@@ -23,10 +23,13 @@ export const HUES = [HUE.green, HUE.blue, HUE.red];
 const NONE: Note[] = [];
 interface Home {
   project: Project; change: (fn: (p: Project) => Project, tag?: string) => void; deck: Deck; playing: boolean; theme: string; compact: boolean; snap: boolean; setSnap: (v: boolean) => void;
-  trackId: string; clipId: string; choose: (track: string, clip: string) => void; /** Hears of sounds that were laid on the tracks. */ onLay?: (p: Piece[]) => void; graph: () => void; rack: Studio['rack']; nodes?: Studio['nodes']; /** Set in a studio that has instruments. */ onBand?: Pick<Band, 'tick' | 'setTick' | 'show' | 'typing' | 'typingOn' | 'setTyping' | 'midi'> & { /** New notes go into the open pattern and not into a clip. */ patterns?: boolean }; /** Hears every key that is struck or let go by hand. */ onKey?: (p: number, v: number, track?: string) => void;
+  trackId: string; clipId: string; choose: (track: string, clip: string) => void; /** Hears of sounds that were laid on the tracks. */ onLay?: (p: Piece[]) => void; graph: () => void; rack: Studio['rack']; /** Set in a studio that has instruments. */ onBand?: Pick<Band, 'tick' | 'setTick' | 'show' | 'typing' | 'typingOn' | 'setTyping' | 'midi'> & { /** New notes go into the open pattern and not into a clip. */ patterns?: boolean }; /** Hears every key that is struck or let go by hand. */ onKey?: (p: number, v: number, track?: string) => void;
 }
 /** All that can be done in the audio studio, wherever its panels are and whatever holds the project. */
-export function useDaw({ project, change, deck, playing, theme, compact, snap, setSnap, trackId, clipId, choose, onLay, graph, rack, nodes, onBand, onKey }: Home) {
+const ROLE: Partial<Record<Cat, string>> = { 'Bell and mallet': 'Bells', 'Brass and wind': 'Brass', Sequence: 'Sequence', 'Hit and riser': 'Effects', Chip: 'Chip', 'Made of nodes': 'Synth' };
+/** What a track with this sound is called: by its part in the song, since what plays it stands beside the name. */
+export const roleOf = (r: Ready) => { const cat = (r as Partial<Preset>).cat ?? PRESETS.find((p) => p.name === r.name)?.cat; return cat ? ROLE[cat] ?? cat : r.kind === 'sampler' ? r.name || 'Sampler' : 'Synth'; };
+export function useDaw({ project, change, deck, playing, theme, compact, snap, setSnap, trackId, clipId, choose, onLay, graph, rack, onBand, onKey }: Home) {
   const { t } = useI18n(), tracks = project.tracks, [range, setRange] = useState<Range | null>(null), [busy, setBusy] = useState(false), board = useRef<AudioBuffer | null>(null);
   const clip = tracks.flatMap((k) => k.clips).find((c) => c.id === clipId), track = tracks.find((k) => k.id === trackId);
   const now = useRef({ tracks, clipId, trackId, range, choose, onLay }); now.current = { tracks, clipId, trackId, range, choose, onLay };
@@ -87,8 +90,10 @@ export function useDaw({ project, change, deck, playing, theme, compact, snap, s
   const tune: Band['tune'] = useCallback((p, tag) => change((q) => { const { bpm, ...rest } = p, n = bpm === undefined ? q : atTempo(q, bpm); return Object.keys(rest).length ? { ...n, set: { ...n.set, ...rest } } : n; }, tag ?? 'tune'), [change]);
   const deviceFrom = (r: Ready): Device => ({ id: uid(), kind: r.kind, on: true, p: { ...paramsOf(r.kind, r.p) }, own: { ...r.own, from: r.name } });
   const cast: Band['cast'] = useCallback((r, into) => {
-    const d = deviceFrom(r), k = now.current.tracks.find((x) => x.id === into && !x.bus); if (k) { edit((l) => l.map((x) => (x.id === k.id ? { ...x, inst: [d], ...(!x.inst?.length || x.name === x.inst[0].own?.from ? { name: r.name } : {}), ...(r.fx && !x.fx.length && { fx: freshOf(r.fx) }) } : x))); return k.id; }
-    const own = HUE[INSTRUMENTS[r.kind].hue], used = (h: string) => now.current.tracks.filter((k) => k.hue === h).length, n: Track = { ...trackOf(r.name, HUES.includes(own) && !used(own) ? own : HUES.reduce((a, h) => (used(h) < used(a) ? h : a))), inst: [d], fx: freshOf(r.fx ?? []) }; edit((l) => { const at = l.findIndex((x) => x.bus); return at < 0 ? [...l, n] : [...l.slice(0, at), n, ...l.slice(at)]; }); now.current.choose(n.id, ''); setRange(null); return n.id;
+    const k = now.current.tracks.find((x) => x.id === into && !x.bus), called = (but?: Track) => { const n = roleOf(r), has = (y: string) => now.current.tracks.some((x) => x !== but && x.name === y); if (!has(n)) return n; for (let i = 2; ; i++) if (!has(`${n} ${i}`)) return `${n} ${i}`; };
+    // It takes the place of the one before under the same name, so the engine goes on with the notes that sound and only changes what plays them.
+    const d: Device = { ...deviceFrom(r), ...(k?.inst?.[0] && { id: k.inst[0].id }) }; if (k) { const auto = !k.inst?.length || k.name === k.inst[0].own?.from || new RegExp(`^${roleOf({ kind: k.inst[0].kind, name: k.inst[0].own?.from ?? '' })}( \\d+)?$`).test(k.name); edit((l) => l.map((x) => (x.id === k.id ? { ...x, inst: [d], ...(auto && { name: called(k) }), ...(r.fx && !x.fx.length && { fx: freshOf(r.fx) }) } : x))); return k.id; }
+    const own = HUE[INSTRUMENTS[r.kind].hue], used = (h: string) => now.current.tracks.filter((k) => k.hue === h).length, n: Track = { ...trackOf(called(), HUES.includes(own) && !used(own) ? own : HUES.reduce((a, h) => (used(h) < used(a) ? h : a))), inst: [d], fx: freshOf(r.fx ?? []) }; edit((l) => { const at = l.findIndex((x) => x.bus); return at < 0 ? [...l, n] : [...l.slice(0, at), n, ...l.slice(at)]; }); now.current.choose(n.id, ''); setRange(null); return n.id;
   }, [edit]);
   const newTrack: Band['newTrack'] = useCallback((name) => { const n = trackOf(name, HUES[now.current.tracks.length % HUES.length]); edit((l) => { const at = l.findIndex((x) => x.bus); return at < 0 ? [...l, n] : [...l.slice(0, at), n, ...l.slice(at)]; }); now.current.choose(n.id, ''); return n.id; }, [edit]);
   const isKit: Band['isKit'] = (id) => !!held.current.tracks.find((k) => k.id === id)?.inst?.some((d) => INSTRUMENTS[d.kind]?.keys);
@@ -145,7 +150,7 @@ export function useDaw({ project, change, deck, playing, theme, compact, snap, s
   })();
   const band: Band | undefined = onBand && { tune, cast, setInst, write, setNotes, bounce, strike, release, wheel: (w) => { const id = now.current.trackId; deck.rig?.boxes(id).forEach((b) => b.say({ k: 'wheel', ...w })); }, audition, hush: () => deck.rig?.away(), down: keys.down, hear: (f) => { keys.subs.add(f); return () => { keys.subs.delete(f); }; }, sheet, scene, setScene: openScene, addScene: (from) => { setPatterned(true); if (clipId) choose(trackId, ''); return addScene(from); }, dropScene, nameScene, setCell, place, part, capture, newTrack, isKit, idea, sampled, tryIdea, piece: (c) => trimAudioBuffer(c.buffer, c.from, c.to), player: deck as Player, ...onBand };
   const studio: Omit<Studio, 'sounds' | 'browse' | 'open'> = {
-    project, player: deck, playing, theme, compact, busy, snap, setSnap, track, clip, range, setRange, pick, edit, patchTrack, patchClip: patch, setMaster: (gain) => change((p) => ({ ...p, master: { ...p.master, gain } }), 'master'), setFx, turn, putKeys, setFns, graph, rack, nodes, decode,
+    project, player: deck, playing, theme, compact, busy, snap, setSnap, track, clip, range, setRange, pick, edit, patchTrack, patchClip: patch, setMaster: (gain) => change((p) => ({ ...p, master: { ...p.master, gain } }), 'master'), setFx, turn, putKeys, setFns, graph, rack, decode,
     addDevice: (d, home, at) => { const to = home ?? (clip?.notes ? track?.id : clip?.id) ?? track?.id ?? MASTER; if (project.set?.bpm && 'bpm' in d.p && d.p.bpm === 120 && !d.keys) d = { ...d, p: { ...d.p, bpm: clamp(Math.round(bpmOf(project)), 40, 220) } }; setFx(to, (l) => [...l.slice(0, at ?? l.length), d, ...l.slice(at ?? l.length)]); },
     lay, addBus: () => { const n = now.current.tracks.filter((x) => x.bus).length + 1, b = trackOf(`Bus ${n}`, HUE.yellow, [], true); edit((l) => [...l, b]); choose(b.id, ''); },
     bake, split, remove, copy, keep, merge, board, band,

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { IconArrowsMaximize, IconBrush, IconBulb, IconChevronDown, IconEraser, IconGhost2, IconLine, IconMagnet, IconPencil, IconPlayerPlayFilled, IconPlayerStopFilled, IconPointer, IconSlice, IconVolumeOff, IconWand } from '@tabler/icons-react';
+import { PickTrack } from './PickTrack';
 import { cx } from '../../ui';
 import { HUE } from '../../app/ToolIcon';
 import { openMenu, type Acts } from '../media/Ctx';
@@ -60,7 +61,7 @@ export const NotesBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
 };
 /** Nothing to write on yet: one press puts it there. */
 const NoSheet: React.FC<{ s: Studio }> = ({ s }) => {
-  const k = s.track, b = s.band!;
+  const k = s.track, b = s.band!; if (!k?.inst && s.project.tracks.some((x) => x.inst && !x.bus)) return <PickTrack only="notes" say="Tap a track to see its notes." />;
   return <div className="au-none nt-none"><p>{k?.inst ? 'No notes on this track yet.' : 'Notes are played by an instrument.'}</p>
     <button type="button" className="ms-btn is-main" onClick={() => { const id = k?.inst ? k.id : b.cast({ kind: 'wave', name: 'Soft poly' }); b.write(id, 'Notes', [], barOf(s.project), 0); }}>{k?.inst ? 'Write some' : 'Start with one'}</button></div>;
 };

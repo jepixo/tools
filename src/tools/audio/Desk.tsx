@@ -2,6 +2,7 @@ import React, { useContext, useRef, useState } from 'react';
 import { IconChevronDown, IconFileMusic, IconPlus, IconRefresh, IconRouteAltRight, IconSearch, IconTrash, IconWaveSine, IconWind } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
 import { useI18n, type MessageKey } from '../../i18n';
+import { InstTag } from './PickTrack';
 import { cx, toast } from '../../ui';
 import { VOICE_PRESETS, applyAudioEffects, formatAudioTime, getAudioContext } from '../../utils/audioCore';
 import { NameBox, Fader, IconButton, Pick, clamp } from '../media/kit';
@@ -70,6 +71,7 @@ export const MixerBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
       {[...tracks.filter((t) => !t.bus), ...buses].map((t) => (
         <section key={t.id} className={cx('au-strip', !main && t.id === s.track?.id && 'is-on', t.bus && 'is-bus')} style={{ '--hue': t.hue } as React.CSSProperties} {...drop(t.id)} onContextMenu={(e) => { const box = e.currentTarget; menu(() => trackActs(() => live.current, t, () => box.querySelector<HTMLInputElement>('header input')?.focus()), t.name).onContextMenu(e); }} onPointerDown={() => { if (opt.main) set({ main: false }); if (s.track?.id !== t.id) s.pick(t.id, t.clips[0]?.id ?? ''); }}>
           <header><NameBox label="Track name" value={t.name} onName={(name) => s.patchTrack(t.id, { name })} />{t.bus && <IconButton tip="Remove bus" onClick={() => s.edit((l) => l.filter((x) => x.id !== t.id).map((x) => { const { [t.id]: _, ...sends } = x.sends; return { ...x, sends }; }))}><IconTrash size={14} /></IconButton>}</header>
+          {s.band && tracks.some((x) => x.inst) && !t.bus && <InstTag k={t} />}
           <Dots fx={t.fx} />
           {(h > 260 || s.compact) && <div className="au-turns"><Moves at={{ home: t.id }} q={PAN}>{(v, on, extra) => <Knob small param={PAN} value={v} onChange={(pan) => on(Math.abs(pan) < 0.03 ? 0 : pan)} extra={extra} />}</Moves>{!t.bus && buses.map((b) => <span key={b.id} style={{ '--hue': b.hue } as React.CSSProperties}><Moves at={{ home: t.id }} q={{ ...SEND, id: b.id, name: b.name }}>{(v, on, extra) => <Knob small param={{ ...SEND, name: b.name }} value={v} onChange={on} extra={extra} />}</Moves></span>)}</div>}
           <div className="au-run"><Moves at={{ home: t.id }} q={VOLUME}>{(v, on, extra) => <Slide label={`${t.name} volume`} value={v} onChange={on} extra={extra} />}</Moves><Meter tap={() => s.player.rig?.strips.get(t.id)?.tap} /></div>

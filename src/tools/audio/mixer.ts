@@ -115,7 +115,7 @@ export class Rig {
   /** Brings the instruments of a track in line with the project. */
   private cast(t: Track, s: Strip) {
     const ctx = this.ctx, l = t.inst ?? []; for (const [id, v] of s.insts) if (!l.some((d) => d.id === id && KINDS[d.kind])) { s.insts.delete(id); const now = ctx.currentTime; v.out.gain.setTargetAtTime(0, now, 0.004); setTimeout(() => { v.box.die(); v.out.disconnect(); }, 60); }
-    for (const d of l) { if (!KINDS[d.kind]) continue; let v = s.insts.get(d.id); if (!v) { v = this.enter(d, s); const from = this.told.get(t.id); if (from) v.box.say({ k: 'time', ...this.beat() }); if (from) v.box.say({ k: 'play', list: from, zero: origin.get(ctx) ?? 0 }); } else v.box.set(d); glide(v.out.gain, d.on ? 1 : 0, ctx.currentTime, false); }
+    for (const d of l) { if (!KINDS[d.kind]) continue; let v = s.insts.get(d.id); if (!v) { v = this.enter(d, s); const from = this.staged.has(t.id) ? undefined : this.told.get(t.id); if (from) v.box.say({ k: 'time', ...this.beat() }); if (from) v.box.say({ k: 'play', list: from, zero: origin.get(ctx) ?? 0 }); } else v.box.set(d); glide(v.out.gain, d.on ? 1 : 0, ctx.currentTime, false); }
   }
   private enter(d: Device, s: Strip, first?: ConstructorParameters<typeof Voicebox>[2]): Player_ { const box = new Voicebox(this.ctx, d, first), out = this.ctx.createGain(), v = { box, out }; out.gain.value = d.on ? 1 : 0; box.node.connect(out).connect(s.clips); s.insts.set(d.id, v); return v; }
   /** What the instruments of each track were told to play, for one that joins in. */
@@ -247,6 +247,8 @@ const nameOf = (b: AudioBuffer) => { if (!names.has(b)) names.set(b, nextName++)
 export const laid = (p: Project) => p.tracks.map((t) => `${t.id}:${t.clips.filter((c) => !c.notes).map((c) => [nameOf(c.buffer), c.off ? 1 : 0, c.start, c.from, c.to, c.fadeIn, c.fadeOut, ...c.fx.map((d) => d.id)].join()).join(';')}`).join('|');
 
 export interface Loudness { m: number; s: number; i: number; top: number; l: number; r: number; alike: number }
+/** Which instruments a track has. One that joins has to be told what is playing. */
+const of1 = (t: Track) => t.inst?.map((d) => d.id).join() ?? '';
 /** A pattern on a track: `until` is how far its notes are handed out. */
 export interface Cue { scene: string | null; start: number; until: number }
 export class Player {
@@ -260,7 +262,7 @@ export class Player {
   load(p: Project) {
     const was = this.project, sig = `${laid(p)}@${bpmOf(p)}`, same = sig === this.sig; this.project = p; this.sig = sig; if (this.rig) tempo.set(getAudioContext(), bpmOf(p)); this.rig?.sync(allAt(p, this.clock.t)); if (!same && bpmOf(was) !== bpmOf(p) && was.tracks.length) this.clock.set((this.clock.t * bpmOf(was)) / bpmOf(p));
     if (this.playing && same && this.rig) { const other = (k: Track) => { const o = was.tracks.find((x) => x.id === k.id); return !!k.inst && (!o || heard(o, was.tracks) !== heard(k, p.tracks) || !sameNotes(was, p, o, k)); }; if (p.tracks.some(other)) { if (this.turning) void this.play(); else this.rig.renote(p, this.clock.t, other); } }
-    if (this.playing && same) this.stage.forEach((c, id) => { const of = (l: Track[]) => l.find((x) => x.id === id), a = of(was.tracks), b = of(p.tracks); if (a?.cells?.[c.scene ?? ''] !== b?.cells?.[c.scene ?? ''] || (a && b && heard(a, was.tracks) !== heard(b, p.tracks))) this.refeed(id); });
+    if (this.playing && same) this.stage.forEach((c, id) => { const of = (l: Track[]) => l.find((x) => x.id === id), a = of(was.tracks), b = of(p.tracks); if (a?.cells?.[c.scene ?? ''] !== b?.cells?.[c.scene ?? ''] || (a && b && (heard(a, was.tracks) !== heard(b, p.tracks) || of1(a) !== of1(b)))) this.refeed(id); });
     if (this.playing && !same) void this.play(); else if (!same && !totalOf(p.tracks)) this.clock.set(0);
   }
   resetLoud() { this.loud = undefined; this.rig?.loud?.port.postMessage('reset'); }

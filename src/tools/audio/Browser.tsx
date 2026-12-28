@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { IconChevronRight, IconDice3, IconFolder, IconFolderPlus, IconFileMusic, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconCheck, IconChevronRight, IconDice3, IconFolder, IconFolderPlus, IconFileMusic, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus, IconTrash } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
 import { cx, toast } from '../../ui';
 import { getAudioContext } from '../../utils/audioCore';
@@ -7,10 +7,10 @@ import { openMenu } from '../media/Ctx';
 import { IDEAS, type IdeaKind } from './ideas';
 import { hits, usePresets } from './Inst';
 import { dropMine } from './mine';
-import { pieceOf } from './mixer';
+import { pieceOf, type Track } from './mixer';
 import { cook, entries, known, type Entry } from './library/library';
 import { away, bring, dropped, fileOf, picked, useShelf, type Kept } from './shelf';
-import { carry, useStudio, type Sound, type Studio } from './studio';
+import { carry, useStudio, type Ready, type Sound, type Studio } from './studio';
 import { CATS } from './synth/presets';
 import { INSTRUMENTS } from './synth/instruments';
 
@@ -28,8 +28,8 @@ const Rows: React.FC<{ n: number; high: number; row: (i: number) => React.ReactN
   useEffect(() => { const box = ref.current?.closest<HTMLElement>('.au-shelf'); if (!box) return; const f = () => { const top = ref.current!.getBoundingClientRect().top - box.getBoundingClientRect().top, a = Math.max(0, Math.floor(-top / high) - 6), b = Math.ceil((box.clientHeight - top) / high) + 6; setAt((x) => (x.a === a && x.b === b ? x : { a, b })); }; f(); box.addEventListener('scroll', f, { passive: true }); const ro = new ResizeObserver(f); ro.observe(box); return () => { box.removeEventListener('scroll', f); ro.disconnect(); }; }, [high, n]);
   return <div ref={ref} className="lb-rows" style={{ height: n * high }}><div style={{ transform: `translateY(${at.a * high}px)` }}>{Array.from({ length: Math.max(0, Math.min(n, at.b) - at.a) }, (_, i) => row(at.a + i))}</div></div>;
 };
-const Item: React.FC<{ name: string; note?: string; hue?: string; lit?: boolean; busy?: boolean; onTry?: () => void; onAdd: () => void; drag: Parameters<typeof carry>[0]; onMenu?: (e: React.MouseEvent) => void; more?: React.ReactNode; tip?: string }> = ({ name, note, hue, lit, busy, onTry, onAdd, drag, onMenu, more, tip }) => {
-  return <div className={cx('lb-item', lit && 'is-lit', busy && 'is-busy')} style={{ '--hue': hue } as React.CSSProperties} {...carry(drag, name)} onContextMenu={onMenu}>{onTry ? <button type="button" className="lb-try" aria-label={`${lit ? 'Stop' : 'Play'} ${name}`} onClick={onTry}>{lit ? <IconPlayerStopFilled size={13} /> : <IconPlayerPlayFilled size={13} />}</button> : <i className="au-dot" />}<button type="button" className="lb-name" data-tip={tip} onClick={onTry ?? onAdd} onDoubleClick={onTry ? onAdd : undefined}><b>{name}</b>{note && <small>{note}</small>}</button>{more}<button type="button" className="lb-add" aria-label={`Add ${name}`} data-tip="Add it to the song" onClick={onAdd}><IconPlus size={16} /></button></div>;
+const Item: React.FC<{ name: string; note?: string; hue?: string; lit?: boolean; busy?: boolean; onTry?: () => void; onAdd: () => void; drag: Parameters<typeof carry>[0]; onMenu?: (e: React.MouseEvent) => void; more?: React.ReactNode; tip?: string; /** It is what the picked track plays with. */ on?: boolean; /** What pressing its name does, where that is not to hear it. */ onPick?: () => void; swap?: boolean; tip2?: string }> = ({ name, note, hue, lit, busy, onTry, onAdd, drag, onMenu, more, tip, on, onPick, swap, tip2 }) => {
+  return <div className={cx('lb-item', lit && 'is-lit', busy && 'is-busy', on && 'is-on')} style={{ '--hue': hue } as React.CSSProperties} {...carry(drag, name)} onContextMenu={onMenu}>{onTry ? <button type="button" className="lb-try" aria-label={`${lit ? 'Stop' : 'Play'} ${name}`} onClick={onTry}>{lit ? <IconPlayerStopFilled size={13} /> : <IconPlayerPlayFilled size={13} />}</button> : <i className="au-dot" />}<button type="button" className="lb-name" data-tip={tip} aria-pressed={swap ? !!on : undefined} onClick={onPick ?? onTry ?? onAdd} onDoubleClick={onTry && !onPick ? onAdd : undefined}><b>{name}</b>{note && <small>{note}</small>}</button>{more}{swap ? on && <IconCheck size={16} className="lb-tick" /> : <button type="button" className="lb-add" aria-label={`Add ${name}`} data-tip={tip2 ?? 'Add it to the song'} onClick={onAdd}><IconPlus size={16} /></button>}</div>;
 };
 const Cats: React.FC<{ l: readonly (readonly [string, string, number?])[]; now: string; onPick: (v: string) => void }> = ({ l, now: at, onPick }) => <div className="in-cats">{l.map(([v, n, k]) => <button key={v} type="button" aria-pressed={at === v} onClick={() => onPick(at === v ? '' : v)}>{n}{k !== undefined && <small>{k}</small>}</button>)}</div>;
 const target = (s: Studio) => (s.track && !s.track.bus && !s.track.inst ? s.track.id : undefined);
@@ -49,10 +49,12 @@ export const FxShelf: React.FC<ShelfProps> = ({ find, opt, set }) => {
 /* ---------- Instruments and ideas ---------- */
 export const PresetShelf: React.FC<ShelfProps> = ({ find, opt, set }) => {
   const s = useStudio(), b = s.band, all = usePresets(), cat = (opt.pcat as string) ?? '', cats = [...(all.some((p) => p.mine) ? [['mine', 'My own', all.filter((p) => p.mine).length] as const] : []), ...CATS.map((c) => [c, c, all.filter((p) => p.cat === c).length] as const)], l = useMemo(() => all.filter((p) => (!cat || (cat === 'mine' ? p.mine : p.cat === cat)) && hits(p, find)), [all, cat, find]);
-  if (!b) return <p className="ms-note">Instruments are played in the Audio studio.</p>; const to = s.track?.inst && !s.track.bus ? s.track : undefined;
-  return <><Cats l={cats} now={cat} onPick={(v) => set({ pcat: v })} /><Rows n={l.length} high={38} row={(i) => { const p = l[i]; return <Item key={`${p.mine ?? ''}${p.name}`} name={p.name} note={cat && cat !== 'mine' ? p.tags.split(' ').slice(0, 2).join(', ') : p.cat} hue={HUE[INSTRUMENTS[p.kind].hue]} onTry={() => b.audition(p)} onAdd={() => { b.hush(); b.cast(p); }} drag={{ type: 'preset', ready: p }}
-    onMenu={(e) => openMenu(e, [{ name: 'Add as a new track', run: () => b.cast(p) }, to && { name: `Give it to ${to.name}`, hue: to.hue, run: () => b.cast(p, to.id) }, p.mine && { name: 'Forget this sound', bad: true, icon: <IconTrash size={17} />, run: () => dropMine(p.mine!) }], p.name)} />; }} />{!l.length && <p className="ms-note">Nothing found</p>}</>;
+  if (!b) return <p className="ms-note">Instruments are played in the Audio studio.</p>; const k = s.track?.inst && !s.track.bus ? s.track : undefined, to = opt.fresh ? undefined : k, now = to?.inst?.[0]?.own?.from, use = (p: Ready) => { b.hush(); b.cast(p, to?.id); if (!s.playing) b.audition(p); };
+  return <><Goes k={k} fresh={!!opt.fresh} set={set} /><Cats l={cats} now={cat} onPick={(v) => set({ pcat: v })} /><Rows n={l.length} high={38} row={(i) => { const p = l[i], on = !!to && now === p.name; return <Item key={`${p.mine ?? ''}${p.name}`} name={p.name} note={cat && cat !== 'mine' ? p.tags.split(' ').slice(0, 2).join(', ') : p.cat} hue={HUE[INSTRUMENTS[p.kind].hue]} on={on} onTry={() => b.audition(p)} onPick={to ? () => use(p) : undefined} onAdd={() => use(p)} swap={!!to} tip2={to ? `Play ${to.name} with it` : 'Add it on a new track'} drag={{ type: 'preset', ready: p }}
+    onMenu={(e) => openMenu(e, [{ name: 'Listen to it', run: () => b.audition(p) }, k && { name: `Play ${k.name} with it`, hue: k.hue, run: () => { b.hush(); b.cast(p, k.id); } }, { name: 'Add it on a new track', run: () => { b.hush(); b.cast(p); } }, p.mine && { name: 'Forget this sound', bad: true, icon: <IconTrash size={17} />, run: () => dropMine(p.mine!) }], p.name)} />; }} />{!l.length && <p className="ms-note">Nothing found</p>}</>;
 };
+/** Says where a picked sound goes: to the track that is picked, or to one of its own. */
+const Goes: React.FC<{ k?: Track; fresh: boolean; set: (p: Record<string, unknown>) => void }> = ({ k, fresh, set }) => <div className="lb-goes" role="group" aria-label="Where a picked sound goes">{k ? <button type="button" aria-pressed={!fresh} style={{ '--hue': k.hue } as React.CSSProperties} onClick={() => set({ fresh: false })}><i className="au-dot" />{k.name}</button> : null}<button type="button" aria-pressed={fresh || !k} onClick={() => set({ fresh: true })}><IconPlus size={14} />New track</button>{!k && <small>or tap a track to change its sound</small>}</div>;
 const KINDS: IdeaKind[] = ['Drums', 'Chords', 'Bass', 'Melody', 'Runs'];
 export const IdeaShelf: React.FC<ShelfProps> = ({ find, opt, set }) => {
   const s = useStudio(), b = s.band, cat = (opt.icat as string) ?? '', words = find.toLowerCase().split(/\s+/).filter(Boolean), l = IDEAS.filter((i) => (!cat || i.kind === cat) && words.every((w) => `${i.name} ${i.kind} ${i.tags}`.toLowerCase().includes(w))); if (!b) return <p className="ms-note">Ideas are played in the Audio studio.</p>;

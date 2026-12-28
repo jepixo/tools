@@ -19,7 +19,7 @@ export function begun(st: Start): Project {
   const tracks: Track[] = st.parts.map(([sound, idea, gain], i) => {
     const p = find(sound, IDEAS.find((x) => x.name === idea)?.kind ?? idea), pickIdea = (turn: number) => IDEAS.find((x) => x.name === idea) ?? IDEAS.filter((x) => x.kind === idea && (x.kind !== 'Drums' || !x.bpm || Math.abs(x.bpm - st.bpm) < 26))[turn] ?? IDEAS.find((x) => x.kind === idea)!, cells: Record<string, Cell> = {};
     scenes.forEach((s, n) => { if (n === 0 && i > 1) return; const x = pickIdea(0), notes = x.make(k, n); cells[s.id] = { id: uid(), name: x.name, notes, span: Math.ceil(x.beats / bar) * bar }; });
-    const t: Track = { ...trackOf(p.name, [HUE.red, HUE.green, HUE.blue][i % 3]), gain, inst: [{ id: uid(), kind: p.kind, on: true, p: paramsOf(p.kind, p.p), own: { ...p.own, from: p.name } }], fx: freshOf(p.fx ?? []), cells };
+    const t: Track = { ...trackOf({ Runs: 'Arpeggio' }[idea] ?? idea, [HUE.red, HUE.green, HUE.blue, HUE.yellow][i % 4]), gain, inst: [{ id: uid(), kind: p.kind, on: true, p: paramsOf(p.kind, p.p), own: { ...p.own, from: p.name } }], fx: freshOf(p.fx ?? []), cells };
     t.clips = scenes.flatMap((s, n) => (cells[s.id] ? [{ ...notesPiece(s.name, cells[s.id].notes!, cells[s.id].span, n * long * beat, beat, long), cell: s.id }] : [])); return t;
   });
   return { set: { bpm: st.bpm, key: st.key, scale: SCALES.findIndex(([n]) => n === st.scale), swing: st.swing, bars: true, ...(st.beats && { beats: st.beats }) }, scenes, tracks, master: { gain: 1, fx: [] } };

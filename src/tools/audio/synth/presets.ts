@@ -35,11 +35,12 @@ function spelled(s: Short): Record<string, V> {
 const moves = (t: string) => t.split(' ').filter(Boolean).map((x, i) => { const [from, rest] = x.split('>'), [to, amt] = rest.split(':'); return { id: `m${i}`, from, to, amt: Number(amt) }; });
 function put(kind: string, name: string, cat: Cat, tags: string, s: Short, mv = '', own: Own = {}) {
   const p = Object.fromEntries(Object.entries(spelled(s)).map(([k, v]) => [k, valueOf(kind, k, v)])), names: Record<string, string> = { ...own.names }, more: string[] = [];
+  if (kind === 'wave' && p.a_level === 0) p.a_on = 0;
   // The four knobs on the front do something useful on every sound that has not said otherwise.
   if ((kind === 'wave' || kind === 'fm') && !/m1>/.test(mv)) {
     if (p.f1_type) { more.push('m1>f1_freq:.35'); names.m1 = 'Brighter'; } else if (kind === 'fm') { more.push('m1>bright:.4'); names.m1 = 'Brighter'; }
-    if (!/m2>/.test(mv)) { if (kind === 'wave') { more.push('m2>a_pos:.5'); names.m2 = 'Colour'; } else { more.push('m2>back:.6'); names.m2 = 'Rougher'; } }
-    if (!/m3>/.test(mv)) { if (kind === 'wave') { more.push('m3>e1_r:.3'); names.m3 = 'Longer'; } else { more.push('m3>o1_fine:.15'); names.m3 = 'Out of tune'; } }
+    if (!/m2>/.test(mv)) { if (kind === 'wave') { more.push(p.a_on === 0 ? 'm2>nz_tone:-.4' : (p.a_pos ?? 0.66) > 0.55 ? 'm2>a_pos:-.5' : 'm2>a_pos:.5'); names.m2 = 'Colour'; } else { more.push('m2>back:.6'); names.m2 = 'Rougher'; } }
+    if (!/m3>/.test(mv)) { if (kind === 'wave') { more.push((p.e1_s ?? 0.8) < 0.3 ? 'm3>e1_d:.3' : 'm3>e1_r:.3'); names.m3 = 'Longer'; } else { more.push('m3>o1_fine:.15'); names.m3 = 'Out of tune'; } }
     if (!/m4>/.test(mv) && (p.room > 0 || p.echo > 0)) { more.push(p.room > 0 ? 'm4>room:.5' : 'm4>echo:.5'); names.m4 = p.room > 0 ? 'Further away' : 'More echo'; }
   }
   const mods = moves(`${mv} ${more.join(' ')}`), id = `${kind}/${name}`, trim = TRIMS[id] ?? 1; LIST.push({ kind, name, cat, tags, p: { ...p, level: (p.level ?? 0.8) * trim }, own: { ...own, ...(mods.length && { mods }), ...(Object.keys(names).length && { names }) } });
