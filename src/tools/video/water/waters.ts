@@ -66,8 +66,8 @@ export const WATER: Kind = {
 export class Sims {
   readonly fire: Fires; readonly water: Runs; readonly cloth: Runs; readonly space: Runs;
   constructor(touch: (c: HTMLCanvasElement) => void) { this.fire = new Fires(touch); this.water = new Runs(WATER, touch); this.cloth = new Runs(CLOTH, touch); this.space = new Runs(SPACE, touch); wake(); }
-  private of(q: Pick<Ask, 'at' | 'from' | 'step'>) { return isWaterPicture(q.at(q.from).find((n) => n.id === q.step.id)) ? this.water : this.fire; }
-  get finding() { return this.fire.finding || this.water.finding; }
+  private of(q: Pick<Ask, 'at' | 'from' | 'step'>) { const n = q.at(q.from).find((x) => x.id === q.step.id); return isWaterPicture(n) ? this.water : isClothPicture(n) ? this.cloth : isScenePicture(n) ? this.space : this.fire; }
+  get finding() { return this.fire.finding || this.water.finding || this.cloth.finding || this.space.finding; }
   /** Why there is no picture of a node, if there is none. */
   troubleOf(n: ColourNode) { return isWaterPicture(n) ? this.water.trouble : isClothPicture(n) ? this.cloth.trouble : isScenePicture(n) ? this.space.trouble : this.fire.trouble; }
   ask(q: Ask) { return this.of(q).ask(q); }
