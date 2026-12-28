@@ -24,7 +24,7 @@ About 360 spots with detail, compared over four sizes of the picture and checked
 ## Things that follow
 Keyframes on something that was followed have a `beat`, how long a picture of the film lasts. Their value goes on when the picture does and stands still until then. Without it a film with 25 pictures a second, played or exported at 30, slides about under whatever sits on it five times a second.
 
-`groundOf` grows the surface at one place as far as spots lie on it, and things then lie or stand on that. With one size said in metres, the sizes of all the rest are known.
+`groundOf` finds the ground around one tap. Many spots lie on it and hardly any under it, it is roughly level in the picture, and a camera that goes somewhere goes along it. All the spots that were followed count, not only the ones the camera was worked out with. Placed on a mark on the road, a thing was off that mark half a second later by 5 pixels on the ground and by 12 on the surface near the tap (middle of 213, at 1920), 10 and 44 for 9 of 10. On the uneven floor of a forest it is the other way round, 11 and 8, so it is a button and not a rule. With one size said in metres, the sizes of all the rest are known.
 
 ## Measured
 Six pieces of road film (Udacity, MIT), where the truth is that the car drives forward. Forward is the part of the way that goes along the view, 1 is right.

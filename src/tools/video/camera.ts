@@ -57,7 +57,7 @@ export const spin = (x: number, y: number, z: number): M3 => { const a = Math.hy
 export function cholesky(A: Float64Array, b: Float64Array, n: number): boolean {
   // Pictures far apart share no spots, so each row begins with a lot of nothing.
   const from = new Int32Array(n); for (let i = 0; i < n; i++) { let k = 0; while (k < i && !A[i * n + k]) k++; from[i] = k; }
-  for (let i = 0; i < n; i++) { const p = i * n; for (let j = from[i]; j < i; j++) { const q = j * n; let s = A[p + j]; for (let k = Math.max(from[i], from[j]); k < j; k++) s -= A[p + k] * A[q + k]; A[p + j] = s / A[q + j]; } let d = A[p + i]; for (let k = from[i]; k < i; k++) d -= A[p + k] ** 2; if (!(d > 1e-18)) return false; A[p + i] = Math.sqrt(d); }
+  for (let i = 0; i < n; i++) { const p = i * n; for (let j = from[i]; j < i; j++) { const q = j * n; let s = A[p + j], k = Math.max(from[i], from[j]), z = 0; for (; k < j - 3; k += 4) z += A[p + k] * A[q + k] + A[p + k + 1] * A[q + k + 1] + A[p + k + 2] * A[q + k + 2] + A[p + k + 3] * A[q + k + 3]; for (; k < j; k++) z += A[p + k] * A[q + k]; s -= z; A[p + j] = s / A[q + j]; } let d = A[p + i]; for (let k = from[i]; k < i; k++) d -= A[p + k] ** 2; if (!(d > 1e-18)) return false; A[p + i] = Math.sqrt(d); }
   for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= A[i * n + k] * b[k]; b[i] = s / A[i * n + i]; } for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let k = i + 1; k < n; k++) s -= A[k * n + i] * b[k]; b[i] = s / A[i * n + i]; } return true;
 }
 interface Obs { c: number; p: number; u: number; v: number }
@@ -191,17 +191,22 @@ export function weak(s: Solved): { spots: Map<number, number>; shots: { off: num
 }
 /** A flat ground, and how many metres one step in the scene is, once somebody said so. */
 export interface Ground { o: V3; n: V3 }
-/** The ground from the surface at one place: it grows as far as spots lie on it, so that many of them hold it still. */
-export function groundOf(s: Solved, quad: V3[]): Ground {
-  let o = quad.reduce((a, p) => along(a, p, 0.25), [0, 0, 0] as V3), n = unit(cross(minus(quad[1], quad[0]), minus(quad[3], quad[0]))); const eyes = s.shots.map((x) => back(x.r, [-x.t[0], -x.t[1], -x.t[2]]));
+/** The ground around a place in the picture. Many spots lie on it and hardly any under it, it is roughly level in the picture, and a camera that goes somewhere goes along it. */
+export function groundOf(s: Solved, now: number, at: [number, number], ids: number[] = []): Ground | null {
+  const shot = shotAt(s, now), eyes = s.shots.map((x) => back(x.r, [-x.t[0], -x.t[1], -x.t[2]])), eye = back(shot.r, [-shot.t[0], -shot.t[1], -shot.t[2]]), up = back(shot.r, [0, -1, 0]), ray = unit(back(shot.r, sight(s, at[0], at[1]))), go = minus(eyes[eyes.length - 1], eyes[0]), way = Math.hypot(...go);
   // How near the camera comes to a spot says how well its height is known.
-  const l = s.points.map((q) => ({ p: q.p, d: Math.max(1e-6, Math.min(...eyes.map((e) => Math.hypot(...minus(q.p, e))))) })); let reach = Math.hypot(...minus(quad[2], quad[0]));
-  for (let round = 0; round < 12; round++) {
-    reach *= 1.6; const M = [0, 0, 0, 0, 0, 0], c: V3 = [0, 0, 0]; let w = 0; const mine = l.flatMap(({ p, d }) => { const v = minus(p, o), e = dot(v, n) / (d * 0.012); return Math.abs(e) < 3 && Math.hypot(...v) < reach ? [{ p, w: 1 / (d * d) / (1 + e * e) }] : []; }); if (mine.length < 6) continue;
-    for (const x of mine) { w += x.w; for (let i = 0; i < 3; i++) c[i] += x.w * x.p[i]; } for (let i = 0; i < 3; i++) c[i] /= w; for (const x of mine) { const [a, b, d] = minus(x.p, c); M[0] += x.w * a * a; M[1] += x.w * a * b; M[2] += x.w * a * d; M[3] += x.w * b * b; M[4] += x.w * b * d; M[5] += x.w * d * d; }
-    const all = M[0] + M[3] + M[5]; let m = n; for (let i = 0; i < 300; i++) m = unit([all * m[0] - (M[0] * m[0] + M[1] * m[1] + M[2] * m[2]), all * m[1] - (M[1] * m[0] + M[3] * m[1] + M[4] * m[2]), all * m[2] - (M[2] * m[0] + M[4] * m[1] + M[5] * m[2])]); if (dot(m, n) < 0.97) break; n = m; o = along(c, n, 0);
-  }
-  if (dot(n, minus(eyes[0], o)) < 0) n = [-n[0], -n[1], -n[2]]; return { o, n };
+  // Many more spots were followed than were needed for the camera. With the camera known, where they are is quickly found.
+  const used = new Set(s.points.map((q) => q.id)), far = away(s.shots), plain = (p: Path): Path => (s.bend ? { from: p.from, at: p.at.map((_, i) => { const j = i & ~1, [X, Y] = sight(s, p.at[j] + 0.5, p.at[j + 1] / s.high + 0.5); return (i & 1 ? Y : X) * s.focal; }) } : p), more = s.turns ? [] : s.paths.flatMap((p, id) => { if (used.has(id) || p.at.length < 16) return []; const q = looks(plain(p), s.shots, 10); if (q.length < 5) return []; const x = spot(q, s.focal, far); return x.e < 0.0012 + 0.006 * slackOf(q) ? [{ id, p: x.p }] : []; });
+  const l = [...s.points, ...more].map((q) => { const [x, y, z] = onPicture(s, shot, q.p); return { id: q.id, p: q.p, z, d: Math.max(1e-6, Math.min(...eyes.map((e) => Math.hypot(...minus(q.p, e))))), off: z > 0 ? Math.hypot(x - at[0], (y - at[1]) * s.high) : 9 }; }), mine = ids.filter((i) => l.some((x) => x.id === i)).length > 2 ? l.filter((x) => ids.includes(x.id)) : [...l].sort((a, b) => a.off - b.off).slice(0, 36); if (mine.length < 3) return null;
+  const off = (g: Ground, x: { p: V3; d: number }) => dot(minus(x.p, g.o), g.n) / (x.d * 0.012), rate = (g: Ground) => {
+    const level = dot(g.n, up), along_ = way > 1e-6 ? dot(g.n, go) / way : 0, h = dot(minus(eye, g.o), g.n); if (h <= 0 || dot(ray, g.n) >= -0.004) return 0; let v = 0; for (const x of l) { const e = off(g, x); v += (1 / (1 + e * e) - (e < -5 ? 0.35 : 0)) * (0.25 + Math.exp(-((x.off / 0.25) ** 2))); } return v * (0.15 + Math.exp(-((Math.acos(Math.min(1, Math.abs(level))) / 0.35) ** 2))) * (0.4 + Math.exp(-((along_ / 0.08) ** 2))); };
+  let best: Ground | null = null, most = 0, seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, take = (g: Ground) => { const v = rate(g); if (v > most) { most = v; best = g; } }, facing = (n: V3): V3 => (dot(n, up) < 0 ? [-n[0], -n[1], -n[2]] : n);
+  for (let k = 0; k < 1500; k++) { const [a, b, c] = [0, 0, 0].map(() => mine[Math.floor(rnd() * mine.length)].p), n = cross(minus(b, a), minus(c, a)); if (Math.hypot(...n) < 1e-12) continue; take({ o: a, n: facing(unit(n)) }); // Three spots close to each other lean any way. So two are tried with the way the camera goes as well.
+    if (way > 1e-6) { const m = cross(minus(b, a), go); if (Math.hypot(...m) > 1e-12) take({ o: a, n: facing(unit(m)) }); } }
+  for (let round = 0; round < 10 && best; round++) {
+    const g: Ground = best, use = l.flatMap((x) => { const e = off(g, x); return Math.abs(e) < 4 ? [{ p: x.p, w: 1 / (x.d * x.d) / (1 + e * e) ** 2 }] : []; }); if (use.length < 4) break; const M = [0, 0, 0, 0, 0, 0], c: V3 = [0, 0, 0]; let w = 0; for (const x of use) { w += x.w; for (let i = 0; i < 3; i++) c[i] += x.w * x.p[i]; } for (let i = 0; i < 3; i++) c[i] /= w;
+    for (const x of use) { const [a, b, d] = minus(x.p, c); M[0] += x.w * a * a; M[1] += x.w * a * b; M[2] += x.w * a * d; M[3] += x.w * b * b; M[4] += x.w * b * d; M[5] += x.w * d * d; } const all = M[0] + M[3] + M[5]; let m = g.n; for (let i = 0; i < 400; i++) m = unit([all * m[0] - (M[0] * m[0] + M[1] * m[1] + M[2] * m[2]), all * m[1] - (M[1] * m[0] + M[3] * m[1] + M[4] * m[2]), all * m[2] - (M[2] * m[0] + M[4] * m[1] + M[5] * m[2])]); const was = most; take({ o: c, n: facing(m) }); if (most <= was) break;
+  } return best;
 }
 
 async function found(paths: Path[], count: number, more: (share: number) => boolean | Promise<boolean>, high = 0.5625): Promise<Answer | null> {
