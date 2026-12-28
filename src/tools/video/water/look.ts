@@ -216,13 +216,15 @@ export class WaterPainter {
   drop() { this.card.free(this.lit, this.vol?.sum, this.vol?.f, this.vol?.blocks, this.deep, this.raw, this.far, this.white, this.tops, this.web, this.wet, this.none); }
   get bytes() { return this.vol ? this.m.w * this.m.h * 24 : 0; }
   /** Only worked out again when the water has moved. */
-  private skin(k: Pick<View, 'smooth' | 'drop'>) {
-    const sig = `${this.s.steps}/${k.smooth}/${k.drop}/${this.s.back ?? 0}`; if (sig === this.made) return; this.made = sig; const c = this.card, M = this.m;
-    const made = this.s.skin; if (made) c.run('uniform sampler2D S;uniform float NUMB;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);if(NUMB>.5)o=vec4((o.r*65280.+o.g*255.)/65535.*2.-1.,o.b>.98?60.:o.b*8.4,0.,0.);}', [this.f.a], { S: made, NUMB: made.form === 'rgba8' ? 1 : 0 }); else { this.deep ??= c.tex(this.s.n.w, this.s.n.h, 'rgba8', false); c.run(DEEP, [this.deep], { B: this.s.full, N: this.s.n }); c.clear(this.sum); c.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, DE: this.deep, N: this.s.n, M, SIDE: { i: this.s.side } }); c.run(FAR, [this.f.a], { S: this.sum, DE: this.deep, M, R: k.drop, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 }); }
-    [0.5, 1.5, 1, 0.5, 1, 0.5].slice(0, Math.round(k.smooth) + 1).forEach((WIDE, i) => c.turn(SOFT, this.f, 'F', { M, WIDE, ALL: i ? 0 : 1 })); if (this.s.airy) c.turn(TORN, this.f, 'F', { M, N: this.s.n, BF: this.s.full, NOW: this.s.time, H: this.s.h / FINER }); c.turn(FACE, this.f, 'F', { M }); c.run(BLOCK, [this.blocks], { F: this.f.a, M, K: this.k, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 });
+  private faced = false;
+  private skin(k: Pick<View, 'smooth' | 'drop'>, /** Only how far it is to the surface: all that a net of it needs. */ bare = false) {
+    const sig = `${this.s.steps}/${k.smooth}/${k.drop}/${this.s.back ?? 0}`; const c = this.card, M = this.m; if (sig === this.made && (bare || this.faced)) return; const known = sig === this.made; this.made = sig; this.faced = !bare;
+    if (!known) { const made = this.s.skin; if (made) c.run('uniform sampler2D S;uniform float NUMB;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy),0);if(NUMB>.5)o=vec4((o.r*65280.+o.g*255.)/65535.*2.-1.,o.b>.98?60.:o.b*8.4,0.,0.);}', [this.f.a], { S: made, NUMB: made.form === 'rgba8' ? 1 : 0 }); else { this.deep ??= c.tex(this.s.n.w, this.s.n.h, 'rgba8', false); c.run(DEEP, [this.deep], { B: this.s.full, N: this.s.n }); c.clear(this.sum); c.points(DROP, LAND, this.s.many * LAYERS, [this.sum], { P: this.s.places, DE: this.deep, N: this.s.n, M, SIDE: { i: this.s.side } }); c.run(FAR, [this.f.a], { S: this.sum, DE: this.deep, M, R: k.drop, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 }); }
+    [0.5, 1.5, 1, 0.5, 1, 0.5].slice(0, Math.round(k.smooth) + 1).forEach((WIDE, i) => c.turn(SOFT, this.f, 'F', { M, WIDE, ALL: i ? 0 : 1 })); if (this.s.airy) c.turn(TORN, this.f, 'F', { M, N: this.s.n, BF: this.s.full, NOW: this.s.time, H: this.s.h / FINER }); }
+    if (!bare) { c.turn(FACE, this.f, 'F', { M }); c.run(BLOCK, [this.blocks], { F: this.f.a, M, K: this.k, WS: this.s.solids, N: this.s.n, SOLID: this.s.blocked ? 1 : 0 }); }
   }
-  /** The surface for others that draw it: in `far` how far each fine cube is from it, below 0 in the water, and which way it faces. A place in cubes is a place in the box divided by `h`, plus 2. */
-  surface(k: Pick<View, 'smooth' | 'drop'>) { this.skin(k); return { far: this.f.a, grid: this.m, h: this.s.h / FINER, size: this.s.size }; }
+  /** The surface for others that draw it: in `far` how far each fine cube is from it, below 0 in the water. A place in cubes is a place in the box divided by `h`, plus 2. */
+  surface(k: Pick<View, 'smooth' | 'drop'>) { this.skin(k, true); return { far: this.f.a, grid: this.m, h: this.s.h / FINER, size: this.s.size }; }
   /** Draws onto the canvas. What is behind is as large as the canvas. */
   private lit?: Pair;
   /** Draws a picture that is lit for `open` seconds, as a camera does. What moves leaves a streak, and round drops look like needles. Several moments are drawn and added up. */
