@@ -1,0 +1,3 @@
+136.066 s
+WebGPU canvas configured with a different format than is preferred by this device ("bgra8unorm"). This requires an extra copy, which may impact performance.
+{"s.watersim.size.x":0.17,"s.watersim.size.y":0.12,"s.watersim.size.z":0.17,"s.watersim.detail":96,"s.watersim.rate":2,"s.watersim.tension":1,"s.watersim.lively":0.98,"s.watersim.foam":0,"s.watersim.speed":0.15} 
