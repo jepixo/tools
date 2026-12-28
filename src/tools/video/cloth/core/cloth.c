@@ -30,7 +30,7 @@ struct Net {
   I *c4; F *cs; I *o4; F *os;
   I *cell, *list, *key; F *flat; I cells;
   F *shapes; I stale; I back;
-  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas; F *hold; I beans; F *lag; I fresh;
+  I *ofPoint, *ofQuad, *where; V *low, *high, *way; F *wide; I *busy; I patches, whole; V *from2, *to2; F *ws; I *close; F *lain; V *wall, *out, *go; I walls; V *skinAt, *skinOut, *skinGo; I *skinCell; I *bagOf; F *bagAim, *bagHas; F *hold; I beans; F *lag; I fresh; I *sc; F *st;
 };
 struct Net net;
 struct Net *at(void) { return &net; }
@@ -83,7 +83,15 @@ static void bends(struct Net *s) {
 /* Once before the threads and once after them, because what is sewn must not come apart however hard they pull. */
 static void sews(struct Net *s, F h, I first) {
   V *x = s->x; F *w = s->w, soft = 1 / (h * h * s->spacing);
-  for (I i = 0; i < s->sewn; i++) { I a = s->sa[i], b = s->sb[i]; V d = SUB(x[a], x[b]); F l = root(dot(d, d)); if (s->ss[i] < 0) { s->sg[i] = l; continue; } F g = s->sg[i] = first ? most(0, s->sg[i] - s->ss[i] * h) : s->sg[i], sum = w[a] + w[b]; if (l <= g || l < 1e-9f || sum == 0) continue; F k = (l - g) / sum, e = k / l; x[a] = SUB(x[a], MUL(d, ALL(e * w[a]))); x[b] = ADD(x[b], MUL(d, ALL(e * w[b]))); if (g == 0 && !first) s->sp[i] += (k * soft - s->sp[i]) * .05f; }
+  for (I i = 0; i < s->sewn; i++) {
+    I a = s->sa[i], b = s->sb[i]; F t = s->st[i];
+    /* It holds on between two points of the other edge: `t` of the way from b to c. */
+    if (t > 0) {
+      I c = s->sc[i]; F u = 1 - t, wb = w[b] * u, wc = w[c] * t; V d = SUB(x[a], ADD(MUL(x[b], ALL(u)), MUL(x[c], ALL(t)))); F l = root(dot(d, d)); if (s->ss[i] < 0) { s->sg[i] = l; continue; } F g = s->sg[i] = first ? most(0, s->sg[i] - s->ss[i] * h) : s->sg[i], sum = w[a] + wb * u + wc * t; if (l <= g || l < 1e-9f || sum == 0) continue;
+      F k = (l - g) / sum, e = k / l; x[a] = SUB(x[a], MUL(d, ALL(e * w[a]))); x[b] = ADD(x[b], MUL(d, ALL(e * wb))); x[c] = ADD(x[c], MUL(d, ALL(e * wc))); if (g == 0 && !first) s->sp[i] += (k * soft - s->sp[i]) * .05f; continue;
+    }
+    V d = SUB(x[a], x[b]); F l = root(dot(d, d)); if (s->ss[i] < 0) { s->sg[i] = l; continue; } F g = s->sg[i] = first ? most(0, s->sg[i] - s->ss[i] * h) : s->sg[i], sum = w[a] + w[b]; if (l <= g || l < 1e-9f || sum == 0) continue; F k = (l - g) / sum, e = k / l; x[a] = SUB(x[a], MUL(d, ALL(e * w[a]))); x[b] = ADD(x[b], MUL(d, ALL(e * w[b]))); if (g == 0 && !first) s->sp[i] += (k * soft - s->sp[i]) * .05f;
+  }
 }
 
 /* Air in something sewn shut. It takes up a certain room, and pushes the cloth out all around until it has it. Of what is not quite shut, some of the push gets lost.
