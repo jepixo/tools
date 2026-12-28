@@ -1,0 +1,11 @@
+4741.254 s
+ERROR: 0:52: 'flat__' : identifiers containing two consecutive underscores (__) are reserved as possible future keywords
+ERROR: 0:52: 'flat__' : undeclared identifier
+
+ERROR: 0:48: 'flat__' : identifiers containing two consecutive underscores (__) are reserved as possible future keywords
+ERROR: 0:48: 'flat__' : undeclared identifier
+ERROR: 0:48: 'flat__' : undeclared identifier
+ERROR: 0:48: 'flat__' : undeclared identifier
+ERROR: 0:48: 'flat__' : undeclared identifier
+
+{"s.watersim.size.x":10,"s.watersim.size.y":15,"s.watersim.size.z":10,"s.watersim.rate":0,"s.watersim.speed":0.316,"s.watersim.detail":64,"s.watersim.most":700,"s.watersim.foam":0,"s.watersim.best":1.5,"s.watersim.before":9} 
