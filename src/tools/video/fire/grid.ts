@@ -56,10 +56,11 @@ export class Card {
     const key = vert ? `${vert}\n//\n${code}` : code; let p = this.progs.get(key); if (p || this.progs.has(key)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert ? PLAIN + code : HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
     g.bindAttribLocation(x, 0, 'p'); g.linkProgram(x); if (!g.getProgramParameter(x, g.LINK_STATUS)) { if (!g.isContextLost()) this.said ||= g.getProgramInfoLog(x) ?? 'link'; this.progs.set(key, undefined); return undefined; } p = { p: x, at: new Map() }; this.progs.set(key, p); return p;
   }
-  /** Runs a program over whole textures, or over the canvas. */
-  run(code: string, to: Tex[] | null, vals: Record<string, Val>, size?: [number, number]) {
+  /** Runs a program over whole textures, or over the canvas. `part` is all of a texture that can get something, from its left and bottom to its right and top, as shares. The rest is emptied. */
+  run(code: string, to: Tex[] | null, vals: Record<string, Val>, size?: [number, number], part?: number[]) {
     const g = this.g, p = this.prog(code); if (!p) return; if (to) { this.frame(to); g.viewport(0, 0, to[0].w, to[0].h); } else { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, size![0], size![1]); }
-    this.fill(p, vals); g.drawArrays(g.TRIANGLES, 0, 3); g.activeTexture(g.TEXTURE0);
+    if (part && to) { this.clear(...to); const { w, h } = to[0], [a, b, c, d] = [part[0] * w - 5, part[1] * h - 5, part[2] * w + 5, part[3] * h + 5].map((x, i) => Math.min(i % 2 ? h : w, Math.max(0, Math.round(x)))); if (c <= a || d <= b) return; this.frame(to); g.enable(g.SCISSOR_TEST); g.scissor(a, b, c - a, d - b); }
+    this.fill(p, vals); g.drawArrays(g.TRIANGLES, 0, 3); if (part) g.disable(g.SCISSOR_TEST); g.activeTexture(g.TEXTURE0);
   }
   /** Draws many small squares into a texture and adds their light to it. `vert` says where each one is. */
   dots(vert: string, code: string, many: number, to: Tex, vals: Record<string, Val>, corners = 4) { const g = this.g, p = this.prog(code, vert); if (!p) return; this.frame([to]); g.viewport(0, 0, to.w, to.h); this.fill(p, vals); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, corners, many); g.disable(g.BLEND); g.activeTexture(g.TEXTURE0); }
