@@ -44,10 +44,11 @@ export function addBoard(kind: 'pages' | 'sketch', size: { w: number; h: number;
 export function bookOf(name = 'Spreadsheet'): { board: Board; pages: Page[] } { const id = uid('b'); return { board: { id, name, flow: 'free', kind: 'sheet' }, pages: [{ ...newSheet('Sheet1'), board: id }, loosePage(id)] }; }
 /** A new spreadsheet, with one empty sheet. */
 export function newBook() { const no = (get().doc.boards ?? []).filter((b) => b.kind === 'sheet').length + 1, { board, pages } = bookOf(`Spreadsheet${no > 1 ? ` ${no}` : ''}`), id = board.id, p = pages[0], was = boardOf(get().doc, get().page); if (was) views.set(was.id, get().view); edit((d) => ({ ...d, boards: [...(d.boards ?? []), board], pages: [...d.pages, ...pages] }), '', { page: p.id, sel: [], mask: null, cell: { r: 0, c: 0 }, picks: undefined }); return id; }
-/** A new sewing pattern: a canvas without edges that counts in real centimetres, one unit of it being a millimetre. */
+/** A sewing pattern: a canvas without edges that counts in real centimetres, one unit of it being a millimetre. */
+export const patternOf = (name: string): { board: Board; page: Page } => { const id = uid('b'); return { board: { id, name, flow: 'free', kind: 'pattern', unit: 'cm', dpi: 25.4 }, page: { ...loosePage(id), draw: { kind: 'square', size: 100, parts: 10, angle: 0, color: '#8a9299', alpha: 0.3, pts: [{ x: 0, y: 0 }] } } }; };
 export function newPattern() {
-  const no = (get().doc.boards ?? []).filter((b) => b.kind === 'pattern').length + 1, id = uid('b'), was = boardOf(get().doc, get().page), p: Page = { ...loosePage(id), draw: { kind: 'square', size: 100, parts: 10, angle: 0, color: '#8a9299', alpha: 0.3, pts: [{ x: 0, y: 0 }] } }; if (was) views.set(was.id, get().view);
-  edit((d) => ({ ...d, boards: [...(d.boards ?? []), { id, name: `Pattern${no > 1 ? ` ${no}` : ''}`, flow: 'free', kind: 'pattern', unit: 'cm', dpi: 25.4 }], pages: [...d.pages, p] }), '', { page: p.id, sel: [], mask: null }); return id;
+  const no = (get().doc.boards ?? []).filter((b) => b.kind === 'pattern').length + 1, { board, page } = patternOf(`Pattern${no > 1 ? ` ${no}` : ''}`), was = boardOf(get().doc, get().page); if (was) views.set(was.id, get().view);
+  edit((d) => ({ ...d, boards: [...(d.boards ?? []), board], pages: [...d.pages, page] }), '', { page: page.id, sel: [], mask: null }); return board.id;
 }
 /** The same seams between copies of the pieces. */
 const sewnAgain = (p: Page, nodes: Node[]) => { if (!p.seams) return undefined; const a: string[] = [], b: string[] = []; walk(p.nodes, (n) => { a.push(n.id); }); walk(nodes, (n) => { b.push(n.id); }); const to = (e: Edge): Edge => ({ ...e, n: b[a.indexOf(e.n)] ?? e.n }); return { seams: p.seams.map((s) => ({ ...s, id: uid('s'), a: to(s.a), b: to(s.b) })) }; };
