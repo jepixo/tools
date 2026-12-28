@@ -6,7 +6,7 @@ import { bodyOf, glowsOf, lookOf, plain, sceneOf, timingOf } from '../fire/nodes
 import { Solver, cubesOf } from '../fire/solver';
 import { shiny } from './real';
 import type { Lamp, Scene, Veil } from './scene';
-import { opposite, placed, shone } from './stage';
+import { mul, opposite, placed, shone } from './stage';
 
 /** A phone. */
 const small_ = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -15,7 +15,7 @@ const small_ = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
 const TELL = `uniform sampler2D D,BU;uniform Grid M,K;out vec4 o;void main(){int y=int(gl_FragCoord.x);o=vec4(0.);for(int z=0;z<K.n.z;z++)for(int x=0;x<K.n.x;x++){ivec3 b=ivec3(x,y,z);if(texelFetch(BU,at(b,K),0).x<=0.)continue;for(int i=0;i<8;i++){vec3 p=(vec3(b)+vec3(ivec3(i&1,(i>>1)&1,i>>2))*.5+.25)*${BLOCK}.;vec4 d=tri(D,p,M);float w=d.w*d.w*.125,h=clamp(d.y*.42+d.w*.28,0.,1.);o+=vec4(w,w*h,w*p.x,w*p.z);}}}`;
 /** Fire as someone draws it: a few flat colours with firm borders, and smoke in two tones. */
 const DRAWN = `uniform sampler2D S;out vec4 o;void main(){vec4 s=texture(S,u);float l=max(s.r,max(s.g,s.b)),e=max(fwidth(l),1e-4)*.8,f=max(fwidth(s.a),1e-4)*.8,warm=smoothstep(.12,.4,(s.r-s.b)/max(l,1e-3));
-  float a=smoothstep(.3-f,.3+f,s.a),b=smoothstep(.6-f,.6+f,s.a);vec3 c=s.rgb/max(s.a,1e-3),smoke=mix(c*.8+.12,c*.72,b),deep=c/max(max(c.r,max(c.g,c.b)),1e-3);float i=smoothstep(.45-e,.45+e,l),j=smoothstep(.72-e,.72+e,l),k=smoothstep(.93-e,.93+e,l);
+  float a=smoothstep(.4-f,.4+f,s.a);vec3 c=s.rgb/max(s.a,1e-3);/* Smoke has a few tones with firm borders. The darkest lean to blue, as shadows of drawn things do. */float y=max(dot(c,vec3(.3,.59,.11)),.02),z=log2(y)/.75,r=fract(z),wz=clamp(fwidth(z)*.8,1e-3,.5),n=floor(z)+smoothstep(1.-wz,1.,r),tone=exp2((n+.55)*.75);vec3 smoke=mix(c*tone/y,vec3(.19,.17,.27)*tone*4.5,.35*(1.-smoothstep(.12,.34,tone))),deep=c/max(max(c.r,max(c.g,c.b)),1e-3);float i=smoothstep(.45-e,.45+e,l),j=smoothstep(.72-e,.72+e,l),k=smoothstep(.93-e,.93+e,l);
   vec3 flame=mix(mix(mix(deep*vec3(.78,.5,.5),deep*vec3(1.,.8,.7),i),mix(deep,vec3(1.,.86,.35),.55),j),vec3(1.,.97,.82),k);float q=smoothstep(.22-e,.22+e,l*warm);c=mix(smoke,flame,q);a=max(a,q);o=vec4(c*a,a);}`;
 
 /** The light of a fire as someone draws it: rings of warm colour with firm borders, on all that faces it. */
@@ -38,10 +38,16 @@ export class Blaze {
     if (this.boxed !== boxed) { this.drop(); this.boxed = boxed; const box = { ...s.box }; for (let i = 0; i < 6; i++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } this.solver = new Solver(card, box); this.painter = new Painter(card, this.solver); }
     const pace = own.speed / own.rate; for (this.owed += dt; this.owed > pace * 0.999; this.owed -= pace) this.solver!.step({ ...s, box: this.solver!.box }, pace);
   }
+  private hidden?: Look['hidden'];
+  /** Things stand between the smoke and the lamps. */
+  shade(l: ColourNode[], id: string, all: Float32Array, x?: { tex: { t: WebGLTexture; w: number; h: number }; is: string; LM: Float32Array }) {
+    const { solver: s } = this; if (!s || !x) { this.hidden = undefined; return; } const { scale, turn } = bodyOf(l, id), space = spaceOf({ place: [all[9], all[10], all[11]], turn, scale, foot: true }, s.size), h = s.h / s.box.fine, at = (c: V3) => space.out([c[0] * h - s.size[0] / 2, c[1] * h, c[2] * h - s.size[2] / 2]), o = at([0, 0, 0]), out = new Float32Array(16), told = new Float32Array(64); for (let c = 0; c < 3; c++) { const p: V3 = [0, 0, 0]; p[c] = 1; at(p).forEach((q, r) => { out[c * 4 + r] = q - o[r]; }); } out.set([...o, 1], 12);
+    for (let i = 0; i < 4; i++) told.set(mul(x.LM.subarray(i * 16, i * 16 + 16), out), i * 16); this.hidden = { tex: { ...x.tex, form: 'rgba32' }, told, is: x.is };
+  }
   /** How it looks, seen from the scene. */
   private look(l: ColourNode[], id: string, scene: Scene, all: Float32Array): Look {
     const n = l.find((x) => x.id === id), pic: ColourNode = { ...plain('fire'), id: `${id}/fire`, ins: n?.ins?.dye ? { dye: n.ins.dye } : {} }, k = lookOf([...l, pic], pic.id), own = k.lamps[0], { scale, turn } = bodyOf(l, id), dim = Math.min(1.4, scene.room.bright * 1.6);
-    return { ...k, lamps: scene.lamps.map((x): FireLamp => ({ ...x, power: x.power / 0.6, forward: own.forward })), sky: scene.room.colour.map((c, i) => c * dim * [0.34, 0.4, 0.5][i]) as V3, body: { place: [all[9], all[10], all[11]], turn, scale, foot: true } };
+    return { ...k, hidden: this.hidden, lamps: scene.lamps.map((x): FireLamp => ({ ...x, power: x.power / 0.6, forward: own.forward })), sky: scene.room.colour.map((c, i) => c * dim * [0.34, 0.4, 0.5][i]) as V3, body: { place: [all[9], all[10], all[11]], turn, scale, foot: true } };
   }
   /** The light of its flames, as a lamp in the scene. While a film plays it is that of a picture or two ago. */
   lamp(l: ColourNode[], id: string, scene: Scene, all: Float32Array, wait: boolean): Lamp | undefined {

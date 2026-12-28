@@ -33,6 +33,8 @@ export class Renderer {
     // The realistic picture stands in until the first pass is there.
     const before = this.made.startsWith('traced/') && this.made.includes(sig); if (!before) { this.real.paint(s, at, this.all, out); end(`traced/${sig}/0`); } if (this.traced.go(s, at, this.all, w, h, sig, q.ms)) { const n = this.traced.passes, done = n >= most; if (done || n < 8 || (n < 40 ? n % 4 : n % 12) === 0) { this.traced.show(s, out, q.clean ?? 1); end(`traced/${sig}/${done ? 'done' : n}`); } if (done) return { tex: out, done }; } return { tex: out, done: false };
   }
+  /** How far the lamps see among the things, and how, for smoke. */
+  hides(s: Scene, w: number, h: number) { this.gpu.with(''); this.all = roomOf(this.gpu, s.room, this.all, earthOf(s)); const at = this.stage.see(s, w, h, this.all.from), x = this.stage.hides(); this.gpu.tidy(); return x && { ...x, LM: at.vals.LM as Float32Array }; }
   /** What the camera sees and how far away it is, for fire that stands among the things. */
   far(s: Scene, w: number, h: number): { view: View; far: Tex } { this.gpu.with(''); const at = this.stage.see(s, w, h, this.all!.from); return { view: at.view, far: this.real.far(s, at, w, h) }; }
   /** Puts a picture onto the canvas of the context, or `over` what is there, or as `light` that falls on it. */

@@ -35,6 +35,7 @@ export const VERT = `${HEAD}invariant gl_Position;layout(location=0) in vec4 aP;
 /** What stands before the first place a sun map can see still throws its shadow into it. */
 const CAST = VERT.replace('gl_Position=zV*p;', 'gl_Position=zV*p;if(zV[3][3]==1.)gl_Position.z=max(gl_Position.z,-gl_Position.w);');
 const DARK = (holed: boolean) => `${HEAD}${holed ? BARE() : ''}uniform float SHEER;void main(){${holed ? 'if(NET<=0.&&left_()<.5)discard;' : ''}if(SHEER>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;}`;
+const HIDES = 'uniform sampler2D S;uniform float K;out vec4 o;void main(){o=vec4(texelFetch(S,ivec2((floor(gl_FragCoord.xy)+.5)*K),0).r);}';
 /** The lamp maps again, a quarter as fine: wide soft edges look there, so that few looks are enough and no grain is left. */
 const LESS = 'uniform sampler2D S;void main(){gl_FragDepth=texelFetch(S,ivec2(gl_FragCoord.xy)*4+2,0).r;}';
 /** How much light reaches a place: from a lamp, with an edge that gets softer the farther away the thing is that stands in the way, and from all around. */
@@ -112,7 +113,7 @@ export class Stage {
     const SM = ROUND.map((d) => { const z = d.map((x) => -x) as V3, [x, y] = aside(z); return mul(box(R, 0, reach * 2), seat(mid.map((q, e) => q + d[e] * reach) as V3, x, y, z)); }), flat = (l: M4[]) => { const o = new Float32Array(l.length * 16); l.forEach((m, i) => o.set(m, i * 16)); return o; };
     this.lampMap ??= gpu.tex(side, side, 'depth'); this.lessMap ??= gpu.tex(side / 4, side / 4, 'depth'); this.skyMap ??= gpu.tex(small ? 768 : 1024, small ? 768 : 1024, 'depth');
     const sig = JSON.stringify([signs, lamps.map((l) => [l.kind, l.round, l.up, l.pos])]); if (sig !== this.drawn) {
-      this.drawn = sig; const p = gpu.prog(CAST, DARK(false)), torn = s.things.some((t) => t.stuff.torn) ? gpu.prog(CAST, DARK(true)) : undefined; if (p) { g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(true); g.disable(g.BLEND); g.disable(g.CULL_FACE); g.enable(g.POLYGON_OFFSET_FILL); gpu.use(p, {}); g.clearDepth(1);
+      this.drawn = sig; this.turns++; const p = gpu.prog(CAST, DARK(false)), torn = s.things.some((t) => t.stuff.torn) ? gpu.prog(CAST, DARK(true)) : undefined; if (p) { g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(true); g.disable(g.BLEND); g.disable(g.CULL_FACE); g.enable(g.POLYGON_OFFSET_FILL); gpu.use(p, {}); g.clearDepth(1);
         const cast = (V: M4, low: boolean, up = false) => { let now = p; gpu.use(p, { zV: V }); for (const t of s.things) { if (((t.stuff.clear ?? 0) > 0.5 && (low || !gathers(s, t))) || t.catch || (t === floor && up)) continue; const q = t.stuff.torn && torn && !low ? torn : p; if (q !== now) { now = q; gpu.use(q, { zV: V }); } gpu.set({ zB: placed(t), SHEER: t.stuff.net ? (s.drawn ? 1.1 : 0.8) : (t.stuff.sheer ?? 0) * 0.85, ...(q === p ? {} : { WIDE: t.stuff.wide ?? [1, 1], THREAD: t.stuff.thread ?? 0.003, ...pierced(t.stuff) }) }); this.draw(t, low); } }, half = side / 2, part = this.skyMap.w / 4;
         gpu.into([], this.lampMap); g.clear(g.DEPTH_BUFFER_BIT); g.polygonOffset(1.5, 2); lamps.forEach((l, i) => { g.viewport((i & 1) * half, (i >> 1) * half, half, half); cast(LM[i], false, l.kind === 'sun' ? l.up > 0 : !!floor && l.pos[1] > placed(floor)[13]); }); gpu.into([], this.skyMap); g.clear(g.DEPTH_BUFFER_BIT); g.polygonOffset(2, 4); SM.forEach((V, i) => { g.viewport((i & 3) * part, (i >> 2) * part, part, part); cast(V, true, true); }); g.disable(g.POLYGON_OFFSET_FILL); g.depthFunc(g.ALWAYS); gpu.into([], this.lessMap); gpu.pass(LESS, { S: { raw: this.lampMap } }); g.depthFunc(g.LEQUAL); }
     }
@@ -120,6 +121,9 @@ export class Stage {
     const dist = Math.hypot(...view.eye.map((x, i) => x - mid[i])), near = Math.max(0.02, dist - R * 3), V = mul(lens(view.tall, w / h, near, dist + Math.max(40, R * 30)), seat(view.eye, view.x, view.y, view.z)), sk = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => sk.set(d, i * 4));
     return { view, V, mid, R, near, wide: w / h, vals: { SH: this.lampMap, SHS: this.lessMap, SHR: { raw: this.lampMap }, AO: this.skyMap, AOR: { raw: this.skyMap }, LM: flat(LM), LW, LP, LC, LA, MANY: lamps.length, SK: sk, SC, SM: flat(SM), SLIP: R * 0.012, SOFTER: [1.2 / (side / 2), 0], EYE: view.eye, zV: V, EXPO: s.exposure, ...cloudy(s) } };
   }
+  private turns = 0; private told?: { tex: Tex; turn: number };
+  /** How far each lamp sees, for smoke that things throw their shadow on. After `see`. */
+  hides(): { tex: Tex; is: string } | undefined { const { gpu } = this; if (!this.lampMap) return undefined; const side = this.small ? 256 : 512; if (this.told?.turn !== this.turns) { const tex = this.told?.tex ?? gpu.tex(side, side, 'rgba32', { soft: false }); gpu.run(HIDES, [tex], { S: { raw: this.lampMap }, K: this.lampMap.w / side }); this.told = { tex, turn: this.turns }; } return { tex: this.told.tex, is: String(this.turns) }; }
   private boxes = new WeakMap<Net, { moved: number; b: [V3, V3] }>();
   boundsOf(n: Net) { let b = this.boxes.get(n); if (b?.moved !== n.moved) this.boxes.set(n, (b = { moved: n.moved, b: bounds(n) })); return b!.b; }
 }
