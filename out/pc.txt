@@ -1,0 +1,6 @@
+true
+pc fast fps 10 runs at 33% of its speed Detail 64: cubes of 3.4 mm. 
+pc space fps 4 runs at 13% of its speed Detail 56: cubes of 3.9 mm. 
+pc traced fps 0 runs at 1% of its speed Detail 56: cubes of 3.9 mm. Ray traced stands still and gets cleaner by itself. 
+Tap on ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version), WebGPU, 479x599, ms step/fast/3D: 48: 15/65/310, 64: 11/44/213, 80: 13/71/243. Live: 0 fps, fast, 56.
+WebGPU canvas configured with a different format than is preferred by this device ("bgra8unorm"). This requires an extra copy, which may impact performance.
