@@ -106,6 +106,11 @@ For each lamp a small picture is drawn from the lamp through the box of smoke: h
 ### White water
 The water makes its foam, drops and bubbles itself (`water/foam.ts`). In a scene `froth.ts` finds where they are (`LIES`: which points of the picture show the surface of the water, and how much foam lies there), lets the water draw its drops, and lights both with the lamps, shadows and surroundings of the scene (`LIT_FOAM`). It lies over the finished picture, so nothing mirrors it. Drawn looks get flat shapes with a firm border.
 
+### Firelight in Toon and Anime
+The light of flames is laid over the finished drawing (`blaze.ts` `POOL`). On stones, logs and figures it falls in rings with firm borders. On what is wide and even, like a floor, a wall or a box larger than the fire, it is a soft glow that fades out, because a ring that runs over a floor with every flicker is all one looks at. `Firelight on the floor` on the 3D Scene brings the rings back.
+
+How far it reaches and where it comes from follow the flames within two seconds, so borders stand still. Flicker only changes how bright it is, by about a tenth. Both are worked out on the graphics chip once for each step of the fire (`CALM`), so a picture is the same from the start, from the cache and in an export. Lamps and the sun are not touched, nor is any scene without fire.
+
 ### Painted flames, smoke and spray
 They have no surface that strokes could stay on, so their layer is painted by itself (`Painted.over`): strokes at places spread over the picture take colour and thickness from the layer, lie along its streaks, and are laid anew twelve times a second.
 

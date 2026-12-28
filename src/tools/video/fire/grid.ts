@@ -61,7 +61,7 @@ export class Card {
   free(...l: (Tex | Pair | undefined)[]) { for (const x of l) { if (!x) continue; if ('a' in x) { this.free(x.a, x.b); continue; } if (!this.all.delete(x)) continue; for (const [k, f] of this.frames) if (this.uses.get(k)?.includes(x)) { this.g.deleteFramebuffer(f); this.frames.delete(k); this.uses.delete(k); } this.g.deleteTexture(x.t); } }
   private uses = new Map<string, Tex[]>(); private names = new WeakMap<Tex, number>(); private count = 0;
   private name(x: Tex) { let n = this.names.get(x); if (!n) this.names.set(x, (n = ++this.count)); return n; }
-  private frame(l: Tex[]) {
+  frame(l: Tex[]) {
     const g = this.g, k = l.map((x) => this.name(x)).join(); let f = this.frames.get(k); if (f) { g.bindFramebuffer(g.FRAMEBUFFER, f); return; }
     f = g.createFramebuffer()!; g.bindFramebuffer(g.FRAMEBUFFER, f); l.forEach((x, i) => g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0 + i, g.TEXTURE_2D, x.t, 0)); g.drawBuffers(l.map((_, i) => g.COLOR_ATTACHMENT0 + i)); this.frames.set(k, f); this.uses.set(k, l);
   }

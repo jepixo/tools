@@ -73,6 +73,8 @@ const BEHIND = once(BEHIND_);
 /** Light from all around is soft, so half the size is enough for it. First: which way everything faces and how far away it is. */
 const PLACE_ = (holed: boolean) => `${HEAD}${holed ? BARE(true) : ''}in vec3 zP,zN;uniform vec3 EYE;uniform int THIN;out vec4 o;void main(){${holed ? 'if(left_()<.5)discard;' : ''}vec3 n=normalize(zN);if(THIN>0&&!gl_FrontFacing)n=-n;o=vec4(n,length(zP-EYE));}`;
 export const PLACE = once(PLACE_);
+/** The same, and it also says what is wide and even, like a floor: which way it faces is twice as long there. */
+const EVENLY = once((holed: boolean) => PLACE_(holed).replace('void main(){', 'uniform float EVEN;void main(){').replace('vec4(n,', 'vec4(n*(1.+EVEN),'));
 const HAZY_ = (half: boolean) => `${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}in vec2 u;uniform sampler2D G;uniform vec3 EYE,AX,AY,AZ;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;layout(location=2) out vec4 o3;void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 g=texelFetch(G,p,0);o=o2=o3=vec4(1.);${half ? 'H0=(p.x+p.y)&1;HS=2;' : ''}if(g.w<=0.)return;vec2 q=u*2.-1.;vec3 d=normalize(AZ+AX*q.x+AY*q.y);float a=grain(vec2(p)),b=grain(vec2(p.yx)+47.3),open;vec3 P=EYE+d*g.w;vec4 lamps=vec4(1.);for(int i=0;i<MANY;i++){float far,fl;vec4 l=lamp(i,P,far);fl=dot(g.xyz,l.xyz);lamps[i]=fl>0.&&l.w>0.?seen(i,P+g.xyz*SLIP*(.5+1.5*(1.-fl))):0.;}o3=lamps;o=heaven(P,g.xyz,reflect(d,g.xyz),vec2(a,b+1e-3),open);o2=vec4(open);}`;
 const HAZY = once(HAZY_);
 /** Evens out the edges of shadows, so that they are round where they are cut. */
@@ -121,9 +123,9 @@ export class Real {
   }
   private near?: Tex; private nearDeep?: Tex;
   /** How far away the closest thing is at each point, for what is drawn on top and stands between the things. Glass does not count, because one can see through it, unless it shows the fire itself. */
-  far(s: Scene, at: Sight, w: number, h: number, wet = false): Tex {
+  far(s: Scene, at: Sight, w: number, h: number, wet = false, even?: (t: Thing) => boolean): Tex {
     const { gpu, stage } = this, g = gpu.g; if (this.near?.w !== w || this.near.h !== h) { gpu.free(this.near, this.nearDeep); this.near = gpu.tex(w, h, 'rgba16', { soft: false }); this.nearDeep = gpu.tex(w, h, 'depth'); }
-    gpu.into([this.near], this.nearDeep); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE); stage.lay(s.things.filter((t) => (t.seen !== false || t.catch) && !t.stuff.sheer && !((t.stuff.clear ?? 0) > 0.5 && !s.flames && !(wet && t.liquid))), PLACE, at.vals); g.disable(g.DEPTH_TEST); gpu.shallow(); gpu.tidy(); return this.near;
+    gpu.into([this.near], this.nearDeep); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE); stage.lay(s.things.filter((t) => (t.seen !== false || t.catch) && !t.stuff.sheer && !((t.stuff.clear ?? 0) > 0.5 && !s.flames && !(wet && t.liquid))), even ? EVENLY : PLACE, at.vals, even && ((t) => ({ EVEN: even(t) ? 1 : 0 }))); g.disable(g.DEPTH_TEST); gpu.shallow(); gpu.tidy(); return this.near;
   }
   /** Draws a scene into a texture. `part` is how large the picture is that the toon look works out light in. `easy` is for a film that plays. */
   paint(s: Scene, at: Sight, all: Around, to: Tex, toon = false, rays = true, part = 1, easy = false) {
