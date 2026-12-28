@@ -72,6 +72,7 @@ export class Particles {
   /** How many there have to be room for. */
   static room(w: Swarm) { return Math.min(MOST, Math.max(256, w.rate * w.life * 2.2)); }
   reset() { this.born = 0; this.owed = 0; this.time = 0; for (const x of [this.s.p.a, this.s.p.b]) this.card.clear(x, [0, 0, 0, -1]); }
+  /** Everything that the next step depends on. */ get keeps() { return [this.s.p.a, this.s.v.a, this.s.a]; } get counts(): number[] { return [this.born, this.owed, this.time]; } set counts([a, b, c]: number[]) { this.born = a; this.owed = b; this.time = c; }
   drop() { this.card.free(this.s.p, this.s.v, this.s.a); }
   step(w: Swarm, air: Air, dt: number, seed: number) {
     // Some come all the time, the rest when something cracks.

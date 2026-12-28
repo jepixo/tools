@@ -1,11 +1,14 @@
 import type { ColourNode } from '../nodes';
 import { clothNews } from '../cloth/news';
+import { Clock } from '../keep/clock';
+import { shelf } from '../keep/films';
 import { beatOf, Rolls } from '../keep/rolls';
+import type { Kept } from '../keep/shelf';
 import { Card, type Tex, type V3 } from './grid';
 import { valuesOf } from '../shade';
 import { Painter, partOf, type Show, type Skin } from './look';
 import { cameraOf, glowsOf, isFire, kinOf, lookOf, pictured, skinned, sceneOf, simOf, streamOf, timingOf, type FireStep } from './nodes';
-import { Solver, cubesOf } from './solver';
+import { Solver, cubesOf, type State } from './solver';
 
 /** Keeps the fires of a project burning. Fire has no picture for a moment by itself: it has to burn up to there. So each one remembers how far it is,
  *  goes on from there while the film plays, and starts anew when someone jumps back. All of them share one graphics context. */
@@ -23,7 +26,7 @@ type Same = Pick<Ask, 'at' | 'moving' | 'stuff' | 'from' | 'step'>;
 /** Steps in one go while the film plays. When it needs more, the fire runs slower than the film. */
 const MOST_LIVE = 4, MOST_FIRES = 4, MOST_BATCH = 48;
 interface Out { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; stamp: string }
-interface Burn { solver: Solver; painter: Painter; boxSig: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; outs: Map<string, Out>; used: number; picture?: Tex; shot?: Shot; looks: { shot: Shot; tex: Tex }[]; looked: number; changed: number }
+interface Burn { solver: Solver; painter: Painter; boxSig: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; outs: Map<string, Out>; used: number; picture?: Tex; shot?: Shot; looks: { shot: Shot; tex: Tex }[]; looked: number; changed: number; /** What each step was made of, and where the fire was after some of them. */ clock: Clock; states: Map<number, { s: State; k: Kept }> }
 /** Pushes a canvas to be read again by whoever has it. */
 type Touch = (c: HTMLCanvasElement) => void;
 
@@ -52,8 +55,9 @@ export class Fires {
     const time = timingOf(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, eye = cameraOf(now, q.step.id), scene0 = this.scene(now, sim, 0, eye, q.w / q.h), boxSig = JSON.stringify([scene0.box, card.most]);
     if (cubesOf(scene0.box).some((x) => !(x > 0))) return undefined;
     if (b && b.boxSig !== boxSig) { this.drop(key); b = undefined; }
-    if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: 0, looks: [], looked: 0, changed: 0 }; this.burns.set(key, b); this.few(); }
+    if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: 0, looks: [], looked: 0, changed: 0, clock: new Clock(), states: new Map() }; this.burns.set(key, b); this.few(); }
     b.used = ++this.turn; if (q.picture && q.picture !== b.shot) { b.shot = q.picture; b.picture = this.catch_(card, b.picture, q.picture); } const s = b.solver, live = q.how === 'live', made = b, [w, h] = this.sizeOf(q), over = () => { s.reset(); b.skip = 0; b.clean = true; b.sig = sig; };
+    this.timed(b, q, now, sig, time, pre); /** Goes back, or far ahead, to the nearest moment that was saved and still holds, and to the start if there is none. An export always begins at the start. */ const near = () => { const h = b.clock.holds(want, 8), good = h.many; let best = 0; if (h.over) for (const [n, x] of [...b.states]) if (n > good && n <= want) shelf().let(x.k); for (const n of b.states.keys()) if (n <= Math.min(good, want) && n > best) best = n; return best; }, back = () => { const n = near(); over(); if (n) s.load(b.states.get(n)!.s); };
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else { over(); b.changed = performance.now(); } }
     const keep = beat >= 0 && !q.under && !q.picture ? this.rolls.place(q, now, name, beat, sig, boxSig, `${w},${h}`, (q, l) => wordsOf(q, l)) : undefined, pack = keep?.film.find(keep.n, keep.word);
     if (pack) { const o = this.outOf(b, name, w, h), stamp = `kept/${keep!.n}/${keep!.word}`; if (o.stamp !== stamp) { this.rolls.show(pack); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = stamp; this.touch(o.canvas); } return o.canvas; }
@@ -63,11 +67,11 @@ export class Fires {
     if (q.how === 'exact') { if (left < 0 || !b.clean) { over(); left = want; } for (let i = 0; i < left; i++) { this.step(b, q, time, pre); if (i % 12 === 11) card.g.finish(); } left = 0; }
     else if (live && q.every) {
       // Every step is made, and the film waits for them. What is kept may have carried it far ahead of the fire.
-      if (left < 0) { over(); left = want; } if (left > MOST_LIVE) { this.pace = 2; const all = left; if (this.idle()) { const n = Math.min(left, Math.max(MOST_LIVE, this.batch)); for (let i = 0; i < n; i++) this.step(b, q, time, pre); left -= n; this.mark(); } if (left > 0) { if (all > time.rate / 4) clothNews.set(made, { text: `Working out the simulation, ${Math.floor((100 * s.steps) / want)}%`, at: performance.now() }); return had?.stamp ? had.canvas : this.draw(b, q, now, name, true); } } clothNews.delete(made);
+      if (left < 0) { back(); left = want - s.steps; } if (left > MOST_LIVE) { this.pace = 2; const all = left; if (this.idle()) { const n = Math.min(left, Math.max(MOST_LIVE, this.batch)); for (let i = 0; i < n; i++) this.step(b, q, time, pre); left -= n; this.mark(); } if (left > 0) { if (all > time.rate / 4) clothNews.set(made, { text: `Working out the simulation, ${Math.floor((100 * s.steps) / want)}%`, at: performance.now() }); return had?.stamp ? had.canvas : this.draw(b, q, now, name, true); } } clothNews.delete(made);
       for (let i = 0; i < left; i++) this.step(b, q, time, pre); this.mark(); left = 0;
     } else if (live) { if (left < 0) { if (left < -time.rate / 2) { over(); left = want; } else { b.skip += left; left = 0; b.clean = false; } } if (left > MOST_LIVE) { const lost = left - MOST_LIVE; if (this.idle()) { b.skip += lost; left = MOST_LIVE; } else { b.skip += left; left = 0; } b.clean = false; } for (let i = 0; i < left; i++) this.step(b, q, time, pre); this.mark(); left = 0; }
     else {
-      if (left < 0 || !b.clean) { if (!time.idle) { over(); left = want; } } if (time.idle && left <= 0) { if (this.idle()) { this.step(b, q, time, pre); b.skip--; b.clean = false; this.mark(); } this.later(q.again); left = 0; }
+      if (left < 0 || !b.clean) { if (!time.idle) { back(); left = want - s.steps; } } else if (left > time.rate && near() > s.steps) { back(); left = want - s.steps; } if (time.idle && left <= 0) { if (this.idle()) { this.step(b, q, time, pre); b.skip--; b.clean = false; this.mark(); } this.later(q.again); left = 0; }
       // Someone who drags a slider sees the last picture until the fire is there again.
       if (left > 0 && this.idle()) { const n = Math.min(left, this.batch); for (let i = 0; i < n; i++) this.step(b, q, time, pre); left -= n; this.mark(); }
       if (left > 0) this.later(q.again);
@@ -79,7 +83,15 @@ export class Fires {
     const s0 = sceneOf(l, sim, time, { half: [1, 1], at: [0, 1, 0] }), z = s0.box.size, tall = Math.max(z[1], Math.max(z[0], z[2]) * 0.8) * 0.5 * eye.far, at: V3 = [eye.aim[0] * z[0], (0.5 + eye.aim[1]) * z[1], 0]; return sceneOf(l, sim, time, { half: [tall * wide, tall], at });
   }
   private step(b: Burn, q: Ask, time: { rate: number; speed: number }, pre: number) {
-    const i = b.solver.steps + b.skip - pre, t = q.from + Math.max(0, i) / time.rate, l = q.at(t), sim = simOf(l, q.step.id); if (!sim) return; const s = this.scene(l, sim, i / time.rate, cameraOf(l, q.step.id), q.w / q.h); s.box = b.solver.box; s.picture = b.picture; const t0 = Math.max(q.from, t - 0.05), t1 = t + 0.05, own = streamOf(q.step.id, sim, q.at(t0), q.at(t1), t1 - t0, q.goes && [q.goes(t0), q.goes(t1)]); if (own) s.forces = [own, ...s.forces]; const now = timingOf(l, sim); b.solver.step(s, now.speed / time.rate);
+    const i = b.solver.steps + b.skip - pre, t = q.from + Math.max(0, i) / time.rate, l = q.at(t), sim = simOf(l, q.step.id); if (!sim) return; const s = this.scene(l, sim, i / time.rate, cameraOf(l, q.step.id), q.w / q.h); s.box = b.solver.box; s.picture = b.picture; const t0 = Math.max(q.from, t - 0.05), t1 = t + 0.05, own = streamOf(q.step.id, sim, q.at(t0), q.at(t1), t1 - t0, q.goes && [q.goes(t0), q.goes(t1)]); if (own) s.forces = [own, ...s.forces]; const now = timingOf(l, sim); b.solver.step(s, now.speed / time.rate); if (b.clean && !b.skip && !q.picture && q.how !== 'exact') { b.clock.made(b.solver.steps - 1); if (b.solver.steps % time.rate === 0) this.save(b, q, (b.solver.steps - pre) / time.rate); }
+  }
+  /** Tells what each step is made of, so that after a change it is known up to where the saved moments hold. */
+  private timed(b: Burn, q: Ask, now: ColourNode[], sig: string, time: { rate: number }, pre: number) {
+    const still = { ...q, moving: undefined }, one = q.moving ? '' : wordsOf(still, now).run; b.clock.set(`${sig}|${q.from}|${time.rate}|${pre}`, q.moving ? (i) => { const t = q.from + Math.max(0, i - pre) / time.rate; return wordsOf({ ...still, t }, q.at(t)).run; } : () => one);
+  }
+  /** Keeps where the fire is now. One a second at most, and none of a fire so fine that only a few would fit. */
+  private save(b: Burn, q: Ask, t: number) {
+    const n = b.solver.steps, bytes = b.solver.weight, room = shelf(); if (bytes > room.room / 6) return; const had = b.states.get(n); if (had) room.let(had.k); const s = b.solver.save(), k: Kept = { of: `${q.layer}/${q.step.id}/states`, kind: 'state', n, t, bytes, cost: 1000, drop: () => { b.solver.free(s); if (b.states.get(n)?.k === k) b.states.delete(n); } }; b.states.set(n, { s, k }); room.add(k);
   }
   /** Brings the picture that a shape is made of onto this graphics context. */
   private catch_(card: Card, had: Tex | undefined, p: Shot): Tex { const g = card.g, form = p.d instanceof Float32Array ? 'rgba16' : 'rgba8'; let t = had; if (!t || t.w !== p.w || t.h !== p.h || t.form !== form) { card.free(t); t = card.tex(p.w, p.h, form); } g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, p.w, p.h, g.RGBA, p.d instanceof Float32Array ? g.FLOAT : g.UNSIGNED_BYTE, p.d); return t; }
@@ -100,7 +112,7 @@ export class Fires {
     b.painter.paint(look, w, h, q.step.show, false, q.how === 'live'); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); if (!busy) keep?.(); o.stamp = busy ? '' : stamp; this.touch(o.canvas); return o.canvas;
   }
   /** What is ready to be played without any work, for a layer. */ rows(layer: string) { return this.rolls.rows(layer); }
-  private drop(key: string) { const b = this.burns.get(key); if (!b) return; clothNews.delete(b); b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex)); this.burns.delete(key); }
+  private drop(key: string) { const b = this.burns.get(key); if (!b) return; clothNews.delete(b); for (const x of [...b.states.values()]) shelf().let(x.k); b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex)); this.burns.delete(key); }
   private few() { if (this.burns.size <= MOST_FIRES) return; const [k] = [...this.burns].sort((a, b) => a[1].used - b[1].used)[0]; this.drop(k); }
   /** Lets go of everything, when the studio is left. */
   quit() { this.rolls.drop(); for (const k of [...this.burns.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }
@@ -126,5 +138,6 @@ const SHINE = ['kelvin', 'bright', 'size', 'streak', 'cool', 'blink'].map((k) =>
 const sigOf = (q: Pick<Ask, 'moving' | 'from' | 'step' | 'at'>, now: ColourNode[], burns: boolean) => { const l = q.moving ? q.at(q.from) : now, sim = simOf(l, q.step.id), fire = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []); return JSON.stringify([kinOf(l, q.step.id).filter((n) => fire.has(n.id) === burns || (!burns && n.op === 'firespark')).map((n) => [n.id, n.op, n.off ? 1 : 0, shine(n, !burns), n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]); };
 const stuffOf = (q: Pick<Ask, 'step' | 'stuff'>, l: ColourNode[]) => { const looks = skinned(l, q.step.id); return pictured(l, q.step.id) || (looks && kinOf(l, looks.dye.id).some((n) => Object.values(n.ins ?? {}).includes('in') || n.from?.includes('in'))) ? q.stuff : ''; };
 const whole = (q: Same) => { const l = q.at(q.from); return `${sigOf(q, l, true)}|${sigOf(q, l, false)}|${stuffOf(q, l)}`; };
+/** It is moved by the way its layer and its box go. */ const feels = (l: ColourNode[], id: string) => { const sim = simOf(l, id); return !!sim && (!!sim.ins?.feel || Number(sim.v['s.firesim.feel'] ?? 0) > 0); };
 /** The same in parts, for pictures that are kept while the film plays. */
-const wordsOf = (q: Ask, l: ColourNode[]) => ({ run: sigOf(q, l, true) + (pictured(l, q.step.id) ? JSON.stringify(cameraOf(l, q.step.id)) : ''), look: sigOf(q, l, false), stuff: stuffOf(q, l) });
+const wordsOf = (q: Ask, l: ColourNode[]) => ({ run: sigOf(q, l, true) + (pictured(l, q.step.id) ? JSON.stringify(cameraOf(l, q.step.id)) : '') + (feels(l, q.step.id) ? sigOf(q, l, false) + JSON.stringify(q.goes?.(q.t) ?? 0) : ''), look: sigOf(q, l, false), stuff: stuffOf(q, l) });

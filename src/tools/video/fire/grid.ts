@@ -51,6 +51,10 @@ export class Card {
     const g = this.g, k = l.map((x) => this.name(x)).join(); let f = this.frames.get(k); if (f) { g.bindFramebuffer(g.FRAMEBUFFER, f); return; }
     f = g.createFramebuffer()!; g.bindFramebuffer(g.FRAMEBUFFER, f); l.forEach((x, i) => g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0 + i, g.TEXTURE_2D, x.t, 0)); g.drawBuffers(l.map((_, i) => g.COLOR_ATTACHMENT0 + i)); this.frames.set(k, f); this.uses.set(k, l);
   }
+  /** Puts what one texture holds into another of the same size and kind, exactly. */
+  copy(from: Tex, to: Tex) { const g = this.g; this.frame([from]); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, to.t); g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, 0, 0, from.w, from.h); }
+  /** Copies of textures, for something that is kept, and how many bytes they are. */
+  twins(l: Tex[]): { l: Tex[]; bytes: number } { return { l: l.map((x) => { const t = this.tex(x.w, x.h, x.form); this.copy(x, t); return t; }), bytes: l.reduce((a, x) => a + x.w * x.h * { rgba8: 4, rgba16: 8, rg32: 8, rgba32: 16 }[x.form], 0) }; }
   clear(...l: (Tex | number[])[]) { const g = this.g, [r, q, b, a] = (l.find(Array.isArray) as number[] | undefined) ?? [0, 0, 0, 0]; for (const x of l) { if (Array.isArray(x)) continue; this.frame([x]); g.viewport(0, 0, x.w, x.h); g.clearColor(r, q, b, a); g.clear(g.COLOR_BUFFER_BIT); } }
   private prog(code: string, vert?: string): Prog | undefined {
     const key = vert ? `${vert}\n//\n${code}` : code; let p = this.progs.get(key); if (p || this.progs.has(key)) return p; const g = this.g, x = g.createProgram()!; for (const [k, t] of [[g.VERTEX_SHADER, vert ? BEFORE + vert : VERT], [g.FRAGMENT_SHADER, vert ? PLAIN + code : HEAD + code]] as const) { const s = g.createShader(k)!; g.shaderSource(s, t); g.compileShader(s); g.attachShader(x, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) { this.said = g.getShaderInfoLog(s) ?? ''; console.error(this.said); } g.deleteShader(s); }
