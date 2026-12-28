@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { moved, warped, cleared, held, project, solve, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
+import { valueAt } from '../../src/tools/media/keys';
+import { again, groundOf, moved, onPicture, sheet, warped, weak, cleared, held, project, solve, turned, type M3, type Path, type Shot, type V3 } from '../../src/tools/video/camera';
 
 /* The camera is found again from made-up scenes where the right answer is known. */
 let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, noise = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
@@ -38,4 +39,23 @@ for (const [name, m, most] of [['a plain one keeps its shape', [0.9, -0.1, 0.05,
   let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => (r() + r() + r() + r() - 2) * 0.001, c: [number, number][] = [[-0.1, -0.08], [0.1, -0.08], [0.1, 0.08], [-0.1, 0.08]]; let all = 0;
   for (let k = 0; k < 20; k++) { const l = Array.from({ length: 14 }, (): [number, number, number, number] => { const x = (r() - 0.5) * 0.17, y = (r() - 0.5) * 0.13, [u, v] = warped(m, x, y); return [x, y, u + g(), v + g()]; }), q = moved(l, c)!; all += Math.max(...c.map(([x, y]) => { const a = warped(m, x, y), b = warped(q, x, y); return Math.hypot(a[0] - b[0], a[1] - b[1]) * 1920; })) / 20; }
   expect(all).toBeLessThan(most);
+});
+
+test('keyframes on something that was followed stand still as long as a picture of the film does', () => {
+  const r = { min: -10, max: 10 } as never, d = 1 / 25, keys = [{ t: 0.08, v: 0, how: 'line' as const, beat: d }, { t: 1.08, v: 1, how: 'line' as const, beat: d }];
+  // A film of 30 pictures a second shows each picture of one with 25 until the next one comes.
+  for (let i = 3; i < 32; i++) { const t = i / 30, shown = Math.floor(t * 25 + 0.05) / 25; expect(valueAt(keys, t, r)).toBeCloseTo(Math.max(0, Math.min(1, shown - 0.08)), 6); }
+});
+
+/* The same drive with everything at hand that the tracker offers for it. */
+test('camera: a known lens, spots by hand, weak places and the ground', async () => {
+  test.setTimeout(90_000); seed = 5; const n = 60, f = 0.9, bump = (k: number) => 0.012 * Math.sin(k * 190), cam = (k: number): Shot => shot(spin(0.12 * k * k), [2 * k * k, bump(k), 24 * k]), paths: Path[] = []; const follow = (p: V3, off = (_: number) => 0) => { let cur: Path | null = null; for (let k = 0; k < n; k++) { const [u, v, z] = project(cam(k / (n - 1)), p, f); if (!(z > 0.1 && Math.abs(u) < 0.48 && Math.abs(v) < 0.275)) { cur = null; continue; } if (!cur) paths.push((cur = { from: k, at: [] })); cur.at.push(u + off(k) + noise() * 0.0003, v + noise() * 0.0003); } };
+  Array.from({ length: 300 }, road).forEach((p) => follow(p)); const r = (await solve(paths, n, () => true, 0.5625, f))!; expect(r.focal).toBeCloseTo(f, 2); const s = { ...r, times: Array.from({ length: n }, (_, i) => i / 25), every: 1 / 25, high: 0.5625, paths };
+  // Every picture is about as good as the next, and one that is not stands out.
+  const w = weak(s); expect(w.shots).toHaveLength(n); expect(Math.max(...w.shots.map((x) => x.off))).toBeLessThan(1.5); const t = s.shots[30].t, bent = weak({ ...s, shots: s.shots.map((x, i) => (i === 30 ? { r: x.r, t: [t[0] + 0.02 * Math.hypot(...t), t[1], t[2]] } : x)) }); expect(bent.shots[30].off).toBeGreaterThan(4 * bent.shots[10].off);
+  // Without the worst dozen it is still the same camera, and a spot that is added counts.
+  const worst = [...w.spots].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id]) => id), more: Path = { from: 4, at: [] }; for (let k = 4; k < 40; k++) { const [u, v] = project(cam(k / (n - 1)), [4, 1.4, 34], f); more.at.push(u, v); } const b = again(s, { gone: new Set(worst), more: [more], lens: f })!; expect(b.points.some((x) => worst.includes(x.id))).toBe(false); expect(b.points.some((x) => x.id === paths.length)).toBe(true); expect(b.error).toBeLessThan(1);
+  // The ground is found from one place on the road, and holds as far as one can see: heights over it are right against the height of the camera.
+  const on = project(cam(0.2), [0.5, 1.4, 14], f), quad = sheet(b, 12 / 25, [on[0] + 0.5, on[1] / 0.5625 + 0.5], [], 'on', 0.1, 0, 1)!; expect(quad).not.toBeNull(); const g = groundOf(b, quad), over = (p: V3) => (p[0] - g.o[0]) * g.n[0] + (p[1] - g.o[1]) * g.n[1] + (p[2] - g.o[2]) * g.n[2], x = b.shots[0], eye = over([0, 1, 2].map((i) => -(x.r[i] * x.t[0] + x.r[3 + i] * x.t[1] + x.r[6 + i] * x.t[2])) as V3);
+  for (const [at, z] of [[0.1, 12], [0.5, 24], [0.9, 36]] as const) { const k = Math.round(at * (n - 1)), p: V3 = [1 + 2 * at * at, 1.4, z], [u, v] = project(cam(k / (n - 1)), p, f), q = sheet(b, k / 25, [u + 0.5, v / 0.5625 + 0.5], [], 'on', 0.1, 0, 1, g)!, mid = [0, 1, 2].map((j) => (q[0][j] + q[2][j]) / 2) as V3; expect(Math.abs(over(mid) / eye)).toBeLessThan(0.01); const later = Math.min(n - 1, k + 5), [u2, v2] = project(cam(later / (n - 1)), p, f), seen2 = onPicture(b, b.shots[later], mid); expect(Math.hypot(seen2[0] - 0.5 - u2, (seen2[1] - 0.5) * 0.5625 - v2) * 1920).toBeLessThan(6); }
 });

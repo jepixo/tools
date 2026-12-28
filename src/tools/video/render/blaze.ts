@@ -21,8 +21,8 @@ const POOL = `uniform sampler2D FAR;uniform vec3 EYE,AX,AY,AZ,AT,COL;uniform flo
 export class Blaze {
   private solver?: Solver; private painter?: Painter; private boxed = ''; private owed = 0; private told?: Tex; private sums = new Float32Array(0); private glow?: Lamp; private store?: { b: WebGLBuffer; sync?: WebGLSync; n: number }; private to?: Tex; private flat?: Tex; private toldAt = -1;
   constructor(private card: Card) {}
-  drop() { const { g } = this.card; this.painter?.drop(); this.solver?.drop(); this.card.free(this.told, this.to, this.flat, this.rings); this.rings = undefined; if (this.store) { g.deleteBuffer(this.store.b); if (this.store.sync) g.deleteSync(this.store.sync); } this.solver = this.painter = this.told = this.to = this.flat = this.store = this.glow = undefined; this.boxed = ''; this.owed = 0; this.toldAt = -1; }
-  reset() { this.solver?.reset(); this.owed = 0; this.toldAt = -1; this.glow = undefined; if (this.store?.sync) { this.card.g.deleteSync(this.store.sync); this.store.sync = undefined; } }
+  drop() { const { g } = this.card; this.painter?.drop(); this.solver?.drop(); this.card.free(this.told, this.to, this.flat, this.rings); this.rings = undefined; if (this.store) { g.deleteBuffer(this.store.b); if (this.store.sync) g.deleteSync(this.store.sync); } this.solver = this.painter = this.told = this.to = this.flat = this.store = this.glow = undefined; this.boxed = this.held = ''; this.owed = 0; this.toldAt = -1; }
+  reset() { this.solver?.reset(); this.held = ''; this.owed = 0; this.toldAt = -1; this.glow = undefined; if (this.store?.sync) { this.card.g.deleteSync(this.store.sync); this.store.sync = undefined; } }
   step(l: ColourNode[], sim: ColourNode, time: number, dt: number) {
     const { card } = this, own = timingOf(l, sim), s = sceneOf(l, sim, time - own.before, { half: [1, 1], at: [0, 1, 0] }), boxed = JSON.stringify([s.box, card.most]); if (cubesOf(s.box).some((x) => !(x > 0))) return;
     if (this.boxed !== boxed) { this.drop(); this.boxed = boxed; const box = { ...s.box }; for (let i = 0; i < 6; i++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } this.solver = new Solver(card, box); this.painter = new Painter(card, this.solver); }
@@ -46,15 +46,15 @@ export class Blaze {
     card.run(TELL, [this.told], { D: s.smoke, BU: s.busy, M: s.m, K: s.k }); this.toldAt = s.steps; if (wait) { g.readPixels(0, 0, n, 1, g.RGBA, g.FLOAT, this.sums); return (this.glow = count()); }
     this.store ??= { b: g.createBuffer()!, n }; this.store.n = n; g.bindBuffer(g.PIXEL_PACK_BUFFER, this.store.b); g.bufferData(g.PIXEL_PACK_BUFFER, n * 16, g.STREAM_READ); g.readPixels(0, 0, n, 1, g.RGBA, g.FLOAT, 0); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); this.store.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined; g.flush(); return this.glow;
   }
-  private rings?: Tex;
+  private rings?: Tex; private held = '';
   /** What its light adds in a drawn look: the picture gets this much brighter, and that twice. */
   pool(lamp: Lamp, view: View, far: Tex, w: number, h: number): Tex {
     const { card } = this, W = view.tall * (w / h); if (this.rings?.w !== w || this.rings.h !== h) { card.free(this.rings); this.rings = card.tex(w, h, 'rgba8'); } const top = Math.max(...lamp.colour), col = lamp.colour.map((c) => Math.min(1, (c / top) * 0.9 + 0.06)) as V3;
     card.run(POOL, [this.rings], { FAR: far, EYE: view.eye, AX: view.x.map((c) => c * W), AY: view.y.map((c) => c * view.tall), AZ: view.z, AT: lamp.pos, COL: col, POW: lamp.power, FLICK: Math.sin((this.solver?.steps ?? 0) * 2.4) * 0.08 }); return this.rings;
   }
   /** The fire alone, with see-through parts. `far` says how far away the closest thing is at each point. */
-  paint(l: ColourNode[], q: Ask, id: string, scene: Scene, all: Float32Array, view: View, far: Tex, w: number, h: number, drawn: boolean): Tex | undefined {
-    const { solver: s, painter: p, card } = this; if (!s || !p) return undefined; if (this.to?.w !== w || this.to.h !== h) { card.free(this.to, this.flat); this.flat = undefined; this.to = card.tex(w, h, 'rgba8'); } const n = l.find((x) => x.id === id), sim = n?.ins?.fire ? l.find((x) => x.id === n.ins!.fire.split(':')[0]) : undefined; if (sim) for (const [k, glow] of glowsOf(l, sim)) { const x = s.sparks.get(k); if (x) x.glow = glow; }
+  paint(l: ColourNode[], q: Ask, id: string, scene: Scene, all: Float32Array, view: View, far: Tex, w: number, h: number, drawn: boolean, /** The drawing this is, where one is held for more than one picture. */ n?: number): Tex | undefined {
+    const { solver: s, painter: p, card } = this; if (!s || !p) return undefined; const held = n === undefined ? '' : `${n}/${w}x${h}/${q.how}${q.how === 'still' ? s.steps : ''}/${JSON.stringify([view, l.find((x) => x.id === id)?.v])}`; if (held && held === this.held && this.flat) return this.flat; this.held = held; if (this.to?.w !== w || this.to.h !== h) { card.free(this.to, this.flat); this.flat = undefined; this.to = card.tex(w, h, 'rgba8'); } const me = l.find((x) => x.id === id), sim = me?.ins?.fire ? l.find((x) => x.id === me.ins!.fire.split(':')[0]) : undefined; if (sim) for (const [k, glow] of glowsOf(l, sim)) { const x = s.sparks.get(k); if (x) x.glow = glow; }
     const look = this.look(l, id, scene, all); p.paint(drawn ? { ...look, bloom: 0 } : look, w, h, 'picture', false, q.how === 'live', { view, far, to: this.to }); if (!drawn) return this.to; this.flat ??= card.tex(w, h, 'rgba8'); card.run(DRAWN, [this.flat], { S: this.to }); return this.flat;
   }
 }

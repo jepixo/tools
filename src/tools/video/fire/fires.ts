@@ -1,7 +1,7 @@
 import type { ColourNode } from '../nodes';
 import { Card, type Tex, type V3 } from './grid';
 import { valuesOf } from '../shade';
-import { Painter, type Show, type Skin } from './look';
+import { Painter, partOf, type Show, type Skin } from './look';
 import { cameraOf, glowsOf, isFire, kinOf, lookOf, pictured, skinned, sceneOf, simOf, streamOf, timingOf, type FireStep } from './nodes';
 import { Solver, cubesOf } from './solver';
 
@@ -27,7 +27,7 @@ type Touch = (c: HTMLCanvasElement) => void;
 
 export class Fires {
   private canvas = document.createElement('canvas'); private card?: Card; private burns = new Map<string, Burn>(); private turn = 0; private lost = false; private fence?: WebGLSync; private since = 0; private batch = 4; private waiting = false;
-  /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out>();
+  /** Nothing to see. */ private blank?: HTMLCanvasElement; /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out>();
   constructor(private touch: Touch = () => {}) { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.burns.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
   /** Why there is no fire, if there is none. */
   get trouble() { return this.lost ? 'The graphics card stopped for a moment' : this.card && !this.card.ok ? 'This device cannot work out fire: its graphics card has no fine enough numbers' : this.card?.said ?? ''; }
@@ -53,6 +53,8 @@ export class Fires {
     b.used = ++this.turn; if (q.picture && q.picture !== b.shot) { b.shot = q.picture; b.picture = this.catch_(card, b.picture, q.picture); } const s = b.solver, live = q.how === 'live', over = () => { s.reset(); b.skip = 0; b.clean = true; b.sig = sig; };
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else { over(); b.changed = performance.now(); } }
     let left = want - s.steps - b.skip;
+    // Out of the picture, as after the camera went past it, it costs nothing. Should it come back, it goes on from there.
+    { const k = lookOf(now, q.step.id), p = partOf(k.eye, k.body, s.size, q.w / q.h); if (p && (p[0] > 1.3 || p[1] > 1.3 || p[2] < -0.3 || p[3] < -0.3)) { if (!this.blank) { this.blank = document.createElement('canvas'); this.blank.width = this.blank.height = 2; this.touch(this.blank); } return this.blank; } }
     if (q.how === 'exact') { if (left < 0 || !b.clean) { over(); left = want; } for (let i = 0; i < left; i++) { this.step(b, q, time, pre); if (i % 12 === 11) card.g.finish(); } left = 0; }
     else if (live) { if (left < 0) { if (left < -time.rate / 2) { over(); left = want; } else { b.skip += left; left = 0; b.clean = false; } } if (left > MOST_LIVE) { const lost = left - MOST_LIVE; if (this.idle()) { b.skip += lost; left = MOST_LIVE; } else { b.skip += left; left = 0; } b.clean = false; } for (let i = 0; i < left; i++) this.step(b, q, time, pre); this.mark(); left = 0; }
     else {
