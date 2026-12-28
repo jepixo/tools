@@ -58,6 +58,10 @@ test('places: a fire stands on it, and goes by what its own sliders add', () => 
 test('places: on a thing that moves by itself', () => {
   const list = Array.from({ length: N }, (_, i) => { const x = 0.2 + i * 0.005, s = 0.1 + i * 0.001; return { t: i / 30, p: [[x, 0.4], [x + s, 0.4], [x + s, 0.4 + s], [x, 0.4 + s]] as [number, number][] }; }), t: Track = { ...trackOf(), cam: undefined, ground: undefined, things: [null, { list, every: 1 / 30, at: 0, sure: 1 }] }, c = chainOf([tracker, { ...place({}, 't:thing2'), v: { 's.place.u': 0.25, 's.place.w': 0.45, 's.place.t': 0, 's.place.wide': 0.05 } }], 'p')!, s = spotAt(t, c, 1)!; near(s.at, [0.35 + 0.065, 0.4 + 0.065], 1e-3); expect(s.size).toBeCloseTo(1.3, 2); near(s.quad![0], [0.415 - 0.0325, 0.465 - 0.0325 / HIGH], 2e-3);
 });
+test('places: a picture that was missed while a thing was followed does not make it stop', () => {
+  const list = Array.from({ length: N }, (_, i) => { const x = 0.2 + i * 0.005; return { t: i / 30, p: [[x, 0.4], [x + 0.1, 0.4], [x + 0.1, 0.5], [x, 0.5]] as [number, number][] }; }), of = (l: typeof list): Track => ({ ...trackOf(), cam: undefined, ground: undefined, things: [{ list: l, every: 1 / 30, at: 0, sure: 1 }] }), all = of(list), some = of(list.filter((_, i) => i % 7 !== 3 && i !== 11)), c = chainOf([tracker, { ...place({}, 't:thing1'), v: { 's.place.u': 0.25, 's.place.w': 0.45, 's.place.t': 0, 's.place.wide': 0.05 } }], 'p')!;
+  for (let i = 0; i < N - 1; i++) for (const part of [0.05, 0.5, 0.9]) near(spotAt(some, c, (i + part) / 30)!.at, spotAt(all, c, (i + part) / 30)!.at, 1e-4);
+});
 test('places: walls keep their numbers when the film is tracked again', () => {
   const a: Side = { o: [-3, -1, 8], n: [1, 0, 0], right: [0, 0, 1], wide: 1, tall: 1, sure: 1 }, b: Side = { ...a, o: [3, -1, 9] }, c: Side = { ...a, o: [0, -2, 14] }, s = solved(); expect(kept([a, b], s, [c, b, a], s)).toEqual([a, b, c]); expect(kept([a, b], s, [b], s)).toEqual([null, b]); expect(kept([], undefined, [b], s)).toEqual([b]);
 });
