@@ -76,5 +76,15 @@ A thin line above the clip on the timeline: filled where a play shows what is ke
 ## In steps
 1. Wires, words and budget, with tests. Nothing uses them yet.
 2. Pictures in `Runs`: 3D scenes and cloth first.
-3. States for water, then for fire.
+3. States for fire: done. States for water, once its new engine is there.
 4. The line on the timeline.
+
+## Fire
+Fires keep their pictures in the same way as everything else. What both need for that is in `keep/rolls.ts`: where a picture belongs, what it depends on, and one film for each node and what it shows.
+
+A fire also saves where it is once a second: speed, heat, pressure and sparks, as copies of its textures. `solver.save()` and `load()` hold everything the next step depends on, so a fire that goes on from a saved moment ends in exactly the same numbers. A jump back, or a change at second 3, goes on from the nearest saved moment before it. A fire that would need more than a sixth of the memory for one moment saves none. An export always begins at the start.
+
+## On the way to the screen
+A finished picture used to be copied twice for every picture of the film: from its own graphics context onto a 2D canvas, and from there into the context of the nodes. With an empty scene that was nearly all of the time. Now all simulations are worked out and drawn in the context of the nodes (`Grader.host`). `fire/outs.ts` makes room for a picture in a texture, `Card.screen` stands for the canvas, so whoever draws need not know, and `hand` gives the texture to the nodes. Only who is somewhere else, like the small pictures in the node editor and files, has it read. Where the nodes have no context, everything goes over canvases as before.
+
+`Card.enter()` and `Card.leave()` keep the two out of each other's way. Nothing that draws may count on what the context was left with.
