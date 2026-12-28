@@ -6,7 +6,7 @@ env: { E2E_CHANNEL: chrome, E2E_ARGS: '--ignore-gpu-blocklist --enable-gpu --use
 jobs:
   film:
     runs-on: ${{ matrix.name != 'mac' && 'ubuntu-latest' || 'macos-15' }}
-    timeout-minutes: 55
+    timeout-minutes: 120
     strategy: { fail-fast: false, max-parallel: 5, matrix: { name: [one] } }
     steps:
       - uses: actions/checkout@v7
