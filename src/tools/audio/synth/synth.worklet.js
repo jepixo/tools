@@ -378,8 +378,10 @@ class Comp extends Part {
   constructor(n) { super(n, 2, 1); this.g = 0; }
   run() { const P = this.P, x = from(this, 0), k = this.ins[1] ? from(this, 1) : x, o = this.o, two = x.R !== x.L, s = 1 / P[1] - 1, at = Math.exp(-1000 / (P[2] * SR)), re = Math.exp(-1000 / (P[3] * SR)), up = P[4], m = P[5]; if (two) o.two(); else o.one(); let pk = 0; for (let i = 0; i < B; i++) pk = Math.max(pk, Math.abs(k.L[i]), Math.abs(k.R[i])); const over = db(pk) - P[0], want = over > 3 ? over * s : over > -3 ? (s * (over + 3) ** 2) / 12 : 0; let g = this.g; const c = want < g ? at ** B : re ** B, a = amp(g + up); g = want + (g - want) * c; this.g = g; const d = (amp(g + up) - a) * IB; for (let i = 0; i < B; i++) { const q = 1 - m + (a + d * (i + 1)) * m; o.L[i] = x.L[i] * q; if (two) o.R[i] = x.R[i] * q; } }
 }
+const LEAN = 1 - Math.exp((-2 * Math.PI * 4) / sampleRate);
 class In extends Part { constructor(n) { super(n, 0, 1); } run(v, e) { const o = this.o, [L, R] = e.input; o.two(); if (!L) { o.L.fill(0); o.R.fill(0); return; } for (let i = 0; i < B; i++) { o.L[i] = L[e.at + i]; o.R[i] = (R ?? L)[e.at + i]; } } }
-class End extends Part { constructor(n) { super(n, 1, 1); this.g = n.raw[0]; } run() { const x = from(this, 0), o = this.o, g0 = this.g, d = (this.P[0] - g0) * IB; this.g = this.P[0]; o.two(); for (let i = 0; i < B; i++) { const g = g0 + d * (i + 1); o.L[i] = x.L[i] * g; o.R[i] = x.R[i] * g; } } }
+/** The way out. What leans to one side is brought back to the middle there. */
+class End extends Part { constructor(n) { super(n, 1, 1); this.g = n.raw[0]; this.dl = 0; this.dr = 0; } run() { const x = from(this, 0), o = this.o, g0 = this.g, d = (this.P[0] - g0) * IB; this.g = this.P[0]; o.two(); let a = this.dl, b = this.dr; for (let i = 0; i < B; i++) { const g = g0 + d * (i + 1), l = x.L[i], r = x.R[i]; a += (l - a) * LEAN; b += (r - b) * LEAN; o.L[i] = (l - a) * g; o.R[i] = (r - b) * g; } this.dl = Math.abs(a) < 1e-12 ? 0 : a; this.dr = Math.abs(b) < 1e-12 ? 0 : b; } }
 
 const PARTS = { wave: Wave, op: Op, bars: Bars, noise: Noise, sample: Sample, grain: Grain, string: Str, bell: Bell, filter: Filter, shape: Shape, crush: Crush, amp: Amp, mix: Mix, ring: Ring, env: Env, lfo: Lfo, steps: Steps, note: Note, macro: Macro, sum: Sum, follow: Follow, delay: Delay, chorus: Chorus, phaser: Phaser, reverb: Reverb, eq: Eq, comp: Comp, in: In, out: End };
 
@@ -445,21 +447,24 @@ const ARPS = { up: 0, down: 1, both: 2, order: 3, random: 4, chord: 5 };
 class Synth extends AudioWorkletProcessor {
   constructor(o) {
     super(o); const p = o.processorOptions ?? {}; this.live = true; this.queue = []; this.q = 0; this.voices = []; this.held = []; this.bpm = p.bpm ?? 120; this.zero = p.zero ?? 0; this.rolling = p.rolling ?? false; this.wheel = 0; this.bend = 0; this.press = 0; this.count = 0; this.now = 0; this.at = 0; this.input = []; this.sleep = 0; this.auto = p.auto ?? null; this.ai = 0; this.arpK = 0; this.look = 0; this.meter = 0; this.done = true;
-    this.load(p.sound); if (p.list) this.take(p.list);
+    this.load(p.sound); if (p.list) this.queue = this.take(p.list);
     this.port.onmessage = ({ data: m }) => { try { this.hear(m); } catch (e) { this.port.postMessage({ bad: String(e?.stack ?? e) }); } };
   }
   load(sound) { const was = this.voices.filter((v) => v.on && v.gate && !v.dying); this.old = this.prog ? { prog: this.prog, voices: this.voices.filter((v) => v.on), left: 1 } : null; this.voices = []; this.ctl = sound.ctl; this.prog = new Prog(sound, this); this.stack = []; if (sound.fx) return; for (const v of was) this.on({ ...v.ev, t: this.now, d: v.end - this.now }); }
-  /** Notes to come, as six numbers each: when, pitch, how hard, how long, level, and its number in the row. */
-  take(l) { this.queue = []; for (let i = 0; i < l.length; i += 5) this.queue.push({ t: l[i], p: l[i + 1], v: l[i + 2], d: l[i + 3], g: l[i + 4], n: i / 5 }); this.q = 0; }
+  /** Notes to come, as five numbers each: when, pitch, how hard, how long and at what level. Chance goes by the place in the song, so that it falls the same way every time. */
+  take(l, zero = this.zero) { const out = []; for (let i = 0; i < l.length; i += 5) out.push({ t: l[i], p: l[i + 1], v: l[i + 2], d: l[i + 3], g: l[i + 4], n: Math.round((l[i] - zero) * 500) }); return out; }
+  /** Where the song is on the clock. It can be set to change at a moment to come. */
+  time(m) { this.bpm = m.bpm; this.zero = m.zero; this.rolling = m.rolling; }
   hear(m) {
     if (m === 'die') { this.live = false; return; }
     switch (m.k) {
       case 'sound': this.load(m.sound); break;
       case 'set': this.prog.set(m.l, m.hard); break;
       case 'ctl': this.ctl = m.ctl; if (!m.ctl.arp) this.held = []; break;
-      case 'play': { if (m.add) { const add = []; for (let i = 0; i < m.list.length; i += 5) add.push({ t: m.list[i], p: m.list[i + 1], v: m.list[i + 2], d: m.list[i + 3], g: m.list[i + 4], n: i / 5 }); this.queue = [...this.queue.slice(this.q).filter((e) => e.t < m.from), ...add]; this.q = 0; } else this.take(m.list); break; }
-      case 'time': this.bpm = m.bpm; this.zero = m.zero; this.rolling = m.rolling; break;
-      case 'stop': this.queue = []; this.q = 0; this.held = this.held.filter((h) => h.live); for (const v of this.voices) if (v.on && !v.ev.live) { if (m.hard) v.kill(); else v.stop(); } this.stack = this.stack.filter((e) => e.live); break;
+      // With `from`, only what comes after that moment is new. With `cut`, nothing that sounds now goes on past it.
+      case 'play': { const add = this.take(m.list, m.zero); if (m.from === undefined) { this.queue = add; this.q = 0; break; } const l = this.queue.slice(this.q).filter((e) => e.t < m.from - 1e-4 || e.live !== undefined); if (m.cut) { for (const e of l) if (e.live === undefined) e.d = Math.min(e.d, m.from - e.t); for (const v of this.voices) if (v.on && v.gate && v.ev.live === undefined) v.end = Math.min(v.end, m.from); for (const h of this.held) if (h.live === undefined) h.end = Math.min(h.end, m.from); for (const e of this.stack) if (e.live === undefined) e.d = Math.min(e.d, m.from - e.t); } this.queue = [...l, ...add]; this.q = 0; break; }
+      case 'time': if (m.at > this.now + BT) this.soon = m; else { this.soon = null; this.time(m); } break;
+      case 'stop': this.queue = []; this.q = 0; this.soon = null; this.held = this.held.filter((h) => h.live !== undefined); for (const v of this.voices) if (v.on && v.ev.live === undefined) { if (m.hard) v.kill(); else v.stop(); } this.stack = this.stack.filter((e) => e.live !== undefined); break;
       case 'on': this.on({ t: this.now, p: m.p, v: m.v, d: Infinity, g: 1, n: this.count++, live: m.id ?? m.p }); break;
       case 'off': this.off((e) => e.live === (m.id ?? m.p)); break;
       case 'panic': this.held = []; this.stack = []; this.queue = []; for (const v of this.voices) if (v.on) v.kill(); break;
@@ -491,14 +496,14 @@ class Synth extends AudioWorkletProcessor {
   fresh(k) { const v = this.prog.voice(k); if (!this.voices.includes(v)) this.voices.push(v); return v; }
   arpLen() { return (BEATS[this.ctl.arp.rate] || 0.25) * 60 / this.bpm; }
   arp() {
-    const a = this.ctl.arp, len = this.arpLen(); this.held = this.held.filter((h) => h.end > this.now + 1e-4); if (!this.held.length) return;
+    const a = this.ctl.arp, len = this.arpLen(); if (this.next === undefined) this.next = this.zero + Math.ceil((this.now - this.zero) / len - 0.02) * len; this.held = this.held.filter((h) => h.end > this.now + 1e-4); if (!this.held.length) return;
     while (this.next < this.now + BT) {
       const k = this.arpK++, t = this.next; this.next += len; const step = a.steps?.length ? a.steps[k % a.steps.length] : 1; if (!step) continue; const keys = a.how === ARPS.order ? this.held : [...this.held].sort((x, y) => x.p - y.p), all = []; for (let o = 0; o < a.octaves; o++) for (const h of keys) all.push({ ...h, p: h.p + o * 12 }); const n = all.length, late = k % 2 ? a.swing * len * 0.5 : 0, put = (h) => { const e = { ...h, t: t + late, d: len * a.gate * (1 - (late ? a.swing * 0.3 : 0)), v: h.v * (step === 2 ? 1.25 : 1), n: k + h.p * 0.01, part: true }; e.v = Math.min(1, e.v); if (late) this.later(e); else this.sound(e); };
       if (a.how === ARPS.chord) all.forEach(put); else if (a.how === ARPS.down) put(all[n - 1 - (k % n)]); else if (a.how === ARPS.both) { const m = Math.max(1, 2 * n - 2), q = k % m; put(all[q < n ? q : m - q]); } else if (a.how === ARPS.random) put(all[Math.floor(dice(k * 7 + Math.round(this.zero)) * n)]); else put(all[k % n]);
     }
   }
   block(L, R, at) {
-    const now = this.now, end = now + BT, pr = this.prog; this.at = at; if (this.auto) while (this.ai < this.auto.length && this.auto[this.ai] < end) { pr.set([this.auto[this.ai + 1], this.auto[this.ai + 2], this.auto[this.ai + 3]]); this.ai += 4; }
+    const now = this.now, end = now + BT, pr = this.prog; this.at = at; if (this.soon && this.soon.at < end) { this.time(this.soon); this.soon = null; this.next = undefined; } if (this.auto) while (this.ai < this.auto.length && this.auto[this.ai] < end) { pr.set([this.auto[this.ai + 1], this.auto[this.ai + 2], this.auto[this.ai + 3]]); this.ai += 4; }
     while (this.q < this.queue.length && this.queue[this.q].t < end) { const e = this.queue[this.q++]; if (e.t + e.d <= now) continue; if (e.part) { if (this.ctl.arp && e.live !== undefined) this.on(e); else this.sound(e); } else this.on(e); } if (this.q > 256) { this.queue = this.queue.slice(this.q); this.q = 0; }
     if (this.ctl.arp) this.arp(); pr.ease(); for (const p of pr.pre.list) { turn(p, pr.amounts); p.run(NOBODY, this); } for (const b of pr.buses) { b.to.was = b.to.v; if (!b.to.move) { b.to.L.fill(0); b.to.one(); } }
     let busy = false; for (const v of this.voices) if (v.on) { busy = true; if (v.gate && v.end < end) { if (this.ctl.mono && this.stack.length) { this.stack = this.stack.filter((x) => x !== v.ev && x.t + x.d > now + 1e-4); const back = this.stack.at(-1); if (back) { v.goal = back.p; v.ev = back; v.end = back.t + back.d; if (this.ctl.mono === 1) { v.list.forEach((p) => p instanceof Env && p.start(v, true)); } } else v.stop(); } else v.stop(); } v.run(); }

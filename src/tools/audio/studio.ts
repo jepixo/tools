@@ -2,7 +2,9 @@ import { createContext, useContext, useEffect, useRef, useSyncExternalStore } fr
 import type { Fn, Key } from '../media/keys';
 import { shiftOf, type Spot } from './auto';
 import type { Device, Param } from './devices';
-import type { Loudness, Piece, Project, Rig, Tap, Track } from './mixer';
+import type { Loudness, Piece, Project, Rig, Settings, Tap, Track } from './mixer';
+import type { Own } from './synth/instruments';
+import type { Note } from './time';
 import { clamp } from '../media/small';
 import type { Clock } from '../media/kit';
 import { MASTER } from './mixer';
@@ -30,6 +32,22 @@ export interface Studio {
   bake: (c: Piece, how: (b: AudioBuffer) => AudioBuffer | Promise<AudioBuffer>, voice?: string) => Promise<void>;
   split: () => void; remove: () => void; copy: () => void; keep: () => void; merge: (cross: number) => Promise<void>;
   board: { current: AudioBuffer | null };
+  /** What only a studio with instruments has. The video studio has none. */
+  band?: Band;
+}
+/** An instrument with its knobs set: a preset. */
+export interface Ready { kind: string; name: string; p?: Record<string, number>; own?: Own; /** Effects that come with it. */ fx?: Device[] }
+export interface Band {
+  /** Tempo, bars, key and scale. */ tune: (p: Partial<Settings>, tag?: string) => void;
+  /** Gives a track an instrument, a new one if there is none to give it to. Returns the track. */ cast: (r: Ready, into?: string) => string;
+  setInst: (track: string, fn: (l: Device[]) => Device[], tag?: string) => void;
+  /** Puts notes on a track. Returns the clip. */ write: (track: string, name: string, notes: Note[], span: number, at?: number, long?: number) => string;
+  setNotes: (clip: string, fn: (l: Note[]) => Note[], tag?: string, more?: Partial<Piece>) => void;
+  /** Makes sound out of notes. */ bounce: (track: string, clip?: string) => Promise<void>;
+  /** Keys held down by hand, whether on the screen, the computer or a MIDI keyboard. */ strike: (p: number, v?: number, track?: string) => void; release: (p: number) => void; wheel: (w: { mod?: number; bend?: number; press?: number }) => void;
+  /** Lets a preset be heard without putting it anywhere. */ audition: (r: Ready, notes?: number[]) => void; hush: () => void;
+  down: Set<number>; hear: (f: () => void) => () => void; tick: boolean; setTick: (v: boolean) => void; show: (panel: string, opt?: Record<string, unknown>) => void;
+  /** The clip whose notes are open: the picked one, or the last on the picked track. */ sheet?: Piece;
 }
 export const StudioContext = createContext<Studio>(null as unknown as Studio);
 export const useStudio = () => useContext(StudioContext);
@@ -41,7 +59,7 @@ export const useLastAim = () => useSyncExternalStore((f) => { hear.add(f); retur
 /** Whose plugins a rack shows. Its home is the id of a clip or a track, or the master. */
 export function aimed(s: Studio, aim: Aim): { home: string; name: string; hue?: string; fx: Device[]; tap?: Tap } | null {
   if (aim === 'master') return { home: MASTER, name: 'Master', fx: s.project.master.fx, tap: s.player.rig?.tap };
-  if (aim === 'clip') return s.clip ? { home: s.clip.id, name: s.clip.name, hue: s.track?.hue, fx: s.clip.fx, tap: s.player.rig?.strips.get(s.track?.id ?? '')?.tap } : null;
+  if (aim === 'clip') return s.clip && !s.clip.notes ? { home: s.clip.id, name: s.clip.name, hue: s.track?.hue, fx: s.clip.fx, tap: s.player.rig?.strips.get(s.track?.id ?? '')?.tap } : null;
   return s.track ? { home: s.track.id, name: s.track.name, hue: s.track.hue, fx: s.track.fx, tap: s.player.rig?.strips.get(s.track.id)?.tap } : null;
 }
 

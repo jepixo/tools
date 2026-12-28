@@ -27,7 +27,7 @@ export async function write(o: Out, project: Project, range: Range | null, name:
   if (o.part === 'tracks') {
     const { default: JSZip } = await import('jszip'), zip = new JSZip(), list = project.tracks.filter((k) => !k.bus && k.clips.length); let i = 0;
     // The buses stay on, so what a track sends to them is in its file.
-    for (const k of list) { const one = { tracks: project.tracks.map((x) => (x.id === k.id ? { ...x, solo: true, muted: false } : { ...x, solo: false })), master: { gain: 1, fx: [] } }, mix = stretched((a, z) => mixdown(one, a, z, rate), { from: 0, to: total, rate, lead: () => ring(one) }); zip.file(`${String(++i).padStart(2, '0')} ${k.name.replace(/[\\/:*?"<>|]/g, ' ')}.${o.ext}`, await make(mix)); }
+    for (const k of list) { const one = { set: project.set, tracks: project.tracks.map((x) => (x.id === k.id ? { ...x, solo: true, muted: false } : { ...x, solo: false })), master: { gain: 1, fx: [] } }, mix = stretched((a, z) => mixdown(one, a, z, rate), { from: 0, to: total, rate, lead: () => ring(one) }); zip.file(`${String(++i).padStart(2, '0')} ${k.name.replace(/[\\/:*?"<>|]/g, ' ')}.${o.ext}`, await make(mix)); }
     const b = await zip.generateAsync({ type: 'blob' }), file = `${title} tracks.zip`; triggerDownload(b, file); return { file, size: b.size, word: `${list.length} ${list.length === 1 ? 'track' : 'tracks'}` };
   }
   const m = meter(rate); let high = 0; const mix = stretched((a, z) => mixdown(project, a, z, rate), { from: part ? part.a : 0, to: part ? part.b : total + ring(project), rate, lead: () => ring(project), loud: o.loud ?? set.loud, ...(!part && { least: total }) });
