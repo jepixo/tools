@@ -12,11 +12,11 @@ title: "Entwickler"
 | PDF zu HTML | Inhalt als eigenständige Webseite exportieren |
 | PDF zu JSON | Text seitenweise als strukturiertes JSON extrahieren |
 | Bild zu Base64 | Bild in eine Base64-Data-URL umwandeln |
-| Hash-Generator | SHA-1-, SHA-256-, SHA-384- und SHA-512-Hashes lokal berechnen |
+| Hash-Generator | MD5, SHA-1, SHA-256 und SHA-512 von Text oder beliebig großen Dateien, mit Vergleich |
 | UUID-Generator | Viele v4-UUIDs mit Web Crypto erzeugen |
-| JWT-Dekoder | JWT-Header und -Nutzlast offline prüfen |
-| Zeitstempel-Umrechner | Unix-Sekunden/ms in UTC- und Ortszeit umrechnen |
-| Regex-Tester | Reguläre Ausdrücke testen und Treffer live sehen |
+| JWT-Dekoder | Was ein JWT enthält, wann es endet und ob die Signatur echt ist |
+| Zeitstempel-Umrechner | Unix-Zeit in ein Datum und Datum in Unix-Zeit, in jeder Zeitzone |
+| Regex-Tester | Sieh, was ein Muster im Text trifft, mit Gruppen, Ersetzen und fertigen Mustern |
 | Textvergleich | Zwei Texte Zeile für Zeile vergleichen, geänderte Wörter sind markiert |
 | JSON- und CSV-Konverter | JSON in eine CSV-Tabelle oder CSV in JSON umwandeln, jede Ziffer bleibt |
-| Farbkontrast prüfen | WCAG-AA- und AAA-Kontraste für Vorder-/Hintergrund prüfen |
+| Farbkontrast prüfen | WCAG-Kontrast zweier Farben für Text, große Schrift und Symbole, mit der nächsten Farbe, die besteht |

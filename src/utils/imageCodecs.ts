@@ -114,6 +114,18 @@ export async function decodeImageToCanvas(file: File): Promise<HTMLCanvasElement
   }
 }
 
+/** Every page of a TIFF, or nothing for any other file. Small previews inside a file do not count as pages. */
+export async function tiffPages(file: File): Promise<HTMLCanvasElement[] | null> {
+  if (!/\.tiff?$/i.test(file.name) && file.type !== 'image/tiff') return null;
+  const buf = await file.arrayBuffer(), out: HTMLCanvasElement[] = [];
+  for (const ifd of UTIF.decode(buf)) {
+    if (((ifd as unknown as { t254?: number[] }).t254?.[0] ?? 0) & 1) continue;
+    UTIF.decodeImage(buf, ifd); if (ifd.width && ifd.height) out.push(rgbaToCanvas(new Uint8ClampedArray(UTIF.toRGBA8(ifd)), ifd.width, ifd.height));
+  }
+  if (!out.length) throw new Error('Empty TIFF file');
+  return out;
+}
+
 function bitmapToCanvas(bmp: ImageBitmap): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = bmp.width;

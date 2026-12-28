@@ -42,7 +42,7 @@ title: "Video"
 | Greenscreen entfernen | Einen grünen oder blauen Hintergrund entfernen und Farbe, Bild oder ein anderes Video dahinter legen |
 | Transparentes Video | Eine Farbe, dunkle Stellen oder runde Ecken ausschneiden und als durchsichtiges WebM, GIF oder PNGs speichern |
 | Untertitel einbrennen | Eine SRT- oder VTT-Datei laden oder die Zeilen tippen und fest ins Bild schreiben |
-| Text auf Video | Auf ein Video schreiben, die Wörter an ihren Platz ziehen und einblenden, aufploppen oder tippen lassen |
+| Text auf Video | Auf ein Video schreiben, ein Text oder mehrere, jeder mit eigener Zeit, Stelle und Art |
 | Logo & Wasserzeichen im Video | Dein Logo in eine Ecke oder irgendwohin setzen, so groß und so blass du willst |
 | Bild-in-Bild | Ein kleines Video oder Foto über ein großes legen, für Reaktionen, Gameplay und Anleitungen |
 | Foto-Diashow | Fotos und Clips zu einem Video mit Übergängen, langsamem Zoom und Musik machen |

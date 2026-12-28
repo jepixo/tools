@@ -3,3 +3,10 @@
 .landing .tool-body .quick-copy { flex: none; width: 40px; min-height: 40px; padding: 0; } .landing .tool-body [data-done] { --face: var(--hue); color: var(--on); }
 .landing .tool-body .stat-card.with-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; > .stat-label { grid-area: 1 / 1; } > .stat-val { grid-area: 2 / 1; } > .quick-copy { grid-area: 1 / 2 / 3 / 3; } }
 .quick-note { margin: 0; color: var(--quiet); font-size: 14px; }
+.quick-tick { gap: 9px; cursor: pointer; }
+.landing .tool-body .stat-card.pct { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-content: stretch; align-content: start; > b { font-weight: 600; } small { color: var(--quiet); font-size: 14px; } } .pct-row { display: flex; align-items: center; gap: 9px; .input { flex: 1 1 60px; width: 0; } }
+.landing .tool-body .quick-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: end; gap: 8px; }
+.fixes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 10px 16px; }
+.line-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; > :last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: start; } } @container (min-width: 640px) { .line-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; > :last-child:nth-child(odd) { grid-column: auto; } } }
+/* On a phone a box is as tall as its text, up to a point, so a short text leaves room for the answer under it. */
+@media (max-width: 760px) { .landing .tool-body .textarea.grow { field-sizing: content; min-height: 72px; max-height: 34vh; } }

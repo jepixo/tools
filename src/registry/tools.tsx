@@ -7,76 +7,73 @@ const lazyTool = <T extends Record<string, unknown>>(
 ): React.LazyExoticComponent<React.ComponentType<ToolContextProps>> =>
   React.lazy(() => loader().then((m) => ({ default: m[key] as React.ComponentType<ToolContextProps> })));
 
-const loadPdfOrg = () => import('../tools/pdf/PdfOrganizeTools');
-const loadPdfStamp = () => import('../tools/pdf/PdfStampTool');
-const loadPdfSec = () => import('../tools/pdf/PdfSecurityAndConvertTools');
-const loadImgQuick = () => import('../tools/image/ImageQuickAndConvertTools');
 const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
 const loadVideoStudio = () => import('../tools/video/VideoStudioTool');
 const loadImageStudio = () => import('../tools/image/studio/ImageStudio');
-const loadAudioGranular = () => import('../tools/audio/AudioGranularTools');
-const loadText = () => import('../tools/text/TextTools');
 const loadDev = () => import('../tools/dev/DevTools');
 const loadCalc = () => import('../tools/calc/CalcTools');
 const loadStudent = () => import('../tools/student/StudentAndUtilityTools');
 
-const PdfMergeTool = lazyTool(loadPdfOrg, 'PdfMergeTool');
-const PdfSplitTool = lazyTool(loadPdfOrg, 'PdfSplitTool');
-const PdfPageWorkshopTool = lazyTool(loadPdfOrg, 'PdfPageWorkshopTool');
-const PdfStampTool = lazyTool(loadPdfStamp, 'PdfStampTool');
-const PdfSecurityTool = lazyTool(loadPdfSec, 'PdfSecurityTool');
+const PdfMergeTool = lazyTool(() => import('../tools/pdf/Merge'), 'PdfMergeTool');
+const PdfSplitTool = lazyTool(() => import('../tools/pdf/Split'), 'PdfSplitTool');
+const PdfPagesTool = lazyTool(() => import('../tools/pdf/Pages'), 'PdfPagesTool');
+const PdfStampTool = lazyTool(() => import('../tools/pdf/Stamp'), 'PdfStampTool');
+const PdfSecurityTool = lazyTool(() => import('../tools/pdf/Lock'), 'PdfSecurityTool');
 const PdfCompressTool = lazyTool(() => import('../tools/pdf/Compress'), 'PdfCompressTool');
-const PdfToImagesTool = lazyTool(loadPdfSec, 'PdfToImagesTool');
-const ImagesToPdfTool = lazyTool(loadPdfSec, 'ImagesToPdfTool');
-const PdfExportTool = lazyTool(loadPdfSec, 'PdfExportTool');
-const PdfOcrTool = lazyTool(loadPdfSec, 'PdfOcrTool');
+const PdfToImagesTool = lazyTool(() => import('../tools/pdf/Shots'), 'PdfToImagesTool');
+const ImagesToPdfTool = lazyTool(() => import('../tools/pdf/Pictures'), 'ImagesToPdfTool');
+const PdfExportTool = lazyTool(() => import('../tools/pdf/Export'), 'PdfExportTool');
+const PdfOcrTool = lazyTool(() => import('../tools/pdf/Ocr'), 'PdfOcrTool');
+const ScanTool = lazyTool(() => import('../tools/pdf/Scan'), 'ScanTool');
+const SignTool = lazyTool(() => import('../tools/pdf/Sign'), 'SignTool');
+const ReadAloudTool = lazyTool(() => import('../tools/pdf/Aloud'), 'ReadAloudTool');
 const PdfCompareTool = lazyTool(() => import('../tools/pdf/Compare'), 'PdfCompareTool');
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
 const ImageStudio = lazyTool(loadImageStudio, 'ImageStudio');
-const AudioTrimTool = lazyTool(loadAudioGranular, 'AudioTrimTool');
-const AudioMergeTool = lazyTool(loadAudioGranular, 'AudioMergeTool');
-const AudioEffectsTool = lazyTool(loadAudioGranular, 'AudioEffectsTool');
-const VoiceChangerTool = lazyTool(loadAudioGranular, 'VoiceChangerTool');
-const AudioConvertTool = lazyTool(loadAudioGranular, 'AudioConvertTool');
-const ImageConvertTool = lazyTool(loadImgQuick, 'ImageConvertTool');
-const AnimationStudioTool = lazyTool(loadImgQuick, 'AnimationStudioTool');
-const CropImageTool = lazyTool(loadImgQuick, 'CropImageTool');
-const ColorPaletteTool = lazyTool(loadImgQuick, 'ColorPaletteTool');
-const FaviconPackTool = lazyTool(loadImgQuick, 'FaviconPackTool');
+const TrimTool = lazyTool(() => import('../tools/audio/small/Trim'), 'TrimTool');
+const JoinTool = lazyTool(() => import('../tools/audio/small/Join'), 'JoinTool');
+const ConvertTool = lazyTool(() => import('../tools/audio/small/Convert'), 'ConvertTool');
+const ExamTool = lazyTool(() => import('../tools/image/Exam'), 'ExamTool');
+const PicturesTool = lazyTool(() => import('../tools/image/Pictures'), 'PicturesTool');
+const AnimationTool = lazyTool(() => import('../tools/image/Animation'), 'AnimationTool');
+const CropImageTool = lazyTool(() => import('../tools/image/Crop'), 'CropImageTool');
+const PaletteTool = lazyTool(() => import('../tools/image/Palette'), 'PaletteTool');
+const FaviconTool = lazyTool(() => import('../tools/image/Favicon'), 'FaviconTool');
 const PassportSheetTool = lazyTool(() => import('../tools/image/passport/PassportSheet'), 'PassportSheetTool');
 const WordCounterTool = lazyTool(() => import('../tools/text/WordCounter'), 'WordCounterTool');
 const CaseConverterTool = lazyTool(() => import('../tools/text/CaseConverter'), 'CaseConverterTool');
-const CleanTextTool = lazyTool(loadText, 'CleanTextTool');
-const LineToolsTool = lazyTool(loadText, 'LineToolsTool');
+const CleanTextTool = lazyTool(() => import('../tools/text/CleanText'), 'CleanTextTool');
+const LineToolsTool = lazyTool(() => import('../tools/text/LineTools'), 'LineToolsTool');
 const JsonFormatterTool = lazyTool(() => import('../tools/dev/JsonTools'), 'JsonFormatterTool');
-const Base64Tool = lazyTool(loadText, 'Base64Tool');
-const UrlEncodeTool = lazyTool(loadText, 'UrlEncodeTool');
-const HashGeneratorTool = lazyTool(loadDev, 'HashGeneratorTool');
+const Base64Tool = lazyTool(() => import('../tools/dev/Encoders'), 'Base64Tool');
+const UrlEncodeTool = lazyTool(() => import('../tools/dev/Encoders'), 'UrlEncodeTool');
+const HashGeneratorTool = lazyTool(() => import('../tools/dev/Hashes'), 'HashGeneratorTool');
 const UuidGeneratorTool = lazyTool(loadDev, 'UuidGeneratorTool');
-const JwtDecoderTool = lazyTool(loadDev, 'JwtDecoderTool');
-const TimestampConverterTool = lazyTool(loadDev, 'TimestampConverterTool');
-const RegexTesterTool = lazyTool(loadDev, 'RegexTesterTool');
+const JwtDecoderTool = lazyTool(() => import('../tools/dev/Jwt'), 'JwtDecoderTool');
+const TimestampConverterTool = lazyTool(() => import('../tools/dev/When'), 'TimestampConverterTool');
+const RegexTesterTool = lazyTool(() => import('../tools/dev/Regex'), 'RegexTesterTool');
 const TextDiffTool = lazyTool(() => import('../tools/text/TextDiff'), 'TextDiffTool');
 const JsonCsvTool = lazyTool(() => import('../tools/dev/JsonTools'), 'JsonCsvTool');
-const ColorContrastTool = lazyTool(loadDev, 'ColorContrastTool');
-const PercentageCalcTool = lazyTool(loadCalc, 'PercentageCalcTool');
-const EmiCalcTool = lazyTool(loadCalc, 'EmiCalcTool');
+const ColorContrastTool = lazyTool(() => import('../tools/color/Contrast'), 'ColorContrastTool');
+const PercentageCalcTool = lazyTool(() => import('../tools/calc/Percent'), 'PercentageCalcTool');
+const EmiCalcTool = lazyTool(() => import('../tools/calc/Loans'), 'EmiCalcTool');
 const GstCalcTool = lazyTool(() => import('../tools/calc/Gst'), 'GstCalcTool');
 const AgeDiffTool = lazyTool(() => import('../tools/calc/Dates'), 'AgeDiffTool');
-const UnitConverterTool = lazyTool(loadCalc, 'UnitConverterTool');
+const UnitConverterTool = lazyTool(() => import('../tools/calc/Units'), 'UnitConverterTool');
 const NumberToWordsTool = lazyTool(() => import('../tools/calc/NumberWords'), 'NumberToWordsTool');
-const SipCompoundTool = lazyTool(loadCalc, 'SipCompoundTool');
+const SipTool = lazyTool(() => import('../tools/calc/Growth'), 'SipTool');
+const CompoundTool = lazyTool(() => import('../tools/calc/Growth'), 'CompoundTool');
 const DiscountCalcTool = lazyTool(loadCalc, 'DiscountCalcTool');
-const BmiCalcTool = lazyTool(loadCalc, 'BmiCalcTool');
+const BmiCalcTool = lazyTool(() => import('../tools/calc/Bmi'), 'BmiCalcTool');
 const DateAdderTool = lazyTool(() => import('../tools/calc/Dates'), 'DateAdderTool');
 const NumberBaseTool = lazyTool(loadCalc, 'NumberBaseTool');
-const CgpaTool = lazyTool(loadStudent, 'CgpaTool');
+const CgpaTool = lazyTool(() => import('../tools/student/Marks'), 'CgpaTool');
 const AttendanceTool = lazyTool(loadStudent, 'AttendanceTool');
-const CitationTool = lazyTool(loadStudent, 'CitationTool');
+const CitationTool = lazyTool(() => import('../tools/student/Citation'), 'CitationTool');
 const PomodoroTool = lazyTool(() => import('../tools/time/Pomodoro'), 'PomodoroTool');
-const QrCodeTool = lazyTool(loadStudent, 'QrCodeTool');
-const PasswordGenTool = lazyTool(loadStudent, 'PasswordGenTool');
+const CodeTool = lazyTool(() => import('../tools/codes/CodeTool'), 'CodeTool');
+const PasswordGenTool = lazyTool(() => import('../tools/dev/Password'), 'PasswordGenTool');
 const ColorConverterTool = lazyTool(() => import('../tools/color/ColorConverter'), 'ColorConverterTool');
 const TimeZoneTool = lazyTool(() => import('../tools/time/TimeZones'), 'TimeZoneTool');
 const RandomPickerTool = lazyTool(loadStudent, 'RandomPickerTool');
@@ -617,8 +614,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'text-on-video',
     name: 'Text on Video',
     category: 'Video',
-    description: 'Write on a video, drag the words where they belong and let them fade, pop or type in',
-    keywords: ['text on video', 'add text to video', 'write on video', 'caption video', 'video title', 'animated text video', 'label video', 'meme text video'],
+    description: 'Write on a video, one text or several, each with its own time, place and look',
+    keywords: ['text on video', 'add text to video', 'write on video', 'caption video', 'video title', 'animated text video', 'label video', 'meme text video', 'several texts on video', 'timed text on video', 'text at a time in video', 'multiple texts video'],
     phrases: ['add text to a video', 'write a title on a video'],
     accepts: ['video'],
     popular: true,
@@ -781,48 +778,48 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'trim-audio',
     name: 'Trim & Fade Audio',
     category: 'Audio',
-    description: 'Cut audio by waveform range with smooth fade-in and fade-out',
-    keywords: ['trim audio', 'cut audio', 'fade in', 'fade out', 'mp3 cutter', 'audio cutter', 'cut song', 'song cutter', 'ringtone maker', 'trim mp3', 'shorten audio', 'fade audio'],
+    description: 'Keep a part of a sound or cut one out, with fades, and save it as MP3 or WAV',
+    keywords: ['trim audio', 'cut audio', 'fade in', 'fade out', 'mp3 cutter', 'audio cutter', 'cut song', 'song cutter', 'ringtone maker', 'trim mp3', 'shorten audio', 'fade audio', 'mp3 cutter online', 'cut middle of song', 'remove part of audio', 'make ringtone', '30 second ringtone', 'cut wav'],
     phrases: ['trim audio file', 'cut mp3'],
     accepts: ['audio'],
     popular: true,
-    component: AudioTrimTool,
+    component: TrimTool,
   },
   {
     id: 'audio-merge',
     slug: 'merge-audio',
     name: 'Merge Audio (Crossfade)',
     category: 'Audio',
-    description: 'Join multiple audio tracks with adjustable equal-power crossfade transitions',
-    keywords: ['merge audio', 'join audio', 'crossfade', 'combine mp3', 'join songs', 'combine songs', 'combine audio files', 'audio joiner', 'mp3 joiner', 'put songs together'],
+    description: 'Join sounds into one, faded over, straight on or with a pause',
+    keywords: ['merge audio', 'join audio', 'crossfade', 'combine mp3', 'join songs', 'combine songs', 'combine audio files', 'audio joiner', 'mp3 joiner', 'put songs together', 'merge mp3', 'gap between songs', 'join wav', 'mix songs together'],
     phrases: ['merge audio files', 'crossfade audio'],
     accepts: ['audio'],
     popular: true,
-    component: AudioMergeTool,
+    component: JoinTool,
   },
   {
     id: 'audio-effects',
     slug: 'audio-effects',
     name: 'Audio Effects (Reverb, EQ & Speed)',
     category: 'Audio',
-    description: 'Add room/hall/cathedral reverb, echo delay, 3-band EQ, speed/pitch, normalize & reverse',
-    keywords: ['reverb', 'echo', 'eq', 'equalizer', 'slowed reverb', 'speed audio', 'reverse audio', 'normalize', 'bass boost', 'slow down song', 'slowed', 'speed up song', 'nightcore', 'audio effects'],
+    description: 'Speed, reverb, echo and bass in one place, heard while you turn them',
+    keywords: ['reverb', 'echo', 'eq', 'equalizer', 'slowed reverb', 'speed audio', 'reverse audio', 'normalize', 'bass boost', 'slow down song', 'slowed', 'speed up song', 'nightcore', 'audio effects', 'slowed and reverb', 'backwards audio'],
     phrases: ['add reverb to audio', 'slowed and reverb'],
     accepts: ['audio'],
     popular: true,
-    component: AudioEffectsTool,
+    component: sound('effects'),
   },
   {
     id: 'voice-changer',
     slug: 'voice-changer',
     name: 'Voice Changer Presets',
     category: 'Audio',
-    description: 'Transform voice clips or mic recordings: Chipmunk, Deep Villain, Robot, Radio, Megaphone & more',
-    keywords: ['voice changer', 'robot voice', 'chipmunk', 'deep voice', 'pitch shift', 'voice effects', 'change my voice', 'voice modulator', 'girl voice', 'make my voice deep', 'disguise voice'],
+    description: 'Record or drop a voice and make it a chipmunk, a monster, a robot and more, at the same speed',
+    keywords: ['voice changer', 'robot voice', 'chipmunk', 'deep voice', 'pitch shift', 'voice effects', 'change my voice', 'voice modulator', 'girl voice', 'make my voice deep', 'disguise voice', 'monster voice', 'alien voice', 'helium voice', 'telephone voice', 'megaphone voice', 'record and change voice'],
     phrases: ['change voice', 'voice changer presets'],
     accepts: ['audio'],
     popular: true,
-    component: VoiceChangerTool,
+    component: sound('voice'),
   },
   {
     id: 'audio-convert',
@@ -830,11 +827,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Convert Audio to WAV',
     category: 'Audio',
     categories: ['Audio', 'File Conversion'],
-    description: 'Decode MP3, OGG, FLAC, M4A, or WebM to 16-bit PCM WAV with stereo/mono & normalize',
-    keywords: ['convert audio', 'mp3 to wav', 'm4a to wav', 'mono audio', 'audio converter', 'ogg to wav', 'flac to wav', 'opus to wav', 'whatsapp audio'],
+    description: 'Turn MP3, M4A, OGG, FLAC and other sounds into WAV, one or many',
+    keywords: ['convert audio', 'mp3 to wav', 'm4a to wav', 'mono audio', 'audio converter', 'ogg to wav', 'flac to wav', 'opus to wav', 'whatsapp audio', 'mp4 to wav', 'aac to wav', 'batch convert to wav'],
     phrases: ['convert audio to wav', 'mp3 to wav'],
     accepts: ['audio'],
-    component: AudioConvertTool,
+    component: withPreset(ConvertTool, { ext: 'wav' }),
   },
 
   // ================= AUDIO: ONE EFFECT AT A TIME, OUT OF THE AUDIO STUDIO =================
@@ -1193,15 +1190,15 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'audio-converter',
     slug: 'audio-converter',
-    name: 'Audio Converter (WAV, M4A, Opus)',
+    name: 'Audio Converter (MP3, WAV, M4A)',
     category: 'Audio',
     categories: ['Audio', 'File Conversion'],
-    description: 'Turn any sound into WAV, M4A or Opus, with the depth, sample rate or quality you need',
-    keywords: ['audio converter', 'convert audio', 'mp3 to wav', 'wav to m4a', 'wav to opus', 'flac to wav', 'ogg to wav', '24 bit wav', 'change sample rate', '44.1 khz', '48 khz', 'compress audio', 'reduce audio size'],
+    description: 'Turn sounds and films into MP3, WAV, M4A or Opus, one or many at once',
+    keywords: ['audio converter', 'convert audio', 'wav to m4a', 'wav to opus', 'flac to wav', 'ogg to wav', '24 bit wav', 'change sample rate', '44.1 khz', '48 khz', 'compress audio', 'reduce audio size', 'mp3 converter', 'wav to mp3', 'm4a to mp3', 'ogg to mp3', 'flac to mp3', 'opus to mp3', 'convert to mp3', 'aac to mp3', 'whatsapp audio to mp3', '320 kbps', 'mp3 to m4a', 'webm to mp3', 'voice note to mp3'],
     phrases: ['convert audio to another format', 'make an audio file smaller'],
     accepts: ['audio', 'video'],
     popular: true,
-    component: sound('convert'),
+    component: ConvertTool,
   },
   {
     id: 'extract-audio',
@@ -1209,12 +1206,12 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Extract Audio from Video',
     category: 'Audio',
     categories: ['Audio', 'File Conversion'],
-    description: 'Take the sound out of an MP4, MOV, MKV, AVI or WebM and save it as WAV, M4A or Opus',
-    keywords: ['extract audio', 'video to audio', 'mp4 to wav', 'mp4 to m4a', 'mp4 to mp3', 'take sound out of video', 'video to mp3', 'get audio from video', 'mov to audio', 'rip audio', 'movie sound'],
+    description: 'Take the sound out of videos and save it as MP3, WAV, M4A or Opus',
+    keywords: ['extract audio', 'video to audio', 'mp4 to wav', 'mp4 to m4a', 'mp4 to mp3', 'take sound out of video', 'video to mp3', 'get audio from video', 'mov to audio', 'rip audio', 'movie sound', 'video to mp3 converter', 'mov to mp3', 'mkv to mp3', 'reel to mp3', 'song from video'],
     phrases: ['extract audio from a video', 'save the sound of a video'],
     accepts: ['video'],
     popular: true,
-    component: sound('extract'),
+    component: withPreset(ConvertTool, { film: true }),
   },
   {
     id: 'sound-lab',
@@ -1234,8 +1231,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'merge-pdfs',
     name: 'Merge PDFs',
     category: 'PDF',
-    description: 'Combine multiple PDFs in the exact order you want',
-    keywords: ['merge', 'combine', 'join', 'pdfs', 'combine pdf', 'pdf joiner', 'put pdfs together', 'add pages to pdf', 'pdf binder', 'one pdf'],
+    description: 'PDFs and photos in one PDF, whole or only some of their pages',
+    keywords: ['merge', 'combine', 'join', 'pdfs', 'combine pdf', 'pdf joiner', 'put pdfs together', 'add pages to pdf', 'pdf binder', 'one pdf', 'merge some pages', 'merge pdf and jpg', 'sort pdfs by name'],
     phrases: ['merge pdf files', 'combine multiple pdfs'],
     accepts: ['pdf'],
     popular: true,
@@ -1279,8 +1276,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'split-pdf-by-size',
     name: 'Split PDF by File Size',
     category: 'PDF',
-    description: 'Automatically split a large PDF into chunks under a KB limit',
-    keywords: ['split by size', 'max kb', 'chunk pdf', 'pdf too large to email', 'split large pdf', '25mb email'],
+    description: 'Parts of at most so many MB, such as for e-mail',
+    keywords: ['split by size', 'max kb', 'chunk pdf', 'pdf too large to email', 'split large pdf', '25mb email', 'split pdf by mb', 'split pdf for email', 'pdf under 10mb parts'],
     phrases: ['split pdf by file size'],
     accepts: ['pdf'],
     component: withPreset(PdfSplitTool, { mode: 'size' }),
@@ -1290,44 +1287,44 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'extract-pdf-pages',
     name: 'Extract PDF Pages',
     category: 'PDF',
-    description: 'Keep only specific pages or ranges from a PDF',
-    keywords: ['extract pages', 'keep pages', 'take pages', 'save one page of pdf', 'pull pages', 'copy pages from pdf', 'pages out of pdf'],
+    description: 'Tap the pages you want and get them as a new PDF',
+    keywords: ['extract pages', 'keep pages', 'take pages', 'save one page of pdf', 'pull pages', 'copy pages from pdf', 'pages out of pdf', 'pick pages from pdf', 'select pdf pages'],
     phrases: ['extract pages from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'extract' }),
+    component: withPreset(PdfPagesTool, { action: 'extract' }),
   },
   {
     id: 'pdf-remove',
     slug: 'remove-pdf-pages',
     name: 'Delete PDF Pages',
     category: 'PDF',
-    description: 'Remove unwanted pages from a PDF document',
+    description: 'Tap the pages that should go, and they are gone from the file',
     keywords: ['delete pages', 'remove pages', 'drop pages', 'remove page from pdf', 'cut pages out', 'take out page'],
     phrases: ['delete pages from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'remove' }),
+    component: withPreset(PdfPagesTool, { action: 'remove' }),
   },
   {
     id: 'pdf-reorder',
     slug: 'reorder-pdf-pages',
     name: 'Reorder PDF Pages',
     category: 'PDF',
-    description: 'Rearrange and rotate PDF page thumbnails visually',
-    keywords: ['reorder pages', 'rearrange pages', 'move pages', 'swap pages', 'arrange pdf', 'organise pdf', 'organize pdf', 'sort pdf pages'],
+    description: 'Drag pages to their place, and turn or delete them on the way',
+    keywords: ['reorder pages', 'rearrange pages', 'move pages', 'swap pages', 'arrange pdf', 'organise pdf', 'organize pdf', 'sort pdf pages', 'drag pdf pages', 'pdf organizer', 'pdf page order'],
     phrases: ['reorder pages in a pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'reorder' }),
+    component: withPreset(PdfPagesTool, { action: 'reorder' }),
   },
   {
     id: 'pdf-rotate',
     slug: 'rotate-pdf',
     name: 'Rotate PDF Pages',
     category: 'PDF',
-    description: 'Rotate all or selected PDF pages by 90°, 180°, or 270°',
+    description: 'Turn all pages, or only those you tap',
     keywords: ['rotate pdf', 'turn pdf', 'upside down pdf', 'sideways pdf', 'pdf sideways', 'flip pdf', 'landscape to portrait'],
     phrases: ['rotate pdf pages'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'rotate' }),
+    component: withPreset(PdfPagesTool, { action: 'rotate' }),
   },
   {
     id: 'pdf-reverse',
@@ -1338,7 +1335,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['reverse pdf', 'reverse pages', 'flip order', 'last page first', 'pages in wrong order'],
     phrases: ['reverse pdf page order'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'reverse' }),
+    component: withPreset(PdfPagesTool, { action: 'reverse' }),
   },
   {
     id: 'pdf-duplicate',
@@ -1349,7 +1346,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['duplicate pages', 'clone page', 'repeat page', 'copy a page', 'same page twice'],
     phrases: ['duplicate pages in pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'duplicate' }),
+    component: withPreset(PdfPagesTool, { action: 'duplicate' }),
   },
   {
     id: 'pdf-insert-blank',
@@ -1360,51 +1357,51 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['insert blank', 'add blank page', 'empty page', 'add empty page', 'extra page'],
     phrases: ['insert blank page into pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'insert-blank' }),
+    component: withPreset(PdfPagesTool, { action: 'insert-blank' }),
   },
   {
     id: 'pdf-remove-blank',
     slug: 'remove-blank-pdf-pages',
     name: 'Auto-Remove Blank PDF Pages',
     category: 'PDF',
-    description: 'Detect and strip empty/blank scanned pages automatically',
-    keywords: ['remove blank', 'delete empty pages', 'blank page detector', 'delete white pages', 'empty scan pages'],
+    description: 'Finds empty pages, also in scans, and shows them before they go',
+    keywords: ['remove blank', 'delete empty pages', 'blank page detector', 'delete white pages', 'empty scan pages', 'remove empty pages from scan'],
     phrases: ['auto remove blank pages from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'remove-blank' }),
+    component: withPreset(PdfPagesTool, { action: 'remove-blank' }),
   },
   {
     id: 'pdf-crop',
     slug: 'crop-pdf-pages',
     name: 'Crop PDF Pages',
     category: 'PDF',
-    description: 'Trim margins from every page of a PDF',
-    keywords: ['crop pdf', 'trim margins', 'cropbox', 'remove white border pdf', 'cut pdf margins'],
+    description: 'Drag a frame on the page, or let it find the white edges',
+    keywords: ['crop pdf', 'trim margins', 'cropbox', 'remove white border pdf', 'cut pdf margins', 'auto crop pdf', 'remove white margins', 'crop pdf in mm'],
     phrases: ['crop margins from pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'crop' }),
+    component: withPreset(PdfPagesTool, { action: 'crop' }),
   },
   {
     id: 'pdf-resize',
     slug: 'resize-pdf-pages',
     name: 'Resize PDF Pages (A4 / Letter)',
     category: 'PDF',
-    description: 'Scale all PDF pages to uniform A4, Letter, or Legal paper',
-    keywords: ['resize pdf', 'a4', 'letter', 'scale pdf pages', 'change pdf page size', 'a3 to a4', 'letter to a4'],
+    description: 'All pages on A3, A4, A5, Letter, Legal or your own paper size',
+    keywords: ['resize pdf', 'a4', 'letter', 'scale pdf pages', 'change pdf page size', 'a3 to a4', 'letter to a4', 'pdf to a5', 'pdf to a3', 'custom paper size', 'pdf to legal'],
     phrases: ['resize pdf pages to a4'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'resize' }),
+    component: withPreset(PdfPagesTool, { action: 'resize' }),
   },
   {
     id: 'pdf-nup',
     slug: 'nup-pdf-sheet',
     name: 'N-up Sheet PDF (2-up / 4-up)',
     category: 'PDF',
-    description: 'Combine 2 or 4 PDF pages onto each sheet',
-    keywords: ['n-up', '2-up', '4-up', 'booklet', 'imposition', 'two pages on one sheet', 'multiple pages per sheet', 'handout', '4 slides per page'],
+    description: '2, 4, 6, 9 or 16 pages on a sheet, or a booklet to print and fold',
+    keywords: ['n-up', '2-up', '4-up', 'booklet', 'imposition', 'two pages on one sheet', 'multiple pages per sheet', 'handout', '4 slides per page', 'print booklet', 'pdf booklet', 'fold booklet', '6 pages per sheet', '9 slides per page', '16 pages per sheet', 'save paper', 'pocket notes'],
     phrases: ['put 2 pages per sheet pdf'],
     accepts: ['pdf'],
-    component: withPreset(PdfPageWorkshopTool, { action: 'nup' }),
+    component: withPreset(PdfPagesTool, { action: 'nup' }),
   },
 
   // ================= PDF: EDIT, ANNOTATE, FORMS & SECURITY =================
@@ -1424,11 +1421,11 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'read-pdf-aloud',
     name: 'Read PDF Aloud',
     category: 'PDF',
-    description: 'Hear a PDF page read aloud by your browser',
-    keywords: ['read aloud', 'text to speech pdf', 'tts pdf', 'speak pdf', 'text to speech', 'listen to pdf', 'pdf voice reader'],
+    description: 'Hear a PDF, with the voice and speed you like, and see where it is',
+    keywords: ['read aloud', 'text to speech pdf', 'tts pdf', 'speak pdf', 'text to speech', 'listen to pdf', 'pdf voice reader', 'read pdf to me', 'pdf audiobook', 'pdf speaker', 'hindi pdf reader voice', 'faster pdf reading'],
     phrases: ['read pdf aloud'],
     accepts: ['pdf'],
-    component: studio('pdf', 'read'),
+    component: ReadAloudTool,
   },
   {
     id: 'pdf-annotate',
@@ -1469,12 +1466,12 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'sign-pdf',
     name: 'Sign PDF',
     category: 'PDF',
-    description: 'Draw your signature and place it on a page. This is a visual signature, not a certificate',
-    keywords: ['sign pdf', 'signature', 'e-sign', 'esign', 'electronic signature', 'add signature to pdf', 'sign document'],
+    description: 'Draw, type or photograph your signature and drag it into place. A picture, not a certificate',
+    keywords: ['sign pdf', 'signature', 'e-sign', 'esign', 'electronic signature', 'add signature to pdf', 'sign document', 'digital signature picture', 'type signature', 'signature from photo', 'draw signature', 'sign and save', 'initials on every page'],
     phrases: ['sign a pdf document'],
     accepts: ['pdf'],
     popular: true,
-    component: studio('pdf', 'sign'),
+    component: SignTool,
   },
   {
     id: 'pdf-form',
@@ -1514,8 +1511,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'add-page-numbers',
     name: 'Add Page Numbers to PDF',
     category: 'PDF',
-    description: 'Add customizable page numbers or headers/footers to every page',
-    keywords: ['page numbers', 'number pages', 'header footer pdf', 'add page numbers', 'page no'],
+    description: '1, 1 / 12, i, a or your own words, in any corner, with or without the cover',
+    keywords: ['page numbers', 'number pages', 'header footer pdf', 'add page numbers', 'page no', 'roman page numbers', 'skip first page number', 'page 1 of 10', 'number pdf pages from 5', 'number several pdfs'],
     phrases: ['add page numbers to pdf'],
     accepts: ['pdf'],
     component: withPreset(PdfStampTool, { kind: 'numbers' }),
@@ -1525,8 +1522,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'bates-numbering-pdf',
     name: 'Bates Numbering PDF',
     category: 'PDF',
-    description: 'Stamp sequential legal Bates numbers across PDF pages',
-    keywords: ['bates', 'bates numbering', 'legal numbering', 'case file numbers'],
+    description: 'Case file numbers with your own start, digits and prefix, across several files',
+    keywords: ['bates', 'bates numbering', 'legal numbering', 'case file numbers', 'exhibit numbers', 'number documents for court'],
     phrases: ['add bates numbers to pdf'],
     accepts: ['pdf'],
     component: withPreset(PdfStampTool, { kind: 'bates' }),
@@ -1536,8 +1533,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'watermark-pdf',
     name: 'Watermark PDF',
     category: 'PDF',
-    description: 'Stamp a diagonal text watermark across all pages',
-    keywords: ['watermark pdf', 'stamp pdf', 'confidential', 'draft stamp'],
+    description: 'Words or a logo over the pages, once or all over, on some or all of them',
+    keywords: ['watermark pdf', 'stamp pdf', 'confidential', 'draft stamp', 'logo on pdf', 'add logo to pdf', 'repeat watermark pdf', 'confidential watermark'],
     phrases: ['add watermark to pdf'],
     accepts: ['pdf'],
     component: withPreset(PdfStampTool, { kind: 'watermark' }),
@@ -1559,8 +1556,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'protect-pdf',
     name: 'Protect PDF (AES-256)',
     category: 'PDF',
-    description: 'Lock a PDF with AES-256 password encryption via QPDF WASM',
-    keywords: ['protect pdf', 'password protect', 'lock pdf', 'encrypt', 'add password to pdf', 'secure pdf', 'pdf password'],
+    description: 'A password for your PDFs, and whether they may be printed or copied',
+    keywords: ['protect pdf', 'password protect', 'lock pdf', 'encrypt', 'add password to pdf', 'secure pdf', 'pdf password', 'stop printing pdf', 'prevent copying pdf', 'lock several pdfs'],
     phrases: ['password protect a pdf'],
     accepts: ['pdf'],
     component: withPreset(PdfSecurityTool, { mode: 'protect' }),
@@ -1606,8 +1603,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'PDF to Images',
     category: 'File Conversion',
     categories: ['PDF', 'Images', 'File Conversion'],
-    description: 'Render every PDF page to PNG, JPEG, or WebP in a ZIP',
-    keywords: ['pdf to image', 'pdf to png', 'pdf to jpg', 'pdf to jpeg', 'save pdf as image', 'pdf to picture', 'pdf to photo'],
+    description: 'Pages as PNG, JPG or WebP, one by one, or all in one long picture',
+    keywords: ['pdf to image', 'pdf to png', 'pdf to jpg', 'pdf to jpeg', 'save pdf as image', 'pdf to picture', 'pdf to photo', 'pdf to long image', 'pdf page as picture', 'pdf to jpg 300 dpi', 'one page of pdf as image'],
     phrases: ['convert pdf pages to images'],
     accepts: ['pdf'],
     component: PdfToImagesTool,
@@ -1618,8 +1615,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Images to PDF',
     category: 'File Conversion',
     categories: ['PDF', 'Images', 'File Conversion'],
-    description: 'Combine photos into one PDF in the order you pick',
-    keywords: ['images to pdf', 'photos to pdf', 'jpg to pdf', 'photo to pdf', 'jpeg to pdf', 'png to pdf', 'image to pdf', 'picture to pdf', 'combine photos into one pdf', 'convert image into pdf'],
+    description: 'Photos in one PDF, one or several on a page, with or without a white edge',
+    keywords: ['images to pdf', 'photos to pdf', 'jpg to pdf', 'photo to pdf', 'jpeg to pdf', 'png to pdf', 'image to pdf', 'picture to pdf', 'combine photos into one pdf', 'convert image into pdf', 'multiple photos on one page', '4 photos on one page', 'screenshots to pdf', 'images to a4 pdf'],
     phrases: ['turn images into a pdf'],
     accepts: ['image'],
     popular: true,
@@ -1631,11 +1628,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Scan to PDF',
     category: 'File Conversion',
     categories: ['PDF', 'Images', 'File Conversion'],
-    description: 'Combine scanned page images into a clean A4 PDF',
-    keywords: ['scan to pdf', 'document scan', 'document scanner', 'scan documents', 'photo of document'],
+    description: 'Photos of paper become clean pages: the sheet is found, straightened and made white',
+    keywords: ['scan to pdf', 'document scan', 'document scanner', 'scan documents', 'photo of document', 'camscanner', 'camera to pdf', 'scan with phone', 'scan receipt', 'straighten photo of document', 'whiten paper', 'remove shadow from document', 'homework to pdf'],
     phrases: ['turn scanned photos into pdf'],
     accepts: ['image'],
-    component: ImagesToPdfTool,
+    component: ScanTool,
   },
   {
     id: 'pdf2txt',
@@ -1655,8 +1652,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'PDF to Word (.docx)',
     category: 'File Conversion',
     categories: ['PDF', 'File Conversion'],
-    description: 'Export PDF text into an editable Word .docx document',
-    keywords: ['pdf to word', 'pdf to docx', 'pdf to doc', 'pdf to editable word', 'make pdf editable'],
+    description: 'A Word file with its headings, bold words, lists, tables and pictures',
+    keywords: ['pdf to word', 'pdf to docx', 'pdf to doc', 'pdf to editable word', 'make pdf editable', 'pdf to word with tables', 'pdf to word with images', 'edit pdf in word', 'pdf to google docs'],
     phrases: ['convert pdf to word'],
     accepts: ['pdf'],
     popular: true,
@@ -1682,8 +1679,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'word-to-pdf',
     name: 'Word to PDF',
     category: 'File Conversion',
-    description: 'Turn a Word document into a PDF with its pages, tables and pictures',
-    keywords: ['word to pdf', 'docx to pdf', 'doc to pdf', 'convert word to pdf', 'save word as pdf', 'word pdf converter'],
+    description: 'Word documents as PDFs with their pages, tables and pictures, one or many at once',
+    keywords: ['word to pdf', 'docx to pdf', 'doc to pdf', 'convert word to pdf', 'save word as pdf', 'word pdf converter', 'several word files to pdf', 'batch word to pdf', 'word files to one pdf', 'merge word files into pdf'],
     phrases: ['convert word to pdf', 'turn a docx into a pdf'],
     accepts: [],
     opens: ['docx', 'docm', 'dotx', 'dotm', 'doc', 'rtf'],
@@ -1819,8 +1816,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'powerpoint-to-pdf',
     name: 'PowerPoint to PDF',
     category: 'File Conversion',
-    description: 'Turn every slide of a presentation into a page of a PDF',
-    keywords: ['powerpoint to pdf', 'pptx to pdf', 'ppt to pdf', 'slides to pdf', 'presentation to pdf', 'save slides as pdf'],
+    description: 'Slides as a PDF, 1, 2, 4 or 6 on a page, from one file or many',
+    keywords: ['powerpoint to pdf', 'pptx to pdf', 'ppt to pdf', 'slides to pdf', 'presentation to pdf', 'save slides as pdf', '2 slides per page', '4 slides per page', 'handouts from slides', 'slide handout pdf', 'batch ppt to pdf', 'print slides small'],
     phrases: ['convert powerpoint to pdf', 'turn slides into a pdf'],
     accepts: [],
     opens: ['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm', 'ppt'],
@@ -1869,8 +1866,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'excel-viewer',
     name: 'Excel Viewer',
     category: 'File Conversion',
-    description: 'Open an Excel file without Excel, with its sheets, formulas and colours',
-    keywords: ['excel viewer', 'xlsx viewer', 'xls viewer', 'open xlsx', 'open excel without excel', 'spreadsheet viewer', 'ods viewer', 'view excel file', 'read xlsx', 'see formulas'],
+    description: 'Open and search an Excel file without Excel, with its sheets, formulas and colors',
+    keywords: ['excel viewer', 'xlsx viewer', 'xls viewer', 'open xlsx', 'open excel without excel', 'spreadsheet viewer', 'ods viewer', 'view excel file', 'read xlsx', 'see formulas', 'search in excel', 'find in spreadsheet'],
     phrases: ['open an excel file without excel', 'view a spreadsheet'],
     accepts: [],
     opens: ['xlsx', 'xlsm', 'xltx', 'xltm', 'xls', 'xlsb', 'ods'],
@@ -1882,8 +1879,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'csv-viewer',
     name: 'CSV Viewer',
     category: 'File Conversion',
-    description: 'See a CSV or TSV file as a table, however long it is',
-    keywords: ['csv viewer', 'open csv', 'csv reader', 'tsv viewer', 'view csv online', 'csv table', 'large csv viewer', 'read csv'],
+    description: 'A CSV as a table to search, sort and filter, and save like that',
+    keywords: ['csv viewer', 'open csv', 'csv reader', 'tsv viewer', 'view csv online', 'csv table', 'large csv viewer', 'read csv', 'sort csv', 'filter csv', 'search csv', 'csv rows with a word', 'csv sorter', 'csv filter'],
     phrases: ['open a csv file', 'see a csv as a table'],
     accepts: ['text'],
     opens: ['csv', 'tsv', 'tab'],
@@ -1933,8 +1930,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'excel-to-pdf',
     name: 'Excel to PDF',
     category: 'File Conversion',
-    description: 'Turn a spreadsheet into PDF pages with every column on the page',
-    keywords: ['excel to pdf', 'xlsx to pdf', 'xls to pdf', 'spreadsheet to pdf', 'print excel', 'fit columns on one page', 'csv to pdf'],
+    description: 'Spreadsheets as PDF pages with every column on the page, one or many at once',
+    keywords: ['excel to pdf', 'xlsx to pdf', 'xls to pdf', 'spreadsheet to pdf', 'print excel', 'fit columns on one page', 'csv to pdf', 'several excel files to pdf', 'batch excel to pdf', 'sheets to one pdf'],
     phrases: ['convert excel to pdf', 'print a spreadsheet with all columns on the page'],
     accepts: [],
     opens: ['xlsx', 'xlsm', 'xltx', 'xltm', 'xls', 'xlsb', 'ods', 'csv', 'tsv'],
@@ -2098,8 +2095,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'PDF to PowerPoint (.pptx)',
     category: 'File Conversion',
     categories: ['PDF', 'File Conversion'],
-    description: 'Turn PDF pages into PowerPoint .pptx slides',
-    keywords: ['pdf to ppt', 'pdf to powerpoint', 'pdf to pptx', 'pdf to slides'],
+    description: 'Each page as a slide that looks the same, with words you can change',
+    keywords: ['pdf to ppt', 'pdf to powerpoint', 'pdf to pptx', 'pdf to slides', 'edit slides from pdf'],
     phrases: ['convert pdf to powerpoint'],
     accepts: ['pdf'],
     component: withPreset(PdfExportTool, { format: 'pptx' }),
@@ -2134,8 +2131,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'OCR: Image to Text',
     category: 'PDF',
     categories: ['PDF', 'Images', 'Text', 'File Conversion'],
-    description: 'Extract text from photos or scans locally using Tesseract',
-    keywords: ['ocr', 'image to text', 'tesseract', 'read image text', 'picture to text', 'photo to text', 'copy text from image', 'extract text from photo', 'scan text'],
+    description: 'The words in photos and scans as text to copy, in seven languages',
+    keywords: ['ocr', 'image to text', 'tesseract', 'read image text', 'picture to text', 'photo to text', 'copy text from image', 'extract text from photo', 'scan text', 'ocr hindi', 'ocr tamil', 'ocr malayalam', 'ocr marathi', 'ocr german', 'ocr spanish', 'screenshot to text', 'handout to text', 'photo to notes'],
     phrases: ['extract text from image'],
     accepts: ['image', 'pdf'],
     popular: true,
@@ -2147,8 +2144,8 @@ export const TOOLS: ToolDefinition[] = [
     name: 'OCR to Searchable PDF',
     category: 'PDF',
     categories: ['PDF', 'File Conversion'],
-    description: 'Add an invisible selectable text layer to scanned PDFs',
-    keywords: ['searchable pdf', 'ocr pdf', 'make pdf searchable', 'scanned pdf to text', 'select text in scan'],
+    description: 'A scan whose words can be searched, picked and copied',
+    keywords: ['searchable pdf', 'ocr pdf', 'make pdf searchable', 'scanned pdf to text', 'select text in scan', 'ocr scanned pdf', 'copy text from scanned pdf'],
     phrases: ['make scanned pdf searchable'],
     accepts: ['pdf', 'image'],
     component: withPreset(PdfOcrTool, { mode: 'searchable-pdf' }),
@@ -2172,31 +2169,31 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'compress-image',
     name: 'Compress Image',
     category: 'Images',
-    description: 'Shrink photos to a target KB size or quality with live preview',
-    keywords: ['compress image', 'shrink photo', 'reduce image size', 'kb', 'reduce photo size', 'photo size reducer', 'make photo smaller', 'compress jpeg', 'compress jpg', 'compress photo', 'image under 100kb', 'reduce kb', 'mb to kb photo'],
+    description: 'Make photos and GIFs smaller, or bring them under a size such as 50 KB',
+    keywords: ['compress image', 'shrink photo', 'reduce image size', 'kb', 'reduce photo size', 'photo size reducer', 'make photo smaller', 'compress jpeg', 'compress jpg', 'compress photo', 'image under 100kb', 'reduce kb', 'mb to kb photo', 'compress image to 20kb', 'compress image to 50kb', 'compress image to 100kb', 'compress gif', 'reduce gif size', 'compress png', 'make gif smaller', 'photo under 1mb'],
     phrases: ['compress an image', 'reduce photo to 200kb', 'compress image to 50kb'],
     accepts: ['image'],
     popular: true,
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 72 }),
+    component: withPreset(PicturesTool, { focus: 'compress', q: 72 }),
   },
   {
     id: 'img-resize',
     slug: 'resize-image',
     name: 'Resize Image',
     category: 'Images',
-    description: 'Set a new pixel width while preserving aspect ratio',
-    keywords: ['resize image', 'dimensions', 'width', 'pixels', 'scale', 'picture resizer', 'photo resizer', 'change photo dimensions', 'resize for instagram', 'change resolution', 'make image bigger'],
+    description: 'Set the width and height in pixels, percent, cm or inches, or pick a ready size',
+    keywords: ['resize image', 'dimensions', 'width', 'pixels', 'scale', 'picture resizer', 'photo resizer', 'change photo dimensions', 'resize for instagram', 'change resolution', 'make image bigger', 'resize by percent', 'resize in cm', 'image height', 'whatsapp status size', 'instagram post size', 'story size', 'youtube thumbnail size', 'resize gif', 'resize photo in inches', 'image size changer'],
     phrases: ['resize an image'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 90 }),
+    component: withPreset(PicturesTool, { focus: 'resize', q: 90 }),
   },
   {
     id: 'img-crop',
     slug: 'crop-image',
     name: 'Crop Image',
     category: 'Images',
-    description: 'Trim image edges with percentage sliders',
-    keywords: ['crop image', 'trim photo', 'cut image', 'cut photo', 'crop picture', 'square photo'],
+    description: 'Drag a frame on the photo: free, square, 4:5, 16:9 or a circle',
+    keywords: ['crop image', 'trim photo', 'cut image', 'cut photo', 'crop picture', 'square photo', 'crop to circle', 'round photo', 'circle crop', 'crop 4:5', 'crop 16:9', 'crop 1:1', 'aspect ratio crop', 'profile picture', 'dp maker'],
     phrases: ['crop a photo'],
     accepts: ['image'],
     component: CropImageTool,
@@ -2206,11 +2203,11 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'rotate-and-flip-image',
     name: 'Rotate & Flip Image',
     category: 'Images',
-    description: 'Rotate 90°/180°/270° or mirror an image horizontally',
-    keywords: ['rotate image', 'flip image', 'mirror photo', 'mirror image', 'turn photo', 'photo sideways', 'flip photo'],
+    description: 'Turn photos left or right, or flip them',
+    keywords: ['rotate image', 'flip image', 'mirror photo', 'mirror image', 'turn photo', 'photo sideways', 'flip photo', 'flip vertical', 'upside down photo', 'rotate left', 'rotate right'],
     phrases: ['rotate or flip an image', 'mirror image'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'png', q: 92 }),
+    component: withPreset(PicturesTool, { focus: 'turn', q: 92 }),
   },
   {
     id: 'img-bw',
@@ -2221,18 +2218,18 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['black and white', 'grayscale', 'greyscale', 'monochrome', 'b&w photo', 'remove colour', 'colour to black and white'],
     phrases: ['make photo black and white'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 92, gray: true }),
+    component: withPreset(PicturesTool, { focus: 'gray', q: 92 }),
   },
   {
     id: 'img-wm',
     slug: 'watermark-image',
     name: 'Watermark Image',
     category: 'Images',
-    description: 'Add a custom text watermark to photos',
-    keywords: ['watermark image', 'stamp photo', 'copyright photo', 'name on photo'],
+    description: 'Put your name or logo on photos, in one corner or all over',
+    keywords: ['watermark image', 'stamp photo', 'copyright photo', 'name on photo', 'logo on photo', 'add logo to photo', 'photo watermark', 'signature on photo', 'repeat watermark', 'text on corner of photo'],
     phrases: ['add watermark to image'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'png', q: 92 }),
+    component: withPreset(PicturesTool, { focus: 'mark', q: 92 }),
   },
   {
     id: 'img-exif',
@@ -2243,7 +2240,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['strip exif', 'remove metadata', 'gps', 'privacy photo', 'remove location from photo', 'photo details', 'delete photo data'],
     phrases: ['remove exif metadata from photo'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 92 }),
+    component: withPreset(PicturesTool, { focus: 'strip', q: 92 }),
   },
 
   // ================= PHOTOS: ONE CHANGE AT A TIME, OUT OF THE STUDIOS =================
@@ -2747,7 +2744,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to jpg', 'to jpeg', 'png to jpg', 'webp to jpg', 'png to jpeg', 'jfif to jpg', 'convert photo to jpg', 'avif to jpg', 'psd to jpg', 'tiff to jpg'],
     phrases: ['convert image to jpg'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 90 }),
+    component: withPreset(PicturesTool, { fmt: 'jpeg', q: 90 }),
   },
   {
     id: 'img-png',
@@ -2759,7 +2756,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to png', 'jpg to png', 'webp to png', 'jpeg to png', 'svg to png', 'heic to png', 'avif to png'],
     phrases: ['convert image to png'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'png' }),
+    component: withPreset(PicturesTool, { fmt: 'png' }),
   },
   {
     id: 'img-webp',
@@ -2772,7 +2769,7 @@ export const TOOLS: ToolDefinition[] = [
     phrases: ['convert image to webp'],
     accepts: ['image'],
     popular: true,
-    component: withPreset(ImageConvertTool, { fmt: 'webp', q: 85 }),
+    component: withPreset(PicturesTool, { fmt: 'webp', q: 85 }),
   },
   {
     id: 'img-avif',
@@ -2784,7 +2781,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to avif', 'avif encoder', 'jpg to avif'],
     phrases: ['convert image to avif'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'avif', q: 75 }),
+    component: withPreset(PicturesTool, { fmt: 'avif', q: 75 }),
   },
   {
     id: 'img-gif',
@@ -2796,7 +2793,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to gif', 'png to gif', 'jpg to gif'],
     phrases: ['convert image to gif'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'gif' }),
+    component: withPreset(PicturesTool, { fmt: 'gif' }),
   },
   {
     id: 'img-bmp',
@@ -2808,7 +2805,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to bmp', 'bitmap'],
     phrases: ['convert image to bmp'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'bmp' }),
+    component: withPreset(PicturesTool, { fmt: 'bmp' }),
   },
   {
     id: 'img-ico',
@@ -2820,7 +2817,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to ico', 'windows icon', 'png to ico', 'exe icon'],
     phrases: ['convert image to ico'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'ico' }),
+    component: withPreset(PicturesTool, { fmt: 'ico' }),
   },
   {
     id: 'img-icns',
@@ -2832,7 +2829,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to icns', 'mac icon'],
     phrases: ['convert image to icns'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'icns' }),
+    component: withPreset(PicturesTool, { fmt: 'icns' }),
   },
   {
     id: 'img-tiff',
@@ -2844,7 +2841,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to tiff', 'to tif', 'jpg to tiff', 'print format'],
     phrases: ['convert image to tiff'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'tiff' }),
+    component: withPreset(PicturesTool, { fmt: 'tiff' }),
   },
   {
     id: 'img-psd',
@@ -2856,7 +2853,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to psd', 'photoshop', 'jpg to psd'],
     phrases: ['convert image to psd'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'psd' }),
+    component: withPreset(PicturesTool, { fmt: 'psd' }),
   },
   {
     id: 'img-tga',
@@ -2868,7 +2865,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to tga', 'targa'],
     phrases: ['convert image to tga'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'tga' }),
+    component: withPreset(PicturesTool, { fmt: 'tga' }),
   },
   {
     id: 'img-qoi',
@@ -2880,7 +2877,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to qoi', 'quite ok image'],
     phrases: ['convert image to qoi'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'qoi' }),
+    component: withPreset(PicturesTool, { fmt: 'qoi' }),
   },
   {
     id: 'img-pnm',
@@ -2892,7 +2889,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['to pnm', 'to ppm'],
     phrases: ['convert image to ppm'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'pnm' }),
+    component: withPreset(PicturesTool, { fmt: 'pnm' }),
   },
   {
     id: 'img-svg',
@@ -2900,11 +2897,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Image to SVG',
     category: 'File Conversion',
     categories: ['Images', 'File Conversion'],
-    description: 'Wrap an image cleanly inside a scalable SVG container',
+    description: 'Put a photo inside an SVG file, as it is',
     keywords: ['to svg', 'jpg to svg'],
     phrases: ['convert image to svg'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'svg' }),
+    component: withPreset(PicturesTool, { fmt: 'svg' }),
   },
   {
     id: 'img-b64',
@@ -2916,7 +2913,7 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['image to base64', 'data url'],
     phrases: ['convert image to base64'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'base64' }),
+    component: withPreset(PicturesTool, { fmt: 'base64' }),
   },
   {
     id: 'heic2jpg',
@@ -2928,40 +2925,40 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['heic', 'heif', 'iphone photo', 'heic to jpg', 'iphone photo to jpg', 'heic converter', 'heic to jpeg', 'open heic'],
     phrases: ['convert heic to jpg'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', q: 92, heic: true }),
+    component: withPreset(PicturesTool, { fmt: 'jpeg', q: 92, heic: true }),
   },
   {
     id: 'gif-maker',
     slug: 'gif-maker',
     name: 'GIF Maker (Animated GIF)',
     category: 'Images',
-    description: 'Combine multiple images into an animated GIF with custom FPS',
-    keywords: ['gif maker', 'animated gif', 'images to gif', 'make a gif', 'photos to gif', 'create gif'],
+    description: 'Turn pictures into a moving GIF, with your own speed, size and order',
+    keywords: ['gif maker', 'animated gif', 'images to gif', 'make a gif', 'photos to gif', 'create gif', 'slideshow gif', 'boomerang gif', 'gif speed', 'gif loop', 'gif from photos'],
     phrases: ['make animated gif from images'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'gif' }),
+    component: withPreset(AnimationTool, { mode: 'gif' }),
   },
   {
     id: 'apng-maker',
     slug: 'apng-maker',
     name: 'APNG Maker (Animated PNG)',
     category: 'Images',
-    description: 'Build lossless animated PNGs from frame images via upng-js',
-    keywords: ['apng', 'animated png'],
+    description: 'Turn pictures into a moving PNG with all its colors and see-through parts',
+    keywords: ['apng', 'animated png', 'transparent animation', 'animated sticker', 'apng loop'],
     phrases: ['make animated png'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'apng' }),
+    component: withPreset(AnimationTool, { mode: 'apng' }),
   },
   {
     id: 'sprite-sheet',
     slug: 'sprite-sheet-builder',
     name: 'Sprite Sheet Builder',
     category: 'Images',
-    description: 'Stitch frame images horizontally into a game sprite sheet',
-    keywords: ['sprite sheet', 'spritesheet', 'game sprites', 'css sprites'],
+    description: 'Put pictures on one sheet in rows and columns, with CSS and JSON',
+    keywords: ['sprite sheet', 'spritesheet', 'game sprites', 'css sprites', 'texture atlas', 'sprite atlas', 'sprite sheet json', 'phaser atlas', 'combine icons'],
     phrases: ['create sprite sheet from images'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'sprite' }),
+    component: withPreset(AnimationTool, { mode: 'sprite' }),
   },
   {
     id: 'gif-frames',
@@ -2972,29 +2969,29 @@ export const TOOLS: ToolDefinition[] = [
     keywords: ['extract gif', 'gif frames', 'split gif', 'gif to png'],
     phrases: ['extract frames from gif'],
     accepts: ['image'],
-    component: withPreset(AnimationStudioTool, { mode: 'extract' }),
+    component: withPreset(AnimationTool, { mode: 'extract' }),
   },
   {
     id: 'palette',
     slug: 'color-palette-from-image',
     name: 'Color Palette from Image',
     category: 'Images',
-    description: 'Extract dominant hex colors from any image',
-    keywords: ['palette', 'extract colors', 'dominant colors', 'colour palette', 'what colour is this', 'colours in photo', 'color scheme'],
+    description: 'The main colors of a photo, and the exact color of any spot you tap',
+    keywords: ['palette', 'extract colors', 'dominant colors', 'colour palette', 'what colour is this', 'colours in photo', 'color scheme', 'color picker from image', 'pick color from photo', 'eyedropper', 'hex from image', 'image color picker', 'brand colors from logo', 'css colors from image'],
     phrases: ['get color palette from image'],
     accepts: ['image'],
-    component: ColorPaletteTool,
+    component: PaletteTool,
   },
   {
     id: 'favicon',
     slug: 'favicon-pack',
     name: 'Favicon Pack Generator',
     category: 'Images',
-    description: 'Generate multi-size PNGs, favicon.ico & site.webmanifest in a ZIP',
-    keywords: ['favicon', 'ico', 'app icon', 'webmanifest', 'website icon', 'site icon', 'browser tab icon'],
+    description: 'Every icon a website needs from one logo, with the lines to paste',
+    keywords: ['favicon', 'ico', 'app icon', 'webmanifest', 'website icon', 'site icon', 'browser tab icon', 'favicon generator', 'favicon ico', 'apple touch icon', 'png to favicon', 'pwa icons', 'favicon html'],
     phrases: ['create favicon pack from logo'],
     accepts: ['image'],
-    component: FaviconPackTool,
+    component: FaviconTool,
   },
   {
     id: 'passport',
@@ -3037,8 +3034,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'clean-text',
     name: 'Clean Text',
     category: 'Text',
-    description: 'Strip extra spaces, line breaks, HTML tags & non-ASCII characters',
-    keywords: ['clean text', 'strip html', 'remove spaces', 'remove line breaks', 'remove extra spaces', 'paste as plain text', 'remove formatting', 'fix pdf copy'],
+    description: 'Take extra spaces, hidden characters, HTML, emoji and curly quotes out of a pasted text',
+    keywords: ['clean text', 'strip html', 'html to text', 'remove spaces', 'remove line breaks', 'remove extra spaces', 'paste as plain text', 'remove formatting', 'fix pdf copy', 'remove emoji', 'zero width space', 'hidden characters', 'invisible characters', 'straight quotes', 'remove accents', 'remove links from text'],
     phrases: ['clean messy text'],
     accepts: ['text'],
     component: CleanTextTool,
@@ -3048,8 +3045,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'line-tools',
     name: 'Line Tools',
     category: 'Text',
-    description: 'Deduplicate, sort, reverse, number & remove empty lines',
-    keywords: ['sort lines', 'deduplicate', 'unique lines', 'reverse lines', 'remove duplicates from list', 'alphabetical order', 'sort list', 'a to z', 'number lines'],
+    description: 'Sort, shuffle, number and dedupe lines, add text to each, or join and split them',
+    keywords: ['sort lines', 'deduplicate', 'unique lines', 'reverse lines', 'remove duplicates from list', 'alphabetical order', 'sort list', 'a to z', 'number lines', 'shuffle list', 'count duplicates', 'add text to each line', 'lines to comma separated', 'comma separated to lines', 'join lines', 'split text into lines', 'sort numbers'],
     phrases: ['remove duplicate lines'],
     accepts: ['text'],
     component: LineToolsTool,
@@ -3071,8 +3068,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'base64-encode-and-decode',
     name: 'Base64 Encode & Decode',
     category: 'Text',
-    description: 'Encode UTF-8 text to Base64 or decode Base64 strings',
-    keywords: ['base64', 'encode', 'decode', 'base64 decoder', 'base64 to text'],
+    description: 'Text, pictures and files to Base64 and back',
+    keywords: ['base64', 'base64 decode', 'base64 encode', 'image to base64', 'base64 to image', 'file to base64', 'base64 to pdf', 'base64 to file', 'data uri', 'data url', 'base64url'],
     phrases: ['decode base64 string'],
     accepts: ['text'],
     component: Base64Tool,
@@ -3082,8 +3079,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'url-encode-and-decode',
     name: 'URL Encode & Decode',
     category: 'Text',
-    description: 'Percent-encode or decode URLs and query parameters',
-    keywords: ['url encode', 'url decode', 'percent encode', 'url decoder', 'percent decode', '%20'],
+    description: 'Encode or decode a link, and take it apart into its parts',
+    keywords: ['url encode', 'url decode', 'percent encode', 'url decoder', 'percent decode', '%20', 'encode link', 'url parser', 'query string', 'url parameters', 'utm parameters', 'split url'],
     phrases: ['decode url string'],
     accepts: ['text'],
     component: UrlEncodeTool,
@@ -3095,8 +3092,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'hash-generator',
     name: 'Hash Generator',
     category: 'Developer',
-    description: 'Compute SHA-1, SHA-256, SHA-384 & SHA-512 hashes locally',
-    keywords: ['hash', 'sha256', 'sha512', 'checksum', 'sha1', 'hash calculator', 'file checksum', 'hash text'],
+    description: 'MD5, SHA-1, SHA-256 and SHA-512 of a text or a file of any size, checked against yours',
+    keywords: ['hash', 'md5', 'sha256', 'sha512', 'checksum', 'sha1', 'sha384', 'hmac', 'hash calculator', 'file checksum', 'verify download', 'md5 of a file', 'sha256 of a file', 'compare checksum', 'hash text'],
     phrases: ['generate sha256 hash'],
     accepts: ['text'],
     component: HashGeneratorTool,
@@ -3116,8 +3113,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'jwt-decoder',
     name: 'JWT Decoder',
     category: 'Developer',
-    description: 'Inspect JWT headers & payloads offline',
-    keywords: ['jwt', 'json web token', 'decode jwt', 'jwt parser', 'read token'],
+    description: 'What a JWT says, when it ends, and whether its signature is genuine',
+    keywords: ['jwt', 'json web token', 'decode jwt', 'jwt parser', 'read token', 'jwt expired', 'verify jwt', 'jwt signature', 'bearer token', 'access token'],
     phrases: ['decode a jwt token'],
     accepts: ['text'],
     popular: true,
@@ -3128,8 +3125,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'timestamp-converter',
     name: 'Timestamp Converter',
     category: 'Developer',
-    description: 'Convert Unix epoch seconds/ms to UTC & local dates',
-    keywords: ['unix', 'epoch', 'timestamp', 'epoch converter', 'unix time', 'unix to date', 'date to unix'],
+    description: 'Unix time to a date and a date to Unix time, in any time zone',
+    keywords: ['unix', 'epoch', 'timestamp', 'epoch converter', 'unix time', 'unix to date', 'date to unix', 'date to timestamp', 'milliseconds to date', 'iso 8601', 'epoch to ist'],
     phrases: ['convert unix timestamp'],
     component: TimestampConverterTool,
   },
@@ -3138,8 +3135,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'regex-tester',
     name: 'Regex Tester',
     category: 'Developer',
-    description: 'Test regular expressions and inspect matches live',
-    keywords: ['regex', 'regexp', 'regular expression', 'test regex', 'regex checker'],
+    description: 'See what a pattern matches in your text, with groups, replacing and ready-made patterns',
+    keywords: ['regex', 'regexp', 'regular expression', 'test regex', 'regex checker', 'regex replace', 'find and replace', 'extract emails', 'extract links from text', 'extract phone numbers', 'capture groups', 'pattern match'],
     phrases: ['test a regex pattern'],
     accepts: ['text'],
     component: RegexTesterTool,
@@ -3172,8 +3169,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'color-contrast-checker',
     name: 'Color Contrast Checker',
     category: 'Developer',
-    description: 'Check WCAG AA & AAA contrast ratios for foreground/background pairs',
-    keywords: ['contrast', 'wcag', 'accessibility', 'colour contrast', 'color accessibility', 'readable text colour'],
+    description: 'WCAG contrast of two colors for text, large text and icons, with the nearest color that passes',
+    keywords: ['contrast', 'wcag', 'accessibility', 'colour contrast', 'color accessibility', 'readable text colour', 'contrast ratio', 'aa aaa', 'accessible color', 'text on background color'],
     phrases: ['check color contrast'],
     component: ColorContrastTool,
   },
@@ -3184,8 +3181,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'percentage-calculator',
     name: 'Percentage Calculator',
     category: 'Calculators',
-    description: 'Calculate X% of Y and percentage ratios',
-    keywords: ['percentage', 'percent', '%', 'percentage increase', 'percentage change', 'marks percentage', 'percent calculator'],
+    description: 'A share, an increase or decrease, a percentage added or taken off, or the whole from a part',
+    keywords: ['percentage', 'percent', '%', 'percentage increase', 'percentage decrease', 'percentage change', 'percent difference', 'marks percentage', 'percent calculator', 'add percent', 'percent off', 'reverse percentage', 'what percent is'],
     phrases: ['what is 15% of 200'],
     component: PercentageCalcTool,
   },
@@ -3206,8 +3203,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'emi-calculator',
     name: 'EMI Calculator',
     category: 'Calculators',
-    description: 'Monthly loan EMI, total interest & total payment',
-    keywords: ['emi', 'loan', 'mortgage', 'loan calculator', 'car loan', 'home loan', 'monthly payment', 'instalment'],
+    description: 'Monthly EMI of a loan, its total interest, and what paying extra saves',
+    keywords: ['emi', 'loan', 'mortgage', 'loan calculator', 'car loan', 'home loan', 'personal loan', 'monthly payment', 'instalment', 'loan prepayment', 'part payment', 'amortization schedule', 'loan table', 'interest on loan'],
     phrases: ['calculate loan emi'],
     component: EmiCalcTool,
   },
@@ -3236,8 +3233,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'unit-converter',
     name: 'Unit Converter',
     category: 'Calculators',
-    description: 'Convert Length, Weight & Data Storage units',
-    keywords: ['unit converter', 'km to miles', 'kg to lb', 'mb to gb', 'cm to inches', 'inches to cm', 'feet to cm', 'metres to feet', 'kg to pounds', 'length converter', 'weight converter'],
+    description: 'Length, weight, temperature, area and land, volume, speed, time, data, energy and pressure',
+    keywords: ['unit converter', 'km to miles', 'kg to lb', 'mb to gb', 'cm to inches', 'inches to cm', 'feet to cm', 'metres to feet', 'kg to pounds', 'celsius to fahrenheit', 'fahrenheit to celsius', 'temperature converter', 'acre to square feet', 'acre to gunta', 'cent to square feet', 'hectare to acre', 'gaj to square feet', 'cups to ml', 'litres to gallons', 'kmph to mph', 'kwh to joules', 'calories to kj', 'psi to bar', 'mbps to mb', 'tola to gram', 'quintal to kg', 'length converter', 'weight converter', 'area converter', 'speed converter'],
     phrases: ['convert units'],
     component: UnitConverterTool,
   },
@@ -3256,20 +3253,20 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'sip-calculator',
     name: 'SIP Calculator',
     category: 'Calculators',
-    description: 'Estimate mutual fund SIP returns over time',
-    keywords: ['sip', 'mutual fund', 'investment', 'mutual fund calculator', 'sip return', 'monthly investment'],
+    description: 'What a monthly SIP grows to, with a yearly raise, or what you need for a goal',
+    keywords: ['sip', 'mutual fund', 'investment', 'mutual fund calculator', 'sip return', 'monthly investment', 'step up sip', 'goal sip', 'how much to invest', 'retirement savings', 'lumpsum and sip'],
     phrases: ['calculate sip returns'],
-    component: withPreset(SipCompoundTool, { mode: 'sip' }),
+    component: SipTool,
   },
   {
     id: 'ci',
     slug: 'compound-interest',
     name: 'Compound Interest',
     category: 'Calculators',
-    description: 'Calculate compound interest growth on a lump sum',
-    keywords: ['compound interest', 'interest', 'fd calculator', 'fixed deposit', 'savings interest'],
+    description: 'What a fixed or recurring deposit grows to, with interest added yearly to monthly',
+    keywords: ['compound interest', 'interest', 'fd calculator', 'fixed deposit', 'rd calculator', 'recurring deposit', 'savings interest', 'fd maturity', 'quarterly compounding', 'bank deposit', 'post office deposit'],
     phrases: ['calculate compound interest'],
-    component: withPreset(SipCompoundTool, { mode: 'ci' }),
+    component: CompoundTool,
   },
   {
     id: 'discount',
@@ -3286,8 +3283,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'bmi-calculator',
     name: 'BMI Calculator',
     category: 'Calculators',
-    description: 'Body Mass Index from weight (kg) & height (cm)',
-    keywords: ['bmi', 'body mass index', 'weight check', 'healthy weight'],
+    description: 'Your BMI in kg or pounds, and the healthy weight for your height',
+    keywords: ['bmi', 'body mass index', 'weight check', 'healthy weight', 'ideal weight', 'bmi in pounds', 'bmi feet inches', 'bmi for indians', 'overweight'],
     phrases: ['calculate bmi'],
     component: BmiCalcTool,
   },
@@ -3318,8 +3315,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'cgpa-to-percentage',
     name: 'CGPA to Percentage',
     category: 'Student',
-    description: 'Convert CGPA to percentage with customizable multiplier',
-    keywords: ['cgpa', 'gpa', 'percentage', 'sgpa to percentage', 'gpa to percentage'],
+    description: 'CGPA to percentage and back by your university\'s rule, or worked out from your grades',
+    keywords: ['cgpa', 'gpa', 'percentage', 'sgpa to percentage', 'gpa to percentage', 'percentage to cgpa', 'cgpa calculator', 'sppu cgpa', 'mumbai university cgpa', 'vtu cgpa', 'cbse cgpa', 'credits and grade points'],
     phrases: ['convert cgpa to percentage'],
     component: CgpaTool,
   },
@@ -3338,8 +3335,8 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'citation-generator',
     name: 'Citation Generator',
     category: 'Student',
-    description: 'Format APA, MLA, and Chicago citations',
-    keywords: ['citation', 'apa', 'mla', 'chicago', 'bibliography', 'reference generator', 'bibliography maker', 'cite a website', 'works cited', 'references'],
+    description: 'APA, MLA, Chicago, Harvard and IEEE for websites, books, journals and videos, with your own list',
+    keywords: ['citation', 'apa', 'mla', 'chicago', 'harvard', 'ieee', 'bibliography', 'reference generator', 'bibliography maker', 'cite a website', 'cite a book', 'cite a journal', 'cite a youtube video', 'works cited', 'references', 'in text citation', 'apa 7'],
     phrases: ['generate apa citation'],
     component: CitationTool,
   },
@@ -3359,11 +3356,11 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Exam Photo & Signature',
     category: 'Student',
     categories: ['Student', 'Images'],
-    description: 'Resize and compress exam photos/signatures to exact KB & width',
-    keywords: ['exam photo', 'signature', '20kb', '50kb', 'upload photo', 'photo for ssc form', 'upload photo 20kb to 50kb', 'upsc photo', 'neet photo', 'jee photo', 'online form photo'],
+    description: 'A photo or signature at the size and between the KB your form asks for',
+    keywords: ['exam photo', 'signature', '20kb', '50kb', 'upload photo', 'photo for ssc form', 'upload photo 20kb to 50kb', 'upsc photo', 'neet photo', 'jee photo', 'online form photo', 'signature 10kb to 20kb', 'photo 20kb to 50kb', 'signature resize', 'ibps photo', 'ssc signature', 'bank exam photo', 'photo with name and date', 'signature white background', '200x230', '140x60', 'passport photo in kb'],
     phrases: ['resize exam photo under 50kb'],
     accepts: ['image'],
-    component: withPreset(ImageConvertTool, { fmt: 'jpeg', kb: 40, width: 300 }),
+    component: ExamTool,
   },
 
   // ================= UTILITIES =================
@@ -3372,19 +3369,19 @@ export const TOOLS: ToolDefinition[] = [
     slug: 'qr-code',
     name: 'QR Code Generator',
     category: 'Utilities',
-    description: 'Generate downloadable PNG QR codes for any link or text',
-    keywords: ['qr', 'qr code', 'barcode', 'link to qr', 'qr maker', 'qr generator'],
+    description: 'QR codes for links, Wi-Fi, contacts, UPI and WhatsApp, and real barcodes',
+    keywords: ['qr', 'qr code', 'barcode', 'link to qr', 'qr maker', 'qr generator', 'wifi qr code', 'wifi qr', 'vcard qr', 'contact qr code', 'upi qr', 'upi qr code', 'whatsapp qr', 'whatsapp link qr', 'barcode generator', 'barcode maker', 'ean 13', 'code 128', 'product barcode', 'bulk qr codes', 'qr code with logo', 'qr svg', 'visiting card qr', 'payment qr'],
     phrases: ['make a qr code'],
     popular: true,
-    component: QrCodeTool,
+    component: CodeTool,
   },
   {
     id: 'pw',
     slug: 'password-generator',
     name: 'Password Generator',
     category: 'Utilities',
-    description: 'Cryptographically random passwords via Web Crypto',
-    keywords: ['password', 'random password', 'strong password', 'password maker', 'secure password'],
+    description: 'A strong random password, or words that are easy to remember',
+    keywords: ['password', 'random password', 'strong password', 'password maker', 'secure password', 'passphrase', 'memorable password', 'diceware', 'password strength', 'bulk passwords', 'random string'],
     phrases: ['generate a strong password'],
     component: PasswordGenTool,
   },

@@ -1,4 +1,4 @@
-import { expect, test as base, type Download, type Page } from '@playwright/test';
+import { expect, test as base, type Download, type Locator, type Page } from '@playwright/test';
 import fs from 'node:fs/promises';
 import { file } from './fixtures';
 
@@ -26,6 +26,8 @@ export const body = (page: Page) => page.locator('.tool-body').first();
 /** The tool's own file input. */
 export const drop = (page: Page, ...names: string[]) => page.locator('.dropzone input[type=file]').first().setInputFiles(names.map(file));
 export const run = (page: Page, name?: string | RegExp) => (name ? body(page).getByRole('button', { name }) : body(page).locator('button.btn')).first().click();
+/** Where something is once it stands still. The tool slides aside when the first file comes, so a place measured too early is somewhere else a moment later. */
+export async function still(l: Locator) { await l.scrollIntoViewIfNeeded(); let was = '', b = (await l.boundingBox())!; for (let i = 0; i < 60 && JSON.stringify(b) !== was; i++) { was = JSON.stringify(b); await l.page().waitForTimeout(150); b = (await l.boundingBox())!; } return b; }
 /** What a stat card says, by its label. */
 export const stat = (page: Page, label: string) => page.locator('.stat-card', { has: page.locator('.stat-label', { hasText: new RegExp(`^${label}$`, 'i') }) }).locator('.stat-val');
 export const warn = (page: Page) => page.locator('.notice.warn');

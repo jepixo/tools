@@ -169,8 +169,9 @@ export class Solver {
   free(s: State) { this.card.free(...s.l, ...s.sparks.flatMap((x) => x.l)); }
   drop() { this.sparks.forEach((x) => x.its.drop()); this.sparks.clear(); this.card.free(this.v, this.d, this.carried, this.mid, this.f, this.curl, this.blank, this.whirls, this.busy, this.soon, this.last?.g, ...this.levels.flatMap((l) => [l.p, l.solid])); }
 
+  /** Counts how often it began anew, so that nobody takes step 30 of now for step 30 of before a change. */ begun = 0;
   step(s: Scene, dt: number) {
-    const c = this.card, { n, m, h } = this, ph = s.physics, b = s.box, fly = () => { this.fly(s, dt); this.steps++; this.time += dt; };
+    if (!this.steps) this.begun++; const c = this.card, { n, m, h } = this, ph = s.physics, b = s.box, fly = () => { this.fly(s, dt); this.steps++; this.time += dt; };
     // Sparks alone need no work on the air, and neither does a fire that has not started.
     this.full ||= s.emitters.some((e) => e.on > 0) || s.forces.length > 0; if (!this.full) { fly(); return; }
     const on = Number, LO = [on(!b.sides), on(!b.floor), on(!b.sides)], HI = [on(!b.sides), on(!b.top), on(!b.sides)], UP = b.fine, solid = s.solids.length > 0, D = solid ? '#define SOLID\n' : '';

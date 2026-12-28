@@ -42,7 +42,7 @@ title: "Video"
 | Green Screen Remover | Take out a green or blue screen and put a colour, a picture or another video behind it |
 | Transparent Video | Cut out a colour, the dark parts or round corners, and save a see-through WebM, GIF or PNGs |
 | Burn In Subtitles | Load an SRT or VTT file, or type the lines, and write them into the picture for good |
-| Text on Video | Write on a video, drag the words where they belong and let them fade, pop or type in |
+| Text on Video | Write on a video, one text or several, each with its own time, place and look |
 | Logo & Watermark on Video | Put your logo in a corner or anywhere else, as large and as faint as you like |
 | Picture in Picture | Lay a small video or photo over a large one, for reactions, gameplay and tutorials |
 | Photo Slideshow | Turn photos and clips into a video with transitions, a slow zoom and music |

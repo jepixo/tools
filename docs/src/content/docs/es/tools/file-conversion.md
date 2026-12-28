@@ -14,16 +14,16 @@ title: "Conversión de archivos"
 | GIF a video | Convierte un GIF, WebP o APNG animado en un MP4 que se ve en todas partes |
 | Video a imágenes | Guarda una imagen cada pocos segundos, o todas, en JPG o PNG dentro de un ZIP |
 | Diapositivas a video o GIF | Convierte un PowerPoint o PDF en MP4 o GIF, con transiciones y música si quieres |
-| Convertir audio a WAV | Convierte MP3, OGG, FLAC, M4A o WebM a WAV PCM de 16 bits |
-| Convertidor de audio (WAV, M4A, Opus) | Convierte cualquier sonido a WAV, M4A u Opus, con la profundidad, frecuencia o calidad que necesites |
-| Extraer audio de video | Saca el sonido de un MP4, MOV, MKV, AVI o WebM y guárdalo como WAV, M4A u Opus |
-| PDF a imágenes | Cada página en PNG, JPEG o WebP dentro de un ZIP |
-| Imágenes a PDF | Une fotos en un PDF en el orden que elijas |
-| Escaneo a PDF | Convierte imágenes escaneadas en un PDF A4 limpio |
+| Convertir audio a WAV | Convierte MP3, M4A, OGG, FLAC y otros sonidos en WAV, uno o muchos |
+| Convertidor de audio (MP3, WAV, M4A) | Convierte sonidos y películas en MP3, WAV, M4A u Opus, uno o muchos a la vez |
+| Extraer audio de video | Saca el sonido de vídeos y guárdalo en MP3, WAV, M4A u Opus |
+| PDF a imágenes | Páginas en PNG, JPG o WebP, una a una o en una sola imagen larga |
+| Imágenes a PDF | Fotos en un PDF, una o varias por página, con o sin borde blanco |
+| Escaneo a PDF | Fotos de papeles como páginas limpias: hoja encontrada, enderezada y blanca |
 | PDF a texto | Extrae todo el texto legible |
-| PDF a Word (.docx) | Exporta el texto a un documento Word editable |
+| PDF a Word (.docx) | Un archivo de Word con sus títulos, negritas, listas, tablas e imágenes |
 | Visor de Word | Abre y lee un documento de Word sin Word, página a página |
-| Word a PDF | Convierte un documento de Word en PDF con sus páginas, tablas e imágenes |
+| Word a PDF | Documentos de Word en PDF con sus páginas, tablas e imágenes, uno o varios a la vez |
 | Word a texto, HTML y Markdown | Saca el texto de un documento de Word como texto, HTML, Markdown o RTF |
 | Word a JPG y PNG | Guarda cada página de un documento de Word como imagen |
 | Visor y conversor de Markdown | Escribe o abre Markdown, míralo maquetado y guárdalo como PDF, Word o HTML |
@@ -34,16 +34,16 @@ title: "Conversión de archivos"
 | Visor de PSD, AI y Figma | Mira archivos PSD, AI, Figma, Sketch, XD e IDML sin sus programas |
 | Archivo de diseño a PNG y PDF | Guarda archivos PSD, AI, Figma, Sketch, XD o IDML como imagen, PDF o SVG |
 | Visor de PowerPoint | Abre una presentación de PowerPoint sin PowerPoint y recorre sus diapositivas |
-| PowerPoint a PDF | Convierte cada diapositiva de una presentación en una página de PDF |
+| PowerPoint a PDF | Diapositivas en PDF, 1, 2, 4 o 6 por página, de uno o varios archivos |
 | PowerPoint a JPG y PNG | Guarda cada diapositiva como imagen, hasta 4 veces su tamaño |
 | Notas del orador de PowerPoint | Lee las notas del orador de una presentación y guárdalas como texto, Word o Markdown |
 | Ver diapositivas a pantalla completa | Presenta un PowerPoint o un PDF a pantalla completa, con teclas, clics, gestos y reloj |
-| Visor de Excel | Abre un archivo de Excel sin Excel, con sus hojas, fórmulas y colores |
-| Visor de CSV | Mira un archivo CSV o TSV como tabla, por largo que sea |
+| Visor de Excel | Abre y busca en un archivo de Excel sin Excel, con sus hojas, fórmulas y colores |
+| Visor de CSV | Un CSV como tabla para buscar, ordenar y filtrar, y guardarlo así |
 | CSV a Excel | Convierte un CSV en Excel sin perder los ceros iniciales ni los números largos |
 | Intercambiar filas y columnas | Convierte las filas de una hoja en columnas y las columnas en filas, con fórmulas y formato |
 | Excel a CSV | Guarda una hoja o todas las hojas de un archivo de Excel como CSV |
-| Excel a PDF | Convierte una hoja de cálculo en páginas PDF con todas las columnas |
+| Excel a PDF | Hojas de cálculo en PDF con todas las columnas en la página, una o varias a la vez |
 | XLS y ODS a Excel | Pasa hojas antiguas XLS, OpenDocument ODS y XLSB al XLSX de hoy |
 | SVG a PDF | Convierte un SVG en un PDF nítido a cualquier tamaño |
 | Limpiar SVG | Reduce un SVG quitando lo que dejan los editores, sin cambiar su aspecto |
@@ -55,11 +55,11 @@ title: "Conversión de archivos"
 | Aplanar PDF | Fija los campos rellenados en la página para que nadie pueda cambiarlos |
 | Crear un PDF rellenable | Pon campos de texto, casillas y listas en un PDF para que otros lo rellenen |
 | PDF a Excel (.xlsx) | Tablas de un PDF como filas y columnas reales en Excel o CSV |
-| PDF a PowerPoint (.pptx) | Convierte páginas en diapositivas |
+| PDF a PowerPoint (.pptx) | Cada página como una diapositiva igual, con texto que puedes cambiar |
 | PDF a HTML | Exporta el contenido como página web independiente |
 | PDF a JSON | Extrae el texto por página en JSON estructurado |
-| OCR: imagen a texto | Extrae texto de fotos o escaneos en tu dispositivo con Tesseract |
-| OCR a PDF con búsqueda | Añade una capa de texto invisible y seleccionable |
+| OCR: imagen a texto | Las palabras de fotos y escaneos como texto para copiar, en siete idiomas |
+| OCR a PDF con búsqueda | Un escaneo cuyas palabras se pueden buscar, seleccionar y copiar |
 | Imagen a JPG | Convierte PNG, WebP, AVIF, TIFF, PSD, HEIC o SVG a JPG |
 | Imagen a PNG | Convierte JPG, WebP, AVIF, TIFF, PSD, TGA o QOI a PNG sin pérdida |
 | Imagen a WebP | Convierte a WebP, moderno y compacto |
@@ -73,7 +73,7 @@ title: "Conversión de archivos"
 | Imagen a TGA | Convierte a Truevision TGA de 32 bits |
 | Imagen a QOI | Convierte al formato sin pérdida QOI |
 | Imagen a PNM (PPM) | Convierte a Portable Pixmap (.ppm P6) |
-| Imagen a SVG | Envuelve la imagen en un contenedor SVG escalable |
+| Imagen a SVG | Mete una foto tal cual en un archivo SVG |
 | Imagen a Base64 | Convierte una imagen en una URL de datos Base64 |
 | HEIC a JPG | Convierte fotos .heic / .heif de iPhone a JPG sin conexión |
 | Conversor JSON y CSV | Convierte JSON en tabla CSV o CSV en JSON, sin perder ninguna cifra |
