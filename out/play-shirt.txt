@@ -1,0 +1,2 @@
+[[1,0.01,0,0,1,"Working out the cloth, 0%"],[1062,1,0,14,75,"Quick cloth for now, the fine one is at 4%"],[2021,1.96,0,29,90,"Quick cloth for now, the fine one is at 4%"],[3041,2.98,0,45,106,"Quick cloth for now, the fine one is at 11%"],[4020,3.96,0,60,121,"Quick cloth for now, the fine one is at 42%"],[5027,0.95,0,78,139,"Working ahead, 66%"],[6029,1.96,0,96,157,"Working ahead, 85%"],[7044,2.98,0,117,178,""],[8042,3.98,0,140,201,""]]
+{"shots":225}
