@@ -48,7 +48,7 @@ export function bridgePlanks(b: Span): Laid {
 }
 /** A closed skin in the shape of a balloon that hangs from its middle. `wide` metres across. */
 export function balloon(mid: V3, wide: number, detail: number): Laid {
-  const N = Math.max(4, Math.round(detail / 4)), ids = new Map<string, number>(), x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], R = wide / 2;
+  /* Even, so that there is a point right at the bottom, where the string goes. */ const N = 2 * Math.max(2, Math.round(detail / 8)), ids = new Map<string, number>(), x: number[] = [], uv: number[] = [], at: number[] = [], quads: number[] = [], R = wide / 2;
   const faces: [V3, V3, V3][] = [[[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]]];
   faces.forEach(([o, a, b], f) => { const point = (i: number, j: number) => { const c = [0, 1, 2].map((e) => Math.round((o[e] * N + a[e] * (2 * i - N) + b[e] * (2 * j - N)) * 1)) as V3, key = c.join(); const had = ids.get(key); if (had !== undefined) return had; /* Evenly spread over the ball: the sides of the cube are bent out by an angle. */ const s = c.map((q) => { const t = q / N, t2 = t * t; return t * (0.7854 + 0.2146 * t2 + 0.0 * t2 * t2); }) as V3, m = Math.sqrt(s[0] ** 2 + s[1] ** 2 + s[2] ** 2), [p, q, r] = s.map((e) => e / m), low = Math.max(0, -q), thin = 1 - 0.3 * low * low * low, y = q > 0 ? q * 1.04 : q * (1 + 0.36 * low);
       const id = x.length / 3; ids.set(key, id); x.push(mid[0] + p * thin * R, mid[1] + y * R, mid[2] + r * thin * R); uv.push((f + i / N) * R * 1.57, (j / N) * R * 1.57); at.push(f * (N + 2) + i, j); return id; };

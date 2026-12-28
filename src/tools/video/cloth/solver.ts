@@ -167,7 +167,7 @@ export class Solver {
   private twin(i: number, c: number) { for (const l of [this.x, this.p, this.v, this.seen, this.from, this.wind, this.air]) l.copyWithin(c * 4, i * 4, i * 4 + 4); this.w[c] = this.w[i]; this.free[c] = this.free[i]; this.taut[c] = this.taut[i]; }
   /** Ties two pieces together where they touch, or an edge to whatever of the other one is closest. */
   private tie(k: Seam, seam: number, l: { a: number; b: number; k: number }[]) {
-    const [p, q] = k.aSide > 3 && !k.touch ? [{ of: k.b, side: k.bSide }, k.a] : [{ of: k.a, side: k.touch ? 4 : k.aSide }, k.b], e = this.m.edge(p.of, p.side), part = k.part ?? [0, 1], n = e.length - 1, own = k.touch ? e : e.slice(Math.round(part[0] * n), Math.round(part[1] * n) + 1), all = this.m.edge(q, 4), near = k.touch ? 0.012 : Infinity;
+    const [p, q] = k.aSide > 3 && !k.touch ? [{ of: k.b, side: k.bSide }, k.a] : [{ of: k.a, side: k.touch ? 4 : k.aSide }, k.b], e = this.m.edge(p.of, p.side), part = k.part ?? [0, 1], n = e.length - 1, own = k.touch ? e : e.slice(Math.round(part[0] * n), Math.round(part[1] * n) + 1), all = this.m.edge(q, 4), /* A rope with few points has one half a gap away. */ near = k.touch ? Math.max(0.012, this.m.laid[q]?.strands.length ? this.m.gap[q] * 0.55 : 0) : Infinity;
     for (const i of own) { let best = -1, d = near; for (const j of all) { const w = this.way(i, j); if (w < d) { d = w; best = j; } } if (best >= 0) l.push({ a: i, b: best, k: seam }); }
   }
   /** Which points of two edges belong together. */

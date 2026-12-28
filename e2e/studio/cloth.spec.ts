@@ -109,8 +109,8 @@ test('cloth falls on every shape of a 3D Object, right where it is seen', () => 
   }
 });
 /** A ready-made cloth without its picture, some steps on. `v` turns the dials of its group. */
-const ready = (id: string, v: Record<string, number> = {}) => {
-  const all = drape([newNode()], CLOTH_SETS.find((x) => x.id === id)!).list; Object.assign(all.find((n) => n.kind === 'group')!.v, v); const l = settled(all), sim = l.find((n) => n.op === 'clothsim')!, pieces = piecesOf(l, sim), body = l.find((n) => n.op === 'clothbody'), f = fs.readFileSync('src/tools/video/cloth/person.bin'), b = readBody(f.buffer.slice(f.byteOffset, f.byteOffset + f.length) as ArrayBuffer), who = { x: new Float32Array(b.n * 3), n: new Float32Array(b.n * 3), firm: b.firm, rough: 0.5 }, moves = { pace: body?.v['s.clothbody.pace'] ?? 0.6, dressed: body?.v['s.clothbody.dressed'] ?? 0 }; let c: Solver | undefined, i = 0, person = pose(0, moves);
+const ready = (id: string, v: Record<string, number> = {}, /** A share of its points, as the preview takes for its quick version. */ share = 1) => {
+  const all = drape([newNode()], CLOTH_SETS.find((x) => x.id === id)!).list; Object.assign(all.find((n) => n.kind === 'group')!.v, v); const l = settled(all), sim = l.find((n) => n.op === 'clothsim')!, pieces = piecesOf(l, sim, [], share).map((p) => ({ ...p, detail: p.laid ? p.detail : Math.max(8, Math.round(p.detail * share)) })), body = l.find((n) => n.op === 'clothbody'), f = fs.readFileSync('src/tools/video/cloth/person.bin'), b = readBody(f.buffer.slice(f.byteOffset, f.byteOffset + f.length) as ArrayBuffer), who = { x: new Float32Array(b.n * 3), n: new Float32Array(b.n * 3), firm: b.firm, rough: 0.5 }, moves = { pace: body?.v['s.clothbody.pace'] ?? 0.6, dressed: body?.v['s.clothbody.dressed'] ?? 0 }; let c: Solver | undefined, i = 0, person = pose(0, moves);
   return { to: (last: number) => { for (; i <= last; i++) { const s = clothAt(l, sim, i / 60, pieces); if (body) { person = pose(i / 60, moves); skin(b, person, who.x, who.n); s.bodies = [who]; } c ??= new Solver(s); c.step(s); } return c!; }, at: () => person.at };
 };
 /** Places of the points of a piece. */
@@ -122,6 +122,10 @@ test('a rope hangs as deep as its length says, and a bridge keeps its planks unt
 });
 test('balloons pull their strings tight, and keep their air', () => {
   const c = ready('balloons').to(240), size = (piece: number) => { const l = points(c, piece); return [0, 1, 2].map((k) => Math.max(...l.map((p) => p[k])) - Math.min(...l.map((p) => p[k]))); }; for (let k = 0; k < 5; k++) { const [x, y, z] = size(k), low = Math.min(...points(c, k).map((p) => p[1])); expect(low).toBeGreaterThan(0.7); expect(y).toBeGreaterThan(0.4); expect(Math.min(x, z)).toBeGreaterThan(0.36); expect(Math.max(x, z)).toBeLessThan(0.62); } for (const q of c.sewn()) expect(split(c, q)).toBeLessThan(0.02);
+});
+for (const id of ['rope', 'bridge', 'balloons', 'washing', 'trousers', 'jacket', 'puffer']) test(`the quick version of ${id} is where the fine one is`, () => {
+  test.setTimeout(240_000); const mid = (c: Solver, k: number) => { const l = points(c, k); return [0, 1, 2].map((e) => l.reduce((r, p) => r + p[e], 0) / l.length); }, fine = ready(id).to(150);
+  for (const share of [0.45, 0.6, 0.7, 0.8]) { const c = ready(id, {}, share).to(150), n = c.m.of.slice(0, c.m.n).reduce((r, k) => Math.max(r, k), 0) + 1; for (let k = 0; k < n; k++) { const a = mid(fine, k), b = mid(c, k); expect(Math.hypot(...a.map((q, e) => q - b[e])), `${share}, piece ${k}`).toBeLessThan(id === 'balloons' || id === 'washing' ? 0.25 : 0.1); } }
 });
 for (const [id, piece] of [['trousers', 0], ['jacket', 0], ['puffer', 0]] as const) test(`${id} stay on a person who walks`, () => {
   test.setTimeout(240_000); const all = ready(id), c = all.to(300), at = all.at(), own = points(c, piece), ys = own.map((p) => p[1]), gaps = c.sewn().map((q) => split(c, q)); /* Only corners where several panels meet may gape a little; the picture closes them. */ expect(gaps.reduce((a, q) => a + q, 0) / gaps.length).toBeLessThan(0.002); expect(Math.max(...gaps)).toBeLessThan(0.05);
