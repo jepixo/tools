@@ -100,3 +100,8 @@ for (const [name, zoom] of [['a zoom while the camera drives on', 1.7], ['a driv
   const r = (await solve(paths, n, () => true))!; expect(r).not.toBeNull(); expect(r.turns).toBe(false); expect(r.error).toBeLessThan(1); const eye = (s: Shot) => [0, 1, 2].map((i) => -(s.r[i] * s.t[0] + s.r[3 + i] * s.t[1] + s.r[6 + i] * s.t[2])), way = (l: Shot[]) => { const e = l.map(eye), d = Math.hypot(...e.at(-1)!.map((x, i) => x - e[0][i])); return e.map((x) => Math.hypot(...x.map((v, i) => v - e[0][i])) / d); }, a = way(r.shots), b = way(r.shots.map((_, k) => cam(k)));
   if (zoom > 1) r.shots.forEach((s, k) => expect(Math.abs((s.z ?? 1) / long(k) - 1)).toBeLessThan(0.06)); else expect(r.shots.every((s) => !s.z)).toBe(true); expect(Math.max(...a.map((x, k) => Math.abs(x - b[k])))).toBeLessThan(0.05);
 });
+for (const way of [1, -1]) test(`camera: a slow zoom ${way > 0 ? 'in' : 'out'} from a tripod is not a camera that moves`, async () => {
+  test.setTimeout(150_000); seed = 9; const n = 72, long = (k: number) => 1.5 ** (way * k / (n - 1)), paths: Path[] = [];
+  for (let i = 0; i < 90; i++) { const at: number[] = [], x = (rnd() - 0.5) * 0.9, y = (rnd() - 0.5) * 0.5; for (let k = 0; k < n; k++) { const u = (x + 0.003 * Math.sin(k / 9)) * long(k) + noise() * 1e-4, v = (y + 0.003 * Math.cos(k / 11)) * long(k) + noise() * 1e-4; if (Math.abs(u) > 0.49 || Math.abs(v) > 0.27) break; at.push(u, v); } if (at.length > 20) paths.push({ from: 0, at }); }
+  const r = (await solve(paths, n, () => true))!; expect(r).toBeTruthy(); expect(r.turns).toBe(true); r.shots.forEach((s, k) => expect(Math.abs((s.z ?? 1) / long(k) - 1)).toBeLessThan(0.02));
+});

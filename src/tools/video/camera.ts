@@ -1,6 +1,6 @@
 /** Works out how the camera moved from a video alone. Many small spots are followed through all pictures, and then one set of places in space and one path of the camera are looked for that explain all of them at once. */
 import { filled, refine, thinned, unzoomed } from './refine';
-import { merit, zooms } from './zoom';
+import { merit, stood, zooms } from './zoom';
 import { around, pairs, type Pair as Jump } from './leap';
 import { goTo } from './track';
 
@@ -193,7 +193,7 @@ async function settled(paths: Path[], count: number, more: (share: number) => bo
 export async function solve(paths: Path[], count: number, more: (share: number) => boolean | Promise<boolean>, high = 0.5625, /** How long the lens is, in widths of the picture, for who knows it. */ lens = 0, /** The lens to expect where the film does not tell it. */ likely = 0.86 * Math.max(1, high)): Promise<Answer | null> {
   const step = Math.ceil(count / MOST); if (step > 1) { const a = await solve(thinned(paths, step), Math.ceil(count / step), more, high, lens, likely); return a && whole(a, paths, step, Math.min(count, a.shots.length * step)); }
   const stay = held(paths, count), kept = paths.map((p, id) => (stay.has(id) ? NONE : p)), l = zooms(kept, count), part = 1 / (l.length + 1), a = await settled(paths, count, (x) => more(x * part), high, lens, likely); if (!a || !l.length) return a; let best = a, most = merit(kept, a) * 1.1;
-  for (const [i, z] of l.entries()) { const b = await settled(unzoomed(paths, z), count, (x) => more((i + 1 + x) * part), high, lens, /* The usual lens is the short end of a zoom. */ likely * Math.exp(-Math.min(...z))); if (!b) { if (!(await more((i + 1) * part))) return null; continue; } const c = await touched({ ...b, shots: b.shots.map((x, k) => ({ ...x, z: Math.exp(z[k]) })), error: Math.max(1, b.error) * 2 }, kept, lens); if (!c) continue; const v = merit(kept, c); if (v > most) { const sure = v > most * 1.2; most = v; best = { ...c, told: true }; if (sure) break; } } return best;
+  for (const [i, z] of l.entries()) { const b = await settled(unzoomed(paths, z), count, (x) => more((i + 1 + x) * part), high, lens, /* The usual lens is the short end of a zoom. */ likely * Math.exp(-Math.min(...z))); if (!b) { if (!(await more((i + 1) * part))) return null; continue; } const c = await touched({ ...b, shots: b.shots.map((x, k) => ({ ...x, z: Math.exp(z[k]) })), error: Math.max(1, b.error) * 2 }, kept, lens); if (!c) continue; const v = merit(kept, c); if (stood(kept, c, best)) return { ...c, told: true }; if (v > most) { const sure = v > most * 1.2; most = v; best = { ...c, told: true }; if (sure) break; } } return best;
 }
 /** How far off the spots are in the worst picture, in pixels of a picture 1920 wide. */
 const worst = (a: Answer, paths: Path[]) => Math.max(...weak({ ...a, times: [], paths, high: 1 }).shots.map((x) => (x.n > 5 ? x.off : 0)));
