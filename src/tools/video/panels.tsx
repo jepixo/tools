@@ -18,9 +18,11 @@ import { COLOUR_EDITORS, EffectStack, EffectsShelf, Over, useOver } from './colo
 import { Grading, Inspector, tabsOf, type ClipTab } from './Inspector';
 import { Library, TABS, Tray, type LibraryTab } from './Library';
 import { inside, ratioOf, setOf, still, timecode, valueOf } from './model';
+import { carriedBy } from './follow';
 import { hushed } from './sound';
 import { ScopesBody, ScopesHead } from './Scopes';
 import { Stage } from './Stage';
+import { FireOver, useFireOver } from './fire/FireOver';
 import { useCut, useLayer, useNear, useStudio } from './studio';
 import { openMenu } from '../media/Ctx';
 import { assetActs, itemActs, playerActs } from './menus';
@@ -60,14 +62,14 @@ const useFull = (box: React.RefObject<HTMLDivElement | null>): [full: boolean, b
   return [real || big, big, flip];
 };
 const PlayerBody: React.FC<PaneProps> = ({ w }) => {
-  const { t } = useI18n(), s = useStudio(), { engine, project, total, compact } = s, box = useRef<HTMLDivElement>(null), over = useOver(), near = useLayer(s), [goal, setGoal] = useState(false), [full, big, flip] = useFull(box);
+  const { t } = useI18n(), s = useStudio(), { engine, project, total, compact } = s, box = useRef<HTMLDivElement>(null), over = useOver(), fire = useFireOver() && !over, near = useLayer(s), [goal, setGoal] = useState(false), [full, big, flip] = useFull(box);
   return (
     <div ref={box} className={cx('ms-player', big && 'is-big', w < 330 && !full && 'is-slim', goal && 'is-goal')} onDragOver={(e) => { if (!e.dataTransfer.types.includes(FX_CARD)) return; e.preventDefault(); e.dataTransfer.dropEffect = near ? 'copy' : 'none'; setGoal(!!near); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setGoal(false); }}
       onDrop={(e) => { setGoal(false); const fx = e.dataTransfer.getData(FX_CARD); if (!fx) return; e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.querySelector('.ms-frame')?.getBoundingClientRect(), hit = r && engine.hit((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), id = hit?.kind === 'clip' || hit?.kind === 'text' ? hit.id : near?.id; if (id) layEffect(s, id, fx); }}>
-      {total || compact ? <Stage plain={over} onMenu={(e, hit) => { if (hit) { s.select(hit); openMenu(e, itemActs(s, hit), 'On the picture'); } else openMenu(e, playerActs(s), 'Player'); }} engine={engine} project={project} sel={s.sel} onSelect={s.select} onShape={(sel, was, patch) => {
+      {total || compact ? <Stage plain={over || fire} onMenu={(e, hit) => { if (hit) { s.select(hit); openMenu(e, itemActs(s, hit), 'On the picture'); } else openMenu(e, playerActs(s), 'Player'); }} engine={engine} project={project} sel={s.sel} onSelect={s.select} onShape={(sel, was, patch) => {
         const its = inside(was, sel)!, old = still(its.item, its.of(engine.clock.t), true), out: Record<string, number> = {};
-        if (patch.grow) { if (sel.kind === 'text') out.size = clamp(valueOf(old, 'size') * patch.grow, 12, 400); else out.scale = clamp(valueOf(old, 'scale') * patch.grow, 0.1, 4); } if (patch.x !== undefined) { out.x = patch.x; out.y = patch.y!; } if (patch.rotation !== undefined) out.rotation = patch.rotation; s.turn(sel, out, 'shape');
-      }}>{over && <Over />}{!total && <div className="ms-cover"><Tray label={s.busy ? 'Reading…' : 'New video'} icon={<IconCamera size={22} />} onClick={() => s.browse('media')} /></div>}</Stage>
+        if (patch.grow) { if (sel.kind === 'text') out.size = clamp(valueOf(old, 'size') * patch.grow, 12, 400); else out.scale = clamp(valueOf(old, 'scale') * patch.grow, 0.1, 4); } if (patch.x !== undefined) { out.x = patch.x; out.y = patch.y!; } if (patch.rotation !== undefined) out.rotation = patch.rotation - Math.round(carriedBy(its.item, its.of(engine.clock.t)).turn); s.turn(sel, out, 'shape');
+      }}>{over && <Over />}{fire && <FireOver />}{!total && <div className="ms-cover"><Tray label={s.busy ? 'Reading…' : 'New video'} icon={<IconCamera size={22} />} onClick={() => s.browse('media')} /></div>}</Stage>
         : <div className="ms-stage"><div className="ms-welcome"><Tray label={s.busy ? 'Reading…' : 'Drop a video here'} icon={<IconCamera size={24} />} onClick={() => s.browse('media')} /><p>or pick a shape to start with</p><AspectPicker project={project} onChange={(p) => { s.onProject(p); if (p.aspect === 'own') s.show('project'); }} /></div></div>}
       <div className="ms-transport">
         <Time />
@@ -107,7 +109,7 @@ const LibraryBody: React.FC<PaneProps> = ({ id, opt, set, w, h }) => {
   return (
     <div className={cx('ms-library', (w < 350 || h < 230) && 'is-tight')} onPointerDownCapture={() => { const me = s.shelves.get(id); if (me) { s.shelves.delete(id); s.shelves.set(id, me); } }}>
       {!s.compact && <div className="ms-libtabs" role="tablist">{TABS.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === tab} aria-label={x.name} data-tip={w < 350 || h < 230 ? x.name : undefined} onClick={() => set({ tab: x.id })}>{x.icon}<span>{x.name}</span></button>)}</div>}
-      {tab === 'effects' ? <EffectsShelf id={id} opt={opt} set={set} w={w} h={h} /> : <Library tab={tab} assets={s.assets} used={new Set([...s.project.clips, ...s.project.audios].map((x) => x.asset))} busy={s.busy} recording={s.recording} onDraw={s.draw} onLine={s.addLine} onName={s.renameLine} theme={s.theme} clip={near} still={near && s.byId.get(near.asset)?.thumb} cut={cut} canCut={s.project.clips.length > 1}
+      {tab === 'effects' ? <EffectsShelf id={id} opt={opt} set={set} w={w} h={h} /> : <Library tab={tab} assets={s.assets} used={new Set([...s.project.clips, ...s.project.audios].map((x) => x.asset))} busy={s.busy} recording={s.recording} onDraw={s.draw} onFire={s.fire} onLine={s.addLine} onName={s.renameLine} theme={s.theme} clip={near} still={near && s.byId.get(near.asset)?.thumb} cut={cut} canCut={s.project.clips.length > 1}
         actsOf={(a) => assetActs(s, a)} onImport={s.browse} onAdd={(a) => s.place([a])} onHide={s.hide} onRecord={s.record} onText={s.addText} onGrade={(g) => near && s.turn({ kind: 'clip', id: near.id }, { ...g })} onTransition={(kind) => cut && s.transition(cut.id, kind)} onLength={(duration) => cut?.enter && s.onClip(cut.id, { enter: { ...cut.enter, duration } }, 'enter')} onAllCuts={() => cut?.enter && s.cutAll(cut.id)} />}
     </div>
   );

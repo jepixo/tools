@@ -1,8 +1,10 @@
 import type { Dial } from './model';
+import { FIRE_INFO, FIRE_NODES } from './fire/nodes';
+import { TRACK_NODES } from './placing';
 
 /** Blender's shader nodes: what goes in, what comes out, what can be chosen, and what each one does. `shade.ts` makes one program out of those that are wired together. */
-/** f a number, v a vector, c a colour, s a shader, l a light, w a world, p a picture, k a closure, b a bundle, t text. */
-export type SockKind = 'f' | 'v' | 'c' | 's' | 'l' | 'w' | 'p' | 'k' | 'b' | 't';
+/** f a number, v a vector, c a colour, s a shader, l a light, w a world, p a picture, k a closure, b a bundle, t text. For fire: h a shape, e an emitter, o a force, x a solid, m a simulation, d colours, y a camera, u a light, r sparks. For tracking: P a place. */
+export type SockKind = 'f' | 'v' | 'c' | 's' | 'l' | 'w' | 'p' | 'k' | 'b' | 't' | 'h' | 'e' | 'o' | 'x' | 'm' | 'd' | 'y' | 'u' | 'r' | 'P';
 type Opts = Record<string, number>;
 export interface Sock { id: string; name: string; t: SockKind; /** Where it rests without a wire. */ def: number[]; min: number; max: number; step?: number; unit?: string; /** What it takes without a wire instead of sliders. */ auto?: string; /** Only there with these choices. */ when?: (o: Opts) => boolean; /** The fold it is in. */ fold?: string }
 export interface Choice { id: string; name: string; names: string[]; reset: number; when?: (o: Opts) => boolean }
@@ -10,7 +12,7 @@ export interface Choice { id: string; name: string; names: string[]; reset: numb
 export interface Ctx { /** Whether an output is wired to something. */ uses(id: string): boolean;
   o: Opts; /** The code of an input. */ i: Record<string, string>; /** Whether something is wired in. */ on: (id: string) => boolean;
   /** Keeps a value under a short name. */ keep: (t: string, code: string) => string; put: (code: string) => void; /** The inputs as a function that can be called again, with a variable for each. */ fn: (ids: string[]) => { call: string; got: string[] }; /** The same as code that gives one value beside the pixel. */ beside: (id: string) => string;
-  world: boolean; sunk: boolean; /** The code of a picture's texture. */ pic: (id: string) => string; curve: () => string; dial: (id: string) => string; text: (id: string) => string; num: (id: string) => number; say: (id: string) => string;
+  world: boolean; sunk: boolean; /** It colours a fire. */ burns: boolean; /** The code of a picture's texture. With `small` it also has halves, quarters and so on of itself, for reading what is there on the whole. */ pic: (id: string, small?: boolean) => string; curve: () => string; dial: (id: string) => string; text: (id: string) => string; num: (id: string) => number; say: (id: string) => string;
   bundle: (id: string) => Bundle | undefined; closure: (id: string) => string | undefined; zone: () => string; pair: () => { zone: string; ins: (id: string) => string } | undefined; code: string; random: string;
 }
 export type Bundle = (item: string) => string | undefined;
@@ -65,7 +67,7 @@ add('tangent', 'Tangent', [], [vo('tan', 'Tangent')], [o('dir', 'Direction', ['R
 add('texcoord', 'Texture Coordinate', [], [vo('gen', 'Generated'), vo('nor', 'Normal'), vo('uv', 'UV'), vo('obj', 'Object'), vo('cam', 'Camera'), vo('win', 'Window'), vo('ref', 'Reflection')], [], () => ({ gen: 'GE', nor: 'N0', uv: 'vec3(Q,0.)', obj: 'PO', cam: 'vec3(PO.xy,5.-PO.z)', win: 'vec3(Q,0.)', ref: 'reflect(-VW,N0)' }), { help: 'Generated goes from 0 to 1 along the short side and never stretches. UV goes from 0 to 1 both ways. Object has its middle at 0.' });
 add('uvmap', 'UV Map', [], [vo('uv', 'UV')], [], () => ({ uv: 'vec3(Q,0.)' }), { help: 'A picture has one UV map: 0 to 1 across and up.' });
 add('vertexcolor', 'Colour Attribute', [], [co(), f('alpha', 'Alpha')], [], () => ({ col: 'tolin(CLIP(Q).rgb)', alpha: 'CLIP(Q).a' }), { help: `${FLAT}it gives the colours of the clip.` });
-add('volumeinfo', 'Volume Info', [], [co(), f('den', 'Density'), f('flame', 'Flame'), f('temp', 'Temperature')], [], (q) => { const x = q.keep('vec4', 'CLIP(Q)'); return { col: `tolin(${x}.rgb)`, den: `(lu(${x}.rgb)*${x}.a)`, flame: `(lu(${x}.rgb)*${x}.a)`, temp: `(lu(${x}.rgb)*${x}.a)` }; }, { help: 'Reads the clip as smoke or fire: bright is dense and hot. Good for real smoke filmed on black.' });
+add('volumeinfo', 'Volume Info', [], [co(), f('den', 'Density'), f('flame', 'Flame'), f('temp', 'Temperature')], [], (q) => { if (q.burns) return { col: 'vec3(1.)', den: 'FI.z', flame: 'FI.y', temp: 'FI.x' }; const x = q.keep('vec4', 'CLIP(Q)'); return { col: `tolin(${x}.rgb)`, den: `(lu(${x}.rgb)*${x}.a)`, flame: `(lu(${x}.rgb)*${x}.a)`, temp: `(lu(${x}.rgb)*${x}.a)` }; }, { help: 'Reads the clip as smoke or fire: bright is dense and hot. Good for real smoke filmed on black. Wired into Fire Colours it reads the fire itself.' });
 add('wireframe', 'Wireframe', [f('size', 'Size', 0.01, 0, 0.2), f('n', 'Across', 8, 1, 100, { step: 1 })], [fo()], [o('px', 'Size in', ['Units', 'Pixels'])], (q) => { const g = q.keep('vec2', `fract(GE.xy*${q.i.n})`), w = q.o.px ? `${q.i.size}*100.*PX` : q.i.size; return { fac: `(min(min(min(${g}.x,1.-${g}.x),min(${g}.y,1.-${g}.y)),abs(${g}.x-${g}.y)*.7071)/${q.i.n}<${w}*.5?1.:0.)` }; }, { help: `${FLAT}it draws an even net of triangles.` });
 
 group = 'Shader output';
@@ -259,6 +261,7 @@ text('t2value', 'String to Value', [t('s', 'String')], [f('val', 'Value'), f('n'
 text('ttrim', 'Trim String', [t('s', 'String')], [t('out', 'String')], [o('op', 'Trim', ['Both ends', 'Start', 'End'])], [['s', 'String']], (q) => { const a = q.text('s'); return { out: [a.trim(), a.trimStart(), a.trimEnd()][q.o.op] }; });
 text('v2text', 'Value to String', [f('v', 'Value', 0, -1000, 1000), f('d', 'Decimals', 2, 0, 8, { step: 1 })], [t('out', 'String')], [], [], (q) => ({ out: q.num('v').toFixed(Math.min(8, Math.max(0, Math.round(q.num('d'))))) }));
 
+all.push(...FIRE_NODES, FIRE_INFO, ...TRACK_NODES);
 export const SHADERS = all;
 export const SHADE_GROUPS = [...new Set(all.map((x) => x.group))];
 const BY = new Map(all.map((x) => [x.id, x])), NONE: Shader = { id: '', name: 'Unknown node', group: '', ins: [], outs: [so()], opts: [], code: () => ({ sh: 'lit(vec3(0.))' }) };
