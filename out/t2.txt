@@ -1,0 +1,4 @@
+2481.888 s
+WebGPU apple    2147483644 false / WebGL ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)
+WebGPU canvas configured with a different format than is preferred by this device ("bgra8unorm"). This requires an extra copy, which may impact performance.
+{"s.watersim.size.x":0.2,"s.watersim.size.y":0.22,"s.watersim.size.z":0.2,"s.watersim.detail":80,"s.watersim.rate":2,"s.watersim.tension":1,"s.watersim.lively":0.97,"s.watersim.foam":0,"s.watersim.most":6000,"s.watersim.speed":1} 
