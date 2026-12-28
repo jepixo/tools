@@ -82,7 +82,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   // An undo can take away what was selected.
   useEffect(() => { if (clipId && !tracks.some((k) => k.clips.some((c) => c.id === clipId))) { setClipId(''); setRange(null); } }, [tracks, clipId, setRange]);
 
-  const openSong = useRef<(name: string) => Promise<void>>(async () => undefined), openIt = useRef<(id: string) => Promise<void>>(async () => undefined);
+  const [coming, setComing] = useState(''), openSong = useRef<(name: string) => Promise<void>>(async () => undefined), openIt = useRef<(id: string) => Promise<void>>(async () => undefined);
   const open = useCallback(async (files: File[], into?: string, at = 0) => {
     setBusy(true); const pieces: Piece[] = []; let when = at;
     for (const g of files) { if (MIDI.test(g.name)) { try {
@@ -106,7 +106,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
       return () => { recorder.current?.stop(); player.stop(); setSheet(''); setGot(''); setOut_({ ...OUT, ...b?.out }); setRange(null); setSounds(got?.sounds ?? []); setName(p?.meta.name ?? ''); const k = got?.project.tracks[0]; setTrackId(k?.id ?? ''); setClipId(k?.clips[0]?.id ?? ''); reset(got?.project ?? EMPTY); requestAnimationFrame(() => player.seek(b?.at ?? 0)); };
     },
   }), { pick: pickProject, saveNow, picking } = desk; openIt.current = desk.open;
-  openSong.current = async (n) => { setBusy(true); try { const p = await compose(n); if (now.current.tracks.length) await desk.create(); player.stop(); change(() => p); setName(n); setTrackId(p.tracks[0]!.id); setClipId(''); setSheet(''); const long = totalOf(p.tracks), whole = (w: number) => ({ pps: Math.max(2, w / long) }); if (compact) setPhone((v) => ({ ...v, tracks: { ...v.tracks, ...whole(innerWidth - 150) } })); else shared.band!.show('tracks', whole((root.current?.querySelector('.ms-lines')?.clientWidth ?? innerWidth * 0.55) - 240)); requestAnimationFrame(() => player.seek(0)); } catch (e) { console.warn(e); toast(`${n} could not be opened`, 'bad'); } finally { setBusy(false); } };
+  openSong.current = async (n) => { setBusy(true); setComing(n); try { const p = await compose(n); if (now.current.tracks.length) await desk.create(); player.stop(); change(() => p); setName(n); setTrackId(p.tracks[0]!.id); setClipId(''); setSheet(''); const long = totalOf(p.tracks), whole = (w: number) => ({ pps: Math.max(2, w / long) }); if (compact) setPhone((v) => ({ ...v, tracks: { ...v.tracks, ...whole(innerWidth - 150) } })); else shared.band!.show('tracks', whole((root.current?.querySelector('.ms-lines')?.clientWidth ?? innerWidth * 0.55) - 240)); requestAnimationFrame(() => player.seek(0)); } catch (e) { console.warn(e); toast(`${n} could not be opened`, 'bad'); } finally { setBusy(false); } };
   const { crowd } = desk, crowd_ = useMemo(() => ({ crowd, place: '' }), [crowd]); useLook(desk, player.clock, clipId || trackId, '');
   // A recording that is still going belongs to the project it was begun in.
   useEffect(() => { if (picking) recorder.current?.stop(); }, [picking]);
@@ -167,7 +167,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   const hello = <div className="ms-hello">
     <button type="button" className="ms-tray" onClick={() => input.current?.click()}><svg aria-hidden><rect x="1.5" y="1.5" rx="11" /></svg><IconFileMusic size={24} /><span>{t(busy ? 'au.rendering' : 'daw.openFile')}</span></button>
     <div><button type="button" className={cx('ms-btn', recording && 'is-hot')} onClick={() => void record()}><IconMicrophone size={18} />{t(recording ? 'au.stopRecording' : 'daw.recordMic')}</button><button type="button" className="ms-btn" onClick={tone}><IconWaveSine size={18} />{t('daw.addTone')}</button></div>
-    <div className="bt-starts is-songs"><h4>Open a song and take it apart</h4>{SONGS.map((x) => <button key={x.name} type="button" disabled={busy} style={{ '--hue': x.hue } as React.CSSProperties} onClick={() => void openSong.current(x.name)}><b>{x.name}</b><small>{x.about}</small><i>{x.long}</i></button>)}</div>
+    <div className="bt-starts is-songs"><h4>Open a song and take it apart</h4>{SONGS.map((x) => <button key={x.name} type="button" disabled={busy} className={busy && coming === x.name ? 'is-coming' : undefined} style={{ '--hue': x.hue } as React.CSSProperties} onClick={() => void openSong.current(x.name)}><b>{x.name}</b><small>{x.about}</small><i>{busy && coming === x.name ? 'Opening' : x.long}</i></button>)}</div>
     <div className="bt-starts"><h4>Or begin with a few parts</h4>{STARTS.map((x) => <button key={x.name} type="button" style={{ '--hue': x.hue } as React.CSSProperties} onClick={() => { const p = begun(x); change(() => p); const k = compact ? undefined : p.tracks[1]; setTrackId(k?.id ?? ''); setClipId(k?.clips[0]?.id ?? ''); setName((n) => n || x.name); if (!compact) spaces.show('notes'); }}><b>{x.name}</b><small>{x.about}</small></button>)}<button type="button" style={{ '--hue': HUE.green } as React.CSSProperties} onClick={() => { shared.band!.cast(PRESETS.find((x) => x.name === 'Soft poly')!); if (compact) setSheet('keys'); else spaces.show('notes'); }}><b>One instrument</b><small>And an empty page</small></button></div>
   </div>;
   /** On a phone one editor opens at a time, next to the tracks. */

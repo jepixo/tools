@@ -108,3 +108,4 @@
 .lb-songs { display: grid; gap: 6px; } .ms .lb-songs button { display: grid; gap: 2px; padding-block: 10px; padding-inline-start: 14px; border-radius: 12px; background: var(--hue); color: #1f1f1f; text-align: start; white-space: normal; } .lb-songs b { font-size: 14.5px; font-weight: 500; } .lb-songs small { font-size: 12.5px; color: inherit; opacity: .8; } .ms .lb-songs button:disabled, .ms .bt-starts button:disabled { opacity: .5; }
 
 .pn-pop .in-cats { flex-wrap: nowrap; max-height: none; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity; } .ms .pn-pop .in-cats > button { flex: none; scroll-snap-align: start; }
+.ms .bt-starts button.is-coming:disabled { opacity: 1; color: #1f1f1f; } .is-coming i { animation: au-wait 1.1s ease-in-out infinite alternate; } @keyframes au-wait { to { opacity: .35; } } @media (prefers-reduced-motion: reduce) { .is-coming i { animation: none; } }

@@ -32,7 +32,9 @@ export async function build(s: Song): Promise<Project> {
     return k;
   });
   if (s.sounds?.length) { const [{ cook, entries }] = await Promise.all([import('../library/library')]), list: Entry[] = await entries();
-    for (const x of s.sounds) { const e = list.find((y) => y.name === x.name && y.cat === x.cat); if (!e) throw new Error(`There is no sound called ${x.name}`); const { buffer } = await cook(e), one = buffer.duration, from = x.bar * bar * beat - (x.end ? one : 0), until = x.bars ? x.bars * bar * beat : one; let k = tracks.find((t) => t.name === x.name && !t.inst); if (!k) tracks.push((k = { ...trackOf(x.name, x.hue), gain: x.gain, sends: to(x.to) }));
+    // All of them are asked for at once, so that they are made side by side.
+    const all = s.sounds.map((x) => { const e = list.find((y) => y.name === x.name && y.cat === x.cat); if (!e) throw new Error(`There is no sound called ${x.name}`); return [x, cook(e)] as const; }); await Promise.all(all.map(([, p]) => p));
+    for (const [x, made] of all) { const { buffer } = await made, one = buffer.duration, from = x.bar * bar * beat - (x.end ? one : 0), until = x.bars ? x.bars * bar * beat : one; let k = tracks.find((t) => t.name === x.name && !t.inst); if (!k) tracks.push((k = { ...trackOf(x.name, x.hue), gain: x.gain, sends: to(x.to) }));
       for (let t = 0; t < until - 0.01; t += one) { const c = pieceOf(x.name, buffer, Math.max(0, from + t)); if (from + t < 0) c.from = -(from + t); if (x.bars) { c.to = Math.min(one, until - t); if (t === 0) c.fadeIn = Math.min(1.5, one / 4); if (t + one >= until - 0.01) c.fadeOut = Math.min(2.5, c.to / 2); } k.clips.push(c); } }
   }
   void all; return { set: { bpm: s.bpm, beats: s.beats, unit: s.unit, key: s.key, scale: Math.max(0, SCALES.findIndex(([n]) => n === s.scale)), swing: s.swing ?? 0, bars: true }, scenes, tracks: [...tracks, ...buses], master: { gain: 1, fx: (s.master ?? [['limit', { ceiling: -1 }]]).map(device) } };
