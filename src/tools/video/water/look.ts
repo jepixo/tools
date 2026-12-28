@@ -47,8 +47,8 @@ const WET = `uniform sampler2D T,L,BF;uniform Grid N;uniform float KEEP;out vec4
 const TOP = `uniform sampler2D F;uniform Grid M;out vec4 o;void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec3 p=vec3(float(f.x)+.5,float(M.n.y)-2.5,float(f.y)+.5);float a=tri(F,p,M).x;o=vec4(0.,0.,1.,0.);for(int i=0;i<160;i++){vec3 q=p-vec3(0.,1.5,0.);if(q.y<1.5)return;float b=tri(F,q,M).x;if(b<0.){p.y-=1.5*clamp(a/(a-b),0.,1.);vec3 n=normalize(tri(F,p,M).yzw+1e-5);o=vec4(p.y,n);return;}p=q;a=b;}}`;
 /** Sends light down through each column. Where the waves gather it on the floor it adds up to bright lines. */
 const LENS = `uniform sampler2D T;uniform Grid M;uniform vec3 SUN;uniform float BEND;out float k;void main(){ivec2 z=M.n.xz;ivec2 f=ivec2(gl_VertexID%z.x,gl_VertexID/z.x);vec4 t=texelFetch(T,f,0);vec2 p=vec2(f)+.5;k=1.;if(t.x>0.){vec3 n=normalize(mix(vec3(0.,1.,0.),t.yzw,smoothstep(2.,6.,t.x-2.))),d=refract(-SUN,dot(n,SUN)>.05?n:SUN,1./BEND);p+=d.xz/max(-d.y,.2)*(t.x-2.);}
-  // As much light comes in from outside as goes out there.
-  p=2.+mod(p-2.,vec2(z)-4.);gl_PointSize=3.;gl_Position=vec4(p/vec2(z)*2.-1.,0.,1.);}`;
+  // As much light comes in from outside as goes out there, but only through water: none on the dry end of a beach.
+  vec2 q=2.+mod(p-2.,vec2(z)-4.);if(distance(p,q)>1.&&texelFetch(T,ivec2(q),0).x<=0.)k=0.;p=q;gl_PointSize=3.;gl_Position=vec4(p/vec2(z)*2.-1.,0.,1.);}`;
 const SPOT = 'in float k;out vec4 o;void main(){vec2 d=abs(gl_PointCoord-.5)*3.;vec2 w=max(1.-d*.6667,0.);o=vec4(k*w.x*w.y*.4444);}';
 
 /** Blocks of 4 x 4 x 4 cubes: 1 is air all through, -1 water all through, 0 needs a closer look. Rays pass the first two in one go. */
