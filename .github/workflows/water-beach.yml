@@ -5,8 +5,8 @@ concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 env: { E2E_CHANNEL: chrome, E2E_ARGS: '--ignore-gpu-blocklist --enable-gpu --use-angle=metal --enable-unsafe-webgpu' }
 jobs:
   film:
-    runs-on: ${{ matrix.name == 'coarse' && 'ubuntu-latest' || 'macos-15' }}
-    timeout-minutes: 55
+    runs-on: ${{ matrix.name != 'mac' && 'ubuntu-latest' || 'macos-15' }}
+    timeout-minutes: 120
     strategy: { fail-fast: false, max-parallel: 5, matrix: { name: [beach] } }
     steps:
       - uses: actions/checkout@v7
@@ -14,7 +14,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run test:e2e -- studio/shots -g "clip $NAME end" --retries=0 --workers=1
-        env: { NAME: "${{ matrix.name }}", E2E_ARGS: "${{ matrix.name == 'coarse' && '--ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-features=Vulkan' || '--ignore-gpu-blocklist --enable-gpu --use-angle=metal --enable-unsafe-webgpu' }}" }
+        env: { NAME: "${{ matrix.name }}", E2E_ARGS: "${{ matrix.name != 'mac' && '--ignore-gpu-blocklist --enable-unsafe-swiftshader --enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-features=Vulkan' || '--ignore-gpu-blocklist --enable-gpu --use-angle=metal --enable-unsafe-webgpu' }}" }
       - if: always()
         run: |
           [ -d out ] || exit 0
