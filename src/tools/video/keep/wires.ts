@@ -6,6 +6,8 @@ const inputs = (n: ColourNode) => [...Object.values(n.ins ?? {}), ...(n.from ?? 
 /** All nodes that work something out from the picture before, so that they have to run through the film. */
 export const SIMS = ['firesim', 'watersim', 'clothsim'];
 export const isSim = (n: ColourNode) => !!n.op && SIMS.includes(n.op);
+/** Whether a film has anything in it that is kept while it plays. */
+export const keeps = (p: { clips: { nodes?: ColourNode[] }[]; texts: { nodes?: ColourNode[] }[] }) => [...p.clips, ...p.texts].some((x) => x.nodes?.some((n) => isSim(n) || n.op === 'scene3d'));
 /** Everything that reaches a node, itself not counted unless it reaches itself. */
 export function above(l: ColourNode[], id: string): Set<string> { const by = new Map(l.map((n) => [n.id, n])), out = new Set<string>(), go = by.has(id) ? inputs(by.get(id)!) : []; while (go.length) { const x = go.pop()!, n = by.get(x); if (!n || out.has(x)) continue; out.add(x); go.push(...inputs(n)); } return out; }
 export interface Group { /** Its simulations, in the order of the graph. One, or several that push each other. */ sims: string[]; /** Groups that have to be there first. */ after: string[]; id: string }

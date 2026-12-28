@@ -55,8 +55,8 @@ export class Runs {
     if (q.how === 'still' && q.fps && this.films.has(`${q.layer}/${name}`)) this.filmOf(q, now, name, Math.floor(q.t * q.fps + 1e-3), sig, frame)?.film.check();
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else over(); }
     const film = q.how === 'exact' ? undefined : work.film?.(now, q, sig); if (film?.all && (!live || !work.held)) { b.skip = want - work.steps; b.clean = false; } b.jumps = !!film?.all;
-    // The film waits for its cloth. Meanwhile the picture before stays.
-    if (live) this.pace = q.every && film?.waits && !work.held && !work.said ? 2 : this.pace === 2 ? 2 : 1; if (this.pace === 2 && live && had?.stamp) return had.canvas;
+    // The film waits for its cloth. Meanwhile it shows what there is.
+    if (live) this.pace = q.every && film?.waits && !work.held && !work.said ? 2 : this.pace === 2 ? 2 : 1;
     let left = want - work.steps - b.skip;
     if (q.how === 'exact') { if (left < 0 || !b.clean || work.away) { over(); left = want; } for (let i = 0; i < left; i++) { step(); if (i % 6 === 5) card.g.finish(); } left = 0; }
     else if (live) {

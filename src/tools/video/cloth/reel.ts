@@ -55,7 +55,8 @@ export class Reel {
     const time = this.rate(q); this.pre = time.pre; const step = (t: number) => Math.max(0, Math.floor((t - q.from) * time.rate + 1e-3)) + time.pre, at = step(q.t), live = q.how === 'live', back = at < this.at - 30; this.q = q; this.at = at; this.playing = live; this.end = q.till === undefined ? Infinity : Math.max(at, step(q.till)); key = `${key}|${q.from}|${ready() ? 1 : 0}|${this.masked(q)}`;
     if (key !== this.key) { const had = this.showing, k = had && this.near(had, at); this.said = ''; const same = this.key.split('|').slice(-3).join() === key.split('|').slice(-3).join(); this.key = key; if (live && !back && same && had && k && Math.abs(k.i - at) < 40) this.turnTo(had, at, k); else this.anew(); }
     const { full } = this, now = full ?? this.quick; if (!now || (now.first > 0 && (!live || at < now.first)) || [full, this.quick].some((t) => t && t.low > 0 && at < t.base + (t.low - 1) * 2)) this.anew();
-    if (!(q.every && live) && !this.quick && this.full && !this.full.first && this.slow > KEEPS_UP && this.full.done < this.end) this.quick = this.take('quick', Math.min(0.8, Math.max(0.45, Math.sqrt(KEEPS_UP / this.slow))));
+    if (at !== this.stood.at || this.sure) this.stood = { at, since: performance.now() }; const asks = !(q.every && live) || performance.now() - this.stood.since > 900;
+    if (asks && !this.quick && this.full && !this.full.first && this.slow > KEEPS_UP && this.full.done < this.end) this.quick = this.take('quick', Math.min(0.8, Math.max(0.45, Math.sqrt(KEEPS_UP / this.slow))));
     this.choose(live, back); this.feed(); this.tell(); const m = this.now(); return m ? `${this.hand ? 'h' : ''}${this.last?.a.i ?? 0}/${this.last?.k ?? 0}/${this.hand?.turn ?? this.showing?.turn ?? 0}/${m.m.mesh.version}` : '';
   }
   /** Pieces that are cut like their print have to wait for it. */
@@ -68,10 +69,11 @@ export class Reel {
   /** The last moment that it has up to a step. */
   private near(t: Take, at: number): Kept | undefined { for (let k = Math.min(t.kept.length - 1, Math.floor((at - t.base) / 2) + 1); k >= t.low; k--) if (t.kept[k]) return t.kept[k]; return undefined; }
   private has(t: Take | undefined, at: number) { return !!t && at >= t.first && (t.done >= at || t.done >= this.end); }
+  /** Since when the film waits at the same moment. After a second it gets to see a quick cloth meanwhile. */ private stood = { at: -1, since: 0 };
   private choose(live: boolean, back: boolean) {
     const { full, quick, at } = this, all = [full, quick, this.old], fresh = [full, quick].some((t) => t && t.first > 0 && t.kept.length), l = all.filter((t): t is Take => !!t?.kept.length && !(fresh && t === this.old)), it = this.showing, there = (t?: Take) => this.has(t, at); if (!l.length) { this.showing = undefined; return; }
     // While the film plays it stays with one of them for as long as that has something to show. A change could be seen.
-    if (live && !back && it && it !== this.old && l.includes(it) && there(it)) return;
+    if (live && !back && !(this.q?.every && there(full)) && it && it !== this.old && l.includes(it) && there(it)) return;
     const left = Math.max(0, Math.min(this.end, at + AHEAD) - at), stays = full && (full.done >= Math.min(this.end, at + AHEAD - 1) || (full.done - at) * (1 + 16 / Math.max(1, full.ms)) > left);
     this.showing = there(full) && (!live || !quick || stays) ? full : there(quick) ? quick : there(full) ? full : !fresh && this.old?.kept.length && !(live && !this.has(this.old, at)) && (this.old.done >= at) ? this.old : l.filter((t) => t !== this.old || l.length === 1).reduce((a, b) => (b.done > a.done ? b : a), l.find((t) => t !== this.old) ?? l[0]); if (this.showing !== this.old && this.old) this.old = undefined;
   }
@@ -130,7 +132,7 @@ export class Reel {
   /** Says how far it is, for the player. */
   private tell() {
     const t = this.full, s = this.showing; if (this.said) { clothNews.set(this, { text: this.said, at: Infinity }); return; } const last = Math.min(this.end, this.at + AHEAD), first = t?.first ?? 0, share = t && last > first ? Math.max(0, Math.min(1, (t.done - first + 1) / (last - first + 1))) : 1, late = !s || (s.done < this.at && s.done < this.end), best = this.quick && this.quick.done > (t?.done ?? -1) ? this.quick : t, part = late && best ? Math.max(0, Math.min(1, (best.done - best.first + 1) / Math.max(1, last - best.first + 1))) : share, much = `${Math.floor(part * 100)}%`, here = this.crew?.why ? '. This browser does it in the page itself, which is slower' : '';
-    if (share >= 1 || (t && !late && s === t && t.ms < KEEPS_UP)) clothNews.delete(this); else clothNews.set(this, { text: late ? `Working out the cloth, ${much}${here}` : s !== t ? `Quick cloth for now, the fine one is at ${much}${here}` : `Working ahead, ${much}${here}`, at: performance.now() });
+    if (share >= 1 || (t && !late && s === t && t.ms < KEEPS_UP)) clothNews.delete(this); else clothNews.set(this, { text: late ? `Working out the cloth, ${much}${here}` : s !== t ? `${this.q?.every && this.playing ? 'Draft' : 'Quick cloth'} for now, the fine one is at ${much}${here}` : `Working ahead, ${much}${here}`, at: performance.now() });
   }
   drop() { this.crew?.drop(); this.crew = undefined; this.full = this.quick = this.hand = this.old = this.showing = undefined; this.key = ''; this.person = false; clothNews.delete(this); if (this.stuck) cancelAnimationFrame(this.stuck); this.stuck = 0; }
 }
