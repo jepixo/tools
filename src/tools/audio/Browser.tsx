@@ -5,6 +5,7 @@ import { cx, toast } from '../../ui';
 import { getAudioContext } from '../../utils/audioCore';
 import { openMenu } from '../media/Ctx';
 import { IDEAS, type IdeaKind } from './ideas';
+import { SONGS } from './songs/list';
 import { hits, usePresets } from './Inst';
 import { dropMine } from './mine';
 import { pieceOf, type Track } from './mixer';
@@ -60,6 +61,8 @@ export const IdeaShelf: React.FC<ShelfProps> = ({ find, opt, set }) => {
   const s = useStudio(), b = s.band, cat = (opt.icat as string) ?? '', words = find.toLowerCase().split(/\s+/).filter(Boolean), l = IDEAS.filter((i) => (!cat || i.kind === cat) && words.every((w) => `${i.name} ${i.kind} ${i.tags}`.toLowerCase().includes(w))); if (!b) return <p className="ms-note">Ideas are played in the Audio studio.</p>;
   return <><Cats l={KINDS.map((k) => [k, k, IDEAS.filter((i) => i.kind === k).length] as const)} now={cat} onPick={(v) => set({ icat: v })} /><Rows n={l.length} high={38} row={(i) => { const x = l[i], fits = s.track?.inst && b.isKit(s.track.id) === (x.kind === 'Drums') ? s.track.id : undefined; return <Item key={x.name} name={x.name} note={x.kind === 'Drums' && x.bpm ? `${x.bpm} bpm` : x.kind} hue={{ Drums: HUE.red, Chords: HUE.green, Bass: HUE.blue, Melody: HUE.yellow, Runs: HUE.yellow }[x.kind]} onTry={() => b.tryIdea(x.name)} onAdd={() => { b.hush(); b.idea(x.name, fits); }} drag={{ type: 'idea', name: x.name }} onMenu={(e) => openMenu(e, [{ name: 'Add to the song', run: () => b.idea(x.name, fits) }, { name: 'Put it into the open pattern', run: () => b.idea(x.name, fits, b.scene) }], x.name)} />; }} />{!l.length && <p className="ms-note">Nothing found</p>}</>;
 };
+/** Finished songs. One opens as a project of its own, so the one that is open stays as it is. */
+export const SongShelf: React.FC<ShelfProps> = ({ find }) => { const s = useStudio(), l = SONGS.filter((x) => `${x.name} ${x.about}`.toLowerCase().includes(find.toLowerCase())); return <><p className="ms-note">Each opens as a new project. Yours is kept.</p><div className="lb-songs">{l.map((x) => <button key={x.name} type="button" disabled={s.busy} style={{ '--hue': x.hue } as React.CSSProperties} onClick={() => void s.band?.openSong(x.name)}><b>{x.name}</b><small>{x.about}</small><i>{x.long}</i></button>)}</div></>; };
 /* ---------- Your own ---------- */
 export const OwnShelf: React.FC<ShelfProps> = ({ find, opt, set }) => {
   const s = useStudio(), all = useShelf(), files = useRef<HTMLInputElement>(null), folder = useRef<HTMLInputElement>(null), lit = useTrying(), [over, setOver] = useState(false), shut = (opt.shut as string[]) ?? [], [wait, setWait] = useState(false);

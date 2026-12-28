@@ -23,7 +23,7 @@ export const HUES = [HUE.green, HUE.blue, HUE.red];
 const NONE: Note[] = [];
 interface Home {
   project: Project; change: (fn: (p: Project) => Project, tag?: string) => void; deck: Deck; playing: boolean; theme: string; compact: boolean; snap: boolean; setSnap: (v: boolean) => void;
-  trackId: string; clipId: string; choose: (track: string, clip: string) => void; /** Hears of sounds that were laid on the tracks. */ onLay?: (p: Piece[]) => void; graph: () => void; rack: Studio['rack']; /** Set in a studio that has instruments. */ onBand?: Pick<Band, 'tick' | 'setTick' | 'show' | 'typing' | 'typingOn' | 'setTyping' | 'midi'> & { /** New notes go into the open pattern and not into a clip. */ patterns?: boolean }; /** Hears every key that is struck or let go by hand. */ onKey?: (p: number, v: number, track?: string) => void;
+  trackId: string; clipId: string; choose: (track: string, clip: string) => void; /** Hears of sounds that were laid on the tracks. */ onLay?: (p: Piece[]) => void; graph: () => void; rack: Studio['rack']; /** Set in a studio that has instruments. */ onBand?: Pick<Band, 'tick' | 'setTick' | 'show' | 'openSong' | 'typing' | 'typingOn' | 'setTyping' | 'midi'> & { /** New notes go into the open pattern and not into a clip. */ patterns?: boolean }; /** Hears every key that is struck or let go by hand. */ onKey?: (p: number, v: number, track?: string) => void;
 }
 /** All that can be done in the audio studio, wherever its panels are and whatever holds the project. */
 const ROLE: Partial<Record<Cat, string>> = { 'Bell and mallet': 'Bells', 'Brass and wind': 'Brass', Sequence: 'Sequence', 'Hit and riser': 'Effects', Chip: 'Chip', 'Made of nodes': 'Synth' };

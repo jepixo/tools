@@ -60,7 +60,7 @@ export interface Band {
   /** Keys held down by hand, whether on the screen, the computer or a MIDI keyboard. */ strike: (p: number, v?: number, track?: string) => void; release: (p: number) => void; wheel: (w: { mod?: number; bend?: number; press?: number }) => void;
   /** Lets a preset be heard without putting it anywhere. */ audition: (r: Ready, notes?: number[]) => void; hush: () => void;
   down: Set<number>; hear: (f: () => void) => () => void; tick: boolean; setTick: (v: boolean) => void; show: (panel: string, opt?: Record<string, unknown>) => void;
-  sheet?: Sheet;
+  sheet?: Sheet; /** Opens a finished song as a project of its own. The one that is open is stored first. */ openSong: (name: string) => Promise<void>;
 }
 export const StudioContext = createContext<Studio>(null as unknown as Studio);
 export const useStudio = () => useContext(StudioContext);

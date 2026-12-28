@@ -15,7 +15,7 @@ import { Moves } from './Automation';
 import { EFFECTS, KINDS, MIXED, newDevice, type Device } from './devices';
 import { toDb, dbText } from './dsp';
 import { MASTER, lengthOf, pieceOf, type Tap } from './mixer';
-import { FxShelf, IdeaShelf, OwnShelf, PresetShelf } from './Browser';
+import { FxShelf, IdeaShelf, OwnShelf, PresetShelf, SongShelf } from './Browser';
 import { EFFECT_GRAPHS } from './synth/presets';
 import { DeviceMenu, Knob, heights, hill, rule } from './Rack';
 import { aimed, carry, freqAt, hz, receive, sheet, tint, useFrame, useLastAim, useStudio } from './studio';
@@ -117,8 +117,8 @@ export const LoudBody: React.FC<PaneProps> = ({ opt, w, h }) => {
 /* ---------- Browser ---------- */
 /** One of the effects that are made of nodes. */
 const wired = (x: (typeof EFFECT_GRAPHS)[number]): Device => { const d = newDevice('patch'); return { ...d, p: { ...d.p, ...x.p }, own: x.own }; };
-type Shelf = 'fx' | 'presets' | 'ideas' | 'own' | 'sounds' | 'plugins' | 'voices';
-const SHELVES: [Shelf, string, boolean][] = [['fx', 'Sound library', false], ['presets', 'Instruments', true], ['ideas', 'Ideas', true], ['own', 'My sounds', false], ['sounds', 'In this song', false], ['plugins', 'Plugins', false], ['voices', 'Voices', false]];
+type Shelf = 'songs' | 'fx' | 'presets' | 'ideas' | 'own' | 'sounds' | 'plugins' | 'voices';
+const SHELVES: [Shelf, string, boolean][] = [['fx', 'Sound library', false], ['presets', 'Instruments', true], ['ideas', 'Ideas', true], ['songs', 'Songs', true], ['own', 'My sounds', false], ['sounds', 'In this song', false], ['plugins', 'Plugins', false], ['voices', 'Voices', false]];
 export const BrowserHead: React.FC<PaneProps> = ({ opt, set, w }) => { const s = useStudio(), now = (opt.shelf as Shelf) ?? (s.band ? 'fx' : 'plugins'), l = SHELVES.filter(([, , b]) => !b || s.band); return w > 760 ? <Pick label="Show" value={now} items={l.map(([value, label]) => ({ value, label }))} onChange={(shelf) => set({ shelf, find: '' })} /> : <Pop tip="Show" className="in-now" button={<><span>{SHELVES.find(([v]) => v === now)?.[1]}</span><IconChevronDown size={12} stroke={2.6} /></>}>{(shut) => l.map(([v, n]) => <button key={v} type="button" aria-pressed={v === now} onClick={() => { shut(); set({ shelf: v, find: '' }); }}>{n}</button>)}</Pop>; };
 export const BrowserBody: React.FC<PaneProps> = ({ opt, set }) => {
   const s = useStudio(), { t } = useI18n(), shelf = (opt.shelf as Shelf) ?? (s.band ? 'fx' : 'plugins'), find = ((opt.find as string) ?? '').toLowerCase(), hit = (n: string) => n.toLowerCase().includes(find), to = aimed(s, useLastAim()) ?? aimed(s, 'track'), home = to?.home, more = { find: (opt.find as string) ?? '', opt, set };
@@ -126,7 +126,7 @@ export const BrowserBody: React.FC<PaneProps> = ({ opt, set }) => {
   return <>
     <div className="au-top"><label className="au-find"><IconSearch size={16} /><input value={(opt.find as string) ?? ''} placeholder="Search" aria-label="Search" onChange={(e) => set({ find: e.target.value })} /></label>{shelf === 'sounds' && s.sounds.length > 0 && <button type="button" className="ms-tray is-plus" aria-label={t('daw.openFile')} data-tip={t('daw.openFile')} onClick={s.browse}><svg aria-hidden><rect x="1.5" y="1.5" rx="9" /></svg><IconPlus size={20} stroke={2.2} /></button>}</div>
     <div className="au-shelf">
-      {shelf === 'fx' && <FxShelf {...more} />}{shelf === 'presets' && <PresetShelf {...more} />}{shelf === 'ideas' && <IdeaShelf {...more} />}{shelf === 'own' && <OwnShelf {...more} />}
+      {shelf === 'fx' && <FxShelf {...more} />}{shelf === 'presets' && <PresetShelf {...more} />}{shelf === 'ideas' && <IdeaShelf {...more} />}{shelf === 'songs' && <SongShelf {...more} />}{shelf === 'own' && <OwnShelf {...more} />}
       {shelf === 'sounds' && <>
         {!s.sounds.length && <button type="button" className="ms-tray is-slim" onClick={s.browse}><svg aria-hidden><rect x="1.5" y="1.5" rx="11" /></svg><IconFileMusic size={19} /><span>{t('daw.openFile')}</span></button>}
         {s.sounds.filter((x) => hit(x.name)).map((x) => <button key={x.id} type="button" className="au-item" {...carry({ type: 'sound', sound: x }, x.name)} onContextMenu={(e) => openMenu(e, [{ name: 'Add at the playhead', run: () => s.lay([pieceOf(x.name, x.buffer, s.player.clock.t)], s.track && !s.track.bus ? s.track.id : undefined) }, { name: 'Add on a new track', run: () => s.lay([pieceOf(x.name, x.buffer, s.player.clock.t)]) }], x.name)} onClick={() => s.lay([pieceOf(x.name, x.buffer, s.player.clock.t)], s.track && !s.track.bus ? s.track.id : undefined)}><i className="au-dot" style={{ '--hue': HUE.green } as React.CSSProperties} /><b>{x.name}</b><small>{formatAudioTime(x.buffer.duration).slice(0, 5)}</small></button>)}
