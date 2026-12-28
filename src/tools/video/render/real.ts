@@ -90,7 +90,8 @@ export class Real {
   constructor(private gpu: Gpu, private stage: Stage, private forest: Forest) { this.focus = new Focus(gpu, stage); }
   drop() { this.focus.drop(); this.gpu.free(this.near, this.nearDeep, ...this.half, this.deep, this.under, ...this.marks, ...this.dims); this.dims = []; this.near = this.nearDeep = undefined; this.under = undefined; this.half = []; this.marks = []; this.deep = undefined; this.let_(); }
   private let_() { const g = this.gpu.g, r = this.room; if (r) { g.deleteFramebuffer(r.f); g.deleteRenderbuffer(r.c); g.deleteRenderbuffer(r.d); } this.room = undefined; }
-  private space(w: number, h: number, most = 4) {
+  /** Looks at each point that edges are smoothed with. */ samples = 4;
+  private space(w: number, h: number, most = this.samples) {
     const g = this.gpu.g, many = Math.min(most, g.getParameter(g.MAX_SAMPLES) as number); if (this.room?.w === w && this.room.h === h && this.room.many === many) return this.room; this.let_(); const f = g.createFramebuffer()!, [c, d] = [g.createRenderbuffer()!, g.createRenderbuffer()!]; g.bindFramebuffer(g.FRAMEBUFFER, f);
     for (const [b, form, at] of [[c, g.RGBA8, g.COLOR_ATTACHMENT0], [d, g.DEPTH_COMPONENT24, g.DEPTH_ATTACHMENT]] as const) { g.bindRenderbuffer(g.RENDERBUFFER, b); g.renderbufferStorageMultisample(g.RENDERBUFFER, many, form, w, h); g.framebufferRenderbuffer(g.FRAMEBUFFER, at, g.RENDERBUFFER, b); } return (this.room = { w, h, many, f, c, d });
   }

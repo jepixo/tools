@@ -112,6 +112,9 @@ They have no surface that strokes could stay on, so their layer is painted by it
 ### Patches of gathered light
 What a patch brings is judged by all that its ray carries, not by how bright it is after being blurred: under a soft lamp each is very faint, and there are a hundred thousand of them. Where they are blurred further than they lie apart, one in 4, 16 or more stands for its neighbours, and one white patch for all colours. Pictures that are kept add them up in full numbers where the graphics card can do that. Each patch is as slanted as what it lands on, so that the test for how deep it lies holds at its edges too.
 
+### Exports of glass and water
+Edges that are seen through water or in a mirror are found by rays, so the usual smoothing of edges does not know them. An export in Realistic with such things is drawn at twice the size and made smaller (`Ask.fine`). The preview is not.
+
 ## Nodes
 - **Scene**: takes things (simulations and objects), lamps, surroundings and the camera, and gives the picture. Look is a choice on it.
 - **Object**: ball, box, tube, ring, cone, cloth stand, or a file (glTF, OBJ). It is also a Solid, so the same ball can catch cloth and be seen.
