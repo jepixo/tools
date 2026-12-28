@@ -12,7 +12,6 @@ import { balloon, bridgePlanks, bridgeRopes, knotOf, PLANK, rope, strings, type 
 import { jacket, trousers } from './wear';
 import { FITTED, type Fit } from './fit';
 import type { Cut, Fabric, Hand, Pin, Scene, Seam, Solid, TearLine } from './solver';
-import { readyMade } from './ready';
 import { patternIn, sewnUp, type Own } from './own';
 import { gown, tunic } from './drawn';
 import { posed, type Shape, type Thing } from './things';
@@ -91,8 +90,8 @@ export const sheetsOf = (l: ColourNode[], sim: ColourNode) => ownOf(l, sim);
 export const isFitted = (n: ColourNode) => n.op === 'clothpiece' && (opt(n, 'kind') === TROUSERS || opt(n, 'kind') === JACKET);
 /** Whether it is sewn from a pattern that somebody drew. */
 export const isDrawn = (n: ColourNode) => n.op === 'clothpiece' && opt(n, 'kind') === DRAWN;
-/** The pattern of jeans or a jacket, as their own dials cut them. */
-export const readyBy = (l: ColourNode[], of: ColourNode): Own => { const n = l.find((x) => x.id === of.id) ?? of, r = nodesOf(l), f = (k: string) => r.f(n, k); return opt(n, 'kind') === TROUSERS ? readyMade('trousers', ['loose', 'long', 'cuff'].map(f)) : readyMade('jacket', [...['loose', 'long', 'zip', 'cuff', 'arm'].map(f), r.f(fabricOf(l, n), 'quilt') > 0 ? 1 : 0]); };
+/** Which garment jeans or a jacket are, and how their dials cut them. */
+export const readyAs = (l: ColourNode[], of: ColourNode): ['trousers' | 'jacket', number[]] => { const n = l.find((x) => x.id === of.id) ?? of, r = nodesOf(l), f = (k: string) => r.f(n, k); return opt(n, 'kind') === TROUSERS ? ['trousers', ['loose', 'long', 'cuff'].map(f)] : ['jacket', [...['loose', 'long', 'zip', 'cuff', 'arm'].map(f), r.f(fabricOf(l, n), 'quilt') > 0 ? 1 : 0]]; };
 /** The pattern of a piece that was drawn: the one it is wired to, or a ready one. */
 export const drawnBy = (l: ColourNode[], n: ColourNode): Own => { const own = patternIn(nodesOf(l).at(n, 'cut', 'clothcut')); return own === 'empty' ? { parts: [], seams: [] } : own ?? (opt(n, 'drawn') ? gown() : tunic()); };
 /** The sheets, as they are before anything happens. */

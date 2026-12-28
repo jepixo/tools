@@ -9,10 +9,10 @@ import type { Asset } from '../model';
 import type { ColourNode } from '../nodes';
 import { bare } from '../shade';
 import { gown, tunic } from './drawn';
-import { drawnBy, isDrawn, isFitted, readyBy } from './nodes';
+import { drawnBy, isDrawn, isFitted, readyAs } from './nodes';
 import { patternsOf, type Own } from './own';
 import { drawnOut, patternsIn, type Put } from './paper';
-import { READY } from './ready';
+import { READY, readyMade } from './ready';
 
 /* Between the node graph and the canvas: a Pattern node points at a pattern that is drawn there. */
 
@@ -30,5 +30,5 @@ export function pointed(l: ColourNode[], id: string, assets: Asset[], how?: stri
   const cutBy = (r: { node: string; dial: string }) => r.node === piece!.id && /^s\.clothpiece\.(loose|long|arm|zip|cuff)$/.test(r.dial), all = now === piece ? l : l.map((x): ColourNode => (x === piece ? now! : x.face?.knobs?.some((k) => k.to.some(cutBy)) ? { ...x, face: { ...x.face, knobs: x.face.knobs.map((k) => ({ ...k, to: k.to.filter((r) => !cutBy(r)) })).filter((k) => k.to.length) } } : x));
   const write = (asset: string, say: Record<string, string>) => { if (had) return all.map((x) => (x.id === had.id ? { ...x, asset, say: { ...x.say, own: '', ...say } } : x)); if (!piece) return l; const cut: ColourNode = { id: uid(), v: {}, kind: 'shade', op: 'clothcut', ins: {}, asset, say, ...(piece.within && { within: piece.within }), ...(piece.pos && { pos: [piece.pos[0] - 230, piece.pos[1] + 90] as [number, number] }) }; return [...all.map((x) => (x.id === piece.id ? { ...x, ins: { ...x.ins, cut: cut.id } } : x)), cut]; };
   if (how?.includes('|')) { const [asset, page] = how.split('|'); return { list: write(asset, { page, put: '' }), asset, page }; }
-  const many = patternsOf(assets).length + 1, m = patternAsset(`Pattern${many > 1 ? ` ${many}` : ''}`, how === 'new' ? undefined : how === 'tunic' ? tunic() : how === 'gown' ? gown() : how && how in READY ? READY[how]() : !piece ? tunic() : isFitted(piece) ? readyBy(settled(l), piece) : drawnBy(l, piece)); return { list: write(m.asset.id, { page: m.page, put: Object.keys(m.put).length ? JSON.stringify(m.put) : '' }), made: m.asset, asset: m.asset.id, page: m.page };
+  const many = patternsOf(assets).length + 1, m = patternAsset(`Pattern${many > 1 ? ` ${many}` : ''}`, how === 'new' ? undefined : how === 'tunic' ? tunic() : how === 'gown' ? gown() : how && how in READY ? READY[how]() : !piece ? tunic() : isFitted(piece) ? readyMade(...readyAs(settled(l), piece)) : drawnBy(l, piece)); return { list: write(m.asset.id, { page: m.page, put: Object.keys(m.put).length ? JSON.stringify(m.put) : '' }), made: m.asset, asset: m.asset.id, page: m.page };
 }
