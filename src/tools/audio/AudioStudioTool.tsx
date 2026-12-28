@@ -41,7 +41,7 @@ import { PRESETS } from './synth/presets';
 import { barOf, beatOf, inBars, joined } from './time';
 import { useSelectionText } from './WaveEditor';
 
-const SOUND = /\.(mp3|wav|ogg|oga|flac|aac|m4a|opus|webm|wma|aiff?|aifc|mp4|mov|m4v|mkv|avi|divx|ogv)$/i;
+const MIDI = /\.(mid|midi|kar|rmi)$/i, SOUND = /\.(mp3|wav|ogg|oga|flac|aac|m4a|opus|webm|wma|aiff?|aifc|mp4|mov|m4v|mkv|avi|divx|ogv)$/i;
 /** Seconds, or bars once the song has any. */
 const Clock2: React.FC<{ player: Player; total: number }> = ({ player, total }) => { const p = React.useContext(StudioContext).project; return p.tracks.some((k) => k.inst) || p.set?.bars !== undefined ? <Where player={player} total={total} /> : <Time player={player} total={total} />; };
 const Time: React.FC<{ player: Player; total: number }> = ({ player, total }) => { const s = useClock(player.clock); return <span className="ms-clock"><b>{formatAudioTime(s)}</b><small>{formatAudioTime(total)}</small></span>; };
@@ -77,13 +77,18 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   band.current = shared.band; useEffect(() => { player.tick = tick; }, [player, tick]); useEffect(() => { player.hot = trackId; }, [player, trackId]);
   useEffect(() => { player.loop = loop; player.range = range; }, [player, loop, range]);
   useEffect(() => { player.onState = () => setPlaying(player.playing); void player.boot().catch((e) => { console.warn(e); toast('The sound engine could not start', 'bad'); }); return () => { player.onState = () => undefined; recorder.current?.stop(); player.close(); }; }, [player]);
+  // A browser lets sound begin only once the page was touched, and a finger counts when it is lifted. So the very first tap wakes it, whatever it was on.
+  useEffect(() => { const wake = () => { const c = getAudioContext(); if (c.state === 'suspended') void c.resume(); else off(); }, l = ['pointerup', 'touchend', 'keydown'] as const, off = () => l.forEach((k) => window.removeEventListener(k, wake, true)); l.forEach((k) => window.addEventListener(k, wake, true)); return off; }, []);
   // An undo can take away what was selected.
   useEffect(() => { if (clipId && !tracks.some((k) => k.clips.some((c) => c.id === clipId))) { setClipId(''); setRange(null); } }, [tracks, clipId, setRange]);
 
   const openSong = useRef<(name: string) => Promise<void>>(async () => undefined), openIt = useRef<(id: string) => Promise<void>>(async () => undefined);
   const open = useCallback(async (files: File[], into?: string, at = 0) => {
     setBusy(true); const pieces: Piece[] = []; let when = at;
-    for (const g of files) { if (PROJECTS.test(g.name)) { try {
+    for (const g of files) { if (MIDI.test(g.name)) { try {
+      const { read, tracksOf } = await import('./midi'), r = read(new Uint8Array(await g.arrayBuffer())); if (!r.parts.length) { toast(`${g.name} has no notes in it`, 'bad', 5000); continue; } const first = !now.current.tracks.length;
+      change((p) => { const set = first ? { ...p.set, bpm: r.bpm, beats: r.beats, unit: r.unit, bars: true, ...(r.key !== undefined && { key: r.key, scale: r.minor ? 1 : 0 }) } : { ...p.set, bars: true }, q = { ...p, set }; return { ...q, tracks: [...p.tracks, ...tracksOf(r, q)] }; }); setName((n) => n || g.name.replace(/\.[^.]+$/, '')); if (r.tempos > 1) toast(`${g.name} changes its tempo. The first one, ${Math.round(r.bpm)} bpm, is used throughout.`, 'ok', 6000);
+    } catch (e) { console.warn(e); toast(`${g.name} could not be opened${e instanceof Error && e.message ? `: ${e.message}` : ''}`, 'bad', 6000); } continue; } if (PROJECTS.test(g.name)) { try {
       const kind = await kindOfJpxo(g); if (!kind) throw new Error('it is not a project file'); if (kind === 'image') { toast(`${g.name} is a design and has no sound in it`, 'bad', 5000); continue; } if (kind === 'audio') { await openIt.current(await fromFile(g)); continue; }
       const got = await heardIn(g); if (!got.desk.tracks.some((k) => k.clips.length)) { toast(`${g.name} has no sound in it`, 'bad', 5000); continue; } change((d) => laid(d, got.desk)); setSounds((l) => [...l, ...got.sounds.filter((s) => !l.some((x) => x.buffer === s.buffer)).map((s) => ({ id: uid(), ...s }))]); setName((n) => n || got.name); if (got.lost) toast(`${got.lost} clips have lost their sound`, 'bad', 6000);
     } catch (e) { console.warn(e); toast(`${g.name} could not be opened${e instanceof Error && e.message ? `: ${e.message}` : ''}`, 'bad', 6000); } continue; } try { const f = await soundIn(g), heard = await decodeAudioFile(f), c = pieceOf(g.name.replace(/\.[^.]+$/, ''), heard, into ? when : 0); cameFrom(heard, f); when += c.to; pieces.push(c); } catch (e) { console.warn(e); toast(await mute(g) ? `${g.name} has no sound in it` : t('daw.unreadable', { name: g.name }), 'bad', 5000); } }
@@ -95,7 +100,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
       take: () => takeAudio(held.current, all_.current.sounds, all_.current.out, all_.current.name), ready: (_, files) => readyAudio(files), fits: () => true,
       put: (raw) => { const ops = heardAgain(raw), p = under(ops, 'project'); if (p.length) rebase((r) => apply(r, p)); setSounds((l) => apply(l, under(ops, 'sounds'))); setOut_((o) => apply(o, under(ops, 'out'))); setName((n) => apply(n, under(ops, 'name'))); },
     },
-    kind: 'audio', name, files: attachedFiles, empty: !any && !sounds.length, live: [project, sounds, out], takes: (x) => /^(audio|video)\//.test(x.type) || SOUND.test(x.name) || PROJECTS.test(x.name), begin: (f) => void open(f), pack: () => packAudio(project, sounds, player.clock.t, out),
+    kind: 'audio', name, files: attachedFiles, empty: !any && !sounds.length, live: [project, sounds, out], takes: (x) => /^(audio|video)\//.test(x.type) || SOUND.test(x.name) || MIDI.test(x.name) || PROJECTS.test(x.name), begin: (f) => void open(f), pack: () => packAudio(project, sounds, player.clock.t, out),
     load: async (p) => {
       forget(); const b = p?.body as Body | undefined, got = b && (await openAudio(b, p!.files)); if (got?.lost) toast(`${got.lost} clips have lost their sound`, 'bad', 6000);
       return () => { recorder.current?.stop(); player.stop(); setSheet(''); setGot(''); setOut_({ ...OUT, ...b?.out }); setRange(null); setSounds(got?.sounds ?? []); setName(p?.meta.name ?? ''); const k = got?.project.tracks[0]; setTrackId(k?.id ?? ''); setClipId(k?.clips[0]?.id ?? ''); reset(got?.project ?? EMPTY); requestAnimationFrame(() => player.seek(b?.at ?? 0)); };
@@ -174,7 +179,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   return (
     <WayContext.Provider value={way}><CrowdContext.Provider value={crowd_}><UndoContext.Provider value={compact && any ? { undo, redo, canUndo, canRedo } : null}><StudioContext.Provider value={studio}><WorksContext.Provider value={soundWorks(studio)}><DeskContext.Provider value={{ project, set: (p) => change((v) => ({ ...v, set: { ...v.set, ...p } })), name, setName, range, out, setOut, busy: writing, got, run: () => void run() }}>
       <div ref={root} className={cx('ms', 'is-audio', compact && 'is-compact')} data-theme={theme} style={{ '--hue': HUE.green } as React.CSSProperties} onWheel={(e) => { const row = (e.target as Element).closest('.pn-tools, .ms-keys, .pn-spaces'); if (row && !e.deltaX) row.scrollLeft += e.deltaY; }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void open([...e.dataTransfer.files]); }}>
-        <input ref={input} type="file" accept={HEARS} multiple hidden onChange={(e) => { if (e.target.files?.length) void open([...e.target.files]); e.target.value = ''; }} />
+        <input ref={input} type="file" accept={`${HEARS},.mid,.midi,.kar`} multiple hidden onChange={(e) => { if (e.target.files?.length) void open([...e.target.files]); e.target.value = ''; }} />
         <TopBar id="audio-studio" name="Audio Studio" project={name} onProject={setName} theme={theme} onTheme={setTheme} undo={undo} redo={redo} canUndo={canUndo} canRedo={canRedo} desk={<ProjectButton desk={desk} words={!compact} />} middle={compact ? undefined : <SpaceTabs spaces={spaces} />}>
           <WayPick onPick={pickWay} />
           <button type="button" className="ms-btn is-main" disabled={!total || busy || writing} onClick={() => wanted.current()}><IconDownload size={18} />{writing ? 'Mixing…' : 'Export'}</button>

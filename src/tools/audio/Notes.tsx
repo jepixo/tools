@@ -184,7 +184,7 @@ const Roll: React.FC<{ s: Studio; sh: NonNullable<ReturnType<typeof useSheet>>; 
   };
   const end = (e: React.PointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; spots.current.delete(e.pointerId); if (two.current) { if (spots.current.size < 2) two.current = null; if (!spots.current.size) act.current = null; return; }
-    const a = act.current; act.current = null; dirty.current = true; if (!a) return; if (a.mode === 'key') { b.release(Number(a.last)); return; }
+    const a = act.current; act.current = null; dirty.current = true; if (!a) return; /* Moving a note and taking it again at once is not a double tap. */ if (draft.current && Math.hypot(x - a.x, y - a.y) > 4) tap.current.at = 0; if (a.mode === 'key') { b.release(Number(a.last)); return; }
     if (a.mode === 'pan' && a.add && !a.moved && e.type === 'pointerup') { const f = find(x, y, true); if (f) return; if (sel.size > 1) { setSel(new Set()); return; } const n = putDown(floor(T(x), false), P(y)); setSel(new Set(n.map((k) => k.id))); n.forEach((k) => { b.strike(k.p, k.v, sh.track); setTimeout(() => b.release(k.p), 220); }); commit((l) => [...l, ...n]); return; }
     if (a.mode === 'slice') cut(a, x, y); const next = draft.current; draft.current = null; if (next && next !== sh.notes && e.type !== 'pointercancel') commit(() => next, a.mode === 'hit' ? 'hit' : undefined);
   };
