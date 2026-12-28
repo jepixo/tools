@@ -177,13 +177,13 @@ function lead(paths: Path[], end: number, usual: number): Lead | null {
 type Answer = Omit<Solved, 'times' | 'high' | 'paths'>;
 /** Works out the camera, and then takes every picture and every spot together once more, so that nothing jumps from one picture to the next. */
 export async function solve(paths: Path[], count: number, more: (share: number) => boolean | Promise<boolean>, high = 0.5625, /** How long the lens is, in widths of the picture, for who knows it. */ lens = 0): Promise<Answer | null> {
-  const a = await found(paths, count, (x) => more(x * 0.92), high); if (!a) return null; const stay = held(paths, count), b = touched(a, paths.map((p, id) => (stay.has(id) ? NONE : p)), lens); await more(1); return b ?? a;
+  const a = await found(paths, count, (x) => more(x * 0.7), high); if (!a) return null; const stay = held(paths, count), b = await touched(a, paths.map((p, id) => (stay.has(id) ? NONE : p)), lens, (x) => more(0.7 + x * 0.3)); return (await more(1)) ? b ?? a : null;
 }
-const NONE: Path = { from: 0, at: [] };
+const NONE: Path = { from: 0, at: [] }, pause = () => new Promise<void>((r) => setTimeout(r));
 /** The last touch alone. Null when it does not get better by it. */
-function touched(a: Answer, paths: Path[], lens = 0): Answer | null { const b = refine(a.shots, paths, a.focal, a.turns, { known: lens }); return b && b.points.length >= 12 && b.off * 1920 < a.error * 1.5 + 0.5 ? { shots: b.shots, points: b.points, focal: b.focal, bend: b.bend, error: b.off * 1920, turns: a.turns } : null; }
+async function touched(a: Answer, paths: Path[], lens: number, more?: (share: number) => boolean | Promise<boolean>): Promise<Answer | null> { const b = await refine(a.shots, paths, a.focal, a.turns, { known: lens, more }); return b && b.points.length >= 12 && b.off * 1920 < a.error * 1.5 + 0.5 ? { shots: b.shots, points: b.points, focal: b.focal, bend: b.bend, error: b.off * 1920, turns: a.turns } : null; }
 /** A solved camera once more, after spots were taken away or added by hand, or with a lens that is known. This is quick, since everything is nearly right already. */
-export function again(s: Solved, { gone = new Set<number>(), more = [] as Path[], lens = 0 } = {}): Solved | null { const paths = [...s.paths.map((p, id) => (gone.has(id) ? NONE : p)), ...more], stay = held(paths, s.shots.length), b = touched({ ...s, error: Math.max(1, s.error) * 2 }, paths.map((p, id) => (stay.has(id) ? NONE : p)), lens); return b && { ...s, ...b, paths }; }
+export async function again(s: Solved, { gone = new Set<number>(), more = [] as Path[], lens = 0 } = {}, on?: (share: number) => boolean): Promise<Solved | null> { const paths = [...s.paths.map((p, id) => (gone.has(id) ? NONE : p)), ...more], stay = held(paths, s.shots.length), b = await touched({ ...s, error: Math.max(1, s.error) * 2 }, paths.map((p, id) => (stay.has(id) ? NONE : p)), lens, on && (async (x) => { await pause(); return on(x); })); return b && { ...s, ...b, paths }; }
 /** How far off every spot is, and every picture, in pixels of a picture 1920 wide. */
 export function weak(s: Solved): { spots: Map<number, number>; shots: { off: number; n: number }[] } {
   const by = s.shots.map((): number[] => []), spots = new Map<number, number>(); for (const { id, p } of s.points) { const way = s.paths[id], l: number[] = []; if (!way) continue; for (let i = 0; i < way.at.length; i += 2) { const k = way.from + i / 2; if (k >= s.shots.length) break; const [u, v, z] = onPicture(s, s.shots[k], p); if (!(z > 0)) continue; const e = Math.hypot(u - 0.5 - way.at[i], (v - 0.5) * s.high - way.at[i + 1]) * 1920; l.push(e); by[k].push(e); } if (l.length) spots.set(id, median(l)); }
@@ -290,7 +290,7 @@ export async function watch(url: string, from: number, to: number, on: (share: n
   if (!(await walk(url, list, WIDE, (d, h, share, at) => { seen.push(at); spots ??= spotter((high = Math.round(WIDE * h) / WIDE), 360); spots.next(d, WIDE); return on(share); }))) return null; return { paths: spots!.paths, times: seen, every: beat([...seen, seen[0] + d]) ?? beat(seen), high };
 }
 export async function camera({ paths: all, times, every, high }: Watched, on: (share: number) => boolean, out: Area[] = [], lens = 0): Promise<Solved | null> {
-  const paths = cleared(all, out, high), s = await solve(paths, times.length, async (q) => { await new Promise((r) => setTimeout(r)); return on(q); }, high, lens); return s && { ...s, times: times.slice(0, s.shots.length), every, high, paths };
+  const paths = cleared(all, out, high), s = await solve(paths, times.length, async (q) => { await pause(); return on(q); }, high, lens); return s && { ...s, times: times.slice(0, s.shots.length), every, high, paths };
 }
 /** Follows one spot that somebody pointed at, forward and back from there, as far as it can be seen. */
 export async function tail(url: string, s: Solved, now: number, at: [number, number], on: (share: number) => boolean): Promise<Path | null> {
