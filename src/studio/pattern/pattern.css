@@ -11,6 +11,8 @@
 .pt-long { font-size: 13.5px; white-space: nowrap; }
 .pt-seams path.pt-half { stroke: var(--ink); stroke-width: 1.3; stroke-dasharray: 5 5; opacity: .55; fill: color-mix(in srgb, var(--ink) 8%, transparent); }
 .pt-seams path.pt-fold { stroke: var(--ink); stroke-width: 1.8; stroke-dasharray: 14 4 3 4; opacity: .9; }
+.pt-seams path.pt-mark { stroke: var(--ink); stroke-width: 1.3; opacity: .6; } .pt-seams path.pt-mark.is-fold { stroke-width: 2; stroke-dasharray: 11 5; opacity: .9; } .pt-seams path.pt-mark.is-stitch { stroke: var(--hue); stroke-width: 2.2; stroke-dasharray: 5 4; opacity: .95; }
+.pt-seams path.pt-onto { stroke: var(--hue); stroke-width: 2; stroke-dasharray: 5 4; opacity: .9; } .pt-seams path.pt-open { stroke: var(--ink); stroke-width: 3; opacity: .85; }
 .pt-seams .is-other path { opacity: .45; }
 .pt-seams path.pt-match { stroke: var(--green); stroke-width: 7; opacity: .55; }
 .pt-seams path.pt-elastic { stroke: var(--coral); stroke-width: 1.6; opacity: .9; }

@@ -5,7 +5,7 @@ import type { Gesture, ToolAt, Way as View } from '../Stage';
 import { get, set, useStudio, type Tool } from '../store';
 import { longOf, steps, type XY } from '../points';
 import type { Sub } from '../model';
-import { edgeNear, elasticOn, foldOn, freeEdges, linesOf, loose, piecesOf, seamAt, sewnOn, shares, whole, wholePage, type Way } from './pieces';
+import { edgeNear, elasticOn, foldOn, freeEdges, linesOf, loose, marksOn, openOn, piecesOf, seamAt, sewnOn, shares, underOf, whole, wholePage, type Way } from './pieces';
 import { dart, flipSeam, patternNow, sew, sewPart, shareOf, unsew } from './seams';
 import './pattern.css';
 
@@ -51,6 +51,7 @@ export const Seams: React.FC<{ w: View }> = ({ w }) => {
   return <svg className={`im-ants pt-seams${on ? ' is-on' : ''}`} width={w.dim.w} height={w.dim.h} data-seams={l.length}>
     {halves.map((h) => <React.Fragment key={h.n.id}><path className="pt-half" d={h.subs.map(round).join('')} /><path className="pt-fold" d={d(h.line)} /></React.Fragment>)}{others.map((q) => <g key={q.seam.id} className="is-other" style={{ stroke: HUES[(order.get(q.seam.id.replace(/~$/, '')) ?? 0) % HUES.length] }}><path d={d(q.a.line)} /><path d={d(q.b.line)} /></g>)}
     {(all === page ? piecesOf(page) : piecesOf(all)).flatMap((n) => elasticOn(n).map((e, i) => <path key={`${n.id}/${i}`} className="pt-elastic" d={d(zigzag(e.line, 7 / w.z, 5 / w.z))} />))}
+    {(all === page ? piecesOf(page) : piecesOf(all)).flatMap((n) => [...marksOn(n).map((m) => <path key={`${n.id}/m${m.sub}`} className={`pt-mark${m.as ? ` is-${m.as}` : ''}`} data-as={m.as ?? 'mark'} d={d(m.line)} />), ...(underOf(all, n) ? [<path key={`${n.id}/on`} className="pt-onto" data-onto={underOf(all, n)!.name} d={linesOf(n).filter((s) => s.closed).map(round).join('')} />, ...openOn(n).map((e, i) => <path key={`${n.id}/o${i}`} className="pt-open" d={d(e.line)} />)] : [])])}
     {l.map((q) => { const i = order.get(q.seam.id)!, hue = HUES[i % HUES.length], is = q === chosen; return <g key={q.seam.id} style={{ stroke: hue, fill: hue }} className={is ? 'is-chosen' : ''}>{[q.a, q.b].map((e, k) => <React.Fragment key={k}><path d={d(e.line)} />{on && e.long * w.z > 24 && <><circle cx={w.X(e.line[0][0])} cy={w.Y(e.line[0][1])} r={is ? 5.5 : 3.5} />{(() => { const [x, y] = mid(e.line); return <text x={w.X(x)} y={w.Y(y)} dy={4}>{i + 1}</text>; })()}</>}</React.Fragment>)}{is && [0, 1].map((t) => <path key={t} className="pt-tie" d={`M${at(q.a.line[t ? q.a.line.length - 1 : 0])}L${at(q.b.line[t ? q.b.line.length - 1 : 0])}`} />)}</g>; })}
     {now.a && freeEdges(page).filter((w) => !shares(w, now.a!) && Math.abs(w.long / now.a!.long - 1) < 0.04).map((w) => <path key={`${w.n.id}/${w.sub}/${w.from}`} className="pt-match" d={d(w.line)} />)}
     {now.hot && <path className="pt-hot" d={d(now.hot.line)} />}{now.a && <path className="pt-first" d={d(now.a.line)} />}{now.a && now.to && <path className="pt-tie" d={`M${at(mid(now.a.line))}L${at(now.hot ? mid(now.hot.line) : now.to)}`} />}{wedge && <path className="pt-wedge" d={d(wedge)} />}

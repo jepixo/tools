@@ -1,5 +1,5 @@
 import { mapNodes, pathFrom, walk, type Edge, type Node, type Page, type PathNode, type Pt, type Seam, type Sub } from '../model';
-import { across, twinOf } from '../twins';
+import { across, crossCloth, twinOf } from '../twins';
 import { along, edgeAt, longOf, nearest, onPage, roomIn, type XY } from '../points';
 
 /* A sewing pattern on a canvas: its pieces are paths with a closed outline, and its seams hold on to points by their names. */
@@ -50,6 +50,10 @@ const other = (id: string, fold?: [string, string]) => (fold?.includes(id) ? id 
 export function foldOn(n: Node): { sub: number; from: number; to: number; line: [XY, XY]; names: [string, string] } | undefined {
   const names = n.type === 'path' ? n.cloth?.fold : undefined; if (!names) return undefined; const l = linesOf(n), sub = l.findIndex((s) => s.closed && s.pts.some((q) => q.id === names[0]) && s.pts.some((q) => q.id === names[1])); if (sub < 0) return undefined; const p = l[sub].pts, from = p.findIndex((q) => q.id === names[0]), to = p.findIndex((q) => q.id === names[1]); return Math.hypot(p[from].x - p[to].x, p[from].y - p[to].y) < 1e-6 ? undefined : { sub, from, to, line: [[p[from].x, p[from].y], [p[to].x, p[to].y]], names };
 }
+/** What is said of the half that is drawn, said of both. */
+const openCloth = (c: NonNullable<PathNode['cloth']>, fold: [string, string], joined: Map<string, string>): PathNode['cloth'] => {
+  const { fold: _, ...rest } = c, m = crossCloth(rest, (id) => other(id, fold)); return { ...rest, ...(rest.elastic && { elastic: [...rest.elastic, ...m.elastic!.map((e) => ({ ...e, from: e.to, to: e.from }))] }), ...(rest.lines && { lines: rest.lines.flatMap((e, i) => { const a = joined.get(e.from), b = joined.get(e.to); return a || b ? [{ ...e, from: a ?? e.from, to: b ?? e.to }] : [e, m.lines![i]]; }) }), ...(rest.open && { open: [...rest.open, ...m.open!.map(([a, b]): [string, string] => [b, a])] }) };
+};
 const opened = new WeakMap<Node, PathNode>();
 /** A piece as it is when it is opened at its fold. Every other piece is what it was. */
 export function whole(n: Node): Node {
@@ -57,9 +61,10 @@ export function whole(n: Node): Node {
   const at = (x: number, y: number): XY => { const k = (x - ax) * ux + (y - ay) * uy; return [2 * (ax + ux * k) - x, 2 * (ay + uy * k) - y]; };
   // Seen in the mirror a line runs the other way round. It is walked from its other end, so that the cloth lies on the same side of it.
   const seen = (p: Pt): Pt => { const [x, y] = at(p.x, p.y), q: Pt = { x, y, ...(p.id && { id: other(p.id, f.names) }) }; if (p.ox !== undefined) [q.ix, q.iy] = at(p.ox, p.oy!); if (p.ix !== undefined) [q.ox, q.oy] = at(p.ix, p.iy!); return q; };
-  const subs = linesOf(n).flatMap((s, i): Sub[] => { if (i !== f.sub) return s.closed ? [s, { ...s, pts: [...s.pts].reverse().map(seen) }] : [s]; const N = s.pts.length, half: Pt[] = []; for (let k = f.to; ; k = (k + 1) % N) { half.push(s.pts[k]); if (k === f.from) break; } const first = half[0], last = half[half.length - 1], a = seen(first), z = seen(last), mid = half.slice(1, -1);
-    return [{ closed: true, pts: [{ ...first, ix: a.ix, iy: a.iy }, ...mid, { ...last, ox: z.ox, oy: z.oy }, ...[...mid].reverse().map(seen)].map((p) => { const q = { ...p }; if (q.ix === undefined) { delete q.ix; delete q.iy; } if (q.ox === undefined) { delete q.ox; delete q.oy; } return q; }) }]; });
-  const made: PathNode = { ...n, ...pathFrom(subs), id: n.id, name: n.name, rot: 0, cloth: n.cloth?.elastic ? { elastic: n.cloth.elastic.flatMap((e) => [e, { from: other(e.to, f.names), to: other(e.from, f.names), share: e.share }]) } : undefined }; opened.set(n, made); return made;
+  const clean = (p: Pt) => { const q = { ...p }; if (q.ix === undefined) { delete q.ix; delete q.iy; } if (q.ox === undefined) { delete q.ox; delete q.oy; } return q; }, near = (p: Pt) => { const [x, y] = at(p.x, p.y); return Math.hypot(x - p.x, y - p.y) < 8; }, joined = new Map<string, string>();
+  const subs = linesOf(n).flatMap((s, i): Sub[] => { if (i !== f.sub) { const back = [...s.pts].reverse().map(seen); if (s.closed) return [s, { ...s, pts: back }]; /* A line that reaches the fold goes on behind it. */ const first = s.pts[0], last = s.pts[s.pts.length - 1]; if (near(first) === near(last)) return [s, { ...s, pts: back }]; const over = (p: Pt): Pt => { const m = seen(p); return clean({ ...p, ...(p.ix === undefined ? { ix: m.ix, iy: m.iy } : { ox: m.ox, oy: m.oy }) }); }, l = near(last) ? [...s.pts.slice(0, -1), over(last), ...back.slice(1)] : [...back.slice(0, -1), over(first), ...s.pts.slice(1)], end = near(last) ? last : first, free = near(last) ? first : last; if (end.id && free.id) joined.set(end.id, across(free.id)); return [{ closed: false, pts: l }]; } const N = s.pts.length, half: Pt[] = []; for (let k = f.to; ; k = (k + 1) % N) { half.push(s.pts[k]); if (k === f.from) break; } const first = half[0], last = half[half.length - 1], a = seen(first), z = seen(last), mid = half.slice(1, -1);
+    return [{ closed: true, pts: [{ ...first, ix: a.ix, iy: a.iy }, ...mid, { ...last, ox: z.ox, oy: z.oy }, ...[...mid].reverse().map(seen)].map(clean) }]; });
+  const made: PathNode = { ...n, ...pathFrom(subs), id: n.id, name: n.name, rot: 0, cloth: n.cloth && openCloth(n.cloth, f.names, joined) }; opened.set(n, made); return made;
 }
 const folded = new WeakMap<Page, Page>();
 /** A pattern with all its halves opened. A seam that has a counterpart in the mirror is there twice: on the folded pieces, and on those that mirror each other. */
@@ -83,3 +88,11 @@ export function together(a: Way, b: Way): boolean | undefined {
 export function elasticOn(n: Node): { sub: number; from: number; to: number; share: number; line: XY[] }[] {
   const all = n.type === 'path' ? n.cloth?.elastic : undefined; return all ? all.flatMap((e) => { const l = linesOf(n), sub = l.findIndex((s) => s.closed && s.pts.some((q) => q.id === e.from) && s.pts.some((q) => q.id === e.to)); if (sub < 0) return []; const at = (id: string) => l[sub].pts.findIndex((q) => q.id === id), from = at(e.from), to = at(e.to); return from === to ? [] : [{ sub, from, to, share: e.share, line: along(l[sub], from, to) }]; }) : [];
 }
+/** The lines that are drawn on a piece, besides its outline and its holes, and what is done along each. */
+export function marksOn(n: Node): { sub: number; pts: Pt[]; line: XY[]; as?: 'fold' | 'stitch' }[] {
+  return linesOf(n).flatMap((s, sub) => { if (s.closed || s.pts.length < 2) return []; const ends = [s.pts[0].id, s.pts[s.pts.length - 1].id], as = n.type === 'path' ? n.cloth?.lines?.find((e) => ends.includes(e.from) && ends.includes(e.to))?.as : undefined; return [{ sub, pts: s.pts, line: along(s, 0, s.pts.length - 1), as }]; });
+}
+/** The piece that another one lies on and is sewn onto. */
+export const underOf = (p: Page, n: Node): Node | undefined => { const id = n.type === 'path' ? n.cloth?.on : undefined, b = id && id !== n.id ? byId(p).get(id) : undefined; return b && shut(b) ? b : undefined; };
+/** Which edges of it stay open, by the places of their ends. */
+export const openOn = (n: Node): { sub: number; from: number; to: number; line: XY[] }[] => (n.type === 'path' ? n.cloth?.open ?? [] : []).flatMap(([a, b]) => { const l = linesOf(n), sub = l.findIndex((s) => s.closed && s.pts.some((q) => q.id === a) && s.pts.some((q) => q.id === b)); if (sub < 0) return []; const from = l[sub].pts.findIndex((q) => q.id === a), to = l[sub].pts.findIndex((q) => q.id === b); return from === to ? [] : [{ sub, from, to, line: along(l[sub], from, to) }]; });
