@@ -1,5 +1,5 @@
 name: Water beach (scratch branch, never merged)
-on: { push: { branches: [water-checks-beach-u] } }
+on: { push: { branches: [water-checks-beach-u2] } }
 permissions: { contents: write }
 concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 env: { E2E_CHANNEL: chrome, E2E_ARGS: '--ignore-gpu-blocklist --enable-gpu --use-angle=metal --enable-unsafe-webgpu' }
@@ -7,7 +7,7 @@ jobs:
   film:
     runs-on: ${{ matrix.name != 'mac' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 340
-    strategy: { fail-fast: false, max-parallel: 6, matrix: { name: [b0, b1, b2, b3, b4, b5] } }
+    strategy: { fail-fast: false, max-parallel: 6, matrix: { name: [b4, b5] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
