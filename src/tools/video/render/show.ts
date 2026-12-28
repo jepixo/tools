@@ -40,7 +40,9 @@ export class Renderer {
   far(s: Scene, w: number, h: number, /** Also water, that can be seen through. */ wet = false): { view: View; far: Tex } { this.gpu.with(''); const at = this.stage.see(s, w, h, this.all!.from); return { view: at.view, far: this.real.far(s, at, w, h, wet) }; }
   /** White water, lit as the things are. */
   froth(s: Scene, w: number, h: number, vals: Record<string, Val>, lined: boolean): Tex | undefined { const { gpu } = this; gpu.with(s.veil ? 'VEILED' : ''); const at = this.stage.see(s, w, h, this.all!.from); if (s.veil) { Object.assign(at.vals, s.veil.draw(s.lamps.slice(0, 4))); gpu.tidy(); } if (this.foam?.w !== w || this.foam.h !== h) { gpu.free(this.foam); this.foam = gpu.tex(w, h, 'rgba8'); } const ok = gpu.run(LIT_FOAM(lined), [this.foam], { PUNCH: s.punch, ...at.vals, SOFT: this.all!.soft, ROOM: this.all!.blur, ...vals }); gpu.tidy(); return ok ? this.foam : undefined; }
-  private foam?: Tex;
+  private foam?: Tex; private laid?: Tex;
+  /** A layer over the picture, painted. */
+  brushed(layer: Tex, w: number, h: number, turn: number, relief: number): Tex { const { gpu } = this; gpu.with(''); if (this.laid?.w !== w || this.laid.h !== h) { gpu.free(this.laid); this.laid = gpu.tex(w, h, 'rgba8'); } this.painted.over(layer, this.laid, turn, relief); return this.laid; }
   /** Puts a picture onto the canvas of the context, or `over` what is there, or as `light` that falls on it. */
   /** What stands for the canvas. */ screen: WebGLFramebuffer | null = null;
   onto(t: Tex, w: number, h: number, over: boolean | 'light' = false) { const { g } = this.gpu; g.bindFramebuffer(g.FRAMEBUFFER, this.screen); g.viewport(0, 0, w, h); if (over) { g.enable(g.BLEND); g.blendFunc(over === 'light' ? g.DST_COLOR : g.ONE, over === 'light' ? g.SRC_ALPHA : g.ONE_MINUS_SRC_ALPHA); } this.gpu.pass(COPY, { S: t }); g.disable(g.BLEND); this.gpu.tidy(); }

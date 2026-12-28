@@ -106,6 +106,9 @@ For each lamp a small picture is drawn from the lamp through the box of smoke: h
 ### White water
 The water makes its foam, drops and bubbles itself (`water/foam.ts`). In a scene `froth.ts` finds where they are (`LIES`: which points of the picture show the surface of the water, and how much foam lies there), lets the water draw its drops, and lights both with the lamps, shadows and surroundings of the scene (`LIT_FOAM`). It lies over the finished picture, so nothing mirrors it. Drawn looks get flat shapes with a firm border.
 
+### Painted flames, smoke and spray
+They have no surface that strokes could stay on, so their layer is painted by itself (`Painted.over`): strokes at places spread over the picture take colour and thickness from the layer, lie along its streaks, and are laid anew twelve times a second.
+
 ## Nodes
 - **Scene**: takes things (simulations and objects), lamps, surroundings and the camera, and gives the picture. Look is a choice on it.
 - **Object**: ball, box, tube, ring, cone, cloth stand, or a file (glTF, OBJ). It is also a Solid, so the same ball can catch cloth and be seen.

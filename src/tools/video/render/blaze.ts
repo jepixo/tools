@@ -90,8 +90,8 @@ export class Blaze {
   }
   private seen?: Tex;
   /** The fire alone, with see-through parts. `far` says how far away the closest thing is at each point. */
-  paint(l: ColourNode[], q: Ask, id: string, scene: Scene, all: Float32Array, view: View, far: Tex, w: number, h: number, drawn: boolean, /** The drawing this is, where one is held for more than one picture. */ n?: number): Tex | undefined {
+  paint(l: ColourNode[], q: Ask, id: string, scene: Scene, all: Float32Array, view: View, far: Tex, w: number, h: number, /** Flat colours with firm borders, or `bare`: without the light that spills over. */ drawn: boolean | 'bare', /** The drawing this is, where one is held for more than one picture. */ n?: number): Tex | undefined {
     const { solver: s, painter: p, card } = this; if (!s || !p) return undefined; const held = n === undefined ? '' : `${n}/${w}x${h}/${q.how}${q.how === 'still' ? s.steps : ''}/${JSON.stringify([view, l.find((x) => x.id === id)?.v])}`; if (held && held === this.held && this.flat) return this.flat; this.held = held; if (this.to?.w !== w || this.to.h !== h) { card.free(this.to, this.flat); this.flat = undefined; this.to = card.tex(w, h, 'rgba8'); } const me = l.find((x) => x.id === id), sim = me?.ins?.fire ? l.find((x) => x.id === me.ins!.fire.split(':')[0]) : undefined; if (sim) for (const [k, glow] of glowsOf(l, sim)) { const x = s.sparks.get(k); if (x) x.glow = glow; }
-    const look = this.look(l, id, scene, all); p.paint(drawn ? { ...look, bloom: 0 } : look, w, h, 'picture', false, q.how === 'live', { view, far, to: this.to }); if (!drawn) return this.to; this.flat ??= card.tex(w, h, 'rgba8'); card.run(DRAWN, [this.flat], { S: this.to }); return this.flat;
+    const look = this.look(l, id, scene, all); p.paint(drawn ? { ...look, bloom: 0 } : look, w, h, 'picture', false, q.how === 'live', { view, far, to: this.to }); if (drawn !== true) return this.to; this.flat ??= card.tex(w, h, 'rgba8'); card.run(DRAWN, [this.flat], { S: this.to }); return this.flat;
   }
 }
