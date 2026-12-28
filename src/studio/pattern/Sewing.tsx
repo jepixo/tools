@@ -4,7 +4,8 @@ import { say } from '../guide';
 import type { Gesture, ToolAt, Way as View } from '../Stage';
 import { get, set, useStudio, type Tool } from '../store';
 import type { XY } from '../points';
-import { dart, edgeNear, flipSeam, loose, patternNow, piecesOf, seamAt, sew, sewnOn, shares, unsew, type Way } from './seams';
+import { edgeNear, loose, piecesOf, seamAt, sewnOn, shares, type Way } from './pieces';
+import { dart, flipSeam, patternNow, sew, unsew } from './seams';
 import './pattern.css';
 
 /* Sewing on the canvas: tap an edge, then the one it is sewn to. */
