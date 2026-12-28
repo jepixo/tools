@@ -11,7 +11,7 @@ jobs:
   page:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { size: [test] } }
+    strategy: { fail-fast: false, matrix: { size: [engines] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
