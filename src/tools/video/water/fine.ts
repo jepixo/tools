@@ -1,5 +1,5 @@
 import { Card, gridOf, type Grid, type Tex, type V3 } from '../fire/grid';
-import { Core } from './core';
+import { BUBBLES, Core } from './core';
 import { deviceOf } from './gpu';
 import type { Pool, Tank, Water } from './solver';
 
@@ -22,7 +22,15 @@ export class FineWater implements Pick<Water, 'n' | 'h' | 'size' | 'tank' | 'ste
   get skin(): Tex {
     if (this.got === this.core.steps) return this.t; this.got = this.core.steps; this.core.skin(); this.core.onto(this.to, this.m); const g = this.card.g; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.t.t); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, this.canvas); if (this.core.said) this.card.said ||= this.core.said; return this.t;
   }
+  private little?: { c: OffscreenCanvas; to: GPUCanvasContext; t: Tex; f: WebGLFramebuffer; d: Uint8Array };
+  /** The bubbles as they are now: place and size in metres, four numbers each. Asking waits for the graphics card. */
+  bubbles(): Float32Array {
+    if (this.core.air <= 0) return new Float32Array(0); const W = 256, H = (BUBBLES * 2) / W, g = this.card.g; if (!this.little) { const c = new OffscreenCanvas(W, H), to = c.getContext('webgpu') as GPUCanvasContext; to.configure({ device: device!, format: 'rgba8unorm', alphaMode: 'opaque' }); this.little = { c, to, t: this.card.tex(W, H, 'rgba8', false), f: g.createFramebuffer()!, d: new Uint8Array(W * H * 4) }; }
+    const { c, to, t, f, d } = this.little, { h, size, core } = this, out: number[] = []; core.list(to, W); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t.t); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, c);
+    g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t.t, 0); g.pixelStorei(g.PACK_ALIGNMENT, 1); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, d); g.bindFramebuffer(g.FRAMEBUFFER, null);
+    const at = (i: number) => (d[i] * 256 + d[i + 1]) / 65535; for (let i = 0; i < d.length; i += 8) { const r = at(i + 6) * 0.008; if (r > 0) out.push((at(i) * core.n[0] - 1) * h - size[0] / 2, (at(i + 2) * core.n[1] - 1) * h, (at(i + 4) * core.n[2] - 1) * h - size[2] / 2, r); } return Float32Array.from(out);
+  }
   step(s: Pool, dt: number) { this.core.step(s, dt); }
   reset() { this.core.reset(); this.got = -1; }
-  drop() { this.core.drop(); this.card.free(this.blank, this.t); }
+  drop() { this.core.drop(); this.card.free(this.blank, this.t, this.little?.t); if (this.little) this.card.g.deleteFramebuffer(this.little.f); }
 }
