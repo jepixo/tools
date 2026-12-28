@@ -7,6 +7,7 @@ import { ignite, FIRE_SETS } from '../../src/tools/video/fire/presets';
 import { seen } from '../../src/tools/video/fire/handles';
 import { spaceOf, viewOf } from '../../src/tools/video/fire/look';
 import { bodyOf, cameraOf, isFire } from '../../src/tools/video/fire/nodes';
+import { STANDING, stoodOn } from '../../src/tools/video/render/onfilm';
 import { sceneIn } from '../../src/tools/video/render/nodes';
 import { fullOf } from '../../src/tools/video/model';
 import { newNode, type ColourNode } from '../../src/tools/video/nodes';
@@ -66,6 +67,12 @@ test('places: a 3D scene stands on it, and every corner of it is seen where the 
   }
   // Without its track it is a scene like any other.
   const gone = clip(on.map((q) => (q.id === 't' ? { ...q, say: { track: 'gone' } } : q))); put({ clips: [gone] }); const n = still(gone, 1).nodes!.find((q) => q.id === 's3')!; expect(n.ins).toEqual({}); expect(sceneIn([n], 's3').scene.eye.full).toBeUndefined();
+});
+test('places: every ready-made 3D scene that can stand in a film stands there, and only its shadow falls on the ground', () => {
+  expect(STANDING.length).toBeGreaterThan(8); for (const set of STANDING) {
+    const made = stoodOn([newNode()], trackOf(), { ...PUT, wide: 0.2 }, set, true), c = clip(made.list); put({ clips: [c] }); const l = fullOf(still(c, 1)), pic = l.find((n) => n.op === 'scene3d')!, { scene } = sceneIn(l, pic.id), ground = scene.things.filter((t) => t.flat && t.catch);
+    expect(l.some(isTracking)).toBe(false); expect(scene.eye.full, set.id).toBeTruthy(); expect(ground.length, set.id).toBeGreaterThan(0); for (const t of ground) expect(Math.abs(t.at![10]), set.id).toBeLessThan(0.01); expect(scene.behind).toBe(false);
+  }
 });
 test('places: on a thing that moves by itself', () => {
   const list = Array.from({ length: N }, (_, i) => { const x = 0.2 + i * 0.005, s = 0.1 + i * 0.001; return { t: i / 30, p: [[x, 0.4], [x + s, 0.4], [x + s, 0.4 + s], [x, 0.4 + s]] as [number, number][] }; }), t: Track = { ...trackOf(), cam: undefined, ground: undefined, things: [null, { list, every: 1 / 30, at: 0, sure: 1 }] }, c = chainOf([tracker, { ...place({}, 't:thing2'), v: { 's.place.u': 0.25, 's.place.w': 0.45, 's.place.t': 0, 's.place.wide': 0.05 } }], 'p')!, s = spotAt(t, c, 1)!; near(s.at, [0.35 + 0.065, 0.4 + 0.065], 1e-3); expect(s.size).toBeCloseTo(1.3, 2); near(s.quad![0], [0.415 - 0.0325, 0.465 - 0.0325 / HIGH], 2e-3);

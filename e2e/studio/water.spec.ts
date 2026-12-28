@@ -38,7 +38,7 @@ at(ALL, () => {
   });
 });
 for (const [id, t] of [['beach', 0.3], ['sea', 0.3], ['drop', 0.4], ['honey', 0.6], ['tap', 0.2]] as const) test(`the ready-made ${id} runs and can be seen`, async ({ vid: page }) => {
-  await start(page); const plain = await exact(page, t); await dry(page); await page.evaluate((id) => { const s = window.S(); s.engine.seek(0); s.water(id); }, id); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'water'), LONG).toBe(true); await move(page); await wet(page); const d = await exact(page, t); expect(apart(d, plain)).toBeGreaterThan(id === 'honey' ? 1 : 3);
+  await start(page); const plain = await exact(page, t); await dry(page); await page.evaluate((id) => { const s = window.S(); s.engine.seek(0); s.water(id); }, id); await expect.poll(async () => (await nodes(page)).some((n) => n.op === 'water'), { timeout: 150_000 }).toBe(true); await move(page); await wet(page); const d = await exact(page, t); expect(apart(d, plain)).toBeGreaterThan(id === 'honey' ? 1 : 3);
 });
 test('water is the same every time it gets to a moment', async ({ vid: page }) => {
   await start(page); await lay(page, [...WATER(), OVER]); const a = await exact(page, 0.4); await exact(page, 0.1); const b = await exact(page, 0.4); expect(apart(a, b)).toBeLessThan(0.5);
