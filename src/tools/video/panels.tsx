@@ -21,7 +21,7 @@ import { inside, ratioOf, setOf, still, timecode, valueOf } from './model';
 import { hushed } from './sound';
 import { ScopesBody, ScopesHead } from './Scopes';
 import { Stage } from './Stage';
-import { ClothNews } from './cloth/News';
+import { ClothNews } from './cloth/News.tsx';
 import { FireOver, useFireOver } from './fire/FireOver';
 import { useCut, useLayer, useNear, useStudio } from './studio';
 import { openMenu } from '../media/Ctx';
