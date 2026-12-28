@@ -1,4 +1,5 @@
 import { Card, type Grid, type Pair, type Tex, type V3, type Val } from '../fire/grid';
+import type { Moment } from '../keep/shelf';
 
 /** White water: spray, foam and bubbles. Little things of their own that the water throws off where streams meet and where it breaks (after Ihmsen and others, 2012). In the air they are spray and fall. On the surface they are foam:
  *  they drift along and burst after a while. Under water they are bubbles and rise. Which of them one is follows from where it is, so each turns into the next by itself. */
@@ -87,6 +88,8 @@ export class Foam {
   private p: Pair; private v: Pair; private air: Tex; private net?: Tex; private layer: Tex; private way: Pair; private soon: Pair; private rings: Pair; private at: number; readonly side: number;
   constructor(private card: Card, private n: Grid, most: number) { this.side = Math.ceil(Math.sqrt(most)); this.p = card.pair(this.side, this.side, 'rgba32'); this.v = card.pair(this.side, this.side); this.air = card.tex(n.w, n.h); this.at = 0; const [x, , z] = n.n; this.layer = card.tex(x * FINE, z * FINE); this.way = card.pair(x * 2, z * 2); this.soon = card.pair(x * 2, z * 2); this.rings = card.pair(x * 2, z * 2); this.reset(); }
   reset() { this.card.clear(this.p.a, this.p.b, this.v.a, this.v.b, this.air, this.layer, this.way.a, this.way.b, this.soon.a, this.soon.b, this.rings.a, this.rings.b); }
+  save(): Moment { const now = () => [this.p.a, this.v.a, this.air, this.layer, this.way.a, this.soon.a, this.rings.a], { l, bytes } = this.card.twins(now()), { at } = this; return { bytes, load: () => { this.reset(); const to = now(); l.forEach((x, i) => this.card.copy(x, to[i])); this.at = at; }, drop: () => this.card.free(...l) }; }
+  /** How many bytes that takes. */ get weight() { return this.side ** 2 * 24 + this.n.w * this.n.h * 8 + this.layer.w * this.layer.h * 8 + this.way.a.w * this.way.a.h * 24; }
   drop() { this.card.free(this.p, this.v, this.air, this.net, this.layer, this.way, this.soon, this.rings); }
   get places() { return this.p.a; }
   /** Where the water takes in air. */ get stirred() { return this.air; }

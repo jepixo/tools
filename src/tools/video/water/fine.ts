@@ -4,6 +4,7 @@ import { deviceOf } from './gpu';
 import { Foam } from './foam';
 import { Sight, type Look } from './sight';
 import { calmOf, type Pool, type Tank, type Water } from './solver';
+import type { Moment } from '../keep/shelf';
 
 let device: GPUDevice | undefined, looked = false, turn = 0;
 /** Asks for the device, so that it is there when the first water is made. `then` is called when it is known. */
@@ -63,5 +64,6 @@ export class FineWater implements Pick<Water, 'n' | 'h' | 'size' | 'tank' | 'ste
   }
   step(s: Pool, dt: number) { this.core.step(s, dt); this.froth(s, dt); }
   reset() { this.stands = ''; this.core.reset(); this.foam?.reset(); this.got = -1; }
+  save(most: number): Moment | undefined { const foam = this.foam?.weight ?? 0, a = this.core.save(most - foam); if (!a) return undefined; const b = this.foam?.save(), { blocked } = this; return { bytes: a.bytes + (b?.bytes ?? 0), load: () => { this.reset(); a.load(); this.blocked = blocked; if (b) { this.foam ??= new Foam(this.card, this.n, this.tank.flakes ?? 32768); b.load(); } }, drop: () => { a.drop(); b?.drop(); } }; }
   drop() { this.sight?.s.drop(); this.card.free(this.sight?.t); this.core.drop(); this.foam?.drop(); const a = this.around; if (a) this.card.free(a.t, a.u, a.b, a.w, a.p, a.v); this.card.free(this.blank, this.t, this.little?.t); if (this.little) this.card.g.deleteFramebuffer(this.little.f); }
 }

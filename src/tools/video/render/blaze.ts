@@ -7,6 +7,7 @@ import { Solver, cubesOf } from '../fire/solver';
 import { shiny } from './real';
 import type { Lamp, Scene, Veil } from './scene';
 import { mul, opposite, placed, shone } from './stage';
+import type { Moment } from '../keep/shelf';
 
 /** A phone. */
 const small_ = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -36,6 +37,10 @@ export class Blaze {
   constructor(private card: Card) {}
   drop() { const { g } = this.card; this.painter?.drop(); this.solver?.drop(); this.card.free(this.veils, this.now, ...this.calm, this.to, this.flat, this.rings, this.void_, this.seen); this.now = undefined; this.calm = []; this.void_ = this.seen = this.mirrored = undefined; this.veils = undefined; this.rings = undefined; if (this.store) { g.deleteBuffer(this.store.b); if (this.store.sync) g.deleteSync(this.store.sync); } this.solver = this.painter = this.to = this.flat = this.store = this.glow = undefined; this.boxed = this.held = ''; this.owed = 0; this.toldAt = -1; }
   reset() { this.solver?.reset(); this.calm.forEach((x) => this.card.clear(x)); this.mirrored = undefined; this.held = ''; this.owed = 0; this.toldAt = -1; this.glow = undefined; if (this.store?.sync) { this.card.g.deleteSync(this.store.sync); this.store.sync = undefined; } }
+  /** Where the fire is, and how calm its light, for going on from here later. */
+  save(most: number): Moment | undefined {
+    const { solver: s, card, owed } = this; if (!s || s.weight > most) return undefined; const x = s.save(), { l, bytes } = card.twins(this.calm); return { bytes: s.weight + bytes, load: () => { if (this.solver !== s) return; this.reset(); s.load(x); this.owed = owed; if (l.length === this.calm.length) l.forEach((q, i) => card.copy(q, this.calm[i])); }, drop: () => { if (this.solver === s) s.free(x); card.free(...l); } };
+  }
   step(l: ColourNode[], sim: ColourNode, time: number, dt: number) {
     const { card } = this, own = timingOf(l, sim), s = sceneOf(l, sim, time - own.before, { half: [1, 1], at: [0, 1, 0] }), boxed = JSON.stringify([s.box, card.most]); if (cubesOf(s.box).some((x) => !(x > 0))) return;
     if (this.boxed !== boxed) { this.drop(); this.boxed = boxed; const box = { ...s.box }; for (let i = 0; i < 6; i++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } this.solver = new Solver(card, box); this.painter = new Painter(card, this.solver); }

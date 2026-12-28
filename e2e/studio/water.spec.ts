@@ -43,6 +43,15 @@ for (const [id, t] of [['beach', 0.3], ['sea', 0.3], ['drop', 0.4], ['honey', 0.
 test('water is the same every time it gets to a moment', async ({ vid: page }) => {
   await start(page); await lay(page, [...WATER(), OVER]); const a = await exact(page, 0.4); await exact(page, 0.1); const b = await exact(page, 0.4); expect(apart(a, b)).toBeLessThan(0.5);
 });
+/** What the preview shows now, small, once nothing is drawn any more, and how many times something was drawn on the way. */
+const settled = async (page: Page, t: number): Promise<{ d: number[]; draws: number }> => {
+  await page.evaluate(() => { const w = window as any; if (w.draws === undefined) { w.draws = 0; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced'] as const) { const was = WebGL2RenderingContext.prototype[k] as any; (WebGL2RenderingContext.prototype as any)[k] = function (...a: any[]) { w.draws++; return was.apply(this, a); }; } } w.draws = 0; }); await seek(page, t); let was = -1; for (let i = 0, same = 0; i < 400 && same < 4; i++) { await page.waitForTimeout(250); const n = await page.evaluate(() => (window as any).draws); same = n === was ? same + 1 : 0; was = n; }
+  const spot = await page.evaluate(() => { const l = [...document.querySelectorAll('canvas')].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 200 && r.height > 100 && Math.abs(r.width / r.height - 16 / 9) < 0.05).sort((a, b) => b.width - a.width)[0]; return { x: l.x + 4, y: l.y + 4, width: l.width - 8, height: l.height - 8 }; }), b = (await page.screenshot({ clip: spot })).toString('base64');
+  return { draws: was, d: await page.evaluate(async (b) => { const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${b}`)).blob()), c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d')!; g.drawImage(i, 0, 0, 64, 36); return [...g.getImageData(0, 0, 64, 36).data]; }, b) };
+};
+test('after a jump back water goes on from the last moment that was kept, and looks the same', async ({ vid: page }) => {
+  await start(page); await lay(page, [...WATER(), OVER]); const a = await settled(page, 1.3); await settled(page, 2.2); const b = await settled(page, 1.3); console.log('jump back', a.draws, b.draws, apart(a.d, b.d).toFixed(3)); expect(apart(a.d, b.d)).toBeLessThan(0.5); expect(b.draws).toBeGreaterThan(5); expect(b.draws).toBeLessThan(a.draws * 0.6);
+});
 test('a layer turns to liquid in the shape of its own picture', async ({ vid: page }) => {
   await start(page); await lay(page, [sh('ball', 'fireshape', { pic: 'in' }, { kind: 5, deep: 0.1 }), sh('fill', 'wateremit', { shape: 'ball' }), sh('sim', 'watersim', { e1: 'fill' }, { 'size.x': 1.6, 'size.y': 0.9, 'size.z': 0.4, detail: 32, foam: 0, gravity: 0, rate: 0 }), sh('look', 'waterlook', {}, { metal: 1, 'body.r': 1, 'body.g': 0.1, 'body.b': 0.1 }), sh('water', 'water', { sim: 'sim', look: 'look' }), { id: 'z', v: {}, kind: 'merge', how: 'over', from: ['water'], out: true }]); const d = await exact(page, 0.1), [r, g] = part(d, 0.4, 0.4, 0.6, 0.6); expect(r).toBeGreaterThan(20); expect(r).toBeGreaterThan(g * 1.5);
 });

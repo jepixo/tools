@@ -9,6 +9,7 @@ import type { Froth } from './foam';
 import { WaterPainter, type WaterShow } from './look';
 import { isSea, bestOf, isWaterPicture, poolAt, poolOf, viewIn, waterEye, waterTiming, windOf, shutterOf } from './nodes';
 import { Runs, bringIn, type Kind, type Work } from './runs';
+import type { Moment } from '../keep/shelf';
 import { Sea } from './sea';
 import { Water, cubesOf } from './solver';
 import { isClothPicture } from '../cloth/nodes';
@@ -22,6 +23,7 @@ export class WaterWork implements Work {
   constructor(private card: Card, l: ColourNode[], sim: ColourNode, q: Ask) { this.turns = q.how === 'exact' && finer(l, sim) ? Math.ceil(bestOf(sim)) : 1; this.pairs = q.how !== 'exact' && small() && finer(l, sim) && waterTiming(l, sim).rate > 60; const tank = tankOf(l, sim, q, card); this.water = finer(l, sim) ? new FineWater(card, tank) : new Water(card, tank); this.painter = new WaterPainter(card, this.water); }
   get steps() { return this.made; }
   reset() { this.water.reset(); this.made = this.owed = this.ran = this.frame = 0; this.drawn = -1; }
+  save(most: number): Moment | undefined { const m = this.water.save(most), { made, owed, ran } = this; return m && { bytes: m.bytes, load: () => { m.load(); this.made = made; this.owed = owed; this.ran = ran; this.frame = 0; this.drawn = -1; }, drop: m.drop }; }
   drop() { this.painter.drop(); this.water.drop(); this.card.free(this.stuff, this.back, this.under); }
   /** Its surface, for a scene that draws it. */ surface(k: { smooth: number; drop: number }) { return this.painter.surface(k); }
   /** Its white water, for a scene that draws it. */ white(k: Froth) { const { foam, full, n, h, size } = this.water; return foam && { foam, seen: foam.seen(k), full, n, h, size }; }

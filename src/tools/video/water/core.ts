@@ -5,6 +5,7 @@ import { FORCE_KINDS, SHAPE_KINDS, type Force, type Shape } from '../fire/solver
 import { Kit, type Kernel } from './gpu';
 import { LINES, Stream, type Join } from './thread';
 import { EACH, cubesOf, longOf, roomOf, type Pool, type Source, type Tank } from './solver';
+import type { Moment } from '../keep/shelf';
 
 /** The finer water. It solves the same task as `Water` in solver.ts, but in WebGPU, where a particle can write into the grid by itself. That makes three things possible:
  *  - Particles lie in memory next to those they meet, because they are sorted into blocks of four cubes each way in every step.
@@ -77,6 +78,13 @@ fn rim(c:vec3i)->bool{return any(c<=vec3i(0))||any(c>=N-1);}`;
   }
   get bytes() { return this.kit.bytes; } get said() { return this.kit.said; }
   reset() { const e = this.d.createCommandEncoder(); for (const k of ['U', 'V', 'K', 'X', 'R', 'F', 'D', 'SUMS', 'ON', 'META', 'BUB']) e.clearBuffer(this.buffer(k)); this.d.queue.submit([e.finish()]); this.owed = []; this.born = 0; this.steps = 0; this.time = 0; this.turn = 0; this.stood.clear(); this.solid = ''; this.sorted = false; this.thread?.reset(); this.thread = undefined; this.redraw = undefined; this.joined = 0; this.shown = -9; this.heard = undefined; this.era++; }
+  /** Where all water is and how it moves, for going on from here later. How many drops there are is only heard a few steps later, so there is some room to spare. */
+  save(most: number): Moment | undefined {
+    const { heard, cells, d } = this; if (!heard || heard.at < this.steps - 12) return undefined; const many = Math.min(this.cap, Math.ceil((heard.drops + this.came - heard.came) * 1.05) + 8192), blocks = this.levels[0].blocks, small = (this.levels[1] ?? this.levels[0]).blocks * 64;
+    /* The last speeds and pressures, what is deep, and which blocks matter. Everything else is made anew in each step. */ const l: [string, number, number][] = [['U', cells * 32, cells * 16], ['X', 0, cells * 4], ['F', cells * 24, cells * 4], ['D', 0, small * 16], ['META', 0, 32], ['BUB', 0, BUBBLES * 32], ['LIST', 0, blocks * 4], ['ON', 0, blocks * 12], ['ARGS', 0, 64]], bytes = l.reduce((a, x) => a + x[2], many * 48); if (bytes > most) return undefined;
+    const b = d.createBuffer({ size: bytes, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST }), all = (back: boolean) => { const e = d.createCommandEncoder(); let at = 0; for (const [of, from, size] of [[this.now, 0, many * 48] as const, ...l.map(([n, from, size]) => [this.buffer(n), from, size] as const)]) { if (back) e.copyBufferToBuffer(b, at, of, from, size); else e.copyBufferToBuffer(of, from, b, at, size); at += size; } d.queue.submit([e.finish()]); }; all(false);
+    const { born, steps, time, came, joined, deep, band, air } = this, owed = [...this.owed], stood = new Map(this.stood), thread = this.thread?.copy(); return { bytes, load: () => { this.reset(); all(true); Object.assign(this, { born, steps, time, came, joined, deep, band, air, owed: [...owed], stood: new Map(stood), thread: thread?.copy(), heard: { ...heard, at: steps } }); }, drop: () => b.destroy() };
+  }
   drop() { this.era++; this.kit.drop(); this.params.destroy(); this.ears.forEach((x) => x.b.destroy()); }
   buffer(name: string) { return (this.kit as unknown as { stores: Map<string, { b: GPUBuffer }> }).stores.get(name)!.b; }
   /** The particles as they are now. */ get now() { return this.drops[this.turn]; }
@@ -279,7 +287,7 @@ fn main(${EACH_}){let k=i32(g.y*262144u+g.x);if(k>=CELLS){return;}let c=cellOf(k
     if (flow.thick > 0) { by(k.stiff, bs); const n = Math.round(Math.min(quick ? 24 : 60, 5 + 1.4 * Math.sqrt(1 + (8 * flow.thick * dt) / this.h ** 2))); for (let i = 0; i < n; i++) { by(k.drags, bs); by(k.drawn, bs); } by(k.thick, bs); }
     if (this.crowd > 0) { by(k.crowd, bs); /* Crowding is a matter of close neighbours. */ round(0, quick ? Math.min(2, last) : undefined); by(k.apart, bs); } by(k.told, bs); for (let i = 0; i < Math.max(1, Math.round(flow.rounds)); i++) round(0);
     by(k.free, bs); by(k.reach1, bs); by(k.reach2, bs); by(k.reach1, bs); by(two('move'), ps); if (this.air > 0) { by(two('trap'), ps); wide(BUBBLES, k.fizz); } /* What flows in comes last. Its first way lies behind it then, and no gap is left at the mouth. */ if (born && this.lets.some((l) => l.fresh > 0)) wide(born, two('flows')); if (this.some) go(two('joins'), this.some / 64); if (levels.length > 1 && this.band && this.deep) { const n = size(levels[1]); go(k.deep0, ...n); go(k.deep1, ...n); go(k.deep2, ...n); }
-    p.end(); d.queue.submit([e.finish()]); this.steps++; this.time += dt; if (this.quick) this.listen();
+    p.end(); d.queue.submit([e.finish()]); this.steps++; this.time += dt; /* Whoever keeps moments has to know, too. */ if (this.quick || this.steps % 5 === 0) this.listen();
   }
   /** Puts the particles in order, block by block, leaves out those that are gone, and lists the blocks that matter. */
   private sort(go: Go, by: By, wide: (many: number, q: Kernel) => void) {
@@ -323,10 +331,10 @@ const N=vec3i(${n});const B=vec3i(${this.b});@fragment fn fs(@builtin(position) 
   let g=k-all;if(g>=${few}){return vec4f(0.);}let m=min(META[0],arrayLength(&P));if(m<${few}u){return vec4f(0.);}let p=P[u32((f32(g)+.5)*f32(m)/${few}.)];if(p.x.x<0.){return vec4f(0.);}if(j==0){return vec4f(two(p.x.x/f32(N.x)),two(p.x.y/f32(N.y)));}if(j==1){return vec4f(two(p.x.z/f32(N.z)),go(p.v.x));}return vec4f(go(p.v.y),go(p.v.z));}` }), pipe = d.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] } }); this.news = { pipe, groups: this.drops.map((P) => d.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [this.buffer('U'), this.buffer('F'), this.buffer('R'), this.buffer('W'), P, this.meta].map((buffer, binding) => ({ binding, resource: { buffer } })) })) }; }
     const e = d.createCommandEncoder(), p = e.beginRenderPass({ colorAttachments: [{ view: c.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] }); p.setPipeline(this.news.pipe); p.setBindGroup(0, this.news.groups[this.turn]); p.draw(3); p.end(); d.queue.submit([e.finish()]);
   }
-  /** How many drops and blocks there were a moment ago, for a film that plays. */ heard?: { drops: number; blocks: number; came: number }; /** How many ever came in. */ private came = 0; private ears: { b: GPUBuffer; busy: boolean }[] = []; private era = 0;
+  /** How many drops and blocks there were a moment ago, for a film that plays. */ heard?: { drops: number; blocks: number; came: number; at: number }; /** How many ever came in. */ private came = 0; private ears: { b: GPUBuffer; busy: boolean }[] = []; private era = 0;
   private listen() {
-    if (this.ears.length < 3) this.ears.push({ b: this.d.createBuffer({ size: 8, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), busy: false }); const ear = this.ears.find((x) => !x.busy), { era, came } = this; if (!ear) return; ear.busy = true; const e = this.d.createCommandEncoder(); e.copyBufferToBuffer(this.meta, 0, ear.b, 0, 8); this.d.queue.submit([e.finish()]);
-    ear.b.mapAsync(GPUMapMode.READ).then(() => { const [drops, blocks] = new Uint32Array(ear.b.getMappedRange()); ear.b.unmap(); ear.busy = false; if (era === this.era && blocks) this.heard = { drops, blocks, came }; }, () => { ear.busy = false; });
+    if (this.ears.length < 3) this.ears.push({ b: this.d.createBuffer({ size: 8, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), busy: false }); const ear = this.ears.find((x) => !x.busy), { era, came, steps } = this; if (!ear) return; ear.busy = true; const e = this.d.createCommandEncoder(); e.copyBufferToBuffer(this.meta, 0, ear.b, 0, 8); this.d.queue.submit([e.finish()]);
+    ear.b.mapAsync(GPUMapMode.READ).then(() => { const [drops, blocks] = new Uint32Array(ear.b.getMappedRange()); ear.b.unmap(); ear.busy = false; if (era === this.era && blocks) this.heard = { drops, blocks, came, at: steps }; }, () => { ear.busy = false; });
   }
   private ways(p: GPUComputePassEncoder) {
     const go: Go = (q, x, y = 1, z = 1) => { p.setPipeline(q.pipe); p.setBindGroup(0, q.group); p.dispatchWorkgroups(Math.ceil(x), Math.ceil(y), Math.ceil(z)); }, wide = (many: number, q: Kernel) => { const a = Math.ceil(many / 64); go(q, Math.min(a, 4096), Math.ceil(a / 4096)); }, { heard } = this;

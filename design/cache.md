@@ -84,6 +84,10 @@ Fires keep their pictures in the same way as everything else. What both need for
 
 A fire also saves where it is once a second: speed, heat, pressure and sparks, as copies of its textures. `solver.save()` and `load()` hold everything the next step depends on, so a fire that goes on from a saved moment ends in exactly the same numbers. A jump back, or a change at second 3, goes on from the nearest saved moment before it. A fire that would need more than a sixth of the memory for one moment saves none. An export always begins at the start.
 
+Water does the same, in both of its engines (`Work.save` in `water/runs.ts`, a `Moment` holds how to go back). The older one copies its particles, but only the rows that hold some, with speeds, pressure and foam. The newer one copies one buffer: its drops, the last speeds and pressures, what is deep, and which blocks matter. How many drops there are it only hears a few steps later, so there is some room to spare. A 3D scene keeps water and fire together, and the calm light of the fire. Cloth needs none of it, because a worker makes it ahead.
+
+A moment that would take more than a sixth of all room is not kept. An export begins at the start, always.
+
 ## On the way to the screen
 A finished picture used to be copied twice for every picture of the film: from its own graphics context onto a 2D canvas, and from there into the context of the nodes. With an empty scene that was nearly all of the time. Now all simulations are worked out and drawn in the context of the nodes (`Grader.host`). `fire/outs.ts` makes room for a picture in a texture, `Card.screen` stands for the canvas, so whoever draws need not know, and `hand` gives the texture to the nodes. Only who is somewhere else, like the small pictures in the node editor and files, has it read. Where the nodes have no context, everything goes over canvases as before.
 

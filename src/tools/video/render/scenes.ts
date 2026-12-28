@@ -24,6 +24,7 @@ import { shiny } from './real';
 import { SPACE } from './space';
 import { Renderer } from './show';
 import { Skin, type Skinned } from './skin';
+import type { Moment } from '../keep/shelf';
 
 const small = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const animated = (l: ColourNode[], q: Ask) => opt(l.find((n) => n.id === q.step.id)!, 'look') === 3;
@@ -44,6 +45,11 @@ export class SceneWork implements Work {
   reset(now?: Parameters<Work['reset']>[0]) {
     this.made = 0; this.cloth?.reset(); const own = now && this.partsOf(now.l, now.q), stays = (k: 'water' | 'fire') => !!own && !!own[k] && own[k] === this.made_[k] && this.at[k] <= now!.want;
     if (!stays('water')) { this.water?.reset(); this.at.water = 0; } if (!stays('fire')) { this.blaze?.reset(); this.at.fire = 0; } this.skinned = this.drawing = undefined; this.skinnedAt = -1;
+  }
+  /** Water and fire as they are now. Cloth is worked out ahead and needs none of that. */
+  save(most: number): Moment | undefined {
+    const { water, blaze } = this; if (this.cloth || (!water && !blaze)) return undefined; const a = water?.save(most); if (water && !a) return undefined; const b = blaze?.save(most - (a?.bytes ?? 0)); if (blaze && !b) { a?.drop(); return undefined; } const { made } = this, at = { ...this.at }, of = { ...this.made_ };
+    return { bytes: (a?.bytes ?? 0) + (b?.bytes ?? 0), load: () => { if (this.water !== water || this.blaze !== blaze) return; a?.load(); b?.load(); this.made = made; this.at = { ...at }; this.made_ = { ...of }; this.skinned = this.drawing = undefined; this.skinnedAt = -1; }, drop: () => { a?.drop(); b?.drop(); } };
   }
   drop() { this.cloth?.drop(); this.water?.drop(); this.blaze?.drop(); this.white?.drop(); this.skin?.drop(); this.renderer.drop(); this.card.free(...this.prints.map((p) => p?.tex)); }
   /** Cloth is worked out ahead. Whatever else is in the scene takes its steps here. */

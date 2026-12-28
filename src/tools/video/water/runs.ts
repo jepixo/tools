@@ -1,7 +1,10 @@
 import type { ColourNode } from '../nodes';
 import { clothNews } from '../cloth/news';
+import { Clock } from '../keep/clock';
+import { shelf } from '../keep/films';
 import type { Pack } from '../keep/pictures';
 import { beatOf, Rolls } from '../keep/rolls';
+import type { Kept, Moment } from '../keep/shelf';
 import type { Ask, Baked, Shot } from '../fire/fires';
 import { Card, type Tex } from '../fire/grid';
 import { give, read, room, type Host, type Out } from '../fire/outs';
@@ -10,11 +13,11 @@ import type { Timing } from '../fire/nodes';
 
 /** Keeps simulations of one kind going. A simulation has no picture for a moment by itself: it has to run up to there. So each one remembers how far it is, goes on from there while the film plays, and starts anew when
  *  someone jumps back. What is simulated is not known here: a `Kind` says how to make one, how to step it, and how to draw it. */
-export interface Work { /** Steps since its start. */ readonly steps: number; /** Back to the start. With `now` it may keep what the change does not touch, if that is not past `want` steps yet, and leaves it alone until the rest has caught up. */ reset(now?: { l: ColourNode[]; q: Ask; want: number }): void; drop(): void; /** One step. `time` counts from when it starts, also before the film does. */ step(l: ColourNode[], q: Ask, time: number, dt: number): void; /** Draws onto the canvas of the card. `false` says that it is the same as before. */ paint(l: ColourNode[], q: Ask, w: number, h: number): void | boolean;
+export interface Work { /** Steps since its start. */ readonly steps: number; /** Back to the start. With `now` it may keep what the change does not touch, if that is not past `want` steps yet, and leaves it alone until the rest has caught up. */ reset(now?: { l: ColourNode[]; q: Ask; want: number }): void; drop(): void; /** Keeps where it is now, if that takes no more than so many bytes. */ save?(most: number): Moment | undefined; /** One step. `time` counts from when it starts, also before the film does. */ step(l: ColourNode[], q: Ask, time: number, dt: number): void; /** Draws onto the canvas of the card. `false` says that it is the same as before. */ paint(l: ColourNode[], q: Ask, w: number, h: number): void | boolean;
   /** For what is worked out beside the page, ahead of the film: which moment of it is there now, in a word that changes with the picture and is empty while there is nothing, and whether that is all it needs. Then no steps are taken here while somebody watches. */ film?(l: ColourNode[], q: Ask, sig: string): { mark: string; all: boolean; /** It is the cloth that an export would have, not a quicker one. */ sure?: boolean; /** That one is on its way. */ waits?: boolean } | undefined; /** The last picture came from there. */ readonly away?: boolean; /** What the user has to know. */ readonly said?: string; /** Its picture still gets better while nothing else changes. */ readonly open?: boolean; /** Somebody pulls at it in the player, so it moves on although the film stands still. */ readonly held?: boolean; /** The last picture was only a quick one: standing still, or in an export, it has to be made again. */ readonly rough?: boolean }
 export interface Kind { /** It is worked out on the processor, so it gets only so many milliseconds for each picture. */ slow?: number; /** Said when the device cannot do it. */ sorry: string; sim(l: ColourNode[], id: string): ColourNode | undefined; timing(l: ColourNode[], sim: ColourNode): Timing;
   /** What decides how it runs, and what only decides how it looks. */ words(q: Pick<Ask, 'at' | 'moving' | 'from' | 'step' | 'stuff'>, now: ColourNode[]): { run: string; look: string; /** What it is made of. */ stuff: string }; /** What it cannot change while it runs. */ frame(l: ColourNode[], sim: ColourNode, card: Card, q?: Ask): string; make(card: Card, l: ColourNode[], sim: ColourNode, q: Ask): Work | undefined; /** What it has to fetch before it can start. Nothing once that is there. */ wait?(l: ColourNode[], sim: ColourNode): Promise<unknown> | undefined; /** How many points wide or high its picture may be in the player. 1280 where it does not say. */ most?(q: Ask, now: ColourNode[]): number }
-interface Run { work: Work; frame: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; /** Any moment of it can be had without the ones before. */ jumps?: boolean; outs: Map<string, Out>; used: number; /** When it last moved on by itself. */ beat?: number }
+interface Run { work: Work; frame: string; sig: string; /** Steps left out because there was no time, or made extra while the film stood still. */ skip: number; /** Whether it came here in the way an export would. */ clean: boolean; /** Any moment of it can be had without the ones before. */ jumps?: boolean; outs: Map<string, Out>; used: number; /** When it last moved on by itself. */ beat?: number; /** What each step was made of, and where it was after some of them. */ clock: Clock; states: Map<number, { m: Moment; k: Kept }> }
 /** Steps in one go while the film plays. When it needs more, it runs slower than the film. */
 const MOST_LIVE = 4, MOST_RUNS = 3, MOST_BATCH = 32;
 
@@ -26,7 +29,7 @@ export class Runs {
   /** How the last picture came about: 0 it was kept, 1 it was made, 2 it is still being made and the film has to wait for it. */ pace: 0 | 1 | 2 = 0;
   /** Finished pictures of what plays. */ private rolls = new Rolls(() => this.card!); /** What is waiting to be made while the film stands still. */ private took = 0; private filling?: { q: Ask; key: string; name: string; at: number; todo: number; turn: number }; private clock_?: ReturnType<typeof setTimeout>;
   constructor(private kind: Kind, private touch: (c: HTMLCanvasElement) => void = () => {}, private share?: () => Host | undefined) {}
-  private guarded = false; private guard(c: HTMLCanvasElement) { c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); c.addEventListener('webglcontextrestored', () => { this.rolls.lost(); this.runs.clear(); this.spare.tex = undefined; this.card = undefined; this.fence = undefined; this.lost = false; }); }
+  private guarded = false; private guard(c: HTMLCanvasElement) { c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); c.addEventListener('webglcontextrestored', () => { this.rolls.lost(); for (const b of this.runs.values()) for (const x of [...b.states.values()]) shelf().let(x.k); this.runs.clear(); this.spare.tex = undefined; this.card = undefined; this.fence = undefined; this.lost = false; }); }
   get trouble() { return this.lost ? 'The graphics card stopped for a moment' : this.card && !this.card.ok ? this.kind.sorry : this.card?.said || [...this.runs.values()].map((b) => b.work.said).find((x) => x) || ''; }
   get finding() { return this.opening > 0; }
   private start(): Card | undefined {
@@ -43,6 +46,10 @@ export class Runs {
   private mark() { const g = this.card!.g; if (this.fence) return; this.fence = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined; this.since = performance.now(); g.flush(); }
   private later(again: () => void) { if (this.waiting) return; this.waiting = true; requestAnimationFrame(() => { this.waiting = false; again(); }); }
 
+  /** The last moment before step `want` that was kept and still holds, or 0. */
+  private near(b: Run, want: number): number { const h = b.clock.holds(want, 8); if (h.over) for (const [n, x] of [...b.states]) if (n > h.many && n <= want) shelf().let(x.k); let best = 0; for (const n of b.states.keys()) if (n <= h.many && n < want && n > best) best = n; return best; }
+  /** Keeps where it is, once a second at most, and only if several would fit. */
+  private save(b: Run, q: Ask, t: number) { const n = b.work.steps, room = shelf(), had = b.states.get(n); if (had) room.let(had.k); const m = b.work.save!(room.room / 6); if (!m) return; const k: Kept = { of: `${q.layer}/${q.step.id}/states`, kind: 'state', n, t, bytes: m.bytes, cost: 1000, drop: () => { m.drop(); if (b.states.get(n)?.k === k) b.states.delete(n); } }; b.states.set(n, { m, k }); room.add(k); }
   /** What runs under a name, made of the layer and the simulation. */
   hold(key: string): Work | undefined { return this.runs.get(key)?.work; }
   ask(q: Ask): HTMLCanvasElement | undefined { try { return this.run(q); } finally { this.card?.leave(); } }
@@ -54,9 +61,10 @@ export class Runs {
     let b = this.runs.get(key); const had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const wait = kind.wait?.(now, sim); if (wait) { this.opening++; void wait.catch(() => {}).finally(() => { this.opening--; this.later(q.again); }); return had?.canvas; } const card = this.start(); if (!card) return undefined;
     const time = kind.timing(now, sim), pre = Math.round(time.before * time.rate), want = Math.max(0, Math.floor((q.t - q.from) * time.rate + 1e-3)) + pre + 1, frame = kind.frame(now, sim, card, q), sig = kind.words(q, now).run;
     if (b && b.frame !== frame) { this.drop(key, had); b = undefined; }
-    if (!b) { const work = kind.make(card, now, sim, q); if (!work) return undefined; b = { work, frame, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), /* The newest one, or it would be the first to be let go. */ used: ++this.turn }; this.runs.set(key, b); this.few(); }
-    b.used = ++this.turn; const run = b, { work } = b, live = q.how === 'live', over = (part = false) => { work.reset(part && !run.skip ? { l: now, q, want } : undefined); run.skip = 0; run.clean = true; run.sig = sig; };
-    const step = () => { const i = work.steps + run.skip - pre, m = q.at(q.from + Math.max(0, i) / time.rate), s = kind.sim(m, q.step.id); if (s) work.step(m, q, i / time.rate + time.before, kind.timing(m, s).speed / time.rate); };
+    if (!b) { const work = kind.make(card, now, sim, q); if (!work) return undefined; b = { work, frame, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), /* The newest one, or it would be the first to be let go. */ used: ++this.turn, clock: new Clock(), states: new Map() }; this.runs.set(key, b); this.few(); }
+    b.used = ++this.turn; const run = b, { work } = b, live = q.how === 'live', saves = !!work.save && q.how !== 'exact' && !q.picture, over = (part = false) => { /* An export always begins at the start. */ const n = saves ? this.near(run, want) : 0; work.reset(part && !run.skip && !n ? { l: now, q, want } : undefined); if (n) run.states.get(n)!.m.load(); run.skip = 0; run.clean = true; run.sig = sig; };
+    const step = () => { const i = work.steps + run.skip - pre, m = q.at(q.from + Math.max(0, i) / time.rate), s = kind.sim(m, q.step.id); if (!s) return; work.step(m, q, i / time.rate + time.before, kind.timing(m, s).speed / time.rate); if (saves && run.clean && !run.skip) { run.clock.made(work.steps - 1); if (work.steps % time.rate === 0) this.save(run, q, (work.steps - pre) / time.rate); } };
+    if (saves) { const still = { ...q, moving: undefined }; run.clock.set(`${sig}|${q.from}|${time.rate}|${pre}`, q.moving ? (i) => { const t = q.from + Math.max(0, i - pre) / time.rate; return kind.words({ ...still, t } as Ask, q.at(t)).run; } : () => sig); }
     const keep = beat >= 0 && !q.under && !q.picture && !work.held && (time.rate < 1e-3 || b.jumps || q.every) ? this.filmOf(q, now, name, beat, sig, frame) : undefined, had_ = keep?.film.find(keep.n, keep.word); if (had_) return this.replay(b, name, had_, `kept/${keep!.n}/${keep!.word}`);
     // Standing still it draws the full one, but what is kept has to know of a change right away.
     if (q.how === 'still' && q.fps && this.rolls.has(q.layer, name)) this.filmOf({ ...q, how: 'live' }, now, name, Math.floor(q.t * q.fps + 1e-3), sig, frame)?.film.check();
@@ -108,7 +116,7 @@ export class Runs {
   }
   /** What is ready to be played without any work, for a layer: rows of film time, in seconds from where it begins. */
   rows(layer: string) { return this.rolls.rows(layer); }
-  private drop(key: string, but?: Out) { const b = this.runs.get(key); if (b) clothNews.delete(b); b?.work.drop(); this.card?.free(...[...(b?.outs.values() ?? [])].map((x) => (x === but ? undefined : x.tex))); this.runs.delete(key); }
+  private drop(key: string, but?: Out) { const b = this.runs.get(key); if (b) { clothNews.delete(b); for (const x of [...b.states.values()]) shelf().let(x.k); } b?.work.drop(); this.card?.free(...[...(b?.outs.values() ?? [])].map((x) => (x === but ? undefined : x.tex))); this.runs.delete(key); }
   private few() { if (this.runs.size <= MOST_RUNS) return; const [k] = [...this.runs].sort((a, b) => a[1].used - b[1].used)[0]; this.drop(k); }
   /** Lets go of everything, when the studio is left. */
   quit() { this.filling = undefined; clearTimeout(this.clock_); this.rolls.drop(); for (const k of [...this.runs.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }

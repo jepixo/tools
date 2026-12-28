@@ -124,4 +124,6 @@ export class Stream {
     if (this.thread.pieces.some((p) => p.held)) for (let k = Math.max(0, Math.ceil(line(0))); k <= Math.min(LINES - 1, Math.floor(line(-2 * q.shape.size[1]))); k++) put(zOf(k), f.r, f.speed); return { r: most, low };
   }
   reset() { this.thread.reset(); this.launched = 0; this.last = []; }
+  /** The same stream once more, to go on from here later. */
+  copy(): Stream { const x = new Stream(this.fine), { pieces, balls, time, turns } = this.thread; Object.assign(x.thread, structuredClone({ pieces, balls, time, turns })); x.launched = this.launched; x.last = structuredClone(this.last); return x; }
 }

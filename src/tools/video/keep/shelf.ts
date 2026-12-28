@@ -1,5 +1,7 @@
 /** Something that is kept because it took time to make. */
 export interface Kept { /** Whose it is: a layer and a node, or a simulation. */ of: string; kind: 'picture' | 'state'; /** Which picture of the film. */ n: number; /** Where in the film, in seconds. */ t: number; bytes: number; /** Milliseconds it would take to make it again. */ cost: number; /** It is let go, together with what it holds. */ drop: () => void }
+/** Where a simulation was at one step, so that it can go on from there. */
+export interface Moment { bytes: number; load(): void; drop(): void }
 const MB = 1e6;
 /** Bytes for everything that is kept, by what the browser tells of the device. */
 export const roomOf = (memory: number | undefined, phone: boolean) => (memory === undefined ? 192 : memory <= 4 ? 160 : phone ? 320 : 768) * MB;

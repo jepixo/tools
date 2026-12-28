@@ -3,6 +3,7 @@ import type { Shot } from '../fire/fires';
 import { turned } from '../fire/look';
 import { Foam, type Froth } from './foam';
 import { FORCE_KINDS, SHAPE_KINDS, type Force, type Shape } from '../fire/solver';
+import type { Moment } from '../keep/shelf';
 
 /** Water in a box. The water itself is particles, which never lose any of it and can fly apart into drops. In each step they hand their speed to a
  *  grid, the grid takes out every bit of flow that would squeeze the water together, and the particles take the change back. That is the PIC/FLIP
@@ -206,6 +207,12 @@ export class Water {
   get bytes() { return this.cap * 48 + this.n.w * this.n.h * 8 * 8 + this.levels.reduce((a, l) => a + l.g.w * l.g.h * 24, 0); }
   /** Counts how often it began anew, so that nobody takes step 30 of now for step 30 of before a change. */ life = 0;
   reset() { this.life++; const c = this.card; c.clear(this.p.a, this.p.b, [0, 0, 0, -1]); c.clear(this.v.a, this.v.b, this.sum, this.how, this.rich_.a, this.rich_.b, this.on.a, this.on.b, this.deep.a, this.deep.b, this.u.a, this.u.b, this.was, ...this.levels.flatMap((l) => [l.p.a, l.p.b])); this.born = 0; this.owed = []; this.last.clear(); this.solid = ''; this.steps = 0; this.time = 0; this.foam?.reset(); }
+  /** Where all water is and how it moves. Of the particles only the rows that hold some. */
+  save(most: number): Moment | undefined {
+    const c = this.card, g = c.g, rows = Math.max(1, Math.ceil(this.many / this.side)), now = () => [this.p.a, this.v.a, this.u.a, this.rich_.a, this.on.a, this.deep.a, ...this.levels.map((l) => l.p.a)], part = (x: Tex, i: number) => (i < 2 ? rows : x.h), each = (x: Tex) => ({ rgba8: 4, rgba16: 8, rg32: 8, rgba32: 16 })[x.form], bytes = now().reduce((a, x, i) => a + x.w * part(x, i) * each(x), 0) + (this.foam?.weight ?? 0); if (bytes > most) return undefined;
+    const copy = (from: Tex, to: Tex) => { c.frame([from]); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, to.t); g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, 0, 0, from.w, Math.min(from.h, to.h)); }, l = now().map((x, i) => { const t = c.tex(x.w, part(x, i), x.form); copy(x, t); return t; }), foam = this.foam?.save(), { born, steps, time, airy, band } = this, owed = [...this.owed], last = new Map(this.last);
+    return { bytes, load: () => { this.reset(); const to = now(); l.forEach((x, i) => copy(x, to[i])); Object.assign(this, { born, steps, time, airy, band, owed: [...owed], last: new Map(last) }); if (foam) { this.foam ??= new Foam(c, this.n, this.tank.flakes ?? 32768); foam.load(); } }, drop: () => { c.free(...l); foam?.drop(); } };
+  }
   drop() { this.foam?.drop(); this.card.free(this.p, this.v, this.sum, this.how, this.rich_, this.on, this.deep, this.u, this.was, this.walls, this.moves, this.thin, this.edges, this.third, this.bent, this.blank, ...this.levels.flatMap((l) => [l.k, l.p])); }
 
   step(s: Pool, dt: number) {
