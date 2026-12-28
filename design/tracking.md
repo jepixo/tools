@@ -28,6 +28,7 @@ Four nodes (`placing.ts`), all wired with place sockets (`P`):
 - **Tracker** gives the ground, walls, moving things, any spot, and the camera.
 - **Place** stands on one of them. It keeps where in the picture and when it was put down, and not where in space that is, so it finds its spot again in another solve. Its sliders count in metres. A Place can hang on a Place.
 - **Picture on a Place** lays a picture on it, in perspective. Wired straight to a moving thing it goes just between its corners.
+- **Firelight** lets a fire on a place light up the film round it: the ground and the walls that were found, less with the square of the distance and the more a side faces the flames. A fire that is put on the ground gets one by itself, inside its group, with the dial "Light around". What stands on the ground, like a car, is lit as the ground behind it would be, as nobody knows its shape.
 - **Goes with** takes a whole text or clip along. When the Place was put down the layer is just where its sliders say, and from there it goes, grows and turns with it.
 - A Fire Picture has an input for it too. With the camera of the Tracker it is seen from where the film sees it: from the side when the film goes past it.
 
