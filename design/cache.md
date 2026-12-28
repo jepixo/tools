@@ -50,8 +50,10 @@ To be measured on a real graphics chip and on a phone, one picture of 1024 × 57
 | Form | Size | Making it | Showing it |
 |---|---|---|---|
 | Plain texture | 2.36 MB | copy | copy |
-| Packed texture (ETC2 or BC3), packed by a shader | 0.59 MB | ? | ? |
+| Packed texture | 0.59 MB | ? | ? |
 | WebP | 0.03 to 0.15 MB | ? | ? |
+
+The packing is our own (`pictures.ts`): sixteen bytes for four by four points, packed and opened by two small shaders, so it needs no format that only some cards have. It differs from the picture by 42 to 53 dB, which cannot be seen (3D scenes, Realistic, Anime and Painted).
 
 A film of 10 seconds has 300 pictures: 708, 177 and up to 45 MB. The plan is packed textures near the playhead and WebP for the rest, if the numbers agree.
 
