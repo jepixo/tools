@@ -32,7 +32,7 @@ jobs:
     if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2' || github.ref_name == 'fire-checks-3'
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 150
-    strategy: { fail-fast: false, max-parallel: 5, matrix: { include: [{ name: road7, what: 'studio/road --retries 0', close: 1 }, { name: short7, what: 'studio/road --retries 0', close: 1, upto: 0.7 }] } }
+    strategy: { fail-fast: false, max-parallel: 5, matrix: { include: [{ name: track25, what: 'studio/solver studio/tracker studio/places studio/ride' }, { name: fire24, what: 'studio/fire' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
