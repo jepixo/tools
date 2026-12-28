@@ -91,7 +91,7 @@ export class Reel {
   }
   /** What happens in a step. A film that runs fast takes several, so that none gets too long. */
   private steps(q: Ask, t: Take, i: number, pre: number, rate: number, before: number): Step[] {
-    const l = q.at(q.from + Math.max(0, i - pre) / rate), sim = clothOf(l, q.step.id); if (!sim) return []; if (!t.sheets.length) t.sheets = piecesOf(l, sim, q.prints).map((p) => (t.detail < 1 ? { ...p, detail: Math.max(8, Math.round(p.detail * t.detail)) } : p));
+    const l = q.at(q.from + Math.max(0, i - pre) / rate), sim = clothOf(l, q.step.id); if (!sim) return []; if (!t.sheets.length) t.sheets = piecesOf(l, sim, q.prints, t.detail).map((p) => (t.detail < 1 && !p.laid ? { ...p, detail: Math.max(8, Math.round(p.detail * t.detail)) } : p));
     const time = (i - pre) / rate + before, scene = clothAt(l, sim, time, t.sheets, true), all = (clothTiming(l, sim).speed / rate) * 60, n = Math.max(1, Math.ceil(all / 1.3)); delete scene.bodies; return Array.from({ length: n }, (_, k) => ({ i, scene, time, pace: all / n, keep: k === n - 1 && (t.lane === 'hand' || (i - t.base) % 2 === 0) }));
   }
   private back(r: Reply) {

@@ -7,6 +7,9 @@ import type { ColourNode } from '../../src/tools/video/nodes';
 import '../../src/tools/video/render/nodes';
 import { pose, readBody, skin } from '../../src/tools/video/cloth/person';
 import { Solver, type Scene } from '../../src/tools/video/cloth/solver';
+import { settled } from '../../src/tools/video/group';
+import { newNode } from '../../src/tools/video/nodes';
+import { CLOTH_SETS, drape } from '../../src/tools/video/cloth/presets';
 import { ALL, at, choose, expect, menu, seek, shut, still, test, undo } from './kit';
 
 /* Cloth in the node editor: it falls, hangs and lies on things, it is the same every time, it takes a print, it tears, seams pull pieces together, and it can be made ahead. A machine for tests has no graphics card, so these cloths are small. */
@@ -104,4 +107,24 @@ test('cloth falls on every shape of a 3D Object, right where it is seen', () => 
     const l = [sh('fab', 'clothfabric', {}, { tear: 0 }), sh('sheet', 'clothpiece', { fabric: 'fab' }, { wide: 0.9, high: 0.9, detail: 28, 'pos.y': 0.75, 'turn.x': -90 }), sh('thing', 'object3d', {}, { kind, 'size.x': 0.5, 'size.y': 0.4, 'size.z': 0.5, 'pos.y': kind === 5 || kind === 6 ? 0.4 : 0 }), sh('sim', 'clothsim', { p1: 'sheet', x1: 'thing:x' }, { floor: 1 })] as ColourNode[], s = clothAt(l, l[3], 0, piecesOf(l, l[3])), c = new Solver(s); expect(s.solids.length).toBeGreaterThan(0.5); for (let i = 0; i < 100; i++) c.step(s);
     let top = 0; for (let i = 0; i < c.m.n; i++) top = Math.max(top, c.x[i * 4 + 1]); expect(top, name).toBeGreaterThan(0.39); expect(top, name).toBeLessThan(0.45);
   }
+});
+/** A ready-made cloth without its picture, some steps on. `v` turns the dials of its group. */
+const ready = (id: string, v: Record<string, number> = {}) => {
+  const all = drape([newNode()], CLOTH_SETS.find((x) => x.id === id)!).list; Object.assign(all.find((n) => n.kind === 'group')!.v, v); const l = settled(all), sim = l.find((n) => n.op === 'clothsim')!, pieces = piecesOf(l, sim), body = l.find((n) => n.op === 'clothbody'), f = fs.readFileSync('src/tools/video/cloth/person.bin'), b = readBody(f.buffer.slice(f.byteOffset, f.byteOffset + f.length) as ArrayBuffer), who = { x: new Float32Array(b.n * 3), n: new Float32Array(b.n * 3), firm: b.firm, rough: 0.5 }, moves = { pace: body?.v['s.clothbody.pace'] ?? 0.6, dressed: body?.v['s.clothbody.dressed'] ?? 0 }; let c: Solver | undefined, i = 0, person = pose(0, moves);
+  return { to: (last: number) => { for (; i <= last; i++) { const s = clothAt(l, sim, i / 60, pieces); if (body) { person = pose(i / 60, moves); skin(b, person, who.x, who.n); s.bodies = [who]; } c ??= new Solver(s); c.step(s); } return c!; }, at: () => person.at };
+};
+/** Places of the points of a piece. */
+const points = (c: Solver, piece: number) => Array.from({ length: c.m.n }, (_, i) => i).filter((i) => c.m.of[i] === piece).map((i) => [c.x[i * 4], c.x[i * 4 + 1], c.x[i * 4 + 2]]), split = (c: Solver, [a, b]: number[]) => Math.hypot(...[0, 1, 2].map((k) => c.x[a * 4 + k] - c.x[b * 4 + k]));
+test('a rope hangs as deep as its length says, and a bridge keeps its planks until it snaps', () => {
+  const rope = ready('rope').to(200), low = Math.min(...points(rope, 0).map((p) => p[1])); /* 1.62 m wide and 22 percent longer than that. */ expect(1.24 - low).toBeGreaterThan(0.4); expect(1.24 - low).toBeLessThan(0.6); expect(rope.long().mean).toBeLessThan(0.02);
+  const whole = ready('bridge').to(150), tied = whole.sewn(); expect(tied.length).toBeGreaterThanOrEqual(80); for (const q of tied) expect(split(whole, q)).toBeLessThan(0.02); expect(Math.min(...points(whole, 0).map((p) => p[1]))).toBeGreaterThan(0);
+  const snaps = ready('bridge', { 'g.snap': 1 }), c = snaps.to(300); expect(Math.min(...points(c, 0).map((p) => p[1]))).toBeLessThan(-0.6); for (const q of c.sewn()) expect(split(c, q)).toBeLessThan(0.03); /* Nothing is left in the middle. */ expect(points(c, 0).filter((p) => Math.abs(p[0]) < 0.4).length).toBe(0);
+});
+test('balloons pull their strings tight, and keep their air', () => {
+  const c = ready('balloons').to(240), size = (piece: number) => { const l = points(c, piece); return [0, 1, 2].map((k) => Math.max(...l.map((p) => p[k])) - Math.min(...l.map((p) => p[k]))); }; for (let k = 0; k < 5; k++) { const [x, y, z] = size(k), low = Math.min(...points(c, k).map((p) => p[1])); expect(low).toBeGreaterThan(0.7); expect(y).toBeGreaterThan(0.4); expect(Math.min(x, z)).toBeGreaterThan(0.36); expect(Math.max(x, z)).toBeLessThan(0.62); } for (const q of c.sewn()) expect(split(c, q)).toBeLessThan(0.02);
+});
+for (const [id, piece] of [['trousers', 0], ['jacket', 0], ['puffer', 0]] as const) test(`${id} stay on a person who walks`, () => {
+  test.setTimeout(240_000); const all = ready(id), c = all.to(300), at = all.at(), own = points(c, piece), ys = own.map((p) => p[1]), gaps = c.sewn().map((q) => split(c, q)); /* Only corners where several panels meet may gape a little; the picture closes them. */ expect(gaps.reduce((a, q) => a + q, 0) / gaps.length).toBeLessThan(0.002); expect(Math.max(...gaps)).toBeLessThan(0.05);
+  if (id === 'trousers') { /* The waistband is above the hips, and the legs reach down to the ankles. */ expect(Math.max(...ys) - at[0][1]).toBeGreaterThan(0.05); expect(Math.min(...ys)).toBeLessThan(0.22); }
+  else { /* The collar is around the neck, and each sleeve has its end at a wrist. */ expect(Math.abs(Math.max(...ys) - at[3][1])).toBeLessThan(0.12); for (const wrist of [8, 15]) expect(Math.min(...own.map((p) => Math.hypot(...p.map((v, k) => v - at[wrist][k]))))).toBeLessThan(0.14); }
 });
