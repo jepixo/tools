@@ -1,0 +1,36 @@
+{
+ "line": "Depth | 390x844@2 | apple | load 274 ms for 98 MB | GPU 504x280: 96 ms (first 1.9 s, ready 1.1 s, off 0.54%, GPU memory 179 MB, other memory 20 MB) | GPU 336x182: 45 ms (first 922 ms, ready 259 ms, off 0.27%, GPU memory 97 MB, other memory 20 MB) | CPU 336x182: 659 ms (first 748 ms, ready 522 ms, off 0.04%, other memory 217 MB) | CPU 504x280: 1.8 s (first 1.8 s, ready 396 ms, off 0.04%, other memory 260 MB)",
+ "now": "Done.",
+ "chip": {
+  "info": "apple  ",
+  "features": [
+   "depth32float-stencil8",
+   "rg11b10ufloat-renderable",
+   "bgra8unorm-storage",
+   "texture-formats-tier1",
+   "texture-compression-bc",
+   "dual-source-blending",
+   "core-features-and-limits",
+   "chromium-experimental-sampling-resource-table",
+   "float32-filterable",
+   "indirect-first-instance",
+   "texture-compression-astc-sliced-3d",
+   "float32-blendable",
+   "subgroup-size-control",
+   "texture-compression-unaligned",
+   "texture-compression-astc",
+   "texture-compression-etc2",
+   "depth-clip-control",
+   "texture-compression-bc-sliced-3d",
+   "clip-distances",
+   "shader-f16",
+   "texture-formats-tier2",
+   "texture-component-swizzle",
+   "subgroups"
+  ]
+ },
+ "said": [
+  "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "error: Permissions policy violation: screen-wake-lock is not allowed in this document."
+ ]
+}

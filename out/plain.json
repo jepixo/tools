@@ -1,0 +1,35 @@
+{
+ "line": "Depth | 390x844@2 | apple | load 620 ms for 98 MB | GPU 504x280: 106 ms (first 2.2 s, ready 1.3 s, off 0.54%, GPU memory 179 MB, other memory 20 MB) | GPU 336x182: 69 ms (first 1.0 s, ready 293 ms, off 0.27%, GPU memory 97 MB, other memory 20 MB) | CPU 336x182: 742 ms (first 874 ms, ready 721 ms, off 0.04%, other memory 217 MB) | CPU 504x280: 1.8 s (first 1.9 s, ready 413 ms, off 0.04%, other memory 260 MB)",
+ "now": "Done.",
+ "chip": {
+  "info": "apple  ",
+  "features": [
+   "depth32float-stencil8",
+   "rg11b10ufloat-renderable",
+   "bgra8unorm-storage",
+   "texture-formats-tier1",
+   "texture-compression-bc",
+   "dual-source-blending",
+   "chromium-experimental-sampling-resource-table",
+   "core-features-and-limits",
+   "float32-filterable",
+   "indirect-first-instance",
+   "texture-compression-astc-sliced-3d",
+   "float32-blendable",
+   "subgroup-size-control",
+   "texture-compression-unaligned",
+   "texture-compression-astc",
+   "texture-compression-etc2",
+   "depth-clip-control",
+   "texture-compression-bc-sliced-3d",
+   "clip-distances",
+   "shader-f16",
+   "texture-formats-tier2",
+   "texture-component-swizzle",
+   "subgroups"
+  ]
+ },
+ "said": [
+  "error: Failed to load resource: the server responded with a status of 404 (Not Found)"
+ ]
+}
