@@ -5,7 +5,7 @@ concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 env: { E2E_CHANNEL: chrome, E2E_ARGS: '--ignore-gpu-blocklist --enable-gpu --use-angle=metal --enable-unsafe-webgpu' }
 jobs:
   film:
-    runs-on: ${{ matrix.name == 'coarse' && 'ubuntu-latest' || 'macos-15' }}
+    runs-on: ${{ matrix.name == 'coarse' && 'ubuntu-latest' || 'macos-14' }}
     timeout-minutes: 120
     strategy: { fail-fast: false, max-parallel: 5, matrix: { name: [beach] } }
     steps:
