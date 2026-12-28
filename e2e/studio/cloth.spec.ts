@@ -132,3 +132,15 @@ for (const [id, piece] of [['trousers', 0], ['jacket', 0], ['puffer', 0]] as con
   if (id === 'trousers') { /* The waistband is above the hips, and the legs reach down to the ankles. */ expect(Math.max(...ys) - at[0][1]).toBeGreaterThan(0.05); expect(Math.min(...ys)).toBeLessThan(0.22); }
   else { /* The collar is around the neck, and each sleeve has its end at a wrist. */ expect(Math.abs(Math.max(...ys) - at[3][1])).toBeLessThan(0.12); for (const wrist of [8, 15]) expect(Math.min(...own.map((p) => Math.hypot(...p.map((v, k) => v - at[wrist][k]))))).toBeLessThan(0.14); }
 });
+for (const id of ['jacket', 'puffer']) test(`the jeans stay under the ${id} while a person walks`, () => {
+  test.setTimeout(240_000); const all = ready(id); let out = 0, seen = 0;
+  for (let to = 95; to <= 260; to += 15) {
+    const c = all.to(to), { m, x } = c, n = new Float64Array(m.n * 3), low = Math.min(...points(c, 0).map((p) => p[1])), dot = (a: number, b: number) => n[a * 3] * n[b * 3] + n[a * 3 + 1] * n[b * 3 + 1] + n[a * 3 + 2] * n[b * 3 + 2];
+    for (let k = 0; k < m.count * 4; k += 4) { const [a, b, , d] = [0, 1, 2, 3].map((e) => m.quads[k + e] * 4), u = [0, 1, 2].map((e) => x[b + e] - x[a + e]), v = [0, 1, 2].map((e) => x[d + e] - x[a + e]), f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (let e = 0; e < 4; e++) for (let o = 0; o < 3; o++) n[m.quads[k + e] * 3 + o] += f[o]; }
+    for (let k = 0; k < m.n; k++) {
+      if (m.of[k] !== 1 || x[k * 4 + 1] < low + 0.02) continue; let near = 0.03 * 0.03, best = -1; for (let g = 0; g < m.n; g++) { if (m.of[g] !== 0 || dot(g, k) <= 0) continue; const d = [0, 1, 2].reduce((r, e) => r + (x[g * 4 + e] - x[k * 4 + e]) ** 2, 0); if (d < near) { near = d; best = g; } }
+      if (best < 0) continue; seen++; if ([0, 1, 2].reduce((r, e) => r + (x[k * 4 + e] - x[best * 4 + e]) * n[best * 3 + e], 0) > 0) out++;
+    }
+  }
+  /* A point or two may touch the hem for a moment. Without `under` in the solver it is 2 to 3 in a hundred. */ expect(seen).toBeGreaterThan(200); expect(out / seen).toBeLessThan(0.008);
+});

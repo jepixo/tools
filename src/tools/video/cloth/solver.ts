@@ -259,9 +259,30 @@ export class Solver {
     for (let i = 0; i < this.ti.length; i++) { const sum = ws[ta[i]] + ws[tb[i]]; this.ti[i] = sum > 0 ? 1 / (sum + this.tk[i] * this.tl[i] * soft) : 0; } 
     // Bending comes to rest at most by a fifth in each small step. More would shake it up instead, because each bend only knows its own three points.
     for (let i = 0; i < this.bi.length; i++) { const sum = w[this.ba[i]] + 4 * w[this.bm[i]] + w[this.bb[i]]; if (!sum) { this.bi[i] = 0; continue; } const give = this.bk[i] * soft, rub = (this.bc[i] / h) * sum, calm = Math.min(0.2, rub / (rub + sum + give)); this.bt[i] = calm / sum; this.bi[i] = (1 - calm) / (sum + give) + calm / sum; } this.seamOf.forEach((k, i) => { this.ss[i] = s.seams[k]?.on ? Math.max(1e-3, s.seams[k].speed) : -1; });
-    this.set({ h, fine, gravity: s.gravity, drag: s.air * HEAVY * 0.5, slow: 1 - Math.min(0.5, 0.06 * h * s.air), cap: (this.spacing * 0.9) / h, floorRough: s.floorRough, self: s.self ? 1 : 0, floor: s.floor ? 1 : 0, back: this.steps & 1 }); this.run();
+    this.set({ h, fine, gravity: s.gravity, drag: s.air * HEAVY * 0.5, slow: 1 - Math.min(0.5, 0.06 * h * s.air), cap: (this.spacing * 0.9) / h, floorRough: s.floorRough, self: s.self ? 1 : 0, floor: s.floor ? 1 : 0, back: this.steps & 1 }); this.run(); this.under();
     this.steps++; this.time += long / RATE; const ripped = (this.steps & 1) === 0 && this.rip(s); if (this.unpick(s) || ripped) this.thread(s); this.feel(s);
   }
+  /** Clothes over clothes. Points can slip between points where an arm presses on them, so after each step whatever looks out of the piece above it goes back under it. A piece lies above those that come after it. Only cloth that faces the same way counts, so a sleeve beside the hip does not pull at it. */
+  private under() {
+    const { m, x, w } = this, l = m.laid.flatMap((q, k) => (q?.ease ? [k] : [])); if (l.length < 2) return; const C = 0.03, q = m.quads, T = m.thick; if (this.part_?.length !== m.n) this.part_ = this.facing_ = this.next_ = undefined; const n = (this.facing_ ??= new Float64Array(m.n * 3)), next = (this.next_ ??= new Int32Array(m.n)), part = (this.part_ ??= new Uint8Array(m.n));
+    for (let u = 1; u < l.length; u++) {
+      // Only where the two reach the same height, and there only the cells around them.
+      const low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9]; let foot = 1e9; part.fill(0); for (let i = 0; i < m.n; i++) { const k = l.indexOf(m.of[i]); if (k >= 0 && k <= u) { part[i] = k < u ? 1 : 2; if (k < u) foot = Math.min(foot, x[i * 4 + 1]); } }
+      for (let i = 0; i < m.n; i++) if (part[i] === 2) { if (x[i * 4 + 1] < foot - C) { part[i] = 0; continue; } for (let a = 0; a < 3; a++) { const v = x[i * 4 + a]; if (v < low[a]) low[a] = v; if (v > high[a]) high[a] = v; } } if (low[0] > high[0]) continue;
+      const X = Math.ceil((high[0] - low[0]) / C) + 3, Y = Math.ceil((high[1] - low[1]) / C) + 3, Z = Math.ceil((high[2] - low[2]) / C) + 3, on = (o: number, a: number) => Math.floor((x[o + a] - low[a]) / C) + 1, first = new Int32Array(X * Y * Z).fill(-1);
+      for (let i = m.n - 1; i >= 0; i--) { if (part[i] !== 1) continue; const a = on(i * 4, 0), b = on(i * 4, 1), c = on(i * 4, 2); if (a < 0 || b < 0 || c < 0 || a >= X || b >= Y || c >= Z) { part[i] = 0; continue; } const k = (c * Y + b) * X + a; next[i] = first[k]; first[k] = i; }
+      for (let again = 0; again < 2; again++) {
+        n.fill(0); for (let k = 0; k < m.count * 4; k += 4) { if (!(part[q[k]] | part[q[k + 1]] | part[q[k + 2]] | part[q[k + 3]])) continue; const a = q[k] * 4, b = q[k + 1] * 4, c = q[k + 2] * 4, d = q[k + 3] * 4, e0 = x[c] - x[a], e1 = x[c + 1] - x[a + 1], e2 = x[c + 2] - x[a + 2], f0 = x[d] - x[b], f1 = x[d + 1] - x[b + 1], f2 = x[d + 2] - x[b + 2], n0 = e1 * f2 - e2 * f1, n1 = e2 * f0 - e0 * f2, n2 = e0 * f1 - e1 * f0; for (let e = 0; e < 4; e++) { const o = q[k + e] * 3; n[o] += n0; n[o + 1] += n1; n[o + 2] += n2; } }
+        for (let i = 0; i < m.n; i++) {
+          if (part[i] !== 2) continue; const o = i * 4, h = i * 3, a = on(o, 0), b = on(o, 1), c = on(o, 2); let near = C * C, best = -1;
+          for (let z = Math.max(0, c - 1); z <= c + 1 && z < Z; z++) for (let y = Math.max(0, b - 1); y <= b + 1 && y < Y; y++) for (let v = Math.max(0, a - 1); v <= a + 1 && v < X; v++) for (let j = first[(z * Y + y) * X + v]; j >= 0; j = next[j]) { const d0 = x[o] - x[j * 4], d1 = x[o + 1] - x[j * 4 + 1], d2 = x[o + 2] - x[j * 4 + 2], d = d0 * d0 + d1 * d1 + d2 * d2; if (d < near && n[j * 3] * n[h] + n[j * 3 + 1] * n[h + 1] + n[j * 3 + 2] * n[h + 2] > 0) { near = d; best = j; } }
+          if (best < 0) continue; const p = best * 4, g = best * 3, size = Math.sqrt(n[g] * n[g] + n[g + 1] * n[g + 1] + n[g + 2] * n[g + 2]), far = ((x[o] - x[p]) * n[g] + (x[o + 1] - x[p + 1]) * n[g + 1] + (x[o + 2] - x[p + 2]) * n[g + 2]) / size + T, sum = w[i] + w[best]; if (!(far > 0) || !sum) continue;
+          const go = Math.min(far, 0.012) / size, mine = w[i] / sum; for (let e = 0; e < 3; e++) { x[o + e] -= n[g + e] * go * mine; x[p + e] += n[g + e] * go * (1 - mine); }
+        }
+      }
+    }
+  }
+  private facing_?: Float64Array; private next_?: Int32Array; private part_?: Uint8Array;
   /** Where each thing is at every small step. */
   /** Finds the skin of a body that is closest to each point. A few points of the mesh together make it smooth between them. */
   private lay(s: Scene) {
