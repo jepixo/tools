@@ -93,7 +93,8 @@ vec3 white(vec3 p,vec3 n){vec3 g=SKYC*(.4+.22*n.y);for(int j=0;j<LAMPS;j++)g+=LC
 /** The layer of foam at a place seen from above: how much of the water it covers, and how thick it is. Where there is little of it only the walls between its bubbles are left. */
 vec4 foam(vec3 p){vec2 q=p.xz/vec2(M.n.xz);float c=texture(LAY,q).x;if(c<.02)return vec4(0.);vec2 lean=vec2(0.);vec4 w=texture(WAY,q)*H*${FINER}.;vec2 x=(p.xz-2.)*H;float a=0.;for(int i=0;i<2;i++){vec2 y=(x-(i==0?w.xy:w.zw))/NETM+float(i)*.37;vec3 f=texture(NET,y*1.6).xyz,g=texture(NET,y.yx*.45+.2).xzy;float part=i==0?1.-TURNS:TURNS;a+=max(f.x*.8,g.x)*part;lean+=((f.yz-.5)*1.2+(g.yz-.5)*1.6)*part;}a=clamp((a-.25)*1.45,0.,1.);
   c=max(0.,c-.07);c=1.25*(1.-exp(-c));vec2 e=1.5/vec2(M.n.xz);lean+=vec2(texture(LAY,q+vec2(e.x,0.)).x-texture(LAY,q-vec2(e.x,0.)).x,texture(LAY,q+vec2(0.,e.y)).x-texture(LAY,q-vec2(0.,e.y)).x)*.35;float k=1.04-c*1.05;return vec4(smoothstep(k,k+.3,a),c*(.35+.75*a),lean);}
-float under_=0.;
+/** How far through water a ray came that reaches the floor. */
+float under_=0.,gone_=0.;
 /** The floor, or a solid thing, with the light that the waves gather on it. */
 vec3 earth(vec3 p,vec3 n,vec3 d){float web=texture(WB,p.xz/vec2(M.n.xz)).x;if(FOAMY>.5)web*=1.-.55*min(texture(LAY,p.xz/vec2(M.n.xz)).x,1.);vec3 l=SKYC*(.5+.22*n.y);for(int i=0;i<LAMPS;i++)l+=LC[i].rgb*max(dot(n,LP[i].xyz),0.)*(i==0?web:1.)*.62;float g=0.;if(TILE<=0.)g=noise(p*1.7,3)*.5+noise(p*.45,4)*.5;else{vec3 w=(p-vec3(M.n)*.5)*H/TILE,a=abs(n);vec2 q=a.y>.5?w.xz:a.x>.5?w.zy:w.xy,e=min(fract(q),1.-fract(q))*TILE,id=floor(q);float line=smoothstep(.0,.004,min(e.x,e.y)-.002);return GROUND*l*mix(.62,.94+.12*h13(ivec3(id,a.y>.5?1:2),7),line);}
 #ifdef TOLD
@@ -101,9 +102,9 @@ vec3 earth(vec3 p,vec3 n,vec3 d){float web=texture(WB,p.xz/vec2(M.n.xz)).x;if(FO
 #else
   float wet=1.-smoothstep(-.4,1.,tri(F,p+n*1.6,M).x);
 #endif
-  vec2 wt=n.y>.8?texture(WT,p.xz/vec2(M.n.xz)).xy:vec2(0.);float damp=wt.x;float deep_=1.-smoothstep(-.4,1.,tri(F,p+n*5.,M).x);if(n.y>.8&&textureSize(WT,0).x>1)wet*=smoothstep(.05,.4,damp);float dry=1.-max(wet,damp);vec3 c=GROUND*l*(1.+g*.09)*(1.-.42*(1.-dry));if(damp>wet){float k=mirror(clamp(-dot(n,d),.02,1.),1.33);vec3 m=normalize(n+vec3(noise(p*.35,8),0.,noise(p*.35,9))*.12);c+=round_(reflect(d,m),.25)*k*smoothstep(.35,.95,damp)*.8;}
+  vec2 wt=n.y>.8?texture(WT,p.xz/vec2(M.n.xz)).xy:vec2(0.);float damp=wt.x;if(n.y>.8&&textureSize(WT,0).x>1)wet*=smoothstep(.05,.4,damp);float dry=1.-max(wet,damp);vec3 c=GROUND*l*(1.+g*.09)*(1.-.42*(1.-dry));if(damp>wet){float k=mirror(clamp(-dot(n,d),.02,1.),1.33);vec3 m=normalize(n+vec3(noise(p*.35,8),0.,noise(p*.35,9))*.12);c+=round_(reflect(d,m),.25)*k*smoothstep(.35,.95,damp)*.8;}
   // Foam that runs up a shore on such a sheet.
-  if(FOAMY>.5&&wt.y>.02&&deep_<.5){vec4 f=foam(p);c=mix(c,white(p,normalize(n+vec3(0.,.3,0.)-vec3(f.z,0.,f.w)*2.2))*(.55+.5*smoothstep(.1,1.2,f.y)),f.x*wt.y*(1.-.35*exp(-f.y*2.)));}return c;}
+  if(FOAMY>.5&&wt.y>.02&&gone_<3.){vec4 f=foam(p);c=mix(c,white(p,normalize(n+vec3(0.,.3,0.)-vec3(f.z,0.,f.w)*2.2))*(.55+.5*smoothstep(.1,1.2,f.y)),f.x*wt.y*(1.-.35*exp(-f.y*2.))*(1.-smoothstep(1.,3.,gone_)));}return c;}
 #ifdef SOLID
 float stone(vec3 p){return tri(WS,p/${FINER}.,N).w*${FINER}.;}
 vec3 side(vec3 p){vec3 g;for(int i=0;i<3;i++){vec3 e=vec3(0.);e[i]=1.2;g[i]=stone(p+e)-stone(p-e);}return normalize(g+1e-5);}
@@ -144,11 +145,11 @@ void go(){vec2 s=((u+JIT)*2.-1.)*vec2(ASP,1.);vec3 d=normalize(AZ+AX*s.x+AY*s.y)
 #endif
     if(what==0)break;
 #ifdef SOLID
-    if(what==1){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,side(p),d);through=vec3(0.);ended=true;break;}
+    if(what==1){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}gone_=in_?way:0.;sum+=through*earth(p,side(p),d);through=vec3(0.);ended=true;break;}
 #endif
     if(what==2)edge=!in_;
     else if(what==3){p+=d*out_;where+=out_;if(in_)way+=out_;bool low=SEEN>.5&&e.y<=out_+1e-4&&d.y<0.&&(in_||SEEN>1.5)&&FLOOR>.5;n=sign(d)*step(e,vec3(out_+1e-4));
-      if(low||(in_&&SIDES>.5&&SEEN>.5&&abs(n.y)<.5)){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}sum+=through*earth(p,low?vec3(0.,1.,0.):-n,d);through=vec3(0.);ended=true;break;}if(!in_)break;edge=true;}
+      if(low||(in_&&SIDES>.5&&SEEN>.5&&abs(n.y)<.5)){if(in_)soak(way);else if(!hit){hit=true;cover=1.;first_=where;hitp=p;}gone_=in_?way:0.;sum+=through*earth(p,low?vec3(0.,1.,0.):-n,d);through=vec3(0.);ended=true;break;}if(!in_)break;edge=true;}
 #ifndef TOLD
     else{float x=0.,y=w,fx=f,fy=g;for(int k=0;k<4;k++){float m=x+(y-x)*clamp(fx/(fx-fy),.08,.92),z=tri(F,p+d*m,M).x;if((z<0.)==in_){x=m;fx=z;}else{y=m;fy=z;}}w=mix(x,y,clamp(fx/(fx-fy),0.,1.));p+=d*w;where+=w;if(in_)way+=w;}
 #endif
