@@ -43,6 +43,7 @@ let nets = 5e8, turns = 0;
  *  Where a step takes longer than there is time for, a quick cloth with fewer points runs in front of it. */
 export class Reel {
   private crew?: Crew; private full?: Take; private quick?: Take; private hand?: Take; private old?: Take; private showing?: Take; private key = ''; private q?: Ask; private sim = ''; private at = 0; private playing = false; private slow = 0; private last?: { a: Kept; b?: Kept; k: number; now: Now }; private person = false; private end = Infinity; private said = ''; private stuck = 0;
+  /** What it shows is the fine cloth, at the moment that was asked for. */ get sure() { return !!this.full && this.showing === this.full && !this.full.first && this.full.done >= Math.min(this.at, this.end); }
   /** What went wrong. */ get bad() { return this.said; }
   private take(lane: Lane, detail: number, first = 0, from?: Order['from']): Take { return { lane, turn: ++turns, detail, first, base: first + ((first + this.pre) & 1), next: first, done: first - 1, due: 0, sheets: [], kept: [], low: 0, bytes: 0, ms: 0, seen: 0, sewn: new Int32Array(0), from }; }
   private pre = 0;

@@ -262,7 +262,7 @@ export class Engine {
   fireOf(clip: Layer) {
     const raw = layerOf(this.project, clip.id) ?? clip; let k = this.burning.get(raw);
     if (!k) { const own = new Set([...fullOf(raw).filter(isFire), ...(raw.nodes ?? []).filter(isGroup)].map((n) => n.id)), feels = (raw.nodes ?? []).some((n) => (n.v['s.firesim.feel'] ?? 0) > 0), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1]) || (feels && (id === 'x' || id === 'y'))), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
-    return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), till: 'asset' in raw ? raw.to : 'duration' in raw ? raw.duration : undefined, stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', ...k };
+    return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), till: 'asset' in raw ? raw.to : 'duration' in raw ? raw.duration : undefined, fps: setOf(this.project).fps, stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', ...k };
   }
   /** Where the film of a source node stands. It starts over at its end. */
   private when(n: ColourNode, a: Asset, clip: Layer, local: number) {
@@ -466,6 +466,8 @@ export class Engine {
     } finally { fires().anew = ''; this.baking = undefined; this.stopExport = undefined; this.exact = undefined; this.short = PREVIEW; this.exporting = false; this.clock.set(Math.min(back, this.total)); this.draw(); this.onState(); }
   }
   /** Whether a fire still looks like the pictures of it that were made ahead. */
+  /** Which parts of a layer play from what is kept, in seconds from where it begins. */
+  ready(id: string): [number, number][] { return fires_?.rows(`${this.me}/${id}`) ?? []; }
   bakedFits(sel: NonNullable<Selection>, n: ColourNode) { const layer = layerOf(this.project, sel.id); return !!n.baked && !!layer && fires().fits({ ...this.fireOf(layer), step: { id: n.id, show: 'picture', pics: [] } }, n.baked); }
   /** The finished picture at a time, once everything in it is there. For an engine nobody looks at. */
   async shown_(t: number): Promise<HTMLCanvasElement> {

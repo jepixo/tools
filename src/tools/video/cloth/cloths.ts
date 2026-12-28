@@ -21,7 +21,7 @@ export class ClothWork implements Work {
   reset() { this.cloth = undefined; this.steps = 0; }
   drop() { clothNews.delete(this); this.reel?.drop(); this.reel = undefined; this.tailor?.drop(); this.card.free(...this.prints.map((p) => p?.tex)); this.cloth = undefined; }
   film(l: ColourNode[], q: Ask, sig: string) {
-    this.filmed = true; this.cloth = undefined; const reel = (this.reel ??= new Reel()), sim = clothOf(l, q.step.id); this.loose = this.held || (!!sim && q.how === 'still' && clothTiming(l, sim).idle); if (!this.loose) reel.rest(); const mark = reel.look(q, sig); this.said = reel.bad || (sim && nobody(l, sim) ? 'The mannequin could not be loaded. It is tried again every ten seconds' : ''); if (this.said) clothNews.set(this, { text: this.said, at: Infinity }); else clothNews.delete(this); return { mark, all: true };
+    this.filmed = true; this.cloth = undefined; const reel = (this.reel ??= new Reel()), sim = clothOf(l, q.step.id); this.loose = this.held || (!!sim && q.how === 'still' && clothTiming(l, sim).idle); if (!this.loose) reel.rest(); const mark = reel.look(q, sig); this.said = reel.bad || (sim && nobody(l, sim) ? 'The mannequin could not be loaded. It is tried again every ten seconds' : ''); if (this.said) clothNews.set(this, { text: this.said, at: Infinity }); else clothNews.delete(this); return { mark, all: true, sure: reel.sure && !this.loose };
   }
   /** What the user has to know. */ said = '';
   step(l: ColourNode[], q: Ask, time: number, dt: number) {

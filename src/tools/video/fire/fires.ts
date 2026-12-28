@@ -12,7 +12,7 @@ export interface Shot { w: number; h: number; /** Four bytes a point, the lowest
 export interface Baked { sig: string; from: number; fps: number; w: number; h: number; kind: string; shows: Partial<Record<Show, Uint8Array[]>> }
 export interface Ask {
   /** The layer it is in. */ layer: string; step: FireStep; /** The nodes of the layer at a moment of it. */ at: (t: number) => ColourNode[]; /** What of the layer changes over time. */ moving: unknown; /** Where the layer is, across and down, counted in its own height. */ goes?: (t: number) => V3; /** What the layer shows, for shapes that are made of it. */ stuff: string;
-  /** The moment, and the one it starts at. */ t: number; from: number; /** The one it ends at. */ till?: number; w: number; h: number;
+  /** The moment, and the one it starts at. */ t: number; from: number; /** The one it ends at. */ till?: number; /** Pictures a second of the film. */ fps?: number; w: number; h: number;
   /** `look` only wants what is there, `live` keeps up with the film, `still` gets there bit by bit, `exact` at once. */ how: 'look' | 'live' | 'still' | 'exact';
   /** What is in the picture that a shape is made of. */ picture?: Shot; /** Pictures and curves that the nodes take which colour it. */ looks?: Shot[]; /** What is seen through it, and what the film shows under its layer. */ behind?: Shot; under?: HTMLCanvasElement; /** What is printed on each piece of cloth. */ prints?: (Shot | undefined)[]; /** Draws again soon. */ again: () => void;
 }

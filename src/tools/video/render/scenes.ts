@@ -38,9 +38,9 @@ export class SceneWork implements Work {
   drop() { this.cloth?.drop(); this.water?.drop(); this.blaze?.drop(); this.skin?.drop(); this.renderer.drop(); this.card.free(...this.prints.map((p) => p?.tex)); }
   /** Cloth is worked out ahead. Whatever else is in the scene takes its steps here. */
   film(l: ColourNode[], q: Ask, sig: string) {
-    const sim = clothIn(l, q.step.id); if (!sim) return undefined; const rest = !!waterIn(l, q.step.id) || !!fireIn(l, q.step.id); if (rest && this.words.sig !== sig) this.words = { sig, own: CLOTH.words(q, l).run }; const { mark } = (this.cloth ??= new ClothWork(this.card)).film(l, q, rest ? this.words.own : sig);
+    const sim = clothIn(l, q.step.id); if (!sim) return undefined; const rest = !!waterIn(l, q.step.id) || !!fireIn(l, q.step.id); if (rest && this.words.sig !== sig) this.words = { sig, own: CLOTH.words(q, l).run }; const { mark, sure } = (this.cloth ??= new ClothWork(this.card)).film(l, q, rest ? this.words.own : sig);
     // Until there is cloth, everything else is drawn without it.
-    if (mark) this.bare = 0; else this.bare ||= performance.now(); return { mark: mark || (performance.now() - this.bare > 400 ? 'bare' : ''), all: !rest };
+    if (mark) this.bare = 0; else this.bare ||= performance.now(); return { mark: mark || (performance.now() - this.bare > 400 ? 'bare' : ''), all: !rest, sure };
   }
   private words = { sig: '', own: '' }; private bare = 0;
   step(l: ColourNode[], q: Ask, time: number, dt: number) { this.made++; if (clothIn(l, q.step.id)) (this.cloth ??= new ClothWork(this.card)).step(l, q, time, dt); else { this.cloth?.drop(); this.cloth = undefined; }
