@@ -8,6 +8,9 @@ import { counted, type Drives } from './numbers';
 import { clamp, uid } from '../media/small';
 import { moveKeys, run, type Fns, type Keys } from '../media/keys';
 import { chain, firm } from './graph';
+import { settled } from './group';
+import { follow, tied } from './follow';
+import type { Track } from './place';
 import { START, formed, isNamed, nodeDial, nodeValue, partsOf, setNode, type Board, type ColourNode } from './nodes';
 
 export const ASPECTS = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [1, 1], '4:5': [4, 5], '3:4': [3, 4], '4:3': [4, 3], '21:9': [21, 9] } as const;
@@ -82,7 +85,7 @@ export const wholeOf = (p: Project): Whole => p.whole ?? WHOLE;
 export type Layer = Clip | TextItem | Whole;
 export interface AudioItem { id: string; asset: string; start: number; from: number; to: number; volume: number; muted: boolean; fadeIn: number; fadeOut: number; /** By the file's own seconds. */ keys?: Keys; fns?: Fns;
   sfx?: Device[]; name?: string; /** The track of the audio studio it is on. */ track?: string; /** The clip whose sound it was. It follows that clip. */ of?: string; /** The voice it wears, and how it sounded before. */ voice?: { id: string; asset: string; from: number; to: number } }
-export interface Project { clips: Clip[]; texts: TextItem[]; audios: AudioItem[]; aspect: Aspect; back: string; quiet: boolean; whole?: Whole; set?: Partial<Settings>; /** The tracks, plugins and master of the audio studio. */ sound?: Sounds; /** The other timelines of a project. Only the main one has them. */ lines?: Line[] }
+export interface Project { clips: Clip[]; texts: TextItem[]; audios: AudioItem[]; aspect: Aspect; back: string; quiet: boolean; whole?: Whole; set?: Partial<Settings>; /** The tracks, plugins and master of the audio studio. */ sound?: Sounds; /** The other timelines of a project. Only the main one has them. */ lines?: Line[]; /** What was tracked in its films. */ tracks?: Track[] }
 export const BLANK: Project = { clips: [], texts: [], audios: [], aspect: '16:9', back: '#000000', quiet: false };
 export type Selection = { kind: 'clip' | 'text' | 'audio' | 'cut' | 'whole'; id: string } | null;
 
@@ -128,7 +131,7 @@ interface Graphs { nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[
 export const listOf = (c: Graphs, b: Board) => c[b] ?? START[b];
 export const nodesOf = (c: Graphs) => c.nodes ?? START.nodes;
 /** Everything that is done to a layer's picture, in one list. */
-export const fullOf = (c: Graphs) => chain(c.comp, nodesOf(c));
+export const fullOf = (c: Graphs) => settled(chain(c.comp, nodesOf(c)));
 const TRACE = new Set(['id', 'v', 'from', 'pos', 'open', 'tiles', 'out', 'hue', 'name', 'frame']), idle = (n: ColourNode) => !Object.keys(n.v).length && Object.entries(n).every(([k, v]) => v === undefined || TRACE.has(k));
 /** An old layer had two graphs, one that put pictures together and one for colours. This gives it one that makes the same picture. A layer that has one already comes back as it is. */
 export const merged = <T extends Graphs & { drives?: Drives; keys?: Keys; fns?: Fns }>(x: T): T => {
@@ -166,13 +169,13 @@ export const assetOf = (x?: Layer) => (x && 'asset' in x ? x.asset : undefined);
 export const valueOf = (x: Item, id: string): number => (isNamed(id) ? nodeValue(nodeIn(x as Clip, partsOf(id)[0]), partsOf(id)[1]) : 'grade' in x && id in x.grade ? x.grade[id as keyof Grade] : (x as unknown as Record<string, number>)[id] ?? ('text' in x ? WORDS.get(id)?.reset : undefined) ?? 1);
 const DIALS = new Map([...CLIP_DIALS, ...GRADE_DIALS].map((d) => [d.id, d])), WORDS = new Map(TEXT_DIALS.map((d) => [d.id, d]));
 export const dialOf = (x: Item, id: string) => isNamed(id) ? nodeDial(id) : ('text' in x ? WORDS : DIALS).get(id)!;
-/** An item as it is at one moment, with every changing value filled in. `bare` leaves its functions out: that is what the sliders show and change. */
+/** An item as it is at one moment, with every changing value filled in. `bare` leaves its functions out, and what it hangs on: that is what the sliders show and change. */
 export function still<T extends Item>(x: T, t: number, bare = false): T {
-  for (const b of ['nodes', 'comp'] as const) { const l = (x as unknown as Clip)[b], now = l && formed(l, t); if (now !== l) x = { ...x, [b]: now }; }
-  const fed = !bare && 'drives' in x && x.drives; if (!x.keys && !fed && (bare || !x.fns)) return x; let out = { ...x } as Record<string, unknown>;
+  const raw = x; for (const b of ['nodes', 'comp'] as const) { const l = (x as unknown as Clip)[b], now = l && formed(l, t); if (now !== l) x = { ...x, [b]: now }; }
+  const fed = !bare && 'drives' in x && x.drives; const goes = (l: T): T => (bare || !tied(l) ? l : follow(l, raw, t)); if (!x.keys && !fed && (bare || !x.fns)) return goes(x); let out = { ...x } as Record<string, unknown>;
   for (const id of new Set([...Object.keys(x.keys ?? {}), ...(bare ? [] : Object.keys(x.fns ?? {}))])) { const v = run(x.keys?.[id], bare ? undefined : x.fns?.[id], valueOf(x, id), t, dialOf(x, id)); if (isNamed(id)) out = withNode(out, id, v); else if ('grade' in x && id in PLAIN) out.grade = { ...(out.grade as Grade), [id]: v }; else out[id] = v; }
   if (fed) { const nums = (out.nums as ColourNode[] | undefined) ?? [], get = counted(nums, fed, t, nodeValue); for (const [id, from] of Object.entries(fed)) { const v = get(from); if (v === undefined || (isNamed(id) && (nums.some((n) => n.id === partsOf(id)[0]) || !nodeIn(out as Graphs, partsOf(id)[0])))) continue; const d = dialOf(x, id); if (!d) continue; const w = Math.min(d.max, Math.max(d.min, v / (d.scale ?? 1))); if (isNamed(id)) out = withNode(out, id, w); else if ('grade' in x && id in PLAIN) out.grade = { ...(out.grade as Grade), [id]: w }; else out[id] = w; } }
-  return out as unknown as T;
+  return goes(out as unknown as T);
 }
 /** What a number node gives at a moment. */
 export const numberAt = (x: Layer, id: string, t: number) => { const y = still(x, t); return counted(y.nums ?? [], y.drives ?? {}, t, nodeValue)(id) ?? 0; };
