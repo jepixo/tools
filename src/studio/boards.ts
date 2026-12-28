@@ -28,7 +28,7 @@ export function layout(pages: Page[], flow = boardOf(get().doc, pages[0]?.id ?? 
 }
 export const spotOf = (id: string, d = get().doc) => layout(pagesOf(d, boardOf(d, id)?.id)).find((r) => r.id === id);
 /** Everything there is on a canvas, pages and loose things. */
-export function extent(pages: Page[]): Rect { const l: Rect[] = layout(pages).flatMap((r, i) => (pages[i].loose ? (pages[i].nodes.length ? [unionBox(pages[i].nodes)] : []) : [r])); if (!l.length) return { x: 0, y: 0, w: 1600, h: 1000 }; const x = Math.min(...l.map((r) => r.x)), y = Math.min(...l.map((r) => r.y)); return { x, y, w: Math.max(...l.map((r) => r.x + r.w)) - x, h: Math.max(...l.map((r) => r.y + r.h)) - y }; }
+export function extent(pages: Page[]): Rect { const l: Rect[] = layout(pages).flatMap((r, i) => (pages[i].loose ? (pages[i].nodes.length ? [unionBox(pages[i].nodes)] : []) : [r])); if (!l.length) return boardOf(get().doc, pages[0]?.id)?.kind === 'pattern' ? { x: 0, y: 0, w: 1100, h: 1000 } : { x: 0, y: 0, w: 1600, h: 1000 }; const x = Math.min(...l.map((r) => r.x)), y = Math.min(...l.map((r) => r.y)); return { x, y, w: Math.max(...l.map((r) => r.x + r.w)) - x, h: Math.max(...l.map((r) => r.y + r.h)) - y }; }
 
 export const loosePage = (board: string) => make.page(1600, 1000, 'Canvas', { board, loose: true, bg: null, margin: 0 });
 /** Gives a document made elsewhere its first canvas. */
