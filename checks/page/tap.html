@@ -6541,7 +6541,7 @@ void main(){ivec2 f=ivec2(gl_FragCoord.xy);vec4 p=texelFetch(F,f,0),v=texelFetch
   else if(fly){v.w=fract(v.w)+4.;v.xyz=u;if(h13(id,49)<exp(-LIFE*.45))p.w=min(p.w,DT*1.5);}
   else if(full<.75){/* On a lone splash it bursts at once, on a thin sheet that runs up a shore it lasts. */if((p.y<2.2&&LO.y>.5||tri(W,p.xyz,N).w<1.2)&&full<.45){float m=0.;for(int i=0;i<8;i++){float a=float(i)*.7854;m+=tri(B,p.xyz+vec3(cos(a),0.,sin(a))*(i%2==0?2.:3.2),N).x;}p.w-=DT*mix(6.,.4,smoothstep(.2,1.1,m));}vec3 to=u;to.y+=(.42-full)*-3.;
     // Bubbles on water pull each other together, since each sits in a dent. So foam gathers in rafts and strings, up to where it is dense.
-    {vec2 z=vec2(N.n.xz),e=vec2(1.3,0.),q=p.xz/z;vec2 g=vec2(texture(LAY,q+e.xy/z).x-texture(LAY,q-e.xy/z).x,texture(LAY,q+e.yx/z).x-texture(LAY,q-e.yx/z).x);float m=length(g);if(m>1e-3)to.xz+=g/m*min(m*.35,.1)*(1.-smoothstep(.7,1.5,texture(LAY,q).x)*1.6)/H;}
+    {vec2 z=vec2(N.n.xz),e=vec2(1.3,0.),q=p.xz/z;vec2 g=vec2(texture(LAY,q+e.xy/z).x-texture(LAY,q-e.xy/z).x,texture(LAY,q+e.yx/z).x-texture(LAY,q-e.yx/z).x);float m=length(g);if(m>1e-3)to.xz+=g/m*min(m*.08,.025)*(1.-smoothstep(.7,1.5,texture(LAY,q).x)*1.6)/H;}
    v.xyz=mix(v.xyz,to,1.-exp(-DT*30.));p.w-=DT;}
   else{v.xyz=mix(v.xyz,u+vec3(0.,RISE/H*(.3+.7*big),0.),1.-exp(-DT*12.));p.w-=DT*.25;}
   // What drifts back to where a paddle pushes would pile up there.
@@ -10267,11 +10267,11 @@ vec3 lit(Pt s){vec3 sum=vec3(0.),shine=vec3(0.);float nv=max(dot(s.n,s.v),0.),op
 `;
       MIRROR = (burns) => `uniform int CATCH,BEHIND,ME;${RAYS2}${BURNING(burns)}${TABLE2}vec3 plain(Pt s){vec3 c=vec3(0.);for(int i=0;i<MANY;i++){float f;vec4 l=lamp(i,s.p,f);float k=dot(s.n,l.xyz)*l.w;if(k>0.)c+=LC[i].rgb*k*(glance(i,s.p+s.g*SLIP)+gathered(i,s.p));}vec3 r=reflect(-s.v,s.n);return s.base*(1.-s.metal)*(c+sky(s.n)*.75)+room(r,max(s.rough,.2))*gleam(f0Of(s),s.rough,max(dot(s.n,s.v),0.))+(s.metal>0.?s.base*c*s.metal*.25:vec3(0.));}
 /** What comes from a side. \`found\` says whether a thing or the ground was there. */
-vec3 comes(vec3 p,vec3 d,float rough,out float found,out float far){Hit h=meet(p,d,1e4,.5);float e=below(p,d);found=1.;far=h.t;Pt s;if(e>0.&&e<h.t){vec3 q=p+d*e;far=e;float k=CATCH>0?0.:fades(q);if(k>0.){s=earth();s.p=q;s.v=-d;s.n=s.g=vec3(0.,1.,0.);s.t=vec3(1.,0.,0.);found=k;return mix(backdrop(d),plain(s),k);}}
-  if(h.stuff<0){found=0.;return room(d,rough);}s=made(h.stuff);s.p=p+d*h.t;s.v=-d;s.n=h.n;s.g=h.g;if(dot(s.g,d)>0.){s.g=-s.g;s.n=-s.n;}s.t=spin(s.n);if(s.clear>.5)return room(reflect(d,s.n),0.)*.25+backdrop(d)*s.base*.75;return plain(s)+TT(3,h.stuff).rgb;}
-vec3 comes(vec3 p,vec3 d,float rough,out float found){float far;vec3 c=comes(p,d,rough,found,far);vec4 f=burning(p,d,far);found=max(found,f.a);return c*(1.-f.a)+f.rgb;}
+vec3 arrives(Hit h,vec3 p,vec3 d,float rough,out float found,out float far){float e=below(p,d);found=1.;far=h.t;Pt s;if(e>0.&&e<h.t){vec3 q=p+d*e;far=e;float k=CATCH>0?0.:fades(q);if(k>0.){s=earth();s.p=q;s.v=-d;s.n=s.g=vec3(0.,1.,0.);s.t=vec3(1.,0.,0.);found=k;return mix(backdrop(d),plain(s),k);}}
+  if(h.stuff<0){found=0.;return room(d,rough);}s=made(h.stuff);s.p=p+d*h.t;s.v=-d;s.n=h.n;s.g=h.g;if(dot(s.g,d)>0.){s.g=-s.g;s.n=-s.n;}s.t=spin(s.n);if(s.clear>.5)return room(reflect(d,s.n),0.)*.25+backdrop(d)*s.base*.75;return plain(s)+TT(3,h.stuff).rgb;}vec3 comes(vec3 p,vec3 d,float rough,out float found,out float far){return arrives(meet(p,d,1e4,.5),p,d,rough,found,far);}
+vec3 arrives(Hit h,vec3 p,vec3 d,float rough,out float found){float far;vec3 c=arrives(h,p,d,rough,found,far);vec4 f=burning(p,d,far);found=max(found,f.a);return c*(1.-f.a)+f.rgb;}vec3 comes(vec3 p,vec3 d,float rough,out float found){return arrives(meet(p,d,1e4,.5),p,d,rough,found);}
 /** Through glass, and how much of what the picture will be laid over shows through: in, perhaps thrown back inside once or twice, and out again. */
-vec3 across(Pt s,float bend,out float bare){vec3 d=refract(-s.v,s.n,1./bend),p=s.p-d*SLIP*.02,left=vec3(1.);float f;LEFT_=ME;CLOSE_=SLIP*.05;for(int k=0;k<4;k++){Hit h=meet(p,d,1e4,.5);if(h.stuff<0||TT(4,h.stuff).a>0.)break;left*=exp(-DEEP*(1.-COL)*h.t*3.);p+=d*h.t;LEFT_=h.stuff;vec3 n=dot(h.n,d)>0.?-h.n:h.n,e=refract(d,n,bend);bool out_=dot(e,e)>.01;d=out_?e:reflect(d,n);p-=d*SLIP*.02;if(out_)break;}vec3 c=comes(p,d,0.,f);LEFT_=-1;/* The film is only seen where the way goes on about as it came. Light that was bent far aside comes from the surroundings. */float k=BEHIND>0?0.:(1.-f)*smoothstep(.45,.85,dot(d,-s.v));bare=k*dot(left,vec3(.3333));return left*c*(1.-k);}
+vec3 across(Pt s,float bend,out float bare){vec3 d=refract(-s.v,s.n,1./bend),p=s.p-d*SLIP*.02,left=vec3(1.);float f;LEFT_=ME;CLOSE_=SLIP*.05;/* What was found on the way is not looked for again. */Hit h=meet(p,d,1e4,.5);for(int k=0;k<4;k++){if(h.stuff<0||TT(4,h.stuff).a>0.)break;left*=exp(-DEEP*(1.-COL)*h.t*3.);p+=d*h.t;LEFT_=h.stuff;vec3 n=dot(h.n,d)>0.?-h.n:h.n,e=refract(d,n,bend);bool out_=dot(e,e)>.01;d=out_?e:reflect(d,n);p-=d*SLIP*.02;h=meet(p,d,1e4,.5);if(out_)break;}vec3 c=arrives(h,p,d,0.,f);LEFT_=-1;/* The film is only seen where the way goes on about as it came. Light that was bent far aside comes from the surroundings. */float k=BEHIND>0?0.:(1.-f)*smoothstep(.45,.85,dot(d,-s.v));bare=k*dot(left,vec3(.3333));return left*c*(1.-k);}
 `;
       DRAW_ = (cloth, rays, small6 = false, holed3 = false, burns = false, found = false) => `${HEAD4}${GRAIN}${POINT}${ROOM2}${BOUNCE}${LAMPS2}${SHADOWS}${FILM4}${SURFACE2(cloth, false, holed3)}${rays && !found ? MIRROR(burns) : ""}${LIT2.replace("uniform int HAS;", found ? `uniform int HAS;${FOUND}` : "uniform int HAS;").replace("/*OWN*/", burns ? "if(LP[i].w>.5&&LP[i].w<1.5&&LC[i].w>0.)b*=s.coat>0.?0.:smoothstep(.16,.42,s.rough);" : "").replace("/*RAYS*/", rays ? `float worth=max(max(g.r,max(g.g,g.b)),s.coat*(.04+.96*pow(1.-nv,5.)));if((s.rough<.42||s.coat>0.)${small6 ? "&&worth>.046" : ""}){${found ? "vec4 x;vec3 t=found4(s,x);if(x.a<0.)t=seenm;" : "float found;vec3 t=comes(s.p+s.g*SLIP*.1,r,s.rough,found);"}float k=s.coat>0.?1.:1.-smoothstep(.16,.42,s.rough);${small6 ? "k*=smoothstep(.046,.08,worth);" : ""}seenm=mix(seenm,t,k);open=mix(open,1.,k);coatm=mix(coatm,t,k);copen=mix(copen,1.,k);}` : "")}uniform float EXPO;${rays && !found ? "uniform int SELF;" : ""}out vec4 o;
 void main(){${rays && !found ? "NOT_=SELF;" : ""}Pt s=surface();float see=1.;if(s.sheer>0.){float f=abs(dot(s.g,s.v));see=mix(1.-s.sheer,1.,pow(1.-f,2.5));if(see<.004)discard;}${holed3 ? "if(HOLE<.02)discard;" : ""}
@@ -14745,6 +14745,7 @@ ${id}`, () => t2.read(id));
     } else work2 = new SceneWork(card);
   };
   var step = () => {
+    where_ = `step ${steps}`;
     make2();
     work2.step(list4, ask("live"), time, 1 / RATE3);
     time += 1 / RATE3;
@@ -14772,16 +14773,20 @@ ${id}`, () => t2.read(id));
     check();
   };
   var settle = async () => {
+    where_ += " settling";
     const p = new Uint8Array(4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+    where_ += " read";
     await (await deviceOf())?.queue.onSubmittedWorkDone();
+    where_ += " done";
   };
   var says = () => {
     const n = waterIn(list4, pic)?.sim ?? list4.find((x) => x.op === "watersim"), d2 = detail;
     $("about").textContent = `Detail ${d2}: cubes of ${(220 / d2).toFixed(1)} mm.${n ? "" : ""} ${look2 === "traced" ? "Ray traced stands still and gets cleaner by itself." : ""}`;
   };
   var passes = 0;
+  var where_ = "";
   var behind = () => {
     while (fences.length && gl.clientWaitSync(fences[0], gl.SYNC_FLUSH_COMMANDS_BIT, 0) !== gl.TIMEOUT_EXPIRED) gl.deleteSync(fences.shift());
     return fences.length;
@@ -15133,6 +15138,9 @@ ${id}`, () => t2.read(id));
     },
     get busy() {
       return busy2;
+    },
+    get where() {
+      return `${where_} fences ${fences.length}`;
     },
     tap(mm, ms2) {
       open2 = mm;
