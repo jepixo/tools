@@ -58,6 +58,10 @@ export const stuffed = (s: Stuff): Record<string, Val> => ({ COL: s.colour, TWO:
 export const holed = (t: Thing) => !!t.stuff.torn || !!t.stuff.net;
 const pierced = (s: Stuff): Record<string, Val> => ({ NET: s.net ?? 0, FRAY: s.torn ? [s.torn.gap, s.torn.fray] : [0, 0], ...(s.torn ? { TORN: s.torn.tex } : {}) });
 
+/** Light and shade of clouds, for each time of the day. */
+const CLOUDS: Partial<Record<Scene['room']['kind'], [V3, V3]>> = { day: [[2.5, 2.42, 2.25], [0.92, 1.1, 1.45]], evening: [[2.3, 1.15, 0.62], [0.62, 0.36, 0.5]], night: [[0.13, 0.17, 0.3], [0.03, 0.045, 0.1]] };
+const cloudy = (s: Scene): Record<string, Val> => { const c = CLOUDS[s.room.kind], much = c ? s.room.clouds ?? 0 : 0, l = s.lamps[0], d = l?.kind === 'sun' ? towards(l.round, l.up) : [0.4, 0.6, 0.5]; return { CLOUD: [...d, much], CLIT: (c?.[0] ?? [1, 1, 1]).map((x, i) => x * s.room.bright * s.room.colour[i]), CDIM: (c?.[1] ?? [1, 1, 1]).map((x, i) => x * s.room.bright * s.room.colour[i]) }; };
+
 export class Stage {
   private held = new Map<string, Held>(); private turn = 0; private lampMap?: Tex; private lessMap?: Tex; private skyMap?: Tex; drawn = '';
   /** \`small\` spares what phones are slow at. */
@@ -104,7 +108,7 @@ export class Stage {
     }
     const SC = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => SC.set(light(d), i * 4));
     const dist = Math.hypot(...view.eye.map((x, i) => x - mid[i])), near = Math.max(0.02, dist - R * 3), V = mul(lens(view.tall, w / h, near, dist + Math.max(40, R * 30)), seat(view.eye, view.x, view.y, view.z)), sk = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => sk.set(d, i * 4));
-    return { view, V, mid, R, near, wide: w / h, vals: { SH: this.lampMap, SHS: this.lessMap, SHR: { raw: this.lampMap }, AO: this.skyMap, AOR: { raw: this.skyMap }, LM: flat(LM), LW, LP, LC, LA, MANY: lamps.length, SK: sk, SC, SM: flat(SM), SLIP: R * 0.012, SOFTER: [1.2 / (side / 2), 0], EYE: view.eye, zV: V, EXPO: s.exposure } };
+    return { view, V, mid, R, near, wide: w / h, vals: { SH: this.lampMap, SHS: this.lessMap, SHR: { raw: this.lampMap }, AO: this.skyMap, AOR: { raw: this.skyMap }, LM: flat(LM), LW, LP, LC, LA, MANY: lamps.length, SK: sk, SC, SM: flat(SM), SLIP: R * 0.012, SOFTER: [1.2 / (side / 2), 0], EYE: view.eye, zV: V, EXPO: s.exposure, ...cloudy(s) } };
   }
   private boxes = new WeakMap<Net, { moved: number; b: [V3, V3] }>();
   boundsOf(n: Net) { let b = this.boxes.get(n); if (b?.moved !== n.moved) this.boxes.set(n, (b = { moved: n.moved, b: bounds(n) })); return b!.b; }
