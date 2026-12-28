@@ -33,7 +33,7 @@ export class FineWater implements Pick<Water, 'n' | 'h' | 'size' | 'tank' | 'ste
   /** Where rays of the eye meet the water, as numbers for the painter. The whole box stays with WebGPU. */
   met(w: number, h: number, k: Look, drop: number): Tex {
     const g = this.card.g; if (!this.sight) { const c = new OffscreenCanvas(16, 16), to = c.getContext('webgpu') as GPUCanvasContext; to.configure({ device: device!, format: 'rgba8unorm', alphaMode: 'opaque' }); this.sight = { s: new Sight(this.core), c, to, t: this.card.tex(16, 16, 'rgba8', false), got: '' }; }
-    const a = this.sight, sig = `${this.core.steps}/${drop}`, fresh = a.got !== sig; if (fresh) { a.got = sig; this.got = -1; this.core.skin(drop); }
+    const a = this.sight, sig = `${this.core.steps}/${drop}`, fresh = a.got !== sig; if (fresh) { a.got = sig; this.got = -1; this.core.skin(drop, false); }
     a.s.take(w, h, k, fresh, ([W, H]) => { if (a.c.width !== W || a.c.height !== H) { a.c.width = W; a.c.height = H; } return a.to; }); const [W, H] = a.s.size; if (a.t.w !== W || a.t.h !== H) { this.card.free(a.t); a.t = this.card.tex(W, H, 'rgba8', false); }
     g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, a.t.t); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, a.c); if (this.core.said) this.card.said ||= this.core.said; return a.t;
   }
