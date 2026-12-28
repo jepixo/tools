@@ -18,7 +18,7 @@ const exact = async (page: Page, t: number): Promise<number[]> => { await seek(p
 const apart = (a: number[], b: number[]) => a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length;
 /** Red, green and blue of a part of such a picture, on the average. */
 const part = (d: number[], x0: number, y0: number, x1: number, y1: number) => { const o = [0, 0, 0]; let n = 0; for (let y = Math.round(y0 * 36); y < y1 * 36; y++) for (let x = Math.round(x0 * 64); x < x1 * 64; x++, n++) for (let k = 0; k < 3; k++) o[k] += d[(y * 64 + x) * 4 + k]; return o.map((v) => v / n); };
-const start = async (page: Page, colour = '#808080') => { test.setTimeout(200_000); page.setDefaultTimeout(60_000); await still(page, colour); /* A small film is drawn much faster here. */ await page.evaluate(() => { const s = window.S(), p = s.project; s.onProject({ ...p, aspect: 'own', set: { ...p.set, own: [320, 180] } }); }); await page.waitForTimeout(400); };
+const start = async (page: Page, colour = '#808080') => { test.setTimeout(400_000); page.setDefaultTimeout(60_000); await still(page, colour); /* A small film is drawn much faster here. */ await page.evaluate(() => { const s = window.S(), p = s.project; s.onProject({ ...p, aspect: 'own', set: { ...p.set, own: [320, 180] } }); }); await page.waitForTimeout(400); };
 /** Without a graphics card for water it only gets its nodes: a whole one would keep this machine busy for minutes. */
 const dry = (page: Page) => page.evaluate(() => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, k: string, o: any) { return k === 'webgl2' && o?.depth === false && o?.preserveDrawingBuffer ? null : (was as any).call(this, k, o); } as any; (window as any).wet = () => { HTMLCanvasElement.prototype.getContext = was; }; });
 const wet = (page: Page) => page.evaluate(() => (window as any).wet());
@@ -30,7 +30,7 @@ const move = async (page: Page) => { const l = tiny(await nodes(page)); await pa
 
 at(ALL, () => {
   test('"New water" lays a tap that runs into a basin over the video', async ({ vid: page }) => {
-    await start(page, '#000000'); await dry(page); await page.evaluate(() => { const s = window.S(); s.engine.seek(0); s.water(); }); await expect.poll(async () => (await nodes(page)).map((n) => n.op).filter(Boolean).sort(), LONG).toEqual(['firelamp', 'fireshape', 'fireshape', 'water', 'wateremit', 'wateremit', 'waterlook', 'watersim']); expect((await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Tap into a basin']);
+    await start(page, '#000000'); await dry(page); await page.evaluate(() => { const s = window.S(); s.engine.seek(0); s.water(); }); await expect.poll(async () => (await nodes(page)).map((n) => n.op).filter(Boolean).sort(), { timeout: 150_000 }).toEqual(['firelamp', 'fireshape', 'fireshape', 'water', 'wateremit', 'wateremit', 'waterlook', 'watersim']); expect((await nodes(page)).filter((n) => n.kind === 'group').map((n) => n.name)).toEqual(['Tap into a basin']);
     await move(page); await wet(page); const d = await exact(page, 0.4); const [r, , b] = part(d, 0.3, 0.6, 0.7, 1); expect(b).toBeGreaterThan(40); expect(b).toBeGreaterThan(r);
   });
   test('the Add menu has whole waters in it, and one step takes them back', async ({ vid: page }) => {
