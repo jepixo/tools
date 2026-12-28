@@ -125,6 +125,12 @@ Around a fox's head, 50 stills with gaps, where the camera is known from COLMAP:
 What does not work yet:
 
 - A drive at 100 km/h with only 6 pictures a second: no camera.
-- The lens, where the film hardly tells it. The road camera has 0.905. Eight pieces of five seconds gave 0.87, 0.99, 1.07, 0.95, 0.99, 1.18, 0.95 and 0.96. Things still sit still, but depth is stretched by as much.
+- The lens, where the film hardly tells it. See below.
 - A real zoom during the shot. The lens is taken as one length, so a zoom comes out as a step forward. Marks stay put, near and far things do not fit together.
 - A cut to another side of a thing ends the solve there.
+
+### The lens
+
+Most films hardly tell how long the lens is: with quite another one everything fits as well. The road camera has 0.905 widths, and eight pieces of five seconds gave 0.76 to 1.18. So after the solve it is worked out once more with a usual lens (0.86 widths, 31 mm). When that fits within 6%, and no single picture gets worse, it is taken, and `told` is false. Shake stays the same. On ten road films that is 5% off where it was up to 30%. Around the fox's head (1.274) the film does tell, and 1.278 stays.
+
+Depth Anything 3 Small was tried as a hint for the same thing: 0.83 to 0.97 on the ten road films, so about as good as the usual lens there. Around the fox it says 0.95, which would be wrong. It is worth more only for unusual lenses. Its distances are 6 to 16% off against our places, whichever lens is taken, so they neither tell the lens nor help the points.

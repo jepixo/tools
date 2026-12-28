@@ -9,7 +9,7 @@ export type Grey = Float32Array; interface Level { d: Grey; w: number; h: number
 export type M3 = [number, number, number, number, number, number, number, number, number]; export type V3 = [number, number, number];
 export interface Shot { r: M3; t: V3 }
 export interface Point { id: number; p: V3 }
-export interface Solved { /** Seconds of the file, one for each picture. */ /** How long one picture of the film lasts, where that is always the same. */ every?: number; times: number[]; shots: Shot[]; points: Point[]; paths: Path[]; /** Distance of the lens in widths of the picture. */ focal: number; /** How much the lens bends straight lines, see `refine`. */ bend?: number; /** Height against width. */ high: number; /** How far off the points are, in pixels of a Full HD picture. */ error: number; /** The camera only turned, so nothing is known about depth. */ turns: boolean }
+export interface Solved { /** Seconds of the file, one for each picture. */ /** How long one picture of the film lasts, where that is always the same. */ every?: number; times: number[]; shots: Shot[]; points: Point[]; paths: Path[]; /** Distance of the lens in widths of the picture. */ focal: number; /** How much the lens bends straight lines, see `refine`. */ bend?: number; /** Whether the film itself tells how long the lens is. */ told?: boolean; /** Height against width. */ high: number; /** How far off the points are, in pixels of a Full HD picture. */ error: number; /** The camera only turned, so nothing is known about depth. */ turns: boolean }
 
 /* Following spots */
 const half = (a: Level): Level => { const w = a.w >> 1, h = a.h >> 1, d = new Float32Array(w * h), at = (x: number, y: number) => a.d[Math.min(a.h - 1, Math.max(0, y)) * a.w + Math.min(a.w - 1, Math.max(0, x))]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let j = -1; j <= 2; j++) for (let i = -1; i <= 2; i++) s += at(2 * x + i, 2 * y + j) * (i === -1 || i === 2 ? 1 : 3) * (j === -1 || j === 2 ? 1 : 3); d[y * w + x] = s / 64; } return { d, w, h }; };
@@ -180,10 +180,14 @@ function lead(paths: Path[], end: number, usual: number): Lead | null {
 
 type Answer = Omit<Solved, 'times' | 'high' | 'paths'>;
 /** Works out the camera, and then takes every picture and every spot together once more, so that nothing jumps from one picture to the next. */
-export async function solve(paths: Path[], count: number, more: (share: number) => boolean | Promise<boolean>, high = 0.5625, /** How long the lens is, in widths of the picture, for who knows it. */ lens = 0): Promise<Answer | null> {
-  const step = Math.ceil(count / MOST); if (step > 1) { const a = await solve(thinned(paths, step), Math.ceil(count / step), more, high, lens); return a && whole(a, paths, step, Math.min(count, a.shots.length * step)); }
-  const a = await found(paths, count, (x) => more(x * 0.7), high); if (!a) return null; const stay = held(paths, count), b = await touched(a, paths.map((p, id) => (stay.has(id) ? NONE : p)), lens, (x) => more(0.7 + x * 0.3)); return (await more(1)) ? b ?? a : null;
+export async function solve(paths: Path[], count: number, more: (share: number) => boolean | Promise<boolean>, high = 0.5625, /** How long the lens is, in widths of the picture, for who knows it. */ lens = 0, /** The lens to expect where the film does not tell it. */ likely = 0.86 * Math.max(1, high)): Promise<Answer | null> {
+  const step = Math.ceil(count / MOST); if (step > 1) { const a = await solve(thinned(paths, step), Math.ceil(count / step), more, high, lens, likely); return a && whole(a, paths, step, Math.min(count, a.shots.length * step)); }
+  const a = await found(paths, count, (x) => more(x * 0.7), high); if (!a) return null; const stay = held(paths, count), kept = paths.map((p, id) => (stay.has(id) ? NONE : p)), b = await touched(a, kept, lens, (x) => more(0.7 + x * 0.2)); if (!b || lens) return (await more(1)) ? b ?? a : null;
+  // Many films hardly tell the lens: with quite another one everything fits as well. Then the one that is to be expected is the better guess.
+  const c = await touched({ ...b, error: Math.max(1, b.error) * 2 }, kept, likely, (x) => more(0.9 + x * 0.1)); return (await more(1)) ? (c && c.error < b.error * 1.06 && c.points.length > b.points.length * 0.9 && worst(c, kept) < Math.max(1.5, worst(b, kept) * 1.3) ? { ...c, told: false } : { ...b, told: true }) : null;
 }
+/** How far off the spots are in the worst picture, in pixels of a picture 1920 wide. */
+const worst = (a: Answer, paths: Path[]) => Math.max(...weak({ ...a, times: [], paths, high: 1 }).shots.map((x) => (x.n > 5 ? x.off : 0)));
 /** How many pictures are worked out together. A longer film gives every second or third to that, and the others are placed after it. */
 const MOST = 300, whole = (a: Answer, paths: Path[], step: number, count: number): Answer => ({ ...a, shots: filled(a.shots, dense({ ...a, times: [], paths: thinned(paths, step), high: 1 }), paths, a.focal, a.bend ?? 0, a.turns, step, count, Math.max(2e-4, (a.error / 1920) * 2.5)) });
 const NONE: Path = { from: 0, at: [] }, pause = () => new Promise<void>((r) => setTimeout(r));
