@@ -32,11 +32,13 @@ jobs:
     if: github.ref_name == 'fire-checks' || github.ref_name == 'fire-checks-2'
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    strategy: { fail-fast: false, max-parallel: 4, matrix: { include: [{ name: car10-film, what: 'studio/shots -g car --retries=0' }] } }
+    strategy: { fail-fast: false, max-parallel: 4, matrix: { include: [{ name: fire14, what: 'studio/fire studio/ride studio/tracker' }, { name: base, what: 'e2e/search.spec e2e/small-image.spec e2e/pixels.spec e2e/pictures.spec' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
+      - if: matrix.name == 'base'
+        run: git fetch -q --depth 1 origin 01c1cc32d7b9106c5a08bdb0006b2d2666399929a489a1f96f5550b6ed6fabfc && git checkout -q FETCH_HEAD
       - run: npm ci
       - run: npm run test:e2e -- ${{ matrix.what }} 2>&1 | grep -v 'WebServer\|^$'
         shell: bash
