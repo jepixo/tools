@@ -21,6 +21,7 @@ import { inside, ratioOf, setOf, still, timecode, valueOf } from './model';
 import { hushed } from './sound';
 import { ScopesBody, ScopesHead } from './Scopes';
 import { Stage } from './Stage';
+import { ClothNews } from './cloth/News';
 import { FireOver, useFireOver } from './fire/FireOver';
 import { useCut, useLayer, useNear, useStudio } from './studio';
 import { openMenu } from '../media/Ctx';
@@ -68,7 +69,7 @@ const PlayerBody: React.FC<PaneProps> = ({ w }) => {
       {total || compact ? <Stage plain={over || fire} onMenu={(e, hit) => { if (hit) { s.select(hit); openMenu(e, itemActs(s, hit), 'On the picture'); } else openMenu(e, playerActs(s), 'Player'); }} engine={engine} project={project} sel={s.sel} onSelect={s.select} onShape={(sel, was, patch) => {
         const its = inside(was, sel)!, old = still(its.item, its.of(engine.clock.t), true), out: Record<string, number> = {};
         if (patch.grow) { if (sel.kind === 'text') out.size = clamp(valueOf(old, 'size') * patch.grow, 12, 400); else out.scale = clamp(valueOf(old, 'scale') * patch.grow, 0.1, 4); } if (patch.x !== undefined) { out.x = patch.x; out.y = patch.y!; } if (patch.rotation !== undefined) out.rotation = patch.rotation; s.turn(sel, out, 'shape');
-      }}>{over && <Over />}{fire && <FireOver />}{!total && <div className="ms-cover"><Tray label={s.busy ? 'Reading…' : 'New video'} icon={<IconCamera size={22} />} onClick={() => s.browse('media')} /></div>}</Stage>
+      }}>{over && <Over />}{fire && <FireOver />}<ClothNews engine={engine} />{!total && <div className="ms-cover"><Tray label={s.busy ? 'Reading…' : 'New video'} icon={<IconCamera size={22} />} onClick={() => s.browse('media')} /></div>}</Stage>
         : <div className="ms-stage"><div className="ms-welcome"><Tray label={s.busy ? 'Reading…' : 'Drop a video here'} icon={<IconCamera size={24} />} onClick={() => s.browse('media')} /><p>or pick a shape to start with</p><AspectPicker project={project} onChange={(p) => { s.onProject(p); if (p.aspect === 'own') s.show('project'); }} /></div></div>}
       <div className="ms-transport">
         <Time />

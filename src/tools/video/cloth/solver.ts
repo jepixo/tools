@@ -34,6 +34,8 @@ export interface Scene {
   pieces: { piece: Piece; fabric: Fabric; pins: Pin[] }[]; seams: Seam[]; solids: Solid[]; bodies?: Skinned[]; cuts: Cut[]; forces: Force[]; hands?: Hand[]; lines?: TearLine[];
   gravity: number; /** How much the air holds on to it. */ air: number; /** Air that is blown into each piece and pushes out through its front, in newtons on a square metre. */ puff?: number[]; /** How full of air each piece is that is sewn into something: 1 is as much as fits in, 0 none. */ full?: number[]; /** What the filling weighs, in kilograms a cubic metre: 0 is air, beans are about 40. It presses on what is below it, and rubs, so that it settles in a heap. */ heavy?: number[]; floor: boolean; floorRough: number; /** Whether it feels itself. */ self: boolean; /** Small steps in one step. */ fine: number; seed: number; /** How long a step is, as a share of a sixtieth of a second. */ pace?: number;
 }
+/** How a net is torn, so that another one can go on from there. */
+export type Torn = Pick<Mesh, 'n' | 'count' | 'version' | 'uv' | 'at' | 'of' | 'quads' | 'nb' | 'tip' | 'worn'>;
 /** Steps a second. */
 export const RATE = 60;
 const HEAVY = 1.225, LEAN = 10, /** How far what lies on something counts as from a pin. */ LIES = 1, FAR = 8, CELLS = 150000, TOUCH = 14, ROWS = 16, /** Things it can lie on. */ MOST = 24, /** How much of the strength is left where it is torn already. */ ONWARD = 0.45, /** How strong rolls of air are, as a share of the wind. */ ROLL = 1.4;
@@ -169,6 +171,13 @@ export class Solver {
   private way(i: number, j: number) { const { x } = this, a = x[i * 4] - x[j * 4], b = x[i * 4 + 1] - x[j * 4 + 1], c = x[i * 4 + 2] - x[j * 4 + 2]; return Math.sqrt(a * a + b * b + c * c); }
   /** Points that a seam holds together. */
   sewn(): [number, number][] { return this.seamOf.flatMap((_, i) => (this.sg[i] === 0 ? [[this.sa[i], this.sb[i]] as [number, number]] : [])); }
+
+  /** Goes on from a moment of another one that is made of the same pieces: where every point is now, where it was one step ago, and how it is torn. */
+  goOn(x: Float32Array, was: Float32Array, sewn: Int32Array, time: number, torn?: Torn) {
+    const { m } = this; if (torn) { for (const k of ['uv', 'at', 'of', 'quads', 'nb', 'tip', 'worn'] as const) (m[k] as Int32Array).set(torn[k] as Int32Array); m.n = torn.n; m.count = torn.count; m.version += torn.version; }
+    for (let i = 0; i < m.n * 4; i++) { const on = (i & 3) < 3; this.x[i] = this.p[i] = on ? x[i] : 0; this.v[i] = on ? (x[i] - was[i]) * RATE : 0; } const closed = new Set<string>(); for (let i = 0; i < sewn.length; i += 2) closed.add(`${sewn[i]}/${sewn[i + 1]}`); for (let i = 0; i < this.seamOf.length; i++) if (closed.has(`${this.sa[i]}/${this.sb[i]}`)) this.sg[i] = 0;
+    this.steps = 1000; this.time = time; this.built = -1; this.set({ stale: 1 });
+  }
 
   /** What the pins hold, and where they want it. */
   private pin(s: Scene) {

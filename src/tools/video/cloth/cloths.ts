@@ -4,39 +4,36 @@ import type { Card, Tex } from '../fire/grid';
 import { isFire, kinOf, opt } from '../fire/nodes';
 import { bringIn, type Kind, type Work } from '../water/runs';
 import { Tailor, type Moment, type Print, type Show } from './look';
-import { clothAt, clothLook, clothOf, clothTiming, clothWait, fitsOf, piecesOf } from './nodes';
+import { clothAt, clothLook, clothOf, clothTiming, clothWait, fitsOf, nobody, piecesOf } from './nodes';
+import { clothNews } from './news';
+import { Reel } from './reel';
 import { Solver, type Hand } from './solver';
-import type { Order, Reply } from './cloth.worker';
 
 const SHOWN: Partial<Record<Ask['step']['show'], Show>> = { shade: 'shadow', light: 'light', taut: 'taut' };
-/** Steps that may wait beside the page. More would only make the picture late. */
-const AHEAD = 4;
-/** Cloth as a simulation that `Runs` can keep going. While somebody watches it is stepped in a worker, and right here where every picture has to be exact. */
+/** Cloth as a simulation that `Runs` can keep going. For the player it is worked out ahead and kept (see `Reel`), and right here, step by step, where every picture has to be exact. */
 export class ClothWork implements Work {
-  steps = 0; away = false; due = 0; private crew?: Worker; private alone = typeof Worker === 'undefined'; private turn = 0; private last?: { m: Moment; time: number }; private again?: () => void; private cloth?: Solver; private tailor?: Tailor; private prints: { shot: Shot; tex: Tex }[] = []; private seen = 0; private now = 0;
+  steps = 0; private reel?: Reel; /** Whether it is seen as the reel has it. */ private filmed = false; private cloth?: Solver; private tailor?: Tailor; private prints: { shot: Shot; tex: Tex }[] = []; private seen = 0; private now = 0;
   constructor(private card: Card) {}
   /** What fingers in the player hold. It moves on for a while after they let go, also while the film stands still. */ private fingers: Hand[] = []; private until = 0;
   pull(l: Hand[]) { this.fingers = l; if (!l.length) this.until = performance.now() + 2500; }
   get held() { return this.fingers.length > 0 || performance.now() < this.until; }
-  reset() { this.cloth = undefined; this.steps = 0; this.away = false; this.due = 0; this.turn++; }
-  get full() { return this.away && this.due >= AHEAD; }
-  private hire(): Worker | undefined {
-    if (this.alone || this.crew) return this.crew; try { this.crew = new Worker(new URL('./cloth.worker.ts', import.meta.url), { type: 'module' }); } catch { this.alone = true; return undefined; } const w = this.crew;
-    w.onmessage = ({ data: o }: MessageEvent<Reply>) => { if (o.turn !== this.turn) return; this.due--; const mesh = o.mesh ?? this.last?.m.mesh; if (mesh) this.last = { m: { mesh, x: o.x, taut: o.taut, sewn: o.sewn }, time: o.time }; this.again?.(); };
-    w.onerror = () => { w.terminate(); this.crew = undefined; this.alone = true; if (this.away) { this.reset(); this.last = undefined; } this.again?.(); }; return w;
+  get away() { return this.filmed; }
+  reset() { this.cloth = undefined; this.steps = 0; }
+  drop() { clothNews.delete(this); this.reel?.drop(); this.reel = undefined; this.tailor?.drop(); this.card.free(...this.prints.map((p) => p?.tex)); this.cloth = undefined; }
+  film(l: ColourNode[], q: Ask, sig: string) {
+    this.filmed = true; this.cloth = undefined; const reel = (this.reel ??= new Reel()), sim = clothOf(l, q.step.id); if (!this.held && !(sim && q.how === 'still' && clothTiming(l, sim).idle)) reel.rest(); const mark = reel.look(q, sig); this.said = reel.bad || (sim && nobody(l, sim) ? 'The mannequin could not be loaded. It is tried again every ten seconds' : ''); if (this.said) clothNews.set(this, { text: this.said, at: Infinity }); else clothNews.delete(this); return { mark, all: true };
   }
-  drop() { this.crew?.terminate(); this.crew = undefined; this.turn++; this.tailor?.drop(); this.card.free(...this.prints.map((p) => p?.tex)); this.cloth = undefined; }
+  /** What the user has to know. */ said = '';
   step(l: ColourNode[], q: Ask, time: number, dt: number) {
-    const sim = clothOf(l, q.step.id)!, first = !this.cloth && !this.away; if (first) this.sheets = piecesOf(l, sim, q.prints); this.now = time; const s = clothAt(l, sim, time, this.sheets); if (this.fingers.length && q.how !== 'exact') s.hands = [...(s.hands ?? []), ...this.fingers]; if (!s.pieces.length) { this.steps++; return; }
+    this.steps++; if (q.how !== 'exact') { if (this.held || q.how === 'still') this.reel?.move(l, q, time, dt, this.fingers); return; }
+    this.filmed = false; const sim = clothOf(l, q.step.id)!; if (!this.cloth) this.sheets = piecesOf(l, sim, q.prints); this.now = time; const s = clothAt(l, sim, time, this.sheets); if (!s.pieces.length) return;
     // A film that runs fast takes several steps, so that none gets too long.
-    const all = dt * 60, n = Math.max(1, Math.ceil(all / 1.3)), crew = q.how === 'exact' || this.cloth ? undefined : this.hire(); this.steps++;
-    if (crew) { if (first) this.last = undefined; this.away = true; this.due++; this.again = q.again; crew.postMessage({ turn: this.turn, anew: first, scene: first ? s : { ...s, pieces: s.pieces.map((p) => ({ ...p, piece: { ...p.piece, mask: undefined } })) }, paces: Array.from({ length: n }, () => all / n), time } satisfies Order); return; }
-    this.cloth ??= new Solver(s); for (let i = 0; i < n; i++) this.cloth.step({ ...s, pace: all / n });
+    const all = dt * 60, n = Math.max(1, Math.ceil(all / 1.3)); this.cloth ??= new Solver(s); for (let i = 0; i < n; i++) this.cloth.step({ ...s, pace: all / n });
   }
   private sheets: ReturnType<typeof piecesOf> = [];
   /** The cloth as it is now. */ get moment(): Moment | undefined { return this.now_()?.m; }
   /** Where the cloth is now, and at which moment that was. */
-  now_(): { m: Moment; time: number } | undefined { const { cloth } = this; return this.away ? this.last : cloth && { m: { mesh: cloth.m, x: cloth.x, taut: cloth.taut, sewn: cloth.sewn() }, time: this.now }; }
+  now_(): { m: Moment; time: number } | undefined { const { cloth } = this; return this.filmed ? this.reel?.now() : cloth && { m: { mesh: cloth.m, x: cloth.x, taut: cloth.taut, sewn: cloth.sewn() }, time: this.now }; }
   paint(l: ColourNode[], q: Ask, w: number, h: number) {
     const { card } = this, g = card.g, at = this.now_(), m = at?.m, now = at?.time ?? 0, tailor = (this.tailor ??= new Tailor(card.g, typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, true)); if (!m) { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); return; }
     const fits = fitsOf(l, q.step.id), prints = fits.map((f, i): Print | undefined => { const shot = q.prints?.[i]; if (!shot) return undefined; const had = this.prints[i]; if (had?.shot !== shot) { this.prints[i] = { shot, tex: bringIn(card, had?.tex, shot, true) }; this.seen++; } return { t: this.prints[i].tex.t, wide: shot.w / shot.h, ...f }; });
