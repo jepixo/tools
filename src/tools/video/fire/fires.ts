@@ -1,4 +1,6 @@
 import type { ColourNode } from '../nodes';
+import { clothNews } from '../cloth/news';
+import { beatOf, Rolls } from '../keep/rolls';
 import { Card, type Tex, type V3 } from './grid';
 import { valuesOf } from '../shade';
 import { Painter, partOf, type Show, type Skin } from './look';
@@ -27,8 +29,8 @@ type Touch = (c: HTMLCanvasElement) => void;
 
 export class Fires {
   private canvas = document.createElement('canvas'); private card?: Card; private burns = new Map<string, Burn>(); private turn = 0; private lost = false; private fence?: WebGLSync; private since = 0; private batch = 4; private waiting = false;
-  /** Nothing to see. */ private blank?: HTMLCanvasElement; /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out>();
-  constructor(private touch: Touch = () => {}) { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.burns.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
+  /** Finished pictures of what plays. */ private rolls = new Rolls(() => this.card!.g); /** How the last picture came about: 0 it was kept, 1 it was made, 2 it is still being made and the film has to wait for it. */ pace: 0 | 1 | 2 = 0; /** Nothing to see. */ private blank?: HTMLCanvasElement; /** Pictures made ahead that were opened again. */ private open = new Map<string, ImageBitmap | null>(); private opening = 0; private shown = new Map<string, Out>();
+  constructor(private touch: Touch = () => {}) { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.rolls.lost(); this.burns.clear(); this.card = undefined; this.fence = undefined; this.lost = false; }); }
   /** Why there is no fire, if there is none. */
   get trouble() { return this.lost ? 'The graphics card stopped for a moment' : this.card && !this.card.ok ? 'This device cannot work out fire: its graphics card has no fine enough numbers' : this.card?.said ?? ''; }
   /** Whether a picture made ahead is still being opened. */
@@ -43,6 +45,7 @@ export class Fires {
   private later(again: () => void) { if (this.waiting) return; this.waiting = true; requestAnimationFrame(() => { this.waiting = false; again(); }); }
 
   ask(q: Ask): HTMLCanvasElement | undefined {
+    const beat = q.every ? beatOf(q) : -1; if (beat >= 0) q = { ...q, t: Math.max(q.from, beat / q.fps!) };
     const now = q.at(q.t), node = now.find((n) => n.id === q.step.id), sim = simOf(now, q.step.id); if (!node || !sim) return undefined;
     const sig = sigOf(q, now, true) + (pictured(now, q.step.id) ? JSON.stringify(cameraOf(now, q.step.id)) : ''), key = `${q.layer}/${sim.id}`, baked = node.baked; if (baked && baked.shows[q.step.show] && this.anew !== node.id && q.t > baked.from - 0.5 / baked.fps && q.t < baked.from + (baked.shows[q.step.show]!.length + 0.5) / baked.fps && this.fits(q, baked)) return this.kept(q, baked);
     let b = this.burns.get(key); const name = `${node.id}/${q.step.show}`, had = b?.outs.get(name); if (q.how === 'look') return had?.canvas; const card = this.start(); if (!card) return undefined;
@@ -50,20 +53,26 @@ export class Fires {
     if (cubesOf(scene0.box).some((x) => !(x > 0))) return undefined;
     if (b && b.boxSig !== boxSig) { this.drop(key); b = undefined; }
     if (!b) { const box = { ...scene0.box }; for (let s = 0; s < 6; s++) { const n = cubesOf(box), all = n[0] * n[1] * n[2] * box.fine ** 3; if (all < (card.most * 0.9) ** 2 && all < 34e6) break; if (box.fine === 2) box.fine = 1; else box.detail = Math.max(32, box.detail * 0.75); } const solver = new Solver(card, box); b = { solver, painter: new Painter(card, solver), boxSig, sig, skip: 0, clean: true, outs: new Map(had ? [[name, had]] : []), used: 0, looks: [], looked: 0, changed: 0 }; this.burns.set(key, b); this.few(); }
-    b.used = ++this.turn; if (q.picture && q.picture !== b.shot) { b.shot = q.picture; b.picture = this.catch_(card, b.picture, q.picture); } const s = b.solver, live = q.how === 'live', over = () => { s.reset(); b.skip = 0; b.clean = true; b.sig = sig; };
+    b.used = ++this.turn; if (q.picture && q.picture !== b.shot) { b.shot = q.picture; b.picture = this.catch_(card, b.picture, q.picture); } const s = b.solver, live = q.how === 'live', made = b, [w, h] = this.sizeOf(q), over = () => { s.reset(); b.skip = 0; b.clean = true; b.sig = sig; };
     if (b.sig !== sig) { if (live) { b.sig = sig; b.clean = false; } else { over(); b.changed = performance.now(); } }
-    let left = want - s.steps - b.skip;
+    const keep = beat >= 0 && !q.under && !q.picture ? this.rolls.place(q, now, name, beat, sig, boxSig, `${w},${h}`, (q, l) => wordsOf(q, l)) : undefined, pack = keep?.film.find(keep.n, keep.word);
+    if (pack) { const o = this.outOf(b, name, w, h), stamp = `kept/${keep!.n}/${keep!.word}`; if (o.stamp !== stamp) { this.rolls.show(pack); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = stamp; this.touch(o.canvas); } return o.canvas; }
+    if (live && this.pace < 2) this.pace = 1; let left = want - s.steps - b.skip;
     // Out of the picture, as after the camera went past it, it costs nothing. Should it come back, it goes on from there.
     { const k = lookOf(now, q.step.id), p = partOf(k.eye, k.body, s.size, q.w / q.h); if (p && (p[0] > 1.3 || p[1] > 1.3 || p[2] < -0.3 || p[3] < -0.3)) { if (!this.blank) { this.blank = document.createElement('canvas'); this.blank.width = this.blank.height = 2; this.touch(this.blank); } return this.blank; } }
     if (q.how === 'exact') { if (left < 0 || !b.clean) { over(); left = want; } for (let i = 0; i < left; i++) { this.step(b, q, time, pre); if (i % 12 === 11) card.g.finish(); } left = 0; }
-    else if (live) { if (left < 0) { if (left < -time.rate / 2) { over(); left = want; } else { b.skip += left; left = 0; b.clean = false; } } if (left > MOST_LIVE) { const lost = left - MOST_LIVE; if (this.idle()) { b.skip += lost; left = MOST_LIVE; } else { b.skip += left; left = 0; } b.clean = false; } for (let i = 0; i < left; i++) this.step(b, q, time, pre); this.mark(); left = 0; }
+    else if (live && q.every) {
+      // Every step is made, and the film waits for them. What is kept may have carried it far ahead of the fire.
+      if (left < 0) { over(); left = want; } if (left > MOST_LIVE) { this.pace = 2; const all = left; if (this.idle()) { const n = Math.min(left, Math.max(MOST_LIVE, this.batch)); for (let i = 0; i < n; i++) this.step(b, q, time, pre); left -= n; this.mark(); } if (left > 0) { if (all > time.rate / 4) clothNews.set(made, { text: `Working out the simulation, ${Math.floor((100 * s.steps) / want)}%`, at: performance.now() }); return had?.stamp ? had.canvas : this.draw(b, q, now, name, true); } } clothNews.delete(made);
+      for (let i = 0; i < left; i++) this.step(b, q, time, pre); this.mark(); left = 0;
+    } else if (live) { if (left < 0) { if (left < -time.rate / 2) { over(); left = want; } else { b.skip += left; left = 0; b.clean = false; } } if (left > MOST_LIVE) { const lost = left - MOST_LIVE; if (this.idle()) { b.skip += lost; left = MOST_LIVE; } else { b.skip += left; left = 0; } b.clean = false; } for (let i = 0; i < left; i++) this.step(b, q, time, pre); this.mark(); left = 0; }
     else {
       if (left < 0 || !b.clean) { if (!time.idle) { over(); left = want; } } if (time.idle && left <= 0) { if (this.idle()) { this.step(b, q, time, pre); b.skip--; b.clean = false; this.mark(); } this.later(q.again); left = 0; }
       // Someone who drags a slider sees the last picture until the fire is there again.
       if (left > 0 && this.idle()) { const n = Math.min(left, this.batch); for (let i = 0; i < n; i++) this.step(b, q, time, pre); left -= n; this.mark(); }
       if (left > 0) this.later(q.again);
     }
-    return this.draw(b, q, now, name, left > 0);
+    return this.draw(b, q, now, name, left > 0, keep && b.clean && !b.skip && s.steps === want ? () => keep.film.put(keep.n, keep.word, w, h, 1) : undefined);
   }
   /** Half of what the camera sees in the middle of the box, for shapes that fill the view. */
   private scene(l: ColourNode[], sim: ColourNode, time: number, eye: ReturnType<typeof cameraOf>, wide: number) {
@@ -80,17 +89,21 @@ export class Fires {
     built.pics.forEach((p, i) => { const shot = q.looks?.[i], was = b.looks[i]; if (shot && was?.shot !== shot) { b.looks[i] = { shot, tex: this.catch_(card, was?.tex, shot) }; b.looked++; } if (b.looks[i]) vals['ref' in p && p.ref === 'in' ? 'uIN' : `uT${i}`] = b.looks[i].tex; });
     return { code: built.code, ids: k.ids, vals, sig: `${U.join()}/${b.looked}/${built.moves ? q.t : ''}/${built.code}` };
   }
-  private draw(b: Burn, q: Ask, now: ColourNode[], name: string, busy: boolean): HTMLCanvasElement {
-    const k = Math.min(1, (q.how === 'exact' ? 4096 : 1280) / Math.max(q.w, q.h)), w = Math.max(2, Math.round(q.w * k)), h = Math.max(2, Math.round(q.h * k)), skin = this.skin(b, q, this.card!, w, h), sim = simOf(now, q.step.id), glows = sim ? glowsOf(now, sim) : [], look = { ...lookOf(now, q.step.id), skin }, stamp = `${b.sig}#${b.solver.steps}/${w}x${h}${q.how === 'live' ? '' : '+'}/${JSON.stringify([{ ...look, skin: skin?.sig }, glows])}`; let o = b.outs.get(name);
-    if (o && (o.stamp === stamp || (busy && o.stamp))) return o.canvas; if (!o) { const canvas = document.createElement('canvas'); o = { canvas, g: canvas.getContext('2d')!, stamp: '' }; b.outs.set(name, o); }
-    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } if (o.canvas.width !== w || o.canvas.height !== h) { o.canvas.width = w; o.canvas.height = h; }
-    for (const [id, glow] of glows) { const x = b.solver.sparks.get(id); if (x) x.glow = glow; }
-    b.painter.paint(look, w, h, q.step.show, false, q.how === 'live'); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); o.stamp = busy ? '' : stamp; this.touch(o.canvas); return o.canvas;
+  private sizeOf(q: Ask): [number, number] { const k = Math.min(1, (q.how === 'exact' ? 4096 : 1280) / Math.max(q.w, q.h)); return [Math.max(2, Math.round(q.w * k)), Math.max(2, Math.round(q.h * k))]; }
+  /** The canvas that a picture of this node goes to, and the one it is drawn on, both of the right size. */
+  private outOf(b: Burn, name: string, w: number, h: number): Out {
+    let o = b.outs.get(name); if (!o) { const canvas = document.createElement('canvas'); o = { canvas, g: canvas.getContext('2d')!, stamp: '' }; b.outs.set(name, o); } if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } if (o.canvas.width !== w || o.canvas.height !== h) { o.canvas.width = w; o.canvas.height = h; } return o;
   }
-  private drop(key: string) { const b = this.burns.get(key); if (!b) return; b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex)); this.burns.delete(key); }
+  private draw(b: Burn, q: Ask, now: ColourNode[], name: string, busy: boolean, keep?: () => void): HTMLCanvasElement {
+    const [w, h] = this.sizeOf(q), skin = this.skin(b, q, this.card!, w, h), sim = simOf(now, q.step.id), glows = sim ? glowsOf(now, sim) : [], look = { ...lookOf(now, q.step.id), skin }, stamp = `${b.sig}#${b.solver.steps}/${w}x${h}${q.how === 'live' ? '' : '+'}/${JSON.stringify([{ ...look, skin: skin?.sig }, glows])}`; const was = b.outs.get(name); if (was && (was.stamp === stamp || (busy && was.stamp))) return was.canvas; const o = this.outOf(b, name, w, h);
+    for (const [id, glow] of glows) { const x = b.solver.sparks.get(id); if (x) x.glow = glow; }
+    b.painter.paint(look, w, h, q.step.show, false, q.how === 'live'); o.g.globalCompositeOperation = 'copy'; o.g.drawImage(this.canvas, 0, 0); if (!busy) keep?.(); o.stamp = busy ? '' : stamp; this.touch(o.canvas); return o.canvas;
+  }
+  /** What is ready to be played without any work, for a layer. */ rows(layer: string) { return this.rolls.rows(layer); }
+  private drop(key: string) { const b = this.burns.get(key); if (!b) return; clothNews.delete(b); b.painter.drop(); b.solver.drop(); this.card?.free(b.picture, ...b.looks.map((x) => x?.tex)); this.burns.delete(key); }
   private few() { if (this.burns.size <= MOST_FIRES) return; const [k] = [...this.burns].sort((a, b) => a[1].used - b[1].used)[0]; this.drop(k); }
   /** Lets go of everything, when the studio is left. */
-  quit() { for (const k of [...this.burns.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }
+  quit() { this.rolls.drop(); for (const k of [...this.burns.keys()]) this.drop(k); this.open.forEach((x) => x?.close()); this.open.clear(); this.shown.clear(); }
 
   /** A picture that was made ahead. The next ones are opened before their turn. */
   private kept(q: Ask, b: Baked): HTMLCanvasElement | undefined {
@@ -111,4 +124,7 @@ let count = 0; const tags = new WeakMap<Baked, number>(), tagOf = (b: Baked) => 
 /** Sliders of sparks that only change how they look. */
 const SHINE = ['kelvin', 'bright', 'size', 'streak', 'cool', 'blink'].map((k) => `s.firespark.${k}`), shine = (n: ColourNode, looks: boolean) => (n.op === 'firespark' ? Object.fromEntries(Object.entries(n.v).filter(([k]) => SHINE.includes(k) === looks)) : n.v);
 const sigOf = (q: Pick<Ask, 'moving' | 'from' | 'step' | 'at'>, now: ColourNode[], burns: boolean) => { const l = q.moving ? q.at(q.from) : now, sim = simOf(l, q.step.id), fire = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []); return JSON.stringify([kinOf(l, q.step.id).filter((n) => fire.has(n.id) === burns || (!burns && n.op === 'firespark')).map((n) => [n.id, n.op, n.off ? 1 : 0, shine(n, !burns), n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]); };
-const whole = (q: Same) => { const l = q.at(q.from), looks = skinned(l, q.step.id); return `${sigOf(q, l, true)}|${sigOf(q, l, false)}|${pictured(l, q.step.id) || (looks && kinOf(l, looks.dye.id).some((n) => Object.values(n.ins ?? {}).includes('in') || n.from?.includes('in'))) ? q.stuff : ''}`; };
+const stuffOf = (q: Pick<Ask, 'step' | 'stuff'>, l: ColourNode[]) => { const looks = skinned(l, q.step.id); return pictured(l, q.step.id) || (looks && kinOf(l, looks.dye.id).some((n) => Object.values(n.ins ?? {}).includes('in') || n.from?.includes('in'))) ? q.stuff : ''; };
+const whole = (q: Same) => { const l = q.at(q.from); return `${sigOf(q, l, true)}|${sigOf(q, l, false)}|${stuffOf(q, l)}`; };
+/** The same in parts, for pictures that are kept while the film plays. */
+const wordsOf = (q: Ask, l: ColourNode[]) => ({ run: sigOf(q, l, true) + (pictured(l, q.step.id) ? JSON.stringify(cameraOf(l, q.step.id)) : ''), look: sigOf(q, l, false), stuff: stuffOf(q, l) });
