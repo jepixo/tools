@@ -1,6 +1,7 @@
 import { uid } from '../../media/small';
 import { freshOf, newDevice, paramsOf, type Device } from '../devices';
 import type { Entry } from '../library/entries';
+import { joining } from '../mix';
 import { notesPiece, pieceOf, trackOf, type Project, type Scene, type Track } from '../mixer';
 import { SCALES, type Note } from '../scales';
 import { PRESETS } from '../synth/presets';
@@ -37,7 +38,7 @@ export function build(s: Song): Opened {
   const later = names_.map((name) => ({ name, l: s.sounds!.filter((x) => x.name === name) })).sort((a, b) => a.l[0]!.bar - b.l[0]!.bar).map(async ({ name, l }) => {
     const { cook, entries } = await lib(), e = (await (list ??= entries())).find((y) => y.name === name && y.cat === l[0]!.cat); if (!e) throw new Error(`There is no sound called ${name}`); const { buffer } = await cook(e), one = buffer.duration, k: Track = { ...trackOf(name, l[0]!.hue), gain: l[0]!.gain, sends: to(l[0]!.to) };
     for (const x of l) { const from = x.bar * bar * beat - (x.end ? one : 0), until = x.bars ? x.bars * bar * beat : one; for (let t = 0; t < until - 0.01; t += one) { const c = pieceOf(name, buffer, Math.max(0, from + t)); if (from + t < 0) c.from = -(from + t); if (x.bars) { c.to = Math.min(one, until - t); if (t === 0) c.fadeIn = Math.min(1.5, one / 4); if (t + one >= until - 0.01) c.fadeOut = Math.min(2.5, c.to / 2); } k.clips.push(c); } }
-    const first = tracks[0]!.id; return (p: Project): Project => { if (!p.tracks.some((x) => x.id === first) || p.tracks.some((x) => x.id === k.id)) return p; const at = p.tracks.findIndex((x) => rank(x) > rank(k)); return { ...p, tracks: at < 0 ? [...p.tracks, k] : [...p.tracks.slice(0, at), k, ...p.tracks.slice(at)] }; };
+    joining.add(k); const first = tracks[0]!.id; return (p: Project): Project => { if (!p.tracks.some((x) => x.id === first) || p.tracks.some((x) => x.id === k.id)) return p; const at = p.tracks.findIndex((x) => rank(x) > rank(k)); return { ...p, tracks: at < 0 ? [...p.tracks, k] : [...p.tracks.slice(0, at), k, ...p.tracks.slice(at)] }; };
   });
   void all; return { later, project: { set: { bpm: s.bpm, beats: s.beats, unit: s.unit, key: s.key, scale: Math.max(0, SCALES.findIndex(([n]) => n === s.scale)), swing: s.swing ?? 0, bars: true }, scenes, tracks: [...tracks, ...buses], master: { gain: 1, fx: (s.master ?? [['limit', { ceiling: -1 }]]).map(device) } } };
 }

@@ -49,6 +49,12 @@ at(['upright'], () => {
     await page.locator('.ms-play:visible').click(); await page.waitForTimeout(160); expect(await page.evaluate(() => Math.max(...window.A().player.reel.tap.peaks()))).toBeLessThan(0.001); expect(await page.evaluate(() => window.A().player.playing)).toBe(false);
   });
 
+  test('a sound of the Library that joins while the song plays does not stop it, and is in it after a pause', async ({ aud: page }) => {
+    await page.evaluate(() => { const W = window.Worker, post = W.prototype.postMessage; W.prototype.postMessage = function (this: Worker, m: { turn?: number }, ...r: unknown[]) { if (m?.turn !== undefined) { setTimeout(() => post.call(this, m, ...(r as [])), 5000); return; } post.call(this, m, ...(r as [])); } as typeof post; });
+    await open(page, 'Neon Bazaar'); await page.locator('.ms-play:visible').click(); await expect.poll(() => page.evaluate(() => { const pl = window.A().player; return pl.playing && !pl.waits; }), { timeout: 15_000 }).toBe(true); const r = await listen(page, 9000); expect(r.waited, 'it never waits').toBe(0); expect(r.low).toBeGreaterThan(0.003); expect(r.lost).toBeLessThan(0.03); expect(await page.evaluate(() => window.A().project.tracks.some((k: { name: string }) => k.name === 'Market'))).toBe(true);
+    await page.locator('.ms-play:visible').click(); await expect.poll(() => page.evaluate(() => { const m = window.A().player.mix; return m.covered(0) === Infinity && [...m.slabs.values()].every((s: { cold: boolean; ids: string[] }) => !s.cold && s.ids.length > 11); }), { timeout: 45_000 }).toBe(true);
+  });
+
   test('long recordings are made in parts that no one hears, and a small phone never has to set aside room for all of them', async ({ aud: page }) => {
     await page.evaluate(() => { const O = window.OfflineAudioContext, w = window as unknown as { most: number }; w.most = 0; window.OfflineAudioContext = class extends O { constructor(c: number, n: number, r: number) { super(c, n, r); w.most = Math.max(w.most, n / r); } } as typeof O;
       const l = [220, 277, 330].map((hz, i) => { const b = new AudioBuffer({ length: 8000 * 340, sampleRate: 8000, numberOfChannels: 1 }), d = b.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = 0.2 * Math.sin((2 * Math.PI * hz * k) / 8000); return { id: `long${i}`, name: `Tone ${hz}`, buffer: b, start: 0, from: 0, to: 340, fadeIn: 0, fadeOut: 0, gain: 0, fx: [] }; }); window.A().lay(l); });
