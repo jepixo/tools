@@ -13,7 +13,7 @@ const CELLS = 16;
 /** About half a second of the finished song, as whole numbers to save room. */
 interface Slab { pcm: Int16Array; top: number; /** The loudest moments of each track. */ lv: Float32Array; ids: string[]; /** Made right after a jump, so what rang on from before is missing. */ cold: boolean }
 export type Slabs = Map<number, Slab>;
-interface Run { dead: boolean; /** What it fills. */ slabs: Slabs; /** A newer one is on its way, and this one only keeps the song going until then. */ old?: boolean; /** Which stretch comes next. */ next: number; kill: () => void }
+interface Run { dead: boolean; /** What it fills. */ slabs: Slabs; /** A newer one is on its way, and this one only keeps the song going until then. */ old?: boolean; /** Which stretch comes next. */ next: number; /** Where it stops, and whether what it makes has to be made anew one day. */ until: number; cold?: boolean; kill: () => void }
 
 const fixed = (list: Device[]) => list.every((d) => !d.fns);
 /** From when on a change can be heard. Everything before stays as it is. */
@@ -50,7 +50,10 @@ export class Mix {
   /** A new state of the project. Says from when on it sounds different. */
   load(p: Project, playing?: Slabs): number {
     const was = this.p, from = was ? changedFrom(was, p) : 0; this.p = p; if (from !== Infinity) this.broken = false; this.song = totalOf(p.tracks); this.long = this.song ? this.song + ring(p) : 0; if (from === Infinity) return from;
-    if (playing && was) { const had = new Set(was.tracks.map((k) => k.id)); if (playing === this.slabs && changedFrom(was, { ...p, tracks: p.tracks.filter((k) => had.has(k.id) || !joining.has(k)) }) === Infinity) { const here = Math.floor(this.at / this.step), far = here + Math.ceil(8 / this.step); for (const [i, s] of this.slabs) if (i >= from / this.step - 1) { if (i > far) this.slabs.delete(i); else s.cold = true; } this.run?.kill(); this.run = undefined; this.need(this.at); return Infinity; } }
+    if (was && (!playing || playing === this.slabs)) {
+      const had = new Set(was.tracks.map((k) => k.id)), next = Math.floor(this.at / this.step);
+      if (changedFrom(was, { ...p, tracks: p.tracks.filter((k) => had.has(k.id) || !joining.has(k)) }) === Infinity) { const r = this.run?.dead ? undefined : this.run, far = Math.max(next, Math.min(r?.next ?? next, next + 16)) + Math.ceil(8 / this.step); for (const [i, s] of this.slabs) if (i >= from / this.step - 1) { if (i > far) this.slabs.delete(i); else s.cold = true; } if (r) { r.cold = true; r.until = Math.min(r.until, far); } else this.need(this.at); return Infinity; }
+    }
     // What plays now keeps its own list until the new one takes over.
     const keep = new Map<number, Slab>(), first = Math.floor(from / this.step); for (const [i, s] of this.slabs) if (i < first) keep.set(i, s); this.slabs = keep; this.runs.forEach((r) => { if (playing && r.slabs === playing) r.old = true; else r.kill(); }); this.run = undefined; return from;
   }
@@ -72,7 +75,7 @@ export class Mix {
     }; if (wait) this.timer = window.setTimeout(go, wait); else go();
   }
   private make(p: Project, first: number, pre: number, fill: boolean): Run {
-    const run: Run = { dead: false, slabs: this.slabs, next: first, kill: () => { run.dead = true; } }; this.runs.add(run); void this.go(p, first - pre, first, run, fill).catch((e) => { if (!run.dead) { console.warn('The song could not be worked out ahead', e); this.broken = true; } }).finally(() => { this.runs.delete(run); if (this.run === run) { this.run = undefined; if (!run.dead && run.next > first) this.need(this.at); } }); return run;
+    const run: Run = { dead: false, slabs: this.slabs, next: first, until: Infinity, kill: () => { run.dead = true; } }; this.runs.add(run); void this.go(p, first - pre, first, run, fill).catch((e) => { if (!run.dead) { console.warn('The song could not be worked out ahead', e); this.broken = true; } }).finally(() => { this.runs.delete(run); if (this.run === run) { this.run = undefined; if (!run.dead && run.next > first) this.need(this.at); } }); return run;
   }
   private async go(p: Project, zero: number, first: number, run: Run, fill: boolean) {
     const { rate, size, step } = this, from = zero * step, final = Math.ceil(this.long / step - 1e-6), end = Math.min(final, zero + Math.ceil(GO / step)), tracks = p.tracks.filter((k) => heard(k, p.tracks)), ids = tracks.map((k) => k.id);
@@ -82,8 +85,8 @@ export class Mix {
     let caught = 0, met = false, cold0 = zero > 0 && !fill ? zero + Math.ceil(4 / step) : 0; const seen = new Set<() => void>(), over = () => { rig.over(); reel.port.onmessage = null; inlet.disconnect(); reel.disconnect(); rig.strips.forEach((s) => { s.gain.disconnect(); s.pan.disconnect(); s.clips.disconnect(); }); seen.forEach((f) => f()); notes.forEach((x) => { if (x.own && x.s && !x.s.done) this.frost.drop(x.s); }); };
     reel.port.onmessage = ({ data }: MessageEvent<{ i: number; l: Float32Array; r: Float32Array; lv: Float32Array }>) => {
       caught++; seen.forEach((f) => f()); const i = zero + data.i; if (run.dead || met || i < first - 1 || i >= end) return; const { l, r } = data; let top = 1; for (let k = 0; k < l.length; k++) { const a = Math.abs(l[k]!), b = Math.abs(r[k]!); if (a > top) top = a; if (b > top) top = b; }
-      const pcm = new Int16Array(l.length * 2), q = 32767 / top; for (let k = 0; k < l.length; k++) { pcm[k * 2] = Math.round(l[k]! * q); pcm[k * 2 + 1] = Math.round(r[k]! * q); } const s: Slab = { pcm, top, lv: data.lv, ids, cold: i < cold0 }, old = run.slabs.get(i); if (i < first) { if (old) follow(old, s); return; }
-      if (old && (!old.cold || s.cold || this.playing)) { blend(old, s); met = true; run.kill(); if (!run.old) this.need(this.at, 20); return; } run.slabs.set(i, s); run.next = i + 1; if (run.old) return; if (i === final - 1) this.whole = true; this.trim(); this.onMore();
+      const pcm = new Int16Array(l.length * 2), q = 32767 / top; for (let k = 0; k < l.length; k++) { pcm[k * 2] = Math.round(l[k]! * q); pcm[k * 2 + 1] = Math.round(r[k]! * q); } const s: Slab = { pcm, top, lv: data.lv, ids, cold: i < cold0 || !!run.cold }, old = run.slabs.get(i); if (i < first) { if (old) follow(old, s); return; }
+      if (old && (!old.cold || s.cold || this.playing)) { blend(old, s); met = true; run.kill(); if (!run.old) this.need(this.at, 20); return; } run.slabs.set(i, s); run.next = i + 1; if (run.old) return; if (i === final - 1) this.whole = true; this.trim(); if (i >= run.until) { run.kill(); this.need(this.at); } this.onMore();
     };
     // Clips are put in shortly before they are due, and by then their sound has to be there.
     const late = rig.late / rate, notes: { k: Track; c: Piece; s?: Stem; i: number; from: number; /** It was begun in the middle. */ own?: boolean }[] = [], sounds: { k: Track; c: Piece }[] = [], bits: { b: Bit; end: number }[] = []; for (const k of tracks) for (const c of k.clips) if (!c.off && c.start < end * step && (endOf(c) > from || (!!c.notes && endOf(c) + 8 > from && this.frost.has(c, from - c.start)))) { if (c.notes) notes.push({ k, c, i: Math.max(0, Math.floor((from - c.start) / step)), from: Math.round((c.start - from) * rate) / rate, ...(!fill && this.middle(k, c, from)) }); else sounds.push({ k, c }); }
@@ -100,7 +103,7 @@ export class Mix {
     // Some room before the next stop, as knobs glide and clips begin a little early.
     const spill = 0.25, stops = 'suspend' in ctx, all = (end - zero) * step + 1; let woke = performance.now(), turned = woke;
     if (!stops) { await serve(0, all); if (run.dead) { over(); return; } await (ctx as OfflineAudioContext).startRendering(); over(); return; }
-    await serve(0, step + spill + late); if (run.dead) { over(); return; }
+    await serve(0, step + spill + late); if (run.dead) { over(); return; } turned = performance.now();
     const stop = (n: number) => { if (n * size >= ctx.length - 256) return; void ctx.suspend((n * size) / rate).then(async () => {
       const at = performance.now(), busy = (at - woke) / 1000 / step; if (!run.old) this.cost = this.cost ? this.cost * 0.8 + busy * 0.2 : busy; if (n > 12) this.peak = Math.max(this.peak, this.cost); try { if (!run.dead) await serve(n * step, step + spill + late); } catch (e) { console.warn('The song could not be worked out ahead', e); run.kill(); }
       // Stretches come over as messages. Too many of them on the way would fill the memory of a small phone.
