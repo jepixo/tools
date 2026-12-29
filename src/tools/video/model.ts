@@ -50,7 +50,7 @@ export const TRANSITIONS = [['dissolve', 'Dissolve'], ['black', 'Fade to black']
 export type TransitionKind = (typeof TRANSITIONS)[number][0];
 
 export interface Asset {
-  id: string; kind: 'video' | 'image' | 'audio'; name: string; url: string; duration: number; w: number; h: number;
+  id: string; /** A `mesh` is a dense form of the 3D studio. It is always hidden: it stands in a scene and not on a timeline. */ kind: 'video' | 'image' | 'audio' | 'mesh'; name: string; url: string; duration: number; w: number; h: number;
   thumb?: string; /** Small frames side by side, spread evenly over the length. */ strip?: { image: HTMLCanvasElement; count: number; w: number; h: number }; /** What it was read from, to keep with the project. */ file?: File;
   peaks?: Float32Array; hidden?: boolean; /** More bits than the picture shows, from a RAW photo. */ deep?: Deep; /** The frames of a moving picture. */ moving?: Moving;
   /** A page of the Image Studio, drawn anew for every frame. It has no file. */ design?: Design; /** Seconds a moving design runs before it is over or begins anew. */ run?: number;

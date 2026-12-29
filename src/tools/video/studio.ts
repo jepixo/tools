@@ -38,6 +38,7 @@ export interface Studio {
   gradeAll: (g: Grade) => void; cutAll: (id: string) => void; transition: (id: string, kind: TransitionKind | null) => void;
   browse: (kind: 'media' | 'audio') => void; take: (files: File[], put: boolean) => Promise<Asset[]>; place: (list: Asset[], at?: number, over?: boolean) => void; hide: (a: Asset) => void;
   addText: (style: Omit<TextItem, 'id' | 'start' | 'duration'>) => void; record: () => void; save: () => void;
+  /** Puts a file into the project that nobody sees in the library, such as a dense mesh, or a new version of it. */ store?: (a: Asset) => void;
   /** Begins a drawing over the video at the playhead. */ draw: () => void; /** Lays a fire over the video at the playhead. Only a film can burn: the studios for still pictures have none. */ fire?: () => void; /** Lays one of the ready-made waters over it, the first one without a name. */ water?: (id?: string) => void;
   /** The main timeline, with all others in `lines`. */ root: Project; /** The timelines that are open, one inside the other. None means the main one is on the table. */ trail: Line[];
   /** Puts a timeline on the table. With a clip it opens at the moment the playhead is on. */ openLine: (id: string, clip?: string) => void; /** One step back, or to a timeline of the trail; '' is the main one. */ closeLine: (to?: string) => void; addLine: () => void;

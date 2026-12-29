@@ -3,6 +3,7 @@ import type { Dial } from '../model';
 import type { Choice, Shader, Sock, SockKind } from '../shaders';
 import { towards, type View } from '../fire/look';
 import { learn, lensBy, opt, reader } from '../fire/nodes';
+import type { Net } from '../render/scene';
 import { STILL, carries, degreesOf, goes, points, posed, skinned, times, turnedBy, undo, type Bone, type M34, type Pose } from './bones';
 import { FALLS } from './edit';
 import { MAKES, making, turnedRound } from './make';
@@ -68,6 +69,9 @@ const words = new WeakMap<object, number>(); let count = 0; const wordOf = (x: o
 export const own = (n: ColourNode) => (n.mesh || n.bones ? [n.mesh ? wordOf(n.mesh) : 0, n.bones ? wordOf(n.bones) : 0] : 0);
 const made = new Map<string, Mesh>(); let weight = 0;
 const keep = (key: string, make: () => Mesh): Mesh => { const had = made.get(key); if (had) { made.delete(key); made.set(key, had); return had; } const m = make(); made.set(key, m); weight += m.v.length + 60; while (weight > 1.2e7 && made.size > 1) { const [k, x] = made.entries().next().value!; made.delete(k); weight -= x.v.length + 60; } return m; };
+/** Very dense meshes are typed arrays in a file of the project, which `asset` of a 3D Mesh names. Whoever knows how to read them says so here: `mesh` is the same for changes that need points and faces, or nothing if there are too many. */
+export interface Dense { /** Changes when the mesh does. */ is: string; net: Net; mesh?: () => Mesh | undefined; /** How many faces. */ many: number }
+let dense: ((asset: string) => Dense | undefined) | undefined; export const denseBy = (f: typeof dense) => { dense = f; }; export const denseOf = (n?: ColourNode) => (n?.op === 'mesh3d' && n.asset ? dense?.(n.asset) : undefined);
 /** Where a thing stands, with everything it hangs on. */
 export const matrixOf = (pos: V3, turn: V3, size: V3): M34 => { const [a, b, c] = turnedBy(turn); return Float64Array.from([a[0] * size[0], a[1] * size[0], a[2] * size[0], b[0] * size[1], b[1] * size[1], b[2] * size[1], c[0] * size[2], c[1] * size[2], c[2] * size[2], ...pos]); };
 /** The matrix that looks from one place at another. Z points away from what is looked at when `back`. */
@@ -84,16 +88,16 @@ export const HUNG = Array.from({ length: 12 }, (_, i) => `s.hung.${i}`);
 const hung = (n: ColourNode): ArrayLike<number> => (n.v[HUNG[0]] === undefined ? [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0] : HUNG.map((k) => n.v[k]));
 /** Every bone of a skeleton as it is now, in its own space. */
 export const poseNow = (l: List, n: ColourNode, deep = 0): Map<string, M34> => { const back = { m: undefined as M34 | undefined }; return posed(n.bones ?? [], (b) => poseIn(n, b.id), (id) => { const t = mapOf(l).get(id); if (!t || deep > 8) return undefined; const q = worldOf(l, t, deep + 1); return goes((back.m ??= undo(worldOf(l, n, deep + 1))), [q[9], q[10], q[11]]); }); };
-interface Got { key: string; mesh: Mesh }
+export interface Got { key: string; mesh: Mesh; /** It is too dense for a mesh: this is its net as it is. Modifiers let it through. */ dense?: Dense }
 /** The mesh that comes out of a node. `home` is where the thing stands that it is for, which bones and other things have to know. */
 export const meshFrom = (l: List, ref: string | undefined, home?: M34, deep = 0): Got | undefined => {
   const n = ref ? mapOf(l).get(bare(ref)) : undefined; if (!n || n.kind !== 'shade' || !MESH_OPS.has(n.op!) || deep > 200) return undefined; const r = reader(mapOf(l)), F = (k: string) => r.f(n, k), V = (k: string) => r.v(n, k), O = (k: string) => opt(n, k);
   if (n.op === 'mesh3d') {
-    if (n.off) return { key: '-', mesh: EMPTY }; let key: string, base: Mesh; const soft = O('soft'); if (n.mesh) { base = n.mesh; key = `m${wordOf(n.mesh)}`; const s = (n.mesh.shapes ?? []).map((x) => [x, n.v[`k.${x.name}`] ?? 0] as const).filter((x) => x[1]); if (s.length) { key += `k${JSON.stringify(s.map(([x, k]) => [x.name, k]))}`; const b = n.mesh; base = keep(key, () => { const p = b.v.slice(); for (const [x, k] of s) for (let i = 0; i < p.length; i++) p[i] += (x.v[i] - b.v[i]) * k; return { ...b, v: p }; }); } }
+    if (n.off) return { key: '-', mesh: EMPTY }; const thick = denseOf(n); if (thick) { const mesh = thick.mesh?.(); return { key: `d${thick.is}`, mesh: mesh ?? EMPTY, ...(!mesh && { dense: thick }) }; } let key: string, base: Mesh; const soft = O('soft'); if (n.mesh) { base = n.mesh; key = `m${wordOf(n.mesh)}`; const s = (n.mesh.shapes ?? []).map((x) => [x, n.v[`k.${x.name}`] ?? 0] as const).filter((x) => x[1]); if (s.length) { key += `k${JSON.stringify(s.map(([x, k]) => [x.name, k]))}`; const b = n.mesh; base = keep(key, () => { const p = b.v.slice(); for (const [x, k] of s) for (let i = 0; i < p.length; i++) p[i] += (x.v[i] - b.v[i]) * k; return { ...b, v: p }; }); } }
     else { const q = { kind: O('kind'), size: F('size'), round: F('round'), up: O('kind') === 5 ? Math.min(6, Math.max(1, Math.round(F('up') / 5))) : [6, 7, 9].includes(O('kind')) && n.v['s.mesh3d.up'] === undefined ? 1 : F('up'), high: F('high'), thin: O('kind') === 8 ? F('tube') : F('thin'), lids: O('lids') === 0 }; key = JSON.stringify(q); base = keep(key, () => making(q)); }
     if (soft) { const b = base; key += `s${soft}`; base = keep(key, () => ({ ...b, smooth: soft === 2 ? b.f.map(() => 1) : undefined })); } return { key, mesh: base };
   }
-  const g = meshFrom(l, n.ins?.g, home, deep + 1); if (n.off) return g; const get = (id: string) => meshFrom(l, n.ins?.[id], home, deep + 1);
+  const g = meshFrom(l, n.ins?.g, home, deep + 1); if (n.off || g?.dense) return g; const get = (id: string) => meshFrom(l, n.ins?.[id], home, deep + 1);
   if (n.op === 'geojoin') { const all = [g, get('g2'), get('g3'), get('g4')].filter((x): x is Got => !!x); if (!all.length) return undefined; const key = `join(${all.map((x) => x.key).join()})`; return { key, mesh: keep(key, () => joined(all.map((x) => x.mesh))) }; }
   if (!g) return undefined; const on = (k: string, make: (m: Mesh) => Mesh): Got => { const key = `${n.op}[${k}](${g.key})`; return { key, mesh: keep(key, () => make(g.mesh)) }; }, J = (...x: unknown[]) => JSON.stringify(x);
   /** Another mesh, or another thing where it stands, seen from here. */
