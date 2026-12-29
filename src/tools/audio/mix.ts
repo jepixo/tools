@@ -95,6 +95,8 @@ export class Mix {
       const until = t + long; for (let i = sounds.length; i--; ) { const x = sounds[i]!; if (x.c.start - from < until) { sounds.splice(i, 1); const b = rig.lay(x.k, x.c, from, 0); if (b) bits.push({ b, end: endOf(x.c) - from + 1 }); } }
       for (let q = notes.length; q--; ) {
         const x = notes[q]!; if (x.from >= until) continue; x.s ??= this.frost.want(x.k, x.c); if (!x.s) { notes.splice(q, 1); continue; } await x.s.until(until - x.from); if (run.dead) return;
+        // A worker gave up, or the page may not have any. Then the clip is made here, from its start.
+        if (x.s.bad) { if (x.own) { x.own = false; x.i = Math.max(0, Math.floor((from - x.c.start) / step)); x.from = Math.round((x.c.start - from) * rate) / rate; } await new Promise((r) => setTimeout(r)); x.s = this.frost.want(x.k, x.c); if (!x.s) { notes.splice(q, 1); continue; } await x.s.until(until - x.from); if (run.dead) return; }
         for (; x.i * step + x.from < until && x.i < x.s.parts.length; x.i++) { const [l, r] = x.s.parts[x.i]!; if (!l.length) continue; const at = x.from + x.i * step, b = new AudioBuffer({ length: l.length, numberOfChannels: r ? 2 : 1, sampleRate: rate }); b.copyToChannel(l as Float32Array<ArrayBuffer>, 0); if (r) b.copyToChannel(r as Float32Array<ArrayBuffer>, 1); const bit = rig.lay(x.k, { id: x.c.id, name: '', buffer: b, start: at, from: 0, to: b.duration, fadeIn: 0, fadeOut: 0, gain: 0, fx: [] }, 0, 0); if (bit) bits.push({ b: bit, end: at + b.duration + 1 }); }
         if (x.s.done && x.i >= x.s.parts.length) notes.splice(q, 1);
       }

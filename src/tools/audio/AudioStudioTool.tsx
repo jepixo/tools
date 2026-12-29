@@ -186,11 +186,11 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
         </TopBar>
         {compact ? <>
           {any ? <PhoneStage editors={SHOWN} open={sheet} onClose={() => setSheet('')} view={view} wide={lying} /> : <section className="ms-panel pn-phone">{hello}</section>}
-          <section className="ms-panel ms-deck"><div>{back}{play}{rec}{round}{waits ? <span className="ms-clock au-wait" role="status"><b>{waits}%</b><small>Getting ready</small></span> : <Clock2 player={player} total={total} />}{tracks.some(forNotes) ? <Beat {...{ tidy, setTidy, countIn, setCountIn }} /> : <Out player={player} />}</div></section>
+          <section className="ms-panel ms-deck"><div>{back}{play}{rec}{round}{waits ? <span className="ms-clock au-wait" role="status" aria-label="Getting ready"><b>{waits}%</b><small>Getting ready</small></span> : <Clock2 player={player} total={total} />}{tracks.some(forNotes) ? <Beat {...{ tidy, setTidy, countIn, setCountIn }} /> : <Out player={player} />}</div></section>
           <nav className="ms-keys">{nav.map((id) => { const e = SHOWN[id]; return key(e.name, <e.icon size={22} />, () => flip(id), !any, any && (id === 'auto' ? strips : sheet === id)); })}</nav>
         </> : <>
           <div className="pn-stage">{any ? <Panes key={`${way.id}${spaces.now.id}`} root={spaces.now.root} onRoot={spaces.setRoot} editors={SHOWN} hue={HUE.green} /> : <section className="ms-panel">{hello}</section>}</div>
-          <section className="ms-panel ms-deck"><div><p className="au-now">{said || clip?.name || track?.name}</p></div><div>{back}{play}{rec}{round}{waits ? <span className="ms-clock au-wait" role="status"><b>{waits}%</b><small>Getting ready</small></span> : <Clock2 player={player} total={total} />}<Beat {...{ tidy, setTidy, countIn, setCountIn }} /></div><div><Out player={player} /></div></section>
+          <section className="ms-panel ms-deck"><div><p className="au-now">{said || clip?.name || track?.name}</p></div><div>{back}{play}{rec}{round}{waits ? <span className="ms-clock au-wait" role="status" aria-label="Getting ready"><b>{waits}%</b><small>Getting ready</small></span> : <Clock2 player={player} total={total} />}<Beat {...{ tidy, setTidy, countIn, setCountIn }} /></div><div><Out player={player} /></div></section>
         </>}
         {picking && <ProjectPicker desk={desk} title="Audio projects" />}<Reading /><MenuHost />
       </div>

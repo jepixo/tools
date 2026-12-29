@@ -29,7 +29,7 @@ export class Frost {
   of(k: Track, c: Piece): AudioBuffer | undefined { if (this.off || !c.notes || c.off || k.id === this.hot) return undefined; return this.stem(c)?.whole; }
   private stem(c: Piece) { const key = this.now.get(c.id), s = key ? this.kept.get(key) : undefined; if (s) { this.kept.delete(key!); this.kept.set(key!, s); } return s; }
   /** The sound of a clip that is needed now, whatever else is going on. It may still be growing. */
-  want(k: Track, c: Piece): Stem | undefined { const key = this.now.get(c.id); if (this.off || !key || c.off || !c.notes?.length) return undefined; return this.stem(c) ?? this.begin(k, c, key); }
+  want(k: Track, c: Piece): Stem | undefined { const key = this.now.get(c.id); if (this.off || !key || c.off || !c.notes?.length) return undefined; const s = this.stem(c); if (s?.bad) { this.kept.delete(key); if (this.bad.has(key)) return undefined; } else if (s) return s; return this.bad.has(key) ? undefined : this.begin(k, c, key); }
   /** Whether a clip is there up to so many seconds after its start, or will be right away. */
   has(c: Piece, s: number) { const x = this.kept.get(this.now.get(c.id) ?? ''); return !!x && (x.upTo(s) || x.size > (s - 1) * x.rate); }
   /** A clip from its middle on, for a jump into it. Notes that sound there begin anew. It is not kept. */

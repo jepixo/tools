@@ -107,5 +107,5 @@
 .ms .ms-row.is-out { height: 26px; margin-top: 8px; } .is-out b { position: sticky; left: 0; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 13px; font-weight: 500; } .is-out i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 
 /* A big song on a small phone is made ready before it begins: the button fills up meanwhile. */
-.ms .ms-play.is-waiting { position: relative; } .ms .ms-play.is-waiting::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(var(--hue) var(--share, 0%), var(--rail) 0); mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
-.ms.is-compact .ms-deck .au-wait { min-width: 104px; b { font-size: 15px; } small { white-space: nowrap; } small::before { content: none; } }
+.ms .ms-play.is-waiting { position: relative; } .ms .ms-play.is-waiting::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(var(--hue) var(--share, 0%), var(--rail) 0); mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
+.ms.is-compact .ms-deck .au-wait { min-width: 58px; b { font-size: 15px; } small { display: none; } }
