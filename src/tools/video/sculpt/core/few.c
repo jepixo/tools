@@ -1,0 +1,24 @@
+/* Leaves out points where they are missed least (Garland and Heckbert's quadrics). */
+#include "base.h"
+typedef struct { f64 q[10]; } Quad;
+typedef struct { f32 cost; u32 a, b; u16 va, vb; } Edge;
+static void plane(Quad *q, V n, f32 d, f64 w) { f64 a = n.x, b = n.y, c = n.z, e = d; f64 k[10] = {a * a, a * b, a * c, a * e, b * b, b * c, b * e, c * c, c * e, e * e}; for (i32 i = 0; i < 10; i++) q->q[i] += k[i] * w; }
+static f64 costof(const f64 *q, V p) { f64 x = p.x, y = p.y, z = p.z; return q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z + q[9]; }
+static Edge *hp; static i32 hn, hc; static u16 *ver; static Quad *qs; static f32 tint;
+IN void sift(i32 i) { Edge e = hp[i]; for (;;) { i32 c = i * 2 + 1; if (c >= hn) break; if (c + 1 < hn && hp[c + 1].cost < hp[c].cost) c++; if (hp[c].cost >= e.cost) break; hp[i] = hp[c]; i = c; } hp[i] = e; }
+static void tidy(Mesh *m) { i32 n = 0; for (i32 i = 0; i < hn; i++) { Edge e = hp[i]; if (m->vh[e.a] != NONE && m->vh[e.b] != NONE && ver[e.a] == e.va && ver[e.b] == e.vb) hp[n++] = e; } hn = n; for (i32 i = hn / 2 - 1; i >= 0; i--) sift(i); }
+static f64 best(Mesh *m, u32 a, u32 b, V *o, f32 *k) {
+  f64 q[10]; for (i32 i = 0; i < 10; i++) q[i] = qs[a].q[i] + qs[b].q[i]; V A = at(m->p, a), B = at(m->p, b); f64 d = q[0] * (q[4] * q[7] - q[5] * q[5]) - q[1] * (q[1] * q[7] - q[5] * q[2]) + q[2] * (q[1] * q[5] - q[4] * q[2]), tr = q[0] + q[4] + q[7]; f32 l2 = len2(sub(A, B)); V p = mix(A, B, 0.5f); i32 ok = 0;
+  if (d > 1e-7 * tr * tr * tr) { f64 X = -q[3], Y = -q[6], Z = -q[8]; p = v((f32)((X * (q[4] * q[7] - q[5] * q[5]) - q[1] * (Y * q[7] - q[5] * Z) + q[2] * (Y * q[5] - q[4] * Z)) / d), (f32)((q[0] * (Y * q[7] - Z * q[5]) - X * (q[1] * q[7] - q[5] * q[2]) + q[2] * (q[1] * Z - Y * q[2])) / d), (f32)((q[0] * (q[4] * Z - q[5] * Y) - q[1] * (q[1] * Z - Y * q[2]) + X * (q[1] * q[5] - q[4] * q[2])) / d)); ok = len2(sub(p, A)) < l2 * 9 && len2(sub(p, B)) < l2 * 9; }
+  if (!ok) { V l[3] = {A, B, mix(A, B, 0.5f)}; f64 c = 1e300; for (i32 i = 0; i < 3; i++) { f64 z = costof(q, l[i]); if (z < c) { c = z; p = l[i]; } } } *o = p; *k = hold(dot(sub(p, A), sub(B, A)) / (l2 + 1e-30f), 0, 1); f64 c = costof(q, p); if (c < 0) c = 0; c += l2 * 1e-9 * tr; if (tint > 0) { const u8 *x = m->c + a * 4, *y = m->c + b * 4; f32 e = sq(x[0] - y[0]) + sq(x[1] - y[1]) + sq(x[2] - y[2]); c += e / 65025.f * l2 * l2 * tint; } return c;
+}
+static void enter(Mesh *m, u32 a, u32 b) { V p; f32 k; f64 c = best(m, a, b, &p, &k); if (hn == hc) { tidy(m); if (hn > hc * 3 / 4) { i32 w = hc + hc / 2; hp = widen(hp, hc * sizeof(Edge), w * sizeof(Edge)); hc = w; } } i32 i = hn++; Edge e = {(f32)c, a, b, ver[a], ver[b]}; while (i > 0 && hp[(i - 1) / 2].cost > e.cost) { hp[i] = hp[(i - 1) / 2]; i = (i - 1) / 2; } hp[i] = e; }
+/* Goes on until so many triangles are left. `groups`: borders between groups stay in place. `colour`: how much differences in colour count. */
+void OUT(fewer)(Mesh *m, i32 want, i32 groups, f32 colour) {
+  triangles(m); i32 nv = m->nv; qs = ZERO(Quad, nv); ver = ZERO(u16, nv); tint = colour; hc = nv * 4 + 64; hn = 0; hp = NEW(Edge, hc);
+  for (i32 f = 0; f < m->nf; f++) { const u32 *q = m->f + f * 4; if (q[0] == NONE) continue; V w = at(m->fn, f); f32 a = len(w); if (a <= 0) continue; V n = mul(w, 1 / a); f32 d = -dot(n, at(m->p, q[0])); for (i32 k = 0; k < 3; k++) plane(&qs[q[k]], n, d, a);
+    for (i32 k = 0; k < 3; k++) { u32 x = q[k], y = q[(k + 1) % 3], fs[4]; i32 c = link_edge(m, x, y, fs, 4); i32 edge = c == 1 || (groups && c == 2 && m->g[fs[0]] != m->g[fs[1]]); if (edge) { V e = sub(at(m->p, y), at(m->p, x)), s = unit(cross(e, n)); f32 g = -dot(s, at(m->p, x)); f64 z = len2(e) * 8; plane(&qs[x], s, g, z); plane(&qs[y], s, g, z); } } }
+  for (i32 f = 0; f < m->nf; f++) { const u32 *q = m->f + f * 4; if (q[0] == NONE) continue; for (i32 k = 0; k < 3; k++) { u32 x = q[k], y = q[(k + 1) % 3]; if (x < y || link_edge(m, x, y, NULL, 0) == 1) { V p; f32 z; if (hn < hc) hp[hn++] = (Edge){(f32)best(m, x, y, &p, &z), x, y, 0, 0}; else enter(m, x, y); } } } for (i32 i = hn / 2 - 1; i >= 0; i--) sift(i);
+  while (m->live > want && hn) { Edge e = hp[0]; hp[0] = hp[--hn]; if (hn) sift(0); if (m->vh[e.a] == NONE || m->vh[e.b] == NONE || ver[e.a] != e.va || ver[e.b] != e.vb) continue; if (m->c[e.a * 4 + 3] > 127 || m->c[e.b * 4 + 3] > 127) continue; V p; f32 k; best(m, e.a, e.b, &p, &k); if (!collapse(m, e.a, e.b, p, k, 0.1f)) continue; for (i32 i = 0; i < 10; i++) qs[e.a].q[i] += qs[e.b].q[i]; ver[e.a]++; ver[e.b]++; u32 o[64]; i32 n = 0; ROUND(m, e.a, c) { if (n < 63) o[n++] = after(m, c); u32 y = before(m, c); i32 had = 0; ROUND(m, e.a, c2) if (after(m, c2) == y) had = 1; if (!had && n < 63) o[n++] = y; } for (i32 i = 0; i < n; i++) enter(m, e.a, o[i]); }
+  release(qs); release(ver); release(hp); mesh_ready(m, 1);
+}

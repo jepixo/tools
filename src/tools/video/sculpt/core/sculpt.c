@@ -1,0 +1,10 @@
+/* All of it in one piece, so that the compiler sees everything at once. See build.mjs for how it is made. */
+#include "memory.c"
+#include "mesh.c"
+#include "brush.c"
+#include "levels.c"
+#include "near.c"
+#include "remesh.c"
+#include "dyna.c"
+#include "few.c"
+#include "ops.c"
