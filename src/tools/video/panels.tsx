@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconChevronLeft,
-  IconAdjustments, IconArrowBarToLeft, IconArrowBarToRight, IconArrowsMaximize, IconArrowsMinimize, IconCamera, IconGridPattern, IconChartHistogram, IconCopy, IconDownload, IconKeyframes, IconSettings, IconLayoutGrid, IconListDetails, IconMagnet, IconMicrophone, IconMovie, IconPlayerPauseFilled, IconPlayerPlayFilled,
-  IconBrush, IconCategory, IconStack2, IconPalette, IconPencil, IconRoute, IconWaveSine, IconPlayerSkipBackFilled, IconPlayerSkipForwardFilled, IconRepeat, IconSlice, IconTimeline, IconTrash, IconZoomScan,
+  IconAdjustments, IconArrowBarToLeft, IconArrowBarToRight, IconArrowsMaximize, IconArrowsMinimize, IconCamera, IconClock, IconDotsVertical, IconGridPattern, IconChartHistogram, IconCopy, IconDownload, IconKeyframes, IconSettings, IconLayoutGrid, IconListDetails, IconMagnet, IconMicrophone, IconMovie, IconPlayerPauseFilled, IconPlayerPlayFilled,
+  IconBrush, IconCategory, IconStack2, IconPalette, IconPencil, IconRoute, IconWaveSine, IconPlayerSkipBackFilled, IconPlayerSkipForwardFilled, IconPlayerTrackNext, IconPlayerTrackPrev, IconRepeat, IconSlice, IconTimeline, IconTrash, IconZoomScan,
 } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
 import { EDITORS as AUDIO_EDITORS, SHELF } from '../audio/editors';
@@ -17,7 +17,7 @@ import { AspectPicker, ProjectSettings } from './Settings';
 import { COLOUR_EDITORS, EffectStack, EffectsShelf, Over, useOver } from './colour';
 import { Grading, Inspector, tabsOf, type ClipTab } from './Inspector';
 import { Library, TABS, Tray, type LibraryTab } from './Library';
-import { inside, ratioOf, setOf, still, timecode, valueOf } from './model';
+import { inside, ratioOf, setOf, still, timecode, valueOf, type Clip, type Project, type Selection } from './model';
 import { carriedBy } from './follow';
 import { hushed } from './sound';
 import { ScopesBody, ScopesHead } from './Scopes';
@@ -84,20 +84,119 @@ const PlayerBody: React.FC<PaneProps> = ({ w }) => {
 
 /* Timeline */
 const PPS = [2, 400] as const, zoomOf = (opt: PaneProps['opt']) => (opt.pps as number) ?? 60;
+const headUnitOf = (opt: PaneProps['opt']): 'seconds' | 'frames' => (opt.headUnit === 'frames' ? 'frames' : 'seconds');
+/** All sorted timeline times that hold a keyframe on the selection, or across the whole project if nothing is selected. */
+const keyframeTimes = (p: Project, sel: Selection): number[] => {
+  const targets: NonNullable<Selection>[] = sel && sel.kind !== 'cut' ? [sel] : [
+    ...p.clips.map((c) => ({ kind: 'clip' as const, id: c.id })),
+    ...p.texts.map((x) => ({ kind: 'text' as const, id: x.id })),
+    ...p.audios.map((a) => ({ kind: 'audio' as const, id: a.id })),
+    ...(p.whole ? [{ kind: 'whole' as const, id: 'whole' }] : []),
+  ];
+  const out = new Set<number>();
+  for (const s of targets) {
+    const its = inside(p, s); if (!its) continue;
+    const forms = s.kind !== 'audio' ? [...((its.item as Clip).nodes ?? []), ...((its.item as Clip).comp ?? [])].flatMap((n) => Object.values(n.shapes ?? {}).flat()) : [];
+    for (const k of [...Object.values(its.item.keys ?? {}).flat(), ...forms]) {
+      const t = its.at(k.t);
+      if (t >= -1e-4 && t <= its.to + 1e-4) out.add(Math.round(t * 1000) / 1000);
+    }
+  }
+  return [...out].sort((a, b) => a - b);
+};
+/** Editable integer frame field that commits on Enter/blur. */
+const FrameField: React.FC<{ label: string; value: number; min?: number; max?: number; readOnly?: boolean; className?: string; caption?: string; onCommit?: (frame: number) => void }> = ({ label, value, min = 1, max = 999999, readOnly, className, caption, onCommit }) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const n = Math.round(Number(draft));
+    if (Number.isFinite(n) && onCommit) onCommit(clamp(n, min, max));
+    setDraft(null);
+  };
+  return (
+    <label className={cx('tl-fnum', className)}>
+      {caption && <span>{caption}</span>}
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label={label}
+        readOnly={readOnly}
+        value={draft ?? String(value)}
+        onFocus={(e) => { if (!readOnly) { setDraft(String(value)); e.currentTarget.select(); } }}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') e.currentTarget.blur();
+          else if (e.key === 'Escape') { setDraft(null); e.currentTarget.blur(); }
+        }}
+      />
+    </label>
+  );
+};
+const CurrentFrame: React.FC<{ fps: number; total: number; onSeek: (t: number) => void }> = ({ fps, total, onSeek }) => {
+  const { engine } = useStudio(), t = useClock(engine.clock);
+  return <FrameField className="is-cur" label="Current frame" value={Math.round(t * fps) + 1} min={1} max={Math.max(1, Math.round(total * fps) + 1)} onCommit={(f) => { engine.pause(); onSeek((f - 1) / fps); }} />;
+};
 /** Says which timeline is open and leads back out of it. */
 const LineCrumb: React.FC = () => { const s = useStudio(), l = s.trail.at(-1)!, up = s.trail.at(-2)?.name ?? 'the main timeline'; return <button type="button" className="pn-crumb" aria-label={`Back to ${up}, from ${l.name}`} title={`Back to ${up}`} onClick={() => s.closeLine()}><IconChevronLeft size={20} /><span>{l.name}</span></button>; };
 const TimelineHead: React.FC<PaneProps> = ({ opt, set, w }) => {
-  const s = useStudio(), item = s.sel && s.sel.kind !== 'cut', none = !s.total;
+  const s = useStudio(), item = s.sel && s.sel.kind !== 'cut', none = !s.total, fps = setOf(s.project).fps;
+  const endFrame = Math.max(1, Math.round(s.total * fps) + 1), preview = !!s.range;
+  const startVal = preview ? Math.round(s.range!.a * fps) + 1 : 1, endVal = preview ? Math.max(startVal, Math.round(s.range!.b * fps) + 1) : endFrame;
+  const rev = s.playing && s.engine.reverse, fwd = s.playing && !s.engine.reverse;
+  const jumpKey = (dir: -1 | 1) => {
+    s.engine.pause();
+    const list = keyframeTimes(s.project, s.sel), t = s.engine.clock.t;
+    const hit = dir < 0 ? list.filter((x) => x < t - 1e-3).at(-1) : list.find((x) => x > t + 1e-3);
+    if (hit !== undefined) s.engine.seek(hit);
+    else s.engine.seek(t + dir / fps);
+  };
+  const unit = headUnitOf(opt);
+  const togglePreview = () => {
+    if (preview) s.setRange(null);
+    else if (s.total > 0) s.setRange({ a: 0, b: s.total });
+  };
   return <>
     {!s.compact && s.trail.length > 0 && <LineCrumb />}<UndoKeys /><IconButton tip="Split" keys="S" disabled={none} onClick={s.split}><IconSlice size={17} /></IconButton><IconButton tip="Trim everything before" keys="Q" disabled={none} onClick={() => s.cutOff('left')}><IconArrowBarToRight size={17} /></IconButton><IconButton tip="Trim everything after" keys="W" disabled={none} onClick={() => s.cutOff('right')}><IconArrowBarToLeft size={17} /></IconButton>
     <IconButton tip="Duplicate" keys="Ctrl D" disabled={!item} onClick={s.copy}><IconCopy size={17} /></IconButton><IconButton tip="Delete" keys="Del" disabled={!s.sel} onClick={s.remove}><IconTrash size={17} /></IconButton>
-    <span className="is-end" /><IconButton tip={s.recording ? 'Stop recording' : 'Record voiceover'} on={s.recording} onClick={s.record}><IconMicrophone size={17} /></IconButton><IconButton tip="Snap to edges" keys="N" on={s.snap} onClick={() => s.setSnap(!s.snap)}><IconMagnet size={17} /></IconButton>
+    <span className="is-end" />
+    {!s.compact && (
+      <div className="tl-ctrl" role="group" aria-label="Playback">
+        <IconButton tip="Jump to start" disabled={none} onClick={() => { s.engine.pause(); s.engine.seek(preview ? s.range!.a : 0); }}><IconPlayerSkipBackFilled size={15} /></IconButton>
+        <IconButton tip="Previous keyframe / frame" disabled={none} onClick={() => jumpKey(-1)}><IconPlayerTrackPrev size={15} /></IconButton>
+        <IconButton tip="Play reverse" on={rev} disabled={none} onClick={() => s.engine.toggleReverse()}><IconPlayerPlayFilled size={15} style={{ transform: 'scaleX(-1)' }} /></IconButton>
+        <IconButton tip={fwd ? 'Pause' : 'Play'} keys="Space" on={fwd} disabled={none} onClick={() => s.engine.toggle()}>{fwd ? <IconPlayerPauseFilled size={15} /> : <IconPlayerPlayFilled size={15} />}</IconButton>
+        <IconButton tip="Next keyframe / frame" disabled={none} onClick={() => jumpKey(1)}><IconPlayerTrackNext size={15} /></IconButton>
+        <IconButton tip="Jump to end" disabled={none} onClick={() => { s.engine.pause(); s.engine.seek(preview ? s.range!.b : s.total); }}><IconPlayerSkipForwardFilled size={15} /></IconButton>
+      </div>
+    )}
+    <span className="is-end" />
+    {!s.compact && w >= 680 && (
+      <div className={cx('tl-range', preview && 'is-preview')} role="group" aria-label="Frame range">
+        <CurrentFrame fps={fps} total={s.total} onSeek={(t) => s.engine.seek(t)} />
+        <button type="button" className={cx('tl-prev-tog', preview && 'is-on')} aria-label="Use preview range" aria-pressed={preview} data-tip="Use preview range (I / O)" disabled={none} onClick={togglePreview}><IconClock size={14} /></button>
+        <FrameField label="Start frame" caption="Start" value={startVal} min={1} max={endVal} readOnly={!preview} onCommit={(f) => s.range && s.setRange({ a: clamp((f - 1) / fps, 0, s.range.b - 1 / fps), b: s.range.b })} />
+        <FrameField label="End frame" caption="End" value={endVal} min={startVal} max={endFrame} readOnly={!preview} onCommit={(f) => s.range && s.setRange({ a: s.range.a, b: clamp((f - 1) / fps, s.range.a + 1 / fps, s.total) })} />
+      </div>
+    )}
+    <IconButton tip={s.recording ? 'Stop recording' : 'Record voiceover'} on={s.recording} onClick={s.record}><IconMicrophone size={17} /></IconButton><IconButton tip="Snap to edges" keys="N" on={s.snap} onClick={() => s.setSnap(!s.snap)}><IconMagnet size={17} /></IconButton>
     {!(s.compact && w < 560) && <Zoom pps={zoomOf(opt)} min={widest(s.total, PPS[0])} max={PPS[1]} label="Zoom" onChange={(pps) => set({ pps })} />}<IconButton tip="Fit the whole video" disabled={none} onClick={() => set({ pps: clamp((w - (s.compact ? 40 : 100)) / s.total, widest(s.total, PPS[0]), PPS[1]) })}><IconZoomScan size={17} /></IconButton>
+    <Pop tip="Timeline options" className="ms-ico" button={<IconDotsVertical size={16} />}>{(shut) => (
+      <div className="tl-list">
+        <div className="ms-pick" role="radiogroup" aria-label="Playhead badge">
+          {([['Seconds', 'seconds'], ['Frames', 'frames']] as const).map(([label, v]) => (
+            <button key={v} type="button" role="radio" aria-checked={unit === v} onClick={() => { set({ headUnit: v }); shut(); }}>{label}</button>
+          ))}
+        </div>
+        <button type="button" onClick={() => { togglePreview(); shut(); }}>{preview ? 'Turn off preview range' : 'Use preview range'}</button>
+      </div>
+    )}</Pop>
   </>;
 };
 const TimelineBody: React.FC<PaneProps> = ({ opt, set }) => {
   const s = useStudio();
-  return <div className={cx('ms-time-line', s.compact && 'is-centre')}><Timeline engine={s.engine} project={s.project} assets={s.byId} pps={zoomOf(opt)} setPps={(pps) => set({ pps })} sel={s.sel} onSelect={s.select} snap={s.snap} compact={s.compact} playing={s.playing} theme={s.theme} folds={(opt.folds as Folds) ?? {}} setFolds={(folds) => set({ folds })} onDrop={s.setProject} onQuiet={() => s.onProject(hushed(s.project))}
+  return <div className={cx('ms-time-line', s.compact && 'is-centre')}><Timeline engine={s.engine} project={s.project} assets={s.byId} pps={zoomOf(opt)} setPps={(pps) => set({ pps })} sel={s.sel} onSelect={s.select} snap={s.snap} compact={s.compact} playing={s.playing} theme={s.theme} folds={(opt.folds as Folds) ?? {}} setFolds={(folds) => set({ folds })} onDrop={s.setProject} onQuiet={() => s.onProject(hushed(s.project))} headUnit={headUnitOf(opt)}
     onAdd={(what) => (what === 'media' ? s.browse('media') : s.openTab(what))} onOpen={(id) => { const c = s.project.clips.find((x) => x.id === id); if (c && s.byId.get(c.asset)?.line) s.openLine(c.asset, id); }} onAsset={(id, at) => { const a = s.byId.get(id); if (a) s.place([a], at); }} onFiles={(f) => void s.take(f, true)} /></div>;
 };
 

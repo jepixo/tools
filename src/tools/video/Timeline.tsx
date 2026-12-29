@@ -12,7 +12,7 @@ import { FX_CARD, layEffect } from './AddNode';
 import { useStudio } from './studio';
 import type { Engine } from './engine';
 import type { ColourNode } from './nodes';
-import { PEAKS, dragged, endOf, inside, lengthOf, lifted, oversOf, placeOf, placesOf, rowsOf, stackOf, wholeOf, type Asset, type Clip, type Grip, type Project, type Selection } from './model';
+import { PEAKS, dragged, endOf, inside, lengthOf, lifted, oversOf, placeOf, placesOf, rowsOf, setOf, stackOf, wholeOf, type Asset, type Clip, type Grip, type Project, type Selection } from './model';
 import { isQuiet } from './sound';
 import { Ready } from './keep/Ready';
 import { keeps } from './keep/wires';
@@ -36,7 +36,8 @@ type Drag = { sel: NonNullable<Selection>; grip: Grip; d: number; /** How far a 
 export const Timeline: React.FC<{
   engine: Engine; project: Project; assets: Map<string, Asset>; pps: number; setPps: (v: number) => void; sel: Selection; onSelect: (s: Selection) => void; snap: boolean; compact: boolean; playing: boolean; theme: string;
   folds: Folds; setFolds: (f: Folds) => void; onDrop: (next: Project) => void; onQuiet: () => void; onAdd: (what: 'media' | 'audio' | 'text') => void; onAsset: (id: string, at: number) => void; /** A double click on a strip that holds a timeline. */ onOpen: (clip: string) => void; onFiles: (files: File[]) => void;
-}> = ({ engine, project, assets, pps, setPps, sel, onSelect, snap, compact, playing, theme, folds, setFolds, onDrop, onQuiet, onAdd, onAsset, onOpen, onFiles }) => {
+  /** What the playhead cap shows: seconds (default) or 1-indexed frame number. */ headUnit?: 'seconds' | 'frames';
+}> = ({ engine, project, assets, pps, setPps, sel, onSelect, snap, compact, playing, theme, folds, setFolds, onDrop, onQuiet, onAdd, onAsset, onOpen, onFiles, headUnit = 'seconds' }) => {
   const scroller = useRef<HTMLDivElement>(null), s = useStudio();
   const { w: view } = useSize(scroller);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -150,7 +151,7 @@ export const Timeline: React.FC<{
         {rows('main', 'clip', places.map((p) => ({ id: p.clip.id, start: p.start, end: p.end })))}
         {audios.map((row, i) => <React.Fragment key={i}><div className="ms-row is-audio">{!compact && <div className="ms-head">{unfold(`audio${i}`, <IconMusic size={17} />)}</div>}<div className="ms-lane">{row.map((x) => { const a = assets.get(x.asset), len = x.to - x.from; return a && block('audio', x.id, x.start, len, x.name ?? a.name, <>{a.peaks && <Wave peaks={a.peaks} rate={PEAKS} from={x.from} to={x.to} width={len * pps} height={40} gain={x.muted ? 0 : x.volume} theme={theme} />}<span className="ms-name">{x.name ?? a.name}{x.muted && <IconVolumeOff size={12} />}</span></>); })}</div></div>{rows(`audio${i}`, 'audio', row.map((x) => ({ id: x.id, start: x.start, end: x.start + x.to - x.from })))}</React.Fragment>)}
         {compact && !empty && <>{!audios.length && <div className="ms-row is-ghost"><button type="button" style={{ left: pad }} onClick={() => onAdd('audio')}><IconMusic size={15} />Add audio</button></div>}{!texts.length && <div className="ms-row is-ghost"><button type="button" style={{ left: pad }} onClick={() => onAdd('text')}><IconLetterT size={15} />Add text</button></div>}</>}
-        <Playhead clock={engine.clock} scroller={scroller} pps={pps} pad={pad} head={head} centred={compact} playing={playing} /><Others pps={pps} left={head + pad} mark="data-id" />
+        <Playhead clock={engine.clock} scroller={scroller} pps={pps} pad={pad} head={head} centred={compact} playing={playing} label={(t) => (headUnit === 'frames' ? String(Math.round(t * setOf(project).fps) + 1) : `${t.toFixed(1)}s`)} /><Others pps={pps} left={head + pad} mark="data-id" />
       </div>
     </div>
   );

@@ -172,9 +172,9 @@ export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>;
 };
 
 /** The line that shows the time. It never shows behind the names on the left. On a phone it stays in the middle and the timeline runs under it. */
-export const Playhead: React.FC<{ clock: Clock; scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; centred?: boolean; playing: boolean }> = ({ clock, scroller, pps, pad, head, centred, playing }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const before = useRef(pps);
+export const Playhead: React.FC<{ clock: Clock; scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; centred?: boolean; playing: boolean; /** Optional live readout shown inside the playhead cap (e.g. seconds or frame). */ label?: (t: number) => string }> = ({ clock, scroller, pps, pad, head, centred, playing, label }) => {
+  const ref = useRef<HTMLDivElement>(null), cap = useRef<HTMLElement>(null);
+  const before = useRef(pps), fmt = useRef(label); fmt.current = label;
   useEffect(() => {
     const box = scroller.current; if (!box) return;
     // Zooming keeps the playhead where it was on the screen.
@@ -182,14 +182,15 @@ export const Playhead: React.FC<{ clock: Clock; scroller: React.RefObject<HTMLDi
     before.current = pps;
     const place = () => {
       const x = clock.t * pps;
+      if (cap.current && fmt.current) cap.current.textContent = fmt.current(clock.t);
       if (centred) { if (Math.abs(box.scrollLeft - x) > 1) { box.scrollLeft = x; delete box.dataset.hand; } return; }
       if (ref.current) ref.current.style.transform = `translateX(${head + pad + x}px)`;
       const seen = pad + x - box.scrollLeft, room = box.clientWidth - head;
       if (playing && (seen > room - 24 || seen < 0)) box.scrollLeft = pad + x - 60;
     };
     place(); return clock.sub(place);
-  }, [clock, scroller, pps, pad, head, centred, playing]);
-  return <><div ref={ref} className={cx('ms-playhead', centred && 'is-centred')} aria-hidden><i /></div>{head > 0 && !centred && <div className="ms-behind" aria-hidden><i style={{ width: head }} /></div>}</>;
+  }, [clock, scroller, pps, pad, head, centred, playing, label]);
+  return <><div ref={ref} className={cx('ms-playhead', centred && 'is-centred', !!label && 'has-label')} aria-hidden><i ref={cap} /></div>{head > 0 && !centred && <div className="ms-behind" aria-hidden><i style={{ width: head }} /></div>}</>;
 };
 
 const css = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
