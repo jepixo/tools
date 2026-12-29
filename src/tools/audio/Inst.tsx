@@ -4,6 +4,7 @@ import { HUE } from '../../app/ToolIcon';
 import { cx, toast } from '../../ui';
 import { IconButton, uid } from '../media/kit';
 import { Pop, type PaneProps } from '../media/panes';
+import { Cats } from './Cats';
 import { paramsOf, type Device } from './devices';
 import { GraphBody } from './Graph';
 import { Wires } from './Wires';
@@ -24,7 +25,7 @@ export const hits = (p: Preset, find: string) => { const w = find.toLowerCase().
 export const PresetList: React.FC<{ onPick: (p: Preset) => void; now?: string; kind?: string }> = ({ onPick, now, kind }) => {
   const s = useStudio(), b = s.band!, all = usePresets(), [find, setFind] = useState(''), [cat, setCat] = useState<string>(''), l = all.filter((p) => (!cat || (cat === 'mine' ? p.mine : p.cat === cat)) && (!kind || p.kind === kind) && hits(p, find)), cats = [...(all.some((p) => p.mine) ? [['mine', 'My own'] as const] : []), ...CATS.map((c) => [c, c] as const)];
   return <div className="in-list"><label className="au-find"><IconSearch size={16} /><input value={find} placeholder={`Search ${all.length} sounds`} aria-label="Search sounds" autoFocus={matchMedia('(pointer: fine)').matches} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && l[0]) onPick(l[0]); }} /></label>
-    <div className="in-cats">{cats.map(([c, n]) => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(cat === c ? '' : c)}>{n}</button>)}</div>
+    <Cats l={cats} now={cat} onPick={setCat} all="All presets" />
     <div className="nt-list">{l.map((p) => <button key={`${p.mine ?? ''}${p.name}`} type="button" aria-pressed={p.name === now} onPointerEnter={(e) => { if (e.pointerType !== 'mouse') return; const w = setTimeout(() => b.audition(p), 420), stop = () => { clearTimeout(w); b.hush(); }; e.currentTarget.addEventListener('pointerleave', stop, { once: true }); e.currentTarget.addEventListener('click', stop, { once: true }); }} onClick={() => onPick(p)}><i className="au-dot" style={{ '--hue': hueOf(p.kind) } as React.CSSProperties} />{p.name}<kbd>{p.cat}</kbd></button>)}{!l.length && <p className="ms-note">Nothing found</p>}</div></div>;
 };
 

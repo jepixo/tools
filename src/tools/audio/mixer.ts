@@ -1,10 +1,11 @@
 import { getAudioContext } from '../../utils/audioCore';
 import { Clock, uid } from '../media/kit';
 import { allAt, anyMoving, boostAt, deviceAt, masterAt, shiftOf, trackAt, varied, type Moving } from './auto';
-import { KINDS, Unit, freshOf, newDevice, origin, ready, setEase, setPen, tempo, turn, type Device } from './devices';
+import { KINDS, Unit, freshOf, newDevice, origin, ready, setEase, setPen, tempo, turn, type Device, type Pen } from './devices';
 import { loudness, meter, toAmp } from './dsp';
 import { book, within } from '../media/links';
 import { Frost } from './frost';
+import { Mix, Reel } from './mix';
 import { Voicebox, written } from './synth/host';
 import { barOf, beatOf, bpmOf, notesOf, sameNotes, type Note } from './time';
 
@@ -84,13 +85,15 @@ export class Tap {
   peaks(): [number, number] { const now = performance.now(); if (now - this.seen < 8) return this.last; this.seen = now; this.last = [this.l, this.r].map((a) => { a.getFloatTimeDomainData(this.buf); let m = 0; for (let i = 512; i < 2048; i++) { const v = Math.abs(this.buf[i]); if (v > m) m = v; } return m; }) as [number, number]; return this.last; }
 }
 
+/** What a meter needs. The finer picture is only there while the instruments themselves play, or for the whole song. */
+export interface Ear { peaks: () => [number, number]; f?: AnalyserNode; l?: AnalyserNode; r?: AnalyserNode }
 /** An instrument on a track, and how loud it is let through. */
 interface Player_ { box: Voicebox; out: GainNode }
 interface Strip { insts: Map<string, Player_>; chain: Chain; clips: GainNode; gain: GainNode; pan: StereoPannerNode; hold: DelayNode; sends: Map<string, GainNode>; tap?: Tap }
 const glide = (p: AudioParam, v: number, now: number, first: boolean) => { if (first) p.value = v; else p.setTargetAtTime(v, now, 0.015); };
 
 /** One clip being played. `gate` can cut the sound off before its plugins, `cut` after them. */
-interface Bit { of: string; track: string; vol: GainNode; src: AudioBufferSourceNode; shape: GainNode; gate: GainNode; cut: GainNode; chain?: Chain; hold?: DelayNode; old?: boolean; /** Notes that were worked out ahead: under which name, and when the last of them is let go. */ cold?: string; done?: number }
+export interface Bit { of: string; track: string; vol: GainNode; src: AudioBufferSourceNode; shape: GainNode; gate: GainNode; cut: GainNode; chain?: Chain; hold?: DelayNode; old?: boolean; /** Notes that were worked out ahead: under which name, and when the last of them is let go. */ cold?: string; done?: number }
 /** The whole project as an audio graph. Playing and exporting both use it, so they sound the same. */
 export class Rig {
   units = new Map<string, Unit>(); strips = new Map<string, Strip>(); master: Chain; gain: GainNode; /** The last thing a sound passes. It is shut for a moment to end everything. */ private door?: GainNode; private calm = 0; tap?: Tap; loud?: AudioWorkletNode; late = 0;
@@ -129,15 +132,16 @@ export class Rig {
     const ctx = this.ctx, zero = origin.get(ctx) ?? 0;
     for (const t of p.tracks) { const s = this.strips.get(t.id); if (!s || (!t.inst && !s.insts.size) || this.staged.has(t.id) || (only && !only(t))) continue; const wait = at - from + this.lateOf(t) / ctx.sampleRate, list = heard(t, p.tracks) ? notesOf(p, this.frost ? { ...t, clips: t.clips.filter((c) => !this.cold(t, c, !only)) } : t, from) : []; for (let i = 0; i < list.length; i += 5) list[i] += wait; this.told.set(t.id, list); s.insts.forEach((v) => { if (!only) v.box.say({ k: 'time', ...this.beat(keep ? at : 0) }); v.box.say({ k: 'play', list, zero, ...(keep && { from: at + this.lateOf(t) / ctx.sampleRate, cut }) }); }); }
   }
+  /** When somebody last played by hand. */ touched = 0;
   private trial?: { box: Voicebox; out: GainNode; id: string; timer: number };
   /** Lets an instrument be heard that is on no track yet, such as a preset in the library. */
   audition(d: Device, notes: number[] = []) {
-    this.settle(); const ctx = this.ctx, now = ctx.currentTime; if (this.trial?.id !== d.id) { this.away(); const box = new Voicebox(ctx, d, { bpm: tempo.get(ctx) ?? 120, zero: now, rolling: false }), out = ctx.createGain(); box.node.connect(out).connect(this.gain); this.trial = { box, out, id: d.id, timer: 0 }; } else this.trial.box.set(d);
+    this.touched = performance.now(); this.settle(); const ctx = this.ctx, now = ctx.currentTime; if (this.trial?.id !== d.id) { this.away(); const box = new Voicebox(ctx, d, { bpm: tempo.get(ctx) ?? 120, zero: now, rolling: false }), out = ctx.createGain(); box.node.connect(out).connect(this.gain); this.trial = { box, out, id: d.id, timer: 0 }; } else this.trial.box.set(d);
     const t = this.trial!; clearTimeout(t.timer); if (notes.length) { const list = [...notes]; let end = 0; for (let i = 0; i < list.length; i += 5) { list[i] += now + 0.03; end = Math.max(end, list[i] + list[i + 3] - now); } t.box.say({ k: 'stop' }); t.box.say({ k: 'time', bpm: tempo.get(ctx) ?? 120, zero: now + 0.03, rolling: true, at: 0 }); t.box.say({ k: 'play', list, zero: now + 0.03 }); t.timer = window.setTimeout(() => this.away(), (end + tailOf(d.p) + 1) * 1000); } return t.box;
   }
   away() { const t = this.trial; if (!t) return; this.trial = undefined; clearTimeout(t.timer); t.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02); setTimeout(() => { t.box.die(); t.out.disconnect(); }, 150); }
   /** The instruments on a track, as they sound now. */
-  boxes(track: string) { return [...(this.strips.get(track)?.insts.values() ?? [])].map((v) => v.box); }
+  boxes(track: string) { this.touched = performance.now(); return [...(this.strips.get(track)?.insts.values() ?? [])].map((v) => v.box); }
   /** Tracks that play patterns now and not what lies on the timeline. */
   staged = new Set<string>();
   /** Notes for one track, on the clock of the context. From `at` on they take the place of all that was to come. `cut` ends what sounds at that moment. */
@@ -181,6 +185,11 @@ export class Rig {
     // In short stretches, so the page stays usable. The pen is put down in between, as playing uses the same functions.
     let since = performance.now(); try { for (let t = 0; t < long + step; t += step) { pen.t = t; this.move(p, from + t); if (performance.now() - since > 24) { setPen(null); await new Promise((r) => setTimeout(r)); setPen(pen); since = performance.now(); } } } finally { setPen(null); }
   }
+  /** The same for one stretch of it, for a mix that is worked out bit by bit. `last` is what was written before. */
+  async planned(p: Project, from: number, a: number, b: number, last: Pen['last']) {
+    if (!anyMoving(p)) return; const step = 0.008, pen: Pen = { t: a, step, last }; let since = performance.now();
+    setPen(pen); try { for (let i = Math.ceil(a / step - 1e-6); i * step < b - 1e-9; i++) { pen.t = i * step; this.move(p, from + pen.t); if (performance.now() - since > 24) { setPen(null); await new Promise((r) => setTimeout(r)); setPen(pen); since = performance.now(); } } } finally { setPen(null); }
+  }
   private lateOf(t: Track) { return Math.max(0, ...t.clips.map((c) => c.fx.reduce((n, d) => n + (KINDS[d.kind]?.late?.(this.ctx.sampleRate) ?? 0), 0))); }
   /** Lines up every clip so that `from` on the timeline sounds at `at`. */
   start(p: Project, from: number, at: number, on = false) {
@@ -190,16 +199,18 @@ export class Rig {
     }
   }
   /** One clip, so that `from` on the timeline sounds at `at`. */
-  private lay(track: Track, c0: Piece, from: number, at: number, tracks?: Track[]) {
-    const ctx = this.ctx, strip = this.strips.get(track.id)!, most = this.lateOf(track); let c = c0, cold: string | undefined; if (c.notes) { if (tracks && !heard(track, tracks)) return; const b = this.live ? this.frost?.of(track, c) : undefined; if (!b) return; cold = this.nameOf(c); c = { ...c, buffer: b, from: 0, to: b.duration, fadeIn: 0, fadeOut: 0, gain: 0, fx: [], keys: undefined, fns: undefined }; }
-    const len = lengthOf(c), skip = Math.max(0, from - c.start); if (skip >= len) return;
+  lay(track: Track, c0: Piece, from: number, at: number, tracks?: Track[]): Bit | undefined {
+    const ctx = this.ctx, strip = this.strips.get(track.id)!, most = this.lateOf(track); let c = c0, cold: string | undefined; if (c.notes) { if (tracks && !heard(track, tracks)) return undefined; const b = this.live ? this.frost?.of(track, c) : undefined; if (!b) return undefined; cold = this.nameOf(c); c = { ...c, buffer: b, from: 0, to: b.duration, fadeIn: 0, fadeOut: 0, gain: 0, fx: [], keys: undefined, fns: undefined }; }
+    const len = lengthOf(c), skip = Math.max(0, from - c.start); if (skip >= len) return undefined;
     const src = ctx.createBufferSource(), shape = ctx.createGain(), when = (local: number) => at + c.start + local - from, vol = ctx.createGain(); vol.gain.value = ampOf(c); src.buffer = c.buffer; src.connect(shape);
     const level = (local: number) => Math.max(0, Math.min(c.fadeIn ? local / c.fadeIn : 1, c.fadeOut ? (len - local) / c.fadeOut : 1, 1));
     shape.gain.setValueAtTime(level(skip), when(skip)); for (const p of [c.fadeIn, len - c.fadeOut, len]) if (p > skip && (c.fadeIn || c.fadeOut)) shape.gain.linearRampToValueAtTime(level(p), when(p));
     const gate = ctx.createGain(), cut = ctx.createGain(); shape.connect(vol).connect(gate); if (this.live && skip > 0) { gate.gain.setValueAtTime(0, when(skip)); gate.gain.linearRampToValueAtTime(1, when(skip) + 0.004); }
     let end: AudioNode = gate, chain: Chain | undefined, hold: DelayNode | undefined; if (c.fx.length) { chain = new Chain(ctx, this.units); chain.sync(c.fx); gate.connect(chain.input); end = chain.output; }
-    const wait = most - (chain?.late ?? 0); if (wait > 0) { hold = ctx.createDelay(1); hold.delayTime.value = wait / ctx.sampleRate; end.connect(hold); end = hold; } end.connect(cut).connect(strip.clips); const into = c.from + skip - (c.zero ?? 0); if (into >= 0) src.start(when(skip), into, len - skip); else src.start(when(skip) - into, 0, Math.max(0, len - skip + into)); this.bits.push({ of: c.id, track: track.id, vol, src, shape, gate, cut, chain, hold, ...(cold && { cold, done: at + c0.start + c0.to - c0.from - from }) });
+    const wait = most - (chain?.late ?? 0); if (wait > 0) { hold = ctx.createDelay(1); hold.delayTime.value = wait / ctx.sampleRate; end.connect(hold); end = hold; } end.connect(cut).connect(strip.clips); const into = c.from + skip - (c.zero ?? 0); if (into >= 0) src.start(when(skip), into, len - skip); else src.start(when(skip) - into, 0, Math.max(0, len - skip + into)); const bit: Bit = { of: c.id, track: track.id, vol, src, shape, gate, cut, chain, hold, ...(cold && { cold, done: at + c0.start + c0.to - c0.from - from }) }; this.bits.push(bit); return bit;
   }
+  /** Clips that are over. */
+  lose(l: Bit[]) { this.bits = this.bits.filter((b) => !l.includes(b)); this.drop(l); }
   private drop(l: Bit[]) { for (const b of l) { try { b.src.stop(); } catch { /* over already */ } b.src.disconnect(); b.shape.disconnect(); b.vol.disconnect(); b.gate.disconnect(); b.cut.disconnect(); b.chain?.die(); b.hold?.disconnect(); } }
   /** Lets go of every sound after an export. A browser keeps a finished mix for good while a clip in it has not come to its end, once plugins were loaded. */
   over() { this.units.forEach((u) => u.guts.stop?.()); this.strips.forEach((s) => s.insts.forEach((v) => v.box.die())); this.bits.forEach((b) => { b.src.disconnect(); b.src.buffer = null; }); this.bits = []; }
@@ -220,8 +231,10 @@ export class Rig {
 
 /** How long an instrument sounds on once the last key is let go. */
 const tailOf = (p: Record<string, number>) => Math.min(12, Math.max(p.e1_r ?? 0.6, 0.3) + (p.ring ? Math.min(6, p.ring) : 0) + (p.room > 0 ? p.room_time : 0) + (p.echo > 0 ? 1 + p.echo_back * 5 : 0));
+/** A plugin of an older project may lack a knob that is counted here. */
+const sure = (n?: number) => (Number.isFinite(n) ? n! : 1);
 /** How long things ring on after the last clip. */
-export const ring = (p: Project) => { const top = (d: Device) => (d.keys ? { ...d.p, ...Object.fromEntries(Object.entries(d.keys).map(([id, l]) => [id, Math.max(...l.map((k) => k.v))])) } : d.p), of = (l: Device[]) => l.reduce((n, d) => n + (d.on ? KINDS[d.kind]?.tail?.(top(d)) ?? 0 : 0), 0); return Math.min(15, of(p.master.fx) + Math.max(0, ...p.tracks.map((t) => Math.max(0, ...(t.inst ?? []).map((d) => (d.on ? tailOf(top(d)) : 0))) + of(t.fx) + Math.max(0, ...t.clips.map((c) => of(c.fx)))))); };
+export const ring = (p: Project) => { const top = (d: Device) => (d.keys ? { ...d.p, ...Object.fromEntries(Object.entries(d.keys).map(([id, l]) => [id, Math.max(...l.map((k) => k.v))])) } : d.p), of = (l: Device[]) => l.reduce((n, d) => n + (d.on ? sure(KINDS[d.kind]?.tail?.(top(d))) : 0), 0); return Math.min(15, of(p.master.fx) + Math.max(0, ...p.tracks.map((t) => Math.max(0, ...(t.inst ?? []).map((d) => (d.on ? sure(tailOf(top(d))) : 0))) + of(t.fx) + Math.max(0, ...t.clips.map((c) => of(c.fx)))))); };
 
 /** Everything that can be heard, as one stereo recording. */
 export async function mixdown(project: Project, from = 0, to?: number, rate = getAudioContext().sampleRate): Promise<AudioBuffer> {
@@ -291,15 +304,20 @@ export const unplayed = (k?: Track): k is Checked => forNotes(k) && !k.inst?.len
 /** A pattern on a track: `until` is how far its notes are handed out. */
 export interface Cue { scene: string | null; start: number; until: number }
 export class Player {
+  constructor() { this.mix.onMore = () => { if (!this.mixing && !this.late_ && this.mix.cost && this.light) { this.mix.halt(); } }; this.frost.all = this.slow; this.frost.where = () => ({ t: this.slow && (this.mixing || !this.playing) ? this.mix.front : this.clock.t, playing: this.playing && !this.mixing }); this.reel.onLoud = (n) => { n.port.onmessage = (e) => { if (this.mixing) this.loud = e.data as Loudness; }; }; }
   clock = new Clock(); playing = false; loop = false; range: { a: number; b: number } | null = null; rig?: Rig; loud?: Loudness;
   /** While recording, time runs on past the last clip. */
   open = false; /** What plays patterns: which one on each track, and since when. A track that is there without one keeps still. */ stage = new Map<string, Cue>(); /** Every start of a pattern, so that what was played can be laid on the timeline. */ log: { track: string; scene: string | null; at: number }[] = []; private hears = new Set<() => void>(); /** Ticks along with the beat. */ tick = false; /** A loop is about to start over. */ private turning = false; private ticked = 0;
   onState = () => undefined as void; /** Everything was silenced: whoever plays something past the song ends it too. */ onStill = () => undefined as void;
-  private project = EMPTY; private frost = new Frost(); private raf = 0; private beat = 0; private zero = 0; /** When moving knobs were last turned. */ private seen = 0; private asked = 0; private sig = '';
+  private project = EMPTY; private frost = new Frost(); private mix = new Mix(this.frost); private reel = new Reel(this.mix); /** The finished song plays, and not the instruments themselves. */ private mixing = false; /** The next stretch is still being made. */ waits = false;
+  /** A phone, or a computer that has run late once. It plays a big song from a mix that is made ahead. */ slow = matchMedia('(pointer: coarse)').matches; /** This song was too much for it. */ private late_ = false; private pulse = { at: 0, c: 0, lost: 0 }; private touched = 0; private weighed = 0; private resting = 0;
+ private raf = 0; private beat = 0; private zero = 0; /** When moving knobs were last turned. */ private seen = 0; private asked = 0; private sig = '';
 
-  async boot() { const ctx = getAudioContext(); await ready(ctx); tempo.set(ctx, bpmOf(this.project)); if (!this.rig) { this.rig = new Rig(ctx, true); this.rig.frost = this.frost; this.frost.open(); this.frost.where = () => ({ t: this.clock.t, playing: this.playing }); this.frost.onReady = (k, c) => { if (this.playing && !this.turning && !this.loop) this.rig?.freeze(this.project, k, c); }; this.rig.loud!.port.onmessage = (e) => { this.loud = e.data as Loudness; }; this.rig.sync(allAt(this.project, this.clock.t)); } return this.rig; }
+  async boot() { const ctx = getAudioContext(); await ready(ctx); tempo.set(ctx, bpmOf(this.project)); if (!this.rig) { this.rig = new Rig(ctx, true); this.rig.frost = this.frost; this.frost.open();  this.frost.onReady = (k, c) => { if (this.playing && !this.turning && !this.loop) this.rig?.freeze(this.project, k, c); }; this.rig.loud!.port.onmessage = (e) => { if (!this.mixing) this.loud = e.data as Loudness; }; this.rig.sync(allAt(this.project, this.clock.t)); } return this.rig; }
   load(p: Project) {
-    const was = this.project, sig = `${laid(p)}@${bpmOf(p)}`, same = sig === this.sig; this.project = p; this.sig = sig; this.frost.load(p); if (this.rig) tempo.set(getAudioContext(), bpmOf(p)); this.rig?.sync(allAt(p, this.clock.t)); if (!same && bpmOf(was) !== bpmOf(p) && was.tracks.length) this.clock.set((this.clock.t * bpmOf(was)) / bpmOf(p));
+    const was = this.project, sig = `${laid(p)}@${bpmOf(p)}`, same = sig === this.sig; this.project = p; this.sig = sig; this.frost.open(); this.frost.load(p); if (this.rig) tempo.set(getAudioContext(), bpmOf(p)); this.rig?.sync(allAt(p, this.clock.t)); if (!same && bpmOf(was) !== bpmOf(p) && was.tracks.length) this.clock.set((this.clock.t * bpmOf(was)) / bpmOf(p));
+    const from = this.slow ? this.mix.load(p) : Infinity; if (from !== Infinity) { if (this.mixing && this.playing) { this.mix.at = this.clock.t; this.mix.need(this.soon(), 120, 1); } else { const a = this.weight, n = a.tracks * 100 + a.devices; if (n !== this.weighed) { this.weighed = n; this.mix.peak = 0; this.mix.whole = false; } if (this.late_ || !this.light) { this.mix.need(this.clock.t, 250); if (this.heavy && !this.playing) { this.reel.warm(); this.reel.sleep(); } } } }
+    if (this.mixing && this.playing) { if (bpmOf(was) !== bpmOf(p)) void this.play(); return; }
     if (this.playing && same && this.rig) { const warm = this.rig.thaw(p), other = (k: Track) => { if (warm.has(k.id)) return true; const o = was.tracks.find((x) => x.id === k.id); return !!k.inst && (!o || heard(o, was.tracks) !== heard(k, p.tracks) || !sameNotes(was, p, o, k)); }; if (p.tracks.some(other)) { if (this.turning) void this.play(); else this.rig.renote(p, this.clock.t, other); } }
     if (this.playing && same) this.stage.forEach((c, id) => { const of = (l: Track[]) => l.find((x) => x.id === id), a = of(was.tracks), b = of(p.tracks); if (a?.cells?.[c.scene ?? ''] !== b?.cells?.[c.scene ?? ''] || (a && b && (heard(a, was.tracks) !== heard(b, p.tracks) || of1(a) !== of1(b)))) this.refeed(id); });
     if (this.playing && !same) void this.play(); else if (!same && !totalOf(p.tracks)) this.clock.set(0);
@@ -307,11 +325,53 @@ export class Player {
   /** The track that is picked is always played by its instrument, so that every knob is heard at once. */
   set hot(id: string) { if (this.frost.hot !== id) { this.frost.hot = id; this.frost.wake(); } }
   get ahead() { return this.frost.state; }
-  resetLoud() { this.loud = undefined; this.rig?.loud?.port.postMessage('reset'); }
+  resetLoud() { this.loud = undefined; this.reel.loud?.port.postMessage('reset'); this.rig?.loud?.port.postMessage('reset'); }
+  /** Whether this song is played from the mix made ahead. A few tracks are no trouble for a phone, and then every knob is heard at once. How much a song takes is known once it was made: a small one after a moment, a big one after all of it. */
+  private get heavy() { if (!this.slow || this.stage.size || this.mix.broken) return false; if (this.open && this.mix.covered(this.clock.t) !== Infinity) return false; if (this.late_) return true; const { devices, tracks } = this.weight; return tracks > 0 && !this.light && (!this.tiny || (tracks > 2 && this.mix.cost > 0)); }
+  private get tiny() { const { devices, tracks } = this.weight; return devices <= 9 && tracks <= 5; }
+  private get light() { const m = this.mix; if (this.tiny ? !m.cost : !m.whole) return false; return Math.max(m.peak, m.whole ? 0 : m.cost) * 3.2 + this.frost.cost(this.frost.hot) * 1.4 + 0.1 < 0.42; }
+  private get weight() { const l = this.project.tracks.filter((k) => k.bus || k.inst?.length || k.clips.length); return { tracks: l.length, devices: this.project.master.fx.length + l.reduce((n, k) => n + k.fx.length + (k.inst?.length ?? 0), 0) }; }
+  /** Where a change can take over: far enough ahead to be made in time. */
+  private soon() { const p = this.mix.pace; return this.clock.t + (this.waits ? 0 : p > 6 ? 0.35 : p > 2 ? 0.7 : 1.2); }
+  /** Plays the finished sound. What is missing is waited for, as a gap is better than noise. */
+  private roll(from: number) {
+    const ask = ++this.asked, total = totalOf(this.project.tracks), ctx = this.reel.open(); if (!total && !this.open) { this.stop(); return; } if (!this.open && from >= total - 0.01) from = 0;
+    cancelAnimationFrame(this.raf); clearInterval(this.beat); if (!this.mixing) { this.rig?.silence(); this.mixing = true; } this.quiet(); this.turning = false; let pos = from, said = 0, seen = -1, since = performance.now(); this.waits = !this.mix.enough(from); if (this.waits) this.reel.hush(); this.mix.need(from); this.clock.set(from); this.playing = true; this.onState();
+    const loop = () => { const end = totalOf(this.project.tracks), a = this.range?.a ?? 0, b = Math.min(this.range?.b ?? end, end); return this.loop && !this.open && pos < b && b - a > 0.05 ? { a, b } : null; }; let round = loop(); this.ticked = Math.ceil(from / this.unit() - 1e-3); if (!this.waits) this.reel.play(from, ctx.currentTime + 0.03, round);
+    const step = () => {
+      if (ask !== this.asked) return; const end = totalOf(this.project.tracks), now = ctx.currentTime;
+      if (this.waits) { this.mix.at = pos; if (!this.mix.enough(pos)) { /* Should nothing come of it, the instruments play after all. */ const c = this.mix.covered(pos) + this.mix.cost; if (c !== seen) { seen = c; since = performance.now(); } else if (this.mix.broken || performance.now() - since > 15000) { this.mix.broken = true; void this.play(pos); return; } if (performance.now() - said > 200) { said = performance.now(); this.mix.need(pos); this.onState(); } return; } this.waits = false; round = loop(); this.reel.play(pos, now + 0.03, round); this.ticked = Math.ceil(pos / this.unit() - 1e-3); this.onState(); return; }
+      const t = this.reel.where(); if (t < pos - 0.05) this.ticked = Math.ceil(t / this.unit() - 1e-3); pos = t; this.zero = now - t; this.mix.at = t; if (performance.now() - said > 500) { said = performance.now(); if (!this.reel.stale) this.mix.need(t); }
+      const want = loop(); if (want?.a !== round?.a || want?.b !== round?.b) { round = want; if (!this.reel.stale || this.mix.enough(t + 0.05)) this.reel.play(t + 0.04, now + 0.04, round); }
+      // A change was made: the new sound takes over where enough of it is there.
+      if (this.reel.stale && this.mix.enough(t + 0.08)) { this.reel.play(t + 0.08, now + 0.08, round); } else if (this.reel.stale && this.mix.front < t && !this.mix.covered(t + 0.1)) this.mix.need(this.soon(), 0, 0.5);
+      const left = this.reel.pump(); if (left < 0.12 && t < end - 0.05 && (!round || t < round.b - 0.05)) { this.reel.hush(0, 0.05); this.waits = true; this.mix.need(t); this.onState(); return; }
+      if (this.tick) this.beats(t, round ? round.b : Infinity); else this.ticked = Math.ceil(t / this.unit()); if (t >= end && !this.open && !round) { this.stop(true); this.clock.set(0); return; } this.clock.set(t);
+    };
+    const tick = () => { step(); if (ask === this.asked) this.raf = requestAnimationFrame(tick); }; this.beat = window.setInterval(step, 100); this.raf = requestAnimationFrame(tick);
+  }
+  /** Rests the live instruments when nobody has touched them for a while, as even a silent studio takes work. */
+  private quiet(ms = 1000) { clearTimeout(this.resting); this.resting = window.setTimeout(() => { if (!this.mixing || !this.rig) return; const c = getAudioContext(); if (performance.now() - Math.max(this.touched, this.rig.touched) < 20000) { this.quiet(5000); return; } if (c.state === 'running') void c.suspend(); this.quiet(5000); }, ms); }
+  /** The song plays without the instruments, so they are only woken when one is touched. */
+  get apart() { return this.mixing && this.playing; }
+  /** Notices when the sound falls behind the clock on the wall, which is what a crackle is, and changes over to the mix made ahead. */
+  private listen(ctx: AudioContext, t: number) {
+    const now = performance.now() / 1000, c = ctx.currentTime, p = this.pulse; if (!p.at || now - p.at > 4 || c < p.c) { this.pulse = { at: now, c, lost: 0 }; return; } if (now - p.at < 1) return; const lost = now - p.at - (c - p.c); this.pulse = { at: now, c, lost: lost > 0.04 ? p.lost + lost : p.lost * 0.7 }; if (this.pulse.lost < 0.12 || this.stage.size || this.open || this.late_) return;
+    this.late_ = true; if (!this.slow) { this.slow = true; this.frost.all = true; this.mix.load(this.project); } this.mix.need(t);
+  }
+  /** What a track, or everything, sounds like right now, for meters and pictures. */
+  ear(id?: string): Ear | undefined { if (this.mixing && (this.playing || this.reel.on)) { if (!id) return this.reel.tap; let l = this.levels.get(id); if (!l) this.levels.set(id, (l = { peaks: () => this.reel.level(id) })); return l; } return id ? this.rig?.strips.get(id)?.tap : this.rig?.tap; }
+  private levels = new Map<string, Ear>();
+  /** How much of what a song needs to begin is there, while it waits. */
+  get share() { return this.waits ? this.mix.part(this.clock.t) : 1; }
+  /** The song as an export has it, for tests. */ mixdown(from: number, to: number) { return mixdown(this.project, from, to, this.mix.rate); }
+  /** What plays the song now, for tests. */
+  get how() { return { mixing: this.mixing, waits: this.waits, slow: this.slow, late: this.late_, cost: this.mix.cost, pace: this.mix.pace, slabs: this.mix.slabs.size, ctx: this.mixing ? this.reel.ctx : getAudioContext() }; }
   async play(from = this.clock.t) {
+    if (this.heavy) { this.roll(from); return; } if (this.mixing) { this.reel.hush(); this.mixing = this.waits = false; clearTimeout(this.resting); }
     const ask = ++this.asked, ctx = getAudioContext(), rig = await this.boot(); if (ctx.state === 'suspended') await ctx.resume(); if (ask !== this.asked) return;
     const total = totalOf(this.project.tracks), staged = this.stage.size > 0; if (!total && !this.open && !staged) { this.stop(); return; }
-    cancelAnimationFrame(this.raf); rig.settle(); rig.hush(); if (!this.open && !staged && from >= total - 0.01) from = 0; rig.staged = new Set(this.stage.keys()); rig.sync(allAt(this.project, from)); const at = ctx.currentTime + 0.04, late = rig.late / ctx.sampleRate; this.zero = at - from + late; rig.start(allAt(this.project, from), from, at); this.stage.forEach((c) => { const bar = this.bar(); c.start = Math.floor(from / bar + 1e-6) * bar; c.until = c.start; }); this.pump(from, true); this.seen = 0; this.clock.set(from);
+    cancelAnimationFrame(this.raf); rig.settle(); rig.hush(); if (!this.open && !staged && from >= total - 0.01) from = 0; rig.staged = new Set(this.stage.keys()); rig.sync(allAt(this.project, from)); const at = ctx.currentTime + 0.04, late = rig.late / ctx.sampleRate; this.zero = at - from + late; rig.start(allAt(this.project, from), from, at); this.stage.forEach((c) => { const bar = this.bar(); c.start = Math.floor(from / bar + 1e-6) * bar; c.until = c.start; }); this.pump(from, true); this.seen = 0; this.pulse = { at: 0, c: 0, lost: 0 }; this.clock.set(from);
     if (!this.playing) { this.playing = true; this.onState(); }
     // Screen frames pause in a hidden tab, so a timer keeps time as well.
     let next: { a: number; b: number } | null = null; this.turning = false; this.ticked = Math.ceil(from / this.unit() - 1e-3);
@@ -323,7 +383,7 @@ export class Player {
         if (!next && t < b && t > b - 0.3) { next = { a, b }; this.turning = true; rig.again(allAt(this.project, a), a, Math.max(ctx.currentTime + 0.005, this.zero - late + b)); }
         if (t >= b) { if (!next) { void this.play(a); return; } this.zero += b - a; from = a; next = null; this.turning = false; this.ticked = Math.ceil(a / this.unit() - 1e-3); this.clock.set(Math.max(a, ctx.currentTime - this.zero)); return; }
       }
-      if (this.stage.size) this.pump(t);
+      if (this.stage.size) this.pump(t); if (!document.hidden) this.listen(ctx, t); if (this.late_ && !this.stage.size && !this.open && this.mix.enough(t + 0.2)) { void this.play(t); return; }
       if (this.tick) this.beats(t, next ? next.b : Infinity); else this.ticked = Math.ceil(t / this.unit());
       if (t >= end && !this.open && !this.stage.size) { this.stop(true); this.clock.set(0); return; }
       this.clock.set(t);
@@ -352,26 +412,26 @@ export class Player {
   }
   /** Starts a pattern on some tracks on the next bar, or at once while nothing plays. Null brings a track to rest. */
   launch(list: { track: string; scene: string | null }[], only = false) {
-    const live = this.playing && !!this.rig, bar = this.bar(), t = this.clock.t, at = live ? Math.ceil((t + 0.08) / bar) * bar : 0; if (only) for (const id of this.stage.keys()) if (!list.some((x) => x.track === id)) list = [...list, { track: id, scene: null }]; if (!live) this.log = [];
+    const live = this.playing && !!this.rig && !this.mixing, on = this.playing, bar = this.bar(), t = this.clock.t, at = on ? Math.ceil((t + 0.08) / bar) * bar : 0; if (only) for (const id of this.stage.keys()) if (!list.some((x) => x.track === id)) list = [...list, { track: id, scene: null }]; if (!live) this.log = [];
     for (const { track, scene } of list) { this.stage.set(track, { scene, start: at, until: at }); this.log.push({ track, scene, at }); if (live) { this.rig!.staged.add(track); this.rig!.feed(track, [], this.zero - this.rig!.late / getAudioContext().sampleRate + at, true); } }
-    this.told(); if (live) this.pump(t); else void this.play(0);
+    this.told(); if (live) this.pump(t); else void this.play(on ? t : 0);
   }
   /** Back to what lies on the timeline. */
   song() { if (!this.stage.size) return; this.stage.clear(); if (this.rig) this.rig.staged = new Set(); this.told(); if (this.playing) void this.play(); }
   private unit() { return beatOf(this.project) * (4 / (this.project.set?.unit ?? 4)); }
   /** Short clicks a little ahead of time, a higher one on every first beat. */
   private beats(t: number, end: number) {
-    const ctx = getAudioContext(), unit = this.unit(), bar = Math.round((barOf(this.project) * beatOf(this.project)) / unit); if (this.ticked * unit < t - 0.2) this.ticked = Math.ceil(t / unit);
-    for (; this.ticked * unit < Math.min(t + 0.25, end - 1e-3); this.ticked++) this.click(Math.max(ctx.currentTime, this.zero + this.ticked * unit), this.ticked % bar === 0);
+    const ctx = this.mixing ? this.reel.open() : getAudioContext(), unit = this.unit(), bar = Math.round((barOf(this.project) * beatOf(this.project)) / unit); if (this.ticked * unit < t - 0.2) this.ticked = Math.ceil(t / unit);
+    for (; this.ticked * unit < Math.min(t + 0.25, end - 1e-3); this.ticked++) this.click(Math.max(ctx.currentTime, this.zero + this.ticked * unit), this.ticked % bar === 0, ctx);
   }
   /** One bar of clicks before something begins. */
   async count() { const ctx = getAudioContext(), ask = ++this.asked; if (ctx.state === 'suspended') await ctx.resume(); const unit = this.unit(), n = Math.round(this.bar() / unit), t = ctx.currentTime + 0.05; for (let i = 0; i < n; i++) this.click(t + i * unit, !i); await new Promise((r) => setTimeout(r, (n * unit + 0.01) * 1000)); return ask === this.asked; }
   private clicks?: GainNode;
-  private click(at: number, first: boolean) { const ctx = getAudioContext(), o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = first ? 1580 : 1050; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.32, at + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05); if (!this.clicks) { this.clicks = ctx.createGain(); this.clicks.connect(ctx.destination); } o.connect(g).connect(this.clicks); o.start(at); o.stop(at + 0.06); }
+  private click(at: number, first: boolean, ctx = getAudioContext()) { if (this.clicks && this.clicks.context !== ctx) { this.clicks.disconnect(); this.clicks = undefined; } const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = first ? 1580 : 1050; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.32, at + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05); if (!this.clicks) { this.clicks = ctx.createGain(); this.clicks.connect(ctx.destination); } o.connect(g).connect(this.clicks); o.start(at); o.stop(at + 0.06); }
   /** Ends all sound at once. A song that came to its end by itself may ring out. */
-  stop(rings = false) { this.asked++; cancelAnimationFrame(this.raf); clearInterval(this.beat); const c = this.clicks; if (c) { this.clicks = undefined; c.gain.setTargetAtTime(0, getAudioContext().currentTime, 0.003); setTimeout(() => c.disconnect(), 60); } if (rings) this.rig?.hush(); else { this.rig?.silence(); this.onStill(); } if (this.playing) { this.playing = false; this.onState(); } }
+  stop(rings = false) { this.asked++; cancelAnimationFrame(this.raf); clearInterval(this.beat); const c = this.clicks; if (c) { this.clicks = undefined; c.gain.setTargetAtTime(0, c.context.currentTime, 0.003); setTimeout(() => c.disconnect(), 60); } if (this.mixing) { if (!rings) this.reel.hush(); this.waits = false; this.reel.sleep(rings ? 15000 : 3000); } if (rings) { if (!this.mixing) this.rig?.hush(); } else { this.rig?.silence(); this.onStill(); } if (this.playing) { this.playing = false; this.onState(); } }
   toggle() { if (this.playing) this.stop(); else void this.play(); }
-  seek(t: number) { this.clock.set(Math.max(0, t)); if (this.playing) void this.play(); }
+  seek(t: number) { this.clock.set(Math.max(0, t)); if (this.playing) void this.play(); else if (this.slow) { this.reel.hush(); if (this.late_ || !this.light) this.mix.need(this.clock.t, 200); } }
   /** Leaving the studio. */
-  close() { this.stop(); this.frost.close(); this.rig?.quit(); this.rig = undefined; }
+  close() { this.stop(); clearTimeout(this.resting); if (this.mixing && getAudioContext().state === 'suspended') void getAudioContext().resume(); this.mix.quit(); this.reel.quit(); this.mixing = false; this.frost.close(); this.rig?.quit(); this.rig = undefined; }
 }

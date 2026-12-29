@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useSyncExternalStore } fr
 import type { Fn, Key } from '../media/keys';
 import { shiftOf, type Spot } from './auto';
 import type { Device, Param } from './devices';
-import type { Cell, Loudness, Piece, Player, Project, Rig, Settings, Tap, Track } from './mixer';
+import type { Cell, Loudness, Piece, Player, Project, Rig, Settings, Ear, Track } from './mixer';
 import type { Own } from './synth/instruments';
 import type { Note } from './time';
 import { clamp } from '../media/small';
@@ -17,7 +17,9 @@ export type Aim = 'clip' | 'track' | 'master';
 export interface Sound { id: string; name: string; buffer: AudioBuffer }
 
 /** What plays the project: the player here, or that of the video studio. */
-export interface Deck { clock: Clock; readonly playing: boolean; seek(t: number): void; stop(): void; rig?: Rig; loud?: Loudness; resetLoud(): void }
+export interface Deck { clock: Clock; readonly playing: boolean; seek(t: number): void; stop(): void; rig?: Rig; loud?: Loudness; resetLoud(): void; ear?: (id?: string) => Ear | undefined }
+/** What a track, or everything, sounds like right now. */
+export const earOf = (d: Deck, id?: string): Ear | undefined => (d.ear ? d.ear(id) : id ? d.rig?.strips.get(id)?.tap : d.rig?.tap);
 /** What every panel shares. A panel keeps only its own view, such as its zoom, so two of the same kind can look at different things. */
 export interface Studio {
   project: Project; player: Deck; playing: boolean; theme: string; compact: boolean; busy: boolean; snap: boolean; setSnap: (v: boolean) => void;
@@ -72,10 +74,10 @@ let last: Aim = 'track'; const hear = new Set<() => void>();
 export const setLastAim = (a: Aim) => { if (a !== last) { last = a; hear.forEach((f) => f()); } };
 export const useLastAim = () => useSyncExternalStore((f) => { hear.add(f); return () => hear.delete(f); }, () => last);
 /** Whose plugins a rack shows. Its home is the id of a clip or a track, or the master. */
-export function aimed(s: Studio, aim: Aim): { home: string; name: string; hue?: string; fx: Device[]; tap?: Tap } | null {
-  if (aim === 'master') return { home: MASTER, name: 'Master', fx: s.project.master.fx, tap: s.player.rig?.tap };
-  if (aim === 'clip') return s.clip && !s.clip.notes ? { home: s.clip.id, name: s.clip.name, hue: s.track?.hue, fx: s.clip.fx, tap: s.player.rig?.strips.get(s.track?.id ?? '')?.tap } : null;
-  return s.track ? { home: s.track.id, name: s.track.name, hue: s.track.hue, fx: s.track.fx, tap: s.player.rig?.strips.get(s.track.id)?.tap } : null;
+export function aimed(s: Studio, aim: Aim): { home: string; name: string; hue?: string; fx: Device[]; tap?: Ear } | null {
+  if (aim === 'master') return { home: MASTER, name: 'Master', fx: s.project.master.fx, tap: earOf(s.player) };
+  if (aim === 'clip') return s.clip && !s.clip.notes ? { home: s.clip.id, name: s.clip.name, hue: s.track?.hue, fx: s.clip.fx, tap: s.track && earOf(s.player, s.track.id) } : null;
+  return s.track ? { home: s.track.id, name: s.track.name, hue: s.track.hue, fx: s.track.fx, tap: earOf(s.player, s.track.id) } : null;
 }
 
 /** One plugin that a rack should show. A rack that opens because of it still hears it. */

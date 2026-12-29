@@ -19,6 +19,8 @@ const still = async (page: Page, what: string, wait = SOON, least = 700) => { aw
 const rings = async (page: Page, what: string) => { await expect.poll(() => down(page), { message: `${what}: a key stays down`, timeout: 1500 }).toBe(0); await expect.poll(() => loudest(page, 120), { message: `${what}: a sound stays`, timeout: 6000 }).toBeLessThan(NONE); };
 test.beforeEach(async ({ page }) => { await page.addInitScript(ear); });
 
+/** The song is made ahead of the playhead, as for a device that cannot keep up. */
+const slow = (page: Page) => page.evaluate(() => { const pl = window.A().player; pl.slow = pl.late_ = pl.frost.all = true; pl.mix.load(window.A().project); pl.mix.need(0); });
 const song = async (page: Page, name = 'Lo-fi') => { await page.getByRole('button', { name: new RegExp(`^${name}`) }).click(); await expect.poll(() => page.evaluate(() => window.A().project.tracks.length)).toBeGreaterThan(2); };
 /** Long echoes and halls on a track, on the master and inside an instrument. */
 const wet = (page: Page) => page.evaluate(() => {
@@ -41,24 +43,26 @@ const roll = async (page: Page, preset = { kind: 'wave', name: 'Soft poly', p: {
 const noteAt = (page: Page) => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('canvas[aria-label^="Notes of"]')!, r = c.getBoundingClientRect(), g = c.getContext('2d')!, k = c.width / r.width, d = g.getImageData(0, 0, c.width, c.height).data, hue = window.A().project.tracks[0].hue as string, n = hue.match(/\w\w/g)!.map((x) => parseInt(x, 16)); const l: [number, number][] = []; for (let y = Math.round(30 * k); y < c.height * 0.8; y += 2) for (let x = Math.round(80 * k); x < c.width; x += 2) { const i = (y * c.width + x) * 4; if (Math.abs(d[i] - n[0]) + Math.abs(d[i + 1] - n[1]) + Math.abs(d[i + 2] - n[2]) < 90) l.push([x / k, y / k]); } const mid = (i: 0 | 1) => { const s = l.map((p) => p[i]).sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; }; return { x: r.x + mid(0), y: r.y + mid(1), n: l.length }; });
 
 at(['desktop', 'upright'], () => {
-  test('pausing ends everything at once, echoes and halls too, and going on does not bring them back', async ({ aud: page }) => {
-    await song(page); await wet(page); await page.waitForTimeout(300); await toggle(page); await expect.poll(() => playing(page)).toBe(true); await page.waitForTimeout(2600); expect(await loudest(page, 300), 'the song is heard').toBeGreaterThan(0.02);
-    await toggle(page); await expect.poll(() => playing(page)).toBe(false); await still(page, 'after pausing');
-    // With every track silenced, all that could be heard now is what was left in an effect.
-    await page.evaluate(() => { const a = window.A(); a.project.tracks.forEach((k: any) => a.patchTrack(k.id, { muted: true })); }); await page.waitForTimeout(150); await toggle(page); await expect.poll(() => playing(page)).toBe(true); expect(await loudest(page, 900), 'an old echo after going on').toBeLessThan(NONE); await toggle(page);
-    await page.evaluate(() => { const a = window.A(); a.project.tracks.forEach((k: any) => a.patchTrack(k.id, { muted: false })); }); await page.waitForTimeout(150); await toggle(page); await page.waitForTimeout(500); expect(await loudest(page, 900), 'the song goes on').toBeGreaterThan(0.02); await toggle(page); await still(page, 'after pausing again');
-  });
-  test('pausing and playing in quick turns always ends as it should', async ({ aud: page }) => {
-    await song(page, 'House'); await wet(page); await page.waitForTimeout(300); await page.evaluate(async () => { const p = window.A().player; for (let i = 0; i < 7; i++) { p.toggle(); await new Promise((r) => setTimeout(r, i % 2 ? 15 : 120)); } }); await page.waitForTimeout(700); expect(await playing(page)).toBe(true); expect(await loudest(page, 900), 'it plays').toBeGreaterThan(0.02);
-    await page.evaluate(() => window.A().player.stop()); await still(page, 'after the last pause');
-  });
+  for (const how of ['', 'made ahead: ']) {
+    test(`${how}pausing ends everything at once, echoes and halls too, and going on does not bring them back`, async ({ aud: page }) => {
+      await song(page); await wet(page); if (how) await slow(page); await page.waitForTimeout(300); await toggle(page); await expect.poll(() => playing(page)).toBe(true); await page.waitForTimeout(2600); expect(await loudest(page, 300), 'the song is heard').toBeGreaterThan(0.02);
+      await toggle(page); await expect.poll(() => playing(page)).toBe(false); await still(page, 'after pausing');
+      // With every track silenced, all that could be heard now is what was left in an effect.
+      await page.evaluate(() => { const a = window.A(); a.project.tracks.forEach((k: any) => a.patchTrack(k.id, { muted: true })); }); await page.waitForTimeout(150); await toggle(page); await expect.poll(() => playing(page)).toBe(true); expect(await loudest(page, 900), 'an old echo after going on').toBeLessThan(NONE); await toggle(page);
+      await page.evaluate(() => { const a = window.A(); a.project.tracks.forEach((k: any) => a.patchTrack(k.id, { muted: false })); }); await page.waitForTimeout(150); await toggle(page); await page.waitForTimeout(500); expect(await loudest(page, 900), 'the song goes on').toBeGreaterThan(0.02); await toggle(page); await still(page, 'after pausing again');
+    });
+    test(`${how}pausing and playing in quick turns always ends as it should`, async ({ aud: page }) => {
+      await song(page, 'House'); await wet(page); if (how) await slow(page); await page.waitForTimeout(300); await page.evaluate(async () => { const p = window.A().player; for (let i = 0; i < 7; i++) { p.toggle(); await new Promise((r) => setTimeout(r, i % 2 ? 15 : 120)); } }); await page.waitForTimeout(700); expect(await playing(page)).toBe(true); expect(await loudest(page, 900), 'it plays').toBeGreaterThan(0.02);
+      await page.evaluate(() => window.A().player.stop()); await still(page, 'after the last pause');
+    });
+    test(`${how}a song that comes to its end rings out`, async ({ aud: page }) => {
+      await song(page); await wet(page); if (how) await slow(page); const end = await page.evaluate(() => { const a = window.A(), t = Math.max(...a.project.tracks.flatMap((k: any) => k.clips.map((c: any) => c.start + c.to - c.from))); a.player.seek(t - 1.2); return t; }); expect(end).toBeGreaterThan(2); await toggle(page); await expect.poll(() => playing(page), { timeout: 6000 }).toBe(false); expect(await loudest(page, 300), 'its hall').toBeGreaterThan(1e-3);
+    });
+  }
   test('pausing ends launched patterns, the metronome, held keys and a sound that is tried out', async ({ aud: page }) => {
     await song(page, 'House'); await page.evaluate(() => { const a = window.A(), b = a.band; b.setTick(true); b.player.launch(a.project.tracks.filter((k: any) => k.cells && Object.keys(k.cells).length).map((k: any) => ({ track: k.id, scene: Object.keys(k.cells)[0] })), true); }); await page.waitForTimeout(1500);
     await page.evaluate(() => { const b = window.A().band; b.strike(60, 0.9, window.A().project.tracks[1].id); b.strike(64, 0.9, window.A().project.tracks[1].id); b.strike(60, 0.9, window.A().project.tracks[2].id); }); await page.waitForTimeout(300); expect(await loudest(page, 400)).toBeGreaterThan(0.02);
     await page.evaluate(() => window.A().player.stop()); await still(page, 'patterns, clicks and keys'); expect(await down(page), 'no key stays down').toBe(0);
-  });
-  test('a song that comes to its end rings out', async ({ aud: page }) => {
-    await song(page); await wet(page); const end = await page.evaluate(() => { const a = window.A(), t = Math.max(...a.project.tracks.flatMap((k: any) => k.clips.map((c: any) => c.start + c.to - c.from))); a.player.seek(t - 1.2); return t; }); expect(end).toBeGreaterThan(2); await toggle(page); await expect.poll(() => playing(page), { timeout: 6000 }).toBe(false); expect(await loudest(page, 300), 'its hall').toBeGreaterThan(1e-3);
   });
 });
 

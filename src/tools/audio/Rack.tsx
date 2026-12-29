@@ -12,7 +12,7 @@ import { deviceAt, find, glides, varied, type Spot } from './auto';
 import { Moves } from './Automation';
 import { BANDS, EFFECTS, KINDS, kept, newDevice, paramsOf, type Device, type Param } from './devices';
 import { noisePrint } from './dsp';
-import { unplayed, MASTER, type Tap, type Track } from './mixer';
+import { unplayed, MASTER, type Ear, type Track } from './mixer';
 import { GraphBody } from './Graph';
 import { InstCard } from './Inst';
 import { PickSound, PickTrack, playedWith } from './PickTrack';
@@ -49,13 +49,13 @@ const Control: React.FC<{ q: Param; v: number; on: (v: number) => void; at: Spot
 /** Frequencies along the bottom of a picture. */
 export function rule(g: CanvasRenderingContext2D, w: number, h: number, line: string, ink: string) { g.lineWidth = 1; g.font = '400 10px Lexend, sans-serif'; g.textAlign = 'center'; for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = Math.round(freqTo(f) * w) + 0.5; g.strokeStyle = line; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h - 15); g.stroke(); g.fillStyle = ink; g.fillText(hz(f), x, h - 4); } }
 /** How loud the sound is now at each spot from low to high, 0 to 1. */
-export function heights(tap: Tap, n: number, data: Uint8Array<ArrayBuffer>) { tap.f.getByteFrequencyData(data); const k = tap.f.fftSize / tap.f.context.sampleRate, out = new Float32Array(n); for (let i = 0; i < n; i++) { const a = freqAt(i / n) * k, b = freqAt((i + 1) / n) * k, j = Math.floor(a), t = a - j; let v = (data[j] ?? 0) * (1 - t) + (data[j + 1] ?? 0) * t; for (let q = j + 1; q < b; q++) v = Math.max(v, data[q] ?? 0); out[i] = v / 255; } return out; }
+export function heights(f: AnalyserNode, n: number, data: Uint8Array<ArrayBuffer>) { f.getByteFrequencyData(data); const k = f.fftSize / f.context.sampleRate, out = new Float32Array(n); for (let i = 0; i < n; i++) { const a = freqAt(i / n) * k, b = freqAt((i + 1) / n) * k, j = Math.floor(a), t = a - j; let v = (data[j] ?? 0) * (1 - t) + (data[j + 1] ?? 0) * t; for (let q = j + 1; q < b; q++) v = Math.max(v, data[q] ?? 0); out[i] = v / 255; } return out; }
 /** The same as a filled hill. */
-export function hill(g: CanvasRenderingContext2D, tap: Tap | undefined, w: number, h: number, data: Uint8Array<ArrayBuffer>) { if (!tap) return; const l = heights(tap, Math.ceil(w / 2) + 1, data); g.beginPath(); g.moveTo(0, h); l.forEach((v, i) => g.lineTo(i * 2, h - v * h * 0.94)); g.lineTo(w, h); g.closePath(); g.fill(); return l; }
+export function hill(g: CanvasRenderingContext2D, tap: Ear | undefined, w: number, h: number, data: Uint8Array<ArrayBuffer>) { if (!tap?.f) return; const l = heights(tap.f, Math.ceil(w / 2) + 1, data); g.beginPath(); g.moveTo(0, h); l.forEach((v, i) => g.lineTo(i * 2, h - v * h * 0.94)); g.lineTo(w, h); g.closePath(); g.fill(); return l; }
 
 const probe: BiquadFilterNode[] = [];
 /** The equaliser's picture: drag a dot for pitch and level, scroll on it for its width. The browser's shelves and cuts lack some controls, so those are not shown. */
-const EqFace: React.FC<{ d: Device; at: Spot; tap?: Tap; set: (p: Record<string, number>, tag?: string) => void }> = ({ d, at: spot0, tap, set }) => {
+const EqFace: React.FC<{ d: Device; at: Spot; tap?: Ear; set: (p: Record<string, number>, tag?: string) => void }> = ({ d, at: spot0, tap, set }) => {
   const ref = useRef<HTMLCanvasElement>(null), [at, setAt] = useState(2), drag = useRef(-1), data = useRef(new Uint8Array(4096)), now = useRef({ d, set }); now.current = { d, set }; const k = KINDS.eq, p = d.p, FOOT = 16;
   const y = (g: number, h: number) => ((24 - g) / 48) * (h - FOOT);
   const spot = (i: number, w: number, h: number) => { const flat = i === 0 || i === 6; return { x: freqTo(p[`f${i}`]) * w, y: y(flat ? 0 : p[`g${i}`], h) }; };
@@ -117,7 +117,7 @@ const CardMenu: React.FC<{ d: Device; home: string; at: number; close: () => voi
 /** A plugin with its knobs where they are right now. */
 function useMoved(d: Device, at: Spot): Device { const s = useStudio(), on = varied(d); useSyncExternalStore(on ? s.player.clock.sub : idle, () => (on ? s.player.clock.t : 0)); if (!on) return d; const f = find(s.project, at); return f ? deviceAt(d, clamp(s.player.clock.t, f.from, f.to) - f.by) : d; }
 const idle = () => () => undefined;
-const Card: React.FC<{ d: Device; home: string; at: number; tap?: Tap; shut: boolean; onShut?: () => void; row: boolean; w: number; h: number }> = ({ d: raw, home, at, tap, shut, onShut, row, w, h }) => {
+const Card: React.FC<{ d: Device; home: string; at: number; tap?: Ear; shut: boolean; onShut?: () => void; row: boolean; w: number; h: number }> = ({ d: raw, home, at, tap, shut, onShut, row, w, h }) => {
   const s = useStudio(), k = KINDS[raw.kind], at0: Spot = { home, dev: raw.id }, d = useMoved(raw, at0), [edge, setEdge] = useState(0);
   const put = (p: Partial<Device>, tag?: string) => s.setFx(home, (l) => l.map((x) => (x.id === d.id ? { ...x, ...p } : x)), tag), set = (p: Record<string, number>, tag?: string) => { const steady = (id: string) => { const q = k.params.find((x) => x.id === id); return !q || !glides(q); }, l = Object.entries(p); if (l.every(([id]) => !steady(id))) s.turn(at0, p, tag); else put({ p: { ...raw.p, ...p } }, tag && `${d.id}${tag}`); };
   const nodes = d.kind === 'patch', shown = k.params.filter((q) => !q.slot);
