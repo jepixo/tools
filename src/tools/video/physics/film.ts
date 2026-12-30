@@ -6,7 +6,7 @@ import { fullOf, still, type Item, type Layer } from '../model';
 import { isNamed, partsOf, type ColourNode } from '../nodes';
 import { isGroup, undone } from '../group';
 import { objectsOf } from '../render/nodes';
-import { HUNG } from '../mesh/nodes';
+import { HUNG, SPEED } from '../mesh/nodes';
 import { drop, type Falls, type Moved } from './falls';
 import { FORCES, JOINTS, RATES } from './nodes';
 import { WIDE, fetchSolver, makeSolver, type Link, type Q4, type Solver, type V3 } from './solver';
@@ -159,8 +159,8 @@ class Run {
   }
   /** Wind and the like, and water. */
   private blow(l: List, time: number) {
-    const w = this.world, r = reader(mapOf(l)), s = this.s!, forces: { kind: number; n: ColourNode }[] = []; for (let i = 1; i <= FORCES; i++) { const n = r.at(w, `o${i}`, 'fireforce'); if (n && r.f(n, 'power') !== 0) forces.push({ kind: opt(n, 'kind'), n }); } const sea = opt(w, 'sea') === 1; if (!forces.length && !sea) return;
-    const all = forces.map(({ kind, n }) => { const power = r.f(n, 'power'), dir = r.v(n, 'dir'), g = kind ? undefined : gusty(dir, power, r.f(n, 'gust'), time * r.f(n, 'pace')); return { kind, pos: r.v(n, 'pos'), dir: g?.dir ?? dir, power: g?.power ?? power, reach: r.f(n, 'radius'), grain: r.f(n, 'grain'), pace: r.f(n, 'pace'), rise: r.f(n, 'rise') }; }), level = sea ? r.f(w, 'level') : 0, flow = sea ? r.v(w, 'flow') : NONE, heavy = sea ? r.f(w, 'lift') : 0, thick = sea ? r.f(w, 'thick') : 0;
+    const w = this.world, r = reader(mapOf(l)), s = this.s!, forces: { kind: number; n: ColourNode }[] = []; for (let i = 1; i <= FORCES; i++) { const n = r.at(w, `o${i}`, 'fireforce'); if (n && r.f(n, 'power') !== 0) forces.push({ kind: opt(n, 'kind'), n }); } const pool = r.at(w, 'pool', 'watersim'), still = pool && [1, 2, 3, 4].map((i) => r.at(pool, `e${i}`, 'wateremit')).find((n) => n && opt(n, 'kind') === 3), sea = !!still || opt(w, 'sea') === 1; if (!forces.length && !sea) return;
+    const all = forces.map(({ kind, n }) => { const power = r.f(n, 'power'), dir = r.v(n, 'dir'), g = kind ? undefined : gusty(dir, power, r.f(n, 'gust'), time * r.f(n, 'pace')); return { kind, pos: r.v(n, 'pos'), dir: g?.dir ?? dir, power: g?.power ?? power, reach: r.f(n, 'radius'), grain: r.f(n, 'grain'), pace: r.f(n, 'pace'), rise: r.f(n, 'rise') }; }), level = still ? r.f(still, 'high') : sea ? r.f(w, 'level') : 0, box = still && r.v(pool!, 'size'), flow = sea ? r.v(w, 'flow') : NONE, heavy = sea ? r.f(w, 'lift') : 0, thick = sea ? r.f(w, 'thick') : 0;
     for (const x of this.recs) {
       if (x.kind !== 'free' || x.late > 0) continue; const o = x.b * WIDE, S = s.state, p: V3 = [S[o], S[o + 1], S[o + 2]], v: V3 = [S[o + 7], S[o + 8], S[o + 9]], push: V3 = [0, 0, 0], area = x.volume ** (2 / 3);
       const wind = (to: V3, k: number) => { const d = to.map((q, i) => q - v[i]) as V3, how = len(d), a = Math.min(0.6 * area * how * k, x.mass / STEP); for (let i = 0; i < 3; i++) push[i] += d[i] * a; }, pull = (d: V3, k: number) => { for (let i = 0; i < 3; i++) push[i] += d[i] * k * x.mass; };
@@ -170,7 +170,7 @@ class Run {
         else if (f.kind === 3) wind(stir(p, f.grain, time * f.pace).map((q) => q * f.power) as V3, k); else if (f.kind === 4) for (let i = 0; i < 3; i++) push[i] -= v[i] * Math.min(1 / STEP, Math.max(0, f.power) * k) * x.mass;
         else { const core = Math.max(0.05, f.reach || 1), h = Math.max(0, d[1]), cx = d[0] - f.dir[0] * h, cz = d[2] - f.dir[2] * h, q = Math.hypot(cx, cz) || 1e-4, turn = f.power * (q < core ? q / core : (core / q) ** 0.6), out = Math.min(1, (4 * core) / q); wind([(-cz / q) * turn - (cx / q) * f.power * 0.45 * out, f.power * f.rise * Math.exp(-((q / (2 * core)) ** 2)), (cx / q) * turn - (cz / q) * f.power * 0.45 * out], k * 3); }
       }
-      if (len(push) > x.mass * 0.02) s.push(x.b, push, p); if (sea && p[1] - Math.cbrt(x.volume) * 3 < level) { if (len(flow) > 0) s.wake(x.b); s.floats(x.b, [0, level, 0], [0, 1, 0], flow, (heavy * 1000 * x.volume) / x.mass, thick, thick * 0.1, STEP); }
+      if (len(push) > x.mass * 0.02) s.push(x.b, push, p); if (sea && p[1] - Math.cbrt(x.volume) * 3 < level && (!box || (Math.abs(p[0]) < box[0] / 2 && Math.abs(p[2]) < box[2] / 2))) { if (len(flow) > 0) s.wake(x.b); s.floats(x.b, [0, level, 0], [0, 1, 0], flow, (heavy * 1000 * x.volume) / x.mass, thick, thick * 0.1, STEP); }
     }
   }
   /** Where all loose things are, straight from the solver. */
@@ -178,10 +178,10 @@ class Run {
 
   /* ---------- reading it ---------- */
   private find(t: number): number { const l = this.times; let lo = 0, hi = l.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (l[m] <= t) lo = m; else hi = m; } return lo; }
-  private told(a: Float32Array, b: Float32Array, k: number, since: number): Map<string, Moved> {
+  private told(a: Float32Array, b: Float32Array, k: number, since: number, span = 0): Map<string, Moved> {
     const out = new Map<string, Moved>(), l = this.rest, seen = new Set<string>(); this.recs.forEach((x, i) => {
       if (x.kind !== 'free' || (since === Infinity ? x.late > 0 : since <= this.lateOf(x))) return; const o = i * 7, at = [0, 1, 2].map((q) => a[o + q] + (b[o + q] - a[o + q]) * k) as V3, turn = between(a, b, o + 3, k);
-      if (!x.part) { const n = mapOf(l).get(x.id); if (n) out.set(x.id, { pos: at, turn: degreesOf(...axesOf(turn)), scale: x.size }); return; }
+      if (!x.part) { const n = mapOf(l).get(x.id); if (n) out.set(x.id, { pos: at, turn: degreesOf(...axesOf(turn)), scale: x.size, ...(span > 0 && { goes: [0, 1, 2].map((q) => (b[o + q] - a[o + q]) / span) as V3 }) }); return; }
       if (seen.has(x.id)) return; seen.add(x.id); const g = shapeOf(l, mapOf(l).get(x.id)!); if (!g) return; const v = new Array<number>(g.mesh.v.length).fill(0); for (const j of this.of.get(x.id)!) { const y = this.recs[j], q = j * 7, [X, Y, Z] = axesOf(between(a, b, q + 3, k)), P = [0, 1, 2].map((e) => a[q + e] + (b[q + e] - a[q + e]) * k), { points, own } = y.part!; for (let e = 0; e < points.length; e++) { const u = own[e * 3], w = own[e * 3 + 1], z = own[e * 3 + 2], to = points[e] * 3; for (let c = 0; c < 3; c++) v[to + c] = P[c] + X[c] * u + Y[c] * w + Z[c] * z; } }
       const { shapes: _, weights: __, ...mesh } = g.mesh; void _; void __; out.set(x.id, { pos: [0, 0, 0], turn: [0, 0, 0], scale: [1, 1, 1], mesh: { ...mesh, v } });
     }); return out;
@@ -190,7 +190,7 @@ class Run {
   private memo?: { t: number; f: Falls };
   /** Everything at a moment that has been reached. */
   at(t: number): Falls {
-    if (this.memo?.t === t && t < this.till) return this.memo.f; const i = this.find(t), n = this.times.length, j = Math.min(n - 1, i + 1), k = j === i ? 0 : Math.min(1, Math.max(0, (t - this.times[i]) / (this.times[j] - this.times[i] || 1))), a = this.frames[i], b = this.frames[j]; if (!a) return NOTHING; const f: Falls = { moved: t <= this.from ? new Map() : this.told(a, b, k, t - this.from), motion: (id, what) => this.motion(id, what, t, i, j, k) }; this.memo = { t, f }; return f;
+    if (this.memo?.t === t && t < this.till) return this.memo.f; const i = this.find(t), n = this.times.length, j = Math.min(n - 1, i + 1), k = j === i ? 0 : Math.min(1, Math.max(0, (t - this.times[i]) / (this.times[j] - this.times[i] || 1))), a = this.frames[i], b = this.frames[j]; if (!a) return NOTHING; const f: Falls = { moved: t <= this.from ? new Map() : this.told(a, b, k, t - this.from, j === i ? 0 : this.times[j] - this.times[i]), motion: (id, what) => this.motion(id, what, t, i, j, k) }; this.memo = { t, f }; return f;
   }
   private motion(id: string, what: number, t: number, i: number, j: number, k: number): number {
     const l = this.of.get(id); if (!l?.length) return 0; const o = l[0] * 7, a = this.frames[i], b = this.frames[j], dt = Math.max(1e-6, this.times[j] - this.times[i]);
@@ -217,7 +217,7 @@ export function laid<T extends { nodes?: ColourNode[] }>(x: T, f: Falls): T {
     const m = f.moved.get(n.id); if (!m) return n; const v = { ...n.v }, own = opt(n, 'kind') === 8, set = (k: string, a: V3) => (['x', 'y', 'z'] as const).forEach((c, i) => { const d = `s.object3d.${k}.${c}`; v[d] = boxed ? undone(l, n.id, d, a[i]) : a[i]; }), { pos: _p, turn: _t, up, aim, body: _b, ...ins } = n.ins ?? {}; void _p; void _t; void _b; let pos = m.pos;
     if (own) { if (m.mesh || up || aim || m.scale.some((q) => Math.abs(q - 1) > 1e-6)) { set('scale', m.scale); delete ins.scale; } if (m.mesh) { const id = `${n.id}~parts`; more.push({ id, kind: 'shade', op: 'mesh3d', from: [], v: {}, mesh: m.mesh, within: n.within }); ins.geo = `${id}:g`; } }
     else { let foot = footOf(l, n); if (m.scale.some((q) => Math.abs(q - 1) > 1e-5)) { const s = r.v(n, 'size').map((q, i) => q * Math.abs(m.scale[i])) as V3; set('size', s); delete ins.size; foot *= Math.abs(m.scale[1]); } pos = [pos[0], pos[1] - foot, pos[2]]; }
-    set('pos', pos); set('turn', m.turn); for (const k of HUNG) delete v[k]; return { ...n, v, ins };
+    set('pos', pos); set('turn', m.turn); m.goes?.forEach((q, i) => { v[SPEED[i]] = q; }); for (const k of HUNG) delete v[k]; return { ...n, v, ins };
   }); return { ...x, nodes: more.length ? [...more, ...nodes] : nodes };
 }
 

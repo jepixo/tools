@@ -2,7 +2,7 @@ import type { ColourNode } from '../nodes';
 import type { Dial } from '../model';
 import type { Choice, Shader, Sock, SockKind } from '../shaders';
 import { towards, type View } from '../fire/look';
-import { learn, lensBy, opt, reader } from '../fire/nodes';
+import { learn, lensBy, opt, reader, standsBy } from '../fire/nodes';
 import type { Net } from '../render/scene';
 import { STILL, carries, degreesOf, goes, points, posed, skinned, times, turnedBy, undo, type Bone, type M34, type Pose } from './bones';
 import { FALLS } from './edit';
@@ -136,6 +136,14 @@ export const chainOf = (l: List, n: ColourNode): { base?: ColourNode; mods: Colo
 /** What a camera in the scene sees. Its picture is as high as film of 24 mm. */
 export const lensOf = (l: List, n: ColourNode): View => { const m = worldOf(l, n), x = unit([m[0], m[1], m[2]]), y = unit([m[3], m[4], m[5]]), z = unit([m[6], m[7], m[8]]); return { eye: [m[9], m[10], m[11]], x, y, z: [-z[0], -z[1], -z[2]], tall: 12 / Math.max(1, reader(mapOf(l)).f(n, 'lens')) }; };
 lensBy(lensOf);
+/** What a thing is for fire and water, which know balls, boxes, tubes, rings and cones: a mesh is the box round it. Sheets are slabs under what is seen of them. */
+export const SPEED = ['x', 'y', 'z'].map((k) => `s.object3d.goes.${k}`);
+standsBy((l, n) => {
+  const kind = opt(n, 'kind'), m = worldOf(l, n), size = [0, 3, 6].map((i) => len([m[i], m[i + 1], m[i + 2]]) || 1e-9) as V3, axes = [0, 3, 6].map((i, k) => [m[i] / size[k], m[i + 1] / size[k], m[i + 2] / size[k]]) as [V3, V3, V3], turn = degreesOf(...axes), r = reader(mapOf(l)), flat = kind === 5 || kind === 6; let half: V3, mid: V3 = [0, flat ? -0.03 : 0, 0];
+  if (kind === 8) { const g = shapeOf(l, n), v = g?.dense?.net.x ?? g?.mesh.v; if (!v?.length) return undefined; const a: V3 = [Infinity, Infinity, Infinity], b: V3 = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < v.length; i++) { const k = i % 3; if (v[i] < a[k]) a[k] = v[i]; if (v[i] > b[k]) b[k] = v[i]; } half = a.map((q, i) => Math.max(1e-3, ((b[i] - q) / 2) * size[i])) as V3; mid = a.map((q, i) => (q + b[i]) / 2) as V3; }
+  else { const s = r.v(n, 'size').map((q, i) => Math.max(1e-3, (Math.abs(q) * size[i]) / 2)) as V3; half = kind === 4 ? [s[0] * (1 - r.f(n, 'hole')), s[1], s[2] * (1 - r.f(n, 'hole'))] : [s[0], flat ? 0.03 : s[1], s[2]]; }
+  return { shape: { kind: (['ball', 'box', 'tube', 'ring', 'cone'] as const)[[1, 0, 2, 4, 3, 1, 2, 1, 1][kind]], pos: goes(m, mid), turn, size: half, soft: 0, rough: 0, grain: 1, pace: 0 }, vel: SPEED.map((k) => n.v[k] ?? 0) as V3 };
+});
 /** Everything that stands in a scene, in the order it was put there: objects, skeletons and cameras. */
 export const standsIn = (l: List, id: string): ColourNode[] => { const n = mapOf(l).get(id); return [...new Set(Object.entries(n?.ins ?? {}).filter(([k]) => /^t\d+$/.test(k) || k === 'eye').sort(([a], [b]) => Number(a.slice(1)) - Number(b.slice(1)) || 0).map(([, r]) => mapOf(l).get(bare(r))))].filter((x): x is ColourNode => !!x && ['object3d', 'rig3d', 'cam3d'].includes(x.op!)); };
 export { FALLS, STILL, degreesOf, goes, points, times, undo, countOf, type Bone, type M34, type Mesh, type V3 };

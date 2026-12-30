@@ -13,6 +13,7 @@ import { facesOf } from './edit';
 import type { Overlay, Shading } from './view';
 import { OVERLAY } from './view';
 import { FRESH, Work, isThing, type Ui } from './work';
+import { drop, falls } from '../physics/falls';
 
 /** What all panels of the 3D studio share: what is chosen, the tool in hand and how things are shown. The scene itself is in the project, as nodes of a layer. */
 export type Tool = 'select' | 'cursor' | 'move' | 'turn' | 'size' | 'all' | 'extrude' | 'inset' | 'bevel' | 'loopcut' | 'knife' | 'measure';
@@ -51,8 +52,8 @@ export const homeOf = (s: Studio): Home | undefined => {
 };
 /** Everything a panel needs to show the scene and to change it. */
 export interface Desk3 { s: Studio; home?: Home; /** The moment in the layer's own time. */ at: () => number; /** The nodes as they are right now, with a change that is being tried out. */ nodes: () => ColourNode[]; work: () => Work | undefined; keep: (w: Work, tag?: string) => void; /** Runs a command and puts what it did into the project. */ run: (id: string, args?: Args, quiet?: boolean) => boolean; /** Changes the last command afterwards. */ again: (args: Args) => void }
-const moments = new WeakMap<Layer, { t: number; l: ColourNode[] }>();
-export const nodesAt = (x: Layer, t: number): ColourNode[] => { const had = moments.get(x); if (had?.t === t) return had.l; const l = nodesOf(x.keys || x.fns || x.drives ? still(x, t) : x); moments.set(x, { t, l }); return l; };
+const moments = new WeakMap<Layer, { t: number; n: number; l: ColourNode[] }>();
+export const nodesAt = (x: Layer, t: number): ColourNode[] => { const had = moments.get(x); if (had?.t === t && had.n === drop.round) return had.l; const l = nodesOf(x.keys || x.fns || x.drives || falls(x) ? still(x, t) : x); moments.set(x, { t, n: drop.round, l }); return l; };
 export function useDesk3(): Desk3 {
   const s = useStudio(), home = homeOf(s), live = useRef({ s, home }); live.current = { s, home };
   return useMemo(() => {

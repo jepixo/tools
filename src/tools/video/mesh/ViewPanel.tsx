@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { drop } from '../physics/falls';
 import { IconArrowsMove, IconBoxMultiple, IconBoxPadding, IconCamera, IconCircleDot, IconCrosshair, IconCube, IconEye, IconGrid3x3, IconHandStop, IconSlice, IconLayersSubtract, IconMagnet, IconPerspective, IconPointer, IconRotate, IconRulerMeasure, IconScale, IconSearch, IconSphere, IconStack3, IconTransform, IconWorld, IconZoomIn } from '@tabler/icons-react';
 import { cx, toast } from '../../../ui';
 import { onlyShuts, openMenu } from '../../media/Ctx';
@@ -63,7 +64,7 @@ export const ViewBody: React.FC<PaneProps> = ({ id, opt, set, w, h: high }) => {
   }, []);
   useEffect(() => { try { const v = new Viewport(canvas.current!); view.current = v; v.onReady = () => redraw(); } catch (e) { setBad(e instanceof Error ? e.message : 'This device cannot draw things in space'); return; } const c = canvas.current!, gone = (e: Event) => { e.preventDefault(); guests().forEach((g) => g.lost?.(view.current!.g)); setBad('The graphics card was taken away. Open this panel again to get it back.'); }; c.addEventListener('webglcontextlost', gone); redraw(); return () => { c.removeEventListener('webglcontextlost', gone); cancelAnimationFrame(frame.current); frame.current = 0; view.current?.drop(); view.current = null; }; // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { redraw(); }); useEffect(() => onSolid(() => redraw()), []); useEffect(() => onGuests(() => { again(); redraw(); }), []); useEffect(() => s.engine.clock.sub(() => redraw()), [s.engine]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { redraw(); }); useEffect(() => onSolid(() => redraw()), []); useEffect(() => onGuests(() => { again(); redraw(); }), []); useEffect(() => s.engine.clock.sub(() => redraw()), [s.engine]); useEffect(() => { const f = () => redraw(); drop.again.add(f); return () => { drop.again.delete(f); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // How the view stands is kept with the layout, once it has come to rest.
   useEffect(() => { let t: ReturnType<typeof setTimeout>, was = solid().cams[id]; const off = onSolid(() => { const c = solid().cams[id]; if (c === was) return; was = c; const g = guest(), a = g?.moved && around(); if (g && a) g.moved!(a); clearTimeout(t); t = setTimeout(() => set({ cam: solid().cams[id] }), 700); }); return () => { off(); clearTimeout(t); }; // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);

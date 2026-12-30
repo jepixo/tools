@@ -4,6 +4,11 @@ import { expect, test } from '@playwright/test';
 import { split, still, type Clip, type Project, type Whole } from '../../src/tools/video/model';
 import { drop, fallen, falls } from '../../src/tools/video/physics/falls';
 import { forget, knocks, ready } from '../../src/tools/video/physics/film';
+import { sceneOf } from '../../src/tools/video/fire/nodes';
+import { poolAt } from '../../src/tools/video/water/nodes';
+import { run } from '../../src/tools/video/mesh/commands';
+import '../../src/tools/video/physics/acts';
+import { FRESH, Work } from '../../src/tools/video/mesh/work';
 import { mapOf, meshFrom, worldOf } from '../../src/tools/video/mesh/nodes';
 import { sceneIn } from '../../src/tools/video/render/nodes';
 import type { ColourNode } from '../../src/tools/video/nodes';
@@ -56,4 +61,14 @@ test('an area counts, hits are told, and a number can drive anything', () => {
 });
 test('moving a colour keeps what was worked out, moving a thing does not', () => { const x = film([FLOOR, thing('box', { pos: [0, 3, 0] }, { body: 'b:b', stuff: 's:m' }), node('b', 'body3d'), node('s', 'stuff3d')]); at(x, 2, 'box'); const k = performance.now(); const y = { ...x, nodes: x.nodes!.map((n) => (n.id === 's' ? { ...n, v: { 's.stuff3d.rough': 0.1 } } : n)) } as Whole; at(y, 2, 'box'); expect(performance.now() - k).toBeLessThan(5); const z = { ...x, nodes: x.nodes!.map((n) => (n.id === 'box' ? { ...n, v: { ...n.v, 's.object3d.pos.x': 2 } } : n)) } as Whole; expect(at(z, 2, 'box')[0]).toBeCloseTo(2, 1); });
 test('a layer that is cut in two falls on in its second half', () => { const w = film([FLOOR, thing('box', { pos: [0, 3, 0] }, { body: 'b:b' }), node('b', 'body3d')]), c = { ...w, id: 'c', asset: 'a', from: 0, to: 4, speed: 1 } as unknown as Clip, two = split({ clips: [c], texts: [], audios: [] } as unknown as Project, { kind: 'clip', id: 'c' }, 0.4)!.project.clips; expect(two[1].from).toBeCloseTo(0.4, 5); expect(at(two[1] as never, 0.6, 'box')[1]).toBeCloseTo(at(c as never, 0.6, 'box')[1], 5); });
+test('fire and water meet things where they are, and calm water carries what is light', () => {
+  const x = film([FLOOR, thing('box', { pos: [0, 1.4, 0], size: [0.2, 0.2, 0.2] }, { body: 'b:b' }), node('b', 'body3d', { mass: 2 }), node('still', 'wateremit', { kind: 3, high: 0.5 }), node('sim', 'watersim', { size: [2, 1, 2] }, { e1: 'still', x1: 'box:x' }), node('burn', 'firesim', {}, { x1: 'box:x' }), node('w', 'world3d', {}, { pool: 'sim:m' })], { fall: 'w:q', water: 'sim:m' }), l = (t: number) => still(x as unknown as Clip, t).nodes!, sim = (q: ColourNode[], id: string) => q.find((n) => n.id === id)!, view = { half: [1, 1] as [number, number], at: [0, 1, 0] as [number, number, number] };
+  const fast = l(0.3), pool = poolAt(fast, sim(fast, 'sim'), 0.3, false, 1 / 60, view), fire = sceneOf(fast, sim(fast, 'burn'), 0.3, view); expect(pool.blocks[0].shape.pos[1]).toBeCloseTo(at(x, 0.3, 'box')[1], 5); expect(pool.blocks[0].shape.size[0]).toBeCloseTo(0.1, 5); expect(fire.solids[0].vel[1]).toBeCloseTo(-9.81 * 0.3, 0); expect(at(x, 9, 'box')[1]).toBeGreaterThan(0.4); expect(at(x, 9, 'box')[1]).toBeLessThan(0.6);
+});
+test('the 3D studio adds bodies, joints and wind by name, and bakes what happens into keyframes', () => {
+  const w = new Work({ id: 'w', asset: '', from: 0, to: 2, speed: 1, nodes: [{ id: 'sc', kind: 'shade', op: 'scene3d', v: {}, ins: {}, from: [] }] } as never, 'sc', FRESH, 0), go = (id: string, a = {}) => expect(run(w, id, a), id).toBe('');
+  go('mesh.primitive_plane_add', { name: 'Ground', size: [10, 10, 10] }); go('mesh.primitive_cube_add', { name: 'A', at: [0, 3, 0] }); go('rigidbody.object_add', { mass: 3 }); go('mesh.primitive_cube_add', { name: 'B', at: [2.5, 3, 0] }); go('select.object', { names: ['B', 'A'] }); go('rigidbody.copy'); go('rigidbody.constraint_add', { type: 'Fixed' }); go('object.effector_add', { type: 'Wind', strength: 12 });
+  expect(w.nodes.filter((n) => n.op === 'body3d').length).toBe(1); expect(w.nodes.filter((n) => ['joint3d', 'world3d', 'fireforce'].includes(n.op!)).length).toBe(3); const a = w.things.find((n) => n.name === 'A')!.id, b = w.things.find((n) => n.name === 'B')!.id, was = [0.4, 1.1, 2].map((t) => at(w.layer as never, t, a)); expect(was[2][1]).toBeLessThan(1.3); expect(Math.hypot(...at(w.layer as never, 2, b).map((q, i) => q - was[2][i]))).toBeCloseTo(2.5, 1);
+  go('rigidbody.bake_to_keyframes'); expect(w.nodes.some((n) => n.op === 'body3d')).toBe(false); expect(Object.keys(w.layer.keys!).length).toBeGreaterThan(1); [0.4, 1.1, 2].forEach((t, i) => { const p = at(w.layer as never, t, a); expect(Math.hypot(...p.map((q, k) => q - was[i][k]))).toBeLessThan(0.02); });
+});
 test('every node of physics is in the list, and says what it is', () => { for (const id of ['body3d', 'joint3d', 'world3d']) { const s = SHADERS.find((x) => x.id === id)!; expect(s.help!.length).toBeGreaterThan(60); expect(s.group).toBe('3D physics'); } });

@@ -199,6 +199,8 @@ cmd('mesh.weight_set', 'Assign Weight', 'Vertex', ED, [text('bone', 'Group'), f(
 /* ---------- running them ---------- */
 export const COMMANDS: readonly Command[] = all;
 const BY = new Map(all.map((c) => [c.id, c]));
+/** Adds a command of another part of the studio to the list. */
+export const teach = (c: Command) => { const i = all.findIndex((x) => x.id === c.id); if (i < 0) all.push(c); else all[i] = c; BY.set(c.id, c); };
 export const commandOf = (id: string) => BY.get(id);
 /** What a command starts with. */
 export const usual = (c: Command, w?: Work): Args => Object.fromEntries(c.args.map((p) => [p.id, p.id === 'at' && w && p.space === 'place' && /_add$|from_data/.test(c.id) && !/light/.test(c.id) ? w.ui.cursor : p.def]));

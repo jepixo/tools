@@ -5,7 +5,7 @@ import type { ColourNode } from '../nodes';
 /* What the rest of the studio knows about physics. The solver is large, so it is only fetched when a layer has a body in it. Until then, and for every other layer, all that happens is one look at the list of nodes. */
 
 /** Where a thing is. `mesh` is for one that fell into its loose parts, which then stand where they are by themselves. */
-export interface Moved { pos: V3; turn: V3; scale: V3; mesh?: Mesh }
+export interface Moved { pos: V3; turn: V3; scale: V3; /** Metres a second. */ goes?: V3; mesh?: Mesh }
 /** What a Motion number can be about. The order is that of its choice in the graph. */
 export const MOTIONS = ['Speed', 'Speed of its spin', 'Place X', 'Place Y', 'Place Z', 'Strength of the last hit', 'Seconds since the last hit', 'Hits so far', 'Things in the area'] as const;
 export interface Falls { /** By the name of its node. Nothing when it is where its sliders say. */ moved: Map<string, Moved>; /** One of `MOTIONS` for a thing, by its place in that list. */ motion: (thing: string, what: number) => number }
