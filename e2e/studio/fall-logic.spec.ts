@@ -72,3 +72,16 @@ test('the 3D studio adds bodies, joints and wind by name, and bakes what happens
   go('rigidbody.bake_to_keyframes'); expect(w.nodes.some((n) => n.op === 'body3d')).toBe(false); expect(Object.keys(w.layer.keys!).length).toBeGreaterThan(1); [0.4, 1.1, 2].forEach((t, i) => { const p = at(w.layer as never, t, a); expect(Math.hypot(...p.map((q, k) => q - was[i][k]))).toBeLessThan(0.02); });
 });
 test('every node of physics is in the list, and says what it is', () => { for (const id of ['body3d', 'joint3d', 'world3d']) { const s = SHADERS.find((x) => x.id === id)!; expect(s.help!.length).toBeGreaterThan(60); expect(s.group).toBe('3D physics'); } });
+test('a character walks, jumps as high as it says, climbs a slope and is stopped by a wall', () => {
+  const hero = (v: V, keys: Record<string, { t: number; v: number }[]> = {}, more: ColourNode[] = []) => film([FLOOR, thing('hero', { kind: 8, pos: [0, 0, 0] }, { body: 'go:b' }), thing('skin', { pos: [0, 0, 0], size: [0.6, 1.8, 0.6] }, { up: 'hero:t' }), node('go', 'walker3d', { by: 1, way: 2, ...v }), ...more], {}, { keys: Object.fromEntries(Object.entries(keys).map(([k, l]) => [`n:go:s.walker3d.${k}`, l])) } as never);
+  const x = hero({ ahead: 1, speed: 3 }); expect(at(x, 2, 'hero')[2]).toBeCloseTo(-5.85, 0); expect(at(x, 2, 'hero')[1]).toBeCloseTo(0, 1); expect(at(x, 2, 'skin')[1]).toBeCloseTo(0.9, 1);
+  const j = hero({ high: 1.5 }, { jump: [{ t: 0, v: 0 }, { t: 0.5, v: 0 }, { t: 0.51, v: 1 }, { t: 3, v: 1 }] }), top = Math.max(...Array.from({ length: 120 }, (_, i) => at(j, i / 60, 'hero')[1])); expect(top).toBeGreaterThan(1.35); expect(top).toBeLessThan(1.6); expect(at(j, 3, 'hero')[1]).toBeCloseTo(0, 1);
+  const w = hero({ ahead: 1 }, {}, [thing('wall', { pos: [0, 0, -3], size: [6, 3, 0.4] })]); expect(at(w, 4, 'hero')[2]).toBeCloseTo(-3 + 0.2 + 0.3, 1);
+  const s = hero({ ahead: 1 }, {}, [thing('ramp', { pos: [0, -2, -6], size: [6, 1, 12], turn: [25, 0, 0] })]); expect(at(s, 2.8, 'hero')[1]).toBeGreaterThan(1);
+});
+test('a camera follows a thing, stays before walls, and is where the picture is taken from', () => {
+  const l = [FLOOR, thing('ball', { kind: 1, pos: [0, 0, 0] }, { body: 'b:b' }), node('b', 'body3d', { speed: [0, 0, -4], tires: 0, slows: 0 }), node('cam', 'cam3d', {}, { arm: 'f:a' }), node('f', 'chase3d', { far: 4, up: 20, high: 0.5, how: 2, slow: 0 }, { of: 'ball:t' })], x = film(l, { eye: 'cam:y' });
+  const b = at(x, 2, 'ball'), c = at(x, 2, 'cam'); expect(b[2]).toBeLessThan(-4); expect(Math.hypot(...c.map((q, i) => q - b[i] - (i === 1 ? 0.5 : 0)))).toBeCloseTo(4, 1); expect(c[2]).toBeGreaterThan(b[2] + 3); expect(c[1]).toBeGreaterThan(b[1] + 1.5);
+  const e = sceneIn(still(x as unknown as Clip, 2).nodes!, 'scene').scene.eye.full!; expect(e.eye[2]).toBeCloseTo(c[2], 3); expect(e.z[2]).toBeLessThan(-0.9);
+  const y = film([...l.map((n) => (n.id === 'b' ? node('b', 'body3d', { kind: 1 }) : n)), thing('wall', { pos: [0, 0, 2], size: [8, 8, 0.2] })], { eye: 'cam:y' }); expect(at(y, 1, 'cam')[2]).toBeLessThan(1.9);
+});

@@ -8,7 +8,7 @@ import type { ColourNode } from '../nodes';
 export interface Moved { pos: V3; turn: V3; scale: V3; /** Metres a second. */ goes?: V3; mesh?: Mesh }
 /** What a Motion number can be about. The order is that of its choice in the graph. */
 export const MOTIONS = ['Speed', 'Speed of its spin', 'Place X', 'Place Y', 'Place Z', 'Strength of the last hit', 'Seconds since the last hit', 'Hits so far', 'Things in the area'] as const;
-export interface Falls { /** By the name of its node. Nothing when it is where its sliders say. */ moved: Map<string, Moved>; /** One of `MOTIONS` for a thing, by its place in that list. */ motion: (thing: string, what: number) => number }
+export interface Falls { /** By the name of its node. Nothing when it is where its sliders say. */ moved: Map<string, Moved>; /** One of `MOTIONS` for a thing, by its place in that list. */ motion: (thing: string, what: number) => number; /** What a game changed in the nodes besides. */ also?: (l: ColourNode[]) => ColourNode[]; /** What a number that whoever plays gives, or a value of the game, is now. */ given?: (n: ColourNode) => number }
 export const drop: {
   /** What moved in a layer at a moment, in the layer's own seconds. */ at?: (raw: object, t: number) => Falls | undefined;
   /** Writes that into its nodes. */ lay?: <T extends { nodes?: ColourNode[] }>(x: T, f: Falls) => T;
