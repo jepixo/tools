@@ -1,5 +1,6 @@
 import { test, type Page } from '@playwright/test';
 import { STROKES_ } from './demo'; import { S, enter, film, say, shot } from './kit';
+test.use({ headless: false, launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } });
 const go = async (page: Page, phone: boolean) => {
   await enter(page); await page.evaluate(() => { const s = (window as any).sculpt; localStorage.clear(); }); const box = (await page.locator('.sc-stage canvas').first().boundingBox())!, H = Math.min(box.height, box.width * 1.02), at = (q: number[]) => [box.x + box.width / 2 + (q[0] - 0.5) * H, box.y + box.height / 2 + (q[1] - 0.5) * H] as const;
   await S(page, (s) => { s.desk.set((t: any) => { t.lazy.on = false; }); }); await page.evaluate(async () => { const s = (window as any).sculpt, d = s.desk; const add = s.acts.addThing; const old = d.active; add(d, 'head', 1); d.things = d.things.filter((t: any) => t.id !== old); d.past = []; d.tell(); }); await page.evaluate((k) => (window as any).sculpt.look((c: any) => ({ round: 0, up: 0, at: [0, -0.12, 0], far: 3.6 * k })), box.height / H); await page.waitForTimeout(700); if (!phone) await shot(page, 'head-0');
