@@ -34,6 +34,7 @@ import { DRAW } from './drawing';
 import { ToolsBody, ToolsHead } from './NodeTools';
 import { IconMathFunction, IconScissors } from '@tabler/icons-react';
 import { FormulasBody } from '../media/formulas';
+import { SOLID } from './mesh/panels';
 
 /* Player */
 const Time: React.FC = () => { const { engine, total, project } = useStudio(), t = useClock(engine.clock), { fps } = setOf(project); return <span className="ms-time"><b>{timecode(t, fps)}</b> / {timecode(total, fps)}</span>; };
@@ -163,6 +164,7 @@ export const EDITORS: Record<string, Editor> = {
   project: { name: 'Project', group: 'Project', icon: IconSettings, hue: HUE.yellow, Body: () => <ProjectSettings /> },
   formulas: { name: 'Formulas', group: 'Project', icon: IconMathFunction, hue: HUE.blue, Body: FormulasBody },
   export: { name: 'Export', group: 'Project', icon: IconDownload, hue: HUE.green, Body: ExportBody },
+  ...SOLID,
   scopes: { name: 'Scopes', group: 'Measure', icon: IconChartHistogram, hue: HUE.red, Head: ScopesHead, Body: ScopesBody },
   // The audio studio, with the sound of the video on its tracks.
   ...Object.fromEntries(Object.entries(AUDIO_EDITORS).map(([id, e]) => [`au.${id}`, { ...e, group: 'Audio' }])),

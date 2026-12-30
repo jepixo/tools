@@ -28,6 +28,7 @@ import { SHADERS, SHADE_GROUPS, inputsOf, outputsOf, type SockKind } from './sha
 import { TILES } from './sockets';
 import type { ColourView, Studio } from './studio';
 import { NONE, OPLIST as OPS, newNode, type ColourNode, type Join, type WindowKind } from './nodes';
+import { MESH_GROUP, MOD_GROUP, RIG_GROUP } from './mesh/nodes';
 
 export type G = ReturnType<typeof useGrade>;
 /** The node that new ones go behind: the chosen one, or the last one while none is chosen. */
@@ -80,7 +81,7 @@ const single = (g: G, id: string, node: Partial<ColourNode>) => plant(g, id, (l,
 const LOOKS_GROUP = 'Fire looks';
 export const burnIn = (g: G, set = FIRE_SETS[0]) => { if (!g.clip) return; if (g.nodes.length + Object.keys(set.nodes).length + 1 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = ignite(g.nodes, set, handheld()); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
 /** Everything that only films have, because it needs time to happen. */
-const SIMS = [FIRE_GROUP, TRACKING, WATER_GROUP, CLOTH_GROUP, SPACE_GROUP];
+const SIMS = [FIRE_GROUP, TRACKING, WATER_GROUP, CLOTH_GROUP, SPACE_GROUP, MESH_GROUP, MOD_GROUP, RIG_GROUP];
 /** Puts a whole cloth into the graph. */
 export const drapeIn = (g: G, set = CLOTH_SETS[0]) => { if (!g.clip) return; if (g.nodes.length + Object.keys(set.nodes).length + 2 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = drape(g.nodes, set, handheld()); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
 /** Puts a look into the graph. The fire that is chosen takes it right away, and so does the only one there is. */

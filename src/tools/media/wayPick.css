@@ -1,0 +1,4 @@
+.ms .wy-b { height: 36px; background: var(--rise); max-width: 118px; } .wy-b span { overflow: hidden; text-overflow: ellipsis; }
+.wy { width: min(330px, calc(100vw - 32px)); display: grid; } .ms .wy > button { display: grid; gap: 1px; padding: 8px 12px; border-radius: 10px; text-align: start; } .ms .wy > button:hover { background: var(--box); } .ms .wy > .is-on { background: var(--hue); color: var(--on); }
+.wy b { font-weight: 500; } .wy small { color: var(--quiet); font-size: 12.5px; } .wy .is-on small { color: inherit; } .wy .ms-note { margin: 8px 12px 6px; }
+.is-compact.ms .wy-b { height: 34px; max-width: 84px; font-size: 12.5px; }

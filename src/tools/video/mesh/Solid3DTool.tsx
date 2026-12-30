@@ -1,0 +1,24 @@
+import React, { useMemo } from 'react';
+import type { ToolContextProps } from '../../../types/tool';
+import { HUE } from '../../../app/ToolIcon';
+import type { Editor } from '../../media/panes';
+import { leavesOf } from '../../media/panes';
+import { WayPick } from '../../media/WayPick';
+import { EDITORS } from '../panels';
+import { VideoStudioTool, type Own } from '../VideoStudioTool';
+import { CURVES3 } from './panels';
+import { Keys3 } from './parts';
+import { startNodes, untouched } from './start';
+import { WAYS, takeWay, useWay } from './ways';
+import './solid.css';
+
+/** Those that belong to things in space first, then all others. */
+const MINE = ['view3d', 'outline3d', 'props3d', 'keys3d', 'curves', 'nodes', 'script3d'];
+const editorsOf = (names: Record<string, string>): Record<string, Editor> => { const all: Record<string, Editor> = { ...EDITORS, curves: CURVES3 }, order = [...MINE.filter((k) => k in all), ...Object.keys(all).filter((k) => !MINE.includes(k))]; return Object.fromEntries(order.map((k) => [k, { ...all[k], name: names[k] ?? all[k].name, ...(MINE.includes(k) && { group: '3D' }) }])); };
+/** Layouts whose panels are all there. */
+const layouts = WAYS.map((w) => ({ id: w.id, spaces: () => w.spaces().filter((x) => leavesOf(x.root).every((l) => l.kind in EDITORS)) }));
+/** The 3D Studio: the Video Studio with other panels in front. Its projects are the same, so a scene can go on as a film, and a film can take in a scene. */
+export const Solid3DTool: React.FC<ToolContextProps> = (p) => {
+  const way = useWay(), own = useMemo((): Own => ({ id: '3d-studio', name: '3D Studio', hue: HUE.blue, className: 'is-3d', layouts, now: way.id, editors: editorsOf(way.names), main: 'view3d', rest: 'props3d', untitled: 'Untitled scene', start: startNodes, untouched, Keys: Keys3, pick: <WayPick ways={WAYS} now={way.id} onPick={takeWay} note="Panels, mouse and keys change. Your scene stays as it is." /> }), [way]);
+  return <VideoStudioTool {...p} own={own} />;
+};
