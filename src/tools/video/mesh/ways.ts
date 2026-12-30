@@ -6,7 +6,7 @@ import { Y_UP, Z_UP, solid, tell, useSolid, type Axis } from './solid';
 /** What can be asked for: `cmd` runs a command at once, `act` lets the pointer go on with it, `view` and `tool` are about the viewport, and `menu` opens a list. */
 export type Ask = string;
 export interface Hands { /** The button that turns the view, and what is held with it. Moving and zooming are the same with Shift and Ctrl, or with the other two buttons. */ orbit: 'middle' | 'alt' | 'altmiddle'; /** The tool one begins with: a box that chooses, or handles on what is chosen. */ tool: 'select' | 'move'; /** A press with nothing held adds to what is chosen or takes its place. */ add: 'shift' }
-export interface Way { id: string; name: string; /** For whom. */ about: string; hands: Hands; axes: Axis[]; keys: { any: Record<string, Ask>; object: Record<string, Ask>; edit: Record<string, Ask>; pose: Record<string, Ask> }; /** What panels are called there. */ names: Record<string, string>; spaces: () => Space[] }
+export interface Way { id: string; name: string; /** What it does. */ about: string; /** The program that people know who will feel at home in it. */ like: string; hands: Hands; axes: Axis[]; keys: { any: Record<string, Ask>; object: Record<string, Ask>; edit: Record<string, Ask>; pose: Record<string, Ask> }; spaces: () => Space[] }
 const cmd = (id: string, args?: Record<string, unknown>) => `cmd:${id}${args ? JSON.stringify(args) : ''}`;
 
 const VIEWS: Record<string, Ask> = { num1: 'view:front', num3: 'view:right', num7: 'view:top', 'ctrl+num1': 'view:back', 'ctrl+num3': 'view:left', 'ctrl+num7': 'view:bottom', num0: 'view:camera', num5: 'view:flat', num9: 'view:opposite', num4: 'view:roundleft', num6: 'view:roundright', num8: 'view:roundup', num2: 'view:rounddown', 'num.': 'view:selected', home: 'view:all', 'num/': 'view:alone', numplus: 'view:closer', 'num-': 'view:farther', 'ctrl+alt+num0': 'view:cameraHere', 'ctrl+num0': cmd('view.camera_to_view') };
@@ -36,28 +36,28 @@ const MAX: Way['keys'] = {
 const view = (o: Record<string, unknown> = {}) => leaf('view3d', o), tree = () => leaf('outline3d'), props = (tab?: string) => leaf('props3d', tab ? { tab } : {}), side = (at = 0.3, tab?: string) => split('y', at, tree(), props(tab)), line = () => leaf('keys3d'), nodes = () => leaf('nodes', { mode: 'nodes', fx: false }), curves = () => leaf('curves');
 const four = () => split('x', 0.5, split('y', 0.5, view({ start: 'top', rail: false }), view({ start: 'front', rail: false })), split('y', 0.5, view({ rail: false }), view({ start: 'right', rail: false })));
 export const WAYS: Way[] = [
-  { id: 'blender', name: 'Blender', about: 'G, R and S move, rotate and scale. The middle button turns the view. Z is up.', hands: { orbit: 'middle', tool: 'select', add: 'shift' }, axes: Z_UP, keys: BLENDER, names: { view3d: '3D Viewport', outline3d: 'Outliner', props3d: 'Properties', keys3d: 'Timeline', curves: 'Graph Editor', nodes: 'Node Editor', timeline: 'Video Sequencer', library: 'Asset Browser', script3d: 'Text Editor', player: 'Camera View', export: 'Output' }, spaces: () => [
+  { id: 'blender', name: 'Hotkeys', like: 'Blender', about: 'G, R and S move, rotate and scale. The middle button turns the view. Z is up.', hands: { orbit: 'middle', tool: 'select', add: 'shift' }, axes: Z_UP, keys: BLENDER, spaces: () => [
     { id: 'layout', name: 'Layout', root: split('x', 0.79, split('y', 0.86, view(), line()), side()) },
-    { id: 'modeling', name: 'Modeling', root: split('x', 0.8, view({ mode: 'edit' }), side(0.26, 'modifiers')) },
-    { id: 'shading', name: 'Shading', root: split('x', 0.8, split('y', 0.55, view({ shading: 'material' }), nodes()), side(0.3, 'material')) },
-    { id: 'rigging', name: 'Rigging', root: split('x', 0.8, split('y', 0.86, view(), line()), side(0.34, 'bone')) },
-    { id: 'animation', name: 'Animation', root: split('x', 0.8, split('y', 0.6, split('x', 0.5, leaf('player'), view()), split('y', 0.4, line(), curves())), side()) },
-    { id: 'rendering', name: 'Rendering', root: split('x', 0.78, split('y', 0.82, leaf('player'), leaf('timeline')), split('y', 0.42, leaf('export'), props('render'))) },
-    { id: 'compositing', name: 'Compositing', root: split('x', 0.8, split('y', 0.42, leaf('player'), nodes()), side(0.3, 'render')) },
-    { id: 'geometry', name: 'Geometry Nodes', root: split('x', 0.8, split('y', 0.5, view(), nodes()), side(0.3, 'modifiers')) },
-    { id: 'scripting', name: 'Scripting', root: split('x', 0.8, split('x', 0.45, view(), leaf('script3d')), side()) },
+    { id: 'modeling', name: 'Model', root: split('x', 0.8, view({ mode: 'edit' }), side(0.26, 'modifiers')) },
+    { id: 'shading', name: 'Materials', root: split('x', 0.8, split('y', 0.55, view({ shading: 'material' }), nodes()), side(0.3, 'material')) },
+    { id: 'rigging', name: 'Rig', root: split('x', 0.8, split('y', 0.86, view(), line()), side(0.34, 'bone')) },
+    { id: 'animation', name: 'Animate', root: split('x', 0.8, split('y', 0.6, split('x', 0.5, leaf('player'), view()), split('y', 0.4, line(), curves())), side()) },
+    { id: 'rendering', name: 'Render', root: split('x', 0.78, split('y', 0.82, leaf('player'), leaf('timeline')), split('y', 0.42, leaf('export'), props('render'))) },
+    { id: 'compositing', name: 'Composite', root: split('x', 0.8, split('y', 0.42, leaf('player'), nodes()), side(0.3, 'render')) },
+    { id: 'geometry', name: 'Nodes', root: split('x', 0.8, split('y', 0.5, view(), nodes()), side(0.3, 'modifiers')) },
+    { id: 'scripting', name: 'Script', root: split('x', 0.8, split('x', 0.45, view(), leaf('script3d')), side()) },
   ] },
-  { id: 'maya', name: 'Maya', about: 'W, E and R are the handles. Alt and the mouse turn the view. Y is up.', hands: { orbit: 'alt', tool: 'move', add: 'shift' }, axes: Y_UP, keys: MAYA, names: { view3d: 'Viewport', outline3d: 'Outliner', props3d: 'Attribute Editor', keys3d: 'Time Slider', curves: 'Graph Editor', nodes: 'Node Editor', timeline: 'Sequencer', library: 'Content Browser', script3d: 'Script Editor', player: 'Render View', export: 'Render Settings' }, spaces: () => [
-    { id: 'classic', name: 'Classic', root: split('y', 0.89, split('x', 0.16, tree(), split('x', 0.75, view(), props())), line()) },
+  { id: 'maya', name: 'Handles', like: 'Maya', about: 'W, E and R are the handles. Alt and the mouse turn the view. Y is up.', hands: { orbit: 'alt', tool: 'move', add: 'shift' }, axes: Y_UP, keys: MAYA, spaces: () => [
+    { id: 'classic', name: 'Layout', root: split('y', 0.89, split('x', 0.16, tree(), split('x', 0.75, view(), props())), line()) },
     { id: 'quad', name: 'Four Views', root: split('y', 0.89, split('x', 0.16, tree(), split('x', 0.76, four(), props())), line()) },
-    { id: 'modeling', name: 'Modeling', root: split('x', 0.15, tree(), split('x', 0.76, view({ mode: 'edit' }), props('modifiers'))) },
-    { id: 'animation', name: 'Animation', root: split('y', 0.9, split('x', 0.16, tree(), split('y', 0.62, split('x', 0.6, view(), leaf('player')), curves())), line()) },
-    { id: 'hypershade', name: 'Hypershade', root: split('x', 0.72, split('y', 0.45, view({ shading: 'material' }), nodes()), props('material')) },
-    { id: 'rendering', name: 'Rendering', root: split('x', 0.74, split('y', 0.84, leaf('player'), leaf('timeline')), split('y', 0.45, leaf('export'), props('render'))) },
-    { id: 'scripting', name: 'Scripting', root: split('x', 0.5, view(), leaf('script3d')) },
+    { id: 'modeling', name: 'Model', root: split('x', 0.15, tree(), split('x', 0.76, view({ mode: 'edit' }), props('modifiers'))) },
+    { id: 'animation', name: 'Animate', root: split('y', 0.9, split('x', 0.16, tree(), split('y', 0.62, split('x', 0.6, view(), leaf('player')), curves())), line()) },
+    { id: 'hypershade', name: 'Materials', root: split('x', 0.72, split('y', 0.45, view({ shading: 'material' }), nodes()), props('material')) },
+    { id: 'rendering', name: 'Render', root: split('x', 0.74, split('y', 0.84, leaf('player'), leaf('timeline')), split('y', 0.45, leaf('export'), props('render'))) },
+    { id: 'scripting', name: 'Script', root: split('x', 0.5, view(), leaf('script3d')) },
   ] },
-  { id: 'cinema', name: 'Cinema 4D', about: 'E, R and T are the handles. Alt and the mouse turn the view. Y is up.', hands: { orbit: 'alt', tool: 'move', add: 'shift' }, axes: Y_UP, keys: CINEMA, names: { view3d: 'Viewport', outline3d: 'Object Manager', props3d: 'Attribute Manager', keys3d: 'Timeline', curves: 'F-Curves', nodes: 'Node Editor', timeline: 'Takes', library: 'Asset Browser', script3d: 'Script Manager', player: 'Picture Viewer', export: 'Render Settings' }, spaces: () => [
-    { id: 'standard', name: 'Standard', root: split('x', 0.76, split('y', 0.88, view(), line()), side(0.45)) },
+  { id: 'cinema', name: 'Managers', like: 'Cinema 4D', about: 'E, R and T are the handles. Alt and the mouse turn the view. Y is up.', hands: { orbit: 'alt', tool: 'move', add: 'shift' }, axes: Y_UP, keys: CINEMA, spaces: () => [
+    { id: 'standard', name: 'Layout', root: split('x', 0.76, split('y', 0.88, view(), line()), side(0.45)) },
     { id: 'model', name: 'Model', root: split('x', 0.76, view({ mode: 'edit' }), side(0.4, 'modifiers')) },
     { id: 'animate', name: 'Animate', root: split('x', 0.76, split('y', 0.58, view(), split('y', 0.36, line(), curves())), side(0.45)) },
     { id: 'quad', name: 'Four Views', root: split('x', 0.78, split('y', 0.9, four(), line()), side(0.45)) },
@@ -65,10 +65,10 @@ export const WAYS: Way[] = [
     { id: 'render', name: 'Render', root: split('x', 0.76, split('y', 0.84, leaf('player'), leaf('timeline')), split('y', 0.45, leaf('export'), props('render'))) },
     { id: 'script', name: 'Script', root: split('x', 0.5, view(), leaf('script3d')) },
   ] },
-  { id: 'max', name: '3ds Max', about: 'W, E and R are the handles, and four views stand side by side. Z is up.', hands: { orbit: 'altmiddle', tool: 'move', add: 'shift' }, axes: Z_UP, keys: MAX, names: { view3d: 'Viewport', outline3d: 'Scene Explorer', props3d: 'Command Panel', keys3d: 'Track Bar', curves: 'Curve Editor', nodes: 'Slate Editor', timeline: 'Track View', library: 'Asset Library', script3d: 'Script Editor', player: 'Rendered Frame', export: 'Render Setup' }, spaces: () => [
-    { id: 'default', name: 'Default', root: split('y', 0.9, split('x', 0.14, tree(), split('x', 0.8, four(), props('modifiers'))), line()) },
+  { id: 'max', name: 'Quad View', like: '3ds Max', about: 'W, E and R are the handles, and four views stand side by side. Z is up.', hands: { orbit: 'altmiddle', tool: 'move', add: 'shift' }, axes: Z_UP, keys: MAX, spaces: () => [
+    { id: 'default', name: 'Layout', root: split('y', 0.9, split('x', 0.14, tree(), split('x', 0.8, four(), props('modifiers'))), line()) },
     { id: 'one', name: 'One View', root: split('y', 0.9, split('x', 0.14, tree(), split('x', 0.8, view(), props('modifiers'))), line()) },
-    { id: 'curves', name: 'Animation', root: split('x', 0.14, tree(), split('x', 0.8, split('y', 0.55, view(), split('y', 0.35, line(), curves())), props())) },
+    { id: 'curves', name: 'Animate', root: split('x', 0.14, tree(), split('x', 0.8, split('y', 0.55, view(), split('y', 0.35, line(), curves())), props())) },
     { id: 'slate', name: 'Materials', root: split('x', 0.76, split('y', 0.45, view({ shading: 'material' }), nodes()), props('material')) },
     { id: 'render', name: 'Render', root: split('x', 0.76, split('y', 0.84, leaf('player'), leaf('timeline')), split('y', 0.45, leaf('export'), props('render'))) },
     { id: 'script', name: 'Script', root: split('x', 0.5, view(), leaf('script3d')) },

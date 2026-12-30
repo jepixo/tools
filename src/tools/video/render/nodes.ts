@@ -14,7 +14,7 @@ export const SPACE_GROUP = '3D scene';
 type More = Partial<Pick<Sock, 'when' | 'fold' | 'step' | 'unit' | 'many'>>;
 const f = (id: string, name: string, def: number, min: number, max: number, more: More = {}): Sock => ({ id, name, t: 'f', def: [def], min, max, ...more }), v = (id: string, name: string, def: number[], min: number, max: number, more: More = {}): Sock => ({ id, name, t: 'v', def, min, max, ...more }), c = (id: string, name: string, def: number[], more: More = {}): Sock => ({ id, name, t: 'c', def, min: 0, max: 1, ...more }), w = (id: string, name: string, t: SockKind, more: More = {}): Sock => ({ id, name, t, def: [], min: 0, max: 0, ...more });
 const o = (id: string, name: string, names: string[], reset = 0, when?: Choice['when']): Choice => ({ id, name, names, reset, when });
-const node = (id: string, name: string, ins: Sock[], outs: Sock[], opts: Choice[], help: string, keys = ''): Shader => ({ id, name, group: SPACE_GROUP, keys: `3d three dimensional space render blender ${keys}`, ins, outs, opts, help, code: () => Object.fromEntries(outs.map((x) => [x.id, x.t === 'c' ? 'vec3(0.)' : '0.'])) });
+const node = (id: string, name: string, ins: Sock[], outs: Sock[], opts: Choice[], help: string, keys = ''): Shader => ({ id, name, group: SPACE_GROUP, keys: `3d three dimensional space render ${keys}`, ins, outs, opts, help, code: () => Object.fromEntries(outs.map((x) => [x.id, x.t === 'c' ? 'vec3(0.)' : '0.'])) });
 const THING = 'T', STUFF = 'M', ROOM = 'R', EYE = 'y', LAMP = 'u', CLOTH = 'z', WATER = 'a', WET = 'g', SOLID = 'x', FIRE = 'm', DYE = 'd';
 /** Things that a scene has room for, besides simulations. */
 export const THINGS = 500;

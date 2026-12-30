@@ -23,7 +23,7 @@ import type { Work } from './work';
 import { calledOf, dial, everythingIn, isEmpty } from './work';
 import './solid.css';
 
-/** The properties of whatever is chosen, in the tabs of Blender. Every number is a slider of a node, so what is changed here changes in the graph as well, and can be moved over time from both. */
+/** The properties of whatever is chosen, in tabs. Every number is a slider of a node, so what is changed here changes in the graph as well, and can be moved over time from both. */
 
 /* ---------- one number ---------- */
 /** A number as it is at this moment, drawn again only when it changes. */
@@ -98,7 +98,7 @@ const Mods: TabOf['Body'] = ({ desk, n }) => {
       <Form desk={desk} n={m} names={NAMES[m.op!]} /></Sect>; })}
     {!mods.length && <p className="ms-note">Modifiers change the mesh without touching it, and each one is a node in the graph as well.</p>}</>;
 };
-/** What Blender calls some settings. */
+/** What settings are called in 3D programs, where the node has another name for them. */
 const NAMES: Record<string, Record<string, string>> = { geosub: { times: 'Levels' }, georows: { many: 'Count', by: 'Offset', turn: 'Rotation', size: 'Scale', own: 'Fit' }, geobevel: { by: 'Amount', steps: 'Segments', on: 'Limit Method' }, geothick: { by: 'Thickness', side: 'Offset' }, geobump: { by: 'Strength', go: 'Midlevel' }, geofew: { share: 'Ratio' }, geosoft: { by: 'Factor', times: 'Repeat' }, geoweld: { by: 'Distance' }, geowire: { by: 'Thickness' }, geoturn: { rise: 'Screw' }, geocast: { by: 'Factor' }, geowave: { high: 'Height', long: 'Width', time: 'Phase' }, geowrap: { off: 'Offset' } };
 const Holds: TabOf['Body'] = ({ desk, n }) => <Sect name="Track To"><Goal desk={desk} label="Target" value={bare(n.ins?.aim)} fit={(x) => x.id !== n.id && x.op !== 'firelamp'} onChange={(id) => change(desk, (w) => w.wire(n.id, 'aim', id && `${id}:t`))} /></Sect>;
 const Physics: TabOf['Body'] = ({ desk, n }) => {
@@ -156,6 +156,6 @@ export const TABS3: TabOf[] = [
 const tabIn = (opt_: PaneProps['opt'], n: ColourNode | undefined, mode: string, bone: string) => { const l = TABS3.filter((t) => t.on(n, mode, bone)); return { l, t: l.find((x) => x.id === opt_.tab) ?? l.find((x) => x.id === 'object') ?? l[0] }; };
 export const PropsBody3: React.FC<PaneProps> = ({ opt: o, set }) => {
   const desk = useDesk3(), ui = useSolid((d) => d.ui); useSolid((d) => d.draft); if (!desk.home) return <p className="ms-note kf-empty">Add a 3D scene first.</p>; const n = mapOf(desk.nodes()).get(ui.active), { l, t } = tabIn(o, n, ui.mode, ui.bone), Body = t.Body;
-  return <div className="p3"><nav role="tablist" aria-label="Properties" aria-orientation="vertical">{l.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x === t} aria-label={x.name} data-tip={x.name} data-tab={x.id} onClick={() => set({ tab: x.id })}>{x.icon}</button>)}</nav><div className="p3-body" role="tabpanel" aria-label={t.name} key={t.id}><Body desk={desk} n={n!} /></div></div>;
+  return <div className="p3"><nav role="tablist" aria-label="Properties">{l.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x === t} aria-label={x.name} data-tip={x.name} data-tab={x.id} onClick={() => set({ tab: x.id })}>{x.icon}<b>{x.name}</b></button>)}</nav><div className="p3-body" role="tabpanel" aria-label={t.name} key={t.id}><Body desk={desk} n={n!} /></div></div>;
 };
 export const PropsHead3: React.FC<PaneProps> = ({ opt: o }) => { const desk = useDesk3(), ui = useSolid((d) => d.ui), n = mapOf(desk.nodes()).get(ui.active), { t } = tabIn(o, n, ui.mode, ui.bone); return <b>{['render', 'output', 'scene', 'world'].includes(t.id) || !n ? t.name : `${calledOf(n)} › ${t.name}`}</b>; };
