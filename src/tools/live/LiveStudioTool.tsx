@@ -6,11 +6,11 @@ import { toast } from '../../ui';
 import { trackOf } from '../audio/mixer';
 import { brief, uid } from '../media/kit';
 import { Film } from '../video/VideoStudioTool';
-import { copiedLine, emptyLike, freshName, withLine, withoutLine, writeLine } from '../video/lines';
+import { emptyLike, freshName, withLine, writeLine } from '../video/lines';
 import type { Asset, Live, Project } from '../video/model';
 import type { Hands, Suit, Worn } from '../video/suit';
 import { Director } from './director';
-import { LiveContext, useOuts, type Stage } from './live';
+import { LiveContext, fitWas, useOuts, type Stage } from './live';
 import { Outs } from './outs';
 import { EDITORS, ship } from './panels';
 import { begun, isOver, lineOf, liveOf, oversIn, settled, shotsOf, shown, titled, type Title } from './show';
@@ -26,10 +26,6 @@ const desk: Suit['desk'] = (root, assets) => {
   return { master: root.sound?.master ?? { gain: 1, fx: [] }, tracks: [...kept, ...more].map((t) => ({ ...t, name: assets.get(t.id)?.name ?? t.name, clips: [] })) };
 };
 const desked: Suit['desked'] = (root, _was, now) => ({ ...root, sound: { master: now.master, tracks: now.tracks.map(({ clips: _, ...t }) => t) } });
-
-/** The size and the number of pictures of the last show, which are up to the device and not to the project. */
-const FIT = 'jpxo_live_fit', fitWas = (): { short: number; fps: number; rate: number } => { try { return { short: 720, fps: 30, rate: 6, ...JSON.parse(localStorage.getItem(FIT) ?? '{}') as object }; } catch { return { short: 720, fps: 30, rate: 6 }; } };
-export const keepFit = (v: { short: number; fps: number; rate: number }) => { try { localStorage.setItem(FIT, JSON.stringify(v)); } catch { /* private window */ } };
 
 const Top: React.FC<{ name: string }> = ({ name }) => {
   const outs = useOuts(), [, tick] = useState(0); useEffect(() => { if (!outs.rec && !outs.cast) return; const w = window.setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(w); }, [outs.rec, outs.cast]);
@@ -97,4 +93,3 @@ const LIVE: Suit = {
 };
 export const LiveStudioTool: React.FC<ToolContextProps> = (p) => <Film {...p} suit={LIVE} />;
 Object.assign(LiveStudioTool, { studio: true });
-export { copiedLine, withoutLine };

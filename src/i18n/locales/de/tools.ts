@@ -10,6 +10,7 @@ const tools: ToolMessages = {
   'vector-studio': ['Vektorstudio', 'Mit Zeichenfeder, Formen und Punkten zeichnen, Formen kombinieren und als sauberes SVG oder PDF exportieren'],
   'audio-studio': ['Audiostudio (Mehrspur-DAW)', 'Musik machen und Ton bearbeiten: Synthesizer, Piano-Roll, Beats, MIDI, Klangbibliothek, Aufnahme, Mischen und Effekte'],
   'video-studio': ['Videostudio', 'Timeline-Videoeditor: Clips trimmen, teilen und ordnen, Farbkorrektur, Text-Overlays, Tonspur und WebM-Export'],
+  'live-studio': ['Live-Studio', 'Live zwischen Kameras, Bildschirmen und Filmen umschalten, mit 3D-Übergängen, Titeln mit Tiefe und Effekten, aufnehmen oder streamen'],
   'video-trim': ['Video schneiden', 'Anfang und Ende eines Videos abschneiden und nur den gewünschten Teil behalten'],
   'video-split': ['Video teilen', 'Ein langes Video in Teile von 30 oder 60 Sekunden oder in gleich lange Stücke zerlegen'],
   'video-merge': ['Videos zusammenfügen', 'Mehrere Clips zu einem Video verbinden, mit hartem Schnitt oder Übergang'],

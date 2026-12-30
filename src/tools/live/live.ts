@@ -20,3 +20,8 @@ export const useLive = () => useContext(LiveContext)!;
 export const useAir = () => { const { director: d } = useLive(); useSyncExternalStore(d.sub, d.count); return d; };
 export const useOuts = () => { const { outs } = useLive(); useSyncExternalStore(outs.sub, outs.count); return outs; };
 export const useSources = () => { const { sources } = useLive(); useSyncExternalStore(sources.sub, sources.count); return sources; };
+
+/** The size and the number of pictures of the last show, which are up to the device and not to the project. */
+const FIT = 'jpxo_live_fit';
+export const fitWas = (): { short: number; fps: number; rate: number } => { try { return { short: 720, fps: 30, rate: 6, ...JSON.parse(localStorage.getItem(FIT) ?? '{}') as object }; } catch { return { short: 720, fps: 30, rate: 6 }; } };
+export const keepFit = (v: { short: number; fps: number; rate: number }) => { try { localStorage.setItem(FIT, JSON.stringify(v)); } catch { /* private window */ } };

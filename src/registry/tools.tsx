@@ -9,6 +9,7 @@ const lazyTool = <T extends Record<string, unknown>>(
 
 const loadAudioStudio = () => import('../tools/audio/AudioStudioTool');
 const loadVideoStudio = () => import('../tools/video/VideoStudioTool');
+const loadLiveStudio = () => import('../tools/live/LiveStudioTool');
 const loadImageStudio = () => import('../tools/image/studio/ImageStudio');
 const loadDev = () => import('../tools/dev/DevTools');
 const loadCalc = () => import('../tools/calc/CalcTools');
@@ -30,6 +31,7 @@ const ReadAloudTool = lazyTool(() => import('../tools/pdf/Aloud'), 'ReadAloudToo
 const PdfCompareTool = lazyTool(() => import('../tools/pdf/Compare'), 'PdfCompareTool');
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
+const LiveStudioTool = lazyTool(loadLiveStudio, 'LiveStudioTool');
 const ImageStudio = lazyTool(loadImageStudio, 'ImageStudio');
 const TrimTool = lazyTool(() => import('../tools/audio/small/Trim'), 'TrimTool');
 const JoinTool = lazyTool(() => import('../tools/audio/small/Join'), 'JoinTool');
@@ -226,6 +228,19 @@ export const TOOLS: ToolDefinition[] = [
     accepts: ['video', 'image', 'audio'],
     popular: true,
     component: Object.assign(VideoStudioTool, { studio: true }),
+  },
+  {
+    id: 'live-studio',
+    slug: 'live-studio',
+    name: 'Live Studio',
+    category: 'Video',
+    categories: ['Video', 'Audio'],
+    description: 'Switch live between cameras, screens and films with 3D transitions, titles with depth and effects, then record or stream it',
+    keywords: ['live studio', 'live stream', 'streaming', 'switch cameras', 'vision mixer', 'transitions', 'stinger', 'lower third', 'scoreboard', 'virtual set', 'screen recording', 'record webcam', 'green screen', 'broadcast', 'whip', 'obs'],
+    phrases: ['open live studio', 'go live', 'switch between cameras', 'record my camera and screen'],
+    accepts: ['video', 'image', 'audio'],
+    popular: true,
+    component: Object.assign(LiveStudioTool, { studio: true }),
   },
 
   // ================= SMALL VIDEO TOOLS =================
