@@ -22,7 +22,7 @@ export const ALPHAS: Alpha[] = [
   { id: 'ring', name: 'Ring', group: 'Shapes', make: (u, v) => line(r(u, v) - 0.72, 0.26) },
   { id: 'star', name: 'Star', group: 'Shapes', make: (u, v) => { const a = Math.atan2(v - 0.5, u - 0.5), k = 0.52 + 0.42 * Math.abs(((((a / T) * 5 + 5.25) % 1) - 0.5) * 2); return step(k, k * 0.8, r(u, v)); } },
   { id: 'hex', name: 'Hexagon', group: 'Shapes', make: (u, v) => { const x = Math.abs(u - 0.5) * 2, y = Math.abs(v - 0.5) * 2; return step(0.9, 0.8, Math.max(x * 0.866 + y * 0.5, y)); } },
-  { id: 'heart', name: 'Heart', group: 'Shapes', make: (u, v) => { const x = (u - 0.5) * 2.6, y = (0.56 - v) * 2.6, q = x * x + y * y - 1; return step(0.05, -0.12, q ** 3 - x * x * y ** 3); } },
+  { id: 'heart', name: 'Heart', group: 'Shapes', make: (u, v) => { const x = (u - 0.5) * 2.6, y = (0.56 - v) * 2.6, q = x * x + y * y - 1; return step(0.12, -0.2, Math.cbrt(q ** 3 - x * x * y ** 3)); } },
   { id: 'line', name: 'Line', group: 'Lines', make: (u, v) => line(v - 0.5, 0.14) * step(0, 0.1, u) * step(0, 0.1, 1 - u) },
   { id: 'blade', name: 'Blade', group: 'Lines', make: (u, v) => step(0.5, 0, Math.abs(v - 0.5)) ** 3 * edge(u, v, 0.1) },
   { id: 'rake', name: 'Rake', group: 'Lines', make: (u, v) => (0.5 + 0.5 * Math.cos(v * T * 5)) ** 2 * edge(u, v, 0.12) },

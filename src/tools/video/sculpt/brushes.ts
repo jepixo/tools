@@ -78,7 +78,7 @@ export const BRUSHES: Brush[] = [
 
   b('paint', 'Paint', 'PA', 'Paint', 'paint', 'Colour, as strong as RGB says', { also: 'polypaint colour color', z: 0, fall: 'plateau', press: { z: 1 } }),
   b('airbrush', 'Airbrush', 'AI', 'Paint', 'paint', 'Colour that builds up softly', { z: 0, fall: 'tip', builds: true, gap: 0.15 }),
-  b('mottle', 'Mottle', 'MM', 'Paint', 'paint', 'Specks in slightly different colours, for skin', { z: 0, stroke: 'colours', alpha: 'noise', fall: 'plateau', gap: 0.3, spin: true }),
+  b('mottle', 'Mottle', 'MM', 'Paint', 'paint', 'Specks in slightly different colours, for skin', { z: 0, stroke: 'colours', alpha: 'warts', fall: 'plateau', gap: 0.35, spin: true }),
   b('blur', 'Blend Colours', 'BC', 'Paint', 'blur', 'Lets colours run into each other', { z: 0, builds: true, gap: 0.15 }),
   b('maskpen', 'Mask', 'MP', 'Paint', 'mask', 'Holds what it covers. Ctrl does this with every other brush', { also: 'maskpen', z: 100, fall: 'plateau' }),
 
