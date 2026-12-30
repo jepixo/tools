@@ -22,7 +22,7 @@ const IMPORTS = { env: { emscripten_notify_memory_growth: () => {} }, wasi_snaps
 /** Numbers of one body in `state`. */ export const WIDE = 14;
 /** One world at a time lives in an instance. */
 export class Solver {
-  private c: Core; private io = 0; private out = 0; private room = 0; private f32!: Float32Array; private pairs = new Map<number, number>(); /** Place, turn, speed, spin and whether it is awake, for each body. */ state = new Float32Array(0); /** Bodies there are room for. */ many = 0;
+  private c: Core; private io = 0; private out = 0; private room = 0; private f32!: Float32Array; private pairs = new Map<number, number>(); /** Place, turn, speed, spin and whether it is awake, for each body. */ state: Float32Array = new Float32Array(0); /** Bodies there are room for. */ many = 0;
   constructor(i: WebAssembly.Instance) { this.c = i.exports as unknown as Core; (this.c._initialize as Fn)(); this.io = this.call('table') >> 2; }
   private call(f: string, ...a: number[]): number { return (this.c[f] as Fn)(...a) as number; }
   /** The table, wherever memory is now. */

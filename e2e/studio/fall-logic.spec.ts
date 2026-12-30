@@ -1,0 +1,58 @@
+// Physics of 3D scenes, worked out without a browser: things fall, stop, push and hold on to each other, and any moment looks the same however one gets there.
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { still, type Clip, type Whole } from '../../src/tools/video/model';
+import { drop, fallen, falls } from '../../src/tools/video/physics/falls';
+import { forget, knocks, ready } from '../../src/tools/video/physics/film';
+import { mapOf, meshFrom, worldOf } from '../../src/tools/video/mesh/nodes';
+import { sceneIn } from '../../src/tools/video/render/nodes';
+import type { ColourNode } from '../../src/tools/video/nodes';
+import { SHADERS } from '../../src/tools/video/shaders';
+
+type V = Record<string, number | number[]>;
+const flat = (op: string, v: V = {}) => Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (Array.isArray(x) ? ['x', 'y', 'z'].map((c, i) => [`s.${op}.${k}.${c}`, x[i]]) : [[`s.${op}.${k}`, x]]))) as Record<string, number>;
+const node = (id: string, op: string, v: V = {}, ins: Record<string, string> = {}, more: Partial<ColourNode> = {}): ColourNode => ({ id, kind: 'shade', op, from: [], v: flat(op, v), ins, ...more });
+const thing = (id: string, v: V, ins: Record<string, string> = {}) => node(id, 'object3d', v, ins);
+const FLOOR = thing('floor', { kind: 5, size: [90, 1, 90] });
+/** A whole layer with one scene in it. */
+const film = (list: ColourNode[], ins: Record<string, string> = {}, more: Partial<Whole> = {}) => ({ id: 'whole', nodes: [...list, node('scene', 'scene3d', {}, { ...Object.fromEntries(list.filter((n) => ['object3d', 'rig3d'].includes(n.op!)).map((n, i) => [`t${i + 1}`, `${n.id}:t`])), ...ins }, { out: true })], ...more }) as unknown as Whole;
+const at = (x: Whole, t: number, id: string) => { const l = still(x as unknown as Clip, t).nodes!, m = worldOf(l, mapOf(l).get(id)!); return [m[9], m[10], m[11]]; };
+test.describe.configure({ mode: 'default' });
+test.beforeAll(async () => { await ready(readFileSync('src/tools/video/physics/world.wasm')); });
+test.beforeEach(() => { forget(); drop.exact = true; });
+
+test('a box falls and comes to rest on the floor', () => {
+  const x = film([FLOOR, thing('box', { pos: [0, 3, 0], size: [0.5, 0.5, 0.5] }, { body: 'b:b' }), node('b', 'body3d')]); expect(falls(x)).toBe(true);
+  expect(at(x, 0, 'box')[1]).toBeCloseTo(3.25, 5); expect(at(x, 0.5, 'box')[1]).toBeCloseTo(3.25 - 0.5 * 9.81 * 0.25, 1); expect(at(x, 4, 'box')[1]).toBeCloseTo(0.25, 1); expect(at(x, 4, 'floor')).toEqual([0, 0, 0]);
+  const was = at(x, 0.4, 'box'); forget(); expect(at(x, 0.4, 'box')).toEqual(was); forget(); at(x, 3, 'box'); expect(at(x, 0.4, 'box')).toEqual(was);
+});
+test('the renderer is given the thing where it fell', () => { const x = film([FLOOR, thing('box', { pos: [0, 3, 0] }, { body: 'b:b' }), node('b', 'body3d')]), l = still(x as unknown as Clip, 3).nodes!, s = sceneIn(l, 'scene').scene.things.find((y) => y.id === 'box')!; expect(s.at![10]).toBeCloseTo(0.25, 1); });
+test('sliders show where things begin, not where they fell', () => { const x = film([FLOOR, thing('box', { pos: [0, 3, 0] }, { body: 'b:b' }), node('b', 'body3d')]); expect(still(x as unknown as Clip, 3, true).nodes!.find((n) => n.id === 'box')!.v['s.object3d.pos.y']).toBe(3); });
+test('what has keyframes pushes, and what is hung on a falling thing goes along', () => {
+  const x = film([FLOOR, thing('ram', { pos: [-3, 0, 0], size: [0.5, 1, 1] }), thing('ball', { kind: 1, pos: [0, 0, 0] }, { body: 'b:b' }), thing('hat', { kind: 8, pos: [0, 0.5, 0] }, { up: 'ball:t' }), node('b', 'body3d', { grip: 1 })], {}, { keys: { 'n:ram:s.object3d.pos.x': [{ t: 0, v: -3 }, { t: 2, v: 1 }] } } as never);
+  expect(at(x, 0.9, 'ball')[0]).toBeCloseTo(0, 1); expect(at(x, 2.5, 'ball')[0]).toBeGreaterThan(1.3); const b = at(x, 2.5, 'ball'), h = at(x, 2.5, 'hat'); expect(Math.hypot(h[0] - b[0], h[1] - b[1], h[2] - b[2])).toBeCloseTo(0.5, 1);
+});
+test('let go after some time, a thing flies on as its keyframes moved it', () => {
+  const x = film([FLOOR, thing('box', { pos: [-4, 3, 0] }, { body: 'b:b' }), node('b', 'body3d', { late: 1, slows: 0 })], {}, { keys: { 'n:box:s.object3d.pos.x': [{ t: 0, v: -4 }, { t: 2, v: 4 }] } } as never);
+  expect(at(x, 0.5, 'box')[0]).toBeCloseTo(-2, 3); expect(at(x, 0.98, 'box')[1]).toBeCloseTo(3.25, 3); expect(at(x, 1.5, 'box')[0]).toBeCloseTo(2, 0); expect(at(x, 1.5, 'box')[1]).toBeLessThan(2.4);
+});
+test('joints hold: a hinge with a motor turns, a rope is only so long, and a weak one breaks', () => {
+  const x = film([thing('post', { pos: [0, 2, 0], size: [0.1, 0.1, 0.1] }), thing('wheel', { kind: 2, pos: [0, 3, 0], size: [1, 0.2, 1], turn: [90, 0, 0] }, { body: 'b:b' }), thing('lamp', { kind: 1, pos: [1, 2, 0], size: [0.2, 0.2, 0.2] }, { body: 'b:b' }), thing('weak', { pos: [4, 5, 0] }, { body: 'heavy:b' }), node('b', 'body3d'), node('heavy', 'body3d', { mass: 50 }),
+    node('hinge', 'joint3d', { kind: 2, axis: 2, motor: 1, turns: 180, power: 1000 }, { a: 'wheel:t' }), node('rope', 'joint3d', { kind: 4 }, { a: 'post:t', b: 'lamp:t' }), node('glue', 'joint3d', { kind: 0, breaks: 100 }, { a: 'weak:t' }), node('w', 'world3d', {}, { j1: 'hinge:j', j2: 'rope:j', j3: 'glue:j' })], { fall: 'w:q' });
+  expect(at(x, 2, 'wheel')[1]).toBeCloseTo(3.1, 1); expect(fallen(x, 1)!.motion('wheel', 1)).toBeGreaterThan(150); const p = at(x, 1, 'post'), l = at(x, 1.3, 'lamp'); expect(Math.hypot(...l.map((q, i) => q - p[i]))).toBeLessThan(1.1); expect(l[1]).toBeLessThan(2); expect(at(x, 2, 'weak')[1]).toBeLessThan(3);
+});
+test('every loose part of an array falls by itself', () => {
+  const x = film([FLOOR, thing('wall', { kind: 8, pos: [0, 0.26, 0] }, { geo: 'rows:g', body: 'b:b' }), node('cube', 'mesh3d', { size: 0.5 }), node('rows', 'geoarr', {}, {}), node('b', 'body3d', { parts: 1 }), thing('ball', { kind: 1, pos: [0, 0.2, 5], size: [0.8, 0.8, 0.8] }, { body: 'shot:b' }), node('shot', 'body3d', { mass: 20, speed: [0, 0, -20] })]);
+  const l = x.nodes!.map((n) => (n.id === 'rows' ? node('rows', 'georows', { many: 5, by: [0, 1.02, 0] }, { g: 'cube:g' }) : n)), y = { ...x, nodes: l } as Whole, now = still(y as unknown as Clip, 2).nodes!, w = now.find((n) => n.id === 'wall')!, g = meshFrom(now, w.ins!.geo)!.mesh; expect(g.v.length).toBe(5 * 8 * 3);
+  const mids = Array.from({ length: 5 }, (_, i) => [0, 1, 2].map((c) => g.v.slice(i * 24, i * 24 + 24).filter((_, k) => k % 3 === c).reduce((a, q) => a + q, 0) / 8)); expect(Math.max(...mids.map((m) => m[1]))).toBeLessThan(2.3); expect(mids.some((m) => Math.abs(m[2]) > 0.5)).toBe(true); for (const m of mids) expect(m[1]).toBeGreaterThan(0.2);
+});
+test('wind blows it away, water holds it up, slow motion is slow', () => {
+  const base = (w: V, ins: Record<string, string> = {}, more: ColourNode[] = []) => film([FLOOR, thing('box', { pos: [0, 2, 0] }, { body: 'b:b' }), node('b', 'body3d'), node('w', 'world3d', w, ins), ...more], { fall: 'w:q' });
+  expect(at(base({}, { o1: 'f:o' }, [node('f', 'fireforce', { power: 20 })]), 1.5, 'box')[0]).toBeGreaterThan(2); const y = at(base({ sea: 1, level: 1 }), 8, 'box')[1]; expect(y).toBeGreaterThan(0.8); expect(y).toBeLessThan(1.4); expect(at(base({ speed: 0.25 }), 2, 'box')[1]).toBeCloseTo(2.25 - 0.5 * 9.81 * 0.25, 1);
+});
+test('an area counts, hits are told, and a number can drive anything', () => {
+  const x = film([FLOOR, thing('box', { pos: [0, 3, 0] }, { body: 'b:b' }), thing('gate', { pos: [0, 0, 0], size: [1, 1, 1] }, { body: 'area:b' }), node('b', 'body3d', { bounce: 0.5 }), node('area', 'body3d', { kind: 3 })], {}, { nums: [{ id: 'm', num: 'motion', v: { 'u.motion.what': 8, 'u.motion.by': 100 }, say: { thing: 'gate' } }], drives: { 'n:scene:s.scene3d.expo': 'm' } } as never);
+  expect(fallen(x, 0.2)!.motion('gate', 8)).toBe(0); expect(fallen(x, 2)!.motion('gate', 8)).toBe(1); const h = knocks(x as never, 3).filter((k) => [k.a, k.b].includes('box')); expect(h[0].hard).toBeGreaterThan(6); expect(h[0].t).toBeCloseTo(Math.sqrt(6 / 9.81), 1); expect(fallen(x, 3)!.motion('box', 7)).toBeGreaterThan(1); expect(still(x as unknown as Clip, 2).nodes!.find((n) => n.id === 'scene')!.v['s.scene3d.expo']).toBe(8);
+});
+test('moving a colour keeps what was worked out, moving a thing does not', () => { const x = film([FLOOR, thing('box', { pos: [0, 3, 0] }, { body: 'b:b', stuff: 's:m' }), node('b', 'body3d'), node('s', 'stuff3d')]); at(x, 2, 'box'); const k = performance.now(); const y = { ...x, nodes: x.nodes!.map((n) => (n.id === 's' ? { ...n, v: { 's.stuff3d.rough': 0.1 } } : n)) } as Whole; at(y, 2, 'box'); expect(performance.now() - k).toBeLessThan(5); const z = { ...x, nodes: x.nodes!.map((n) => (n.id === 'box' ? { ...n, v: { ...n.v, 's.object3d.pos.x': 2 } } : n)) } as Whole; expect(at(z, 2, 'box')[0]).toBeCloseTo(2, 1); });
+test('every node of physics is in the list, and says what it is', () => { for (const id of ['body3d', 'joint3d', 'world3d']) { const s = SHADERS.find((x) => x.id === id)!; expect(s.help!.length).toBeGreaterThan(60); expect(s.group).toBe('3D physics'); } });

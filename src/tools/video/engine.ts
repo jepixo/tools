@@ -23,6 +23,7 @@ import { usedIn } from './lines';
 import { within } from '../media/links';
 import { BLANK, PLAIN, cssFilter, easel, endOf, inside, layerOf, lengthOf, fullOf, placesOf, setOf, shortOf, sizeOf, stackOf, still, wholeOf, type Asset, type AudioItem, type Clip, type Layer, type Place, type Project, type Selection, type TextItem } from './model';
 import { isTracking, restsOn, settle, tied } from './follow';
+import { drop, falls, fetched, unsettled } from './physics/falls';
 
 /** The fires of all layers. They burn on when a panel closes, and go when the studio does. */
 let fires_: Sims | undefined; export const fires = () => (fires_ ??= new Sims(touched, () => grader().host)); let engines = 0;
@@ -93,12 +94,14 @@ export class Engine {
   private halt() { this.media.forEach((el) => el.pause()); this.inner.forEach((x) => x.e.halt()); }
   private quit() { this.media.forEach((el, id) => this.drop(id, el)); this.inner.forEach((x) => x.e.quit()); this.inner.clear(); this.images.clear(); this.pages.clear(); }
   /** Draws anew once something has arrived. */
+  /** Physics that comes late, and whether it may. */
+  private felt?: () => void; private fall() { drop.exact = !!(this.top().exact || this.exactly || this.exporting); if (this.outer || this.felt) return; const on = () => this.again(); drop.again.add(on); this.felt = () => { drop.again.delete(on); }; }
   private again() { if (this.outer) this.outer.again(); else if (!this.playing && !this.exact) this.draw(); }
   private top(): Engine { return this.outer?.top() ?? this; }
   /** The film the picture hangs on now. */
   private lead(): Playable | undefined { const at = this.places[this.index(this.clock.t)]; if (!at) return undefined; const x = this.inner.get(at.clip.id); return x ? x.e.lead() : this.media.get(at.clip.id); }
   /** Whether a film or picture for the frame that is wanted is still on its way. */
-  private finding(): boolean { return fires().finding || [...this.media.values()].some((el) => el instanceof HTMLVideoElement && !el.error && (el.seeking || (el.readyState < 2 && el.currentTime > 0))) || [...this.images.values()].some((i) => !i.complete) || [...this.inner.values()].some((x) => x.turn === this.turn && x.e.finding()); }
+  private finding(): boolean { return fires().finding || ([...this.project.clips, ...this.project.texts].some(falls) && !!fetched()) || [...this.media.values()].some((el) => el instanceof HTMLVideoElement && !el.error && (el.seeking || (el.readyState < 2 && el.currentTime > 0))) || [...this.images.values()].some((i) => !i.complete) || [...this.inner.values()].some((x) => x.turn === this.turn && x.e.finding()); }
   /** A clip that comes soon finds its first frame before its turn. */
   private ahead(clip: Clip) {
     const a = this.assets.get(clip.asset); if (a?.line) { const x = this.inner.get(clip.id); if (x && !x.e.lacking && Math.abs(x.e.clock.t - clip.from) < 0.03) x.turn = this.turn; else this.nest(clip.id, a, clip.from, false, clip.speed, 0, this.short); return; }
@@ -151,7 +154,7 @@ export class Engine {
   /** Lets go of everything before another project comes. */
   clear(t = 0) { this.stopExport?.(false); this.pause(); this.quit(); if (!this.outer) fires_?.quit(); easel.clear?.(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
   /** Leaving the studio. */
-  dispose() { this.late?.(); this.late = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.halt(); if (!this.outer) fires_?.quit(); const rig = this.rig; if (!rig) return; rig.quit(); this.rig = undefined; }
+  dispose() { this.late?.(); this.late = undefined; this.felt?.(); this.felt = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.halt(); if (!this.outer) fires_?.quit(); const rig = this.rig; if (!rig) return; rig.quit(); this.rig = undefined; }
 
   private tick = (now: number) => {
     if (!this.playing) return;
@@ -270,7 +273,7 @@ export class Engine {
   /** What a fire has to know about its layer. A film that was cut in two burns on in its second half, for as long as it takes to look the same. */
   fireOf(clip: Layer) {
     const raw = layerOf(this.project, clip.id) ?? clip; let k = this.burning.get(raw); const hangs = tied(raw);
-    if (!k || (hangs && k.of !== this.project)) { const own = new Set([...fullOf(raw).filter(isFire), ...(raw.nodes ?? []).filter((n) => isGroup(n) || isTracking(n))].map((n) => n.id)), feels = (raw.nodes ?? []).some((n) => (n.v['s.firesim.feel'] ?? 0) > 0), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1]) || (feels && (id === 'x' || id === 'y'))), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length || hangs ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0, ...(hangs ? [restsOn(raw)] : [])] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { ...(hangs && { of: this.project }), moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
+    if (!k || (hangs && k.of !== this.project)) { const own = new Set([...fullOf(raw).filter(isFire), ...(raw.nodes ?? []).filter((n) => isGroup(n) || isTracking(n))].map((n) => n.id)), feels = (raw.nodes ?? []).some((n) => (n.v['s.firesim.feel'] ?? 0) > 0), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1]) || (feels && (id === 'x' || id === 'y'))), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), drops = falls(raw), moving = keys.some((l) => l.length) || drives.length || hangs || drops ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0, ...(hangs ? [restsOn(raw)] : []), ...(drops ? [unsettled(raw)] : [])] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[]; n: number } | undefined; k = { ...(hangs && { of: this.project }), moving, at: (t) => { if (rest) return rest; if (last?.t !== t || last.n !== drop.round) { const l = fullOf(still(raw, t)); last = { t, l, n: drop.round }; } return last.l; } }; this.burning.set(raw, k); }
     return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), till: 'asset' in raw ? raw.to : 'duration' in raw ? raw.duration : undefined, fps: setOf(this.project).fps, every: this.every, stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', moving: k.moving, at: k.at, long: 'asset' in raw ? this.assets.get(raw.asset as string)?.duration : 'text' in raw ? (raw.duration as number) : undefined };
   }
   /** Where the film of a source node stands. It starts over at its end. */
@@ -337,7 +340,7 @@ export class Engine {
   }
   /** Keeps the picture as it is before the clip that is drawn on goes over it. */
   private keepBelow() { const c = (this.below ??= document.createElement('canvas')), { width, height } = this.picture; if (c.width !== width || c.height !== height) { c.width = width; c.height = height; } const g = c.getContext('2d')!; g.globalCompositeOperation = 'copy'; g.drawImage(this.picture, 0, 0); }
-  private compose(live: boolean) { within(videoBook(this.project, this.assets, this.clock.t), () => this.paintAll(live)); }
+  private compose(live: boolean) { this.fall(); within(videoBook(this.project, this.assets, this.clock.t), () => this.paintAll(live)); }
   private paintAll(live: boolean) {
     const c = this.picture; this.fed.clear(); this.turn++; if (!live && this.opening()) return;
     const { w: W, h: H } = sizeOf(this.project, this.short, this.exporting ? 8192 : 2560); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
