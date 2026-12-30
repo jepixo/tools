@@ -1,0 +1,16 @@
+name: Live family (scratch branch, never merged)
+on: { push: { branches: [live-family] } }
+permissions: { contents: read }
+concurrency: { group: live-family, cancel-in-progress: true }
+env: { E2E_CHANNEL: chrome }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright test --project=e2e --shard=${{ matrix.part }}/8
