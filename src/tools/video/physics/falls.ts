@@ -15,10 +15,11 @@ export const drop: {
   /** 0 when what was last asked for is final. While it is still being worked out this counts on, so that no picture of it is kept. */ mark?: (raw: object) => number;
   load: () => Promise<unknown>; /** Everything has to be exact, however long it takes, as in an export. */ exact: boolean; /** Goes up when a moment may look different from what was said about it before. */ round: number; /** Tells whoever draws that there is more to see. */ again: Set<() => void>;
 } = { load: () => import('./film').then((m) => m.ready()), exact: false, round: 0, again: new Set() };
+/** Nodes with which something moves by itself. */ const MOVERS = new Set(['body3d', 'walker3d', 'chase3d', 'game3d']);
 /** Whether something in a layer falls, rolls or is pushed. */
-export const falls = (x: object) => !!(x as { nodes?: ColourNode[] }).nodes?.some((n) => n.op === 'body3d' && n.kind === 'shade' && !n.off);
+export const falls = (x: object) => !!(x as { nodes?: ColourNode[] }).nodes?.some((n) => MOVERS.has(n.op!) && n.kind === 'shade' && !n.off);
 /** The nodes that say how. */
-export const FALL_OPS = new Set(['body3d', 'joint3d', 'world3d']);
+export const FALL_OPS = new Set(['body3d', 'joint3d', 'world3d', 'walker3d', 'chase3d']);
 let asked: Promise<unknown> | undefined; const tell = () => { drop.round++; for (const f of [...drop.again]) f(); };
 /** Fetches what is needed. Nothing once it is there. */
 export const fetched = (): Promise<unknown> | undefined => (drop.at ? undefined : (asked ??= drop.load().then(tell, (e) => { asked = undefined; throw e; })));
