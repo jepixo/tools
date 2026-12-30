@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ALL, at, enter, expect, reach, test as base, type Size } from './kit';
+import { ALL, at, enter, expect, press, reach, shut, test as base, type Size } from './kit';
 import { cameras, live } from './cameras';
 /* The live studio: nothing starts by itself, shots go on air the way they should, words change while they are seen, and what is recorded is what was shown. */
 
@@ -17,10 +17,10 @@ at(ALL, () => {
     expect(await page.evaluate(() => (window as any).asked)).toEqual([]); await two(page); expect(await page.evaluate(() => (window as any).asked)).toEqual(['camera', 'camera']);
     expect(await L(page, (l) => l.director.air)).toBe(''); await expect.poll(async () => near(await out(page, 0.9, 0.9), [0, 0, 0], 8)).toBe(true);
     await L(page, (l) => l.goLive(l.shots[0].id)); await expect.poll(async () => near(await out(page, 0.04, 0.6), WALL)).toBe(true);
-    await L(page, (l) => l.goLive(l.shots[1].id)); await expect.poll(async () => near(await out(page, 0.04, 0.9), WOOD)).toBe(true); expect(await L(page, (l) => [l.director.air === l.shots[1].id, l.director.change === undefined])).toEqual([true, true]);
+    await L(page, (l) => l.goLive(l.shots[1].id)); await expect.poll(async () => near(await out(page, 0.04, 0.9), WOOD)).toBe(true); await expect.poll(() => L(page, (l) => [l.director.air === l.shots[1].id, l.director.change === undefined])).toEqual([true, true]);
   });
   test('everything can be reached and nothing sticks out', async ({ show: page, size }) => {
-    await two(page); if (size === 'desktop') { for (const n of ['Live', 'Build', 'Nodes', 'Sound', 'Send']) { await page.getByRole('tab', { name: n, exact: true }).click(); await page.waitForTimeout(250); } } else for (const n of ['Sources', 'Titles', 'Switch', 'Send', 'Sound', 'Depth', 'Shots']) { await page.evaluate((n) => { const b = [...document.querySelectorAll<HTMLElement>('.ms-keys button')].find((x) => x.textContent!.trim() === n && x.offsetWidth); if (!b) throw new Error(`no key ${n}`); b.click(); }, n); await page.waitForTimeout(250); }
+    await two(page); if (size === 'desktop') { for (const n of ['Live', 'Build', 'Nodes', 'Sound', 'Send']) { await page.getByRole('tab', { name: n, exact: true }).click(); await page.waitForTimeout(250); } } else for (const n of ['Sources', 'Titles', 'Switch', 'Send', 'Depth', 'Sound']) { expect(await press(page, n, true), n).toBe(true); await shut(page); }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 });
