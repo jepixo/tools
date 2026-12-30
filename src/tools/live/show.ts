@@ -42,7 +42,7 @@ export const shown = (a: Asset, first: boolean, at = 0): Clip => ({ ...newClip(a
 
 /** Everything on a source that is about the source and not about its place. */
 export const looksOf = (c?: Clip): Partial<Clip> => (c ? { grade: c.grade, nodes: c.nodes, comp: c.comp, nums: c.nums, drives: c.drives } : {});
-export const clipOf = (p: Project, asset: string): Clip | undefined => p.lines?.flatMap((l) => l.project.clips).findLast((c) => c.asset === asset);
+export const clipOf = (p: Project, asset: string): Clip | undefined => p.lines?.flatMap((l) => l.project.clips).filter((c) => c.asset === asset).at(-1);
 /** The same, on the shot. The small one in front throws a shadow. */
 export const with_ = (p: Project, a: Asset, over: boolean, /** Where it was shown before. Its colours and effects come along. */ was?: Clip): Project => { const first = !p.clips.length && !over; return { ...p, clips: [...p.clips, { ...shown(a, first, p.clips.length - 1), ...looksOf(was) }], ...(!first && !p.stage && { stage: { ...STAND, near: 0, sway: 0 } }) }; };
 
