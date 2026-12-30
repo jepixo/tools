@@ -5,7 +5,7 @@ import { useStudio } from '../studio';
 import { COMMANDS, run, usual, type Args } from './commands';
 import { countOf } from './mesh';
 import { chainOf, mapOf } from './nodes';
-import { inward, outward, outSize, solid, tell, useDesk3, type Desk3 } from './solid';
+import { inSize, inward, outward, outSize, solid, tell, useDesk3, type Desk3 } from './solid';
 import { pictureOf3 } from './ViewPanel';
 import { calledOf, everythingIn, isEmpty } from './work';
 import type { V3 } from './mesh';
@@ -14,7 +14,7 @@ import type { V3 } from './mesh';
 export interface Answer { ok: boolean; /** What went wrong, or what the command had to say. */ said?: string; at?: number }
 const bare = (r?: string) => r?.split(':')[0] ?? '';
 /** Directions and places of a command, turned from what people count in to what is kept, or back. */
-export const turned = (id: string, args: Args, way: 'in' | 'out'): Args => { const c = COMMANDS.find((x) => x.id === id), { axes } = solid(); if (!c) return args; return Object.fromEntries(Object.entries(args).map(([k, v]) => { const p = c.args.find((x) => x.id === k); if (p?.t !== 'v' || !Array.isArray(v)) return [k, v]; if (p.space === 'size') { if (way === 'out') return [k, outSize(axes, v as V3)]; const o: V3 = [1, 1, 1]; axes.forEach((a, i) => { o[a.i] = (v as V3)[i]; }); return [k, o]; } return [k, way === 'in' ? inward(axes, v as V3) : outward(axes, v as V3)]; })); };
+export const turned = (id: string, args: Args, way: 'in' | 'out'): Args => { const c = COMMANDS.find((x) => x.id === id), { axes } = solid(); if (!c) return args; /* A slider with three numbers is a place, a turn or a size. */ if (id === 'object.set' && Array.isArray(args.to) && args.to.length === 3 && /^(pos|turn|stands at|location|rotation|by)$/i.test(String(args.socket))) return { ...args, to: (way === 'in' ? inward : outward)(axes, args.to as unknown as V3) as never }; if (id === 'object.set' && Array.isArray(args.to) && args.to.length === 3 && /^(size|scale)$/i.test(String(args.socket))) return { ...args, to: (way === 'in' ? inSize : outSize)(axes, args.to as unknown as V3) as never }; return Object.fromEntries(Object.entries(args).map(([k, v]) => { const p = c.args.find((x) => x.id === k); if (p?.t !== 'v' || !Array.isArray(v)) return [k, v]; if (p.space === 'size') { if (way === 'out') return [k, outSize(axes, v as V3)]; const o: V3 = [1, 1, 1]; axes.forEach((a, i) => { o[a.i] = (v as V3)[i]; }); return [k, o]; } return [k, way === 'in' ? inward(axes, v as V3) : outward(axes, v as V3)]; })); };
 export const apiOf = (desk: Desk3) => {
   const seen = (v: ArrayLike<number>): V3 => outward(solid().axes, [v[0], v[1], v[2]]).map((x) => +x.toFixed(4)) as V3;
   const batch = (list: [id: string, args?: Args][]): Answer => { const w = desk.work(); if (!w) return { ok: false, said: 'There is no 3D scene' }; let said = ''; for (const [i, [id, args]] of list.entries()) { const why = run(w, id, turned(id, args ?? {}, 'in')); if (why) return { ok: false, said: why, at: i }; if (w.said) { said = w.said; w.said = ''; } } desk.keep(w, `api${Date.now()}`); return said ? { ok: true, said } : { ok: true }; };

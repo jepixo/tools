@@ -20,6 +20,6 @@ const editorsOf = (names: Record<string, string>): Record<string, Editor> => { c
 const layouts = WAYS.map((w) => ({ id: w.id, spaces: () => w.spaces().filter((x) => leavesOf(x.root).every((l) => l.kind in EDITORS)) }));
 /** The 3D Studio: the Video Studio with other panels in front. Its projects are the same, so a scene can go on as a film, and a film can take in a scene. */
 export const Solid3DTool: React.FC<ToolContextProps> = (p) => {
-  const way = useWay(), own = useMemo((): Own => ({ id: '3d-studio', name: '3D Studio', hue: HUE.blue, className: 'is-3d', theme: { key: 'jpxo_3d_theme', first: 'dark' }, layouts, now: way.id, editors: editorsOf(way.names), main: 'view3d', rest: 'props3d', untitled: 'Untitled scene', start: startNodes, untouched, Keys: Keys3, Inside: Agent, pick: <WayPick ways={WAYS} now={way.id} onPick={takeWay} note="Panels, mouse and keys change. Your scene stays as it is." /> }), [way]);
+  const way = useWay(), own = useMemo((): Own => ({ id: '3d-studio', name: '3D Studio', hue: HUE.blue, className: 'is-3d', theme: { key: 'jpxo_3d_theme', first: 'dark' }, layouts, now: way.id, editors: editorsOf(way.names), main: 'view3d', rest: 'props3d', untitled: 'Untitled scene', blind: ['view3d', 'outline3d', 'props3d', 'keys3d', 'script3d', 'curves', 'timeline', 'library', 'project', 'export'], start: startNodes, untouched, Keys: Keys3, Inside: Agent, pick: <WayPick ways={WAYS} now={way.id} onPick={takeWay} note="Panels, mouse and keys change. Your scene stays as it is." /> }), [way]);
   return <VideoStudioTool {...p} own={own} />;
 };
