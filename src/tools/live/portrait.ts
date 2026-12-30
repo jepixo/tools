@@ -8,6 +8,6 @@ export function portrait(id: string): string | undefined {
   const out = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = out.getContext('2d')!;
   // A move shows the same person in both places.
   if (id === MOVE.id) { g.fillStyle = '#3c3c3c'; g.fillRect(0, 0, W, H); for (const [x, y, k, a] of [[0, 0, 1, 0.28], [0.2, 0.14, 0.78, 0.55], [0.44, 0.36, 0.5, 1]]) { g.globalAlpha = a; g.drawImage(two[0], x * W + 6, y * H + 3, W * k * 0.92, H * k * 0.92); } g.globalAlpha = 1; }
-  else { if (!mixer.works) return undefined; mixer.sized(W, H); try { mixer.draw(whole(two[0], 1), whole(two[1], 1), id, id === 'cut' ? 1 : id === 'white' ? 0.42 : id === 'glitch' ? 0.45 : 0.5, []); } catch (e) { console.warn(e); return undefined; } g.drawImage(mixer.canvas, 0, 0); if (id === 'cut') g.drawImage(two[0], 0, 0, W / 2, H, 0, 0, W / 2, H); }
+  else { if (!mixer.works) return undefined; mixer.sized(W, H); try { mixer.draw(whole(two[0], 1), whole(two[1], 1), id, id === 'cut' ? 1 : id === 'black' ? 0.2 : id === 'white' ? 0.42 : id === 'glitch' ? 0.45 : 0.5, []); } catch (e) { console.warn(e); return undefined; } g.drawImage(mixer.canvas, 0, 0); if (id === 'cut') g.drawImage(two[0], 0, 0, W / 2, H, 0, 0, W / 2, H); }
   const url = out.toDataURL('image/webp', 0.8); done.set(id, url); clearTimeout(left); left = window.setTimeout(() => { mixer?.quit(); mixer = undefined; }, 3000); return url;
 }

@@ -38,7 +38,10 @@ export const begun = (p: Project): Project => settled(p.live ? p : !p.lines && p
 export const EMPTY_SHOW = begun({ ...BLANK, aspect: '16:9' });
 
 /** A source on a shot: over the whole picture if it is the first, else as a small one in a corner with depth. */
-export const shown = (a: Asset, first: boolean, at = 0): Clip => ({ ...newClip(a), fill: true, over: 0, to: FOREVER, ...(!first && { fill: false, scale: 0.32, x: at % 2 ? -0.31 : 0.31, y: 0.29, deep: 0.35 }) });
+export const shown = (a: Asset, first: boolean, at = 0): Clip => ({ ...newClip(a), fill: true, over: 0, to: FOREVER, ...(!first && { fill: false, scale: 0.3, x: at % 2 ? -0.31 : 0.31, y: 0.29, deep: 0.4 }) });
+
+/** The same, on the shot. The small one in front throws a shadow. */
+export const with_ = (p: Project, a: Asset, over: boolean): Project => { const first = !p.clips.length && !over; return { ...p, clips: [...p.clips, shown(a, first, p.clips.length - 1)], ...(!first && !p.stage && { stage: { ...STAND, near: 0, sway: 0 } }) }; };
 
 /* ---------- From one shot to the next ---------- */
 const mix = (a: number, b: number, p: number) => a + (b - a) * p;
@@ -96,14 +99,15 @@ const plate = (color: string, more: Partial<NonNullable<NonNullable<TextItem['st
 const deepWords = (color: string) => ({ deep: { color, x: 0.05, y: 0.07 }, bevel: { size: 0.03, amount: 0.5, angle: -60 } });
 export interface Title { id: string; name: string; make: () => Partial<Project> }
 /** Each is made of plain texts at different depths, so every word, colour and place can be changed. */
+const flat = (sway: number, shade = 0.6) => ({ ...STAND, near: 0, sway, shade });
 export const TITLES: Title[] = [
-  { id: 'name', name: 'Name', make: () => ({ stage: { ...STAND, sway: 0.25 }, texts: [word('Your name', { x: -0.27, y: 0.27, size: 50, deep: 0.55, styles: plate('#E03131'), show: come('left', 0.6) }), word('What you do', { x: -0.25, y: 0.38, size: 28, weight: 500, color: '#1f1f1f', deep: 0.25, styles: plate('#ffffff'), show: come('left', 0.8) })] }) },
-  { id: 'title', name: '3D title', make: () => ({ stage: { ...STAND, sway: 0.7, shade: 0.7 }, texts: [word('GOING LIVE', { align: 'center', font: 'Bungee', weight: 400, size: 104, y: -0.04, deep: 0.8, color: '#ffffff', styles: deepWords('#E03131'), show: come('pop-letters', 0.9, 'letter', 0.6) }), word('Starts in a moment', { align: 'center', y: 0.14, size: 34, deep: 0.3, show: come('fade', 0.7) })] }) },
-  { id: 'news', name: 'Headline', make: () => ({ stage: { ...STAND, sway: 0.15 }, texts: [word('BREAKING', { x: -0.36, y: 0.31, size: 26, weight: 800, deep: 0.6, styles: plate('#F2AA00', { round: 0 }), color: '#1f1f1f', show: come('drop', 0.5) }), word('Write what is happening here', { x: -0.12, y: 0.4, size: 42, deep: 0.35, styles: plate('#1f1f1f', { round: 0 }), show: come('left', 0.7) })] }) },
-  { id: 'score', name: 'Score', make: () => ({ stage: { ...STAND, sway: 0.15 }, texts: [word('HOME', { align: 'center', x: -0.38, y: -0.41, size: 26, deep: 0.25, styles: plate('#1f1f1f', { round: 0 }) }), word('0', { align: 'center', x: -0.285, y: -0.41, size: 34, weight: 800, deep: 0.5, styles: plate('#E03131', { round: 0, y: 0.12 }) }), word('0', { align: 'center', x: -0.225, y: -0.41, size: 34, weight: 800, deep: 0.5, styles: plate('#3FC8FF', { round: 0, y: 0.12 }), color: '#1f1f1f' }), word('AWAY', { align: 'center', x: -0.13, y: -0.41, size: 26, deep: 0.25, styles: plate('#1f1f1f', { round: 0 }) })] }) },
-  { id: 'tag', name: 'Corner tag', make: () => ({ stage: { ...STAND, sway: 0.2 }, texts: [word('LIVE', { align: 'center', x: 0.41, y: -0.41, size: 28, weight: 800, letter: 0.06, deep: 0.4, styles: plate('#E03131', { round: 0.5 }), show: come('pop', 0.5) })] }) },
-  { id: 'count', name: 'Countdown', make: () => ({ stage: { ...STAND, sway: 0.4 }, texts: [word('Starting in', { align: 'center', y: -0.14, size: 34, deep: 0.2 }), word('5:00', { runs: 'down', align: 'center', font: 'Bungee', weight: 400, size: 128, y: 0.03, deep: 0.7, styles: deepWords('#3FC8FF') })] }) },
-  { id: 'clock', name: 'Clock', make: () => ({ stage: { ...STAND, sway: 0.2 }, texts: [word('12:00', { runs: 'now', align: 'center', x: 0.41, y: 0.41, size: 34, weight: 700, deep: 0.35, styles: plate('#1f1f1f') })] }) },
+  { id: 'name', name: 'Name', make: () => ({ stage: flat(0.25), texts: [word('Your name', { hold: 'left', x: -0.43, y: 0.27, size: 52, deep: 0.55, styles: plate('#E03131'), show: come('left', 0.6) }), word('What you do', { hold: 'left', x: -0.41, y: 0.385, size: 29, weight: 500, color: '#1f1f1f', deep: 0.3, styles: plate('#ffffff'), show: come('left', 0.8) })] }) },
+  { id: 'title', name: '3D title', make: () => ({ stage: flat(0.7, 0.75), texts: [word('GOING LIVE', { align: 'center', weight: 800, size: 118, letter: 0.01, y: -0.04, deep: 0.8, color: '#ffffff', styles: deepWords('#E03131'), show: come('pop-letters', 0.9, 'letter', 0.6) }), word('Starts in a moment', { align: 'center', y: 0.12, size: 36, deep: 0.3, show: come('fade', 0.7) })] }) },
+  { id: 'news', name: 'Headline', make: () => ({ stage: flat(0.15), texts: [word('BREAKING', { hold: 'left', x: -0.43, y: 0.29, size: 28, weight: 800, deep: 0.6, styles: plate('#F2AA00', { round: 0 }), color: '#1f1f1f', show: come('drop', 0.5) }), word('Write what is happening here', { hold: 'left', x: -0.43, y: 0.385, size: 44, deep: 0.35, styles: plate('#1f1f1f', { round: 0 }), show: come('left', 0.7) })] }) },
+  { id: 'score', name: 'Score', make: () => ({ stage: flat(0.12), texts: [word('HOME', { hold: 'right', x: -0.335, y: -0.4, size: 28, deep: 0.25, styles: plate('#1f1f1f', { round: 0, y: 0.32 }) }), word('0', { align: 'center', x: -0.285, y: -0.4, size: 40, weight: 800, deep: 0.5, styles: plate('#E03131', { round: 0, x: 0.34, y: 0.1 }) }), word('0', { align: 'center', x: -0.235, y: -0.4, size: 40, weight: 800, deep: 0.5, styles: plate('#3FC8FF', { round: 0, x: 0.34, y: 0.1 }), color: '#1f1f1f' }), word('AWAY', { hold: 'left', x: -0.185, y: -0.4, size: 28, deep: 0.25, styles: plate('#1f1f1f', { round: 0, y: 0.32 }) })] }) },
+  { id: 'tag', name: 'Corner tag', make: () => ({ stage: flat(0.2), texts: [word('LIVE', { hold: 'right', x: 0.45, y: -0.41, size: 28, weight: 800, letter: 0.06, deep: 0.4, styles: plate('#E03131', { round: 0.5 }), show: come('pop', 0.5) })] }) },
+  { id: 'count', name: 'Countdown', make: () => ({ stage: flat(0.4, 0.75), texts: [word('Starting in', { align: 'center', y: -0.14, size: 36, deep: 0.2 }), word('5:00', { runs: 'down', align: 'center', weight: 800, size: 150, y: 0.03, deep: 0.7, styles: deepWords('#1a7fb0') })] }) },
+  { id: 'clock', name: 'Clock', make: () => ({ stage: flat(0.2), texts: [word('12:00', { runs: 'now', hold: 'right', x: 0.45, y: 0.41, size: 36, weight: 700, deep: 0.35, styles: plate('#1f1f1f') })] }) },
   { id: 'own', name: 'Empty', make: () => ({ texts: [] }) },
 ];
 /** A title as a line that lies over the shots. */

@@ -20,7 +20,7 @@ export interface Worn {
 export interface Suit {
   /** In the list of tools. */ id: string; name: string; kind: Kind; hue: string; untitled: string; /** Above the list of projects. */ projects: string; /** Where the layout is kept. */ store: string;
   editors: Record<string, Editor>; ship: () => Space[];
-  /** What a phone shows above and below. */ main: string; rest: string;
+  /** What a phone shows above and below. */ main: string; rest: string; /** The panels beside which `main` stays. Any other one is about the picture being worked on. */ stays?: string[];
   /** Puts a project in order after every change. */ after?: (p: Project) => Project; /** What a new or an opened project is turned into, and the timeline that is opened with it. */ begin?: (p: Project) => { project: Project; open: string };
   /** The tracks of the mixer, where they are not the clips. */ desk?: (root: Project, assets: Map<string, Asset>) => Desk; /** Carries what was turned on them back. */ desked?: (root: Project, was: Desk, now: Desk) => Project;
   /** Something new comes onto the picture instead of onto the timeline. */ place?: (p: Project, list: Asset[]) => Project;

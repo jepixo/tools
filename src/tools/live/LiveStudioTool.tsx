@@ -9,11 +9,12 @@ import { Film } from '../video/VideoStudioTool';
 import { emptyLike, freshName, withLine, writeLine } from '../video/lines';
 import type { Asset, Live, Project } from '../video/model';
 import type { Hands, Suit, Worn } from '../video/suit';
+import { feeds } from '../video/feeds';
 import { Director } from './director';
 import { LiveContext, fitWas, useOuts, type Stage } from './live';
 import { Outs } from './outs';
 import { EDITORS, ship } from './panels';
-import { begun, isOver, lineOf, liveOf, oversIn, settled, shotsOf, shown, titled, type Title } from './show';
+import { begun, isOver, lineOf, liveOf, oversIn, settled, shotsOf, shown, titled, with_, type Title } from './show';
 import { Sources, liveAsset } from './sources';
 import './live.css';
 
@@ -30,7 +31,7 @@ const desked: Suit['desked'] = (root, _was, now) => ({ ...root, sound: { master:
 const Top: React.FC<{ name: string }> = ({ name }) => {
   const outs = useOuts(), [, tick] = useState(0); useEffect(() => { if (!outs.rec && !outs.cast) return; const w = window.setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(w); }, [outs.rec, outs.cast]);
   const on = !!outs.rec; return <>{outs.cast && <span className={`lv-sign is-${outs.cast.state}`}><IconBroadcast size={17} />{outs.cast.state === 'live' ? brief((performance.now() - outs.cast.since) / 1000) : outs.cast.state === 'again' ? 'Reconnecting' : 'Connecting'}</span>}
-    <button type="button" className={`ms-btn is-main lv-rec${on ? ' is-hot' : ''}`} aria-pressed={on} onClick={() => outs.record(name)}>{on ? <IconPlayerStopFilled size={18} /> : <IconPlayerRecordFilled size={18} />}{on ? brief((performance.now() - outs.rec!.since) / 1000) : 'Record'}</button></>;
+    <button type="button" className={`ms-btn is-main lv-rec${on ? ' is-hot' : ''}`} aria-pressed={on} onClick={() => void outs.record(name)}>{on ? <IconPlayerStopFilled size={18} /> : <IconPlayerRecordFilled size={18} />}{on ? brief((performance.now() - outs.rec!.since) / 1000) : 'Record'}</button></>;
 };
 
 function use({ studio, reels, root, open, goTo, writeRoot, setAssets, setSel, setSheet, away }: Hands): Worn {
@@ -59,10 +60,12 @@ function use({ studio, reels, root, open, goTo, writeRoot, setAssets, setSel, se
   /** Shows a source. The first one fills a shot of its own, and `fresh` always makes one. */
   const put = useCallback((a: Asset, fresh = false) => {
     const { root: r, open: id } = now.current, at = lineOf(r, id), bare = at && !at.project.clips.length && !at.project.texts.length; if (a.kind === 'audio') return;
-    if (!fresh || (bare && !isOver(r, id))) { write(id, (p) => ({ ...p, clips: [...p.clips, shown(a, !p.clips.length && !isOver(r, id), p.clips.length - 1)] })); return; }
+    if (!fresh || (bare && !isOver(r, id))) { write(id, (p) => with_(p, a, isOver(r, id))); return; }
     const own = uid(); writeRoot((q) => withLine(q, { id: own, name: a.name, project: { ...emptyLike(q), clips: [shown(a, true)] } })); edit(own);
   }, [write, writeRoot, edit]);
-  const add = useCallback((a: Asset, fresh: boolean) => { setAssets((l) => [...l, a]); if (a.kind !== 'audio') put(a, fresh); }, [setAssets, put]);
+  /** A small picture of a camera, for the lists. It is taken once somebody has had the time to look into it. */
+  const portray = (id: string) => void setTimeout(() => { const f = feeds.get(id)?.now(); if (!f) return; const c = document.createElement('canvas'), k = 240 / Math.max(f.w, f.h); c.width = Math.round(f.w * k); c.height = Math.round(f.h * k); c.getContext('2d')!.drawImage(f.src, 0, 0, c.width, c.height); const thumb = c.toDataURL('image/webp', 0.7); setAssets((l) => l.map((x) => (x.id === id ? { ...x, thumb } : x))); }, 1200);
+  const add = useCallback((a: Asset, fresh: boolean) => { if (a.live !== 'sound') portray(a.id); setAssets((l) => [...l, a]); if (a.kind !== 'audio') put(a, fresh); }, [setAssets, put]);
   const naming = (word: string) => { const n = now.current.assets.filter((a) => a.name.startsWith(word)).length; return n ? `${word} ${n + 1}` : word; };
   const camera = useCallback(async (from?: string, back?: boolean) => { const id = uid(), got = await sources.camera(id, from, { back, tall: director.wanted > 720 ? 1080 : 720, fps: director.aim }); if (got) add(liveAsset('camera', naming('Camera'), got.w, got.h, got.from, id), true); }, [sources, director, add]);
   const screen = useCallback(async () => { const id = uid(), got = await sources.screen(id); if (got) add(liveAsset('screen', naming('Screen'), got.w, got.h, undefined, id), true); }, [sources, add]);
@@ -87,9 +90,9 @@ function use({ studio, reels, root, open, goTo, writeRoot, setAssets, setSel, se
 }
 
 const LIVE: Suit = {
-  id: 'live-studio', name: 'Live Studio', kind: 'live', hue: HUE.red, untitled: 'Untitled show', projects: 'Shows', store: 'jpxo_live_panels1', editors: EDITORS, ship, main: 'live.air', rest: 'live.shots', timed: false,
+  id: 'live-studio', name: 'Live Studio', kind: 'live', hue: HUE.red, untitled: 'Untitled show', projects: 'Shows', store: 'jpxo_live_panels1', editors: EDITORS, ship, main: 'live.air', stays: ['live.shots', 'live.sources', 'live.titles', 'live.switch', 'live.send'], rest: 'live.shots', timed: false,
   after: settled, begin: (p) => { const project = begun(p.clips.length || p.texts.length || p.lines ? p : { ...p, aspect: '16:9' }); return { project, open: shotsOf(project)[0].id }; }, desk, desked, use,
-  place: (p, list) => ({ ...p, clips: [...p.clips, ...list.filter((a) => a.kind !== 'audio').map((a, i) => shown(a, !p.clips.length && !i && p.back !== 'none', p.clips.length + i - 1))] }),
+  place: (p, list) => list.filter((a) => a.kind !== 'audio').reduce((q, a) => with_(q, a, q.back === 'none'), p),
 };
 export const LiveStudioTool: React.FC<ToolContextProps> = (p) => <Film {...p} suit={LIVE} />;
 Object.assign(LiveStudioTool, { studio: true });

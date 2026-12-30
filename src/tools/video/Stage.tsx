@@ -40,14 +40,14 @@ const Gizmo: React.FC<{ engine: Engine; project: Project; sel: Selection; frame:
   // The box comes from the engine, which gets the project just after this is drawn.
   const [, again] = useState(0); useEffect(() => again((n) => n + 1), [project, sel]);
   if (!sel || engine.playing || engine.exporting) return null;
-  const b = engine.boxOf(sel), c = frame.current?.querySelector('canvas'); if (!b || !c) return null;
-  const centre = () => { const r = frame.current!.getBoundingClientRect(); return { x: r.left + (b.x / c.width) * r.width, y: r.top + (b.y / c.height) * r.height }; };
+  const b = engine.boxOf(sel), c = frame.current?.querySelector('canvas'); if (!b || !c) return null; const { width: pw, height: ph } = engine.picture;
+  const centre = () => { const r = frame.current!.getBoundingClientRect(); return { x: r.left + (b.x / pw) * r.width, y: r.top + (b.y / ph) * r.height }; };
   // The turning handle sits below the box, or as far down as the picture goes.
-  const rad = (b.turn * Math.PI) / 180, dx = -Math.sin(rad), dy = Math.cos(rad), unit = c.height / Math.max(1, c.clientHeight), rim = 18 * unit, far = (p: number, d: number, size: number) => (Math.abs(d) < 1e-3 ? Infinity : ((d > 0 ? size - rim : rim) - p) / d), reach = Math.max(0, Math.min(b.h / 2 + 24 * unit, far(b.x, dx, c.width), far(b.y, dy, c.height)));
+  const rad = (b.turn * Math.PI) / 180, dx = -Math.sin(rad), dy = Math.cos(rad), unit = ph / Math.max(1, c.clientHeight), rim = 18 * unit, far = (p: number, d: number, size: number) => (Math.abs(d) < 1e-3 ? Infinity : ((d > 0 ? size - rim : rim) - p) / d), reach = Math.max(0, Math.min(b.h / 2 + 24 * unit, far(b.x, dx, pw), far(b.y, dy, ph)));
   const resize = (e: React.PointerEvent) => { const m = centre(), d0 = Math.max(8, Math.hypot(e.clientX - m.x, e.clientY - m.y)); run(e, (_x, _y, ev) => onShape(sel, project, { grow: Math.hypot(ev.clientX - m.x, ev.clientY - m.y) / d0 })); };
   const turn = (e: React.PointerEvent) => { const m = centre(), at = (x: number, y: number) => (Math.atan2(y - m.y, x - m.x) * 180) / Math.PI, a0 = at(e.clientX, e.clientY); run(e, (_x, _y, ev) => { let r = b.turn + at(ev.clientX, ev.clientY) - a0; r = ((((r + 180) % 360) + 360) % 360) - 180; const near = Math.round(r / 45) * 45; onShape(sel, project, { rotation: Math.abs(r - near) < 3 ? near : Math.round(r) }); }); };
   return (
-    <div className="ms-gizmo" style={{ left: `${(b.x / c.width) * 100}%`, top: `${(b.y / c.height) * 100}%`, width: `${(b.w / c.width) * 100}%`, height: `${(b.h / c.height) * 100}%`, transform: `translate(-50%,-50%) rotate(${clamp(b.turn, -180, 180)}deg)` }}>
+    <div className="ms-gizmo" style={{ left: `${(b.x / pw) * 100}%`, top: `${(b.y / ph) * 100}%`, width: `${(b.w / pw) * 100}%`, height: `${(b.h / ph) * 100}%`, transform: `translate(-50%,-50%) rotate(${clamp(b.turn, -180, 180)}deg)` }}>
       {[0, 1, 2, 3].map((i) => <i key={i} className={`ms-corner c${i}`} onPointerDown={resize} />)}<i className="ms-turn" style={{ top: `${50 + (reach / Math.max(1, b.h)) * 100}%` }} onPointerDown={turn}><IconRefresh size={13} stroke={2.4} /></i>
     </div>
   );

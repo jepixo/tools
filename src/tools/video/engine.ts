@@ -307,8 +307,9 @@ export class Engine {
       const c = Math.max(W / s.w, H / s.h) * 1.15; const x = (W - s.w * c) / 2 + (how.dx ?? 0) * W, y = (H - s.h * c) / 2 + (how.dy ?? 0) * H, px = Math.round(28 * u); g.save(); g.globalAlpha = alpha;
       if (NATIVE) { g.filter = `blur(${px}px) brightness(.7)`; g.drawImage(s.src, x, y, s.w * c, s.h * c); } else drawLook(g, s.src, x, y, s.w * c, s.h * c, { ...PLAIN, brightness: 0.7 }, px); g.restore();
     }
+    const dark = stage && shadowOf(clip, stage); if (dark) { const holes = seeThrough(clip.nodes) || seeThrough(clip.comp) || clip.paper === false || !!this.assets.get(clip.asset)?.line, still_ = holes ? '' : this.assets.get(clip.asset)?.kind === 'image' ? clip.asset : 'box'; g.save(); g.globalAlpha = alpha * clip.opacity; this.shaded(g, clip.id, still_ && `${still_}|${Math.round(w)}|${Math.round(h)}`, dark, Math.min(W, H), W / 2 + (clip.x + (how.dx ?? 0)) * W, H / 2 + (clip.y + (how.dy ?? 0)) * H, (clip.rotation * Math.PI) / 180, w, h, still_ === 'box' ? undefined : s.src, clip.flipX, clip.flipY); g.restore(); }
     g.save(); g.translate(W / 2 + (clip.x + (how.dx ?? 0)) * W, H / 2 + (clip.y + (how.dy ?? 0)) * H); g.rotate((clip.rotation * Math.PI) / 180); g.scale(clip.flipX ? -1 : 1, clip.flipY ? -1 : 1);
-    g.globalAlpha = alpha * clip.opacity; if (over && clip.mix) g.globalCompositeOperation = clip.mix; const dark = stage && shadowOf(clip, stage); if (dark) this.shaded(g, dark, Math.min(W, H));
+    g.globalAlpha = alpha * clip.opacity; if (over && clip.mix) g.globalCompositeOperation = clip.mix;
     if (loose && (clip.grade.warmth || clip.grade.vignette)) { g.drawImage(this.tinted(clip, s.src, Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), u), -w / 2, -h / 2, w, h); g.restore(); return; }
     if (NATIVE) { g.filter = cssFilter(clip.grade, u); g.drawImage(s.src, -w / 2, -h / 2, w, h); g.filter = 'none'; } else drawLook(g, s.src, -w / 2, -h / 2, w, h, clip.grade, clip.grade.blur * u);
     if (clip.grade.warmth) { g.globalAlpha *= Math.abs(clip.grade.warmth) * 0.6; g.globalCompositeOperation = 'soft-light'; g.fillStyle = clip.grade.warmth > 0 ? '#ff8a00' : '#0084ff'; g.fillRect(-w / 2, -h / 2, w, h); }
@@ -318,8 +319,14 @@ export class Engine {
     }
   }
 
-  /** What is drawn next throws a shadow. */
-  private shaded(g: CanvasRenderingContext2D, s: NonNullable<ReturnType<typeof shadowOf>>, short: number) { g.shadowColor = `rgba(0,0,0,${s.dark})`; g.shadowBlur = s.soft * short; g.shadowOffsetY = s.down * short; }
+  private casts = new Map<string, { c: HTMLCanvasElement; key: string }>();
+  /** Lays a shadow under a layer. It is kept small, as nobody sees the fine parts of something soft, and made anew only when the layer looks different. Without a `key` that is each time. */
+  private shaded(g: CanvasRenderingContext2D, id: string, key: string, s: NonNullable<ReturnType<typeof shadowOf>>, short: number, x: number, y: number, turn: number, w: number, h: number, src?: CanvasImageSource, flipX = false, flipY = false) {
+    const soft = Math.max(1, s.soft * short), by = Math.min(8, Math.max(1, soft / 5)), pad = soft * 1.6, W = Math.max(2, Math.ceil((w + pad * 2) / by)), H = Math.max(2, Math.ceil((h + pad * 2) / by)), sig = key && `${key}|${Math.round(soft * 4)}`; let p = this.casts.get(id); if (W * H > 4e6) return;
+    if (!p) { p = { c: document.createElement('canvas'), key: '' }; this.casts.set(id, p); if (this.casts.size > 24) this.casts.delete(this.casts.keys().next().value!); }
+    if (!sig || p.key !== sig) { p.key = sig; if (p.c.width !== W || p.c.height !== H) { p.c.width = W; p.c.height = H; } const q = p.c.getContext('2d')!; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, W, H); q.shadowColor = '#000'; q.shadowBlur = soft / by; q.shadowOffsetX = W * 2; q.fillStyle = '#000'; const a = pad / by - W * 2, b = pad / by, c = w / by, d = h / by; if (src) q.drawImage(src, a, b, c, d); else q.fillRect(a, b, c, d); q.shadowColor = 'transparent'; }
+    g.globalAlpha *= s.dark; g.translate(x, y + s.down * short); g.rotate(turn); g.scale(flipX ? -1 : 1, flipY ? -1 : 1); g.drawImage(p.c, -(W * by) / 2, -(H * by) / 2, W * by, H * by);
+  }
   private scratch?: HTMLCanvasElement;
   /** Warmth and vignette for a clip with see-through parts: they stay off what lies under it. */
   private tinted(clip: Clip, src: CanvasImageSource, w: number, h: number, u: number) {
@@ -418,11 +425,14 @@ export class Engine {
   private sheet(raw: TextItem, m: ReturnType<Engine['measure']>, budget: number, local: number) {
     const x = told(raw), f = this.frame(m, raw), q = Math.min(1, 4096 / Math.max(f.w, f.h)), w = Math.max(1, Math.ceil(f.w * q)), h = Math.max(1, Math.ceil(f.h * q)), slot = `${x.id}${this.exporting}`, key = [x.text, x.font, x.color, x.box, x.outline, x.align, m.px, w, h, budget, document.fonts?.status, isRich(x) && [made(nodeOf(x)), x.show && local]].join('|'); let p = this.pages.get(slot);
     if (!p) { p = { c: document.createElement('canvas'), key: '' }; this.pages.set(slot, p); if (this.pages.size > 24) this.pages.delete(this.pages.keys().next().value!); }
-    if (p.key !== key) { p.key = key; p.c.width = w; p.c.height = h; const g = p.c.getContext('2d')!; g.setTransform(q, 0, 0, q, w / 2, h / 2); this.letters(g, x, m, budget, local, q); touched(p.c); } return { src: p.c, w: f.w, h: f.h };
+    if (p.key !== key) { p.key = key; p.c.width = w; p.c.height = h; const g = p.c.getContext('2d')!; g.setTransform(q, 0, 0, q, w / 2, h / 2); this.letters(g, x, m, budget, local, q); touched(p.c); } return { src: p.c, w: f.w, h: f.h, key };
   }
+  /** A text that is held at one side grows away from it when its words change. */
+  private edge(x: TextItem, w: number, W: number) { return x.hold ? ((x.hold === 'left' ? 1 : -1) * Math.min(w, W * 2)) / 2 : 0; }
   private write(g: CanvasRenderingContext2D, W: number, H: number, raw: TextItem, local: number, live: boolean) {
-    if (raw.motion !== 'none' && isRich(raw)) raw = { ...raw, show: showOf(raw), motion: 'none' }; const { stage } = this.project, y = still(raw, local), x = told(stage ? posed(y, stage, this.at) : y), dark = stage && shadowOf(x, stage); g.save(); if (dark) this.shaded(g, dark, Math.min(W, H)); const m = this.measure(g, W, H, x), p = clamp(local / 0.45, 0, 1), out = 1 - (1 - p) ** 3, back = 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2;
-    g.translate(W / 2 + x.x * W, H / 2 + x.y * H + (x.motion === 'rise' ? (1 - out) * m.px * 0.9 : 0)); g.rotate((x.rotation * Math.PI) / 180);
+    if (raw.motion !== 'none' && isRich(raw)) raw = { ...raw, show: showOf(raw), motion: 'none' }; const { stage } = this.project, y = still(raw, local), x = told(stage ? posed(y, stage, this.at) : y), dark = stage && shadowOf(x, stage); g.save(); const m = this.measure(g, W, H, x), edge = this.edge(x, m.w, W), p = clamp(local / 0.45, 0, 1), out = 1 - (1 - p) ** 3, back = 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2;
+    if (dark && x.motion === 'none') { const s = this.sheet(x, m, Infinity, local); g.save(); g.globalAlpha = clamp(x.opacity ?? 1, 0, 1); this.shaded(g, x.id, s.key, dark, Math.min(W, H), W / 2 + x.x * W + edge, H / 2 + x.y * H, (x.rotation * Math.PI) / 180, s.w, s.h, s.src); g.restore(); }
+    g.translate(W / 2 + x.x * W + edge, H / 2 + x.y * H + (x.motion === 'rise' ? (1 - out) * m.px * 0.9 : 0)); g.rotate((x.rotation * Math.PI) / 180);
     if (x.motion === 'pop') g.scale(Math.max(0.01, back), Math.max(0.01, back));
     if (x.motion === 'fade' || x.motion === 'rise') g.globalAlpha = Math.min(out, clamp((x.duration - local) / 0.3, 0, 1));
     g.globalAlpha *= clamp(x.opacity ?? 1, 0, 1); const budget = x.motion === 'type' ? Math.floor(local * 18) : Infinity;
@@ -451,7 +461,7 @@ export class Engine {
     if (sel.kind === 'text') {
       const raw = this.project.texts.find((i) => i.id === sel.id); if (!raw || t < raw.start || t >= raw.start + raw.duration) return null; const x = this.seen_(still(raw, t - raw.start));
       const g = c.getContext('2d')!; g.save(); const m = this.measure(g, W, H, x); g.restore(); const pad = x.box ? 0.84 : 0.3;
-      return { x: W / 2 + x.x * W, y: H / 2 + x.y * H, w: m.w + m.px * pad, h: m.h + m.px * (x.box ? 0.36 : 0), turn: x.rotation };
+      return { x: W / 2 + x.x * W + this.edge(x, m.w, W), y: H / 2 + x.y * H, w: m.w + m.px * pad, h: m.h + m.px * (x.box ? 0.36 : 0), turn: x.rotation };
     }
     const at = this.overs.find((x) => x.clip.id === sel.id && t >= x.start && t < x.end) ?? this.places[this.index(t)], a = at && this.assets.get(at.clip.asset); if (sel.kind !== 'clip' || !a || at.clip.id !== sel.id) return null;
     const c1 = this.seen_(still(at.clip, at.clip.from + (t - at.start) * at.clip.speed)), k = (c1.fill ? Math.max : Math.min)(W / a.w, H / a.h) * c1.scale; return { x: W / 2 + c1.x * W, y: H / 2 + c1.y * H, w: a.w * k, h: a.h * k, turn: c1.rotation };
