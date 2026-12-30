@@ -75,7 +75,7 @@ export type Mix = (typeof MIXES)[number][0];
 export interface TextItem {
   id: string; text: string; sticker?: boolean; start: number; duration: number; x: number; y: number; size: number; rotation: number;
   font: string; color: string; box: string; outline: string; align: 'left' | 'center' | 'right'; motion: 'none' | 'fade' | 'pop' | 'rise' | 'type';
-  /** A time that runs by itself in the live studio: down from what is written, up from it, or the time of day. */ runs?: 'down' | 'up' | 'now';
+  /** A time that runs by itself in the live studio: down from what is written, up from it, or the time of day. */ runs?: 'down' | 'up' | 'now'; /** The side of it that stays where it is when its words get longer. */ hold?: 'left' | 'right';
   /** The rest of a look from the image studio. Sizes count in letter heights. */ weight?: number; italic?: boolean; grad?: Gradient; letter?: number; line?: number; styles?: Styles; shadow?: { x: number; y: number; blur: number; color: string }; /** How it comes in, leaves and keeps moving. */ show?: Show;
   opacity?: number; /** How far it stands in front of the picture. */ deep?: number; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; drives?: Drives; /** By seconds since its start. */ keys?: Keys; fns?: Fns;
 }

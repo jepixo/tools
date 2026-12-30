@@ -42,7 +42,7 @@ export const Library: React.FC<{
             <div key={a.id} className={cx('ms-asset', p.used.has(a.id) && 'is-used', a.line && 'is-line')} onContextMenu={(e) => openMenu(e, p.actsOf(a), a.name)} draggable onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, a.id); e.dataTransfer.effectAllowed = 'copy'; }}>
               <button type="button" className="ms-asset-b" aria-label={`Add ${a.name} to the ${p.words?.add ?? 'timeline'}`} onClick={() => p.onAdd(a)}>
                 {a.thumb ? <img src={a.thumb} alt="" draggable={false} /> : a.peaks && <Wave peaks={a.peaks} rate={PEAKS} from={0} to={a.duration} width={180} height={34} theme={p.theme} />}{a.line && <b className="ms-asset-line" aria-hidden><IconMovie size={14} stroke={2.2} /></b>}
-                {a.kind !== 'image' && <em>{brief(a.duration)}</em>}<i><IconPlus size={17} stroke={2.6} /></i>
+                {a.kind !== 'image' && !a.live && <em>{brief(a.duration)}</em>}<i><IconPlus size={17} stroke={2.6} /></i>
               </button>
               {a.line && p.onName ? <NameBox className="ms-asset-name" label={`Name of ${a.name}`} value={a.name} onName={(v) => p.onName!(a.id, v)} /> : <span>{a.name}</span>}<button type="button" className="ms-asset-x" aria-label={`Remove ${a.name} from the library`} onClick={() => p.onHide(a)}><IconX size={14} /></button>
             </div>
