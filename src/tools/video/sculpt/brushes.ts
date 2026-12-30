@@ -25,8 +25,8 @@ const b = (id: string, name: string, keys: string, group: Group, act: Brush['act
 export const BRUSHES: Brush[] = [
   b('standard', 'Standard', 'ST', 'Build', 'draw', 'Raises the surface under it, straight out', { also: 'draw', fall: 'smooth' }),
   b('clay', 'Clay', 'CL', 'Build', 'clay', 'Lays on a flat strip and fills hollows first', { fall: 'plateau', z: 30, k: 0.4, deep: 0.02 }),
-  b('buildup', 'Clay Buildup', 'CB', 'Build', 'clay', 'Lays strip over strip, the quickest way to mass', { also: 'claybuildup strips', fall: 'plateau', z: 35, k: 0.7, alpha: 'pad', turns: true, square: true, builds: true, sample: 0.6 }),
-  b('tubes', 'Clay Tubes', 'CT', 'Build', 'clay', 'Narrow flat strips with an edge', { also: 'claytubes', fall: 'flat', z: 35, k: 0.5, alpha: 'square', turns: true, square: true, sample: 0.7, gap: 0.15 }),
+  b('buildup', 'Clay Build', 'CB', 'Build', 'clay', 'Lays strip over strip, the quickest way to mass', { also: 'claybuildup buildup', fall: 'plateau', z: 35, k: 0.7, alpha: 'pad', turns: true, square: true, builds: true, sample: 0.6 }),
+  b('tubes', 'Clay Strips', 'CT', 'Build', 'clay', 'Narrow flat strips with an edge', { also: 'claytubes tubes', fall: 'flat', z: 35, k: 0.5, alpha: 'square', turns: true, square: true, sample: 0.7, gap: 0.15 }),
   b('softclay', 'Soft Clay', 'SC', 'Build', 'clay', 'Clay with a wide, gentle edge', { fall: 'smooth', z: 30, k: 0.45, builds: true }),
   b('concrete', 'Rough Clay', 'RC', 'Build', 'clay', 'Clay with a coarse skin', { also: 'softconcrete concrete', fall: 'plateau', z: 35, k: 0.6, alpha: 'rock', spin: true, builds: true }),
   b('layer', 'Layer', 'LA', 'Build', 'layer', 'One even height, however often it goes over itself', { fall: 'plateau', z: 40, k: 0.4 }),
@@ -37,7 +37,7 @@ export const BRUSHES: Brush[] = [
   b('spheres', 'Bumps', 'BU', 'Build', 'draw', 'A round bump where you press, as large as you pull it', { also: 'orb sphere', stroke: 'dragrect', fall: 'dome', z: 60, k: 1 }),
 
   b('move', 'Move', 'MV', 'Move', 'grab', 'Takes hold and pulls', { also: 'grab', stroke: 'grab', z: 100, before: true, press: {} }),
-  b('movetopo', 'Move Topological', 'MT', 'Move', 'grab', 'Pulls only what hangs together under it, such as one lip', { stroke: 'grab', z: 100, topo: true, before: true, press: {} }),
+  b('movetopo', 'Move Connected', 'MT', 'Move', 'grab', 'Pulls only what hangs together under it, such as one lip', { also: 'topological', stroke: 'grab', z: 100, topo: true, before: true, press: {} }),
   b('elastic', 'Move Elastic', 'ME', 'Move', 'grab', 'Pulls with a long, soft reach', { stroke: 'grab', z: 100, fall: 'tip', before: true, press: {} }),
   b('bend', 'Bend', 'BE', 'Move', 'bend', 'Pulls and turns along, for limbs and hair', { stroke: 'grab', z: 100, before: true, press: {} }),
   b('snake', 'Snake Hook', 'SH', 'Move', 'snake', 'Draws out horns, tails and tentacles', { also: 'snakehook', z: 100, gap: 0.08, pinch: 0.05, press: { size: 0.6 } }),
@@ -47,7 +47,7 @@ export const BRUSHES: Brush[] = [
   b('spiral', 'Swirl', 'SI', 'Move', 'rotate', 'Stirs the surface round as it goes', { z: 20, k: 0.3 }),
   b('magnify', 'Magnify', 'MA', 'Move', 'pinch', 'Pushes points apart from its middle', { also: 'spread', z: 40, k: 0.25, digs: true, lift: 0.01 }),
 
-  b('dam', 'Dam Groove', 'DS', 'Cut in', 'draw', 'A fine sharp groove; with Alt a sharp ridge', { also: 'damstandard dam standard crease', fall: 'needle', z: 22, k: 0.55, digs: true, pinch: 0.09, line: true, gap: 0.08, focal: -10 }),
+  b('dam', 'Groove', 'DS', 'Cut in', 'draw', 'A fine sharp groove; with Alt a sharp ridge', { also: 'damstandard dam standard crease', fall: 'needle', z: 22, k: 0.55, digs: true, pinch: 0.09, line: true, gap: 0.08, focal: -10 }),
   b('slash', 'Slash', 'SL', 'Cut in', 'draw', 'A deep cut that starts and ends thin', { also: 'slash knife', fall: 'tip', z: 40, k: 0.9, digs: true, pinch: 0.06, line: true, gap: 0.08, press: { z: 1, size: 0.7 } }),
   b('chisel', 'Chisel', 'CH', 'Cut in', 'plane', 'Cuts a flat bottomed channel', { fall: 'flat', z: 60, k: 1, up: 1, down: 0, deep: -0.12, square: true, turns: true }),
   b('pinch', 'Pinch', 'PI', 'Cut in', 'pinch', 'Draws points together into an edge', { z: 40, k: 0.25 }),
@@ -58,7 +58,7 @@ export const BRUSHES: Brush[] = [
   b('flatten', 'Flatten', 'FL', 'Flatten', 'plane', 'Takes off and fills up to one plane', { z: 40, k: 1, up: 1, down: 1, fall: 'plateau' }),
   b('hard', 'Hard Polish', 'HP', 'Flatten', 'plane', 'Takes off what stands out and leaves hard planes', { also: 'hpolish polish', z: 35, k: 1, up: 1, down: 0.15, fall: 'plateau', deep: -0.01, sample: 0.8, back: 1 }),
   b('soft', 'Soft Polish', 'SP', 'Flatten', 'plane', 'Evens out and keeps soft edges', { also: 'spolish mpolish', z: 25, k: 1, up: 1, down: 0.5, fall: 'smooth', sample: 0.9 }),
-  b('trim', 'Trim Dynamic', 'TD', 'Flatten', 'plane', 'Shaves off planes that follow the form', { also: 'trimdynamic', z: 45, k: 1, up: 1, down: 0, fall: 'flat', deep: -0.03, sample: 1, back: 1 }),
+  b('trim', 'Trim Planes', 'TD', 'Flatten', 'plane', 'Shaves off planes that follow the form', { also: 'trimdynamic', z: 45, k: 1, up: 1, down: 0, fall: 'flat', deep: -0.03, sample: 1, back: 1 }),
   b('planar', 'Planar', 'PL', 'Flatten', 'plane', 'Shaves down to the plane it began on', { also: 'planarcut trimadaptive', z: 70, k: 1, up: 1, down: 0, fall: 'flat', still: true, back: 1 }),
   b('fill', 'Fill', 'FI', 'Flatten', 'plane', 'Fills hollows up to the surface round them', { z: 40, k: 1, up: 0, down: 1, fall: 'smooth', deep: 0.01 }),
   b('scrape', 'Scrape', 'SR', 'Flatten', 'plane', 'Takes off peaks and leaves hollows', { z: 40, k: 1, up: 1, down: 0, fall: 'smooth' }),

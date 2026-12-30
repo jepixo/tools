@@ -9,7 +9,7 @@ export interface Lazy { on: boolean; /** How far the brush trails, in points of 
 export interface Sym { on: boolean; x: boolean; y: boolean; z: boolean; /** Copies round each axis. */ rx: number; ry: number; rz: number }
 export interface Auto { back: number; cavity: number; colour: number; group: number; topo: boolean; /** Only near the surface it began on. */ depth: number }
 export interface Tool {
-  /** Drawing with a brush, or the handles that move, turn and size. */ mode: 'draw' | 'move' | 'turn' | 'size'; /** Which keys: those of ZBrush or those of Blender. */ keys: 'zb' | 'bl';
+  /** Drawing with a brush, or the handles that move, turn and size. */ mode: 'draw' | 'move' | 'turn' | 'size'; /** Which keys: the sculptor's or the modeller's. */ keys: 'zb' | 'bl';
   brush: string; /** The brush for Shift and the one for Ctrl. */ smooth: string; mask: string; /** Radius in points of the screen. */ size: number; /** The size belongs to the thing and not to the screen. */ fixed: boolean; /** Radius in the world when it does. */ world: number;
   /** What was changed about each brush. */ own: Record<string, Partial<Brush>>; rgb: number; z: boolean; /** Paints with it: colour, material, both. */ paint: 'off' | 'rgb' | 'mrgb' | 'm'; sub: boolean; colour: V; back: V; mat: string;
   lazy: Lazy; sym: Sym; auto: Auto; /** Cuts triangles finer or coarser where one works. */ live: boolean; /** How fine, in points of the screen. */ detail: number; /** A pen's pressure through a curve. */ firm: number; /** Which of the shapes Ctrl and Ctrl+Shift draw. */ maskShape: string; showShape: string; /** Voxel remeshing when one drags on nothing with Ctrl. */ remesh: { on: boolean; res: number; smooth: number; project: boolean; groups: boolean };

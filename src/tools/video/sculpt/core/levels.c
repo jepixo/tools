@@ -52,7 +52,7 @@ void OUT(level_down)(Mesh *l, Mesh *h, i32 smooth) {
   f32 *was = NEW(f32, h->nv * 3); memcpy(was, h->p, h->nv * 12); level_plain(l, h, h->p, smooth); mesh_ways(h); for (i32 i = 0; i < h->nv; i++) { V t, b, n, d = sub(at(was, i), at(h->p, i)); frame(h, i, &t, &b, &n); put(h->dt, i, v(dot(d, t), dot(d, b), dot(d, n))); } memcpy(h->p, was, h->nv * 12); release(was);
   if (!l->c0) l->c0 = NEW(u8, l->cv * 4); memcpy(l->c0, l->c, l->nv * 4); mesh_ways(l); mesh_boxes(l); mesh_all(l, 3 | 96); mesh_ways(h);
 }
-/* Moves the lower level so that its smoothed form meets the higher one as well as it can: what ZBrush calls the cage. */
+/* Moves the lower level so that its smoothed form meets the higher one as well as it can. */
 void OUT(level_cage)(Mesh *l, Mesh *h) { f32 *o = NEW(f32, h->nv * 3); for (i32 t = 0; t < 12; t++) { level_plain(l, h, o, 1); for (i32 i = 0; i < l->nv; i++) put(l->p, i, madd(at(l->p, i), sub(at(h->p, i), at(o, i)), 0.9f)); } release(o); mesh_ways(l); mesh_boxes(l); mesh_all(l, 1); }
 
 /* Finds the level that this one could have been divided from: points are corners, middles of edges or middles of faces, and that goes on from one face to the next. Gives the lower mesh, and puts this one in its order; or nothing. */

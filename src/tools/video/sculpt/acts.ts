@@ -11,7 +11,7 @@ const run = async (d: Desk, words: string, j: Job): Promise<Plain | undefined> =
 const put = (d: Desk, t: Thing, name: string, x: Plain | undefined, sort = false) => { if (!x || !d.things.includes(t)) return false; return d.whole(t, name, () => { d.become(t, d.core.form(x, sort)); }); };
 
 /* ---------- things ---------- */
-export const addThing = (d: Desk, start = 'ball', fine = 1) => { const s = startOf(start); d.list(`Add ${s.name.toLowerCase()}`, () => { d.add(new Thing(id(), free(d, s.name), d.core.form(s.make(fine)))); }); };
+export const addThing = (d: Desk, start = 'ball', fine = 1) => { const s = startOf(start); d.list(`Add ${s.name.toLowerCase()}`, () => { d.add(new Thing(id(), free(d, s.name), d.core.form(s.make(fine, d.core)))); }); };
 export const bring = (d: Desk, name: string, x: Plain) => d.list(`Open ${name}`, () => { const f = d.core.form(x), t = new Thing(id(), free(d, name), f); d.add(t); });
 export const copyThing = (d: Desk) => { const t = d.thing; if (!t) return; d.list('Duplicate', () => { const n = new Thing(id(), free(d, t.name), t.form.copy()); n.matrix = t.matrix.slice(); n.look = { ...t.look }; d.add(n, d.things.indexOf(t) + 1); }); };
 export const dropThing = (d: Desk) => { const t = d.thing; if (!t || d.things.length < 2) { d.say('One thing always stays'); return; } d.list('Delete', () => { const i = d.things.indexOf(t); d.things = d.things.filter((x) => x !== t); d.active = d.things[Math.min(i, d.things.length - 1)].id; }); };
