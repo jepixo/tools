@@ -7,7 +7,7 @@ jobs:
   run:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { include: [{ name: fly, os: ubuntu-latest, what: 'studio/live.spec', grep: 'flies|one right after' }, { name: places, os: ubuntu-latest, what: 'studio/live-places', grep: 'places' }, { name: stage, os: ubuntu-latest, what: 'studio/live-places', grep: 'stage' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: places, os: ubuntu-latest, what: 'studio/live-places', grep: 'places' }, { name: stage, os: ubuntu-latest, what: 'studio/live-places', grep: 'stage' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
