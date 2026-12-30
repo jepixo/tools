@@ -15,7 +15,7 @@ typedef struct {
   f32 cr, cg, cb, rgb;             /* 32: colour and how much of it */
   i32 flags; f32 *alpha; i32 aw, ah; /* 36 */
   i32 which, times, mat, seed;     /* 40: the group it began on; how often it smooths; material */
-  f32 grain, wide, taper, spare;   /* 44 */
+  f32 grain, wide, taper, spare;   /* 44: spare below 0 turns the alpha into its mirror image */
 } Dab;
 static Dab D;
 static f32 lut[258];
@@ -42,17 +42,16 @@ f32 hollow(const Mesh *m, u32 i) { V p = at(m->p, i), q = ring(m, i, m->p); f32 
 IN f32 boxfar(const f32 *b, V c) { f32 x = high(high(b[0] - c.x, c.x - b[3]), 0), y = high(high(b[1] - c.y, c.y - b[4]), 0), z = high(high(b[2] - c.z, c.z - b[5]), 0); return x * x + y * y + z * z; }
 /* Collects the points under the brush into a set. Gives how many. */
 i32 OUT(gather)(Mesh *m, i32 set) {
-  Set *s = &S[set]; s->n = 0; V C = D.at; f32 square = D.flags & F_SQUARE ? 1.41422f : 1, R = D.r * square, R2 = R * R, ir = 1 / D.r; u32 t = ++m->tick; i32 fl = D.flags; if (s->cap < m->nv) { release(s->I); release(s->W); s->cap = m->cv; s->I = NEW(u32, s->cap); s->W = NEW(f32, s->cap); }
-  u32 *I = s->I; f32 *W = s->W; i32 n = 0; const f32 *P = m->p; V E = D.eye;
+  Set *s = &S[set]; s->n = 0; V C = D.at; f32 square = D.flags & F_SQUARE ? 1.41422f : 1, R = D.r * square, R2 = R * R, ir = 1 / D.r; u32 t = ++m->tick; i32 fl = D.flags; u32 *I = s->I; f32 *W = s->W; i32 n = 0; const f32 *P = m->p; V E = D.eye;
   for (i32 b = 0; b < m->nb; b++) {
     const f32 *bx = m->box + b * 6; if (fl & F_TUBE) { V h = v((bx[0] + bx[3]) / 2, (bx[1] + bx[4]) / 2, (bx[2] + bx[5]) / 2), o = sub(h, C); f32 rr = len(v(bx[3] - h.x, bx[4] - h.y, bx[5] - h.z)); if (len(madd(o, E, -dot(o, E))) > R + rr) continue; } else if (boxfar(bx, C) > R2) continue;
-    m->bd[b] |= 8; const u32 *q = m->f + (b << BSHIFT) * 4; i32 f0 = b << BSHIFT;
+    if (n + BLOCK * 4 > s->cap) { i32 c = highi(4096, s->cap * 2); s->I = widen(s->I, n * 4, c * 4); s->W = widen(s->W, n * 4, c * 4); s->cap = c; I = s->I; W = s->W; } m->bd[b] |= 8; const u32 *q = m->f + (b << BSHIFT) * 4; i32 f0 = b << BSHIFT;
     for (i32 k = 0, e = lowi(BLOCK, m->nf - f0) * 4; k < e; k++) { u32 i = q[k]; if (i == NONE || m->vs[i] == t) continue; if (m->fl[f0 + (k >> 2)] & HIDDEN) continue; m->vs[i] = t; const f32 *a = fl & F_BEFORE && m->os[i] == m->stroke ? m->op + i * 3 : P + i * 3; V o = v(a[0] - C.x, a[1] - C.y, a[2] - C.z); if (fl & F_TUBE) o = madd(o, E, -dot(o, E)); f32 d = len2(o); if (d >= R2) continue; I[n] = i; W[n++] = d; }
   }
   /* The plane of what is there, from the points near the middle, as they were before this stroke unless it builds up. */
   V N = v(0, 0, 0), M = v(0, 0, 0); f32 sum = 0, sr2 = sq(D.r * high(0.05f, D.sample)); if (!(fl & F_FIXED)) { for (i32 j = 0; j < n; j++) { if (W[j] > sr2) continue; u32 i = I[j]; i32 old = !(fl & F_KEEP) && m->os && m->os[i] == m->stroke; const f32 *q = old ? m->on : m->n; V a = at(q, i); if (dot(a, E) < -0.2f && fl & F_BACK) continue; f32 w = 1 - 0.7f * W[j] / sr2; N = madd(N, a, w); M = madd(M, at(m->p, i), w); sum += w; } }
   if (sum > 0) { N = unit(N); M = mul(M, 1 / sum); if (len2(N) < 0.5f) N = E; } else { N = D.way; M = C; } if (fl & F_OWNWAY) N = D.way; s->way = N; s->mid = M;
-  V T = D.side; T = unit(madd(T, N, -dot(T, N))); V B = cross(N, T); if (len2(T) < 0.5f) sides(N, &T, &B); f32 flat = D.aflat > 0 ? D.aflat : 1;
+  V T = D.side; T = unit(madd(T, N, -dot(T, N))); V B = cross(N, T); if (len2(T) < 0.5f) sides(N, &T, &B); if (D.spare < 0) B = mul(B, -1); f32 flat = D.aflat > 0 ? D.aflat : 1;
   i32 k = 0; f32 bm = D.back; for (i32 j = 0; j < n; j++) {
     u32 i = I[j]; u32 mask = m->c[i * 4 + 3]; if (mask == 255 && !(fl & (1 << 20))) continue; f32 w; const f32 *a = fl & F_BEFORE && m->os[i] == m->stroke ? m->op + i * 3 : P + i * 3; V o = v((a[0] - C.x) * ir, (a[1] - C.y) * ir, (a[2] - C.z) * ir);
     if (fl & F_SQUARE) { f32 x = mag(dot(o, T)), y = mag(dot(o, B)) / flat; if (x > 1 || y > 1) continue; w = falls(high(x, y)); } else if (flat < 1) { f32 x = dot(o, T), y = dot(o, B) / flat, h = dot(o, N), d = x * x + y * y + h * h; if (d >= 1) continue; w = falls(root(d)); } else w = falls(root(W[j]) * ir);

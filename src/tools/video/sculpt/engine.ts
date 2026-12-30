@@ -13,14 +13,14 @@ interface Raw {
 }
 export const NONE = 0xffffffff, BLOCK = 256, PIECE = 512;
 /** Where things are in a mesh, counted in numbers of four bytes. As in core/base.h. */
-const AT = { nv: 0, nf: 1, cv: 2, cf: 3, nb: 4, live: 5, p: 6, n: 7, gn: 8, c: 9, f: 10, fn: 11, g: 12, fl: 13, uv: 14, cr: 15, mt: 16, vh: 17, cn: 18, box: 19, bd: 20, vd: 21, mo: 0 } as const;
+const AT = { nv: 0, nf: 1, cv: 2, cf: 3, nb: 4, live: 5, p: 6, n: 7, gn: 8, c: 9, f: 10, fn: 11, g: 12, fl: 13, uv: 14, cr: 15, mt: 16, vh: 17, cn: 18, box: 19, bd: 20, vd: 21, mo: 42, dt: 43, c0: 44 } as const;
 /** What a brush does, as in core/brush.c. */
 export const ACT = { draw: 0, inflate: 1, layer: 2, clay: 3, plane: 4, smooth: 5, relax: 6, pinch: 7, grab0: 8, grab: 9, snake: 10, rotate: 11, scale: 12, morph: 13, nudge: 14, blob: 15, rough: 16, sharpen: 17, elastic: 18, bend: 19 } as const;
 export type Act = keyof typeof ACT;
 export const FLAG = { back: 1, cavity: 2, group: 4, topo: 8, colour: 16, depth: 32, square: 64, before: 128, fixed: 256, keep: 512, line: 1024, edges: 2048, tube: 4096, signed: 8192, wrap: 16384, ownWay: 32768, masked: 1 << 20 } as const;
 
 /** A mesh as plain arrays, for going to a worker, into a file or into the history. */
-export interface Plain { p: Float32Array; f: Uint32Array; c?: Uint8Array; g?: Uint16Array; fl?: Uint8Array; uv?: Float32Array; cr?: Uint8Array; mt?: Uint8Array }
+export interface Plain { p: Float32Array; f: Uint32Array; c?: Uint8Array; g?: Uint16Array; fl?: Uint8Array; uv?: Float32Array; cr?: Uint8Array; mt?: Uint8Array; /** A form to go back to, and how it differs from the level below. */ mo?: Float32Array; dt?: Float32Array; c0?: Uint8Array }
 export const partsOf = (x: Plain): ArrayBuffer[] => Object.values(x).map((a) => (a as Uint8Array).buffer as ArrayBuffer);
 
 export class Core {
@@ -45,15 +45,18 @@ export const boot = () => (ready ??= fetch(wasmUrl).then(async (r) => { if (!r.o
 export class Form {
   /** Counts up when its triangles, or how many points it has, have changed as a whole. */ made = 0; gone = false;
   constructor(readonly core: Core, public m: Ptr) {}
-  private at(k: number) { return this.core.u(this.m, 40)[k]; }
+  private at(k: number) { return this.core.u(this.m, 48)[k]; }
   get many() { return this.at(AT.nv); } get slots() { return this.at(AT.nf); } get faces() { return this.at(AT.live); } get blocks() { return this.at(AT.nb); } get room() { return this.at(AT.cv); }
   get p() { return this.core.f(this.at(AT.p), this.many * 3); } get n() { return this.core.f(this.at(AT.n), this.many * 3); } get gn() { return this.core.b(this.at(AT.gn), this.many * 4); } get c() { return this.core.b(this.at(AT.c), this.many * 4); } get f() { return this.core.u(this.at(AT.f), this.slots * 4); } get g() { return this.core.h(this.at(AT.g), this.slots); } get fl() { return this.core.b(this.at(AT.fl), this.slots); }
   get uv() { const q = this.at(AT.uv); return q ? this.core.f(q, this.slots * 8) : undefined; } get cr() { const q = this.at(AT.cr); return q ? this.core.b(q, this.slots * 4) : undefined; } get mt() { const q = this.at(AT.mt); return q ? this.core.b(q, this.many) : undefined; } get box() { return this.core.f(this.at(AT.box), this.blocks * 6); }
   /** Where the marks of what has changed are. */ get faceMarks() { return this.at(AT.bd); } get pointMarks() { return this.at(AT.vd); }
-  private own(k: number, bytes: number) { const p = this.core.x.alloc(bytes); this.core.b(p, bytes).fill(0); const old = this.at(k); this.core.u(this.m, 40)[k] = p; if (old) this.core.x.release(old); return p; }
-  setUv(uv?: Float32Array) { if (!uv) { const q = this.at(AT.uv); if (q) { this.core.u(this.m, 40)[AT.uv] = 0; this.core.x.release(q); } return; } const p = this.own(AT.uv, this.at(AT.cf) * 32); this.core.f(p, uv.length).set(uv); }
-  fill(x: Plain) { this.p.set(x.p); this.f.set(x.f); if (x.c) this.c.set(x.c); if (x.g) this.g.set(x.g); if (x.fl) this.fl.set(x.fl); if (x.uv) this.setUv(x.uv); if (x.cr) { const p = this.own(AT.cr, this.at(AT.cf) * 4); this.core.b(p, x.cr.length).set(x.cr); } if (x.mt) { const p = this.own(AT.mt, this.at(AT.cv)); this.core.b(p, x.mt.length).set(x.mt); } }
-  plain(): Plain { return { p: this.p.slice(), f: this.f.slice(), c: this.c.slice(), g: this.g.slice(), ...(this.fl.some((q) => q) && { fl: this.fl.slice() }), ...(this.uv && { uv: this.uv.slice() }), ...(this.cr?.some((q) => q) && { cr: this.cr.slice() }), ...(this.mt && { mt: this.mt.slice() }) }; }
+  private own(k: number, bytes: number) { const p = this.core.x.alloc(bytes); this.core.b(p, bytes).fill(0); const old = this.at(k); this.core.u(this.m, 48)[k] = p; if (old) this.core.x.release(old); return p; }
+  setUv(uv?: Float32Array) { if (!uv) { const q = this.at(AT.uv); if (q) { this.core.u(this.m, 48)[AT.uv] = 0; this.core.x.release(q); } return; } const p = this.own(AT.uv, this.at(AT.cf) * 32); this.core.f(p, uv.length).set(uv); }
+  fill(x: Plain) { this.p.set(x.p); this.f.set(x.f); if (x.c) this.c.set(x.c); if (x.g) this.g.set(x.g); if (x.fl) this.fl.set(x.fl); if (x.uv) this.setUv(x.uv); if (x.cr) { const p = this.own(AT.cr, this.at(AT.cf) * 4); this.core.b(p, x.cr.length).set(x.cr); } if (x.mt) { const p = this.own(AT.mt, this.at(AT.cv)); this.core.b(p, x.mt.length).set(x.mt); } if (x.mo) this.core.f(this.own(AT.mo, this.at(AT.cv) * 12), x.mo.length).set(x.mo); if (x.dt) this.core.f(this.own(AT.dt, this.at(AT.cv) * 12), x.dt.length).set(x.dt); if (x.c0) this.core.b(this.own(AT.c0, this.at(AT.cv) * 4), x.c0.length).set(x.c0); }
+  plain(): Plain { return { p: this.p.slice(), f: this.f.slice(), c: this.c.slice(), g: this.g.slice(), ...(this.fl.some((q) => q) && { fl: this.fl.slice() }), ...(this.uv && { uv: this.uv.slice() }), ...(this.cr?.some((q) => q) && { cr: this.cr.slice() }), ...(this.mt && { mt: this.mt.slice() }), ...(this.at(AT.mo) && { mo: this.core.f(this.at(AT.mo), this.many * 3).slice() }), ...(this.at(AT.dt) && { dt: this.core.f(this.at(AT.dt), this.many * 3).slice() }), ...(this.at(AT.c0) && { c0: this.core.b(this.at(AT.c0), this.many * 4).slice() }) }; }
+  /** The stored form, or nothing. */ get mo() { const q = this.at(AT.mo); return q ? this.core.f(q, this.many * 3) : undefined; }
+  setMo(x?: Float32Array) { if (x) this.core.f(this.own(AT.mo, this.at(AT.cv) * 12), x.length).set(x); else { const q = this.at(AT.mo); if (q) { this.core.u(this.m, 48)[AT.mo] = 0; this.core.x.release(q); } } }
+  setMt() { if (!this.mt) this.own(AT.mt, this.at(AT.cv)); }
   copy(): Form { return new Form(this.core, this.core.x.mesh_part(this.m, 0, 0)); }
   free() { if (this.gone) return; this.gone = true; this.core.x.mesh_free(this.m); }
   /** Where a line meets it: place, normal and how far, and what is there. */
