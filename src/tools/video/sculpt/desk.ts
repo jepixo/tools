@@ -1,6 +1,7 @@
 import { brushOf, type Brush } from './brushes';
 import { Form, type Core, type Plain } from './engine';
 import { LOOK, type Look } from './draw';
+import type { Coats } from './layers';
 
 /** What lies on the table: the things that are sculpted, the brush in the hand, and what was done to them. Nothing in here knows about the page. */
 export type V = [number, number, number];
@@ -8,7 +9,7 @@ export interface Lazy { on: boolean; /** How far the brush trails, in points of 
 export interface Sym { on: boolean; x: boolean; y: boolean; z: boolean; /** Copies round each axis. */ rx: number; ry: number; rz: number }
 export interface Auto { back: number; cavity: number; colour: number; group: number; topo: boolean; /** Only near the surface it began on. */ depth: number }
 export interface Tool {
-  /** Drawing with a brush, or the handles that move, turn and size. */ mode: 'draw' | 'move' | 'turn' | 'size'; /** Which keys: those of ZBrush or those of Blender. */ keys: 'zb' | 'bl';
+  /** Drawing with a brush, or the handles that move, turn and size. */ mode: 'draw' | 'move' | 'turn' | 'size'; /** Which keys: the sculptor's or the modeller's. */ keys: 'zb' | 'bl';
   brush: string; /** The brush for Shift and the one for Ctrl. */ smooth: string; mask: string; /** Radius in points of the screen. */ size: number; /** The size belongs to the thing and not to the screen. */ fixed: boolean; /** Radius in the world when it does. */ world: number;
   /** What was changed about each brush. */ own: Record<string, Partial<Brush>>; rgb: number; z: boolean; /** Paints with it: colour, material, both. */ paint: 'off' | 'rgb' | 'mrgb' | 'm'; sub: boolean; colour: V; back: V; mat: string;
   lazy: Lazy; sym: Sym; auto: Auto; /** Cuts triangles finer or coarser where one works. */ live: boolean; /** How fine, in points of the screen. */ detail: number; /** A pen's pressure through a curve. */ firm: number; /** Which of the shapes Ctrl and Ctrl+Shift draw. */ maskShape: string; showShape: string; /** Voxel remeshing when one drags on nothing with Ctrl. */ remesh: { on: boolean; res: number; smooth: number; project: boolean; groups: boolean };
@@ -17,7 +18,7 @@ export const TOOL: Tool = { mode: 'draw', keys: 'zb', brush: 'standard', smooth:
 /** A thing with its levels of detail. The one in use is `form`. */
 export interface Level { form: Form }
 export class Thing {
-  levels: Form[]; at = 0; look: Partial<Look> = {}; seen = true; locked = false; /** What it does when things are joined as one skin: 0 adds, 1 cuts out, 2 keeps only what both have. */ joins: 0 | 1 | 2 = 0; /** Whether dividing also rounds, for each level. */ round: boolean[] = []; /** The form that was stored to go back to. */ stored?: Float32Array; matrix = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  levels: Form[]; at = 0; look: Partial<Look> = {}; seen = true; locked = false; /** What it does when things are joined as one skin: 0 adds, 1 cuts out, 2 keeps only what both have. */ joins: 0 | 1 | 2 = 0; /** Layers of sculpting. */ coats?: Coats; /** Whether dividing also rounds, for each level. */ round: boolean[] = []; /** The form that was stored to go back to. */ stored?: Float32Array; matrix = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   constructor(readonly id: string, public name: string, form: Form) { this.levels = [form]; }
   get form() { return this.levels[this.at]; }
   free() { this.levels.forEach((f) => f.free()); }
@@ -52,8 +53,8 @@ export class Desk {
   private static weigh = (x: Plain) => Object.values(x).reduce((a, b) => a + (b as Uint8Array).byteLength, 0);
   /** Runs something that can change anything about the levels, and keeps how all of them were. */
   whole(t: Thing, name: string, fn: () => void | false): boolean {
-    let was = { all: t.levels.map((f) => f.plain()), at: t.at, stored: t.stored, round: [...t.round] }; if (fn() === false) return false;
-    this.done({ name, id: t.id, bytes: was.all.reduce((a, x) => a + Desk.weigh(x), 0), swap: () => { const now = { all: t.levels.map((f) => f.plain()), at: t.at, stored: t.stored, round: [...t.round] }; t.levels.forEach((f) => f.free()); t.levels = was.all.map((x) => this.core.form(x, false)); t.at = was.at; t.stored = was.stored; t.round = was.round; was = now; } }); return true;
+    let was = { all: t.levels.map((f) => f.plain()), at: t.at, stored: t.stored, round: [...t.round], coats: t.coats }; if (fn() === false) return false;
+    this.done({ name, id: t.id, bytes: was.all.reduce((a, x) => a + Desk.weigh(x), 0), swap: () => { const now = { all: t.levels.map((f) => f.plain()), at: t.at, stored: t.stored, round: [...t.round], coats: t.coats }; t.levels.forEach((f) => f.free()); t.levels = was.all.map((x) => this.core.form(x, false)); t.at = was.at; t.stored = was.stored; t.round = was.round; t.coats = was.coats; was = now; } }); return true;
   }
   /** Runs something that only changes groups or what is hidden. */
   faces(t: Thing, name: string, fn: (m: number) => void) { const f = t.form, level = t.at; let g = f.g.slice(), h = f.fl.slice(); fn(f.m); this.done({ name, id: t.id, bytes: g.length * 3, swap: () => { this.go(t, level); const q = t.form, a = q.g.slice(), b = q.fl.slice(); q.g.set(g); q.fl.set(h); this.core.x.mesh_all(q.m, 96); g = a; h = b; } }); }
@@ -62,7 +63,7 @@ export class Desk {
   /** Things came, went or changed places. */
   list(name: string, fn: () => void) { let was = { l: [...this.things], a: this.active }; fn(); this.done({ name, bytes: 1000, swap: () => { const now = { l: [...this.things], a: this.active }; this.things = was.l; this.active = was.a; was = now; } }); }
   /** Puts another form in the place of the one in use, with its levels gone. */
-  become(t: Thing, f: Form) { t.levels.forEach((x) => x.free()); t.levels = [f]; t.at = 0; t.round = []; t.stored = undefined; }
+  become(t: Thing, f: Form) { t.levels.forEach((x) => x.free()); t.levels = [f]; t.at = 0; t.round = []; t.coats = undefined; t.stored = undefined; }
   /** Where the masks are: how many points hold on. */
   masked(t: Thing) { const c = t.form.c; let n = 0; for (let i = 3; i < c.length; i += 4) if (c[i]) n++; return n; }
 
@@ -70,7 +71,7 @@ export class Desk {
   /** Goes to another level. What was done on one shows on all the others. */
   go(t: Thing, n: number) { n = Math.max(0, Math.min(t.levels.length - 1, n)); const x = this.core.x; while (t.at > n) { x.level_down(t.levels[t.at - 1].m, t.levels[t.at].m, t.round[t.at - 1] === false ? 0 : 1); t.at--; } while (t.at < n) { x.level_up(t.levels[t.at].m, t.levels[t.at + 1].m, t.round[t.at] === false ? 0 : 1); t.at++; } }
   level(n: number) { const t = this.thing; if (!t || n === t.at) return; this.go(t, n); this.forms++; this.tell(); }
-  divide(round = true) { const t = this.thing; if (!t) return; if (t.at < t.levels.length - 1) return this.level(t.levels.length - 1); const m = this.core.x.divide(t.form.m, round ? 1 : 0); t.levels.push(new Form(this.core, m)); t.round[t.at] = round; t.at++; const all = t.levels.length;
+  divide(round = true) { const t = this.thing; if (!t) return; if (t.coats?.list.length && t.at === t.levels.length - 1) { this.say('Bake the layers first. They belong to this level.'); return; } if (t.at < t.levels.length - 1) return this.level(t.levels.length - 1); const m = this.core.x.divide(t.form.m, round ? 1 : 0); t.levels.push(new Form(this.core, m)); t.round[t.at] = round; t.at++; const all = t.levels.length;
     this.done({ name: 'Divide', id: t.id, bytes: 0, swap: () => { if (t.levels.length === all) { this.go(t, all - 2); t.levels.pop()!.free(); } else { this.go(t, all - 2); t.levels.push(new Form(this.core, this.core.x.divide(t.form.m, round ? 1 : 0))); t.at++; } } }); }
   /** Forgets the levels below or above this one. */
   dropLevels(which: 'lower' | 'higher') { const t = this.thing; if (!t || (which === 'lower' ? !t.at : t.at === t.levels.length - 1)) return; this.whole(t, which === 'lower' ? 'Delete lower levels' : 'Delete higher levels', () => { const cut = which === 'lower' ? t.levels.splice(0, t.at) : t.levels.splice(t.at + 1); if (which === 'lower') { t.round.splice(0, t.at); t.at = 0; } else t.round.splice(t.at); cut.forEach((f) => f.free()); }); }

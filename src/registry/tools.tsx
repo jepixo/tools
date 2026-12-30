@@ -234,7 +234,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'Sculpt Studio',
     category: 'Images',
     description: 'Sculpt digital clay in the browser: brushes, masks, layers, remeshing, painting & OBJ, STL, GLB export',
-    keywords: ['sculpt studio', 'sculpting', 'digital clay', '3d sculpt', '3d model', 'zbrush', 'blender sculpt', 'nomad', 'clay', 'character', 'stl', 'obj', 'glb', '3d print'],
+    keywords: ['sculpt studio', 'sculpting', 'digital clay', '3d sculpt', '3d model', 'digital sculpting', 'clay', 'character', 'stl', 'obj', 'glb', '3d print'],
     phrases: ['open sculpt studio', 'sculpt a head', 'make a 3d model'],
     component: Object.assign(SculptStudioTool, { studio: true }),
   },

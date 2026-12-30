@@ -5,7 +5,7 @@ export interface Mat { id: string; name: string; group: 'Clay' | 'Skin and wax' 
 const KEY: C = [-0.45, 0.62, 0.64], FILL: C = [0.75, 0.1, 0.62], LOW: C = [0.1, -0.85, 0.35], W: C = [1, 1, 1];
 const three = (s = 0.12, g = 24, k = 0.78): Lamp[] => [{ d: KEY, c: [1, 0.98, 0.95], k, wrap: 0.25, s, g }, { d: FILL, c: [0.75, 0.85, 1], k: 0.26, wrap: 0.4 }, { d: LOW, c: [1, 0.8, 0.66], k: 0.1, wrap: 0.3 }];
 export const MATS: Mat[] = [
-  { id: 'redwax', name: 'Red clay', group: 'Clay', base: [0.66, 0.2, 0.13], dark: [0.11, 0.02, 0.025], lamps: three(0.34, 26, 0.95), rim: [0.6, 0.25, 0.2], rimk: 0.16, deep: [0.35, 0.05, 0.03] },
+  { id: 'redwax', name: 'Red clay', group: 'Clay', base: [0.5, 0.135, 0.085], dark: [0.075, 0.012, 0.014], lamps: three(0.2, 30, 0.98), rim: [0.55, 0.25, 0.2], rimk: 0.12, deep: [0.24, 0.035, 0.02] },
   { id: 'grey', name: 'Grey clay', group: 'Clay', base: [0.62, 0.61, 0.6], dark: [0.1, 0.1, 0.115], lamps: three(0.1, 18), rim: [0.6, 0.65, 0.75], rimk: 0.1 },
   { id: 'chalk', name: 'Chalk', group: 'Clay', base: [0.86, 0.85, 0.83], dark: [0.3, 0.31, 0.35], lamps: three(0.02, 8, 0.66) },
   { id: 'terra', name: 'Terracotta', group: 'Clay', base: [0.76, 0.42, 0.27], dark: [0.17, 0.07, 0.055], lamps: three(0.05, 12) },
