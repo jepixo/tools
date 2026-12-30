@@ -336,7 +336,7 @@ export const Film: React.FC<ToolContextProps & { suit: Suit }> = ({ attachedFile
     lines: (b) => sheetLines(b, project.clips.flatMap((c) => { const d = byId.get(c.asset)?.design; return d ? [{ doc: d.doc, tag: `${c.id}/`, write: (fn: (d: Doc) => Doc) => setAssets((all) => all.map((a) => (a.id === c.asset && a.design ? { ...a, design: { ...a.design, doc: poseDoc(fn(a.design.doc)) } } : a))) }] : []; })),
   };
   const inStrip = item?.kind === 'clip' ? project.clips.find((c) => c.id === item.id && !!byId.get(c.asset)?.line) : undefined;
-  const line = AUDIO.includes(sheet) ? AUDIO : isDraw(sheet) ? DRAW : undefined, /* A panel that belongs to a node, on a phone. */ ofNode = (COLOUR.includes(sheet) && sheet !== 'nodes' && sheet !== 'colour') || (sheet === 'effects' && !!phone.effects?.node), main = isDraw(sheet) ? 'd.canvas' : suit.main !== 'player' && (item || (sheet && sheet !== suit.rest && !AUDIO.includes(sheet))) ? 'player' : suit.main, beside = sheet === 'd.canvas' ? '' : sheet;
+  const line = (AUDIO.includes(sheet) ? AUDIO : isDraw(sheet) ? DRAW : undefined)?.filter((id) => id in editors), /* A panel that belongs to a node, on a phone. */ ofNode = (COLOUR.includes(sheet) && sheet !== 'nodes' && sheet !== 'colour') || (sheet === 'effects' && !!phone.effects?.node), main = isDraw(sheet) ? 'd.canvas' : suit.main !== 'player' && (item || (sheet && sheet !== suit.rest && !AUDIO.includes(sheet))) ? 'player' : suit.main, beside = sheet === 'd.canvas' ? '' : sheet;
   const keys = <>{line ? <>
             {line.map((id) => { const { name: word, icon: Icon } = editors[id]; return key(word, <Icon size={22} />, () => setSheet(id), sheet === id); })}{isDraw(sheet) && key('New', <IconPlus size={22} />, draw)}
           </> : item ? <>
