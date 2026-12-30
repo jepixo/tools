@@ -10,6 +10,7 @@ const tools: ToolMessages = {
   'vector-studio': ['Estudio vectorial', 'Dibuja con pluma, formas y edición de puntos, combina formas y exporta SVG o PDF limpios'],
   'audio-studio': ['Estudio de audio (DAW multipista)', 'Crea música y edita sonido: sintetizadores, piano roll, ritmos, MIDI, biblioteca de sonidos, grabación, mezcla y efectos'],
   'video-studio': ['Estudio de video', 'Editor de video con línea de tiempo: recortar, dividir y ordenar clips, color, texto, audio y exportación WebM'],
+  'sculpt-studio': ['Estudio de escultura', 'Esculpe arcilla digital en el navegador: pinceles, máscaras, capas, remallado, pintura y exportación OBJ, STL y GLB'],
   'video-trim': ['Recortar duración de video', 'Corta el principio y el final de un video y quédate con la parte que quieres'],
   'video-split': ['Dividir video', 'Corta un video largo en partes de 30 o 60 segundos, o en trozos iguales'],
   'video-merge': ['Unir videos', 'Junta varios clips en un solo video, con corte directo o con transición'],

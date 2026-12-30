@@ -1,0 +1,4 @@
+/** Keeps the last sculpt in this browser, so that closing the page loses nothing. */
+const open = () => new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('jpxo_sculpt', 1); r.onupgradeneeded = () => r.result.createObjectStore('kept'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const ask = async <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) => { const db = await open(); try { return await new Promise<T>((ok, no) => { const t = db.transaction('kept', mode), r = fn(t.objectStore('kept')); t.oncomplete = () => ok(r.result); t.onabort = t.onerror = () => no(t.error); }); } finally { db.close(); } };
+export const keep = (b: Blob, name: string) => ask('readwrite', (s) => s.put({ b, name, at: Date.now() }, 'last')); export const kept = () => ask<{ b: Blob; name: string; at: number } | undefined>('readonly', (s) => s.get('last') as IDBRequest<{ b: Blob; name: string; at: number } | undefined>);
