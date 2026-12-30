@@ -44,7 +44,7 @@ const PlayerHead: React.FC<PaneProps> = () => {
     <Pop tip="Shape" button={<><Shape ratio={ratioOf(s.project)} size={15} />{s.project.aspect === 'own' ? ratioOf(s.project).join(' × ') : s.project.aspect}</>}>{(shut) => <AspectPicker project={s.project} onChange={(p) => { s.onProject(p); shut(); if (p.aspect === 'own') s.show('project'); }} />}</Pop></>;
 };
 /** The picture over the whole screen. Some browsers have no full screen for this (iPhones) or never answer: there it fills the window instead. */
-const useFull = (box: React.RefObject<HTMLDivElement | null>): [full: boolean, big: boolean, flip: () => void] => {
+export const useFull = (box: React.RefObject<HTMLDivElement | null>): [full: boolean, big: boolean, flip: () => void] => {
   const [real, setReal] = useState(false), [big, setBig] = useState(false);
   useEffect(() => { const on = () => { const is = !!box.current && document.fullscreenElement === box.current; setReal(is); if (is) setBig(false); }; document.addEventListener('fullscreenchange', on); return () => document.removeEventListener('fullscreenchange', on); }, [box]);
   useLayoutEffect(() => {
@@ -62,22 +62,22 @@ const useFull = (box: React.RefObject<HTMLDivElement | null>): [full: boolean, b
   };
   return [real || big, big, flip];
 };
-const PlayerBody: React.FC<PaneProps> = ({ w }) => {
+export const PlayerBody: React.FC<PaneProps & { /** In place of the clock and the keys to play. */ foot?: (full: React.ReactNode) => React.ReactNode; /** What an empty one says. */ empty?: React.ReactNode }> = ({ w, foot, empty }) => {
   const { t } = useI18n(), s = useStudio(), { engine, project, total, compact } = s, box = useRef<HTMLDivElement>(null), over = useOver(), fire = useFireOver() && !over, near = useLayer(s), [goal, setGoal] = useState(false), [full, big, flip] = useFull(box);
   return (
     <div ref={box} className={cx('ms-player', big && 'is-big', w < 330 && !full && 'is-slim', goal && 'is-goal')} onDragOver={(e) => { if (!e.dataTransfer.types.includes(FX_CARD)) return; e.preventDefault(); e.dataTransfer.dropEffect = near ? 'copy' : 'none'; setGoal(!!near); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setGoal(false); }}
       onDrop={(e) => { setGoal(false); const fx = e.dataTransfer.getData(FX_CARD); if (!fx) return; e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.querySelector('.ms-frame')?.getBoundingClientRect(), hit = r && engine.hit((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), id = hit?.kind === 'clip' || hit?.kind === 'text' ? hit.id : near?.id; if (id) layEffect(s, id, fx); }}>
-      {total || compact ? <Stage plain={over || fire} onMenu={(e, hit) => { if (hit) { s.select(hit); openMenu(e, itemActs(s, hit), 'On the picture'); } else openMenu(e, playerActs(s), 'Player'); }} engine={engine} project={project} sel={s.sel} onSelect={s.select} onShape={(sel, was, patch) => {
+      {total || compact || empty ? <Stage plain={over || fire} onMenu={(e, hit) => { if (hit) { s.select(hit); openMenu(e, itemActs(s, hit), 'On the picture'); } else openMenu(e, playerActs(s), 'Player'); }} engine={engine} project={project} sel={s.sel} onSelect={s.select} onShape={(sel, was, patch) => {
         const its = inside(was, sel)!, old = still(its.item, its.of(engine.clock.t), true), out: Record<string, number> = {};
         if (patch.grow) { if (sel.kind === 'text') out.size = clamp(valueOf(old, 'size') * patch.grow, 12, 400); else out.scale = clamp(valueOf(old, 'scale') * patch.grow, 0.1, 4); } if (patch.x !== undefined) { out.x = patch.x; out.y = patch.y!; } if (patch.rotation !== undefined) out.rotation = patch.rotation - Math.round(carriedBy(its.item, its.of(engine.clock.t)).turn); s.turn(sel, out, 'shape');
-      }}>{over && <Over />}{fire && <FireOver />}<ClothNews engine={engine} />{!total && <div className="ms-cover"><Tray label={s.busy ? 'Reading…' : 'New video'} icon={<IconCamera size={22} />} onClick={() => s.browse('media')} /></div>}</Stage>
+      }}>{over && <Over />}{fire && <FireOver />}<ClothNews engine={engine} />{!total && (empty ?? <div className="ms-cover"><Tray label={s.busy ? 'Reading…' : 'New video'} icon={<IconCamera size={22} />} onClick={() => s.browse('media')} /></div>)}</Stage>
         : <div className="ms-stage"><div className="ms-welcome"><Tray label={s.busy ? 'Reading…' : 'Drop a video here'} icon={<IconCamera size={24} />} onClick={() => s.browse('media')} /><p>or pick a shape to start with</p><AspectPicker project={project} onChange={(p) => { s.onProject(p); if (p.aspect === 'own') s.show('project'); }} /></div></div>}
-      <div className="ms-transport">
+      {foot ? <div className="ms-transport">{foot(<IconButton tip={full ? 'Leave full screen' : 'Full screen'} onClick={flip}>{full ? <IconArrowsMinimize size={18} /> : <IconArrowsMaximize size={18} />}</IconButton>)}</div> : <div className="ms-transport">
         <Time />
         <div>{!compact && w >= 330 && <IconButton tip={t('daw.skipStart')} disabled={!total} onClick={() => engine.seek(0)}><IconPlayerSkipBackFilled size={17} /></IconButton>}<Play />{!compact && w >= 330 && <IconButton tip="Skip to end" disabled={!total} onClick={() => engine.seek(total)}><IconPlayerSkipForwardFilled size={17} /></IconButton>}</div>
         <div>{compact && w >= 330 && <><IconButton tip={t('daw.loop')} on={s.loop} onClick={() => s.setLoop(!s.loop)}><IconRepeat size={18} /></IconButton><IconButton tip="Save this frame" disabled={!total} onClick={s.save}><IconCamera size={18} /></IconButton></>}
           <IconButton tip={full ? 'Leave full screen' : 'Full screen'} onClick={flip}>{full ? <IconArrowsMinimize size={18} /> : <IconArrowsMaximize size={18} />}</IconButton></div>
-      </div>
+      </div>}
     </div>
   );
 };

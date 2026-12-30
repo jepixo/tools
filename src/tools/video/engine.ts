@@ -23,6 +23,8 @@ import { usedIn } from './lines';
 import { within } from '../media/links';
 import { BLANK, PLAIN, cssFilter, easel, endOf, inside, layerOf, lengthOf, fullOf, placesOf, setOf, shortOf, sizeOf, stackOf, still, wholeOf, type Asset, type AudioItem, type Clip, type Layer, type Place, type Project, type Selection, type TextItem } from './model';
 import { isTracking, restsOn, settle, tied } from './follow';
+import { feeds } from './feeds';
+import { posed, shadowOf } from './depth';
 
 /** The fires of all layers. They burn on when a panel closes, and go when the studio does. */
 let fires_: Sims | undefined; export const fires = () => (fires_ ??= new Sims(touched, () => grader().host)); let engines = 0;
@@ -33,7 +35,7 @@ export interface Box { x: number; y: number; w: number; h: number; turn: number 
 /** What to write, and how. */
 export interface Job { what: 'video' | 'gif' | 'frames' | 'sound'; ext: string; short: number; fps: number; bits: number; /** What pictures in a folder are called. */ name?: string; from?: number; to?: number; clear?: boolean; silent?: boolean; loud?: number; /** Bits of a WAV. */ depth?: number }
 export interface ExportOptions { short: number; fps: number; mime: string; bits: number }
-const PREVIEW = 720, EPS = 1e-4;
+const PREVIEW = 720, EPS = 1e-4, CARDS = new Map<string, { name: string; c: HTMLCanvasElement }>();
 /** The projects of all timelines used in one, at any depth. */
 const inside_ = (p: Project, assets: Map<string, Asset>, had = new Set<Project>()): Project[] => { for (const id of usedIn(p)) { const l = assets.get(id)?.line; if (l && !had.has(l)) { had.add(l); inside_(l, assets, had); } } return [...had]; };
 const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
@@ -68,7 +70,7 @@ export class Engine {
     this.adopt(project, assets);
     const sig = laid(desk); this.desk = desk; this.voiced = voicedOf(project, desk); this.route = routeOf(project); if (sig !== this.sig) { this.sig = sig; this.hush(); } this.rig?.sync(allAt(desk, this.clock.t));
     if (this.clock.t > this.total) this.clock.set(this.total);
-    if (!this.playing) this.draw();
+    if (!this.playing && !this.onPlay) this.draw();
   }
   /** Takes on a project and lets go of films it does not use. */
   private adopt(project: Project, assets: Map<string, Asset>) {
@@ -93,7 +95,7 @@ export class Engine {
   private halt() { this.media.forEach((el) => el.pause()); this.inner.forEach((x) => x.e.halt()); }
   private quit() { this.media.forEach((el, id) => this.drop(id, el)); this.inner.forEach((x) => x.e.quit()); this.inner.clear(); this.images.clear(); this.pages.clear(); }
   /** Draws anew once something has arrived. */
-  private again() { if (this.outer) this.outer.again(); else if (!this.playing && !this.exact) this.draw(); }
+  private again() { if (this.outer) this.outer.again(); else if (!this.playing && !this.exact && !this.lives && !this.onPlay) this.draw(); }
   private top(): Engine { return this.outer?.top() ?? this; }
   /** The film the picture hangs on now. */
   private lead(): Playable | undefined { const at = this.places[this.index(this.clock.t)]; if (!at) return undefined; const x = this.inner.get(at.clip.id); return x ? x.e.lead() : this.media.get(at.clip.id); }
@@ -139,8 +141,9 @@ export class Engine {
 
   seek(t: number) { if (this.exporting) return; this.clock.set(clamp(t, 0, this.total)); this.last = performance.now(); if (this.playing) this.hush(); else this.draw(); }
   toggle() { if (this.exporting) return; if (this.playing) this.pause(); else this.play(); }
+  /** Set where nothing is played from here to there, as in the live studio. */ onPlay?: () => void;
   play() {
-    if (this.playing || this.total <= 0) return;
+    if (this.onPlay) { this.onPlay(); return; } if (this.playing || this.total <= 0) return;
     if (this.clock.t >= this.total - 0.02) this.clock.set(0);
     void getAudioContext().resume(); this.playing = true; this.shown = ''; this.last = performance.now(); this.held = 0; this.begun = -1; this.waiting = true; this.slow = { ms: 0, lost: 0, back: 0, on: false }; this.fresh = true; this.raf = requestAnimationFrame(this.tick); this.onState();
   }
@@ -234,7 +237,7 @@ export class Engine {
 
   /** The picture of a clip `local` seconds after its start, or undefined while it loads. */
   private source(clip: Clip, local: number, live: boolean, hold = false): { src: CanvasImageSource; w: number; h: number } | undefined {
-    const a = this.assets.get(clip.asset); if (!a) return undefined;
+    const a = this.assets.get(clip.asset); if (!a) return undefined; const fed = this.fed_(a); if (fed !== false) return fed;
     if (a.kind === 'image') { const src = this.image(a, clip.from + local * clip.speed, this.reach(clip, a), clip.paper ?? clip.over === undefined); if (!src && !this.images.get(a.id)?.complete) this.lacking = true; return src && (a.design ? { src, w: src.width, h: src.height } : { src, w: a.w, h: a.h }); }
     const loud = clip.muted || this.project.quiet ? 0 : clip.volume * fade(local, lengthOf(clip), clip.fadeIn, clip.fadeOut);
     if (a.line) { const { width: W, height: H } = this.picture, at = clamp(clip.from + local * clip.speed, clip.from, Math.max(clip.from, Math.min(clip.to, a.duration) - 0.001)), src = this.nest(clip.id, a, at, live && !hold, clip.speed, this.voiced.has(clip.id) ? 0 : loud, Math.min(a.w, a.h) * (clip.fill ? Math.max : Math.min)(W / a.w, H / a.h) * clip.scale); return src && { src, w: src.width, h: src.height }; }
@@ -249,14 +252,14 @@ export class Engine {
   raw(clip: Layer): { src: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement; w: number; h: number } | undefined {
     if ('text' in clip) { const its = inside(this.project, { kind: 'text', id: clip.id }), { w, h } = sizeOf(this.project, PREVIEW, 2560), x = its ? still(clip, its.of(this.clock.t)) : clip; return this.sheet(x, this.measure(this.picture.getContext('2d')!, w, h, x), Infinity, its ? its.of(this.clock.t) : 1); }
     if (!('asset' in clip)) return { src: this.plain ?? this.picture, w: this.picture.width, h: this.picture.height };
-    const a = this.assets.get(clip.asset); if (!a) return undefined; if (a.kind === 'image') { const c = clip as Clip, src = this.image(a, inside(this.project, { kind: 'clip', id: c.id })?.of(this.clock.t) ?? c.from, a.design && this.reach(c, a), c.paper ?? c.over === undefined); return src && (a.design ? { src, w: src.width, h: src.height } : { src, w: a.w, h: a.h }); }
+    const a = this.assets.get(clip.asset); if (!a) return undefined; const fed = this.fed_(a); if (fed !== false) return fed; if (a.kind === 'image') { const c = clip as Clip, src = this.image(a, inside(this.project, { kind: 'clip', id: c.id })?.of(this.clock.t) ?? c.from, a.design && this.reach(c, a), c.paper ?? c.over === undefined); return src && (a.design ? { src, w: src.width, h: src.height } : { src, w: a.w, h: a.h }); }
     if (a.line) { const src = this.inner.get(clip.id)?.e.picture; return src && { src, w: src.width, h: src.height }; }
     const el = this.media.get(clip.id); const src = el instanceof HTMLVideoElement ? this.shot(el) : undefined; return src && { src, w: (el as HTMLVideoElement).videoWidth || src.width, h: (el as HTMLVideoElement).videoHeight || src.height };
   }
   /** The picture of the file a source node brings in. A film in it runs along with the clip, over and over. */
   private feeder = (clip: Layer, local?: number, live = false) => (n: ColourNode, how?: { w: number; h: number; picture?: Shot; looks?: Shot[]; behind?: Shot; prints?: (Shot | undefined)[] }) => {
     if (n.group?.fire) return fires().ask({ ...this.fireOf(clip), goes: how && this.goes(clip, how), step: n.group.fire, t: this.when_(clip, local), w: how?.w ?? 1, h: how?.h ?? 1, picture: how?.picture, looks: how?.looks, behind: how?.behind, prints: how?.prints, under: how?.behind && local !== undefined && 'over' in clip && clip.over !== undefined ? this.picture : undefined, how: local === undefined || !how ? 'look' : this.exact || this.exactly ? 'exact' : live ? 'live' : 'still', again: () => this.again() });
-    const a = n.asset ? this.assets.get(n.asset) : undefined; if (!a || a.kind === 'audio') return undefined; if (a.kind === 'image') return this.image(a, nodeValue(n, 's.hold') > 0.5 ? nodeValue(n, 's.at') : Math.max(0, (local ?? 0) * nodeValue(n, 's.speed') - nodeValue(n, 's.late')), this.exporting ? Math.min(4096, Math.max(this.picture.width, this.picture.height)) : 1280); const id = `${clip.id}/${n.id}`; if (a.line) return this.inner.get(id)?.e.picture; const el = this.element({ id, asset: a.id } as Clip, 'video') as HTMLVideoElement | undefined; if (!el) return undefined;
+    const a = n.asset ? this.assets.get(n.asset) : undefined; if (!a || a.kind === 'audio') return undefined; const fed = this.fed_(a); if (fed !== false) return fed?.src; if (a.kind === 'image') return this.image(a, nodeValue(n, 's.hold') > 0.5 ? nodeValue(n, 's.at') : Math.max(0, (local ?? 0) * nodeValue(n, 's.speed') - nodeValue(n, 's.late')), this.exporting ? Math.min(4096, Math.max(this.picture.width, this.picture.height)) : 1280); const id = `${clip.id}/${n.id}`; if (a.line) return this.inner.get(id)?.e.picture; const el = this.element({ id, asset: a.id } as Clip, 'video') as HTMLVideoElement | undefined; if (!el) return undefined;
     if (local !== undefined) { this.fed.add(id); const { at, fast, hold } = this.when(n, a, clip, local); this.follow(el, at, Math.min(16, Math.max(0.0625, fast)), 0, live && !hold, el.paused); } return this.shot(el);
   };
   private readonly me = ++engines; private burning = new WeakMap<Layer, { /** What it was made for, where it hangs on something else in the project. */ of?: Project; moving: unknown; at: (t: number) => ColourNode[] }>();
@@ -295,7 +298,7 @@ export class Engine {
   }
 
   private paint(g: CanvasRenderingContext2D, W: number, H: number, raw: Clip, local: number, live: boolean, hold = false, how: { alpha?: number; dx?: number; dy?: number; zoom?: number } = {}) {
-    let clip = still(raw, raw.from + local * raw.speed); const s = this.source(clip, local, live, hold); if (this.exact === 'find') { this.feedAll(clip, local); return; } if (!s) return; if ((this.before && !this.exporting) || this.peek?.clip === clip.id) clip = { ...clip, grade: PLAIN };
+    let clip = still(raw, raw.from + local * raw.speed); const { stage } = this.project; if (stage) clip = posed(clip, stage, this.at); const s = this.source(clip, local, live, hold); if (this.exact === 'find') { this.feedAll(clip, local); return; } if (!s) return; if ((this.before && !this.exporting) || this.peek?.clip === clip.id) clip = { ...clip, grade: PLAIN };
     const k = (clip.fill ? Math.max : Math.min)(W / s.w, H / s.h) * clip.scale * (how.zoom ?? 1), w = s.w * k, h = s.h * k, u = Math.min(W, H) / 720;
     s.src = this.graded(clip, s, k, local, live);
     const alpha = clamp((how.alpha ?? 1) * fade(local, lengthOf(clip), clip.fadeIn, clip.fadeOut), 0, 1);
@@ -305,7 +308,7 @@ export class Engine {
       if (NATIVE) { g.filter = `blur(${px}px) brightness(.7)`; g.drawImage(s.src, x, y, s.w * c, s.h * c); } else drawLook(g, s.src, x, y, s.w * c, s.h * c, { ...PLAIN, brightness: 0.7 }, px); g.restore();
     }
     g.save(); g.translate(W / 2 + (clip.x + (how.dx ?? 0)) * W, H / 2 + (clip.y + (how.dy ?? 0)) * H); g.rotate((clip.rotation * Math.PI) / 180); g.scale(clip.flipX ? -1 : 1, clip.flipY ? -1 : 1);
-    g.globalAlpha = alpha * clip.opacity; if (over && clip.mix) g.globalCompositeOperation = clip.mix;
+    g.globalAlpha = alpha * clip.opacity; if (over && clip.mix) g.globalCompositeOperation = clip.mix; const dark = stage && shadowOf(clip, stage); if (dark) this.shaded(g, dark, Math.min(W, H));
     if (loose && (clip.grade.warmth || clip.grade.vignette)) { g.drawImage(this.tinted(clip, s.src, Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), u), -w / 2, -h / 2, w, h); g.restore(); return; }
     if (NATIVE) { g.filter = cssFilter(clip.grade, u); g.drawImage(s.src, -w / 2, -h / 2, w, h); g.filter = 'none'; } else drawLook(g, s.src, -w / 2, -h / 2, w, h, clip.grade, clip.grade.blur * u);
     if (clip.grade.warmth) { g.globalAlpha *= Math.abs(clip.grade.warmth) * 0.6; g.globalCompositeOperation = 'soft-light'; g.fillStyle = clip.grade.warmth > 0 ? '#ff8a00' : '#0084ff'; g.fillRect(-w / 2, -h / 2, w, h); }
@@ -315,6 +318,8 @@ export class Engine {
     }
   }
 
+  /** What is drawn next throws a shadow. */
+  private shaded(g: CanvasRenderingContext2D, s: NonNullable<ReturnType<typeof shadowOf>>, short: number) { g.shadowColor = `rgba(0,0,0,${s.dark})`; g.shadowBlur = s.soft * short; g.shadowOffsetY = s.down * short; }
   private scratch?: HTMLCanvasElement;
   /** Warmth and vignette for a clip with see-through parts: they stay off what lies under it. */
   private tinted(clip: Clip, src: CanvasImageSource, w: number, h: number, u: number) {
@@ -330,15 +335,35 @@ export class Engine {
   private clear_ = false;
   private behind(g: CanvasRenderingContext2D, W: number, H: number) { const { back } = this.project; if (this.outer ? back === 'none' || back === 'blur' || back === '#000000' : this.exporting ? this.clear_ : back === 'none' || (this.chess && !this.exactly)) { g.clearRect(0, 0, W, H); return; } g.fillStyle = back === 'blur' || back === 'none' ? '#000' : back; g.fillRect(0, 0, W, H); }
   draw(live = false) { this.compose(live); this.watchers.forEach((f) => f()); }
+  /** The moment the picture shows. It is ahead of the clock where only the picture goes on. */ private at = 0; private own = new Clock();
+  /** Shows a moment of something that goes on without an end. The clock of the panels stands still, so that nothing but the picture is drawn anew. */
+  run(t: number) { const was = this.clock; this.own.set(t); this.clock = this.own; try { this.draw(true); } finally { this.clock = was; } }
+  /** Shows what another engine drew just now, instead of drawing the same once more. */
+  like(e: Engine) { this.at = e.at; const { picture: a } = this, b = e.picture; if (a.width !== b.width || a.height !== b.height) { a.width = b.width; a.height = b.height; } const g = a.getContext('2d')!; g.globalCompositeOperation = 'copy'; g.drawImage(b, 0, 0); g.globalCompositeOperation = 'source-over'; this.watchers.forEach((f) => f()); }
+  /** Only takes on what it draws. Whoever runs it draws it when the time comes. */
+  takes(p: Project, assets: Map<string, Asset>) { this.lives = true; this.adopt(p, assets); } private lives = false;
+  /** Before the pictures of one moment are drawn, however many engines draw them. */
+  static begin() { fires_?.begin(); }
+  /** How many pixels the shorter side of the picture has. */
+  sized(short: number) { this.short = short; }
+  /** Holds the camera of a stage at a moment while something is moved by hand. */ hold_(on: boolean) { this.still_ = on ? this.still_ ?? this.at : undefined; } private still_?: number;
+  /** What stands in for a camera that is off. Without it there is nothing. */ cards = true;
+  private card(a: Asset) { const had = CARDS.get(a.id); if (had?.name === a.name) return had.c; const c = document.createElement('canvas'), w = (c.width = a.w || 1280), h = (c.height = a.h || 720), g = c.getContext('2d')!, k = Math.min(w, h) / 100; g.fillStyle = '#2f2f2f'; g.fillRect(0, 0, w, h); g.fillStyle = '#8c8c8c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `500 ${8 * k}px Lexend, sans-serif`; g.fillText(a.name, w / 2, h / 2 - 5 * k, w * 0.9); g.font = `400 ${5 * k}px Lexend, sans-serif`; g.fillText('is off', w / 2, h / 2 + 5 * k); touched(c); CARDS.set(a.id, { name: a.name, c }); return c; }
+  /** What a camera, a screen or a film with a clock of its own shows now. `false` means that it is no such thing. */
+  private fed_(a: Asset) { const f = feeds.get(a.id), x = f?.now(); if (x) return x; if (!f && !a.live) return false; if (!this.cards) return undefined; const src = this.card(a); return { src, w: src.width, h: src.height }; }
+  /** What everything that can be heard goes through, and how loud it is in the room. */
+  get sound() { return this.out(); }
+  hear(v: number) { this.out(); this.speakers!.gain.value = v; }
   /** While scrubbing onto a film that is only just being opened, the picture before stays instead of black. */
   private opening() {
-    if (this.exact || this.exporting || !this.shown) return false; const t = Math.min(this.clock.t, Math.max(0, this.total - EPS)), at = this.places[this.index(t)]; const a = at && this.assets.get(at.clip.asset); if (a?.kind !== 'video') return false; if (a.line) return !this.inner.get(at.clip.id)?.e.good && !this.source(at.clip, t - at.start, false);
+    if (this.exact || this.exporting || !this.shown) return false; const t = Math.min(this.clock.t, Math.max(0, this.total - EPS)), at = this.places[this.index(t)]; const a = at && this.assets.get(at.clip.asset); if (a?.kind !== 'video' || a.live || feeds.has(a.id)) return false; if (a.line) return !this.inner.get(at.clip.id)?.e.good && !this.source(at.clip, t - at.start, false);
     const had = this.media.get(at.clip.id); if (had?.error || (had && this.shot(had as HTMLVideoElement))) return false; this.source(at.clip, t - at.start, false); return true;
   }
   /** Keeps the picture as it is before the clip that is drawn on goes over it. */
   private keepBelow() { const c = (this.below ??= document.createElement('canvas')), { width, height } = this.picture; if (c.width !== width || c.height !== height) { c.width = width; c.height = height; } const g = c.getContext('2d')!; g.globalCompositeOperation = 'copy'; g.drawImage(this.picture, 0, 0); }
   private compose(live: boolean) { within(videoBook(this.project, this.assets, this.clock.t), () => this.paintAll(live)); }
   private paintAll(live: boolean) {
+    this.at = this.still_ ?? this.clock.t;
     const c = this.picture; this.fed.clear(); this.turn++; if (!live && this.opening()) return;
     const { w: W, h: H } = sizeOf(this.project, this.short, this.exporting ? 8192 : 2560); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; this.behind(g, W, H); const split = this.exact || this.exporting ? '' : this.split; let had = !split;
@@ -396,12 +421,12 @@ export class Engine {
     if (p.key !== key) { p.key = key; p.c.width = w; p.c.height = h; const g = p.c.getContext('2d')!; g.setTransform(q, 0, 0, q, w / 2, h / 2); this.letters(g, x, m, budget, local, q); touched(p.c); } return { src: p.c, w: f.w, h: f.h };
   }
   private write(g: CanvasRenderingContext2D, W: number, H: number, raw: TextItem, local: number, live: boolean) {
-    if (raw.motion !== 'none' && isRich(raw)) raw = { ...raw, show: showOf(raw), motion: 'none' }; const x = told(still(raw, local)); g.save(); const m = this.measure(g, W, H, x), p = clamp(local / 0.45, 0, 1), out = 1 - (1 - p) ** 3, back = 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2;
+    if (raw.motion !== 'none' && isRich(raw)) raw = { ...raw, show: showOf(raw), motion: 'none' }; const { stage } = this.project, y = still(raw, local), x = told(stage ? posed(y, stage, this.at) : y), dark = stage && shadowOf(x, stage); g.save(); if (dark) this.shaded(g, dark, Math.min(W, H)); const m = this.measure(g, W, H, x), p = clamp(local / 0.45, 0, 1), out = 1 - (1 - p) ** 3, back = 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2;
     g.translate(W / 2 + x.x * W, H / 2 + x.y * H + (x.motion === 'rise' ? (1 - out) * m.px * 0.9 : 0)); g.rotate((x.rotation * Math.PI) / 180);
     if (x.motion === 'pop') g.scale(Math.max(0.01, back), Math.max(0.01, back));
     if (x.motion === 'fade' || x.motion === 'rise') g.globalAlpha = Math.min(out, clamp((x.duration - local) / 0.3, 0, 1));
     g.globalAlpha *= clamp(x.opacity ?? 1, 0, 1); const budget = x.motion === 'type' ? Math.floor(local * 18) : Infinity;
-    if (x.nodes || x.comp || this.peek?.clip === x.id) { const s = this.sheet(x, m, budget, local), out = this.graded(x, s, 1, local, live); g.drawImage(out, -s.w / 2, -s.h / 2, s.w, s.h); } else this.letters(g, x, m, budget, local, 1);
+    if (dark || x.nodes || x.comp || this.peek?.clip === x.id) { const s = this.sheet(x, m, budget, local), out = this.graded(x, s, 1, local, live); g.drawImage(out, -s.w / 2, -s.h / 2, s.w, s.h); } else this.letters(g, x, m, budget, local, 1);
     g.restore();
   }
   private letters(g: CanvasRenderingContext2D, x: TextItem, m: ReturnType<Engine['measure']>, budget: number, local: number, q: number) {
@@ -420,15 +445,16 @@ export class Engine {
     const b = this.boxOf(sel); if (!b || sel?.kind !== 'text') return b; const raw = this.project.texts.find((x) => x.id === sel.id)!, x = still(raw, this.clock.t - raw.start), g = this.picture.getContext('2d')!; g.save(); const m = this.measure(g, this.picture.width, this.picture.height, x); g.restore(); return { ...b, ...this.frame(m, raw) };
   }
 
+  private seen_<T extends Clip | TextItem>(x: T): T { const { stage } = this.project; return stage ? posed(x, stage, this.at) : x; }
   boxOf(sel: Selection): Box | null {
     const c = this.picture; if (!sel) return null; const W = c.width, H = c.height, t = Math.min(this.clock.t, Math.max(0, this.total - EPS));
     if (sel.kind === 'text') {
-      const raw = this.project.texts.find((i) => i.id === sel.id); if (!raw || t < raw.start || t >= raw.start + raw.duration) return null; const x = still(raw, t - raw.start);
+      const raw = this.project.texts.find((i) => i.id === sel.id); if (!raw || t < raw.start || t >= raw.start + raw.duration) return null; const x = this.seen_(still(raw, t - raw.start));
       const g = c.getContext('2d')!; g.save(); const m = this.measure(g, W, H, x); g.restore(); const pad = x.box ? 0.84 : 0.3;
       return { x: W / 2 + x.x * W, y: H / 2 + x.y * H, w: m.w + m.px * pad, h: m.h + m.px * (x.box ? 0.36 : 0), turn: x.rotation };
     }
     const at = this.overs.find((x) => x.clip.id === sel.id && t >= x.start && t < x.end) ?? this.places[this.index(t)], a = at && this.assets.get(at.clip.asset); if (sel.kind !== 'clip' || !a || at.clip.id !== sel.id) return null;
-    const c1 = still(at.clip, at.clip.from + (t - at.start) * at.clip.speed), k = (c1.fill ? Math.max : Math.min)(W / a.w, H / a.h) * c1.scale; return { x: W / 2 + c1.x * W, y: H / 2 + c1.y * H, w: a.w * k, h: a.h * k, turn: c1.rotation };
+    const c1 = this.seen_(still(at.clip, at.clip.from + (t - at.start) * at.clip.speed)), k = (c1.fill ? Math.max : Math.min)(W / a.w, H / a.h) * c1.scale; return { x: W / 2 + c1.x * W, y: H / 2 + c1.y * H, w: a.w * k, h: a.h * k, turn: c1.rotation };
   }
   /** What is under a point of the picture, given as shares of its width and height. */
   hit(px: number, py: number): Selection {
