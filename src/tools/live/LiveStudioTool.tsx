@@ -7,14 +7,15 @@ import { trackOf } from '../audio/mixer';
 import { brief, uid } from '../media/kit';
 import { Film } from '../video/VideoStudioTool';
 import { emptyLike, freshName, withLine, writeLine } from '../video/lines';
-import type { Asset, Live, Project } from '../video/model';
+import { sizeOf, type Asset, type Live, type Project } from '../video/model';
 import type { Hands, Suit, Worn } from '../video/suit';
 import { feeds } from '../video/feeds';
 import { Director } from './director';
 import { LiveContext, fitWas, useOuts, type Stage } from './live';
 import { Outs } from './outs';
 import { EDITORS, ship } from './panels';
-import { begun, isOver, lineOf, liveOf, oversIn, settled, shotsOf, shown, titled, with_, type Title } from './show';
+import { PLACES, nextEye, greenOut, isGreen, placed } from './sets';
+import { begun, clipOf, looksOf, isOver, lineOf, liveOf, oversIn, settled, shotsOf, shown, titled, with_, type Title } from './show';
 import { Sources, liveAsset } from './sources';
 import './live.css';
 
@@ -55,13 +56,19 @@ function use({ studio, reels, root, open, goTo, writeRoot, setAssets, setSel, se
   const take = useCallback((cut = false) => { const { open: id, root: r } = now.current, was = director.air; if (!lineOf(r, id) || isOver(r, id) || id === was) return; goLive(id, cut); if (was) edit(was); }, [director, goLive, edit]);
   const press = useCallback((id: string) => { if (quick) goLive(id); edit(id); if (quick && compact) setSheet(''); }, [quick, compact, goLive, edit, setSheet]);
   const addShot = useCallback(() => { const id = uid(); writeRoot((r) => withLine(r, { id, name: freshName(r, 'Shot'), project: emptyLike(r) })); edit(id); }, [writeRoot, edit]);
+  const addPlace = useCallback(async (which: string) => {
+    const place = PLACES.find((x) => x.id === which)!, { root: r, open: at, byId: all } = now.current, films = (l?: { project: Project }) => l?.project.clips.map((c) => all.get(c.asset)).filter((a): a is Asset => !!a && !a.design && a.kind === 'video'), a = films(lineOf(r, at))?.find((x) => x.live !== 'screen') ?? [...all.values()].find((x) => x.live === 'camera');
+    const again = nextEye(r, place, (x) => { const q = all.get(x); return q?.hidden && !q.live ? q.name : undefined; }); if (again) { const id = uid(); writeRoot((q) => withLine(q, { id, name: freshName(q, place.name), project: again })); edit(id); return; }
+    const { blank } = await import('../video/Sketch'), { w, h } = sizeOf(r, 720), made = await placed(emptyLike(r), place, (name) => blank(w, h, 30, name), a && { a, looks: clipOf(r, a.id) }), id = uid(); setAssets((l) => [...l, ...made.assets]); writeRoot((q) => withLine(q, { id, name: freshName(q, place.name), project: made.project })); edit(id); if (a && !isGreen(clipOf(r, a.id))) toast(`With a green wall behind you, choose Remove green screen on ${a.name}`);
+  }, [writeRoot, setAssets, edit]);
+  const green = useCallback((a: Asset, on: boolean) => writeRoot((r) => ({ ...r, lines: r.lines?.map((l) => (l.project.clips.some((c) => c.asset === a.id) ? { ...l, project: { ...l.project, clips: l.project.clips.map((c) => (c.asset === a.id ? { ...c, nodes: on ? greenOut(c.nodes) : c.nodes?.filter((n) => n.fx !== 'chroma') } : c)) } } : l)) })), [writeRoot]);
   const addTitle = useCallback((t: Title) => { const l = titled(now.current.root, t); writeRoot((r) => withLine({ ...r, live: { ...liveOf(r), over: [...liveOf(r).over, l.id] } }, l)); edit(l.id); if (!compact) return; setSheet('live.titles'); }, [writeRoot, edit, compact, setSheet]);
   const moveShot = useCallback((id: string, by: number) => writeRoot((r) => { const l = [...(r.lines ?? [])], s = shotsOf(r), i = s.findIndex((x) => x.id === id), to = s[i + by]; if (!to) return r; const a = l.findIndex((x) => x.id === id), b = l.findIndex((x) => x.id === to.id); [l[a], l[b]] = [l[b], l[a]]; return { ...r, lines: l }; }), [writeRoot]);
   /** Shows a source. The first one fills a shot of its own, and `fresh` always makes one. */
   const put = useCallback((a: Asset, fresh = false) => {
     const { root: r, open: id } = now.current, at = lineOf(r, id), bare = at && !at.project.clips.length && !at.project.texts.length; if (a.kind === 'audio') return;
-    if (!fresh || (bare && !isOver(r, id))) { write(id, (p) => with_(p, a, isOver(r, id))); return; }
-    const own = uid(); writeRoot((q) => withLine(q, { id: own, name: a.name, project: { ...emptyLike(q), clips: [shown(a, true)] } })); edit(own);
+    if (!fresh || (bare && !isOver(r, id))) { write(id, (p) => with_(p, a, isOver(r, id), clipOf(r, a.id))); return; }
+    const own = uid(); writeRoot((q) => withLine(q, { id: own, name: a.name, project: { ...emptyLike(q), clips: [{ ...shown(a, true), ...looksOf(clipOf(q, a.id)) }] } })); edit(own);
   }, [write, writeRoot, edit]);
   /** A small picture of a camera, for the lists. It is taken once somebody has had the time to look into it. */
   const portray = (id: string) => void setTimeout(() => { const f = feeds.get(id)?.now(); if (!f) return; const c = document.createElement('canvas'), k = 240 / Math.max(f.w, f.h); c.width = Math.round(f.w * k); c.height = Math.round(f.h * k); c.getContext('2d')!.drawImage(f.src, 0, 0, c.width, c.height); const thumb = c.toDataURL('image/webp', 0.7); setAssets((l) => l.map((x) => (x.id === id ? { ...x, thumb } : x))); }, 1200);
@@ -73,7 +80,7 @@ function use({ studio, reels, root, open, goTo, writeRoot, setAssets, setSel, se
   const wake = useCallback(async (a: Asset) => { if (sources.all.get(a.id)?.stream) { sources.off(a.id); return; } const got = a.live === 'camera' ? await sources.camera(a.id, a.from, { tall: director.wanted > 720 ? 1080 : 720, fps: director.aim }) : a.live === 'screen' ? await sources.screen(a.id) : await sources.microphone(a.id, a.from); if (got && got.w && (got.w !== a.w || got.h !== a.h) && a.live !== 'sound') setAssets((l) => l.map((x) => (x.id === a.id ? { ...x, w: got.w, h: got.h } : x))); }, [sources, director, setAssets]);
   const forget = useCallback((a: Asset) => { const r = now.current.root, on = (r.lines ?? []).filter((l) => l.project.clips.some((c) => c.asset === a.id)).length; if (on && !confirm(`${a.name} is on ${on === 1 ? 'a shot' : `${on} shots`}. Remove it from there too?`)) return; sources.off(a.id); writeRoot((q) => ({ ...q, lines: q.lines?.map((l) => (l.project.clips.some((c) => c.asset === a.id) ? { ...l, project: { ...l.project, clips: l.project.clips.filter((c) => c.asset !== a.id) } } : l)) })); setAssets((l) => l.filter((x) => x.id !== a.id)); }, [sources, writeRoot, setAssets]);
 
-  const stage = useMemo((): Stage => ({ director, sources, outs, root, live: liveOf(root), open, shots: shotsOf(root), overs: oversIn(root), quick, setQuick, loud, setLoud, edit, take, press, goLive, addShot, setLive, addTitle, write, moveShot, camera, screen, microphone, wake, put, forget }), [director, sources, outs, root, open, quick, loud, edit, take, press, goLive, addShot, setLive, addTitle, write, moveShot, camera, screen, microphone, wake, put, forget]);
+  const stage = useMemo((): Stage => ({ director, sources, outs, root, live: liveOf(root), open, shots: shotsOf(root), overs: oversIn(root), quick, setQuick, loud, setLoud, edit, take, press, goLive, addShot, addPlace, green, setLive, addTitle, write, moveShot, camera, screen, microphone, wake, put, forget }), [director, sources, outs, root, open, quick, loud, edit, take, press, goLive, addShot, addPlace, green, setLive, addTitle, write, moveShot, camera, screen, microphone, wake, put, forget]);
   return {
     wrap: (all) => <LiveContext.Provider value={stage}>{all}</LiveContext.Provider>,
     acts: <LiveContext.Provider value={stage}><Top name={studio.name} /></LiveContext.Provider>,
