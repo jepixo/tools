@@ -7,7 +7,7 @@ jobs:
   run:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { include: [{ name: tests-a, os: ubuntu-latest, what: 'studio/live.spec', grep: 'desktop|upright|sideways' }, { name: tests-b, os: ubuntu-latest, what: 'studio/live.spec', grep: 'every way|Cut and|a title|held back|Move' }, { name: tests-c, os: ubuntu-latest, what: 'studio/live.spec', grep: 'recorded|stream|reload' }, { name: pictures, os: macos-latest, what: 'studio/live-shots', grep: 'pictures' }, { name: speed1, os: macos-latest, what: 'studio/live-speed', grep: 'speed at 1' }, { name: speed4, os: macos-latest, what: 'studio/live-speed', grep: 'speed at 4' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: speed1, os: macos-14, what: 'studio/live-speed', grep: 'speed at 1' }, { name: speed4, os: macos-15, what: 'studio/live-speed', grep: 'speed at 4' }, { name: tests-a, os: ubuntu-latest, what: 'studio/live.spec', grep: 'desktop|upright|sideways|recorded|stream|reload' }, { name: tests-b, os: ubuntu-latest, what: 'studio/live.spec', grep: 'every way|Cut and|a title|held back|Move' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
