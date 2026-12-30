@@ -33,8 +33,8 @@ const MAX: Way['keys'] = {
 };
 
 /* ---------- where the panels stand ---------- */
-const view = (o: Record<string, unknown> = {}) => leaf('view3d', o), tree = () => leaf('outline3d'), props = (tab?: string) => leaf('props3d', tab ? { tab } : {}), side = (at = 0.3, tab?: string) => split('y', at, tree(), props(tab)), line = () => leaf('keys3d'), nodes = () => leaf('nodes', { mode: 'nodes' }), curves = () => leaf('curves');
-const four = () => split('x', 0.5, split('y', 0.5, view({ start: 'top' }), view({ start: 'front' })), split('y', 0.5, view(), view({ start: 'right' })));
+const view = (o: Record<string, unknown> = {}) => leaf('view3d', o), tree = () => leaf('outline3d'), props = (tab?: string) => leaf('props3d', tab ? { tab } : {}), side = (at = 0.3, tab?: string) => split('y', at, tree(), props(tab)), line = () => leaf('keys3d'), nodes = () => leaf('nodes', { mode: 'nodes', fx: false }), curves = () => leaf('curves');
+const four = () => split('x', 0.5, split('y', 0.5, view({ start: 'top', rail: false }), view({ start: 'front', rail: false })), split('y', 0.5, view({ rail: false }), view({ start: 'right', rail: false })));
 export const WAYS: Way[] = [
   { id: 'blender', name: 'Blender', about: 'G, R and S move, rotate and scale. The middle button turns the view. Z is up.', hands: { orbit: 'middle', tool: 'select', add: 'shift' }, axes: Z_UP, keys: BLENDER, names: { view3d: '3D Viewport', outline3d: 'Outliner', props3d: 'Properties', keys3d: 'Timeline', curves: 'Graph Editor', nodes: 'Node Editor', timeline: 'Video Sequencer', library: 'Asset Browser', script3d: 'Text Editor', player: 'Camera View', export: 'Output' }, spaces: () => [
     { id: 'layout', name: 'Layout', root: split('x', 0.79, split('y', 0.86, view(), line()), side()) },

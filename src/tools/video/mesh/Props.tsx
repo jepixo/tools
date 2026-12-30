@@ -72,7 +72,7 @@ const sceneOf = (desk: Desk3) => mapOf(desk.nodes()).get(desk.home!.scene)!;
 const LOOKS = ['Realtime', 'Path Tracing', 'Toon', 'Anime', 'Painted'];
 const Render: TabOf['Body'] = ({ desk }) => { const n = sceneOf(desk), k = opt(n, 'look'); return <>
   <Form desk={desk} n={n} only={['look']} names={{ look: 'Render Engine' }} picks={{ look: LOOKS }} />
-  <Sect name="Sampling"><Form desk={desk} n={n} only={['passes', 'clean', 'steps']} names={{ passes: 'Samples', clean: 'Denoise', steps: 'Volume Steps' }} /><Form desk={desk} n={n} only={['live']} names={{ live: 'While it plays' }} picks={{ live: LOOKS.slice(0, 2) }} /></Sect>
+  {k === 1 && <Sect name="Sampling"><Form desk={desk} n={n} only={['passes', 'clean', 'steps']} names={{ passes: 'Samples', clean: 'Denoise', steps: 'Volume Steps' }} /><Form desk={desk} n={n} only={['live']} names={{ live: 'While it plays' }} picks={{ live: LOOKS.slice(0, 2) }} /></Sect>}
   {k === 1 && <Sect name="Light Paths"><Form desk={desk} n={n} only={['bounces']} names={{ bounces: 'Max Bounces' }} /></Sect>}
   <Sect name="Shadows and Light"><Form desk={desk} n={n} only={['soft', 'caustics', 'rainbow', 'firelight']} names={{ soft: 'Light Softness', caustics: 'Caustics', rainbow: 'Dispersion' }} /></Sect>
   {k > 1 && <Sect name="Line Art and Style"><Form desk={desk} n={n} only={['ink', 'line', 'shade', 'rim', 'smear', 'loose', 'relief']} names={{ ink: 'Line Thickness', line: 'Line Colour', shade: 'Shadow Colour', rim: 'Rim' }} /></Sect>}

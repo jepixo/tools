@@ -33,7 +33,7 @@ export const inward = (a: Axis[], v: V3): V3 => { const o: V3 = [0, 0, 0]; a.for
 export const inSize = (a: Axis[], v: V3): V3 => { const o: V3 = [1, 1, 1]; a.forEach((x, k) => { o[x.i] = v[k]; }); return o; }, outSize = (a: Axis[], v: V3): V3 => a.map((x) => v[x.i]) as V3;
 
 const KEEP = 'jpxo_3d', kept = (() => { try { return JSON.parse(localStorage.getItem(KEEP) ?? '{}') as Partial<Solid>; } catch { return {}; } })();
-let now: Solid = { ui: FRESH, tool: 'select', shading: 'solid', xray: false, over: { ...OVERLAY, ...kept.over }, snap: { on: false, to: 'Increment', ...kept.snap }, pivot: 'Median', space: 'Global', fall: { on: false, kind: 'Smooth', size: 1, linked: false }, auto: false, way: kept.way ?? 'blender', axes: (kept.way ?? 'blender') === 'blender' ? Z_UP : Y_UP, cams: {}, front: '', tab: 'object', open: {} };
+let now: Solid = { ui: FRESH, tool: 'select', shading: 'solid', xray: false, over: { ...OVERLAY, ...kept.over }, snap: { on: false, to: 'Increment', ...kept.snap }, pivot: 'Median', space: 'Global', fall: { on: false, kind: 'Smooth', size: 1, linked: false }, auto: false, way: kept.way ?? 'blender', axes: ['blender', 'max'].includes(kept.way ?? 'blender') ? Z_UP : Y_UP, cams: {}, front: '', tab: 'object', open: {} };
 const subs = new Set<() => void>(); let timer: ReturnType<typeof setTimeout> | undefined;
 export const solid = () => now;
 export const tell = (p: Partial<Solid>) => { now = { ...now, ...p }; subs.forEach((f) => f()); if (p.over || p.snap || p.way) { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEEP, JSON.stringify({ over: now.over, snap: now.snap, way: now.way })); } catch { /* private window */ } }, 400); } };
