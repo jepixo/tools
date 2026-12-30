@@ -77,3 +77,9 @@ test('a show is there again after a reload, with its cameras off', async ({ show
   await L(page, (l) => { const a = [...l.director.assets.values()].find((x: any) => x.live); return l.wake(a); }); await expect.poll(() => L(page, (l) => l.sources.all.size)).toBe(1);
 });
 export type { Size };
+test('a green wall goes away, and the source keeps that on its next shot', async ({ show: page }) => {
+  await L(page, (l) => l.camera()); await L(page, (l) => l.camera()); await L(page, (l) => l.camera()); await expect.poll(() => L(page, (l) => l.shots.length)).toBe(3); await L(page, (l) => l.goLive(l.shots[2].id, true)); await expect.poll(async () => near(await out(page, 0.04, 0.5), [31, 174, 75], 30)).toBe(true);
+  await L(page, (l) => l.green([...l.director.assets.values()].find((a: any) => a.id === l.shots[2].project.clips[0].asset), true)); await expect.poll(async () => near(await out(page, 0.04, 0.5), [0, 0, 0], 30), { timeout: 20_000 }).toBe(true); expect(near(await out(page, 0.5, 0.95), [59, 77, 143], 40)).toBe(true);
+  for (const id of ['news', 'stage']) { await page.evaluate((id) => (window as any).L().addPlace(id), id); await page.waitForTimeout(300); } await expect.poll(() => L(page, (l) => l.shots.length)).toBe(5); expect(await L(page, (l) => l.shots.slice(3).map((s: any) => s.project.clips.at(-1).nodes?.some((n: any) => n.fx === 'chroma')))).toEqual([true, true]);
+  await L(page, (l) => l.goLive(l.shots[3].id, true)); await expect.poll(async () => { const c = await out(page, 0.04, 0.5); return c[2] > c[0] + 25 && c[1] < 150; }, { timeout: 20_000 }).toBe(true);
+});
