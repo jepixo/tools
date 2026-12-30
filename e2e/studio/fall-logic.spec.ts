@@ -1,7 +1,7 @@
 // Physics of 3D scenes, worked out without a browser: things fall, stop, push and hold on to each other, and any moment looks the same however one gets there.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { still, type Clip, type Whole } from '../../src/tools/video/model';
+import { split, still, type Clip, type Project, type Whole } from '../../src/tools/video/model';
 import { drop, fallen, falls } from '../../src/tools/video/physics/falls';
 import { forget, knocks, ready } from '../../src/tools/video/physics/film';
 import { mapOf, meshFrom, worldOf } from '../../src/tools/video/mesh/nodes';
@@ -55,4 +55,5 @@ test('an area counts, hits are told, and a number can drive anything', () => {
   expect(fallen(x, 0.2)!.motion('gate', 8)).toBe(0); expect(fallen(x, 2)!.motion('gate', 8)).toBe(1); const h = knocks(x as never, 3).filter((k) => [k.a, k.b].includes('box')); expect(h[0].hard).toBeGreaterThan(6); expect(h[0].t).toBeCloseTo(Math.sqrt(6 / 9.81), 1); expect(fallen(x, 3)!.motion('box', 7)).toBeGreaterThan(1); expect(still(x as unknown as Clip, 2).nodes!.find((n) => n.id === 'scene')!.v['s.scene3d.expo']).toBe(8);
 });
 test('moving a colour keeps what was worked out, moving a thing does not', () => { const x = film([FLOOR, thing('box', { pos: [0, 3, 0] }, { body: 'b:b', stuff: 's:m' }), node('b', 'body3d'), node('s', 'stuff3d')]); at(x, 2, 'box'); const k = performance.now(); const y = { ...x, nodes: x.nodes!.map((n) => (n.id === 's' ? { ...n, v: { 's.stuff3d.rough': 0.1 } } : n)) } as Whole; at(y, 2, 'box'); expect(performance.now() - k).toBeLessThan(5); const z = { ...x, nodes: x.nodes!.map((n) => (n.id === 'box' ? { ...n, v: { ...n.v, 's.object3d.pos.x': 2 } } : n)) } as Whole; expect(at(z, 2, 'box')[0]).toBeCloseTo(2, 1); });
+test('a layer that is cut in two falls on in its second half', () => { const w = film([FLOOR, thing('box', { pos: [0, 3, 0] }, { body: 'b:b' }), node('b', 'body3d')]), c = { ...w, id: 'c', asset: 'a', from: 0, to: 4, speed: 1 } as unknown as Clip, two = split({ clips: [c], texts: [], audios: [] } as unknown as Project, { kind: 'clip', id: 'c' }, 0.4)!.project.clips; expect(two[1].from).toBeCloseTo(0.4, 5); expect(at(two[1] as never, 0.6, 'box')[1]).toBeCloseTo(at(c as never, 0.6, 'box')[1], 5); });
 test('every node of physics is in the list, and says what it is', () => { for (const id of ['body3d', 'joint3d', 'world3d']) { const s = SHADERS.find((x) => x.id === id)!; expect(s.help!.length).toBeGreaterThan(60); expect(s.group).toBe('3D physics'); } });

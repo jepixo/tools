@@ -64,7 +64,7 @@ export const PEAKS = 60; // loudness values kept for each second of sound
 
 export interface Clip {
   id: string; asset: string; from: number; to: number; speed: number; volume: number; muted: boolean; fadeIn: number; fadeOut: number;
-  fill: boolean; scale: number; x: number; y: number; rotation: number; opacity: number; flipX: boolean; flipY: boolean; grade: Grade; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; /** Which number node feeds a slider. */ drives?: Drives;
+  fill: boolean; scale: number; x: number; y: number; rotation: number; opacity: number; flipX: boolean; flipY: boolean; grade: Grade; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; /** Where physics in it began, in its own seconds, if that was before it was cut in two. */ fell?: number; /** Which number node feeds a slider. */ drives?: Drives;
   /** Values that change over time, by the file's own seconds, so a cut or a trim leaves them where they were. */ keys?: Keys; fns?: Fns;
   /** Plugins on its sound, and what the audio studio calls it. */ sfx?: Device[]; name?: string; /** Its sound was deleted in the audio studio. */ gone?: boolean;
   /** Lies over the main track from this second on, instead of standing in it. */ over?: number; /** How it mixes with what is under it. */ mix?: Mix; /** Whether a design shows the colour of its page. Left out, it does on the main track only. */ paper?: boolean;
@@ -76,7 +76,7 @@ export interface TextItem {
   id: string; text: string; sticker?: boolean; start: number; duration: number; x: number; y: number; size: number; rotation: number;
   font: string; color: string; box: string; outline: string; align: 'left' | 'center' | 'right'; motion: 'none' | 'fade' | 'pop' | 'rise' | 'type';
   /** The rest of a look from the image studio. Sizes count in letter heights. */ weight?: number; italic?: boolean; grad?: Gradient; letter?: number; line?: number; styles?: Styles; shadow?: { x: number; y: number; blur: number; color: string }; /** How it comes in, leaves and keeps moving. */ show?: Show;
-  opacity?: number; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; drives?: Drives; /** By seconds since its start. */ keys?: Keys; fns?: Fns;
+  opacity?: number; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; fell?: number; drives?: Drives; /** By seconds since its start. */ keys?: Keys; fns?: Fns;
 }
 /** The finished picture with every layer in it. Its nodes work on all of them at once, by the time of the project. */
 export interface Whole { id: 'whole'; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; drives?: Drives; keys?: Keys; fns?: Fns }
@@ -245,12 +245,12 @@ export function split(p: Project, sel: Selection, t: number): { project: Project
   const id = uid(), two = <T extends { id: string }>(l: T[], at: T, a: T, b: T) => l.flatMap((x) => (x === at ? [a, b] : [x]));
   const inside = (a: number, b: number) => t > a + LEAST && t < b - LEAST;
   const tx = sel?.kind === 'text' && p.texts.find((x) => x.id === sel.id);
-  if (tx && inside(tx.start, tx.start + tx.duration)) return { project: { ...p, texts: two(p.texts, tx, { ...tx, duration: t - tx.start, ...(tx.show && { show: part(tx.show, 'out') }) }, { ...tx, id, ...(tx.show && { show: part(tx.show, 'in') }), start: t, duration: tx.start + tx.duration - t, motion: 'none', ...moveAll(tx, tx.start - t) }) }, sel: { kind: 'text', id } };
+  if (tx && inside(tx.start, tx.start + tx.duration)) return { project: { ...p, texts: two(p.texts, tx, { ...tx, duration: t - tx.start, ...(tx.show && { show: part(tx.show, 'out') }) }, { ...tx, id, ...(tx.show && { show: part(tx.show, 'in') }), start: t, duration: tx.start + tx.duration - t, motion: 'none', ...(falls(tx) && { fell: (tx.fell ?? 0) + tx.start - t }), ...moveAll(tx, tx.start - t) }) }, sel: { kind: 'text', id } };
   const au = sel?.kind === 'audio' && p.audios.find((x) => x.id === sel.id);
   if (au && inside(au.start, au.start + au.to - au.from)) { const cut = au.from + t - au.start; return { project: { ...p, audios: two(p.audios, au, { ...au, to: cut, fadeOut: 0 }, { ...au, id, start: t, from: cut, fadeIn: 0 }) }, sel: { kind: 'audio', id } }; }
   const own = sel?.kind === 'clip' ? placeOf(p.clips, sel.id) : undefined, at = own?.clip.over !== undefined ? (inside(own.start, own.end) ? own : undefined) : placesOf(p.clips).find((x) => inside(x.start, x.end)); if (!at) return null;
   const c = at.clip, cut = c.from + (t - at.start) * c.speed;
-  return { project: { ...p, clips: two(p.clips, c, { ...c, to: cut, fadeOut: 0 }, { ...c, id, from: cut, fadeIn: 0, enter: undefined, ...(c.over !== undefined && { over: t }) }) }, sel: { kind: 'clip', id } };
+  return { project: { ...p, clips: two(p.clips, c, { ...c, to: cut, fadeOut: 0 }, { ...c, id, from: cut, fadeIn: 0, enter: undefined, ...(falls(c) && { fell: c.fell ?? c.from }), ...(c.over !== undefined && { over: t }) }) }, sel: { kind: 'clip', id } };
 }
 
 /** Where the time `t` of the timeline falls in an item's own seconds, kept inside it, and the way back. */

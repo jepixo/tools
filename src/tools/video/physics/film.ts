@@ -222,7 +222,7 @@ export function laid<T extends { nodes?: ColourNode[] }>(x: T, f: Falls): T {
 }
 
 /* ---------- which scenes there are ---------- */
-const startOf = (x: Layer) => ('asset' in x ? ((x as { fell?: number }).fell ?? x.from) : 0), endOf = (x: Layer, t: number) => ('asset' in x ? x.to : 'duration' in x ? (x.duration as number) : t + 10);
+const startOf = (x: Layer) => ('asset' in x ? (x.fell ?? x.from) : 'text' in x ? (x.fell ?? 0) : 0), endOf = (x: Layer, t: number) => ('asset' in x ? x.to : 'duration' in x ? (x.duration as number) : t + 10);
 const worldIn = (l: List, scene: string) => { const n = mapOf(l).get(scene); return (n && reader(mapOf(l)).at(n, 'fall', 'world3d')) ?? plain('world3d'); };
 /** Nodes that have something that changes by itself. */
 const aliveIn = (x: Layer): Set<string> => { const out = new Set<string>(); for (const o of [x.keys, x.fns, x.drives]) for (const [k, q] of Object.entries(o ?? {})) if (isNamed(k) && (typeof q === 'string' || (q as unknown[]).length)) out.add(partsOf(k)[0]); const l = x.nodes ?? []; for (const n of l) { if (isGroup(n) && out.has(n.id)) for (const k of n.face?.knobs ?? []) for (const r of k.to) out.add(r.node); if ((n.when)) out.add(n.id); } return out; };

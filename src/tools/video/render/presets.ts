@@ -5,7 +5,7 @@ import { BAG, CLOTH_SETS, FULL, SEWN, SOFT, fabricNode } from '../cloth/presets'
 
 /** Materials that are ready to use, and whole scenes. Colours are as a screen shows them. */
 export interface Ready { id: string; name: string; words: string; v: Record<string, number> }
-const tint = (k: string, hex: string) => Object.fromEntries(['r', 'g', 'b'].map((c, i) => [`${k}.${c}`, +(parseInt(hex.slice(i * 2, i * 2 + 2), 16) / 255).toFixed(3)])), v3 = (id: string, [x, y, z]: number[]) => ({ [`${id}.x`]: x, [`${id}.y`]: y, [`${id}.z`]: z });
+export const tint = (k: string, hex: string) => Object.fromEntries(['r', 'g', 'b'].map((c, i) => [`${k}.${c}`, +(parseInt(hex.slice(i * 2, i * 2 + 2), 16) / 255).toFixed(3)])), v3 = (id: string, [x, y, z]: number[]) => ({ [`${id}.x`]: x, [`${id}.y`]: y, [`${id}.z`]: z });
 const of = (id: string, name: string, colour: string, v: Record<string, number>, words = ''): Ready => ({ id, name, words, v: { ...tint('col', colour), ...v } });
 export const STUFFS: Ready[] = [
   of('gold', 'Gold', 'ffdb92', { rough: 0.16, metal: 1 }, 'metal shiny jewellery'), of('copper', 'Copper', 'f7a589', { rough: 0.22, metal: 1 }, 'metal bronze'), of('steel', 'Brushed steel', 'cfcdca', { rough: 0.32, metal: 1, silk: 0.6 }, 'metal iron aluminium'), of('chrome', 'Chrome', 'e6e8ea', { rough: 0.02, metal: 1 }, 'metal mirror silver'),
@@ -16,11 +16,11 @@ export const STUFFS: Ready[] = [
 export const matterNode = (k: Ready): Partial<ColourNode> => ({ kind: 'shade', op: 'stuff3d', name: k.name, v: Object.fromEntries(Object.entries(k.v).map(([d, x]) => [`s.stuff3d.${d}`, x])) });
 
 type Piece = FireSet['nodes'][string]; type Knobs = FireSet['knobs'];
-const less = (a: number, b: number): Pt[] => [[0, a], [1, 1], [2, b]], stuff = (id: string): Piece => ({ op: 'stuff3d', v: STUFFS.find((k) => k.id === id)!.v }), thing = (kind: number, pos: number[], size: number[], stuff_?: string, more: Record<string, number> = {}): Piece => ({ op: 'object3d', v: { kind, ...v3('pos', pos), ...v3('size', size), ...more }, ins: stuff_ ? { stuff: stuff_ } : {} });
+const less = (a: number, b: number): Pt[] => [[0, a], [1, 1], [2, b]]; export const stuff = (id: string): Piece => ({ op: 'stuff3d', v: STUFFS.find((k) => k.id === id)!.v }), thing = (kind: number, pos: number[], size: number[], stuff_?: string, more: Record<string, number> = {}): Piece => ({ op: 'object3d', v: { kind, ...v3('pos', pos), ...v3('size', size), ...more }, ins: stuff_ ? { stuff: stuff_ } : {} });
 /** A fabric that is ready to use, in colours as a screen shows them. */
 const fabric = (id: string, colour: string, two = colour, more: Record<string, number> = {}): Piece => ({ op: 'clothfabric', v: { ...Object.fromEntries(Object.entries(fabricNode(FABRICS.find((k) => k.id === id)!).v!).map(([d, x]) => [d.replace('s.clothfabric.', ''), x])), ...tint('col', colour), ...tint('two', two), /* Thread in the colour of the cloth, unless the fabric is known for another one. */ ...(FABRICS.find((k) => k.id === id)!.skin.stitch ? {} : tint('stitch', colour)), ...more } });
 /** The same few dials for every scene. */
-const DIALS: Knobs = [['g.look', [['pic', 'look', [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4]], true]]], ['g.size', [['pic', 'scale', [[0, 0.2], [1, 1], [2, 2]]]]], ['g.turn', [['pic', 'turn.y', [[-180, -180], [0, 0], [180, 180]], true]]], ['g.light', [['room', 'bright', less(0, 2.5)]]], ['g.soft', [['pic', 'soft', less(0.1, 4)]]]];
+export const DIALS: Knobs = [['g.look', [['pic', 'look', [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4]], true]]], ['g.size', [['pic', 'scale', [[0, 0.2], [1, 1], [2, 2]]]]], ['g.turn', [['pic', 'turn.y', [[-180, -180], [0, 0], [180, 180]], true]]], ['g.light', [['room', 'bright', less(0, 2.5)]]], ['g.soft', [['pic', 'soft', less(0.1, 4)]]]];
 /** With cloth in it, Softness is that of the fabric. */
 const DRAPED: Knobs = [...DIALS.slice(0, -1), SOFT];
 /** The nodes of a ready-made cloth that make it move, without its colours and its picture. */
@@ -28,8 +28,8 @@ const sewn = (id: string): Record<string, Piece> => Object.fromEntries(Object.en
 /** The same, for a fabric in it that is only named. */
 const ready = (p: Piece): Piece => { const { made, ...q } = p as Piece & { made?: string }; return made ? { ...q, v: { ...Object.fromEntries(Object.entries(fabricNode(FABRICS.find((k) => k.id === made)!).v!).map(([d, x]) => [d.replace('s.clothfabric.', ''), x])), ...q.v } } : q; };
 const WINDS: Knobs[number] = ['g.wind', [['wind', 'power', [[-1, -9], [0, 0], [1, 9]], true]]];
-const scene = (nodes: Record<string, Piece>, ins: Record<string, string>, v: Record<string, number>): Record<string, Piece> => ({ ...nodes, room: { op: 'room3d' }, pic: { op: 'scene3d', v, ins: { ...ins, room: 'room' } } });
-const of_ = (_: string, v: Record<string, number>): Piece => ({ op: 'stuff3d', v });
+export const scene = (nodes: Record<string, Piece>, ins: Record<string, string>, v: Record<string, number>): Record<string, Piece> => ({ ...nodes, room: { op: 'room3d' }, pic: { op: 'scene3d', v, ins: { ...ins, room: 'room' } } });
+export const of_ = (_: string, v: Record<string, number>): Piece => ({ op: 'stuff3d', v });
 /** A tank for water that is 1.2 m wide: thick dark bars along its edges and a slab that it stands on. Its glass is not a thing of its own: against water clear glass is not seen, and glass would hide the water behind it. */
 const TANK = (() => { const w = 0.6, high = 0.42, bar = 0.032, out = w + bar / 2 + 0.002, long = 2 * (out + bar / 2), nodes: Record<string, Piece> = { frame: { op: 'stuff3d', name: 'Frame', v: { ...tint('col', '3a4149'), rough: 0.35 } }, slab: { op: 'stuff3d', name: 'Tiles', v: { ...tint('col', '6f787b'), rough: 0.45, coat: 1 } }, joint: { op: 'stuff3d', name: 'Joints', v: { ...tint('col', 'dfe3df'), rough: 0.85 } }, base: thing(0, [0, -0.07, 0], [long, 0.069, long], 'slab', { round: 0.012 }) }, wires: Record<string, string> = { t4: 'base' }; let n = 5;
   const put = (id: string, pos: number[], size: number[]) => { nodes[id] = thing(0, pos, size, 'frame', { round: 0.006 }); wires[`t${n++}`] = id; };
