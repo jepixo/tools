@@ -81,6 +81,9 @@ void OUT(stroke_take)(Mesh *m, u32 *idx, f32 *pos, u32 *col) { for (i32 j = 0; j
 /* Swaps places and colours with what was kept, so the same piece serves for undo and for redo. */
 void OUT(stroke_swap)(Mesh *m, u32 *idx, f32 *pos, u32 *col, i32 n) { for (i32 j = 0; j < n; j++) { u32 i = idx[j]; if (pos) { V a = at(m->p, i); put(m->p, i, at(pos, j)); put(pos, j, a); moved(m, i); } if (col) { u32 c = ((u32 *)m->c)[i]; ((u32 *)m->c)[i] = col[j]; col[j] = c; m->vd[i >> PSHIFT] |= 2; } } commit(m); }
 
+/* Everything as it was before this stroke, which goes on. For strokes that are drawn anew with every move. */
+void OUT(stroke_back)(Mesh *m) { for (i32 j = 0; j < m->nhit; j++) { u32 i = m->hit[j]; put(m->p, i, at(m->op, i)); ((u32 *)m->c)[i] = ((u32 *)m->oc)[i]; m->lay[i] = 0; moved(m, i); m->vd[i >> PSHIFT] |= 2; } commit(m); m->stroke++; m->nhit = 0; }
+
 /* ---------- what a ray meets ---------- */
 IN f32 raybox(const f32 *b, V o, V i, f32 far) { f32 a1 = (b[0] - o.x) * i.x, a2 = (b[3] - o.x) * i.x, b1 = (b[1] - o.y) * i.y, b2 = (b[4] - o.y) * i.y, c1 = (b[2] - o.z) * i.z, c2 = (b[5] - o.z) * i.z, n = high(high(low(a1, a2), low(b1, b2)), low(c1, c2)), f = low(low(high(a1, a2), high(b1, b2)), high(c1, c2)); return f >= high(n, 0) && n < far ? high(n, 0) : -1; }
 IN f32 raytri(V o, V d, V a, V b, V c) { V e = sub(b, a), g = sub(c, a), h = cross(d, g); f32 k = dot(e, h); if (mag(k) < 1e-24f) return -1; f32 q = 1 / k; V s = sub(o, a); f32 u = dot(s, h) * q; if (u < -1e-5f || u > 1.00001f) return -1; V r = cross(s, e); f32 w = dot(d, r) * q; if (w < -1e-5f || u + w > 1.00001f) return -1; f32 t = dot(g, r) * q; return t > 0 ? t : -1; }
