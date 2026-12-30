@@ -14,7 +14,8 @@ import { EDITORS as FILM, PlayerBody, useFull } from '../video/panels';
 import { useStudio } from '../video/studio';
 import { keepFit, useAir, useLive, useOuts, useSources } from './live';
 import { ALL_WAYS } from './mix';
-import { TITLES, isOver, lineOf } from './show';
+import { PLACES, isGreen } from './sets';
+import { TITLES, clipOf, isOver, lineOf } from './show';
 import { Sources } from './sources';
 import { portrait } from './portrait';
 
@@ -65,7 +66,9 @@ const shotActs = (s: ReturnType<typeof useLive>, l: Line, edit: () => void): Act
     { name: 'Comes in by', icon: <IconDeviceTv size={17} />, more: () => [{ name: 'The way of the show', on: !own, run: () => { const { [l.id]: _, ...ways } = s.live.ways ?? {}; s.setLive({ ways }); } }, ...ALL_WAYS.map((w) => ({ name: w.name, on: own?.kind === w.id, run: () => s.setLive({ ways: { ...s.live.ways, [l.id]: { kind: w.id, long: w.long } } }) }))] },
     { name: 'Move left', icon: <IconArrowLeft size={17} />, run: () => s.moveShot(l.id, -1) }, { name: 'Move right', icon: <IconArrowRight size={17} />, run: () => s.moveShot(l.id, 1) }];
 };
-const ShotsHead: React.FC<PaneProps> = () => { const s = useLive(); return <><span className="is-end" /><label className="lv-quick" data-tip={s.quick ? 'A press puts a shot on air' : 'A press gets a shot ready'}><input type="checkbox" role="switch" checked={s.quick} onChange={(e) => s.setQuick(e.target.checked)} /><span>Press goes live</span></label><IconButton tip="New shot" onClick={s.addShot}><IconPlus size={18} /></IconButton></>; };
+const ShotsHead: React.FC<PaneProps> = () => { const s = useLive(); return <><span className="is-end" /><label className="lv-quick" data-tip={s.quick ? 'A press puts a shot on air' : 'A press gets a shot ready'}><input type="checkbox" role="switch" checked={s.quick} onChange={(e) => s.setQuick(e.target.checked)} /><span>Press goes live</span></label><IconButton tip="New shot" onClick={(e) => openMenu(e, newShot(s), 'New shot')}><IconPlus size={18} /></IconButton></>; };
+/** What a new shot can begin with. */
+const newShot = (s: ReturnType<typeof useLive>): Acts => [{ name: 'Empty', icon: <IconPlus size={17} />, run: s.addShot }, null, ...PLACES.map((p) => ({ name: p.name, icon: <IconStack3 size={17} />, run: () => void s.addPlace(p.id) }))];
 const ShotsBody: React.FC<PaneProps> = () => {
   const s = useLive(), st = useStudio(), d = useAir();
   const change = (l: Line) => { s.edit(l.id); if (st.compact) st.show('props'); };
@@ -75,7 +78,7 @@ const ShotsBody: React.FC<PaneProps> = () => {
       <button type="button" className="lv-pic" aria-label={`${s.quick ? 'Put on air' : 'Get ready'}: ${l.name}${on ? ', on air' : ''}`} aria-pressed={on} onClick={() => s.press(l.id)} onDoubleClick={() => s.goLive(l.id)}><Tile id={l.id} /><em>{i + 1}</em>{on && <b>On air</b>}{next && <b>Ready</b>}</button>
       <div><NameBox className="lv-named" label={`Name of ${l.name}`} value={l.name} onName={(v) => st.renameLine(l.id, v)} /><IconButton tip={`More for ${l.name}`} onClick={(e) => openMenu(e, [...shotActs(s, l, () => change(l)), null, { name: 'Copy', icon: <IconCopy size={17} />, run: () => copy(l) }, { name: 'Delete', icon: <IconTrash size={17} />, bad: true, run: () => drop(l) }], l.name)}><IconPencil size={15} /></IconButton></div>
     </div>); })}
-    <button type="button" className="ms-tray lv-new" onClick={s.addShot}><svg aria-hidden><rect x="1.5" y="1.5" rx="10" /></svg><IconPlus size={24} stroke={2.2} /><span>New shot</span></button></div>;
+    <button type="button" className="ms-tray lv-new" onClick={(e) => openMenu(e, newShot(s), 'New shot')}><svg aria-hidden><rect x="1.5" y="1.5" rx="10" /></svg><IconPlus size={24} stroke={2.2} /><span>New shot</span></button></div>;
 };
 
 /* ---------- Switching ---------- */
@@ -99,7 +102,7 @@ const SourcesBody: React.FC<PaneProps> = () => {
   const s = useLive(), st = useStudio(), all = useSources(); useAir(); const list = st.assets.filter((a) => !a.line && !a.hidden), busy = useRef(false);
   const cameras = async (e: React.MouseEvent) => { const at = { clientX: e.clientX, clientY: e.clientY, preventDefault: () => undefined, stopPropagation: () => undefined }, l = (await Sources.devices('videoinput')).filter((d) => d.label), phone = matchMedia('(pointer: coarse)').matches; if (l.length < 2 && !phone) { await s.camera(); return; } openMenu(at, phone && l.length < 2 ? [{ name: 'Front camera', run: () => void s.camera(undefined, false) }, { name: 'Back camera', run: () => void s.camera(undefined, true) }] : l.map((d) => ({ name: d.label, on: st.assets.some((a) => a.from === d.deviceId && all.isOn(a.id)), run: () => void s.camera(d.deviceId) })), 'Camera'); };
   const mics = async (e: React.MouseEvent) => { const at = { clientX: e.clientX, clientY: e.clientY, preventDefault: () => undefined, stopPropagation: () => undefined }, l = (await Sources.devices('audioinput')).filter((d) => d.label); if (l.length < 2) { await s.microphone(); return; } openMenu(at, l.map((d) => ({ name: d.label, run: () => void s.microphone(d.deviceId) })), 'Microphone'); };
-  const acts = (a: Asset): Acts => [a.kind !== 'audio' && { name: 'New shot with it', icon: <IconLayoutGrid size={17} />, run: () => s.put(a, true) }, a.kind !== 'audio' && { name: 'Add to this shot', icon: <IconPlus size={17} />, run: () => s.put(a) }, a.live === 'camera' && { name: 'Other side', icon: <IconCameraRotate size={17} />, run: () => void (async () => { if (busy.current) return; busy.current = true; const front = all.all.get(a.id)?.stream?.getVideoTracks()[0]?.getSettings().facingMode !== 'environment'; await all.camera(a.id, undefined, { back: front }); busy.current = false; })() }, !a.live && { name: 'From the start', icon: <IconRefresh size={17} />, run: () => all.run(a.id, true, true) }, null, { name: 'Remove', icon: <IconTrash size={17} />, bad: true, run: () => s.forget(a) }];
+  const acts = (a: Asset): Acts => [a.kind !== 'audio' && { name: 'New shot with it', icon: <IconLayoutGrid size={17} />, run: () => s.put(a, true) }, a.kind !== 'audio' && { name: 'Add to this shot', icon: <IconPlus size={17} />, run: () => s.put(a) }, a.kind === 'video' && { name: 'Remove green screen', icon: <IconSparkles size={17} />, on: isGreen(clipOf(s.root, a.id)), off: !clipOf(s.root, a.id), run: () => s.green(a, !isGreen(clipOf(s.root, a.id))) }, a.live === 'camera' && { name: 'Other side', icon: <IconCameraRotate size={17} />, run: () => void (async () => { if (busy.current) return; busy.current = true; const front = all.all.get(a.id)?.stream?.getVideoTracks()[0]?.getSettings().facingMode !== 'environment'; await all.camera(a.id, undefined, { back: front }); busy.current = false; })() }, !a.live && { name: 'From the start', icon: <IconRefresh size={17} />, run: () => all.run(a.id, true, true) }, null, { name: 'Remove', icon: <IconTrash size={17} />, bad: true, run: () => s.forget(a) }];
   return <div className="lv-list">
     <div className="lv-add"><button type="button" className="ms-btn" onClick={(e) => void cameras(e)}><IconVideo size={18} />Camera</button><button type="button" className="ms-btn" onClick={() => void s.screen()}><IconDeviceDesktop size={18} />Screen</button><button type="button" className="ms-btn" onClick={(e) => void mics(e)}><IconMicrophone size={18} />Microphone</button><button type="button" className="ms-btn" onClick={() => st.browse('media')}><IconMovie size={18} />File</button></div>
     {!list.length && <p className="ms-note">A camera or a microphone only starts when you press for it. Nothing leaves this device until you record or send.</p>}

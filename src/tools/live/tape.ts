@@ -4,7 +4,7 @@ import { mp4, webm, type Film, type Heard } from '../video/mux';
 
 /* Records what goes out into a film that has a length and can be searched, as the exports of the video studio are. What a browser records by itself has neither. The sound clock is the clock of both, so that they stay together for hours. */
 
-const HEAR = `registerProcessor('jx-tape',class extends AudioWorkletProcessor{constructor(){super();this.n=0;this.b=new Float32Array(4096);this.on=true;this.port.onmessage=()=>{this.on=false}}process([i]){if(!this.on)return false;const l=i[0],r=i[1]||l;if(!this.n)this.at=currentFrame;if(l){this.b.set(l,this.n);this.b.set(r,2048+this.n)}else{this.b.fill(0,this.n,this.n+128);this.b.fill(0,2048+this.n,2176+this.n)}this.n+=128;if(this.n===2048){this.port.postMessage({at:this.at,b:this.b},[this.b.buffer]);this.b=new Float32Array(4096);this.n=0}return true}})`;
+const HEAR = `registerProcessor('jx-live-ear',class extends AudioWorkletProcessor{constructor(){super();this.n=0;this.b=new Float32Array(4096);this.on=true;this.port.onmessage=()=>{this.on=false}}process([i]){if(!this.on)return false;const l=i[0],r=i[1]||l;if(!this.n)this.at=currentFrame;if(l){this.b.set(l,this.n);this.b.set(r,2048+this.n)}else{this.b.fill(0,this.n,this.n+128);this.b.fill(0,2048+this.n,2176+this.n)}this.n+=128;if(this.n===2048){this.port.postMessage({at:this.at,b:this.b},[this.b.buffer]);this.b=new Float32Array(4096);this.n=0}return true}})`;
 let known: WeakSet<BaseAudioContext> | undefined;
 const learnt = async (ctx: AudioContext) => { if ((known ??= new WeakSet()).has(ctx)) return; const url = URL.createObjectURL(new Blob([HEAR], { type: 'text/javascript' })); try { await ctx.audioWorklet.addModule(url); known.add(ctx); } finally { URL.revokeObjectURL(url); } };
 
@@ -20,7 +20,7 @@ export async function tape(picture: HTMLCanvasElement, from: AudioNode, fps: num
   if (!aac) sound.setup = Uint8Array.from([...'OpusHead'].map((c) => c.charCodeAt(0)).concat([1, 2, 56, 1, 0x80, 0xbb, 0, 0, 0, 0, 0]));
   const put = (b: Float32Array, n: number) => { const d = new AudioData({ format: 'f32-planar', sampleRate: ctx.sampleRate, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((sent / ctx.sampleRate) * 1e6), data: b as Float32Array<ArrayBuffer> }); ae.encode(d); d.close(); sent += n; }; if (lead) put(new Float32Array(lead * 2), lead);
   // The first sound that arrives says when the film begins.
-  let zero = -1; const ear = new AudioWorkletNode(ctx, 'jx-tape', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: 'explicit' }); ear.port.onmessage = (e) => { if (over || bad || ae.state !== 'configured') return; const { at, b } = e.data as { at: number; b: Float32Array }; if (zero < 0) zero = at / ctx.sampleRate; put(b, 2048); }; from.connect(ear);
+  let zero = -1; const ear = new AudioWorkletNode(ctx, 'jx-live-ear', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: 'explicit' }); ear.port.onmessage = (e) => { if (over || bad || ae.state !== 'configured') return; const { at, b } = e.data as { at: number; b: Float32Array }; if (zero < 0) zero = at / ctx.sampleRate; put(b, 2048); }; from.connect(ear);
   // It gives off silence. A browser only runs what leads to the speakers.
   ear.connect(ctx.destination);
   /** A film has the same time between all its pictures. One that is late is shown for longer. */
