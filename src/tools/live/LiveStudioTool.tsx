@@ -30,7 +30,7 @@ const desked: Suit['desked'] = (root, _was, now) => ({ ...root, sound: { master:
 const Top: React.FC<{ name: string }> = ({ name }) => {
   const outs = useOuts(), [, tick] = useState(0); useEffect(() => { if (!outs.rec && !outs.cast) return; const w = window.setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(w); }, [outs.rec, outs.cast]);
   const on = !!outs.rec; return <>{outs.cast && <span className={`lv-sign is-${outs.cast.state}`}><IconBroadcast size={17} />{outs.cast.state === 'live' ? brief((performance.now() - outs.cast.since) / 1000) : outs.cast.state === 'again' ? 'Reconnecting' : 'Connecting'}</span>}
-    <button type="button" className={`ms-btn is-main lv-rec${on ? ' is-hot' : ''}`} aria-pressed={on} onClick={() => outs.record(name)}>{on ? <IconPlayerStopFilled size={18} /> : <IconPlayerRecordFilled size={18} />}{on ? brief((performance.now() - outs.rec!.since) / 1000) : 'Record'}</button></>;
+    <button type="button" className={`ms-btn is-main lv-rec${on ? ' is-hot' : ''}`} aria-pressed={on} onClick={() => void outs.record(name)}>{on ? <IconPlayerStopFilled size={18} /> : <IconPlayerRecordFilled size={18} />}{on ? brief((performance.now() - outs.rec!.since) / 1000) : 'Record'}</button></>;
 };
 
 function use({ studio, reels, root, open, goTo, writeRoot, setAssets, setSel, setSheet, away }: Hands): Worn {

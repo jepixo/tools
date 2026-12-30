@@ -2,6 +2,7 @@ import { toast } from '../../ui';
 import { getAudioContext } from '../../utils/audioCore';
 import { spool, type Spool } from '../media/spool';
 import type { Director } from './director';
+import type { Tape } from './tape';
 
 /* Where a show goes: into a file, into a window without anything round it that other programs can pick up, and out to a service by WebRTC. All three get the same picture and the same sound. */
 
@@ -23,13 +24,24 @@ export class Outs {
     if (!this.tap) { this.tap = getAudioContext().createMediaStreamDestination(); this.sound().connect(this.tap); } void getAudioContext().resume(); return new MediaStream([...this.pic.getVideoTracks(), ...this.tap.stream.getAudioTracks()]);
   }
 
-  record(name: string) {
-    if (this.recorder) { this.recorder.stop(); return; } const mime = kindToUse(); if (!mime) { toast('This browser cannot record', 'bad'); return; }
+  private name = ''; private tape?: Tape; private offTape?: () => void; private starting = false;
+  /** Starts recording, or ends it. */
+  async record(name: string) {
+    this.name = name; if (this.starting) return; if (this.tape) { await this.cut(); return; } if (this.recorder) { this.recorder.stop(); return; } this.starting = true;
+    try {
+      const { tape } = await import('./tape'), t = await tape(this.d.mixer.canvas, this.sound(), this.d.aim, this.rate * 1e6, (e) => { console.warn(e); toast('The recording stopped. What was recorded so far is kept.', 'bad', 6000); void this.cut(); });
+      if (!t) { this.plain(); return; } this.tape = t; this.offTape = this.d.after(() => { t.frame(); if (this.rec) this.rec.size = t.size(); }); this.rec = { since: performance.now(), size: 0, paused: 0 }; this.told();
+    } catch (e) { console.warn(e); this.plain(); } finally { this.starting = false; }
+  }
+  private async cut() { const t = this.tape; if (!t) return; this.tape = undefined; this.offTape?.(); this.rec = undefined; this.told(); try { const got = await t.end(); this.save(got?.file, got?.ext ?? 'mp4'); } catch (e) { console.warn(e); toast('The recording could not be finished', 'bad', 6000); } }
+  private save(b: Blob | undefined, ext: string) { if (!b?.size) { toast('Nothing was recorded', 'bad'); return; } const a = document.createElement('a'), url = URL.createObjectURL(b), two = (v: number) => String(v).padStart(2, '0'), t = new Date(); a.href = url; a.download = `${this.name || 'Show'} ${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())} ${two(t.getHours())}.${two(t.getMinutes())}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); toast('The recording is in your downloads', 'ok'); }
+  /** Where a browser cannot make a proper film, it records in its own way. */
+  private plain() {
+    const mime = kindToUse(); if (!mime) { toast('This browser cannot record', 'bad'); return; }
     const kept: Spool = spool(); let line = Promise.resolve(); const rec = (this.recorder = new MediaRecorder(this.feed(), { mimeType: mime, videoBitsPerSecond: this.rate * 1e6, audioBitsPerSecond: 160_000 })), box = mime.split(';')[0];
     rec.ondataavailable = (e) => { if (!e.data.size) return; line = line.then(async () => { kept.push(new Uint8Array(await e.data.arrayBuffer())); await kept.ready(); if (this.rec) this.rec.size = kept.size(); }); };
     rec.onerror = (e) => { console.warn(e); toast('The recording stopped. What was recorded so far is kept.', 'bad', 6000); };
-    rec.onstop = () => { this.recorder = undefined; this.rec = undefined; this.told(); void line.then(() => kept.end([], box)).then((b) => { if (!b.size) { toast('Nothing was recorded', 'bad'); return; } const a = document.createElement('a'), url = URL.createObjectURL(b), two = (v: number) => String(v).padStart(2, '0'), t = new Date(); a.href = url; a.download = `${name || 'Show'} ${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())} ${two(t.getHours())}.${two(t.getMinutes())}.${box.endsWith('mp4') ? 'mp4' : 'webm'}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); toast('The recording is in your downloads', 'ok'); }); };
-    // In pieces of a second, so that a crash of the page costs no more than that of memory.
+    rec.onstop = () => { this.recorder = undefined; this.rec = undefined; this.told(); void line.then(() => kept.end([], box)).then((b) => this.save(b, box.endsWith('mp4') ? 'mp4' : 'webm')); };
     rec.start(1000); this.rec = { since: performance.now(), size: 0, paused: 0 }; this.told();
   }
 
@@ -67,5 +79,5 @@ export class Outs {
   end(polite = true) { clearInterval(this.timer); if (polite && this.left) void fetch(this.left, { method: 'DELETE', headers: this.key ? { Authorization: `Bearer ${this.key}` } : {} }).catch(() => undefined); this.left = undefined; this.pc?.close(); this.pc = undefined; this.cast = undefined; this.key = ''; this.told(); }
   /** Whether anybody else may be watching. */
   get busy() { return !!this.rec || !!this.cast; }
-  quit() { this.recorder?.stop(); if (this.cast) this.end(); this.window_?.close(); this.window_ = undefined; this.pic?.getTracks().forEach((t) => t.stop()); this.pic = undefined; this.tap?.disconnect(); if (this.tap) try { this.sound().disconnect(this.tap); } catch { /* gone with the studio */ } this.tap = undefined; }
+  quit() { void this.cut(); this.recorder?.stop(); if (this.cast) this.end(); this.window_?.close(); this.window_ = undefined; this.pic?.getTracks().forEach((t) => t.stop()); this.pic = undefined; this.tap?.disconnect(); if (this.tap) try { this.sound().disconnect(this.tap); } catch { /* gone with the studio */ } this.tap = undefined; }
 }

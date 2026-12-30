@@ -6,7 +6,7 @@ export interface Packet { data: Uint8Array; /** Seconds. */ at: number; key: boo
 export interface Heard { packets: Packet[]; /** What the decoder needs to know first. */ setup: Uint8Array; codec: 'aac' | 'opus'; rate: number; /** Samples in a packet, and how many at the start are only the encoder warming up. */ size: number; skip: number }
 export interface Film { w: number; h: number; fps: number; /** Whether pictures will come. */ video?: boolean; /** With see-through parts. */ clear?: boolean; /** Whether the brightness goes from 0 to 255, not from 16 to 235. The encoder decides. */ full?: boolean; audio?: Heard }
 /** Takes pictures as they come and makes the file at the end. */
-export interface Writer { add: (p: Packet) => void; end: (seconds: number, setup?: Uint8Array) => Promise<Blob>; /** Waits for the disk. */ ready: () => Promise<void>; /** Throws away what is not finished. */ stop: () => void }
+export interface Writer { add: (p: Packet) => void; /** Sound that comes along with the pictures, where it is not all there at the start. */ hear: (p: Packet) => void; end: (seconds: number, setup?: Uint8Array) => Promise<Blob>; /** Waits for the disk. */ ready: () => Promise<void>; /** Throws away what is not finished. */ stop: () => void }
 
 type Bit = number[] | Uint8Array | string;
 const text = new TextEncoder(), bytes = (b: Bit) => (typeof b === 'string' ? text.encode(b) : b instanceof Uint8Array ? b : Uint8Array.from(b));
@@ -41,7 +41,7 @@ export function mp4(f: Film): Writer {
             full('stsz', 0, u32(0), u32(tr.sizes.length), longs(tr.sizes)), full(wide ? 'co64' : 'stco', 0, u32(tr.at.length), (wide ? wides : longs)(tr.at.map((n) => n + shift)))))));
   };
   return {
-    ready: body.ready, stop: body.stop,
+    ready: body.ready, stop: body.stop, hear: (p) => { const tr = tracks.at(-1)!; tr.data.push(p.data); tr.sizes.push(p.data.length); },
     add: (p) => { const tr = picture!; while ((tr.sizes.length * tr.step) / tr.scale >= until) cut(); if (p.key) tr.keys.push(tr.sizes.length + 1); tr.data.push(p.data); tr.sizes.push(p.data.length); },
     end: (seconds, setup) => {
       if (setup) about = setup as Uint8Array<ArrayBuffer>; while (tracks.some((tr) => tr.done < tr.sizes.length)) cut(); const size = body.size(), wide = size > 4e9;
@@ -65,7 +65,7 @@ export function webm(f: Film): Writer {
     g.parts.push(join([[0xa3], vint(p.data.length + 4), [0x80 | track], u16(at - g.at), [p.key ? 0x80 : 0]]), p.data);
   };
   return {
-    ready: body.ready, stop: body.stop,
+    ready: body.ready, stop: body.stop, hear: (p) => { a!.packets.push(p); },
     // The sound of a moment stands in front of its picture.
     add: (p) => { const at = Math.round(p.at * 1000); while (a && heard < a.packets.length && when(heard) <= at) put(a.packets[heard], 2, when(heard++)); put(p, 1, at); },
     end: (seconds) => {

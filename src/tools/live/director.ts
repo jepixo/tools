@@ -118,7 +118,7 @@ export class Director {
       }
       this.mixer.draw(pa, pb, kind, way?.p ?? 0, over);
     } catch (e) { console.error(e); this.change = undefined; }
-    this.views.forEach((v) => { const g = v.getContext('2d')!; if (v.width !== w || v.height !== h) { v.width = w; v.height = h; } g.drawImage(this.mixer.canvas, 0, 0); });
+    this.afters.forEach((f) => f()); this.views.forEach((v) => { const g = v.getContext('2d')!; if (v.width !== w || v.height !== h) { v.width = w; v.height = h; } g.drawImage(this.mixer.canvas, 0, 0); });
     this.sound(); this.preview(now, a); this.pictures(); this.judge(now, performance.now() - t0);
   }
   /** The shot being worked on. Where it is on air just as it is, its picture is taken from there. */
@@ -152,6 +152,8 @@ export class Director {
   want(short: number, fps: number) { this.most = this.short = short; this.aim = fps; this.bad = this.calm = 0; this.shift(); this.told(); }
   get wanted() { return this.most; }
 
+  /** Calls back once a picture is finished, while it is still there. */
+  after(f: () => void) { this.afters.add(f); return () => { this.afters.delete(f); }; } private afters = new Set<() => void>();
   /** Keeps a canvas showing what goes out. */
   show(v: HTMLCanvasElement) { this.views.add(v); return () => { this.views.delete(v); }; }
   dispose() { this.gone = true; document.removeEventListener('visibilitychange', this.shift); cancelAnimationFrame(this.raf); this.raf = 0; this.worker?.terminate(); this.worker = undefined; this.main.onPlay = undefined; this.desks.forEach((d) => d.e.dispose()); this.desks.clear(); this.overs.forEach((o) => o.desk.e.dispose()); this.overs.clear(); this.mid = undefined; this.small?.dispose(); this.small = undefined; this.sources.quit(); }
