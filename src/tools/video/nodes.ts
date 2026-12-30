@@ -87,7 +87,7 @@ const ROTO: Record<string, Dial> = { soft: d('soft', 'Softness', 0, 1, 0, pct), 
 export const ROTO_IDS = Object.keys(ROTO);
 let BY: Map<string, Dial>;
 /** The slider behind an id. Shapes of a drawn mask have theirs under `r.<shape>.`. */
-const dialBy = (id: string): Dial => (/^[bk]\./.test(id) ? ownDial(id) : id.startsWith('r.') ? ROTO[id.slice(id.lastIndexOf('.') + 1)] : (BY ??= new Map([...NODE_DIALS, ...HDR, ...WARP, ...FX_DIALS, ...Object.values(OP_DIALS).flat(), ...SOURCE_DIALS, ...NUM_DIALS, ...KNOBS, ...SHADERS.flatMap((x) => shadeDials(x.id))].map((x) => [x.id, x]))).get(id)!);
+export const dialBy = (id: string): Dial => (/^[bk]\./.test(id) ? ownDial(id) : id.startsWith('r.') ? ROTO[id.slice(id.lastIndexOf('.') + 1)] : (BY ??= new Map([...NODE_DIALS, ...HDR, ...WARP, ...FX_DIALS, ...Object.values(OP_DIALS).flat(), ...SOURCE_DIALS, ...NUM_DIALS, ...KNOBS, ...SHADERS.flatMap((x) => shadeDials(x.id))].map((x) => [x.id, x]))).get(id)!);
 /** Joins what comes in, instead of changing a picture. */
 /** A dot that was given something to do is drawn as a full node again. */
 export const isDot = (n: ColourNode) => !!n.dot && !n.kind && !n.fx && !n.window && !n.key && !n.lut && !n.mask && !n.curves && !Object.keys(n.v).length;

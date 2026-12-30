@@ -332,7 +332,13 @@ export class Engine {
   /** Paints what lies behind the clips, or leaves it see-through. */
   private clear_ = false;
   private behind(g: CanvasRenderingContext2D, W: number, H: number) { const { back } = this.project; if (this.outer ? back === 'none' || back === 'blur' || back === '#000000' : this.exporting ? this.clear_ : back === 'none' || (this.chess && !this.exactly)) { g.clearRect(0, 0, W, H); return; } g.fillStyle = back === 'blur' || back === 'none' ? '#000' : back; g.fillRect(0, 0, W, H); }
-  draw(live = false) { this.compose(live); this.watchers.forEach((f) => f()); }
+  /** No panel shows the picture, as while one works in a 3D view. Then it is not drawn, which leaves the graphics card to that view. */
+  private asleep = false; private owed = false;
+  set resting(on: boolean) { if (this.asleep === on) return; this.asleep = on; if (!on && this.owed && !this.playing) this.draw(); }
+  /** The picture for the list of projects. While nobody looks it is only drawn anew now and then. */
+  cover() { if (this.asleep && this.owed && !this.playing && performance.now() - this.drawnAt > 20_000) this.compose(false); return this.picture; }
+  private drawnAt = -1e9;
+  draw(live = false) { if (this.asleep && !this.exporting && !this.exact) { this.owed = true; this.watchers.forEach((f) => f()); return; } this.owed = false; this.drawnAt = performance.now(); this.compose(live); this.watchers.forEach((f) => f()); }
   /** While scrubbing onto a film that is only just being opened, the picture before stays instead of black. */
   private opening() {
     if (this.exact || this.exporting || !this.shown) return false; const t = Math.min(this.clock.t, Math.max(0, this.total - EPS)), at = this.places[this.index(t)]; const a = at && this.assets.get(at.clip.asset); if (a?.kind !== 'video') return false; if (a.line) return !this.inner.get(at.clip.id)?.e.good && !this.source(at.clip, t - at.start, false);

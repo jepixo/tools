@@ -3,7 +3,7 @@ import { add, cross, dot, len, mul, sub, unit, type V3 } from './mesh';
 
 /** How a viewport looks at the scene. It turns like a table: up stays up. */
 export interface Cam { /** What it goes round. */ at: V3; round: number; up: number; far: number; /** Everything the same size, near or far. */ flat: boolean; /** Focal length in mm. */ lens: number; /** Through the camera of the scene. */ through: boolean; /** Inside the picture of the camera: how large it is shown and where. */ zoom: number; pan: [number, number] }
-export const HOME: Cam = { at: [0, 0, 0], round: 38, up: 26, far: 9, flat: false, lens: 50, through: false, zoom: 1, pan: [0, 0] };
+export const HOME: Cam = { at: [0, 0, 0], round: 42, up: 27, far: 15, flat: false, lens: 50, through: false, zoom: 1, pan: [0, 0] };
 /** Half of what is seen one metre away, up and down. */
 const TALL = (lens: number) => 18 / lens;
 export interface Sight { eye: V3; x: V3; y: V3; /** Out of the screen. */ z: V3; tall: number; flat: boolean; far: number; near: number; end: number; w: number; h: number; vp: Float32Array; /** Moves the picture, in half screens. */ off: [number, number] }
