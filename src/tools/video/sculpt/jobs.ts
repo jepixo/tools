@@ -1,0 +1,23 @@
+import { Core, partsOf, type Plain } from './engine';
+import wasmUrl from './core/sculpt.wasm?url';
+
+/** Work that takes long goes to a worker with an engine of its own, so that the page stays alive. */
+export type Job =
+  | { do: 'remesh'; all: { x: Plain; at: number[]; how: 0 | 1 | 2 }[]; res: number; cell?: number; smooth: number; /** Lays the new skin onto the old one. */ project: boolean }
+  | { do: 'fewer'; x: Plain; want: number; groups: boolean; colour: number }
+  | { do: 'sky'; x: Plain; looks: number; strength: number; power: number }
+  | { do: 'project'; x: Plain; to: { x: Plain; at: number[] }[]; far: number; how: number; what: number }
+  | { do: 'even'; x: Plain; times: number };
+export const work = (c: Core, j: Job): Plain => {
+  const x = c.x; if (j.do === 'remesh') {
+    const all = j.all.map((q) => ({ form: c.form(q.x, false), at: q.at, how: q.how })), f = c.remesh(all, j.res, j.cell ?? 0); if (!f) throw new Error('There is nothing left after this'); if (j.smooth) x.smooth_all(f.m, j.smooth, 0.5, 1, 0, 0); if (j.project) { const b = f.bounds(), far = (Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1], b.b[2] - b.a[2]) / j.res) * 1.5; for (let k = 0; k < 2; k++) for (const q of all) if (q.how === 0) c.give(turnedRound(q.at), (t) => { x.stroke_begin(f.m); x.lay_on(f.m, q.form.m, t, far, 0, 1, 1); x.commit(f.m); }); } const o = f.plain(); f.free(); all.forEach((q) => q.form.free()); return o;
+  }
+  const f = c.form(j.x, false); if (j.do === 'fewer') x.fewer(f.m, j.want, j.groups ? 1 : 0, j.colour); else if (j.do === 'sky') x.mask_sky(f.m, j.looks, j.strength, j.power, 0); else if (j.do === 'even') x.even_out(f.m, j.times, 0.5, 0); else { x.stroke_begin(f.m); for (const q of j.to) { const g = c.form(q.x, true); c.give(q.at, (t) => x.lay_on(f.m, g.m, t, j.far, j.how, j.what, 1)); g.free(); } x.commit(f.m); } const o = f.plain(); f.free(); return o;
+};
+/** The way back of a matrix of twelve numbers. */
+const turnedRound = (m: number[]) => { const [a, b, c, d, e, f, g, h, i, x, y, z] = m, k = 1 / (a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e)), r = [(e * i - f * h) * k, (c * h - b * i) * k, (b * f - c * e) * k, (f * g - d * i) * k, (a * i - c * g) * k, (c * d - a * f) * k, (d * h - e * g) * k, (b * g - a * h) * k, (a * e - b * d) * k]; return [...r, -(r[0] * x + r[3] * y + r[6] * z), -(r[1] * x + r[4] * y + r[7] * z), -(r[2] * x + r[5] * y + r[8] * z)]; };
+let hand: Worker | undefined, count = 0; const wait = new Map<number, { ok: (p: Plain) => void; no: (e: Error) => void }>();
+/** Runs a job away from the page. What goes in is handed over and is empty afterwards. */
+export const away = (j: Job): Promise<Plain> => new Promise((ok, no) => { if (!hand) { hand = new Worker(new URL('./jobs.worker.ts', import.meta.url), { type: 'module' }); hand.onmessage = (e: MessageEvent<{ id: number; out?: Plain; bad?: string }>) => { const w = wait.get(e.data.id); wait.delete(e.data.id); if (e.data.out) w?.ok(e.data.out); else w?.no(new Error(e.data.bad)); }; hand.onerror = (e) => { wait.forEach((w) => w.no(new Error(e.message || 'The work stopped'))); wait.clear(); hand?.terminate(); hand = undefined; }; } const id = ++count; wait.set(id, { ok, no }); const xs = 'all' in j ? j.all.map((q) => q.x) : 'to' in j ? [j.x, ...j.to.map((q) => q.x)] : [j.x]; hand.postMessage({ id, j, wasm: new URL(wasmUrl, location.href).href }, [...new Set(xs.flatMap(partsOf))]); });
+/** Stops what is going on. */
+export const halt = () => { hand?.terminate(); hand = undefined; wait.forEach((w) => w.no(new Error('Stopped'))); wait.clear(); };
