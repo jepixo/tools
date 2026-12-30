@@ -3,8 +3,8 @@ import { cardSize, KEPT } from './cards';
 import { TABLE } from './later';
 import { BOUNCE, GRAIN, LAMPS, POINT } from './light';
 import { ROOM, type Around } from './room';
-import type { Scene, V3 } from './scene';
-import { floorOf, SHADOWS, type Stage } from './stage';
+import type { Net, Scene, V3 } from './scene';
+import { floorOf, placed, SHADOWS, type Stage } from './stage';
 import { RAYS } from './tree';
 
 /** Light that goes from thing to thing: a red wall makes the floor in front of it red, and a sign that glows lights the street.
@@ -14,8 +14,8 @@ import { RAYS } from './tree';
 const G1 = 0.7548776662, G2 = 0.569840291;
 const FIND = `${GRAIN}${POINT}${ROOM}${BOUNCE}${LAMPS}${SHADOWS}${RAYS}${TABLE}uniform sampler2D CARDS;uniform int CATCH;${KEPT(false)}
 /** Things that glow, up to eight. They are looked for on purpose, or a small one would only be found by luck. */
-uniform int GLOWN;uniform int GLOWS[8];uniform int WHOLE;
-bool sought(int i,vec3 p){for(int k=0;k<GLOWN;k++)if(GLOWS[k]==i){vec4 e=vec4(p,1.);vec3 q=abs(vec3(dot(BT(0,i),e),dot(BT(1,i),e),dot(BT(2,i),e)));return max(q.x,max(q.y,q.z))>1.02;}return false;}
+uniform int GLOWN,PLACES;uniform int GLOWS[8];uniform sampler2D SKIN;
+bool sought(int i){for(int k=0;k<GLOWN;k++)if(GLOWS[k]==i)return true;return false;}
 vec3 lamps_(vec3 p,vec3 n){vec3 c=vec3(0.);for(int i=0;i<MANY;i++){float f;vec4 l=lamp(i,p,f);float k=dot(n,l.xyz)*l.w;if(k>0.)c+=LC[i].rgb*k*glance(i,p+n*SLIP);}return c;}
 /** Which way to look: more often to where a surface gets most of its light from. */
 vec3 way(vec3 n,vec2 r){float z=1.-2.*r.y,a=r.x*6.2831853,q=sqrt(max(0.,1.-z*z));return normalize(n+vec3(cos(a)*q,z,sin(a)*q)*.998);}
@@ -26,13 +26,13 @@ vec3 comes(vec3 from,vec3 d,float dice,float open_){vec3 left=vec3(1.),o=from;fo
   if(e>0.&&(h.stuff<0||e<h.t)){vec3 q=o+d*e,u=vec3(0.,1.,0.);float f=CATCH>0?0.:fades(q);return left*(f>0.?earth().base*(lamps_(q,u)+sky(u))*f:vec3(0.))+left*open_*(1.-f)*room(d,.5);}
   if(h.stuff<0)return left*open_*room(d,.5);vec3 q=o+d*h.t,n=dot(h.n,d)>0.?-h.n:h.n;
   if(TT(2,h.stuff).y>.5){/* Light goes through glass and water. */left*=TT(4,h.stuff).rgb;o=q+d*SLIP*.1;continue;}
-  vec3 g=TT(3,h.stuff).rgb;if(GLOWN>0&&g.r+g.g+g.b>0.&&sought(h.stuff,from))g=vec3(0.);return left*(g+TT(0,h.stuff).rgb*(lamps_(q,n)+kept(h.stuff,q,n)));}return vec3(0.);}
-/** The light of one glowing thing, by looking at a place on the box around it. */
-vec3 glows(vec3 p,vec3 n,int j,vec2 r){int i=GLOWS[j];vec3 q=p-BT(6,i).xyz,X=BT(3,i).xyz,Y=BT(4,i).xyz,Z=BT(5,i).xyz,z=vec3(BT(3,i).w,BT(4,i).w,BT(5,i).w),v=vec3(dot(q,X),dot(q,Y),dot(q,Z)),s=vec3(v.x<0.?-1.:1.,v.y<0.?-1.:1.,v.z<0.?-1.:1.),a=vec3(z.y*z.z,z.x*z.z,z.x*z.y)*4.*vec3(greaterThan(abs(v),z*1.02));float all=a.x+a.y+a.z;if(all<=0.)return vec3(0.);
-  float c=r.x*all;vec3 e;float side;vec3 N;if(c<a.x){e=vec3(s.x,c/a.x*2.-1.,r.y*2.-1.);N=X;}else if(c<a.x+a.y){e=vec3((c-a.x)/a.y*2.-1.,s.y,r.y*2.-1.);N=Y;}else{e=vec3((c-a.x-a.y)/a.z*2.-1.,r.y*2.-1.,s.z);N=Z;}
-  e*=z;vec3 d=BT(6,i).xyz+X*e.x+Y*e.y+Z*e.z-p;float l=dot(d,d);d/=sqrt(l);float k=dot(n,d);if(k<=0.)return vec3(0.);if(meet(p,d,1e4,.5).stuff!=i)return vec3(0.);return TT(3,i).rgb*k*min(abs(dot(N,d))*all/(l*PI),4.);}
+  vec3 g=TT(3,h.stuff).rgb;if(GLOWN>0&&g.r+g.g+g.b>0.&&sought(h.stuff))g=vec3(0.);return left*(g+TT(0,h.stuff).rgb*(lamps_(q,n)+kept(h.stuff,q,n)));}return vec3(0.);}
+/** The light of the things that glow. A few of their places are weighed as if nothing were in between, and one of them, the brighter the likelier, is asked whether anything is. (Resampling: Talbot, Cline and Egbert, 2005.) */
+vec3 glows(vec3 p,vec3 n,int at,float dice){vec3 all=vec3(0.),to=vec3(0.);float w=0.,far=0.;int is=-1,m=PLACES/GLOWN;float share=1./float(m);
+  for(int j=0;j<GLOWN;j++){vec3 g=TT(3,GLOWS[j]).rgb;for(int k=0;k<m;k++){int e=(at*m+k)&255;vec4 a=texelFetch(SKIN,ivec2(e*2,j),0),b=texelFetch(SKIN,ivec2(e*2+1,j),0);vec3 d=a.xyz-p;float l=dot(d,d),r=sqrt(l),z=dot(n,d),c=-dot(b.xyz,d);if(z<=0.||c<=0.)continue;vec3 v=g*z*c*a.w*share/(l*(l*PI+a.w*share));float q=max(v.r,max(v.g,v.b));all+=v;w+=q;float s=q/w;if(dice<s){dice/=s;to=d/r;far=r;is=GLOWS[j];}else dice=(dice-s)/(1.-s);}}
+  if(is<0)return vec3(0.);Hit h=meet(p,to,1e4,.5);return h.stuff!=is&&h.t<far-SLIP*.3?vec3(0.):all;}
 /** Mean of a few looks from a place, the first with this number. */
-vec3 looks(vec3 p,vec3 n,int at,int step_,int many,float open_){vec3 s=vec3(0.);for(int k=0;k<many;k++){int i=at+k*step_;vec2 r=spread(i);s+=min(comes(p,way(n,r),fract(r.x*7.+r.y*3.),open_),vec3(24.));if(GLOWN>0)s+=glows(p,n,i%GLOWN,spread(i/GLOWN))*float(GLOWN);}return s/float(many);}
+vec3 looks(vec3 p,vec3 n,int at,int step_,int many,float open_){vec3 s=vec3(0.);for(int k=0;k<many;k++){int i=at+k*step_;vec2 r=spread(i);s+=min(comes(p,way(n,r),fract(r.x*7.+r.y*3.),open_),vec3(24.));if(GLOWN>0)s+=glows(p,n,i,fract(r.x*3.+r.y*11.));}return s/float(many);}
 /** A number for each point of a square of eight by eight, as far apart for neighbours as can be. */
 int own(ivec2 p){int a=p.x^p.y,b=p.y;return ((a&1)<<5)|((b&1)<<4)|((a&2)<<2)|((b&2)<<1)|((a&4)>>1)|((b&4)>>2);}
 `;
@@ -59,18 +59,31 @@ export const bare = (all: Around, s: Scene): Around => {
   const soft = new Float32Array(36), dull = [1, 2 / 3, 2 / 3, 2 / 3, 0.25, 0.25, 0.25, 0.25, 0.25]; for (let k = 0; k < 9; k++) for (let i = 0; i < 3; i++) soft[k * 4 + i] = nine[k * 3 + i] * dull[k]; const made = { ...all, soft, from }; bared.set(all.soft, made); return made;
 };
 const COPY = 'uniform sampler2D S;out vec4 o;void main(){o=texelFetch(S,ivec2(gl_FragCoord.xy)-ivec2(16,0),0);}';
+/** Places spread evenly over a net, 256 of them, in an order in which any few of them lie far apart, with the way each faces, and how large the skin is. */
+const skins = new WeakMap<Net, { is: string; area: number; d: Float32Array }>();
+const skinOf = (n: Net) => {
+  const is = `${n.moved},${n.made}`, had = skins.get(n); if (had?.is === is) return had; const { x, tris: t } = n, many = t.length / 3, sum = new Float64Array(many), ways = new Float32Array(many * 3); let area = 0; for (let i = 0; i < many; i++) { const [a, b, c] = [t[i * 3] * 4, t[i * 3 + 1] * 4, t[i * 3 + 2] * 4], w = cross([x[b] - x[a], x[b + 1] - x[a + 1], x[b + 2] - x[a + 2]], [x[c] - x[a], x[c + 1] - x[a + 1], x[c + 2] - x[a + 2]]), l = Math.hypot(...w), f = n.face, out = w[0] * f[a] + w[1] * f[a + 1] + w[2] * f[a + 2] < 0 ? -1 : 1; ways.set(w.map((q) => (q / (l || 1)) * out), i * 3); sum[i] = area += l / 2; }
+  const d = new Float32Array(256 * 6); for (let k = 0, i = 0; k < 256; k++) { const at = ((k + 0.5) / 256) * area; while (i < many - 1 && sum[i] < at) i++; let to = 0; for (let b = 0; b < 8; b++) if (k & (1 << b)) to |= 128 >> b; const r = Math.sqrt((k * 0.7548776662 + 0.5) % 1), q = (k * 0.569840291 + 0.5) % 1, u = [1 - r, r * (1 - q), r * q]; for (let e = 0; e < 3; e++) { d[to * 6 + e] = u[0] * x[t[i * 3] * 4 + e] + u[1] * x[t[i * 3 + 1] * 4 + e] + u[2] * x[t[i * 3 + 2] * 4 + e]; d[to * 6 + 3 + e] = ways[i * 3 + e]; } }
+  const made = { is, area, d }; skins.set(n, made); return made;
+};
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** How many looks: for a film that plays, for one that stands still, and for an export. */
 export type Care = 'live' | 'still' | 'exact';
 
 export class Bounced {
-  private spots: Tex[] = []; private cards: Tex[] = []; private pics: Tex[] = []; private out?: Tex; private sig = ''; private stood = ''; private laid?: Tex; card = 0;
+  private spots: Tex[] = []; private cards: Tex[] = []; private pics: Tex[] = []; private out?: Tex; private sig = ''; private stood = ''; private laid?: Tex; private glow: Record<string, Val> = {}; card = 0;
   constructor(private gpu: Gpu, private stage: Stage) {}
-  drop() { this.gpu.free(...this.spots, ...this.cards, ...this.pics, this.out); this.spots = []; this.cards = []; this.pics = []; this.out = undefined; this.sig = this.stood = ''; }
-  /** Which things glow, the strongest first. */
-  static glowing(s: Scene): Record<string, Val> { const l = s.things.map((t, i): [number, number] => [i, t.catch || t.seen === false ? 0 : Math.max(...(t.stuff.glow ?? [0]))]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 8).map((x) => x[0]); return { GLOWN: l.length, GLOWS: Int32Array.from([...l, ...Array(8 - l.length).fill(0)]) }; }
+  drop() { this.gpu.free(...this.spots, ...this.cards, ...this.pics, this.out, this.skin); this.skin = undefined; this.spots = []; this.cards = []; this.pics = []; this.out = undefined; this.sig = this.stood = ''; }
+  private skin?: Tex; private shone = '';
+  /** Which things glow, the strongest first, and places on the skin of each. */
+  private glowing(s: Scene, where: string): Record<string, Val> {
+    const l = s.things.map((t, i): [number, number] => [i, t.catch || t.seen === false ? 0 : Math.max(...(t.stuff.glow ?? [0]))]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 8).map((x) => x[0]); if (!l.length) return { GLOWN: 0 };
+    const sig = `${where}/${l}`; if (sig !== this.shone || !this.skin) { this.shone = sig; const d = new Float32Array(512 * 8 * 4); l.forEach((i, k) => { const t = s.things[i], m = placed(t), at = skinOf(t.low ?? t.net), big = Math.hypot(m[0], m[1], m[2]); for (let q = 0; q < 256; q++) { const [x, y, z, a, b, c] = at.d.subarray(q * 6, q * 6 + 6); d.set([m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14], at.area * big * big, (m[0] * a + m[4] * b + m[8] * c) / big, (m[1] * a + m[5] * b + m[9] * c) / big, (m[2] * a + m[6] * b + m[10] * c) / big, 0], (k * 512 + q * 2) * 4); } }); if (this.skin) this.gpu.rows(this.skin, 0, 8, d); else this.skin = this.gpu.tex(512, 8, 'rgba32', { data: d }); }
+    return { GLOWN: l.length, GLOWS: Int32Array.from([...l, ...Array(8 - l.length).fill(0)]), SKIN: this.skin, PLACES: this.stage.small ? 16 : 32 };
+  }
   /** Makes the cards fit the scene. `where` says in a word how everything stands, `light` how it is lit. */
   follow(s: Scene, vals_: Record<string, Val>, table: Tex, where: string, light: string, care: Care) {
-    const { gpu } = this, things = s.things.length, vals = { ...vals_, ...Bounced.glowing(s) }, K = (this.card = cardSize(things, this.stage.small)), W = 6 * K, H = K * things; if (this.cards[0]?.w !== W || this.cards[0].h !== H) { gpu.free(...this.spots, ...this.cards); this.spots = [gpu.tex(W, H, 'rgba32'), gpu.tex(W, H, 'rgba16', { soft: false })]; this.cards = [gpu.tex(W, H, 'rgba16', { soft: false }), gpu.tex(W, H, 'rgba16', { soft: false })]; this.sig = this.stood = ''; }
+    const { gpu } = this, things = s.things.length, vals = { ...vals_, ...(this.glow = this.glowing(s, where)) }, K = (this.card = cardSize(things, this.stage.small)), W = 6 * K, H = K * things; if (this.cards[0]?.w !== W || this.cards[0].h !== H) { gpu.free(...this.spots, ...this.cards); this.spots = [gpu.tex(W, H, 'rgba32'), gpu.tex(W, H, 'rgba16', { soft: false })]; this.cards = [gpu.tex(W, H, 'rgba16', { soft: false }), gpu.tex(W, H, 'rgba16', { soft: false })]; this.sig = this.stood = ''; }
     const sig = `${where}/${light}/${care}`; if (sig === this.sig && table === this.laid) return; this.laid = table; this.sig = sig; if (where !== this.stood) { this.stood = where; gpu.run(SPOTS, this.spots, { ...vals, CARD: K, GLOWN: 0 }); }
     let [a, b] = this.cards; const [P0, P1] = this.spots, g = gpu.g; gpu.into([a]); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); const [times, many] = care === 'live' ? (this.stage.small ? [2, 4] : [3, 8]) : [4, 16];
     for (let i = 0; i < times; i++) { gpu.run(ONCE_MORE, [b], { ...vals, CARD: K, CARDS: a, P0, P1, TIME: i, MANYR: many }); [a, b] = [b, a]; for (let k = 0; k < (i === times - 1 ? 3 : 1); k++) { gpu.run(SHARE, [b], { S: a, P1, CARD: K }); [a, b] = [b, a]; } } this.cards = [a, b];
@@ -78,8 +91,8 @@ export class Bounced {
   }
   /** Works out how much light comes to each point of the smaller picture from other things. Gives that beside how free each place is. */
   look(s: Scene, vals: Record<string, Val>, half: { G: Tex; open: Tex }, care: Care): Tex {
-    const { gpu, stage } = this, g = gpu.g, all = { ...vals, ...Bounced.glowing(s) }, { w, h } = half.G, DIV = stage.small && care === 'live' ? 2 : 1, W = Math.ceil(w / DIV), H = Math.ceil(h / DIV); if (this.pics[0]?.w !== W || this.pics[0].h !== H) { gpu.free(...this.pics); this.pics = [gpu.tex(W, H, 'rgba16', { soft: false }), gpu.tex(W, H, 'rgba16', { soft: false })]; } if (this.out?.w !== w || this.out.h !== h) { gpu.free(this.out); this.out = gpu.tex(w, h, 'rgba16', { soft: false }); }
-    let [a, b] = this.pics; const [turns, many] = care === 'live' ? [1, stage.small ? 1 : 2] : care === 'still' ? [2, 4] : [8, 4], q: Record<string, Val> = { ...all, CARD: this.card, CARDS: this.cards[0], G: half.G, DIV, MANYR: many, SHARE_: 1 / turns };
+    const { gpu, stage } = this, g = gpu.g, all = { ...vals, ...this.glow }, { w, h } = half.G, DIV = stage.small && care === 'live' ? 2 : 1, W = Math.ceil(w / DIV), H = Math.ceil(h / DIV); if (this.pics[0]?.w !== W || this.pics[0].h !== H) { gpu.free(...this.pics); this.pics = [gpu.tex(W, H, 'rgba16', { soft: false }), gpu.tex(W, H, 'rgba16', { soft: false })]; } if (this.out?.w !== w || this.out.h !== h) { gpu.free(this.out); this.out = gpu.tex(w, h, 'rgba16', { soft: false }); }
+    let [a, b] = this.pics; const [turns, many] = care === 'live' ? [1, stage.small ? 1 : 2] : care === 'still' ? [2, 4] : [stage.small ? 2 : 3, 4], q: Record<string, Val> = { ...all, CARD: this.card, CARDS: this.cards[0], G: half.G, DIV, MANYR: many, SHARE_: 1 / turns };
     for (let i = 0; i < turns; i++) { if (i) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } gpu.run(LOOK, [a], { ...q, FROM: i * many }, 0, i > 0); g.disable(g.BLEND); if (care === 'exact') g.finish(); }
     for (const k of care === 'live' ? [4, 2, 1] : [4, 2, 1, 2, 1]) { gpu.run(CALM, [b], { EYE: vals.EYE, AX: vals.AX, AY: vals.AY, AZ: vals.AZ, S: a, G: half.G, DIV, W: k, NEAR: 0.004 }); [a, b] = [b, a]; }
     gpu.run(BESIDE, [this.out], { S: a, G: half.G, O: half.open, DIV, MUCH: s.bounce ?? 0 }); return this.out;
