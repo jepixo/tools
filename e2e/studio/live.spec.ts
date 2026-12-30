@@ -83,3 +83,13 @@ test('a green wall goes away, and the source keeps that on its next shot', async
   for (const id of ['news', 'stage']) { await page.evaluate((id) => (window as any).L().addPlace(id), id); await page.waitForTimeout(300); } await expect.poll(() => L(page, (l) => l.shots.length)).toBe(5); expect(await L(page, (l) => l.shots.slice(3).map((s: any) => s.project.clips.at(-1).nodes?.some((n: any) => n.fx === 'chroma')))).toEqual([true, true]);
   await L(page, (l) => l.goLive(l.shots[3].id, true)); await expect.poll(async () => { const c = await out(page, 0.04, 0.5); return c[2] > c[0] + 25 && c[1] < 150; }, { timeout: 20_000 }).toBe(true);
 });
+test('a camera flies through the 3D stage from one shot to the next', async ({ show: page }) => {
+  for (let i = 1; i < 3; i++) { await L(page, (l) => l.addPlace('stage')); await expect.poll(() => L(page, (l) => l.shots.filter((s: any) => s.name.startsWith('3D stage')).length)).toBe(i); }
+  expect(await L(page, (l) => l.shots.slice(-2).map((s: any) => s.project.clips[0].nodes.find((n: any) => n.op === 'firecam').v['s.firecam.round']))).toEqual([0, -26]);
+  await L(page, (l) => { l.setLive({ way: { kind: 'move', long: 1 } }); l.goLive(l.shots.at(-2).id, true); }); await page.waitForTimeout(400); await L(page, (l) => l.director.bar(l.shots.at(-1).id, 0.5));
+  // Half way the camera is half way round.
+  await expect.poll(() => L(page, (l) => Math.round(l.director.mid?.was?.clips.at(-1).nodes.find((n: any) => n.op === 'firecam').v['s.firecam.round'] ?? 0)), { timeout: 30_000 }).toBe(-13);
+});
+test('cameras that are asked for one right after the other all stay on', async ({ show: page }) => {
+  await page.evaluate(async () => { const w = window as any; await w.L().camera(); await w.L().camera(); await w.L().camera(); }); await page.waitForTimeout(600); expect(await L(page, (l) => [...l.sources.all.values()].filter((s: any) => s.stream?.active).length)).toBe(3);
+});
