@@ -40,3 +40,8 @@ test.describe('phone', () => { test.use({ size: 'upright', deviceScaleFactor: 2 
     await key('Titles'); await wait(700); await tap('.lv-title .lv-flip'); await wait(1300); const w = page.locator('.lv-title input'); for (let i = 0; i < await w.count(); i++) if ((await w.nth(i).inputValue()) === 'Your name') { await w.nth(i).fill(''); await w.nth(i).pressSequentially('Asha, live now', { delay: 90 }); break; } await wait(1500);
   }, 2_500_000); 
 }); });
+test.describe('stage', () => { test.use({ size: 'desktop' }); test('film stage', async ({ page }) => {
+  test.setTimeout(240_000); await begin(page); await L(page, 'return l.camera()'); await wait(400); await L(page, 'l.edit(l.shots.at(-1).id)'); await wait(200); await L(page, "l.green([...l.director.assets.values()].find((a) => a.id === l.shots.at(-1).project.clips[0].asset), true)"); await wait(300);
+  for (let i = 0; i < 4; i++) { await L(page, "return l.addPlace('stage')"); await wait(500); } await L(page, "l.setLive({ way: { kind: 'move', long: 2 } }); l.goLive(l.shots.at(-4).id, true); l.edit(l.shots.at(-3).id)"); await wait(5000);
+  await film(page, 'live-studio-3d-stage', async () => { const go = () => page.locator('.lv-go .is-main').click(), pic = (i: number) => page.locator('.lv-shot .lv-pic').nth(i).click(), n = await page.locator('.lv-shot .lv-pic').count(); await wait(800); await go(); await wait(3000); await pic(n - 2); await wait(500); await go(); await wait(3000); await pic(n - 1); await wait(500); await go(); await wait(3000); await pic(n - 4); await wait(500); await go(); await wait(3200); }, 4_500_000);
+}); });
