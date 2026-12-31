@@ -34,7 +34,7 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    emptyOutDir: true,
+    emptyOutDir: true, minify: false,
     chunkSizeWarningLimit: 1500,
   },
 });
