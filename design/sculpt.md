@@ -38,4 +38,4 @@ Both keep projects in the same place (`media/vault.ts`), so a sculpt goes into a
 | Projecting pictures | Picture |
 | Flat maps and baked maps | Flat map |
 
-Not there yet: repeating a stroke, lines drawn by hand that a new net follows, editing single faces (the 3D Studio does that), and strokes over several things at once.
+Not there yet: lines drawn by hand that a new net follows, editing single faces (the 3D Studio does that), and strokes over several things at once.
