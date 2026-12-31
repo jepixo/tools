@@ -330,8 +330,11 @@ export class Engine {
   private clear_ = false;
   private behind(g: CanvasRenderingContext2D, W: number, H: number) { const { back } = this.project; if (this.outer ? back === 'none' || back === 'blur' || back === '#000000' : this.exporting ? this.clear_ : back === 'none' || (this.chess && !this.exactly)) { g.clearRect(0, 0, W, H); return; } g.fillStyle = back === 'blur' || back === 'none' ? '#000' : back; g.fillRect(0, 0, W, H); }
   /** No panel shows the picture, as while one works in a 3D view. Then it is not drawn, which leaves the graphics card to that view. */
-  private asleep = false; private owed = false;
-  set resting(on: boolean) { if (this.asleep === on) return; this.asleep = on; if (!on && this.owed && !this.playing) this.draw(); }
+  private asleep = false; private owed = false; private rests = false; private wakes = false;
+  /** Somebody goes on with what simulations bring, though the picture itself is not seen. */
+  set needed(on: boolean) { this.wakes = on; this.sleep(this.rests && !on); }
+  set resting(on: boolean) { this.rests = on; this.sleep(on && !this.wakes); }
+  private sleep(on: boolean) { if (this.asleep === on) return; this.asleep = on; if (!on && this.owed && !this.playing) this.draw(); }
   /** The picture for the list of projects. While nobody looks it is only drawn anew now and then. */
   cover() { if (this.asleep && this.owed && !this.playing && performance.now() - this.drawnAt > 20_000) this.compose(false); return this.picture; }
   private drawnAt = -1e9;
