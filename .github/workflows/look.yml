@@ -11,16 +11,15 @@ env:
   E2E_CHANNEL: chrome
 jobs:
   look:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { part: [1, 2] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: which ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q ffmpeg
-      - run: mkdir -p out && (npx playwright test --project=e2e --retries 0 --workers 1 --shard=${{ matrix.part }}/3 e2e/look 2>&1 | grep -v 'WebServer\|^$' | tee out/log-${{ matrix.part }}.txt)
+      - run: mkdir -p out && (npx playwright test --project=e2e --retries 0 --workers 1 --shard=${{ matrix.part }}/2 e2e --fully-parallel/look 2>&1 | grep -v 'WebServer\|^$' | tee out/log-${{ matrix.part }}.txt)
         shell: bash
       - name: Lay the pictures on a branch of their own
         if: always()
