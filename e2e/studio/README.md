@@ -21,6 +21,7 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 | `daw` | The audio studio while it plays: other presets, which track has which instrument, a part changed in its bar |
 | `making` | Music made by hand: notes, steps, playing in, launching patterns, wiring, own sounds, MIDI, the other modes, the video studio and back |
 | `synth-logic` | The sound engine by itself: pitch, time, levels, clicks, every instrument, preset and effect |
+| `sculpt-logic` | The Sculpt Studio by itself: what each brush does, undo, symmetry, levels, new nets, parts, figures, hair, flat maps and files |
 | `library` | Every sound of the library: silence, clipping, clicks, and that it goes round without a seam |
 | `songs` | The finished songs, and clips that are worked out ahead |
 | `lines` | Timelines inside timelines: making, opening, taking apart, saving, the finished film, 14 deep |

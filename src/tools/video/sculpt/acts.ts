@@ -1,7 +1,7 @@
 import { Thing, type Desk } from './desk';
 import { Form, type Plain } from './engine';
 import { invert, times4 } from './hand';
-import { away, work, type Job, type Made } from './jobs';
+import { work, type Job, type Made } from './jobs';
 import { startOf } from './start';
 import { HAIR, PARTS, grown, limbs, type Hair } from './makes';
 import { finerFlat, gameFile, type Baked, type Lay } from './maps';
@@ -11,7 +11,7 @@ export { newFigure };
 /** Everything that is done to things as a whole. Buttons, menus and keys all call these. */
 const id = () => Math.random().toString(36).slice(2, 10), m12 = (m: Float32Array) => [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10], m[12], m[13], m[14]], ONE = () => Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), dice = () => (Math.random() * 1e9) | 0;
 export const free = (d: Desk, base: string) => { const has = new Set(d.things.map((t) => t.name)); if (!has.has(base)) return base; const b = base.replace(/ \d+$/, ''); for (let i = 2; ; i++) if (!has.has(`${b} ${i}`)) return `${b} ${i}`; };
-const run = async <J extends Job>(d: Desk, words: string, j: J): Promise<Made<J> | undefined> => { if (d.busy) return undefined; d.busy = words; d.tell(); try { return typeof Worker === 'undefined' ? work(d.core, j) : await away(j); } catch (e) { d.note = e instanceof Error ? e.message : String(e); return undefined; } finally { d.busy = ''; d.tell(); } };
+const run = async <J extends Job>(d: Desk, words: string, j: J): Promise<Made<J> | undefined> => { if (d.busy) return undefined; d.busy = words; d.tell(); try { return typeof Worker === 'undefined' ? work(d.core, j) : await (await import('./away')).away(j); } catch (e) { d.note = e instanceof Error ? e.message : String(e); return undefined; } finally { d.busy = ''; d.tell(); } };
 const put = (d: Desk, t: Thing, name: string, x: Plain | undefined, sort = false) => { if (!x || !d.things.includes(t)) return false; return d.whole(t, name, () => { d.become(t, d.core.form(x, sort)); }); };
 
 /* ---------- things ---------- */

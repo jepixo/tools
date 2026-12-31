@@ -2,7 +2,7 @@ import React, { useContext, useSyncExternalStore } from 'react';
 import type { Cam } from '../mesh/cam';
 import { framed } from '../mesh/cam';
 import * as acts from './acts';
-import { boot } from './engine';
+import { boot } from './boot';
 import { Desk, type V } from './desk';
 import { Hand, place, type Host } from './hand';
 import type { Slide } from './picture';
