@@ -27,6 +27,7 @@ import { others, tell, useDrawing } from './drawing';
 import { inside, still, type Asset, type Clip, type Design } from './model';
 import { StudioContext, useStudio } from './studio';
 import '../../studio/studio.css';
+import '../media/tree.css';
 import '../image/studio/image.css';
 
 /* The canvas, the brushes and the layers of the Image Studio on a design in a video. The open file of that studio is the design itself: what is drawn there is in the video a moment later. */
