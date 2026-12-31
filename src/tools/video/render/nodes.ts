@@ -56,7 +56,7 @@ export const both = (a: Float32Array, b: Float32Array): Float32Array => { const 
 export const heightOf = (l: ColourNode[], n: ColourNode) => (opt(n, 'kind') > 4 ? 0 : nodesOf(l).v(n, 'size')[1]);
 /** The objects that are wired into a scene, in their order. */
 export const objectsOf = (l: ColourNode[], id: string): ColourNode[] => { const r = nodesOf(l), n = l.find((x) => x.id === id); if (!n) return []; const own = Object.keys(n.ins ?? {}).filter((k) => /^t\d+$/.test(k)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))).map((k) => r.at(n, k, 'object3d')).filter((x, i, a): x is ColourNode => !!x && a.indexOf(x) === i); return own; };
-const STUFFED = ['stuff', 'stuff2', 'stuff3', 'stuff4'];
+export const STUFFED = ['stuff', 'stuff2', 'stuff3', 'stuff4'];
 /** A mesh as things, one for each of its materials. Where it is scaled unevenly its points are, because light needs corners that stay square. */
 const meshed = (l: ColourNode[], n: ColourNode, all: Float32Array): Thing[] => {
   const g = shapeOf(l, n), as = opt(n, 'as'), r = nodesOf(l); if (g?.dense) return [{ id: n.id, net: g.dense.net, stuff: stuffOf(l, r.at(n, 'stuff', 'stuff3d')), at: both(all, Float32Array.from(worldOf(l, n))), ...(as === 2 ? { seen: false } : {}) }]; if (!g?.mesh.f.length) return []; const m = worldOf(l, n), s = [0, 3, 6].map((i) => Math.hypot(m[i], m[i + 1], m[i + 2])), square = Math.abs(m[0] * m[3] + m[1] * m[4] + m[2] * m[5]) < 1e-6 && Math.abs(m[0] * m[6] + m[1] * m[7] + m[2] * m[8]) < 1e-6 && Math.abs(m[3] * m[6] + m[4] * m[7] + m[5] * m[8]) < 1e-6, stiff = square && s.every((x) => Math.abs(x - 1) < 1e-6) && (m[0] * (m[4] * m[8] - m[5] * m[7]) + m[1] * (m[5] * m[6] - m[3] * m[8]) + m[2] * (m[3] * m[7] - m[4] * m[6]) > 0);

@@ -21,7 +21,7 @@ import { NodesBody } from './NodeGraph';
 import { AddMenu, FX_CARD, layEffect, plant, plantEffect, spotOf, topped } from './AddNode';
 import { EFFECTS, GROUPS, effectOf, type Effect } from './effects';
 import { menu, openMenu, type Acts } from '../media/Ctx';
-import { MOST, after, before, firm, outOf, remove, renew, replace, room, shift } from './graph';
+import { MOST, crowd, after, before, firm, outOf, remove, renew, replace, room, shift } from './graph';
 import { HDR, DETAIL, KEYER, LOGS, LOOKS, MIX, MIXER, PRIMARY, RANGES, ROUND, WHEELS, WINDOW, fromWheel, named, newNode, nodeDial, nodeValue, readCube, putShape, restOf, shapeAt, smooth, toWheel, writeCube, joins, labelOf, isDot, type Blend, type Board, type FormId, type ColourNode, type CurveId, type Pt, type Shape, type WindowKind, NONE } from './nodes';
 import { LayerContext, NodeContext, useLayer, useNear, useStudio, type Still, type Studio } from './studio';
 import { follow, thin, windowKeys } from './track';
@@ -80,7 +80,7 @@ export function usePicture(on: () => void, keys: unknown[]) {
 const drawer = (p: PaneProps) => (p.opt.fx as boolean | undefined) ?? p.w >= 680;
 const NodesHead: React.FC<PaneProps> = (p) => {
   const g = useGrade(), { s, clip, nodes } = g, mates: Layer[] = g.sel.kind === 'text' ? s.project.texts : g.sel.kind === 'whole' ? [] : s.project.clips; const { setColour } = s; useEffect(() => () => setColour({ before: false, tool: '' }), [setColour]);
-  const [adding, setAdding] = useState<[number, number] | null>(null), full = !clip || nodes.length >= MOST;
+  const [adding, setAdding] = useState<[number, number] | null>(null), full = !clip || crowd(nodes) >= MOST;
   return <>
     <IconButton tip="Add a node" disabled={full} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAdding([r.left, r.bottom + 6]); }}><IconPlus size={18} /></IconButton>{adding && <AddMenu g={g} at={adding} shut={() => setAdding(null)} />}
     <IconButton tip="Balance the colours by itself" disabled={!clip || !!g.node?.kind} onClick={() => auto(g)}><IconWand size={17} /></IconButton><IconButton tip="Pick something white in the picture" on={s.colour.tool === 'white'} disabled={!clip || !!g.node?.kind} onClick={() => setColour({ tool: s.colour.tool === 'white' ? '' : 'white' })}><IconColorPicker size={17} /></IconButton>

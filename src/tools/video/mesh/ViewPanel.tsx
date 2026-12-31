@@ -21,6 +21,7 @@ import { Place } from './Props';
 import { Viewport, gizmoAt, type Gizmo, type Hit, type Shading, type Shot } from './view';
 import { keyOf, keysIn, useWay, wayOf, type Ask } from './ways';
 import { Work, calledOf, everythingIn, isThing } from './work';
+import { askModels } from './Models';
 import './solid.css';
 
 /** The 3D viewport: draws the scene, and turns what the mouse, fingers, a pen and the keys do into commands. */
@@ -112,7 +113,7 @@ export const ViewBody: React.FC<PaneProps> = ({ id, opt, set, w, h: high }) => {
       case 'cursorHome': tell({ ui: { ...ui, cursor: [0, 0, 0] } }); go('view:all'); break; case 'again': { const l = solid().last; if (l) desk.run(l.id, l.args); break; } case 'adjust': box.current?.querySelector<HTMLButtonElement>('.v3-adjust > button')?.click(); break; case 'rename': { const n = desk.work()?.active; if (!n) break; const to = window.prompt('Name', calledOf(n)); if (to) desk.run('object.rename', { name: to }); break; }
       case 'alone': alone.current = alone.current ? null : ui.sel.length ? new Set([...ui.sel, ...everythingIn(desk.nodes(), desk.home?.scene ?? '').filter((n) => n.op === 'firelamp').map((n) => n.id)]) : null; redraw(); break; case 'linked': { const t = hits(m.x, m.y, 14)[0]; if (t?.kind === 'part') { tell({ ui: { ...ui, on: new Set([...ui.on, t.key]) } }); desk.run('select.linked'); } break; }
       case 'rounder0': case 'rounder1': case 'rounder2': case 'rounder3': { const k = Number(rest.at(-1)), x = desk.work(); if (!x) break; for (const n of x.chosen) { if (n.op !== 'object3d') continue; x.ui.active = n.id; const mods = modsOf(x, n.id), had = mods.find((q) => q.op === 'geosub'); if (had) x.update(had.id, (q) => ({ ...q, v: { ...q.v, 's.geosub.times': k } })); else if (k) { runOn(x, 'object.modifier_add', { type: 'Subdivision Surface' }); const mn = modsOf(x, n.id).at(-1); if (mn) x.update(mn.id, (q) => ({ ...q, v: { ...q.v, 's.geosub.times': k } })); } } x.ui.active = solid().ui.active; desk.keep(x); break; }
-      case 'water': s.water?.(); break; case 'fire': s.fire?.(); break; case 'cloth': toast('Add a cloth from the node editor, under Add'); break;
+      case 'import': askModels(); break; case 'water': s.water?.(); break; case 'fire': s.fire?.(); break; case 'cloth': toast('Add a cloth from the node editor, under Add'); break;
     }
   };
   const goNow = useRef(go); goNow.current = go;
