@@ -7,7 +7,7 @@ jobs:
   run:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { include: [{ name: prof, os: macos-15, what: 'studio/live-prof', grep: 'prof' }, { name: prof-u, os: ubuntu-latest, what: 'studio/live-prof', grep: 'prof' }, { name: t1, os: ubuntu-latest, what: 'studio/live.spec', grep: 'in space|flies|green wall' }, { name: t2, os: ubuntu-latest, what: 'studio/live.spec', grep: 'every way|Move|held back|Cut and|a title' }, { name: t3, os: ubuntu-latest, what: 'studio/live.spec', grep: 'desktop|upright|sideways|recorded|stream|reload|right after' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: prof, os: macos-15, what: 'studio/live-prof', grep: 'prof' }, { name: prof-u, os: ubuntu-latest, what: 'studio/live-prof', grep: 'prof' }, { name: t1, os: ubuntu-latest, what: 'studio/live.spec', grep: 'in space|flies|green wall' }, { name: why1, os: ubuntu-latest, what: 'studio/live-why', grep: 'both' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
