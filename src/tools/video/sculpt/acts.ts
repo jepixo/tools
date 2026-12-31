@@ -31,6 +31,8 @@ export const remesh = async (d: Desk, p: { res?: number; smooth?: number; projec
 /** A face with four sides counts as two. */
 export const trianglesOf = (f: Form) => f.faces * 2 - f.measure().tris;
 /** Fewer triangles that look the same. */
+/** A new net of even faces with four corners, which follow the form. */
+export const quads = async (d: Desk, p: Partial<Desk['tool']['quads']> = {}) => { const t = d.thing; if (!t || d.busy) return; const q = { ...d.tool.quads, ...p }; put(d, t, 'Quad Remesh', await run(d, 'Laying an even net', { do: 'quads', x: t.form.plain(), how: { want: q.want, mirror: q.mirror, groups: q.groups, ...(q.sharp && { sharp: 40 }) }, project: q.project }), true); };
 export const fewer = async (d: Desk, share: number, groups = false, colour = 0) => { const t = d.thing; if (!t || d.busy) return; const tris = trianglesOf(t.form); put(d, t, 'Decimate', await run(d, 'Taking out triangles', { do: 'fewer', x: t.form.plain(), want: Math.max(8, Math.round(tris * share)), groups, colour })); };
 export const sky = async (d: Desk, strength = 1, power = 1) => { const t = d.thing; if (!t || d.busy) return; const x = await run(d, 'Looking for shadows', { do: 'sky', x: t.form.plain(), looks: 96, strength, power }); if (!x?.c || !d.things.includes(t)) return; const c = x.c; d.masks(t, 'Mask by shadow', () => { const q = t.form.c; for (let i = 3; i < q.length; i += 4) q[i] = c[i]; d.core.x.mesh_all(t.form.m, 2); }); };
 /** Lays this one onto all others that are shown: their form, their colours. */
