@@ -1,0 +1,30 @@
+name: Game film (scratch branch, never merged)
+on: { push: { branches: [game-film, game-film-phone] } }
+permissions: { contents: write }
+concurrency:
+  group: game-film-${{ github.ref_name }}
+  cancel-in-progress: true
+env: { E2E_CHANNEL: chrome }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [sideways]
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright test --project=e2e --retries=0 --workers=1 studio/game-film 2>&1 | grep -v 'WebServer\|^$'
+        shell: bash
+        env: { SHOOT: "${{ matrix.size }}/${{ matrix.part }}/6" }
+      - if: always()
+        shell: bash
+        run: |
+          [ -d out ] || exit 0
+          git checkout -q --orphan game-film-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a film" && git push -qf origin HEAD:refs/heads/game-film-$NAME
+        env: { NAME: "${{ matrix.size }}-${{ matrix.part }}" }
