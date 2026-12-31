@@ -5,6 +5,7 @@ import type { PaneProps } from '../../media/panes';
 import { HOME, axesIn, parts, rayAt, sightOf, type Cam } from '../mesh/cam';
 import type { Eyes, Keys, Touch } from '../mesh/guests';
 import { Painter } from './draw';
+import { SlideOver } from './picture';
 import type { Host } from './hand';
 import { commandFor } from './keys';
 import { BrushSheet, KeySheet, QuickSheet } from './sheets';
@@ -42,7 +43,7 @@ export const StageBody: React.FC<PaneProps> = () => {
     canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', upped); canvas.addEventListener('pointercancel', lost); canvas.addEventListener('pointerleave', leave); canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('contextmenu', menu); window.addEventListener('keydown', press); window.addEventListener('keyup', lift); const dead = (e: Event) => { e.preventDefault(); paint.lost(); }, back = () => ask(); canvas.addEventListener('webglcontextlost', dead); canvas.addEventListener('webglcontextrestored', back);
     return () => { gone = true; cancelAnimationFrame(frame); off(); ro.disconnect(); window.removeEventListener('keydown', press); window.removeEventListener('keyup', lift); paint.free(); s.host = undefined; s.look = undefined; s.redraw = () => {}; };
   }, [s]);
-  return <div ref={box} className="sc-stage"><canvas ref={ref} aria-label="The clay" /><Rails /><Status />{s.sheet === 'brushes' && <BrushSheet />}{s.sheet === 'quick' && <QuickSheet />}{s.sheet === 'keys' && <KeySheet />}{bad && <p className="sc-bad">{bad}</p>}</div>;
+  return <div ref={box} className="sc-stage"><canvas ref={ref} aria-label="The clay" /><SlideOver s={s} /><Rails /><Status />{s.sheet === 'brushes' && <BrushSheet />}{s.sheet === 'quick' && <QuickSheet />}{s.sheet === 'keys' && <KeySheet />}{bad && <p className="sc-bad">{bad}</p>}</div>;
 };
 /** Sliders at the edge for the size and the strength, and on a touch screen buttons in place of Shift, Ctrl and Alt. */
 const Rail: React.FC<{ name: string; value: number; max: number; bend?: number; say: string; onChange: (v: number) => void }> = ({ name, value, max, bend = 1, say, onChange }) => { const ref = useRef<HTMLDivElement>(null), p = (value / max) ** (1 / bend), at = (e: React.PointerEvent) => { const r = ref.current!.getBoundingClientRect(); onChange(clamp(1 - (e.clientY - r.top) / r.height, 0, 1) ** bend * max); }; return <div className="sc-rail" ref={ref} role="slider" tabIndex={0} aria-label={name} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(value)} aria-orientation="vertical" data-tip={name} style={{ '--p': p } as React.CSSProperties} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); at(e); }} onPointerMove={(e) => { if (e.buttons) at(e); }} onKeyDown={(e) => { const k = { ArrowUp: 0.03, ArrowRight: 0.03, ArrowDown: -0.03, ArrowLeft: -0.03 }[e.key]; if (k) { e.preventDefault(); e.stopPropagation(); onChange(clamp(p + k, 0, 1) ** bend * max); } }}><i /><b>{say}</b></div>; };

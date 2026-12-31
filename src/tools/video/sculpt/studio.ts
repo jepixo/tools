@@ -5,13 +5,15 @@ import * as acts from './acts';
 import { boot } from './engine';
 import { Desk, type V } from './desk';
 import { Hand, place, type Host } from './hand';
+import type { Slide } from './picture';
 import { makePics } from './pics';
 
 /** A desk and a hand together with what the page needs of them: what is open, and what a button can ask for. */
 export type Sheet = '' | 'brushes' | 'quick' | 'keys';
 export class Sculpt {
-  /** Everything that can be done to things, for programs and agents as well: `window.sculpt.acts`. */ readonly acts = acts; readonly hand: Hand; host?: Host; /** Turns the view, if there is one. */ look?: (fn: (c: Cam) => Partial<Cam>) => void; /** Width against height of the view. */ ratio = 1; sheet: Sheet = ''; at?: [number, number]; /** Told when something has to be drawn. */ redraw = () => {}; /** What the last picture cost. */ stats = { ms: 0, tris: 0, work: 0, sent: 0 };
+  /** Everything that can be done to things, for programs and agents as well: `window.sculpt.acts`. */ readonly acts = acts; readonly hand: Hand; host?: Host; /** Turns the view, if there is one. */ look?: (fn: (c: Cam) => Partial<Cam>) => void; /** Width against height of the view. */ ratio = 1; sheet: Sheet = ''; /** A picture over the clay. */ slide?: Slide; at?: [number, number]; /** Told when something has to be drawn. */ redraw = () => {}; /** What the last picture cost. */ stats = { ms: 0, tris: 0, work: 0, sent: 0 };
   constructor(readonly desk: Desk) { this.hand = new Hand(desk); }
+  setSlide(p?: Partial<Slide>) { const was = this.slide; this.slide = p && ({ ...was, ...p } as Slide); if (was && was.url !== this.slide?.url) URL.revokeObjectURL(was.url); this.desk.tell(); }
   show(sheet: Sheet) { this.sheet = this.sheet === sheet ? '' : sheet; this.at = this.hand.at && [this.hand.at.x, this.hand.at.y]; this.desk.tell(); }
   brush(id: string) { this.sheet = ''; this.desk.set((t) => { t.brush = id; t.mode = 'draw'; const g = this.desk.brush(id).group; if (g === 'Paint' && id !== 'maskpen' && t.paint === 'off') t.paint = 'rgb'; }); }
   undo() { if (!this.hand.doing && !this.desk.busy) this.desk.undo(); this.redraw(); } redo() { if (!this.hand.doing && !this.desk.busy) this.desk.redo(); this.redraw(); }

@@ -8,3 +8,4 @@
 #include "dyna.c"
 #include "few.c"
 #include "ops.c"
+#include "bake.c"

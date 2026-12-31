@@ -1,16 +1,17 @@
 import { Thing, type Desk } from './desk';
 import { Form, type Plain } from './engine';
 import { invert, times4 } from './hand';
-import { away, work, type Job } from './jobs';
+import { away, work, type Job, type Made } from './jobs';
 import { startOf } from './start';
 import { HAIR, PARTS, grown, limbs, type Hair } from './makes';
+import { finerFlat, gameFile, type Baked, type Lay } from './maps';
 import { newFigure } from './maker';
 export { newFigure };
 
 /** Everything that is done to things as a whole. Buttons, menus and keys all call these. */
 const id = () => Math.random().toString(36).slice(2, 10), m12 = (m: Float32Array) => [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10], m[12], m[13], m[14]], ONE = () => Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), dice = () => (Math.random() * 1e9) | 0;
 export const free = (d: Desk, base: string) => { const has = new Set(d.things.map((t) => t.name)); if (!has.has(base)) return base; const b = base.replace(/ \d+$/, ''); for (let i = 2; ; i++) if (!has.has(`${b} ${i}`)) return `${b} ${i}`; };
-const run = async (d: Desk, words: string, j: Job): Promise<Plain | undefined> => { if (d.busy) return undefined; d.busy = words; d.tell(); try { return typeof Worker === 'undefined' ? work(d.core, j) : await away(j); } catch (e) { d.note = e instanceof Error ? e.message : String(e); return undefined; } finally { d.busy = ''; d.tell(); } };
+const run = async <J extends Job>(d: Desk, words: string, j: J): Promise<Made<J> | undefined> => { if (d.busy) return undefined; d.busy = words; d.tell(); try { return typeof Worker === 'undefined' ? work(d.core, j) : await away(j); } catch (e) { d.note = e instanceof Error ? e.message : String(e); return undefined; } finally { d.busy = ''; d.tell(); } };
 const put = (d: Desk, t: Thing, name: string, x: Plain | undefined, sort = false) => { if (!x || !d.things.includes(t)) return false; return d.whole(t, name, () => { d.become(t, d.core.form(x, sort)); }); };
 
 /* ---------- things ---------- */
@@ -86,3 +87,11 @@ export const swapStored = (d: Desk) => { const t = d.thing, mo = t?.form.mo?.sli
 /** Moves, turns or scales what is not masked, by a matrix of twelve numbers in the space of the thing. */
 export const shift = (d: Desk, t: Thing, m: number[]) => d.core.give(m, (q) => { d.core.x.stroke_back(t.form.m); d.core.x.transform(t.form.m, q, 0); });
 export { ONE, m12 };
+
+/* ---------- flat maps ---------- */
+/** Lays the lowest level out flat. The levels above take it over. */
+export const layFlat = async (d: Desk, how: Lay) => { const t = d.thing; if (!t || d.busy) return; if (t.levels[0].faces > 40000) { d.say('This form is too dense for a flat map. Remesh it in quads first, then divide it.'); return; } const at = t.at; d.go(t, 0); const x = t.form.plain(); d.go(t, at); const o = await run(d, 'Laying it out flat', { do: 'flat', x, how }); if (!o || !d.things.includes(t)) return; const was = t.levels.map((f) => f.uv?.slice()); let uv = o.uv!; const now = t.levels.map((f, i) => { if (i) uv = finerFlat(uv, t.levels[i - 1].f); return uv; }); if (t.levels.some((f, i) => now[i].length !== f.slots * 8)) { d.say('The levels of this form do not fit each other'); return; } const put = (l: (Float32Array | undefined)[]) => t.levels.forEach((f, i) => f.setUv(l[i])); put(now); let on = true; d.done({ name: 'Flat map', id: t.id, bytes: now.reduce((a, q) => a + q.byteLength, 0), swap: () => { on = !on; put(on ? now : was); } }); };
+/** Makes the pictures for one level out of the highest one. */
+export const makeMaps = async (d: Desk, level: number, size: number, shade: boolean): Promise<Baked | undefined> => { const t = d.thing; if (!t || d.busy) return undefined; if (!t.levels[0].uv) { d.say('Lay it out flat first'); return undefined; } const at = t.at; d.go(t, t.levels.length - 1); const fine = t.form.plain(); d.go(t, Math.min(level, t.levels.length - 1)); const x = t.form.plain(); d.go(t, at); return run(d, 'Making the pictures', { do: 'bake', x, fine, size, shade }); };
+/** One of the lower levels with its pictures, as a file for games. */
+export const forGames = async (d: Desk, level: number, size: number): Promise<Blob | undefined> => { const t = d.thing, b = await makeMaps(d, level, size, true); if (!t || !b) return undefined; const at = t.at; d.go(t, Math.min(level, t.levels.length - 1)); try { return await gameFile(t.name, t.form, t.matrix, b, true); } finally { d.go(t, at); d.tell(); } };
