@@ -56,6 +56,8 @@ export class Blaze {
     if (t.flat) return true; if (!t.convex || t.ball || t.liquid || !this.solver) return false; let half = wide.get(t.net); if (!half) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], { x } = t.net; for (let i = 0; i < x.length; i += 4) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], x[i + c]); hi[c] = Math.max(hi[c], x[i + c]); } wide.set(t.net, (half = hi.map((q, c) => q - lo[c]) as V3)); }
     const m = placed(t), size = half.map((q, c) => q * Math.hypot(m[c * 4], m[c * 4 + 1], m[c * 4 + 2])).sort((a, b) => b - a); return size[1] > 1.5 * Math.max(this.solver.size[0], this.solver.size[2]) * Math.hypot(all[0], all[1], all[2]);
   }
+  /** The air that it moves, for others that fly in it. */
+  get air() { const s = this.solver; return s && { flow: s.air, smoke: s.smoke, n: s.n.n, t: s.n.t, m: s.m.n, u: s.m.t, h: s.h, size: s.size }; }
   private hidden?: Look['hidden'];
   /** Things stand between the smoke and the lamps. */
   shade(l: ColourNode[], id: string, all: Float32Array, x?: { tex: { t: WebGLTexture; w: number; h: number }; is: string; LM: Float32Array }) {
