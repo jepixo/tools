@@ -1,0 +1,13 @@
+import { enter, reach, test } from './kit';
+import { cameras, live } from './cameras';
+test('prof', async ({ page }) => {
+  test.setTimeout(170_000); await cameras(page); await page.addInitScript(reach); await page.addInitScript(`window.L=${live.toString()}`); await enter(page, 'live-studio'); const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), L = (c: string) => page.evaluate(`((l)=>{${c}})(window.L())`);
+  await L('return l.camera()'); await wait(400); for (let i = 0; i < 4; i++) { await L("return l.addPlace('stage')"); await wait(400); } await L("l.goLive(l.shots.at(-4).id, true); l.edit(l.shots.at(-3).id)"); await wait(6000);
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+  for (const [name, act] of [['look at another', "l.edit(l.shots.at(-2).id)"], ['move', "l.director.take(l.shots.at(-2).id, { kind: 'move', long: 2 })"], ['look back', "l.edit(l.shots.at(-4).id)"]] as const) {
+    await cdp.send('Profiler.start'); await page.evaluate(() => { const t: number[] = ((window as any).gaps = []); let last = performance.now(); const f = () => { const n = performance.now(); t.push(n - last); last = n; if (t.length < 400 && (window as any).gaps === t) requestAnimationFrame(f); }; requestAnimationFrame(f); }); await L(act); await wait(2600); const gaps = await page.evaluate(() => { const g = (window as any).gaps; (window as any).gaps = []; return g; }) as number[]; const { profile: p } = await cdp.send('Profiler.stop') as any;
+    const own = new Map<number, number>(), by = new Map<number, any>(p.nodes.map((n: any) => [n.id, n])), up = new Map<number, number>(); p.nodes.forEach((n: any) => n.children?.forEach((c: number) => up.set(c, n.id))); p.samples.forEach((s: number, i: number) => own.set(s, (own.get(s) ?? 0) + (p.timeDeltas[i] ?? 0) / 1000));
+    const self = new Map<string, number>(), all = new Map<string, number>(); for (const [id, ms] of own) { const f = by.get(id).callFrame, k = `${f.functionName || '?'}:${f.lineNumber}`; self.set(k, (self.get(k) ?? 0) + ms); const seen = new Set<string>(); for (let i: number | undefined = id; i !== undefined; i = up.get(i)) { const g = by.get(i).callFrame, q = `${g.functionName || '?'}:${g.lineNumber}`; if (!seen.has(q)) { seen.add(q); all.set(q, (all.get(q) ?? 0) + ms); } } }
+    const top = (m: Map<string, number>, n: number) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '); console.log(`PROF ${name} | longest ${gaps.sort((a, b) => b - a).slice(0, 5).map((x) => x.toFixed(0)).join(' ')} of ${gaps.length}\nPROF   self ${top(self, 14)}\nPROF   all ${top(all, 45)}`);
+  }
+});
