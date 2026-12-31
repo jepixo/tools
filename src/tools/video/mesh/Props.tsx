@@ -1,6 +1,6 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { WORDS } from './words';
-import { IconArmchair, IconBone, IconCamera, IconCameraCog, IconChevronDown, IconChevronUp, IconCone, IconDots, IconEye, IconEyeOff, IconLink, IconPlus, IconPrinter, IconSphere, IconSquareRotated, IconTool, IconTopologyStar3, IconTriangleSquareCircle, IconWind, IconWorld, IconX } from '@tabler/icons-react';
+import { IconArmchair, IconBone, IconCamera, IconCameraCog, IconChevronDown, IconChevronUp, IconCode, IconCone, IconDots, IconEye, IconEyeOff, IconLink, IconPlus, IconPrinter, IconSphere, IconSquareRotated, IconTool, IconTopologyStar3, IconTriangleSquareCircle, IconWind, IconWorld, IconX } from '@tabler/icons-react';
 import { cx } from '../../../ui';
 import { KeyDot, type Dot } from '../../media/curves';
 import { menu, openMenu, type Acts } from '../../media/Ctx';
@@ -20,6 +20,9 @@ import { countOf, type V3 } from './mesh';
 import { chainOf, mapOf } from './nodes';
 import { onSolid, solid, tell, useDesk3, useSolid, type Desk3 } from './solid';
 import { askFront } from './ViewPanel';
+import { PLAIN_CODE } from './nodes';
+import { scriptOf } from '../script/node';
+import { trouble } from '../script/trouble';
 import type { Work } from './work';
 import { calledOf, dial, everythingIn, isEmpty } from './work';
 import './solid.css';
@@ -91,13 +94,15 @@ const ObjectTab: TabOf['Body'] = ({ desk, n }) => { const up = bare(n.ins?.up), 
   <Sect name="Transform"><Place desk={desk} n={n} /></Sect>
   {n.op !== 'firelamp' && <Sect name="Relations"><Goal desk={desk} label="Parent" value={up} fit={(x) => x.id !== n.id && x.op !== 'firelamp'} onChange={(id) => change(desk, (w) => w.hang(n.id, id || undefined))} />{over?.op === 'rig3d' && <div className="p3-line"><span>Parent Bone</span><Select<string> label="Parent Bone" value={n.say?.bone ?? ''} items={[['', 'None'], ...(over.bones ?? []).map((b) => [b.id, b.name] as const)]} onChange={(b) => change(desk, (w) => w.hang(n.id, over.id, true, b || undefined))} /></div>}</Sect>}
   <Sect name="Visibility"><label className="p3-line is-check"><input type="checkbox" checked={!n.off} onChange={() => change(desk, (w) => w.update(n.id, { off: n.off ? undefined : true }))} /><span>Show in Viewports and Renders</span></label>{n.op === 'object3d' && !isEmpty(n) && <Form desk={desk} n={n} only={['as']} picks={{ as: ['Everything', 'Shadow Catcher', 'Shadow Only'] }} />}</Sect></>; };
+/** A modifier that is a script: its sliders by the names they have in the code, what went wrong, and the way to the code. */
+const Coded: React.FC<{ desk: Desk3; n: ColourNode }> = ({ desk, n }) => { const code = n.say?.code ?? PLAIN_CODE, { sliders } = scriptOf(code), bad = trouble.get(code); return <><button type="button" className="ms-btn p3-add" onClick={() => desk.s.show('script3d', { file: n.id })}><IconCode size={17} />Edit script</button>{bad && <p className="ms-note" role="status">{bad}</p>}<Form desk={desk} n={n} skip={['time', ...'abcd'.slice(sliders.length)]} names={Object.fromEntries(sliders.map((s, i) => ['abcd'[i], s.name.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase())]))} /></>; };
 const Mods: TabOf['Body'] = ({ desk, n }) => {
   const { mods } = chainOf(desk.nodes(), n), axis = useSolid((d) => d.axes); void axis;
   return <><button type="button" className="ms-btn p3-add" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() }, menuOf(askFront, 'modifier', desk)); }}><IconPlus size={17} />Add Modifier</button>
     {mods.map((m, k) => { const which = k + 1, sh = shaderOf(m.op), socks = sh.ins.filter((i) => !i.many && (i.id === 'obj' || i.id === 'rig')); return <Sect key={m.id} id={m.id} name={m.name ?? sh.name} side={<span className="p3-tools"><button type="button" aria-label="Show in viewport" aria-pressed={!m.off} data-tip="Show in viewport and renders" onClick={() => desk.run('object.modifier_toggle', { which })}>{m.off ? <IconEyeOff size={15} /> : <IconEye size={15} />}</button><button type="button" aria-label="Move up" disabled={!k} onClick={() => desk.run('object.modifier_move', { which, to: which - 1 })}><IconChevronUp size={15} /></button><button type="button" aria-label="Move down" disabled={which === mods.length} onClick={() => desk.run('object.modifier_move', { which, to: which + 1 })}><IconChevronDown size={15} /></button><button type="button" aria-label="More" onClick={(e) => openMenu(e, [{ name: 'Apply', run: () => desk.run('object.modifier_apply', { which }) }, { name: 'Duplicate', run: () => desk.run('object.modifier_copy', { which }) }, { name: 'Open in the nodes', run: () => { desk.s.setColour({ node: m.id }); desk.s.show('nodes', { mode: 'nodes' }); } }, null, { name: 'Remove', bad: true, run: () => desk.run('object.modifier_remove', { which }) }])}><IconDots size={15} /></button><button type="button" aria-label="Remove" onClick={() => desk.run('object.modifier_remove', { which })}><IconX size={15} /></button></span>}>
       {socks.map((i) => <Goal key={i.id} desk={desk} label={i.id === 'rig' ? 'Object' : i.id === 'obj' && m.op === 'geowrap' ? 'Target' : 'Object'} value={bare(m.ins?.[i.id])} fit={(x) => x.id !== n.id && x.op === (i.id === 'rig' ? 'rig3d' : 'object3d')} onChange={(id) => change(desk, (w) => w.wire(m.id, i.id, id && `${id}:${i.id === 'rig' ? 'b' : 't'}`))} />)}
       {m.op === 'geostrew' && <Goal desk={desk} label="Instance" value={(() => { const g = bare(m.ins?.what); return everythingIn(desk.nodes(), desk.home!.scene).find((x) => x.op === 'object3d' && (() => { const c = chainOf(desk.nodes(), x); return c.base?.id === g || c.mods.some((y) => y.id === g); })())?.id ?? ''; })()} fit={(x) => x.id !== n.id && x.op === 'object3d' && !isEmpty(x)} onChange={(id) => change(desk, (w) => { if (!id) { w.wire(m.id, 'what'); return; } w.melt(id); w.wire(m.id, 'what', w.node(id)!.ins!.geo); })} />}
-      <Form desk={desk} n={m} names={NAMES[m.op!]} /></Sect>; })}
+      {m.op === 'geocode' ? <Coded desk={desk} n={m} /> : <Form desk={desk} n={m} names={NAMES[m.op!]} />}</Sect>; })}
     {!mods.length && <p className="ms-note">Modifiers change the mesh without touching it, and each one is a node in the graph as well.</p>}</>;
 };
 /** What settings are called in 3D programs, where the node has another name for them. */

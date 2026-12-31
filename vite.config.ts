@@ -1,3 +1,4 @@
+import { createReadStream, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -19,8 +20,18 @@ function pixels(): Plugin {
   };
 }
 
+/** Python for the scripts of the 3D Studio. It looks for its files by name in one folder, so they keep their names and the folder has the version in it. */
+function python(): Plugin {
+  const from = 'node_modules/pyodide', folder = `python-${JSON.parse(readFileSync(`${from}/package.json`, 'utf8')).version}`, types: Record<string, string> = { 'pyodide.mjs': 'text/javascript', 'pyodide.asm.mjs': 'text/javascript', 'pyodide.asm.wasm': 'application/wasm', 'python_stdlib.zip': 'application/zip', 'pyodide-lock.json': 'application/json' };
+  return {
+    name: 'python',
+    generateBundle() { for (const f of Object.keys(types)) this.emitFile({ type: 'asset', fileName: `${folder}/${f}`, source: readFileSync(`${from}/${f}`) }); },
+    configureServer(s) { s.middlewares.use((q, r, next) => { const f = q.url?.split('?')[0].split(`/${folder}/`)[1]; if (!f || !types[f]) { next(); return; } r.setHeader('Content-Type', types[f]); createReadStream(`${from}/${f}`).pipe(r); }); },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), pixels()],
+  plugins: [react(), pixels(), python()],
   base: './',
   optimizeDeps: {
     exclude: ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/png', '@jsquash/webp'],
