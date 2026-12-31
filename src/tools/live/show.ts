@@ -67,10 +67,12 @@ export function pairs(a: Project, b: Project): Map<string, string> {
 export const moves = (a: Project, b: Project) => pairs(a, b).size > 0;
 /** The picture on the way from one shot to the other. What is in both moves, what is in one of them comes or goes. */
 export function between(a: Project, b: Project, p: number): Project {
-  const kin = pairs(a, b), gone = new Set(kin.values()), k = ease(p), out = Math.max(0, 1 - k * 1.8), come = Math.max(0, (k - 0.45) / 0.55);
+  const kin = pairs(a, b), gone = new Set(kin.values()), k = ease(p), whole = (c?: Clip) => !!c && c.fill && c.scale >= 1 && c.opacity >= 1 && !c.rotation && Math.abs(c.x) < 0.01 && Math.abs(c.y) < 0.01 && !c.nodes, met = b.clips.filter((c) => kin.has(c.id));
+  // What grows over the whole picture covers the rest, and what shrinks away from it uncovers the rest. So there the rest only has to be behind it, and nothing fades through black.
+  const covers = met.some(whole), bares = met.some((c) => whole(a.clips.find((x) => x.id === kin.get(c.id)))), out = covers ? Math.min(1, (1 - k) / 0.06) : Math.max(0, 1 - k * 1.8), come = Math.max(0, (k - 0.45) / 0.55), under = bares ? b.clips.findIndex((c) => kin.has(c.id)) : 0;
   const calm = <T extends Clip | TextItem>(x: T): T => ('text' in x ? { ...x, motion: 'none', show: x.show && { loop: x.show.loop } } : { ...x, fadeIn: 0 });
-  const clips = [...a.clips.filter((c) => !gone.has(c.id)).map((c) => calm({ ...c, opacity: c.opacity * out })), ...b.clips.map((c): Clip => {
-    const o = kin.has(c.id) ? a.clips.find((x) => x.id === kin.get(c.id)) : undefined; if (!o) return calm({ ...c, opacity: c.opacity * come, scale: c.scale * mix(0.86, 1, come) });
+  const clips = [...a.clips.filter((c) => !gone.has(c.id)).map((c) => calm({ ...c, opacity: c.opacity * out })), ...b.clips.map((c, i): Clip => {
+    const o = kin.has(c.id) ? a.clips.find((x) => x.id === kin.get(c.id)) : undefined; if (!o) return i < under ? calm(c) : calm({ ...c, opacity: c.opacity * come, scale: c.scale * mix(0.86, 1, come) });
     // One that fills the picture and one that fits into it are not the same size at the same scale, so the change of kind waits for the middle.
     return calm({ ...c, id: c.id, x: mix(o.x, c.x, k), y: mix(o.y, c.y, k), scale: mix(o.scale, c.scale, k), rotation: round(o.rotation, c.rotation, k), opacity: mix(o.opacity, c.opacity, k), deep: mix(o.deep ?? 0, c.deep ?? 0, k), grade: gradeMix(o.grade, c.grade, k), nodes: nodesMix(o.nodes, c.nodes, k), fill: k < 0.5 ? o.fill : c.fill });
   })];
