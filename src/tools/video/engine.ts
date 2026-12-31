@@ -140,7 +140,7 @@ export class Engine {
     return this.watch(() => { const { w, h } = sizeOf(this.project, PREVIEW, 2560); if (view.width !== w || view.height !== h) { view.width = w; view.height = h; } g.clearRect(0, 0, w, h); g.drawImage(this.picture, 0, 0, w, h); });
   }
 
-  seek(t: number) { if (this.exporting) return; this.clock.set(clamp(t, 0, this.total)); this.last = performance.now(); if (this.playing) this.hush(); else this.draw(); }
+  seek(t: number) { if (this.exporting) return; this.clock.set(clamp(t, 0, this.total)); this.last = performance.now(); if (this.playing) this.hush(); else if (!this.onPlay) this.draw(); }
   toggle() { if (this.exporting) return; if (this.playing) this.pause(); else this.play(); }
   /** Set where nothing is played from here to there, as in the live studio. */ onPlay?: () => void;
   play() {
