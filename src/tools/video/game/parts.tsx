@@ -4,6 +4,8 @@ import { cx, toast } from '../../../ui';
 import { Pop, type PaneProps } from '../../media/panes';
 import { useStudio, type Studio } from '../studio';
 import type { Project } from '../model';
+import { tell } from '../mesh/solid';
+import { FRESH } from '../mesh/work';
 import { Screen } from './Screen';
 import { plays } from './play';
 import { halt, hear, start, useLive } from './live';
@@ -17,7 +19,7 @@ const go = (s: Studio, scene = sceneNow(s)) => { s.engine.pause(); start(scene);
 /** Puts a game that is ready on the table. It is one step, so an undo brings back what was there. */
 export const lay = (s: Studio, x: Start) => {
   const first = s.project.clips.find((c) => c.nodes?.some((n) => n.op === 'scene3d')) ?? s.project.clips[0]; if (!first) { s.solid?.(); toast('Make a scene first, then choose a game'); return; }
-  halt(); s.engine.pause(); s.onAll((p) => { const c = p.clips.find((y) => y.id === first.id) ?? p.clips[0], long = (c.to - c.from) / c.speed, made = begun(x, long); return { ...p, clips: [{ ...c, over: undefined, nodes: made.nodes, keys: undefined, fns: undefined, drives: undefined, nums: undefined }], texts: made.texts, audios: [] }; }); s.select({ kind: 'clip', id: first.id }); s.engine.seek(0);
+  halt(); s.engine.pause(); const long = (first.to - first.from) / first.speed, made = begun(x, long); s.onAll((p) => { const c = p.clips.find((y) => y.id === first.id) ?? p.clips[0]; return { ...p, clips: [{ ...c, over: undefined, nodes: made.nodes, keys: undefined, fns: undefined, drives: undefined, nums: undefined }], texts: made.texts, audios: [] }; }); s.select(null); tell({ ui: { ...FRESH, sel: made.hero ? [made.hero] : [], active: made.hero ?? '' } }); s.engine.seek(0);
 };
 const Picks: React.FC<{ s: Studio; done?: () => void }> = ({ s, done }) => <div className="gs-picks">{STARTS.map((x) => <button key={x.id} type="button" onClick={() => { lay(s, x); done?.(); }}><b>{x.name}</b><small>{x.about}</small></button>)}</div>;
 
@@ -31,7 +33,7 @@ const PlayHead: React.FC<PaneProps> = ({ w }) => {
 const PlayBody: React.FC<PaneProps> = () => {
   const s = useStudio(), l = useLive(), can = useMemo(() => playable(s.project), [s.project]), files = useMemo(() => new Map(s.assets.map((a) => [a.id, a])), [s.assets]), view = useRef<HTMLCanvasElement>(null);
   useEffect(() => (l.on || !view.current ? undefined : s.engine.show(view.current)), [l.on, s.engine, can]); useEffect(() => () => halt(), []);
-  if (l.on) return <Screen key={l.on} root={s.root} files={files} reels={s.engine.reels} scene={l.scene} name={s.name} onClose={halt} onShow={hear} />;
+  if (l.on) return <Screen key={l.on} root={s.root} files={files} reels={s.engine.reels} scene={l.scene} name={s.name} alone={s.compact} onClose={s.compact ? halt : undefined} onShow={hear} />;
   return <div className="gs-rest">{can ? <><canvas ref={view} aria-hidden="true" /><button type="button" className="gs-play" aria-label="Play the game" onClick={() => go(s)}><IconPlayerPlay size={38} /></button></> : <div className="gs-new"><h3>Nothing to play in this scene yet</h3><p>Begin with one of these, or add a player from the Add menu.</p><Picks s={s} /></div>}</div>;
 };
 const OutHead: React.FC<PaneProps> = () => { const l = useLive(); return <><span className="is-end" /><button type="button" className="ms-ico" aria-label="Clear" data-tip="Clear" disabled={!l.show?.log.length} onClick={() => { if (l.session) l.session.clear(); }}><IconTrash size={17} /></button></>; };
