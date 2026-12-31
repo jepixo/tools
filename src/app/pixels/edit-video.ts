@@ -16,7 +16,7 @@ const wire = (g: Grid, x0: number, y0: number, x1: number, y1: number, p: number
 
 export const VIDEO: Act[] = [
   {
-    id: 'on-air', title: 'On air', tier: 'common', tools: ['live-studio'], about: ['video'], seconds: 7.2, best: .55,
+    id: 'tally-light', title: 'Camera on air', tier: 'common', tools: ['live-studio'], about: ['video'], seconds: 7.2, best: .55,
     start: () => {
       // Every letter is a camera. The one on air is red and stands in the frame, and the frame jumps from one to the next while the first O lights up as the lamp over the door.
       const cuts: [number, number][] = [[1, 0], [2.1, 3], [3, 4], [3.9, 2], [4.8, 0]];
