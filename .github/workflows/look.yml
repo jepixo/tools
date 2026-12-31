@@ -19,7 +19,7 @@ jobs:
         include:
           - { part: 1, on: macos-15, run: '-g "new tools$" e2e/look' }
           - { part: 2, on: macos-15, run: '-g "phone|figure" e2e/look' }
-          - { part: 3, on: ubuntu-latest, run: 'e2e/every-tool.spec.ts e2e/startup.spec.ts e2e/menu.spec.ts e2e/search.spec.ts' }
+          - { part: 3, on: ubuntu-latest, run: 'e2e/every-tool.spec.ts e2e/startup.spec.ts e2e/menu.spec.ts e2e/search.spec.ts e2e/look/shelf.spec.ts' }
           - { part: 4, on: ubuntu-latest, run: 'e2e/studio/desks.spec.ts e2e/studio/empty.spec.ts e2e/studio/keep.spec.ts e2e/studio/kept.spec.ts e2e/studio/projects.spec.ts e2e/studio/reopen.spec.ts e2e/studio/library.spec.ts' }
           - { part: 5, on: ubuntu-latest, run: 'e2e/studio/clips-ui.spec.ts e2e/studio/shell.spec.ts e2e/studio/drawings.spec.ts e2e/studio/alive.spec.ts e2e/studio/groups.spec.ts' }
     steps:

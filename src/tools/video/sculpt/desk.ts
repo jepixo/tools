@@ -21,6 +21,7 @@ export const TOOL: Tool = { mode: 'draw', keys: 'zb', brush: 'standard', smooth:
 export interface Level { form: Form }
 export class Thing {
   levels: Form[]; at = 0; look: Partial<Look> = {}; seen = true; locked = false; /** What it does when things are joined as one skin: 0 adds, 1 cuts out, 2 keeps only what both have. */ joins: 0 | 1 | 2 = 0; /** Layers of sculpting. */ coats?: Coats; /** The thing of the 3D Studio it came from, to put it back there. */ home?: { project: string; clip: string; node: string }; /** A figure out of balls, as long as it is not a skin yet. */ beads?: Bead[]; /** What hair this is, and what it grows on. */ hair?: { of: string; set: Hair }; /** Whether dividing also rounds, for each level. */ round: boolean[] = []; /** The form that was stored to go back to. */ stored?: Float32Array; matrix = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  /** Counts what was done to it, and for each level how much of that was done when one came up to it. A level that nothing was done on since goes back down without a trace. */ turns = 0; came = new WeakMap<Form, number>();
   constructor(readonly id: string, public name: string, form: Form) { this.levels = [form]; }
   get form() { return this.levels[this.at]; }
   free() { this.levels.forEach((f) => f.free()); }
@@ -39,10 +40,11 @@ export class Desk {
   brush(id = this.tool.brush): Brush { const b = brushOf(id); return { ...b, ...this.tool.own[b.id] }; }
   tune(p: Partial<Brush>, id = this.tool.brush) { this.set((t) => { t.own[id] = { ...t.own[id], ...p }; }); }
   add(t: Thing, at = this.things.length) { this.things.splice(at, 0, t); this.active = t.id; this.tell(); return t; }
-  done(s: Step) { this.next.forEach((x) => x.free?.()); this.next = []; this.past.push(s); let sum = 0; for (let i = this.past.length - 1; i >= 0; i--) { sum += this.past[i].bytes; if (sum > this.most && i < this.past.length - 1) { this.past.splice(0, i + 1).forEach((x) => x.free?.()); break; } } this.forms++; if (s.id) this.onForm(s.id); this.tell(); }
+  private turn(id?: string) { const t = id && this.things.find((q) => q.id === id); if (t) t.turns++; }
+  done(s: Step) { this.turn(s.id); this.next.forEach((x) => x.free?.()); this.next = []; this.past.push(s); let sum = 0; for (let i = this.past.length - 1; i >= 0; i--) { sum += this.past[i].bytes; if (sum > this.most && i < this.past.length - 1) { this.past.splice(0, i + 1).forEach((x) => x.free?.()); break; } } this.forms++; if (s.id) this.onForm(s.id); this.tell(); }
   undo() { const s = this.past.pop(); if (!s) return false; s.swap(); this.next.push(s); this.after(s); return true; }
   redo() { const s = this.next.pop(); if (!s) return false; s.swap(); this.past.push(s); this.after(s); return true; }
-  private after(s: Step) { this.forms++; if (s.id) { if (this.things.some((t) => t.id === s.id)) this.active = s.id; this.onForm(s.id); } this.tell(); }
+  private after(s: Step) { this.turn(s.id); this.forms++; if (s.id) { if (this.things.some((t) => t.id === s.id)) this.active = s.id; this.onForm(s.id); } this.tell(); }
 
   /* ---------- ways to remember ---------- */
   /** What the last stroke touched, as a step. Nothing if it touched nothing. */
@@ -71,7 +73,7 @@ export class Desk {
 
   /* ---------- levels of detail ---------- */
   /** Goes to another level. What was done on one shows on all the others. */
-  go(t: Thing, n: number) { n = Math.max(0, Math.min(t.levels.length - 1, n)); const x = this.core.x; while (t.at > n) { x.level_down(t.levels[t.at - 1].m, t.levels[t.at].m, t.round[t.at - 1] === false ? 0 : 1); t.at--; } while (t.at < n) { x.level_up(t.levels[t.at].m, t.levels[t.at + 1].m, t.round[t.at] === false ? 0 : 1); t.at++; } }
+  go(t: Thing, n: number) { n = Math.max(0, Math.min(t.levels.length - 1, n)); const x = this.core.x; while (t.at > n) { if (t.came.get(t.form) !== t.turns) x.level_down(t.levels[t.at - 1].m, t.levels[t.at].m, t.round[t.at - 1] === false ? 0 : 1); t.at--; } while (t.at < n) { x.level_up(t.levels[t.at].m, t.levels[t.at + 1].m, t.round[t.at] === false ? 0 : 1); t.at++; t.came.set(t.form, t.turns); } }
   level(n: number) { const t = this.thing; if (!t || n === t.at) return; this.go(t, n); this.forms++; this.tell(); }
   divide(round = true) { const t = this.thing; if (!t) return; if (t.coats?.list.length && t.at === t.levels.length - 1) { this.say('Bake the layers first. They belong to this level.'); return; } if (t.at < t.levels.length - 1) return this.level(t.levels.length - 1); const m = this.core.x.divide(t.form.m, round ? 1 : 0); t.levels.push(new Form(this.core, m)); t.round[t.at] = round; t.at++; const all = t.levels.length;
     this.done({ name: 'Divide', id: t.id, bytes: 0, swap: () => { if (t.levels.length === all) { this.go(t, all - 2); t.levels.pop()!.free(); } else { this.go(t, all - 2); t.levels.push(new Form(this.core, this.core.x.divide(t.form.m, round ? 1 : 0))); t.at++; } } }); }

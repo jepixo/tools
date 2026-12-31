@@ -1,4 +1,3 @@
-import wasmUrl from './core/sculpt.wasm?url';
 
 /** The sculpting engine: C in WebAssembly, with every mesh in one memory that is read from here without copying. See core/ for what it does. */
 export type Ptr = number;
@@ -37,10 +36,6 @@ export class Core {
   hit(): Float32Array { return this.f(this.x.hit_at(), 16); }
   remesh(all: { form: Form; at?: ArrayLike<number>; how?: 0 | 1 | 2 }[], res: number, cell = 0): Form | undefined { this.x.remesh_begin(); for (const q of all) this.give(q.at ?? [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], (t) => this.x.remesh_with(q.form.m, t, q.how ?? 0)); const m = this.x.remesh(res, 0, cell); return m ? new Form(this, m) : undefined; }
 }
-let ready: Promise<Core> | undefined; export const core: { now?: Core } = {};
-/** The engine of this page. It is only fetched when something is sculpted. */
-export const boot = () => (ready ??= fetch(wasmUrl).then(async (r) => { if (!r.ok) throw new Error('The sculpting engine could not be loaded'); return (core.now = await Core.from(await r.arrayBuffer())); }).catch((e) => { ready = undefined; throw e; }));
-
 /** One mesh in the engine. */
 export class Form {
   /** Counts up when its triangles, or how many points it has, have changed as a whole. */ made = 0; gone = false;
