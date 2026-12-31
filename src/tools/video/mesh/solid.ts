@@ -22,10 +22,10 @@ export interface Solid {
   ui: Ui; tool: Tool; shading: Shading; xray: boolean; over: Overlay; snap: { on: boolean; to: 'Increment' | 'Grid' | 'Vertex' | 'Face' }; pivot: 'Median' | '3D Cursor' | 'Individual' | 'Active'; space: 'Global' | 'Local' | 'Normal' | 'View'; fall: { on: boolean; kind: string; size: number; linked: boolean }; /** Every change makes a key. */ auto: boolean; way: string; last?: Last; /** A change that is being tried out, before it is part of the project. */ draft?: { layer: Layer; ui: Ui }; /** How each viewport looks at the scene. */ cams: Record<string, Cam>; /** What the axes are called here. */ axes: Axis[]; /** The viewport used last. */ front: string; /** The tab of the properties. */ tab: string; /** What the outliner shows of things: which are unfolded. */ open: Record<string, boolean>;
 }
 /* ---------- which way is up ---------- */
-/** In Blender Z points up and in most others Y does. Inside it is always Y, and this says what the axes are called and which way they count. */
+/** In some programs Z points up and in others Y does. Inside it is always Y, and this says what the axes are called and which way they count. */
 export interface Axis { name: string; /** Which of the inner axes it is. */ i: 0 | 1 | 2; /** -1 when it counts the other way. */ s: 1 | -1 }
 export const Z_UP: Axis[] = [{ name: 'X', i: 0, s: 1 }, { name: 'Y', i: 2, s: -1 }, { name: 'Z', i: 1, s: 1 }], Y_UP: Axis[] = [{ name: 'X', i: 0, s: 1 }, { name: 'Y', i: 1, s: 1 }, { name: 'Z', i: 2, s: 1 }];
-export const HUES: [number, number, number, number][] = [[0.96, 0.21, 0.32, 1], [0.52, 0.8, 0.1, 1], [0.18, 0.52, 0.93, 1]];
+export const HUES: [number, number, number, number][] = [[0.878, 0.192, 0.192, 1], [0.247, 0.773, 0.341, 1], [0.247, 0.784, 1, 1]];
 /** Colours of the inner axes. */
 export const huesOf = (a: Axis[]) => { const o = [...HUES] as [typeof HUES[0], typeof HUES[0], typeof HUES[0]]; a.forEach((x, k) => { o[x.i] = HUES[k]; }); return o; };
 /** From the numbers people see to the inner ones, and back. */

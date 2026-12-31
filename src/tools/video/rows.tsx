@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { wordOfDial } from './mesh/words';
 import { Channels, type Change, type Folds } from '../media/Channels';
 import type { Key, Lane } from '../media/keys';
 import { useClock } from '../media/kit';
@@ -18,7 +19,7 @@ const PARTS: [string, Dial[]][] = [['Wheels', NODE_DIALS.filter((d) => /^(lift|g
 export function lanesOf(s: Studio, sel: Selection, also = '', all = false, /** Only these nodes, with everything they have. */ only?: Set<string>): Lane[] {
   const its = inside(s.project, sel), film = its && 'grade' in its.item && s.byId.get(its.item.asset)?.kind === 'video'; if (!its || !sel) return []; const { item } = its;
   const fedBy = (id: string): Lane['fed'] => { const n = feedOf(item, id); return n && { name: nameOf(n, (item as Clip).nums!), off: () => s.feed(sel.id, id), bake: () => bake(s, sel, dialOf(item, id)) }; };
-  const lane = (d: Dial, path: string[]): Lane => ({ id: d.id, name: d.name, group: path.length > 2 ? path[1] : path.at(-1) ?? '', path, min: d.min, max: d.max, scale: d.scale, keys: item.keys?.[d.id] ?? [], fns: item.fns?.[d.id] ?? [], base: valueOf(item, d.id), fed: fedBy(d.id), show: (v) => said(d, v), at: its.at, of: its.of, from: its.from, to: its.to });
+  const lane = (d: Dial, path: string[]): Lane => ({ id: d.id, name: wordOfDial(d.id, d.name), group: path.length > 2 ? path[1] : path.at(-1) ?? '', path, min: d.min, max: d.max, scale: d.scale, keys: item.keys?.[d.id] ?? [], fns: item.fns?.[d.id] ?? [], base: valueOf(item, d.id), fed: fedBy(d.id), show: (v) => said(d, v), at: its.at, of: its.of, from: its.from, to: its.to });
   const textDials = 'sticker' in item && item.sticker ? TEXT_DIALS.filter((d) => d.id !== 'letter' && d.id !== 'line') : TEXT_DIALS;
   if (sel.kind === 'text' && !('nodes' in item && item.nodes)) return textDials.map((d) => lane(d, [])); if (sel.kind === 'audio') return AUDIO_DIALS.map((d) => lane(d, []));
   const words = 'text' in item, all4 = sel.kind === 'whole', out: Lane[] = all4 ? [] : words ? textDials.map((d) => lane(d, ['Text'])) : [...CLIP_DIALS.filter((d) => d.id !== 'volume' || film).map((d) => lane(d, ['Clip'])), ...GRADE_DIALS.map((d) => lane(d, ['Colour', 'Adjust']))], names = new Set<string>();
