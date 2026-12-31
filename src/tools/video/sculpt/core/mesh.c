@@ -69,6 +69,8 @@ void OUT(stroke_begin)(Mesh *m) { if (!m->op) { m->op = NEW(f32, m->cv * 3); m->
 void touch(Mesh *m, u32 i) { if (m->os[i] == m->stroke) return; m->os[i] = m->stroke; m->hit[m->nhit++] = i; m->op[i * 3] = m->p[i * 3]; m->op[i * 3 + 1] = m->p[i * 3 + 1]; m->op[i * 3 + 2] = m->p[i * 3 + 2]; m->on[i * 3] = m->n[i * 3]; m->on[i * 3 + 1] = m->n[i * 3 + 1]; m->on[i * 3 + 2] = m->n[i * 3 + 2]; ((u32 *)m->oc)[i] = ((u32 *)m->c)[i]; m->lay[i] = 0; }
 void moved(Mesh *m, u32 i) { if (m->ts[i] == m->tt) return; m->ts[i] = m->tt; m->tv[m->ntv++] = i; }
 /* Brings normals and boxes up to date with what has moved. */
+/* Says that these points are about to change: their form with 1, their colour with 2. */
+void OUT(touch_some)(Mesh *m, const u32 *l, i32 n, i32 what) { for (i32 k = 0; k < n; k++) { touch(m, l[k]); if (what & 1) moved(m, l[k]); if (what & 2) m->vd[l[k] >> PSHIFT] |= 2; } }
 void OUT(commit)(Mesh *m) {
   i32 n = m->ntv; if (!n) return; u32 t = ++m->tick; f32 *P = m->p;
   for (i32 j = 0; j < n; j++) { u32 i = m->tv[j]; ROUND(m, i, c) { u32 f = c >> 2; if (m->fs[f] == t) continue; m->fs[f] = t; put(m->fn, f, faceway(m, f)); m->bd[f >> BSHIFT] |= 1; } }

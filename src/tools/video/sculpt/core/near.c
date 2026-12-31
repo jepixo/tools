@@ -36,3 +36,5 @@ void OUT(lay_on)(Mesh *m, Mesh *to, const f32 *t, f32 most, i32 how, i32 what, f
     if (what & 2) { touch(m, i); const u32 *c = to->f + f * 4; for (i32 z = 0; z < 3; z++) { f32 s = 0; for (i32 e = 0; e < 4; e++) if (c[e] != NONE) s += to->c[c[e] * 4 + z] * bw[e]; m->c[i * 4 + z] = (u8)hold(m->c[i * 4 + z] + (s - m->c[i * 4 + z]) * k + 0.5f, 0, 255); } m->vd[i >> PSHIFT] |= 2; }
   }
 }
+/* Every face takes the group of the face of the other mesh that its middle is nearest to. */
+void OUT(groups_from)(Mesh *m, Mesh *to) { near_make(to); i32 last = -1; for (i32 f = 0; f < m->nf; f++) { const u32 *q = m->f + f * 4; if (q[0] == NONE) continue; V a = mix(at(m->p, q[0]), at(m->p, q[2]), 0.5f); Near r = nearest(to, a, 1e30f, last); if (r.f >= 0) { m->g[f] = to->g[r.f]; last = r.f; } } }

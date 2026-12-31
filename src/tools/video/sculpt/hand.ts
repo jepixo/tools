@@ -6,6 +6,7 @@ import { ring, type Ink } from './draw';
 import { ACT, FLAG, Form } from './engine';
 import type { Desk, Thing, V } from './desk';
 import { Gizmo } from './gizmo';
+import { Maker, Poser } from './maker';
 
 /** What the hand does: strokes, shapes drawn over the picture, and moving round when it starts on nothing. */
 export interface Host { sight: Sight; cam: Cam; look: (c: Partial<Cam>) => void; redraw: () => void }
@@ -105,23 +106,25 @@ const lent = new WeakMap<object, Map<string, { p: number; w: number; h: number; 
 const alphaIn = (desk: Desk, id: string) => { let l = lent.get(desk.core); if (!l) lent.set(desk.core, (l = new Map())); let a = l.get(id); if (!a) { const d = alphaData(id); if (!d) return undefined; const p = desk.core.x.alloc(d.d.length * 4); desk.core.f(p, d.d.length).set(d.d); l.set(id, (a = { p, w: d.w, h: d.h, signed: !!alphaOf(id)?.signed })); } return a; };
 
 /** What goes on between a touch and the moment the hand lifts. */
-type Doing = { kind: 'stroke'; s: Stroke; queue: Touch[] } | { kind: 'shape'; shape: Shape; use: ShapeUse; pts: [number, number][]; alt: boolean; click: boolean; hit: boolean; group?: number } | { kind: 'look'; how: 'round' | 'pan' | 'zoom'; x: number; y: number; cam: Cam; moved: boolean; shift: boolean } | { kind: 'gizmo' } | { kind: 'size'; what: 'size' | 'z' | 'focal' | 'rgb'; x: number; was: number; at: [number, number] };
+type Doing = { kind: 'stroke'; s: Stroke; queue: Touch[] } | { kind: 'shape'; shape: Shape; use: ShapeUse; pts: [number, number][]; alt: boolean; click: boolean; hit: boolean; group?: number } | { kind: 'look'; how: 'round' | 'pan' | 'zoom'; x: number; y: number; cam: Cam; moved: boolean; shift: boolean } | { kind: 'gizmo' } | { kind: 'make' } | { kind: 'pose' } | { kind: 'size'; what: 'size' | 'z' | 'focal' | 'rgb'; x: number; was: number; at: [number, number] };
 const LINE: Ink['colour'] = [1, 0.62, 0.2, 0.95], DARK: Ink['colour'] = [0, 0, 0, 0.45], ALT: Ink['colour'] = [0.35, 0.75, 1, 0.95];
 export class Hand {
   doing?: Doing; host?: Host; at?: { x: number; y: number; press: number }; keys: Keys = { shift: false, ctrl: false, alt: false, button: 0, buttons: 0 }; private sized?: Doing & { kind: 'size' }; /** Milliseconds the last work took, and how many marks it made: for measuring. */ took = 0;
   readonly gizmo: Gizmo; /** Shift, Ctrl and Alt that are held on the screen, where there are no keys. */ held = { shift: false, ctrl: false, alt: false };
-  constructor(readonly desk: Desk) { this.gizmo = new Gizmo(desk); }
+  /** Sets parts and draws tubes. */ readonly maker: Maker; /** Builds figures out of balls. */ readonly poser: Poser;
+  constructor(readonly desk: Desk) { this.gizmo = new Gizmo(desk); this.maker = new Maker(desk); this.poser = new Poser(desk); }
   private with(k: Keys): Keys { const h = this.held, o = { ...k, shift: k.shift || h.shift, ctrl: k.ctrl || h.ctrl, alt: k.alt || h.alt }; return this.desk.tool.keys === 'bl' && o.ctrl && !o.shift && !h.ctrl ? { ...o, ctrl: false, alt: true } : o; }
   private pt = (t: Touch): Pt => ({ x: t.x, y: t.y, press: t.kind === 'mouse' ? 1 : t.kind === 'touch' && (t.press === 0 || t.press === 1 || t.press === 0.5) ? 1 : clamp(t.press, 0.02, 1) ** (2 ** ((this.desk.tool.firm - 50) / 25)), twist: t.twist });
   pick(x: number, y: number, h: Host): { thing: Thing; far: number; group: number; at: V; way: V; colour: V } | undefined { let best: ReturnType<Hand['pick']>; const r = rayAt(h.sight, x, y); for (const t of this.desk.things) { if (!t.seen) continue; const inv = invert(t.matrix), o = place(inv, r.o as V), d = turnBy(inv, r.d as V), q = t.form.ray(o, d); if (q && (!best || q.far < best.far)) best = { thing: t, far: q.far, group: q.group, at: q.at, way: q.way, colour: q.colour }; } return best; }
   down(t: Touch, k: Keys, h: Host): boolean {
-    k = this.with(k); this.host = h; this.keys = k; const d = this.desk, thing = d.thing; this.at = { x: t.x, y: t.y, press: this.pt(t).press }; if (k.button !== 0) return false; const mode = d.tool.mode; if (mode !== 'draw' && !k.ctrl && this.gizmo.down(h.sight, t.x, t.y, mode, t.kind === 'touch' ? 20 : 9)) { this.doing = { kind: 'gizmo' }; return true; } const got = this.pick(t.x, t.y, h), on = !!got && got.thing === thing && !thing.locked; let b = d.brush();
+    k = this.with(k); this.host = h; this.keys = k; const d = this.desk, thing = d.thing; this.at = { x: t.x, y: t.y, press: this.pt(t).press }; if (k.button !== 0) return false; const mode = d.tool.mode; if (thing?.beads && !k.ctrl) { if (!thing.locked && this.poser.down(thing, t, k, h)) { this.doing = { kind: 'pose' }; return true; } this.doing = { kind: 'look', how: k.alt ? 'pan' : 'round', x: t.x, y: t.y, cam: { ...h.cam }, moved: false, shift: k.shift }; return true; } if (mode !== 'draw' && !k.ctrl && this.gizmo.down(h.sight, t.x, t.y, mode, t.kind === 'touch' ? 20 : 9)) { this.doing = { kind: 'gizmo' }; return true; } const got = this.pick(t.x, t.y, h), on = !!got && got.thing === thing && !thing.locked; let b = d.brush();
     /* Ctrl and Shift together choose what is shown; Ctrl alone masks. */
     if (k.ctrl && k.shift) { const s = d.brush(d.tool.showShape); this.doing = { kind: 'shape', shape: b.shape && b.use !== 'mask' ? b.shape : s.shape!, use: b.shape && b.use !== 'mask' ? b.use! : 'show', pts: [[t.x, t.y]], alt: k.alt, click: true, hit: !!got, group: got?.group }; return true; }
     if (k.ctrl) { if (on && !(b.shape && b.use === 'mask')) return this.stroke(t, d.brush(d.tool.mask), k.alt ? 'unmask' : 'mask', h); const s = b.shape && b.use === 'mask' ? b : d.brush(d.tool.maskShape); this.doing = { kind: 'shape', shape: s.shape!, use: 'mask', pts: [[t.x, t.y]], alt: k.alt, click: true, hit: on }; return true; }
     if (b.shape) { this.doing = { kind: 'shape', shape: b.shape, use: b.use!, pts: [[t.x, t.y]], alt: k.alt, click: true, hit: !!got, group: got?.group }; return true; }
-    if (got && k.alt && got.thing !== thing) { d.active = got.thing.id; d.say(`${got.thing.name} is the one in hand`); return true; }
+    if (got && k.alt && !b.makes && got.thing !== thing) { d.active = got.thing.id; d.say(`${got.thing.name} is the one in hand`); return true; }
     if (mode !== 'draw') { this.doing = { kind: 'look', how: k.alt ? 'pan' : 'round', x: t.x, y: t.y, cam: { ...h.cam }, moved: false, shift: k.shift }; return true; }
+    if (b.makes && !k.shift && this.maker.down(t, k, h, b, this.pt(t).press)) { this.doing = { kind: 'make' }; return true; }
     if (on) { if (k.shift && b.group !== 'Smooth') return this.stroke(t, d.brush(d.tool.smooth), 'smooth', h); return this.stroke(t, b, b.act === 'mask' ? (k.alt ? 'unmask' : 'mask') : 'brush', h, k.alt); }
     this.doing = { kind: 'look', how: k.alt ? 'pan' : 'round', x: t.x, y: t.y, cam: { ...h.cam }, moved: false, shift: k.shift }; return true;
   }
@@ -131,6 +134,7 @@ export class Hand {
     if (q.kind === 'stroke') { q.s.host = h; q.queue.push(...all); if (q.s.brush.stroke === 'grab' || q.s.brush.stroke === 'dragrect' || q.s.brush.stroke === 'dragdot') q.queue = q.queue.slice(-1); }
     else if (q.kind === 'shape') { if (Math.hypot(t.x - q.pts[0][0], t.y - q.pts[0][1]) > 4) q.click = false; q.alt = k.alt; if (this.space && q.pts.length > 1) { const [x, y] = q.pts[q.pts.length - 1], dx = t.x - this.spaceAt![0], dy = t.y - this.spaceAt![1]; q.pts = q.pts.map(([a, b]) => [a + dx, b + dy]); this.spaceAt = [t.x, t.y]; void x; void y; } else if (q.shape === 'lasso') { for (const p of all) q.pts.push([p.x, p.y]); } else q.pts = [q.pts[0], [t.x, t.y]]; }
     else if (q.kind === 'look') { const dx = t.x - q.x, dy = t.y - q.y; if (Math.hypot(dx, dy) > 3) q.moved = true; if (!q.moved) return; const c = q.cam, s = h.sight; if (q.how === 'round') { let round = c.round - dx * 0.4, up = c.up + dy * 0.4; if (k.shift) { round = Math.round(round / 45) * 45; up = Math.round(up / 45) * 45; } h.look({ round, up: clamp(up, -90, 90), through: false }); } else { const m = (c.far * s.tall * 2) / s.h; h.look({ at: add(add(c.at as V, s.x as V, -dx * m), s.y as V, dy * m), through: false }); } }
+    else if (q.kind === 'make') this.maker.move(all.map((x) => ({ x: x.x, y: x.y, press: this.pt(x).press })), h, k.shift); else if (q.kind === 'pose') this.poser.move(t.x, t.y, h);
     else if (q.kind === 'gizmo') this.gizmo.move(h.sight, t.x, t.y, this.desk.tool.mode, k.shift); h.redraw();
   }
   private space = false; private spaceAt?: [number, number];
@@ -139,7 +143,7 @@ export class Hand {
   up(k: Keys, h: Host, gone = false) {
     k = this.with(k); const q = this.doing; this.host = h; this.doing = undefined; this.keys = { ...k, buttons: 0 }; if (!q) return;
     if (q.kind === 'stroke') { if (!gone) { for (const t of q.queue) q.s.move(this.pt(t)); q.s.end(); } const b = q.s, tap = !gone && b.marks <= 1 && Math.hypot(b.last!.x - b.from.x, b.last!.y - b.from.y) < 3; b.close(gone || (tap && b.how !== 'brush' && b.how !== 'smooth')); if (tap && (b.how === 'mask' || b.how === 'unmask') && this.desk.thing && this.desk.brush().act !== 'mask') this.desk.masks(this.desk.thing, b.how === 'mask' ? 'Blur mask' : 'Sharpen mask', (m) => this.desk.core.x.mask(m, b.how === 'mask' ? 3 : 4, 1, 0, 0)); }
-    else if (q.kind === 'shape' && !gone) this.shape(q, h); else if (q.kind === 'gizmo') this.gizmo.up(this.desk.tool.mode, gone); h.redraw();
+    else if (q.kind === 'shape' && !gone) this.shape(q, h); else if (q.kind === 'gizmo') this.gizmo.up(this.desk.tool.mode, gone); else if (q.kind === 'make') this.maker.up(gone); else if (q.kind === 'pose') this.poser.up(gone); h.redraw();
   }
   private pv(t: Thing, h: Host) { return times4(h.sight.vp, t.matrix); }
   private outline(q: Doing & { kind: 'shape' }): [number, number][] { const [a, b] = [q.pts[0], q.pts[q.pts.length - 1]]; if (q.shape === 'rect') return [a, [b[0], a[1]], b, [a[0], b[1]]]; if (q.shape === 'circle') { const r = Math.hypot(b[0] - a[0], b[1] - a[1]); return Array.from({ length: 64 }, (_, i) => [a[0] + Math.cos((i / 64) * 6.28319) * r, a[1] + Math.sin((i / 64) * 6.28319) * r]); } return q.pts; }
@@ -181,6 +185,7 @@ export class Hand {
   ink(h: Host): { lines: Ink[]; tint?: { pts: [number, number][]; colour: [number, number, number, number] } } {
     const q = this.doing, d = this.desk, t = d.tool, b = d.brush(), k = this.keys, l: Ink[] = [], at = this.sized ? { x: this.sized.at[0], y: this.sized.at[1], press: 1 } : this.at;
     if (q?.kind === 'shape') { const c = q.alt ? ALT : LINE, p = q.shape === 'curve' ? [q.pts[0], q.pts[q.pts.length - 1]] : this.outline(q), n = p.length, closed = q.shape !== 'curve'; if (n > 1 && !q.click) { for (let i = 0; i < (closed ? n : n - 1); i++) l.push({ a: p[i], b: p[(i + 1) % n], colour: DARK, wide: 3 }); for (let i = 0; i < (closed ? n : n - 1); i++) l.push({ a: p[i], b: p[(i + 1) % n], colour: c, wide: 1.5 }); return { lines: l, tint: { pts: q.shape === 'curve' ? this.side(q) : p, colour: [...(c.slice(0, 3) as V), 0.13] as [number, number, number, number] } }; } return { lines: l }; }
+    if (d.thing?.beads) return { lines: q?.kind === 'look' ? l : this.poser.ink(d.thing, at, h) }; if (q?.kind === 'make') return { lines: l };
     if (t.mode !== 'draw' && !k.ctrl) return { lines: this.gizmo.ink(h.sight, t.mode) };
     if (!at || q?.kind === 'look') return { lines: l }; const thing = d.thing; if (!thing) return { lines: l }; const busy = q?.kind === 'stroke', mask = busy ? q.s.how === 'mask' || q.s.how === 'unmask' : k.ctrl, smooth = busy ? q.s.how === 'smooth' : k.shift && !k.ctrl, colour: Ink['colour'] = mask ? [0.95, 0.85, 0.3, 0.95] : smooth ? ALT : k.alt || t.sub ? [0.45, 0.8, 1, 0.95] : LINE; if (b.shape && !busy) { l.push({ a: [at.x - 8, at.y], b: [at.x + 8, at.y], colour }, { a: [at.x, at.y - 8], b: [at.x, at.y + 8], colour }); return { lines: l }; }
     const r = rayAt(h.sight, at.x, at.y), inv = invert(thing.matrix), hit = busy && q.s.held ? undefined : thing.form.ray(place(inv, r.o as V), turnBy(inv, r.d as V)), R = t.fixed && hit ? t.world / scaleAt(h.sight, place(thing.matrix, hit.at)) : t.size, f = ((1 - (b.focal ?? 0) / 100) / 2) * R; const c: Ink['colour'] = hit || busy ? colour : [0.7, 0.7, 0.7, 0.55];

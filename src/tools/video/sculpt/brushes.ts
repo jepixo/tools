@@ -10,13 +10,13 @@ export type Fall = 'smooth' | 'dome' | 'tip' | 'cone' | 'flat' | 'plateau' | 'ne
 export const FALLS: Record<Fall, { name: string; at: (t: number) => number }> = {
   smooth: { name: 'Smooth', at: (t) => 1 - t * t * (3 - 2 * t) }, dome: { name: 'Dome', at: (t) => Math.sqrt(Math.max(0, 1 - t * t)) }, tip: { name: 'Sharp', at: (t) => (1 - t) ** 2 }, needle: { name: 'Needle', at: (t) => (1 - t) ** 4 }, cone: { name: 'Straight', at: (t) => 1 - t }, plateau: { name: 'Plateau', at: (t) => (t < 0.55 ? 1 : 1 - ((t - 0.55) / 0.45) ** 2 * (3 - 2 * ((t - 0.55) / 0.45))) }, flat: { name: 'Flat', at: (t) => (t < 0.94 ? 1 : (1 - t) / 0.06) },
 };
-export type Group = 'Build' | 'Move' | 'Cut in' | 'Flatten' | 'Surface' | 'Smooth' | 'Paint' | 'Shape';
+export type Group = 'Build' | 'Move' | 'Cut in' | 'Flatten' | 'Surface' | 'Smooth' | 'Paint' | 'Add' | 'Shape';
 /** What a shape drawn on the screen is for. */
 export type Shape = 'rect' | 'circle' | 'lasso' | 'curve';
 export type ShapeUse = 'mask' | 'show' | 'clip' | 'trim' | 'slice';
 export interface Brush {
   id: string; name: string; /** Two letters after B. */ keys: string; /** Other words people look for it by. */ also?: string; group: Group; what: string;
-  act: Act | 'paint' | 'mask' | 'blur' | 'clone'; stroke: Stroke; fall: Fall; /** How strong it is at first, from 0 to 100. */ z: number; /** How much of the radius it moves at 100 in one go. */ k: number;
+  act: Act | 'paint' | 'mask' | 'blur' | 'clone' | 'make'; /** Makes something new instead of working the clay. */ makes?: 'insert' | 'tube' | 'strap' | 'beads'; stroke: Stroke; fall: Fall; /** How strong it is at first, from 0 to 100. */ z: number; /** How much of the radius it moves at 100 in one go. */ k: number;
   /** How far apart marks are, as a part of the radius. */ gap?: number; focal?: number; alpha?: string; /** The mark turns with the stroke. */ turns?: boolean; /** Each mark is turned by chance. */ spin?: boolean; /** Digs by itself; Alt raises. */ digs?: boolean;
   /** How deep it sits. */ deep?: number; sample?: number; up?: number; down?: number; pinch?: number; lift?: number; times?: number; grain?: number; square?: boolean; aflat?: number; line?: boolean; /** Looks at the surface as it is now and not as it was when the stroke began. */ builds?: boolean; /** The plane stays where the stroke began. */ still?: boolean; topo?: boolean; before?: boolean; edges?: boolean; back?: number; wrap?: boolean; /** Works from what a pen presses. */ press?: { size?: number; z?: number };
   shape?: Shape; use?: ShapeUse;
@@ -81,6 +81,11 @@ export const BRUSHES: Brush[] = [
   b('mottle', 'Mottle', 'MM', 'Paint', 'paint', 'Specks in slightly different colours, for skin', { z: 0, stroke: 'colours', alpha: 'warts', fall: 'plateau', gap: 0.35, spin: true }),
   b('blur', 'Blend Colours', 'BC', 'Paint', 'blur', 'Lets colours run into each other', { z: 0, builds: true, gap: 0.15 }),
   b('maskpen', 'Mask', 'MP', 'Paint', 'mask', 'Holds what it covers. Ctrl does this with every other brush', { also: 'maskpen', z: 100, fall: 'plateau' }),
+
+  b('insert', 'Set a Part', 'IP', 'Add', 'make', 'Pull a part out of the clay, as large as you pull it. With Alt it cuts out when things are joined', { also: 'insert mesh imm', makes: 'insert', z: 0, press: {} }),
+  b('tube', 'Tube', 'TU', 'Add', 'make', 'Draws a tube over the clay and past it, for horns, hair and cables', { also: 'curve tube', makes: 'tube', z: 0, press: { size: 1 } }),
+  b('strap', 'Strap', 'SB', 'Add', 'make', 'Draws a flat band that lies on the clay', { also: 'curve strap belt', makes: 'strap', z: 0, press: {} }),
+  b('beads', 'Row of Parts', 'RP', 'Add', 'make', 'Sets one part after the other along a line', { also: 'curve chain beads multi', makes: 'beads', z: 0, press: { size: 1 } }),
 
   ...([['mask', 'Mask', 'M'], ['show', 'Show', 'S'], ['clip', 'Clip', 'C'], ['trim', 'Trim', 'T'], ['slice', 'Slice', 'K']] as const).flatMap(([use, name, k]) => ([['rect', 'Box', 'R'], ['circle', 'Circle', 'C'], ['lasso', 'Lasso', 'L'], ['curve', 'Line', 'U']] as const).filter(([s]) => use !== 'show' || s !== 'curve').map(([shape, word, l]) => b(`${use}-${shape}`, `${name} ${word}`, `${k}${l}`, 'Shape', 'mask', { mask: 'Holds what the shape covers', show: 'Shows only what the shape covers; with Alt hides it', clip: 'Presses what is outside flat onto the shape', trim: 'Cuts off what is outside and closes the cut', slice: 'Cuts new edges and groups along the shape' }[use], { shape, use, also: `${{ mask: 'mask', show: 'select', clip: 'clip', trim: 'trim', slice: 'slice knife' }[use]}${shape}` }))),
 ];
