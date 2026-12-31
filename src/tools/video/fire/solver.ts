@@ -156,7 +156,7 @@ export class Solver {
     for (let g = this.n; ; g = gridOf(g.n.map((x) => x / 2) as V3)) { this.levels.push({ g, p: card.pair(g.w, g.h, 'rg32') }); if (g.n.some((x) => x % 2 || x <= 4)) break; }
   }
   /** Smoke, heat, fuel and flame in each fine cube. */
-  get smoke() { return this.d.a; } get flow() { return this.v.a; }
+  get smoke() { return this.d.a; } /** How fast the air is in the middle of each cube, in cubes a second. */ get air() { return this.mid; } get flow() { return this.v.a; }
   /** Bytes it takes up on the graphics card. */
   get bytes() { return (this.n.w * this.n.h * 5 + this.m.w * this.m.h * 3) * 8 + this.levels.reduce((a, l) => a + l.g.w * l.g.h * 16, 0); }
   /** Counts how often it began anew, so that nobody takes step 30 of now for step 30 of before a change. */ life = 0;
