@@ -1,4 +1,4 @@
-import { clamp } from '../media/kit';
+import { clamp } from '../media/small';
 import { mp4, ogg, webm, type Film, type Heard, type Packet } from './mux';
 
 export const RATE = 48000;

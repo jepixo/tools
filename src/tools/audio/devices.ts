@@ -1,5 +1,5 @@
 import { HUE } from '../../app/ToolIcon';
-import { uid } from '../media/kit';
+import { uid } from '../media/small';
 import type { Moving } from './auto';
 import { toAmp } from './dsp';
 import workletUrl from './dsp.worklet.js?url&no-inline';

@@ -1,5 +1,5 @@
 import { getAudioContext } from '../../utils/audioCore';
-import { Clock, uid } from '../media/kit';
+import { Clock, uid } from '../media/small';
 import { allAt, anyMoving, boostAt, deviceAt, masterAt, shiftOf, trackAt, varied, type Moving } from './auto';
 import { KINDS, Unit, freshOf, newDevice, origin, ready, setEase, setPen, tempo, turn, type Device } from './devices';
 import { loudness, meter, toAmp } from './dsp';

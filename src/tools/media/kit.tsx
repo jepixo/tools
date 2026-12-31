@@ -6,21 +6,13 @@ import type { Theme } from '../../app/theme';
 import { LanguageSwitcher, useI18n } from '../../i18n';
 import { cx } from '../../ui';
 import './mediaStudio.css';
-import { clamp, uid } from './small';
+import { Clock, clamp, peaksOf, uid } from './small';
 import { Select } from './Select';
 import { HomeMenu } from './HomeMenu';
 
-export { clamp, uid };
+export { Clock, clamp, peaksOf, uid };
 
 
-/** The playhead. It moves on every frame, so only what shows it listens to it and the rest of the studio stays still. */
-export class Clock {
-  t = 0;
-  private subs = new Set<() => void>();
-  set(t: number) { if (t === this.t) return; this.t = t; this.subs.forEach((f) => f()); }
-  sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
-  get = () => this.t;
-}
 export const useClock = (c: Clock) => useSyncExternalStore(c.sub, c.get);
 
 /** Undo and redo. Edits with the same tag in quick succession, such as one drag of a slider, are one step. */
@@ -213,14 +205,6 @@ export const Wave: React.FC<{ peaks: Float32Array; rate: number; from: number; t
   return <canvas ref={ref} className="ms-wave" aria-hidden />;
 };
 
-export function peaksOf(buffer: AudioBuffer, rate: number): Float32Array {
-  const step = buffer.sampleRate / rate, out = new Float32Array(Math.ceil(buffer.length / step));
-  for (let ch = 0; ch < Math.min(2, buffer.numberOfChannels); ch++) {
-    const d = buffer.getChannelData(ch);
-    for (let i = 0; i < out.length; i++) { let top = out[i]; for (let j = Math.floor(i * step), end = Math.min(d.length, Math.floor((i + 1) * step)); j < end; j++) { const v = Math.abs(d[j]); if (v > top) top = v; } out[i] = top; }
-  }
-  return out;
-}
 
 /** How far out a timeline can go: far enough to see all of it, however long it is. */
 export const widest = (total: number, usual: number) => Math.min(usual, 240 / Math.max(1, total));

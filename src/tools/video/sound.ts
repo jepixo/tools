@@ -6,7 +6,7 @@ import { ampOf, mixdown, ring, stretched, type Piece, type Project as Desk, type
 import { fileOf } from '../audio/keep';
 import { wav } from '../audio/dsp';
 import { tapOf, type Tap } from '../media/listen';
-import { peaksOf, uid } from '../media/kit';
+import { peaksOf, uid } from '../media/small';
 import { moveKeys, type Fn, type Key } from '../media/keys';
 import { RATE, paced, speaks } from './film';
 import { within } from '../media/links';

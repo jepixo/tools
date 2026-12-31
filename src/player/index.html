@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#000000" />
+    <title>Game</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.png" />
+    <link rel="apple-touch-icon" href="./icon.png" />
+    <style>
+      @font-face { font-family: 'Lexend'; src: url('./fonts/Lexend-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+      @font-face { font-family: 'Lexend'; src: url('./fonts/Lexend-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+      @font-face { font-family: 'Lexend'; src: url('./fonts/Lexend-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+      @font-face { font-family: 'Lexend'; src: url('./fonts/Lexend-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+      @font-face { font-family: 'Lexend'; src: url('./fonts/Lexend-ExtraBold.ttf') format('truetype'); font-weight: 800; font-display: swap; }
+      html, body { margin: 0; height: 100%; background: #000; overscroll-behavior: none; overflow: hidden; }
+      #wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; color: #fff; font: 400 16px system-ui, sans-serif; text-align: center; padding: 20px; }
+      #wait button { min-width: 150px; min-height: 54px; border: 0; border-radius: 16px; background: #fff; color: #14161a; font: 600 18px system-ui, sans-serif; cursor: pointer; }
+      #wait h1 { margin: 0; font-size: clamp(26px, 7vmin, 56px); }
+    </style>
+  </head>
+  <body>
+    <div id="wait" role="status">Loading</div>
+    <div id="game"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

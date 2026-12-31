@@ -1,6 +1,6 @@
 import { decodeAudioFile } from '../../utils/audioCore';
 import { SOUND, openSound, packSound, sizeOfSound } from '../media/keepSound';
-import { uid } from '../media/kit';
+import { uid } from '../media/small';
 import type { Keys, Fns } from '../media/keys';
 import type { Op } from '../media/merge';
 import type { Pack } from '../media/vault';

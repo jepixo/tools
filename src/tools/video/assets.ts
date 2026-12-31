@@ -1,5 +1,5 @@
 import { decodeAudioFile } from '../../utils/audioCore';
-import { peaksOf, uid } from '../media/kit';
+import { peaksOf, uid } from '../media/small';
 import { extras } from '../media/open';
 import { PEAKS, type Asset } from './model';
 

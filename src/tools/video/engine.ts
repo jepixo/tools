@@ -6,7 +6,7 @@ import { RATE, fade, film, gifOf, song, stillsOf } from './film';
 import { wavOf } from '../audio/dsp';
 import { deskOf, mixed, routeOf, voicedOf, type Reels } from './sound';
 import { getAudioContext } from '../../utils/audioCore';
-import { Clock, clamp } from '../media/kit';
+import { Clock, clamp } from '../media/small';
 import { frameAt } from '../media/open';
 import type { Baked, Shot } from './fire/fires';
 import { papers } from './cloth/own';

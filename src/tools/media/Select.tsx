@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { cx } from '../../ui';
-import { clamp } from './kit';
+import { clamp } from './small';
 
 type Value = string | number;
 /** A value with its name. A plain string is a heading. */

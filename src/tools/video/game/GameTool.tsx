@@ -19,12 +19,14 @@ import { takeWay, useWay } from '../mesh/ways';
 import { speak3 } from '../mesh/words';
 import { halt, start as begin, useLive } from './live';
 import { STARTS, begun } from './starts';
+import { GameExport, saveGame } from './Export';
+import { ExportBody } from '../Export';
 import { GAME_WAYS } from './ways';
 import '../mesh/solid.css';
 import './game.css';
 
 const MINE = ['play', 'view3d', 'outline3d', 'props3d', 'script3d', 'nodes', 'output', 'keys3d', 'curves'], NAMES: Record<string, string> = { player: 'Screen', timeline: 'Layers', library: 'Files' };
-const PANELS: Record<string, Editor> = (() => { const all: Record<string, Editor> = { ...EDITORS, curves: CURVES3 }, order = [...MINE.filter((k) => k in all), ...Object.keys(all).filter((k) => !MINE.includes(k))]; return Object.fromEntries(order.map((k) => [k, { ...all[k], ...(NAMES[k] && { name: NAMES[k] }), ...(MINE.includes(k) && { group: 'Game' }) }])); })();
+const PANELS: Record<string, Editor> = (() => { const all: Record<string, Editor> = { ...EDITORS, curves: CURVES3 }, order = [...MINE.filter((k) => k in all), ...Object.keys(all).filter((k) => !MINE.includes(k))]; all.export = { ...all.export, Body: () => <div className="gs-export"><GameExport /><ExportBody /></div> }; return Object.fromEntries(order.map((k) => [k, { ...all[k], ...(NAMES[k] && { name: NAMES[k] }), ...(MINE.includes(k) && { group: 'Game' }) }])); })();
 const layouts = GAME_WAYS.map((w) => ({ id: w.id, spaces: () => w.spaces().filter((x) => leavesOf(x.root).every((l) => l.kind in PANELS)) }));
 const KEEP = 'jpxo_game_way', kept = () => { try { return localStorage.getItem(KEEP) ?? ''; } catch { return ''; } }, keep = (id: string) => { try { localStorage.setItem(KEEP, id); } catch { /* private window */ } takeWay(id); };
 /** The row of keys on a phone. */
@@ -37,7 +39,7 @@ const Inside: React.FC = () => { useEffect(() => () => halt(), []); return <Agen
 /** The Game Studio: the 3D Studio and the Video Studio with a play button. A game is a project like any other, and everything the other studios make can be in it. */
 export const GameTool: React.FC<ToolContextProps> = (p) => {
   const was = useMemo(() => { const { way } = solid(), mine = kept(); takeWay(GAME_WAYS.some((w) => w.id === mine) ? mine : GAME_WAYS[0].id); return way; }, []), way = useWay(), now = GAME_WAYS.some((w) => w.id === way.id) ? way.id : GAME_WAYS[0].id;
-  const own = useMemo((): Own => ({ id: 'game-studio', name: 'Game Studio', hue: HUE.green, className: 'is-3d is-game', theme: { key: 'jpxo_3d_theme', first: 'dark' }, layouts, now, editors: PANELS, main: 'view3d', rest: 'props3d', untitled: 'Untitled game', blind: ['output', 'view3d', 'outline3d', 'props3d', 'keys3d', 'script3d', 'curves', 'timeline', 'library', 'project', 'export'], start: () => begun(STARTS.at(-1)!).nodes, untouched, Keys, Inside, pick: <WayPick ways={GAME_WAYS} now={now} onPick={keep} note="Panels, mouse and keys change. Your game stays as it is." /> }), [now]);
+  const own = useMemo((): Own => ({ id: 'game-studio', name: 'Game Studio', hue: HUE.green, className: 'is-3d is-game', theme: { key: 'jpxo_3d_theme', first: 'dark' }, layouts, now, editors: PANELS, main: 'view3d', rest: 'props3d', untitled: 'Untitled game', blind: ['output', 'view3d', 'outline3d', 'props3d', 'keys3d', 'script3d', 'curves', 'timeline', 'library', 'project', 'export'], save: (s) => void saveGame(s), start: () => begun(STARTS.at(-1)!).nodes, untouched, Keys, Inside, pick: <WayPick ways={GAME_WAYS} now={now} onPick={keep} note="Panels, mouse and keys change. Your game stays as it is." /> }), [now]);
   speak3(way.axes); useEffect(() => { speak3(way.axes); return () => speak3(); }, [way]); useEffect(() => () => takeWay(was), [was]);
   return <VideoStudioTool {...p} own={own} />;
 };

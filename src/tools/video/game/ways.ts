@@ -14,6 +14,7 @@ export const GAME_WAYS: Way[] = [
     { id: 'move', name: 'Animate', root: split('x', 0.77, split('y', 0.62, view(), split('y', 0.5, line(), leaf('curves'))), split('y', 0.4, tree(), props())) },
     { id: 'words', name: 'Screen', root: split('y', 0.66, split('x', 0.2, files(), split('x', 0.7, leaf('player'), leaf('props'))), film()) },
     { id: 'play', name: 'Play', root: split('x', 0.72, play(), split('y', 0.5, out(), props('game'))) },
+    { id: 'export', name: 'Export', root: split('x', 0.36, leaf('export'), play()) },
   ] },
   { id: 'g.assets', name: 'Assets', like: 'Unity', about: 'View and game side by side, your files along the bottom. Alt and the mouse turn the view. Y is up.', hands: { orbit: 'alt', tool: 'move', add: 'shift' }, axes: Y_UP, keys: { ...maya.keys, any: shared, object: { ...maya.keys.object, ...copy } }, spaces: () => [
     { id: 'default', name: 'Build', root: split('x', 0.77, split('y', 0.68, split('x', 0.22, tree(), view()), split('x', 0.6, files(), out())), props()) },
@@ -22,6 +23,7 @@ export const GAME_WAYS: Way[] = [
     { id: 'move', name: 'Animate', root: split('x', 0.77, split('y', 0.6, split('x', 0.22, tree(), view()), split('x', 0.5, line(), leaf('curves'))), props()) },
     { id: 'words', name: 'Screen', root: split('y', 0.66, split('x', 0.2, files(), split('x', 0.7, leaf('player'), leaf('props'))), film()) },
     { id: 'play', name: 'Play', root: split('x', 0.72, play(), split('y', 0.5, out(), props('game'))) },
+    { id: 'export', name: 'Export', root: split('x', 0.36, leaf('export'), play()) },
   ] },
   { id: 'g.levels', name: 'Levels', like: 'Unreal', about: 'A wide view with the outliner and details beside it, and a big graph for the rules. Alt and the mouse turn the view. Z is up.', hands: { orbit: 'alt', tool: 'move', add: 'shift' }, axes: Z_UP, keys: { ...maya.keys, any: shared, object: { ...maya.keys.object, ...copy } }, spaces: () => [
     { id: 'level', name: 'Level', root: split('x', 0.79, split('y', 0.74, view(), files()), split('y', 0.38, tree(), props())) },
@@ -30,6 +32,7 @@ export const GAME_WAYS: Way[] = [
     { id: 'move', name: 'Animate', root: split('x', 0.79, split('y', 0.62, view(), split('y', 0.5, line(), leaf('curves'))), split('y', 0.38, tree(), props())) },
     { id: 'words', name: 'Screen', root: split('y', 0.66, split('x', 0.2, files(), split('x', 0.7, leaf('player'), leaf('props'))), film()) },
     { id: 'play', name: 'Play', root: split('x', 0.72, play(), split('y', 0.5, out(), props('game'))) },
+    { id: 'export', name: 'Export', root: split('x', 0.36, leaf('export'), play()) },
   ] },
 ];
 for (const w of GAME_WAYS) if (!MORE.some((x) => x.id === w.id)) MORE.push(w);
