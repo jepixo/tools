@@ -6,6 +6,7 @@ import { drop } from '../../src/tools/video/physics/falls';
 import { ready as load } from '../../src/tools/video/physics/film';
 import { makeSolver } from '../../src/tools/video/physics/solver';
 import { Game, Store, check, type Stage } from '../../src/tools/video/game/play';
+import { STARTS, begun } from '../../src/tools/video/game/starts';
 import { Pad } from '../../src/tools/video/game/pad';
 import { mapOf, worldOf } from '../../src/tools/video/mesh/nodes';
 import type { ColourNode } from '../../src/tools/video/nodes';
@@ -17,7 +18,7 @@ const thing = (id: string, v: V, ins: Record<string, string> = {}, more: Partial
 const FLOOR = thing('Floor', { kind: 5, size: [90, 1, 90] });
 const layer = (l: ColourNode[], ins: Record<string, string> = {}, more: object = {}) => ({ id: 'whole', nodes: [...l, node('scene', 'scene3d', {}, { ...Object.fromEntries(l.filter((n) => n.op === 'object3d').map((n, i) => [`t${i + 1}`, `${n.id}:t`])), ...ins }, { out: true })], ...more }) as unknown as Layer;
 /** Plays a layer, and tells what came of it. */
-const play = async (x: Layer, store = new Store()) => { const said: string[] = [], bad: string[] = [], did: string[] = [], pad = new Pad(), stage: Stage = { touch: false, sound: (n) => did.push(`sound ${n}`), hush: () => {}, go: (n) => did.push(`go ${n ?? ''}`), end: (n) => did.push(`end ${n ?? ''}`), print: (s, b) => (b ? bad : said).push(s), say: (s) => did.push(`say ${s}`) }; const g = new Game(x, 'scene', pad, store, stage, await makeSolver()); let t = 0; const nodes = () => still(g.raw as unknown as Clip, t).nodes!; return { g, pad, store, said, bad, did, nodes, go: (s: number) => { const end = t + s; while (t < end - 1e-9) { t = Math.min(end, t + 1 / 60); nodes(); } }, at: (id: string) => { const l = nodes(), n = mapOf(l).get(id); if (!n || n.off) return undefined; const m = worldOf(l, n); return [m[9], m[10], m[11]]; } }; };
+const play = async (x: Layer, store = new Store(), scene = 'scene') => { const said: string[] = [], bad: string[] = [], did: string[] = [], pad = new Pad(), stage: Stage = { touch: false, sound: (n) => did.push(`sound ${n}`), hush: () => {}, go: (n) => did.push(`go ${n ?? ''}`), end: (n) => did.push(`end ${n ?? ''}`), print: (s, b) => (b ? bad : said).push(s), say: (s) => did.push(`say ${s}`) }; const g = new Game(x, scene, pad, store, stage, await makeSolver()); let t = 0; const nodes = () => still(g.raw as unknown as Clip, t).nodes!; return { g, pad, store, said, bad, did, nodes, go: (s: number) => { const end = t + s; while (t < end - 1e-9) { t = Math.min(end, t + 1 / 60); nodes(); } }, at: (id: string) => { const l = nodes(), n = mapOf(l).get(id); if (!n || n.off) return undefined; const m = worldOf(l, n); return [m[9], m[10], m[11]]; } }; };
 /** Runs steps of a script and gives what they print. */
 const run = async (body: string, rest = '') => { const p = await play(layer([thing('It', { pos: [0, 0, 0] }, { acts: 'c:s' }), code('c', `extends Node3D\n${rest}\nfunc _ready():\n${body.split('\n').map((l) => `\t${l}`).join('\n')}\n`)])); p.go(0.05); if (p.bad.length) throw new Error(p.bad.join('\n')); return p.said; };
 test.describe.configure({ mode: 'default' });
@@ -130,4 +131,14 @@ func _hit(what):
 });
 test('a script opens a door, sets any slider, and what is moved pushes', async () => {
   const p = await play(layer([FLOOR, thing('Door', { pos: [0, 0, 0], size: [1, 2, 0.2] }, { acts: 'c:s' }), thing('Ball', { kind: 1, pos: [1.2, 0, 0] }, { body: 'b:b' }), node('b', 'body3d'), code('c', 'extends Node3D\nfunc _process(d):\n\tif position.x < 1.0:\n\t\tposition.x += d\n\t$"../scene".slide("Exposure", 2.0)\n')])); p.go(1.5); expect(p.at('Door')![0]).toBeCloseTo(1, 1); expect(p.at('Ball')![0]).toBeGreaterThan(1.6); expect(p.nodes().find((n) => n.id === 'scene')!.v['s.scene3d.expo']).toBe(2); expect(p.bad).toEqual([]);
+});
+test('the games that come with it begin, can be steered, and say nothing wrong', async () => {
+  for (const s of STARTS) {
+    const made = begun(s), p = await play({ id: 'whole', nodes: made.nodes, nums: [] } as unknown as Layer, new Store(), made.nodes.find((n) => n.op === 'scene3d')!.id), of = (name: string) => made.nodes.find((n) => n.name === name)!.id; p.go(0.6); expect(p.bad, s.name).toEqual([]);
+    if (s.id === 'islands') { const a = p.at(of('Player'))!; expect(a[1]).toBeGreaterThan(0.4); expect(a[1]).toBeLessThan(0.75); p.pad.press('KeyW'); p.go(0.9); const b = p.at(of('Player'))!; expect(b[2]).toBeLessThan(a[2] - 2.5); expect(p.store.get('rings')).toBe(1); expect(p.at(of('Ring 1'))).toBeUndefined(); p.go(4); expect(p.at(of('Player'))![1]).toBeGreaterThan(-6); const lift = p.at(of('Lift'))![2]; p.go(1.5); expect(Math.abs(p.at(of('Lift'))![2] - lift)).toBeGreaterThan(0.4); }
+    if (s.id === 'marble') { const a = p.at(of('Marble'))!; p.pad.press('KeyD'); p.go(0.6); expect(p.at(of('Marble'))![0]).toBeGreaterThan(a[0] + 0.3); expect(p.store.get('time')).toBeGreaterThan(0.8); }
+    if (s.id === 'cans') { p.pad.press('KeyF'); p.go(0.05); p.pad.lift('KeyF'); p.go(2.5); expect(p.store.get('balls')).toBe(11); expect(p.store.get('down') ?? 0, 'cans that fell').toBeGreaterThan(0); }
+    if (s.id === 'plain') { p.pad.press('KeyD'); p.go(1); expect(p.at(of('Player'))![0]).toBeGreaterThan(1.2); }
+    expect(p.bad, s.name).toEqual([]);
+  }
 });
