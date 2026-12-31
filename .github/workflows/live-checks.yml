@@ -7,7 +7,7 @@ jobs:
   run:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { include: [{ name: stage-m, os: macos-15, what: 'studio/live-film', grep: 'film stage' }, { name: still, os: ubuntu-latest, what: 'studio/live.spec', grep: 'in space|flies' }, { name: rest, os: ubuntu-latest, what: 'studio/live.spec', grep: 'every way|green wall|Move' }, { name: space, os: ubuntu-latest, what: 'studio/space.spec', grep: '.' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: why1, os: ubuntu-latest, what: 'studio/live-why', grep: 'neither|kin' }, { name: why2, os: ubuntu-latest, what: 'studio/live-why', grep: 'rests|both' }, { name: why3, os: macos-15, what: 'studio/live-why', grep: 'why' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
