@@ -1,4 +1,5 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
+import { wordFor, wordOfDial } from './mesh/words';
 import { IconLogout2, IconMathFunction, IconPlugConnected, IconPlugConnectedX, IconTimeline } from '@tabler/icons-react';
 import { cx } from '../../ui';
 import { type Acts } from '../media/Ctx';
@@ -92,7 +93,7 @@ const shadeLines = (n: ColourNode, x: Layer): Line[] => {
   if (sh.show === 'ramp') { const count = Math.round(nodeValue(n, more.n.id)), i = Math.min(count - 1, Number([...open].find((k) => k.startsWith('stop:'))?.slice(5) ?? 0)), dye = ['r', 'g', 'b'].map((k) => more[k + i]), on = open.has('dye'); l.push({ shade: 'ramp', id: String(i), name: 'Stops', rows: 3, dials: Object.values(more) }, { dial: full(more[`p${i}`]) }, { shade: 'dye', id: 'dye', name: 'Colour', rows: 1, dials: dye, open: on }, ...(on ? dye.map((d) => ({ dial: full(d) })) : []), { dial: full(more[`a${i}`]) }); }
   if (sh.show === 'text') for (const [k, name, rest] of says) if (!sh.ins.some((i) => i.id === k && i.t === 't')) l.push({ shade: 'say', id: k, name, rows: 1, say: [k, rest ?? ''] });
   for (const i of ins) { if (!i.fold) { l.push(...own(i)); continue; } if (done.has(i.fold)) continue; done.add(i.fold); const id = `fold:${i.fold}`, mine = ins.filter((q) => q.fold === i.fold), on = open.has(id), dials = mine.flatMap((q) => sockDials(sh.id, q)); l.push({ shade: 'fold', id, name: i.fold, rows: 1, open: on, dials, holds: mine.map((q) => q.id), used: mine.some((q) => !!wireOf(n, q.id)) || dials.some(used) }); if (on) l.push(...mine.flatMap(own)); }
-  return l;
+  return l.map((x) => (x.dial ? ({ ...x, dial: { ...x.dial, name: wordOfDial(x.dial.id, x.dial.name) } } as Line) : 'shade' in x && x.shade !== 'out' ? { ...x, name: wordFor(sh.id, x.id, x.name) } : x));
 };
 /** How far down the socket of a shader node is. */
 export const sockTop = (l: Line[], id: string, out = false) => { let y = 0; for (const x of l) { if (isShade(x) ? (out ? x.shade === 'out' && x.id === id : (x.shade === 'in' && x.id === id) || (x.shade === 'fold' && !x.open && x.holds!.includes(id))) : !out && !!x.dial && 'sock' in x && x.sock?.id === id) return y + ROW / 2; y += (x.dial ? 1 : x.rows) * ROW; } return -1; };
