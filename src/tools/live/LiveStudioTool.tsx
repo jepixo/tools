@@ -14,7 +14,7 @@ import { Director } from './director';
 import { LiveContext, fitWas, useOuts, type Stage } from './live';
 import { Outs } from './outs';
 import { EDITORS, ship } from './panels';
-import { PLACES, greenOut, isGreen, placed } from './sets';
+import { PLACES, nextEye, greenOut, isGreen, placed } from './sets';
 import { begun, clipOf, looksOf, isOver, lineOf, liveOf, oversIn, settled, shotsOf, shown, titled, with_, type Title } from './show';
 import { Sources, liveAsset } from './sources';
 import './live.css';
@@ -58,6 +58,7 @@ function use({ studio, reels, root, open, goTo, writeRoot, setAssets, setSel, se
   const addShot = useCallback(() => { const id = uid(); writeRoot((r) => withLine(r, { id, name: freshName(r, 'Shot'), project: emptyLike(r) })); edit(id); }, [writeRoot, edit]);
   const addPlace = useCallback(async (which: string) => {
     const place = PLACES.find((x) => x.id === which)!, { root: r, open: at, byId: all } = now.current, films = (l?: { project: Project }) => l?.project.clips.map((c) => all.get(c.asset)).filter((a): a is Asset => !!a && !a.design && a.kind === 'video'), a = films(lineOf(r, at))?.find((x) => x.live !== 'screen') ?? [...all.values()].find((x) => x.live === 'camera');
+    const again = nextEye(r, place, (x) => { const q = all.get(x); return q?.hidden && !q.live ? q.name : undefined; }); if (again) { const id = uid(); writeRoot((q) => withLine(q, { id, name: freshName(q, place.name), project: again })); edit(id); return; }
     const { blank } = await import('../video/Sketch'), { w, h } = sizeOf(r, 720), made = await placed(emptyLike(r), place, (name) => blank(w, h, 30, name), a && { a, looks: clipOf(r, a.id) }), id = uid(); setAssets((l) => [...l, ...made.assets]); writeRoot((q) => withLine(q, { id, name: freshName(q, place.name), project: made.project })); edit(id); if (a && !isGreen(clipOf(r, a.id))) toast(`With a green wall behind you, choose Remove green screen on ${a.name}`);
   }, [writeRoot, setAssets, edit]);
   const green = useCallback((a: Asset, on: boolean) => writeRoot((r) => ({ ...r, lines: r.lines?.map((l) => (l.project.clips.some((c) => c.asset === a.id) ? { ...l, project: { ...l.project, clips: l.project.clips.map((c) => (c.asset === a.id ? { ...c, nodes: on ? greenOut(c.nodes) : c.nodes?.filter((n) => n.fx !== 'chroma') } : c)) } } : l)) })), [writeRoot]);

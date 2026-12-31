@@ -1,3 +1,4 @@
+import { SIMS, stands, stillOf } from './stills';
 import { allAt, anyMoving } from '../audio/auto';
 import type { V3 } from './fire/grid';
 import { ready, setEase } from '../audio/devices';
@@ -139,7 +140,7 @@ export class Engine {
     return this.watch(() => { const { w, h } = sizeOf(this.project, PREVIEW, 2560); if (view.width !== w || view.height !== h) { view.width = w; view.height = h; } g.clearRect(0, 0, w, h); g.drawImage(this.picture, 0, 0, w, h); });
   }
 
-  seek(t: number) { if (this.exporting) return; this.clock.set(clamp(t, 0, this.total)); this.last = performance.now(); if (this.playing) this.hush(); else this.draw(); }
+  seek(t: number) { if (this.exporting) return; this.clock.set(clamp(t, 0, this.total)); this.last = performance.now(); if (this.playing) this.hush(); else if (!this.onPlay) this.draw(); }
   toggle() { if (this.exporting) return; if (this.playing) this.pause(); else this.play(); }
   /** Set where nothing is played from here to there, as in the live studio. */ onPlay?: () => void;
   play() {
@@ -274,7 +275,7 @@ export class Engine {
   fireOf(clip: Layer) {
     const raw = layerOf(this.project, clip.id) ?? clip; let k = this.burning.get(raw); const hangs = tied(raw);
     if (!k || (hangs && k.of !== this.project)) { const own = new Set([...fullOf(raw).filter(isFire), ...(raw.nodes ?? []).filter((n) => isGroup(n) || isTracking(n))].map((n) => n.id)), feels = (raw.nodes ?? []).some((n) => (n.v['s.firesim.feel'] ?? 0) > 0), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1]) || (feels && (id === 'x' || id === 'y'))), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length || hangs ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0, ...(hangs ? [restsOn(raw)] : [])] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { ...(hangs && { of: this.project }), moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
-    return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), till: 'asset' in raw ? raw.to : 'duration' in raw ? raw.duration : undefined, fps: setOf(this.project).fps, every: this.every, stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', moving: k.moving, at: k.at, long: 'asset' in raw ? this.assets.get(raw.asset as string)?.duration : 'text' in raw ? (raw.duration as number) : undefined };
+    return { layer: `${this.kin && raw.nodes && !raw.nodes.some((n) => n.op && SIMS.has(n.op)) ? this.kin : this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), till: 'asset' in raw ? raw.to : 'duration' in raw ? raw.duration : undefined, fps: setOf(this.project).fps, every: this.every, stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', moving: k.moving, at: k.at, long: 'asset' in raw ? this.assets.get(raw.asset as string)?.duration : 'text' in raw ? (raw.duration as number) : undefined };
   }
   /** Where the film of a source node stands. It starts over at its end. */
   private when(n: ColourNode, a: Asset, clip: Layer, local: number) {
@@ -291,10 +292,13 @@ export class Engine {
     const s = this.raw(clip); if (!s) return null; const k = Math.min(1, max / Math.max(s.w, s.h)), w = Math.max(1, Math.round(s.w * k)), h = Math.max(1, Math.round(s.h * k)), out = active(nodes) ? (helper().feed = this.feeder(clip), helper()).run(s.src, w, h, nodes, this.clock.t) : null;
     if (into.width !== w || into.height !== h) { into.width = w; into.height = h; } const g = into.getContext('2d', { willReadFrequently: true })!; g.clearRect(0, 0, w, h); g.drawImage(out ?? s.src, 0, 0, w, h); return into;
   }
+  /** Whether scenes in space where nothing moves are drawn once and then kept, whoever shows them next. A show has many pictures of the same scene at once. */ rests = false;
+  /** One name for several of these that show the same layers, so that a scene in space is built once for all of them. What is simulated has a clock of its own and is never shared. */ kin = '';
   /** Runs a clip's colour nodes over its picture, as large as it is shown. */
   private graded(clip: Layer, s: { src: CanvasImageSource; w: number; h: number }, k: number, local: number, live: boolean): CanvasImageSource {
     const view = this.view?.clip === clip.id && !this.exporting ? this.view.id : ''; if (!clip.nodes && !clip.comp && this.peek?.clip !== clip.id) return s.src; const peek = this.peek?.clip === clip.id && !this.exporting ? this.peek : undefined; let l = this.before && !this.exporting ? [] : fullOf(clip); if (view && l.some((n) => n.id === view)) l = this.view!.into ? before(l, view) : upTo(l, view); if (!peek && !active(l)) return s.src;
-    const q = Math.min(1, k, 4096 / Math.max(s.w, s.h)) * (this.exporting || this.exactly ? 1 : this.quality); this.feedLines(clip, local, live); grader().feed = this.feeder(clip, local, live); grader().exact = !!this.exact; grader().back = () => this.top().again(); return grader().run(s.src as TexImageSource, s.w * q, s.h * q, l, this.clock.t, peek) ?? s.src;
+    const q = Math.min(1, k, 4096 / Math.max(s.w, s.h)) * (this.exporting || this.exactly ? 1 : this.quality); this.feedLines(clip, local, live); grader().feed = this.feeder(clip, local, live); grader().exact = !!this.exact; grader().back = () => this.top().again(); const under = this.rests && 'asset' in clip ? this.assets.get(clip.asset as string) : undefined, plain_ = under?.kind === 'image' && !under.moving && !under.live && !under.line ? under : undefined, calm = this.rests && !peek && !view && !this.before && !this.exporting && clip.nodes && plain_ && stands(clip) ? stillOf(clip.nodes, `${plain_.id}${plain_.url.slice(-36)}`, Math.round(s.w * q), Math.round(s.h * q)) : undefined; if (calm?.c && !calm.due) return calm.c;
+    const out = grader().run(s.src as TexImageSource, s.w * q, s.h * q, l, this.clock.t, peek); if (calm && out) calm.see(out); return out ?? s.src;
   }
 
   private paint(g: CanvasRenderingContext2D, W: number, H: number, raw: Clip, local: number, live: boolean, hold = false, how: { alpha?: number; dx?: number; dy?: number; zoom?: number } = {}) {

@@ -27,7 +27,7 @@ export class Director {
   stats: Stats = { fps: 0, aim: 30, ms: 0, worst: 0, short: 720, lost: 0, late: 0 }; private rehearsed = performance.now();
   private raf = 0; private worker?: Worker; private due = 0; private times: number[] = []; private work = 0; private bad = 0; private calm = 0; private count_ = 0; private gone = false; private views = new Set<HTMLCanvasElement>(); private lately = 0;
   private subs = new Set<() => void>(); private n = 0; private clocks = new Set<() => void>();
-  constructor(main: Engine, reels: Reels, sources: Sources, root: Project) { this.main = main; this.reels = reels; this.sources = sources; this.root = root; main.onPlay = () => { this.rehearse(); }; main.every = false; }
+  constructor(main: Engine, reels: Reels, sources: Sources, root: Project) { this.main = main; this.reels = reels; this.sources = sources; this.root = root; main.onPlay = () => { this.rehearse(); }; main.every = false; main.rests = true; /* The one on the table and the small ones have a renderer of their own: taking turns with the one on air, at other sizes, costs more than it saves. */ }
 
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; }; count = () => this.n; private told() { this.needs(); this.n++; this.subs.forEach((f) => f()); }
   /** Twice a second, for what shows numbers. */ often = (f: () => void) => { this.clocks.add(f); return () => { this.clocks.delete(f); }; }; beat = () => this.count_;
@@ -53,7 +53,10 @@ export class Director {
 
   /* ---------- Switching ---------- */
   wayTo(id: string): Way { const l = liveOf(this.root); return l.ways?.[id] ?? l.way; }
-  private desk(id: string): Desk { let d = this.desks.get(id); if (!d) { const e = new Engine(this.reels); e.every = false; e.cards = false; d = { e, since: performance.now(), turn: 0 }; this.desks.set(id, d); } return d; }
+  private readonly kin = `show${Math.random().toString(36).slice(2, 8)}`;
+  /** What draws one shot. They share the scenes in space, because shots are often the same place seen by another camera, and Move goes on where the shot before it stopped. */
+  private engine() { return Object.assign(new Engine(this.reels), { every: false, cards: false, rests: true, kin: this.kin }); }
+  private desk(id: string): Desk { let d = this.desks.get(id); if (!d) { const e = this.engine(); d = { e, since: performance.now(), turn: 0 }; this.desks.set(id, d); } return d; }
   private drop(id: string) { this.desks.get(id)?.e.dispose(); this.desks.delete(id); }
   /** Puts a shot on air: by its own way, or by one that is given. */
   take(id: string, way: Way = this.wayTo(id)) {
@@ -83,7 +86,7 @@ export class Director {
   isOver = (id: string) => { const o = this.overs.get(id); return !!o && o.gone === undefined; };
   over(id: string, on: boolean) {
     const o = this.overs.get(id); if (on === (!!o && o.gone === undefined)) return; const p = lineOf(this.root, id)?.project; if (!p) return;
-    if (on) { if (this.holds) this.kept.set(id, p); const e = o?.desk.e ?? new Engine(this.reels); e.every = false; e.cards = false; this.overs.set(id, { desk: { e, since: performance.now(), turn: o?.desk.turn ?? 0 } }); } else if (o) o.gone = performance.now(); this.told();
+    if (on) { if (this.holds) this.kept.set(id, p); const e = o?.desk.e ?? this.engine(); this.overs.set(id, { desk: { e, since: performance.now(), turn: o?.desk.turn ?? 0 } }); } else if (o) o.gone = performance.now(); this.told();
   }
 
   /* ---------- Picture by picture ---------- */
@@ -131,7 +134,7 @@ export class Director {
   private pictures() {
     const l = [...this.tiles].filter(([, s]) => s.size); if (!l.length) return; const every = this.bad > 0 ? 6 : 2; if (this.lately++ % every) return; const [id, set] = l[this.tile++ % l.length], p = lineOf(this.root, id)?.project; if (!p) return;
     let src: HTMLCanvasElement | HTMLVideoElement | HTMLImageElement | undefined, sw = 0, sh = 0, fill = true; const solo = bare(p), f = solo && feeds.get(solo.asset)?.now();
-    if (f) { src = f.src; sw = f.w; sh = f.h; fill = solo!.fill; } else if (id === this.open && this.seen) src = this.main.picture; else if (id === this.air && this.desks.has(id)) src = this.desks.get(id)!.e.picture; else { const e = (this.small ??= Object.assign(new Engine(this.reels), { every: false })); e.sized(180); e.takes(p, this.assets); e.run(6); src = e.picture; }
+    if (f) { src = f.src; sw = f.w; sh = f.h; fill = solo!.fill; } else if (id === this.open && this.seen) src = this.main.picture; else if (id === this.air && this.desks.has(id)) src = this.desks.get(id)!.e.picture; else { /* Nothing is worth a late picture on air. */ if (this.change) return; const e = (this.small ??= Object.assign(this.engine(), { cards: true, kin: `${this.kin}, small` })); e.sized(180); e.takes(p, this.assets); e.run(6); src = e.picture; }
     sw ||= src.width; sh ||= src.height; if (!sw || !sh) return; for (const c of set) { const g = c.getContext('2d')!, k = (fill ? Math.max : Math.min)(c.width / sw, c.height / sh); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, (c.width - sw * k) / 2, (c.height - sh * k) / 2, sw * k, sh * k); }
   }
   /** Which sources are heard: a microphone and music always, a film or a screen only while it is on air. */
@@ -144,12 +147,14 @@ export class Director {
     this.work = this.work ? this.work * 0.9 + ms * 0.1 : ms; this.times.push(now); while (this.times.length && this.times[0] < now - 1000) this.times.shift(); if (now - this.best < 500) return; this.best = now;
     let worst = 0; for (let i = 1; i < this.times.length; i++) worst = Math.max(worst, this.times[i] - this.times[i - 1]); const span = (this.times.at(-1)! - this.times[0]) / 1000, fps = span > 0.3 ? (this.times.length - 1) / span : 0, late = Math.max(0, ...[...this.sources.all.values()].map((s) => (s.stream && s.el ? s.late : 0)));
     this.stats = { fps, aim: this.aim, ms: this.work, worst, short: this.short, lost: this.stats.lost + Math.max(0, Math.round((this.aim - fps) / 2)), late }; if (fps && fps < this.aim * 0.9 && !document.hidden) { this.bad = Math.min(8, this.bad + 1); this.calm = 0; } else { this.calm++; if (this.calm > 6) this.bad = 0; }
-    if (this.bad >= 3) { const next = SIZES.find((x) => x < this.short); if (next) { this.short = next; this.bad = 1; this.ceiling = next; this.told(); } } else if (this.calm > 40 && this.short < this.most && this.work < (1000 / this.aim) * 0.45) { const up = [...SIZES].reverse().find((x) => x > this.short); if (up && up <= this.most) { this.short = up; this.calm = 0; this.told(); } }
+    // A smaller picture that does not come any faster is only a worse one: something else sets the pace, such as a screen or a battery that gives fewer beats. Then the size goes back up and stays for a minute.
+    if (this.bet && ++this.bet.wait > 5) { const { from, fps: was } = this.bet; if (fps && fps < was * 1.1 && fps < this.aim * 0.9) { this.short = Math.min(this.most, from); this.rest = 120; this.told(); } if (this.rest || fps >= this.aim * 0.9) this.bet = undefined; else this.bet = { from, fps: was, wait: -999 }; } if (this.rest) this.rest--;
+    if (this.bad >= 3 && !this.rest) { const next = SIZES.find((x) => x < this.short); if (next) { if (!this.bet || this.bet.wait < 0) this.bet = { from: this.short, fps, wait: 0 }; this.short = next; this.bad = 1; this.ceiling = next; this.told(); } } else if (this.calm > 40 && this.short < this.most && this.work < (1000 / this.aim) * 0.45) { const up = [...SIZES].reverse().find((x) => x > this.short); if (up && up <= this.most) { this.short = up; this.calm = 0; this.told(); } }
     this.clocks.forEach((f) => f());
   }
-  /** The size it had to come down to. */ ceiling = 0;
+  /** The size it had to come down to. */ ceiling = 0; /** What the picture was like before it was made smaller. */ private bet?: { from: number; fps: number; wait: number }; private rest = 0;
   /** The size and the number of pictures that are wanted. */
-  want(short: number, fps: number) { this.most = this.short = short; this.aim = fps; this.bad = this.calm = 0; this.shift(); this.told(); }
+  want(short: number, fps: number) { this.most = this.short = short; this.aim = fps; this.bad = this.calm = this.rest = 0; this.bet = undefined; this.shift(); this.told(); }
   get wanted() { return this.most; }
 
   /** Calls back once a picture is finished, while it is still there. */

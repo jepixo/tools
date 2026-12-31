@@ -77,8 +77,8 @@ export class Sources {
   off(id: string, tell = true) {
     const s = this.all.get(id); if (!s) return; this.all.delete(id); feeds.delete(id); s.stream?.getTracks().forEach((t) => t.stop()); s.gate?.disconnect(); s.voice?.disconnect(); if (s.el) { s.el.pause(); s.el.srcObject = null; if (s.el.src) { s.el.removeAttribute('src'); s.el.load(); } } s.el = undefined; if (tell) this.told();
   }
-  /** Lets go of everything that is no longer in the library. */
-  keep(ids: Set<string>) { for (const id of [...this.all.keys()]) if (!ids.has(id)) this.off(id); }
+  /** Lets go of everything that has left the library. A source that has just begun may not be in it yet, and stays. */
+  keep(ids: Set<string>) { for (const id of [...this.all.keys()]) if (!ids.has(id) && this.seen.has(id)) this.off(id); this.seen = ids; } private seen = new Set<string>();
   quit() { for (const id of [...this.all.keys()]) this.off(id, false); this.told(); }
 }
 export const liveAsset = (live: NonNullable<Asset['live']>, name: string, w = 1280, h = 720, from?: string, id = uid()): Asset => ({ id, kind: live === 'sound' ? 'audio' : 'video', name, url: '', duration: 0, w: live === 'sound' ? 0 : w, h: live === 'sound' ? 0 : h, live, from });
