@@ -27,7 +27,7 @@ export class Director {
   stats: Stats = { fps: 0, aim: 30, ms: 0, worst: 0, short: 720, lost: 0, late: 0 }; private rehearsed = performance.now();
   private raf = 0; private worker?: Worker; private due = 0; private times: number[] = []; private work = 0; private bad = 0; private calm = 0; private count_ = 0; private gone = false; private views = new Set<HTMLCanvasElement>(); private lately = 0;
   private subs = new Set<() => void>(); private n = 0; private clocks = new Set<() => void>();
-  constructor(main: Engine, reels: Reels, sources: Sources, root: Project) { this.main = main; this.reels = reels; this.sources = sources; this.root = root; main.onPlay = () => { this.rehearse(); }; main.every = false; main.rests = true; main.kin = this.kin; }
+  constructor(main: Engine, reels: Reels, sources: Sources, root: Project) { this.main = main; this.reels = reels; this.sources = sources; this.root = root; main.onPlay = () => { this.rehearse(); }; main.every = false; main.rests = true; }
 
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; }; count = () => this.n; private told() { this.needs(); this.n++; this.subs.forEach((f) => f()); }
   /** Twice a second, for what shows numbers. */ often = (f: () => void) => { this.clocks.add(f); return () => { this.clocks.delete(f); }; }; beat = () => this.count_;
@@ -54,7 +54,7 @@ export class Director {
   /* ---------- Switching ---------- */
   wayTo(id: string): Way { const l = liveOf(this.root); return l.ways?.[id] ?? l.way; }
   private readonly kin = `show${Math.random().toString(36).slice(2, 8)}`;
-  /** What draws one shot. They all share the scenes in space, because shots are often the same place seen by another camera. */
+  /** What draws one shot. They share the scenes in space, because shots are often the same place seen by another camera, and Move goes on where the shot before it stopped. */
   private engine() { return Object.assign(new Engine(this.reels), { every: false, cards: false, rests: true, kin: this.kin }); }
   private desk(id: string): Desk { let d = this.desks.get(id); if (!d) { const e = this.engine(); d = { e, since: performance.now(), turn: 0 }; this.desks.set(id, d); } return d; }
   private drop(id: string) { this.desks.get(id)?.e.dispose(); this.desks.delete(id); }
