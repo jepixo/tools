@@ -1,0 +1,214 @@
+{
+ "gl": "ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)",
+ "rows": [
+  {
+   "name": "the bare browser beat with the studio open",
+   "fps": 25.7,
+   "p95": 66.7
+  },
+  {
+   "name": "one camera",
+   "asked": "30 at 720",
+   "fps": 24.5,
+   "p95": 80.8,
+   "worst": 149.3,
+   "drawn": 360,
+   "late": 22,
+   "ms": {
+    "drawn": 0.03,
+    "mixer": 0.25,
+    "preview": 0.31,
+    "pictures": 0.07,
+    "judge": 0.01,
+    "frame": 0.74
+   }
+  },
+  {
+   "name": "camera and 6 texts in 2 titles",
+   "asked": "30 at 720",
+   "fps": 27.2,
+   "p95": 81.8,
+   "worst": 97.7,
+   "drawn": 600,
+   "late": 20,
+   "ms": {
+    "drawn": 0.79,
+    "mixer": 0.33,
+    "preview": 0.32,
+    "pictures": 0.13,
+    "judge": 0.01,
+    "frame": 1.65
+   }
+  },
+  {
+   "name": "the same, dissolve each second",
+   "asked": "30 at 720",
+   "fps": 25.6,
+   "p95": 79.5,
+   "worst": 182.1,
+   "drawn": 600,
+   "late": 28,
+   "ms": {
+    "drawn": 2.51,
+    "mixer": 0.71,
+    "preview": 0.22,
+    "pictures": 0.05,
+    "judge": 0.01,
+    "frame": 3.73
+   }
+  },
+  {
+   "name": "the same, cube each second",
+   "asked": "30 at 720",
+   "fps": 26.5,
+   "p95": 79.9,
+   "worst": 137,
+   "drawn": 600,
+   "late": 19,
+   "ms": {
+    "drawn": 3.44,
+    "mixer": 0.82,
+    "preview": 0.2,
+    "pictures": 0.04,
+    "judge": 0.02,
+    "frame": 4.64
+   }
+  },
+  {
+   "name": "the same, swap each second",
+   "asked": "30 at 720",
+   "fps": 24.6,
+   "p95": 78.9,
+   "worst": 92.7,
+   "drawn": 360,
+   "late": 26,
+   "ms": {
+    "drawn": 1.81,
+    "mixer": 0.3,
+    "preview": 0.1,
+    "pictures": 0.03,
+    "judge": 0.01,
+    "frame": 2.41
+   }
+  },
+  {
+   "name": "the same, move each second",
+   "asked": "30 at 720",
+   "fps": 25.9,
+   "p95": 77.6,
+   "worst": 142.8,
+   "drawn": 600,
+   "late": 23,
+   "ms": {
+    "drawn": 1.45,
+    "mixer": 0.15,
+    "preview": 0.13,
+    "pictures": 0.07,
+    "judge": 0.01,
+    "frame": 2
+   }
+  },
+  {
+   "name": "one camera",
+   "asked": "60 at 1080",
+   "fps": 24.7,
+   "p95": 79.3,
+   "worst": 81.6,
+   "drawn": 600,
+   "late": 28,
+   "ms": {
+    "drawn": 0.02,
+    "mixer": 0.15,
+    "preview": 0.28,
+    "pictures": 0.07,
+    "judge": 0.01,
+    "frame": 0.67
+   }
+  },
+  {
+   "name": "camera and 6 texts in 2 titles",
+   "asked": "60 at 1080",
+   "fps": 34.9,
+   "p95": 77.9,
+   "worst": 82,
+   "drawn": 600,
+   "late": 20,
+   "ms": {
+    "drawn": 0.99,
+    "mixer": 0.34,
+    "preview": 0.28,
+    "pictures": 0.09,
+    "judge": 0.01,
+    "frame": 1.78
+   }
+  },
+  {
+   "name": "the same, dissolve each second",
+   "asked": "60 at 1080",
+   "fps": 30.9,
+   "p95": 74.6,
+   "worst": 79.9,
+   "drawn": 600,
+   "late": 17,
+   "ms": {
+    "drawn": 1.46,
+    "mixer": 0.4,
+    "preview": 0.12,
+    "pictures": 0.03,
+    "judge": 0.01,
+    "frame": 2.08
+   }
+  },
+  {
+   "name": "the same, cube each second",
+   "asked": "60 at 1080",
+   "fps": 30.3,
+   "p95": 79,
+   "worst": 84.6,
+   "drawn": 600,
+   "late": 20,
+   "ms": {
+    "drawn": 1.78,
+    "mixer": 0.48,
+    "preview": 0.14,
+    "pictures": 0.03,
+    "judge": 0.01,
+    "frame": 2.5
+   }
+  },
+  {
+   "name": "the same, swap each second",
+   "asked": "60 at 1080",
+   "fps": 27.1,
+   "p95": 77,
+   "worst": 89,
+   "drawn": 600,
+   "late": 25,
+   "ms": {
+    "drawn": 1.38,
+    "mixer": 0.38,
+    "preview": 0.12,
+    "pictures": 0.05,
+    "judge": 0.01,
+    "frame": 2.02
+   }
+  },
+  {
+   "name": "the same, move each second",
+   "asked": "60 at 1080",
+   "fps": 27.4,
+   "p95": 77,
+   "worst": 83.2,
+   "drawn": 600,
+   "late": 24,
+   "ms": {
+    "drawn": 1.45,
+    "mixer": 0.14,
+    "preview": 0.1,
+    "pictures": 0.1,
+    "judge": 0.01,
+    "frame": 1.92
+   }
+  }
+ ]
+}
