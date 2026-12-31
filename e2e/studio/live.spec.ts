@@ -81,7 +81,7 @@ test('a green wall goes away, and the source keeps that on its next shot', async
   await L(page, (l) => l.camera()); await L(page, (l) => l.camera()); await L(page, (l) => l.camera()); await expect.poll(() => L(page, (l) => l.shots.length)).toBe(3); await L(page, (l) => l.goLive(l.shots[2].id, true)); await expect.poll(async () => near(await out(page, 0.04, 0.5), [31, 174, 75], 30)).toBe(true);
   await L(page, (l) => l.green([...l.director.assets.values()].find((a: any) => a.id === l.shots[2].project.clips[0].asset), true)); await expect.poll(async () => near(await out(page, 0.04, 0.5), [0, 0, 0], 30), { timeout: 20_000 }).toBe(true); expect(near(await out(page, 0.5, 0.95), [59, 77, 143], 40)).toBe(true);
   for (const id of ['news', 'stage']) { await page.evaluate((id) => (window as any).L().addPlace(id), id); await page.waitForTimeout(300); } await expect.poll(() => L(page, (l) => l.shots.length)).toBe(5); expect(await L(page, (l) => l.shots.slice(3).map((s: any) => s.project.clips.at(-1).nodes?.some((n: any) => n.fx === 'chroma')))).toEqual([true, true]);
-  await L(page, (l) => l.goLive(l.shots[3].id, true)); await expect.poll(async () => { const c = await out(page, 0.04, 0.5); return c[2] > c[0] + 25 && c[1] < 150; }, { timeout: 20_000 }).toBe(true);
+  await L(page, (l) => l.goLive(l.shots[3].id, true)); await expect.poll(async () => { const c = await out(page, 0.04, 0.5); /* Blue wall, no green. */ return c[2] > c[0] + 25 && c[2] > c[1] + 15; }, { timeout: 20_000 }).toBe(true);
 });
 test('a camera flies through the 3D stage from one shot to the next', async ({ show: page }) => {
   for (let i = 1; i < 3; i++) { await L(page, (l) => l.addPlace('stage')); await expect.poll(() => L(page, (l) => l.shots.filter((s: any) => s.name.startsWith('3D stage')).length)).toBe(i); }
@@ -92,4 +92,10 @@ test('a camera flies through the 3D stage from one shot to the next', async ({ s
 });
 test('cameras that are asked for one right after the other all stay on', async ({ show: page }) => {
   await page.evaluate(async () => { const w = window as any; await w.L().camera(); await w.L().camera(); await w.L().camera(); }); await page.waitForTimeout(600); expect(await L(page, (l) => [...l.sources.all.values()].filter((s: any) => s.stream?.active).length)).toBe(3);
+});
+test('a scene in space that stands still is drawn once, and drawn anew when it is changed', async ({ show: page }) => {
+  await L(page, (l) => l.addPlace('stage')); await expect.poll(() => L(page, (l) => l.shots.filter((s: any) => s.name.startsWith('3D stage')).length)).toBe(1); await L(page, (l) => l.goLive(l.shots.at(-1).id, true));
+  // The wall of the stage is there, and stays there once the picture is kept.
+  const lit = async () => { const c = await out(page, 0.5, 0.2); return c[0] + c[1] + c[2]; }; await expect.poll(lit, { timeout: 40_000 }).toBeGreaterThan(60); await page.waitForTimeout(6000); expect(await lit()).toBeGreaterThan(60);
+  await L(page, (l) => { const s = l.shots.at(-1); l.write(s.id, (p: any) => ({ ...p, clips: p.clips.map((c: any, i: number) => (i ? c : { ...c, nodes: c.nodes.map((n: any) => (n.op === 'room3d' ? { ...n, v: { ...n.v, 's.room3d.bright': 0 } } : n)) })) })); }); await expect.poll(lit, { timeout: 40_000 }).toBeLessThan(40);
 });

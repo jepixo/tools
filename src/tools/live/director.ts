@@ -27,7 +27,7 @@ export class Director {
   stats: Stats = { fps: 0, aim: 30, ms: 0, worst: 0, short: 720, lost: 0, late: 0 }; private rehearsed = performance.now();
   private raf = 0; private worker?: Worker; private due = 0; private times: number[] = []; private work = 0; private bad = 0; private calm = 0; private count_ = 0; private gone = false; private views = new Set<HTMLCanvasElement>(); private lately = 0;
   private subs = new Set<() => void>(); private n = 0; private clocks = new Set<() => void>();
-  constructor(main: Engine, reels: Reels, sources: Sources, root: Project) { this.main = main; this.reels = reels; this.sources = sources; this.root = root; main.onPlay = () => { this.rehearse(); }; main.every = false; }
+  constructor(main: Engine, reels: Reels, sources: Sources, root: Project) { this.main = main; this.reels = reels; this.sources = sources; this.root = root; main.onPlay = () => { this.rehearse(); }; main.every = false; main.rests = true; }
 
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; }; count = () => this.n; private told() { this.needs(); this.n++; this.subs.forEach((f) => f()); }
   /** Twice a second, for what shows numbers. */ often = (f: () => void) => { this.clocks.add(f); return () => { this.clocks.delete(f); }; }; beat = () => this.count_;
@@ -53,7 +53,10 @@ export class Director {
 
   /* ---------- Switching ---------- */
   wayTo(id: string): Way { const l = liveOf(this.root); return l.ways?.[id] ?? l.way; }
-  private desk(id: string): Desk { let d = this.desks.get(id); if (!d) { const e = new Engine(this.reels); e.every = false; e.cards = false; d = { e, since: performance.now(), turn: 0 }; this.desks.set(id, d); } return d; }
+  private readonly kin = `show${Math.random().toString(36).slice(2, 8)}`;
+  /** What draws one shot. They share the scenes in space, because shots are often the same place seen by another camera, and Move goes on where the shot before it stopped. */
+  private engine() { return Object.assign(new Engine(this.reels), { every: false, cards: false, rests: true, kin: this.kin }); }
+  private desk(id: string): Desk { let d = this.desks.get(id); if (!d) { const e = this.engine(); d = { e, since: performance.now(), turn: 0 }; this.desks.set(id, d); } return d; }
   private drop(id: string) { this.desks.get(id)?.e.dispose(); this.desks.delete(id); }
   /** Puts a shot on air: by its own way, or by one that is given. */
   take(id: string, way: Way = this.wayTo(id)) {
@@ -83,7 +86,7 @@ export class Director {
   isOver = (id: string) => { const o = this.overs.get(id); return !!o && o.gone === undefined; };
   over(id: string, on: boolean) {
     const o = this.overs.get(id); if (on === (!!o && o.gone === undefined)) return; const p = lineOf(this.root, id)?.project; if (!p) return;
-    if (on) { if (this.holds) this.kept.set(id, p); const e = o?.desk.e ?? new Engine(this.reels); e.every = false; e.cards = false; this.overs.set(id, { desk: { e, since: performance.now(), turn: o?.desk.turn ?? 0 } }); } else if (o) o.gone = performance.now(); this.told();
+    if (on) { if (this.holds) this.kept.set(id, p); const e = o?.desk.e ?? this.engine(); this.overs.set(id, { desk: { e, since: performance.now(), turn: o?.desk.turn ?? 0 } }); } else if (o) o.gone = performance.now(); this.told();
   }
 
   /* ---------- Picture by picture ---------- */
@@ -131,7 +134,7 @@ export class Director {
   private pictures() {
     const l = [...this.tiles].filter(([, s]) => s.size); if (!l.length) return; const every = this.bad > 0 ? 6 : 2; if (this.lately++ % every) return; const [id, set] = l[this.tile++ % l.length], p = lineOf(this.root, id)?.project; if (!p) return;
     let src: HTMLCanvasElement | HTMLVideoElement | HTMLImageElement | undefined, sw = 0, sh = 0, fill = true; const solo = bare(p), f = solo && feeds.get(solo.asset)?.now();
-    if (f) { src = f.src; sw = f.w; sh = f.h; fill = solo!.fill; } else if (id === this.open && this.seen) src = this.main.picture; else if (id === this.air && this.desks.has(id)) src = this.desks.get(id)!.e.picture; else { const e = (this.small ??= Object.assign(new Engine(this.reels), { every: false })); e.sized(180); e.takes(p, this.assets); e.run(6); src = e.picture; }
+    if (f) { src = f.src; sw = f.w; sh = f.h; fill = solo!.fill; } else if (id === this.open && this.seen) src = this.main.picture; else if (id === this.air && this.desks.has(id)) src = this.desks.get(id)!.e.picture; else { const e = (this.small ??= Object.assign(this.engine(), { cards: true, kin: `${this.kin}, small` })); e.sized(180); e.takes(p, this.assets); e.run(6); src = e.picture; }
     sw ||= src.width; sh ||= src.height; if (!sw || !sh) return; for (const c of set) { const g = c.getContext('2d')!, k = (fill ? Math.max : Math.min)(c.width / sw, c.height / sh); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, (c.width - sw * k) / 2, (c.height - sh * k) / 2, sw * k, sh * k); }
   }
   /** Which sources are heard: a microphone and music always, a film or a screen only while it is on air. */
