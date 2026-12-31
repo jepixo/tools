@@ -1,5 +1,5 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
-import { IconArrowsMove, IconChevronRight, IconClock, IconCopyPlus, IconDiamond, IconDiamondFilled, IconDownload, IconKeyframes, IconMovie, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerSkipBackFilled, IconPlayerSkipForwardFilled, IconPlayerTrackNext, IconPlayerTrackPrev, IconPlus, IconSettings, IconSparkles, IconStack2 } from '@tabler/icons-react';
+import { IconArrowsMove, IconChevronRight, IconClock, IconCopyPlus, IconDiamond, IconDiamondFilled, IconDownload, IconKeyframes, IconMovie, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerSkipBackFilled, IconPlayerSkipForwardFilled, IconPlus, IconSettings, IconSparkles, IconStack2 } from '@tabler/icons-react';
 import { cx, toast } from '../../../ui';
 import { menu, openMenu, type Acts } from '../../media/Ctx';
 import { IconButton, clamp } from '../../media/kit';
@@ -34,11 +34,49 @@ export const FilmSave: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
 /* ---------- the panel ---------- */
 type Pick = { layer: string; ids?: string[]; at: number[] };
 const Now: React.FC<{ pps: number; time: Time; frames: boolean }> = ({ pps, time, frames }) => { const t = useNow(), label = frames ? String(Math.round(t * time.fps) + 1) : `${t.toFixed(1)}s`; return <i className="tl-now has-label" style={{ transform: `translateX(${t * pps}px)` }}><b>{label}</b></i>; };
-/** Editable integer frame field for the timeline header. */
+/** Editable, drag-scrubbable integer frame field for the timeline header. */
 const FrameNum: React.FC<{ label: string; value: number; min?: number; max?: number; caption?: string; readOnly?: boolean; className?: string; onCommit: (f: number) => void }> = ({ label, value, min = 1, max = 999999, caption, readOnly, className, onCommit }) => {
   const [draft, setDraft] = useState<string | null>(null);
+  const drag = useRef<{ x: number; v: number; moved: boolean } | null>(null);
   const done = () => { if (draft === null) return; const n = Math.round(Number(draft)); if (Number.isFinite(n)) onCommit(clamp(n, min, max)); setDraft(null); };
-  return <label className={cx('tl-fnum', className)}>{caption && <span>{caption}</span>}<input type="text" inputMode="numeric" aria-label={label} readOnly={readOnly} value={draft ?? String(value)} onFocus={(e) => { if (!readOnly) { setDraft(String(value)); e.currentTarget.select(); } }} onChange={(e) => setDraft(e.target.value)} onBlur={done} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { setDraft(null); e.currentTarget.blur(); } }} /></label>;
+  const startDrag = (e: React.PointerEvent, fromInput: boolean) => {
+    if (readOnly || e.button || (fromInput && draft !== null)) return;
+    drag.current = { x: e.clientX, v: value, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (!fromInput) e.preventDefault();
+  };
+  const moveDrag = (e: React.PointerEvent) => {
+    const s = drag.current; if (!s) return;
+    const dx = e.clientX - s.x;
+    if (!s.moved && Math.abs(dx) < 3) return;
+    if (!s.moved) { s.moved = true; setDraft(null); }
+    onCommit(clamp(s.v + Math.round(dx / 2) * (e.shiftKey ? 10 : 1), min, max));
+  };
+  const endDrag = (e: React.PointerEvent, fromInput: boolean) => {
+    const s = drag.current; drag.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (s?.moved) endGesture();
+    if (s && !s.moved && !fromInput) e.currentTarget.parentElement?.querySelector('input')?.focus();
+    else if (s?.moved && fromInput) (e.currentTarget as HTMLInputElement).blur();
+  };
+  return (
+    <label className={cx('tl-fnum', !readOnly && 'is-scrub', className)}>
+      {caption && <span onPointerDown={(e) => startDrag(e, false)} onPointerMove={moveDrag} onPointerUp={(e) => endDrag(e, false)} onPointerCancel={(e) => endDrag(e, false)}>{caption}</span>}
+      <input type="text" inputMode="numeric" aria-label={label} readOnly={readOnly} value={draft ?? String(value)}
+        onPointerDown={(e) => startDrag(e, true)} onPointerMove={moveDrag} onPointerUp={(e) => endDrag(e, true)} onPointerCancel={(e) => endDrag(e, true)}
+        onFocus={(e) => { if (!readOnly && !drag.current?.moved) { setDraft(String(value)); e.currentTarget.select(); } }}
+        onChange={(e) => setDraft(e.target.value)} onBlur={done}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') e.currentTarget.blur();
+          else if (e.key === 'Escape') { setDraft(null); e.currentTarget.blur(); }
+          else if (!readOnly && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            e.preventDefault(); setDraft(null);
+            onCommit(clamp(value + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1), min, max));
+          }
+        }} />
+    </label>
+  );
 };
 const CurFrame: React.FC<{ time: Time }> = ({ time }) => { const t = useNow(); return <FrameNum className="is-cur" label="Current frame" value={Math.round(t * time.fps) + 1} min={1} max={Math.max(1, Math.round(time.len * time.fps) + 1)} onCommit={(f) => { pause(); seek((f - 1) / time.fps); }} />; };
 const Clock: React.FC<{ time: Time }> = ({ time }) => { const t = useNow(); return <span className="tl-time" data-tip="Seconds : frames"><b>{said(t, time.fps)}</b> / {said(time.len, time.fps)}</span>; };
@@ -84,10 +122,10 @@ export const Timeline: React.FC<PaneProps> = ({ opt, set: keep, w }) => {
     <div className="tl-bar">
       <div className="tl-ctrl" role="group" aria-label="Playback">
         <IconButton tip="To the start" onClick={() => { pause(); seek(begins); }}><IconPlayerSkipBackFilled size={15} /></IconButton>
-        <IconButton tip={points.length ? 'Point before' : 'Frame before'} onClick={() => (points.length && !reel ? jump(-1) : stepFrame(-1))}><IconPlayerTrackPrev size={16} /></IconButton>
-        <IconButton tip="Play reverse" on={rev} onClick={() => (rev ? pause() : play(true))}><IconPlayerPlayFilled size={15} style={{ transform: 'scaleX(-1)' }} /></IconButton>
-        <button type="button" className="ms-play" aria-label={fwd ? 'Pause' : 'Play'} onClick={toggle}>{fwd ? <IconPlayerPauseFilled size={17} /> : <IconPlayerPlayFilled size={17} />}</button>
-        <IconButton tip={points.length ? 'Next point' : 'Next frame'} onClick={() => (points.length && !reel ? jump(1) : stepFrame(1))}><IconPlayerTrackNext size={16} /></IconButton>
+        <IconButton tip={points.length ? 'Point before' : 'Frame before'} onClick={() => (points.length && !reel ? jump(-1) : stepFrame(-1))}><svg width={15} height={15} viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d="M4.8 3.6 9.2 8l-4.4 4.4L.4 8z" /><path d="M15.4 3.4 9.2 8l6.2 4.6z" /></svg></IconButton>
+        <IconButton tip={rev ? 'Pause' : 'Play reverse'} on={rev} onClick={() => (rev ? pause() : play(true))}>{rev ? <IconPlayerPauseFilled size={15} /> : <IconPlayerPlayFilled size={15} style={{ transform: 'scaleX(-1)' }} />}</IconButton>
+        <IconButton className="is-fwd" tip={fwd ? 'Pause' : 'Play'} keys="Space" on={fwd} onClick={toggle}>{fwd ? <IconPlayerPauseFilled size={15} /> : <IconPlayerPlayFilled size={15} />}</IconButton>
+        <IconButton tip={points.length ? 'Next point' : 'Next frame'} onClick={() => (points.length && !reel ? jump(1) : stepFrame(1))}><svg width={15} height={15} viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d="M.6 3.4 6.8 8 .6 12.6z" /><path d="M11.2 3.6 15.6 8l-4.4 4.4L6.8 8z" /></svg></IconButton>
         <IconButton tip="To the end" onClick={() => { pause(); seek(time.len); }}><IconPlayerSkipForwardFilled size={15} /></IconButton>
       </div>
       <Clock time={time} /><ClipPop className="tl-b" button={<span className="tl-which">{clip?.name ?? 'Clip'}</span>} />

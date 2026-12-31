@@ -63,12 +63,14 @@ function grain(): string {
   g.putImageData(px, 0, 0); return `url(${c.toDataURL()})`;
 }
 
-/** Popular tools first, then one from each category in turn, so neighbours differ in colour. */
+/** Shuffled afresh on every visit, popular tools first. Neighbours differ in colour while another colour is left. */
 function beltOrder(tools: ToolDefinition[]): ToolDefinition[] {
-  const groups = new Map<string, ToolDefinition[]>();
-  for (const t of [...tools].sort((a, b) => Number(!!b.popular) - Number(!!a.popular))) groups.set(CATEGORY_HUE[t.category], [...(groups.get(CATEGORY_HUE[t.category]) ?? []), t]);
-  const lists = [...groups.values()], out: ToolDefinition[] = [];
-  for (let i = 0; out.length < tools.length; i++) for (const l of lists) if (l[i]) out.push(l[i]);
+  const shuffled = (list: ToolDefinition[]) => list.map((tool) => ({ tool, at: Math.random() })).sort((a, b) => a.at - b.at).map((x) => x.tool);
+  const left = [...shuffled(tools.filter((t) => t.popular)), ...shuffled(tools.filter((t) => !t.popular))], out: ToolDefinition[] = [];
+  while (left.length) {
+    const last = out.length ? CATEGORY_HUE[out[out.length - 1].category] : '';
+    out.push(...left.splice(Math.max(0, left.findIndex((t) => CATEGORY_HUE[t.category] !== last)), 1));
+  }
   return out;
 }
 
@@ -175,17 +177,21 @@ export const Belt: React.FC<{ tools: ToolDefinition[]; match?: ToolDefinition; a
       const turn = (a: Point2, b: Point2, c: Point2) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
       return turn(left, s, main) !== turn(left, s, to) && turn(main, to, left) !== turn(main, to, s);
     };
+    // Chance has a say among the alike; on phones it leads, and mostly picks from the other belt. Drawn once per tool in the main light, so looking again does not make the light jump.
+    const luck = new Map<string, number>(); let luckOf = '', across = true;
+    const draw = (id: string) => { if (!luck.has(id)) luck.set(id, Math.random()); return luck.get(id)!; };
     /** The most similar tools in view, one per companion light, preferably on other belts and well apart from the main ray. */
     const pair = (from: Slot) => {
       const tool = from.tool!, a0 = angleTo(main, from), picked: Slot[] = [];
       const most = mateCount();
+      if (luckOf !== tool.id) { luckOf = tool.id; luck.clear(); across = Math.random() < 0.85; }
       while (picked.length < most) {
         let best: Slot | undefined, top = -Infinity;
         for (const where of [inView, above]) if (!best) for (const s of slots) {
           if (!s.tool || s.tool.id === tool.id || picked.some((p) => p.tool!.id === s.tool!.id) || !where(s)) continue;
-          const like = alike(tool, s.tool); if (like < 0.2) continue;
+          const like = alike(tool, s.tool); if (like < (most === 1 && s.lane !== from.lane ? 0.02 : 0.2)) continue; // on phones the other belt matters more than closeness
           const a = angleTo(main, s), side = Math.sign(between(a, a0)), crowd = Math.min(Math.abs(between(a, a0)), ...picked.map((p) => Math.abs(between(a, angleTo(main, p)))));
-          const score = like + (s.lane !== from.lane ? 0.12 : 0) + (picked.every((p) => p.lane !== s.lane) ? 0.06 : 0) + (picked.some((p) => Math.sign(between(angleTo(main, p), a0)) !== side) ? 0.1 : 0) - (crowd < 9 ? 0.2 : 0) - (most === 1 && crosses(s, from) ? 1 : 0);
+          const score = most === 1 ? draw(s.tool.id) * 0.6 + like + ((s.lane !== from.lane) === across ? 2 : 0) - (crowd < 9 ? 0.2 : 0) - (crosses(s, from) ? 4 : 0) : like + draw(s.tool.id) * 0.3 + (s.lane !== from.lane ? 0.12 : 0) + (picked.every((p) => p.lane !== s.lane) ? 0.06 : 0) + (picked.some((p) => Math.sign(between(angleTo(main, p), a0)) !== side) ? 0.1 : 0) - (crowd < 9 ? 0.2 : 0);
           if (score > top) { top = score; best = s; }
         }
         if (!best) break; picked.push(best);

@@ -136,8 +136,8 @@ export const TopBar: React.FC<{
 };
 
 const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200, 18000];
-/** Seconds along the top of a timeline. Only the part in view is drawn, so a long project costs the same as a short one. */
-export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; width: number; theme: string; onSeek: (t: number) => void; /** Counts in bars: the seconds in one, and in each of its beats. */ bars?: { bar: number; beat: number } }> = ({ scroller, pps, pad, head, width, theme, onSeek, bars }) => {
+/** Seconds or frames along the top of a timeline. Only the part in view is drawn, so a long project costs the same as a short one. */
+export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; width: number; theme: string; onSeek: (t: number) => void; /** Counts in bars: the seconds in one, and in each of its beats. */ bars?: { bar: number; beat: number }; /** When set, labels the ruler with 1-indexed frame numbers at this FPS. */ fps?: number }> = ({ scroller, pps, pad, head, width, theme, onSeek, bars, fps }) => {
   const long = bars?.bar ?? 0, short = bars?.beat ?? 0;
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -152,6 +152,18 @@ export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>;
         for (let i = Math.max(0, Math.floor(from / pps / long / every) * every); ; i += every) { const x = Math.round(i * long * pps - from) + 0.5; if (x > w) break; g.globalAlpha = 1; g.beginPath(); g.moveTo(x, 14); g.lineTo(x, h); g.stroke(); g.fillText(String(i + 1), x + 4, 10); if (fine) { g.globalAlpha = 0.4; for (let b = 1; b * short < long - 1e-6; b++) { const y = Math.round((i * long + b * short) * pps - from) + 0.5; g.beginPath(); g.moveTo(y, 20); g.lineTo(y, h); g.stroke(); } } }
         return;
       }
+      if (fps) {
+        const fSteps = [1, 2, 5, 10, 15, 24, 30, 48, 60, 120, 240, 300, 600, 1200, 3600, 7200];
+        const step = fSteps.find((n) => (n / fps) * pps >= 52) ?? 18000;
+        const part = step >= 5 ? step / 5 : step, from = box.scrollLeft - pad;
+        for (let i = Math.max(0, Math.floor(((from / pps) * fps) / part)); ; i++) {
+          const f = i * part, x = Math.round((f / fps) * pps - from) + 0.5; if (x > w) break;
+          const big = Math.abs(f % step) < 1e-6 || (i === 0); g.globalAlpha = big ? 1 : 0.4;
+          g.beginPath(); g.moveTo(x, big ? 15 : 20); g.lineTo(x, h); g.stroke();
+          if (big) g.fillText(String(Math.round(f) + 1), x + 4, 10);
+        }
+        return;
+      }
       const step = STEPS.find((s) => s * pps >= 64) ?? 18000, part = step / 5, from = box.scrollLeft - pad;
       for (let i = Math.max(0, Math.floor(from / pps / part)); ; i++) {
         const s = i * part, x = Math.round(s * pps - from) + 0.5; if (x > w) break;
@@ -162,7 +174,7 @@ export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>;
     };
     draw(); box.addEventListener('scroll', draw, { passive: true }); const ro = new ResizeObserver(draw); ro.observe(box);
     return () => { box.removeEventListener('scroll', draw); ro.disconnect(); };
-  }, [scroller, pps, pad, head, theme, long, short]);
+  }, [scroller, pps, pad, head, theme, long, short, fps]);
   const at = (e: React.PointerEvent) => { const box = scroller.current!; onSeek(Math.max(0, (e.clientX - box.getBoundingClientRect().left - head + box.scrollLeft - pad) / pps)); };
   return (
     <div className="ms-ruler" style={{ width }} onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); at(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) at(e); }}>
@@ -230,6 +242,24 @@ export const Zoom: React.FC<{ pps: number; min: number; max: number; label: stri
   return <input className="ms-zoom" type="range" aria-label={label} data-tip={label} min={0} max={1} step={0.005} value={p} style={{ '--p': p } as React.CSSProperties} onChange={(e) => onChange(min * (max / min) ** Number(e.target.value))} />;
 };
 
-/** A number that is taken over when you are done typing. */
-export const Count: React.FC<{ label: string; value: number; min: number; max: number; onChange: (n: number) => void }> = ({ label, value, min, max, onChange }) => <input key={value} className="ms-field ms-count" inputMode="decimal" aria-label={label} defaultValue={value} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = String(value); e.currentTarget.blur(); } }} onBlur={(e) => { const n = Number(e.target.value.replace(',', '.')); if (Number.isFinite(n) && n > 0) { const v = clamp(n, min, max); e.target.value = String(v); if (v !== value) onChange(v); } else e.target.value = String(value); }} />;
+/** A number that can be dragged horizontally to scrub (Shift for 10×), stepped with arrows, or clicked to type. */
+export const Count: React.FC<{ label: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void }> = ({ label, value, min, max, step = 1, onChange }) => {
+  const ref = useRef<HTMLInputElement>(null);
+  const drag = useRef<{ x: number; v: number; moved: boolean } | null>(null);
+  useEffect(() => { if (ref.current && document.activeElement !== ref.current) ref.current.value = String(value); }, [value]);
+  return (
+    <input ref={ref} className="ms-field ms-count" inputMode="decimal" aria-label={label} defaultValue={value}
+      onPointerDown={(e) => { if (e.button || document.activeElement === e.currentTarget) return; drag.current = { x: e.clientX, v: value, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={(e) => { const s = drag.current; if (!s) return; const dx = e.clientX - s.x; if (!s.moved && Math.abs(dx) < 3) return; s.moved = true; const v = clamp(s.v + Math.round(dx / 2) * step * (e.shiftKey ? 10 : 1), min, max); e.currentTarget.value = String(v); if (v !== value) onChange(v); }}
+      onPointerUp={(e) => { const s = drag.current; drag.current = null; if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); if (s?.moved) e.currentTarget.blur(); }}
+      onPointerCancel={(e) => { drag.current = null; if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); }}
+      onFocus={(e) => { if (!drag.current?.moved) e.currentTarget.select(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        else if (e.key === 'Escape') { e.currentTarget.value = String(value); e.currentTarget.blur(); }
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = clamp(value + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1), min, max); e.currentTarget.value = String(v); onChange(v); }
+      }}
+      onBlur={(e) => { const n = Number(e.target.value.replace(',', '.')); if (Number.isFinite(n) && n > 0) { const v = clamp(n, min, max); e.target.value = String(v); if (v !== value) onChange(v); } else e.target.value = String(value); }} />
+  );
+};
 export const Choose: React.FC<{ label: string; value: string | number; items: [string | number, string][]; onChange: (v: string) => void }> = ({ label, value, items, onChange }) => <label className="ms-line"><span>{label}</span><Select className="ms-field" label={label} value={String(value)} items={items.map(([v, name]) => [String(v), name] as const)} onChange={onChange} /></label>;

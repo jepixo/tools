@@ -13,7 +13,7 @@ for (const [name, use] of [['desktop', {}], ['phone', PHONE]] as const) test.des
     await expect(m.locator('header .sheet-count')).toHaveText(`${names.length} tools`);
     let sum = await m.locator('.sheet-studios .sheet-row').count(); const seen: string[] = [];
     for (const s of await sections.all()) { const n = await s.locator('.sheet-row').count(); await expect(s.locator('h3 .sheet-count')).toHaveText(String(n)); seen.push((await s.locator('h3').textContent())!.replace(/\s*\d+$/, '')); sum += n; }
-    expect(sum).toBe(names.length); expect(seen).toContain('Video'); for (const n of ['Reverb', 'Trim Video', 'Word Viewer', 'Color Grade a Photo', 'Document Studio', 'Merge PDFs']) expect(names, n).toContain(n);
+    expect(sum).toBe(names.length); expect(seen).toContain('Video'); for (const n of ['Reverb', 'Trim Video', 'Word Viewer', 'Color Grade a Photo', 'Jepixo Docs', 'Merge PDFs']) expect(names, n).toContain(n);
   });
   test('it opens at once, scrolls to its end, and the last tool opens', async ({ page }) => {
     await page.goto('/'); const button = page.getByRole('button', { name: 'All tools' }).first(); await expect(button).toBeVisible();

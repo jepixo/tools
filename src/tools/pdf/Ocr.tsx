@@ -34,7 +34,7 @@ export const PdfOcrTool: React.FC<ToolContextProps> = ({ attachedFiles, preset }
     try {
       await many.run(async (f, tell) => {
         say = (p) => { void tell(p).catch(() => undefined); };
-        if (!engine.current) { await tell(t('pdf.ocrInit')); const { createWorker } = await import('tesseract.js'); let part = 0; engine.current = await createWorker(langs, 1, { workerPath: ocrWorker, corePath: SIMD() ? ocrCoreSimd : ocrCore, langPath: './lib/ocr/lang', logger: (m: { status?: string; progress?: number }) => { const p = Math.floor((m.progress ?? 0) * 10); if (m.status === 'recognizing text' && p !== part) { part = p; say(`${where} · ${p * 10}%`); } } }); }
+        if (!engine.current) { await tell(t('pdf.ocrInit')); const { createWorker } = await import('tesseract.js'); let part = 0; engine.current = await createWorker(langs, 1, { workerPath: ocrWorker, corePath: SIMD() ? ocrCoreSimd : ocrCore, langPath: '/lib/ocr/lang', logger: (m: { status?: string; progress?: number }) => { const p = Math.floor((m.progress ?? 0) * 10); if (m.status === 'recognizing text' && p !== part) { part = p; say(`${where} · ${p * 10}%`); } } }); }
         let where = ''; const pdf = classifyFile(f) === 'pdf', doc = pdf ? await openPdfJsDocument(f) : null, pages = doc ? parsePageRanges(range, doc.numPages) : [0]; if (!pages.length) throw new Error(t('pdf.noSuchPages', { total: doc!.numPages })); const out = mode === 'text' ? null : await PDFDocument.create(), said: string[] = [];
         try {
           // One page after the other, and each is let go of again, so that a long scan does not fill the memory.
