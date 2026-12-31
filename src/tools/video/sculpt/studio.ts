@@ -17,6 +17,7 @@ export class Sculpt {
   undo() { if (!this.hand.doing && !this.desk.busy) this.desk.undo(); this.redraw(); } redo() { if (!this.hand.doing && !this.desk.busy) this.desk.redo(); this.redraw(); }
   /** The engine says so when it has no room left; then the page goes on. */
   safely(fn: () => void) { try { fn(); } catch (e) { this.desk.say(e instanceof Error ? e.message : String(e)); } this.redraw(); }
+  /** The view as a picture. */ picture = (): HTMLCanvasElement => document.createElement('canvas');
   pickColour() { const h = this.hand, a = h.at; if (!a || !this.host) return; const q = h.pick(a.x, a.y, this.host); if (q) this.desk.set((t) => { t.colour = q.colour.map(Math.round) as V; }); }
   fit(all = false) { const l = all ? this.desk.things.filter((t) => t.seen) : this.desk.thing ? [this.desk.thing] : [], lo: V = [1e30, 1e30, 1e30], hi: V = [-1e30, -1e30, -1e30]; for (const t of l) { const b = t.form.bounds(true); for (let i = 0; i < 8; i++) { const p = place(t.matrix, [i & 1 ? b.b[0] : b.a[0], i & 2 ? b.b[1] : b.a[1], i & 4 ? b.b[2] : b.a[2]]); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } } } if (lo[0] < hi[0]) this.look?.((c) => { const f = framed(c, lo, hi, this.ratio); return { at: f.at, far: f.far * 0.92, through: false }; }); }
 }
