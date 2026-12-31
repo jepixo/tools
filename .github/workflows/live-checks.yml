@@ -7,7 +7,7 @@ jobs:
   run:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { include: [{ name: stage-m, os: macos-15, what: 'studio/live-film', grep: 'film stage' }, { name: speed1, os: macos-15, what: 'studio/live-speed', grep: 'speed at 1' }, { name: speed4, os: macos-15, what: 'studio/live-speed', grep: 'speed at 4' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: stage-m, os: macos-15, what: 'studio/live-film', grep: 'film stage' }, { name: film-m, os: macos-15, what: 'studio/live-film', grep: 'film desktop' }, { name: filmp-m, os: macos-15, what: 'studio/live-film', grep: 'film phone' }, { name: speed1, os: macos-15, what: 'studio/live-speed', grep: 'speed at 1' }, { name: speed4, os: macos-15, what: 'studio/live-speed', grep: 'speed at 4' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
