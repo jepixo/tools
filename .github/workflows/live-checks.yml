@@ -7,7 +7,7 @@ jobs:
   run:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { include: [{ name: speed1, os: macos-14, what: 'studio/live-speed', grep: 'speed at 1' }, { name: speed4, os: macos-15, what: 'studio/live-speed', grep: 'speed at 4' }, { name: tests-a, os: ubuntu-latest, what: 'studio/live.spec', grep: 'desktop|upright|sideways|recorded|stream|reload' }, { name: tests-b, os: ubuntu-latest, what: 'studio/live.spec', grep: 'every way|Cut and|a title|held back|Move' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: speed1, os: macos-15, what: 'studio/live-speed', grep: 'speed at 1' }, { name: speed4, os: macos-15, what: 'studio/live-speed', grep: 'speed at 4' }, { name: pixels, os: ubuntu-latest, what: 'pixels.spec', grep: '.' }, { name: home, os: ubuntu-latest, what: 'every-tool search menu startup', grep: '.' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
