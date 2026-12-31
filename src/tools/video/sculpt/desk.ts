@@ -2,6 +2,7 @@ import { brushOf, type Brush } from './brushes';
 import { Form, type Core, type Plain } from './engine';
 import { LOOK, type Look } from './draw';
 import type { Coats } from './layers';
+import type { Bead, Hair } from './makes';
 
 /** What lies on the table: the things that are sculpted, the brush in the hand, and what was done to them. Nothing in here knows about the page. */
 export type V = [number, number, number];
@@ -13,12 +14,13 @@ export interface Tool {
   brush: string; /** The brush for Shift and the one for Ctrl. */ smooth: string; mask: string; /** Radius in points of the screen. */ size: number; /** The size belongs to the thing and not to the screen. */ fixed: boolean; /** Radius in the world when it does. */ world: number;
   /** What was changed about each brush. */ own: Record<string, Partial<Brush>>; rgb: number; z: boolean; /** Paints with it: colour, material, both. */ paint: 'off' | 'rgb' | 'mrgb' | 'm'; sub: boolean; colour: V; back: V; mat: string;
   lazy: Lazy; sym: Sym; auto: Auto; /** Cuts triangles finer or coarser where one works. */ live: boolean; /** How fine, in points of the screen. */ detail: number; /** A pen's pressure through a curve. */ firm: number; /** Which of the shapes Ctrl and Ctrl+Shift draw. */ maskShape: string; showShape: string; /** Voxel remeshing when one drags on nothing with Ctrl. */ remesh: { on: boolean; res: number; smooth: number; project: boolean; groups: boolean }; /** Remeshing into even faces with four corners. */ quads: { want: number; mirror: boolean; groups: boolean; sharp: boolean; project: boolean };
+  /** The part that is set on the clay. */ part: string; /** Whether the ends of a tube run thin: none, the last, both. */ thin: 0 | 1 | 2; /** How far a tube stands above the clay, in its own radius. */ rise: number; /** New parts belong to the thing in hand and are not things of their own. */ into: boolean;
 }
-export const TOOL: Tool = { mode: 'draw', keys: 'zb', brush: 'standard', smooth: 'smooth', mask: 'maskpen', size: 46, fixed: false, world: 0.1, own: {}, rgb: 100, z: true, paint: 'off', sub: false, colour: [214, 96, 60], back: [255, 255, 255], mat: 'redwax', lazy: { on: true, radius: 4, smooth: 3 }, sym: { on: true, x: true, y: false, z: false, rx: 1, ry: 1, rz: 1 }, auto: { back: 0, cavity: 0, colour: 0, group: 0, topo: false, depth: 0 }, live: false, detail: 7, firm: 50, maskShape: 'mask-rect', showShape: 'show-rect', remesh: { on: true, res: 128, smooth: 0, project: false, groups: false }, quads: { want: 8000, mirror: true, groups: false, sharp: false, project: true } };
+export const TOOL: Tool = { mode: 'draw', keys: 'zb', brush: 'standard', smooth: 'smooth', mask: 'maskpen', size: 46, fixed: false, world: 0.1, own: {}, rgb: 100, z: true, paint: 'off', sub: false, colour: [214, 96, 60], back: [255, 255, 255], mat: 'redwax', lazy: { on: true, radius: 4, smooth: 3 }, sym: { on: true, x: true, y: false, z: false, rx: 1, ry: 1, rz: 1 }, auto: { back: 0, cavity: 0, colour: 0, group: 0, topo: false, depth: 0 }, live: false, detail: 7, firm: 50, maskShape: 'mask-rect', showShape: 'show-rect', remesh: { on: true, res: 128, smooth: 0, project: false, groups: false }, quads: { want: 8000, mirror: true, groups: false, sharp: false, project: true }, part: 'rivet', thin: 1, rise: 0.4, into: false };
 /** A thing with its levels of detail. The one in use is `form`. */
 export interface Level { form: Form }
 export class Thing {
-  levels: Form[]; at = 0; look: Partial<Look> = {}; seen = true; locked = false; /** What it does when things are joined as one skin: 0 adds, 1 cuts out, 2 keeps only what both have. */ joins: 0 | 1 | 2 = 0; /** Layers of sculpting. */ coats?: Coats; /** The thing of the 3D Studio it came from, to put it back there. */ home?: { project: string; clip: string; node: string }; /** Whether dividing also rounds, for each level. */ round: boolean[] = []; /** The form that was stored to go back to. */ stored?: Float32Array; matrix = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  levels: Form[]; at = 0; look: Partial<Look> = {}; seen = true; locked = false; /** What it does when things are joined as one skin: 0 adds, 1 cuts out, 2 keeps only what both have. */ joins: 0 | 1 | 2 = 0; /** Layers of sculpting. */ coats?: Coats; /** The thing of the 3D Studio it came from, to put it back there. */ home?: { project: string; clip: string; node: string }; /** A figure out of balls, as long as it is not a skin yet. */ beads?: Bead[]; /** What hair this is, and what it grows on. */ hair?: { of: string; set: Hair }; /** Whether dividing also rounds, for each level. */ round: boolean[] = []; /** The form that was stored to go back to. */ stored?: Float32Array; matrix = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   constructor(readonly id: string, public name: string, form: Form) { this.levels = [form]; }
   get form() { return this.levels[this.at]; }
   free() { this.levels.forEach((f) => f.free()); }
@@ -53,8 +55,8 @@ export class Desk {
   private static weigh = (x: Plain) => Object.values(x).reduce((a, b) => a + (b as Uint8Array).byteLength, 0);
   /** Runs something that can change anything about the levels, and keeps how all of them were. */
   whole(t: Thing, name: string, fn: () => void | false): boolean {
-    let was = { all: t.levels.map((f) => f.plain()), at: t.at, stored: t.stored, round: [...t.round], coats: t.coats }; if (fn() === false) return false;
-    this.done({ name, id: t.id, bytes: was.all.reduce((a, x) => a + Desk.weigh(x), 0), swap: () => { const now = { all: t.levels.map((f) => f.plain()), at: t.at, stored: t.stored, round: [...t.round], coats: t.coats }; t.levels.forEach((f) => f.free()); t.levels = was.all.map((x) => this.core.form(x, false)); t.at = was.at; t.stored = was.stored; t.round = was.round; t.coats = was.coats; was = now; } }); return true;
+    let was = { all: t.levels.map((f) => f.plain()), at: t.at, stored: t.stored, round: [...t.round], coats: t.coats, beads: t.beads, hair: t.hair }; if (fn() === false) return false;
+    this.done({ name, id: t.id, bytes: was.all.reduce((a, x) => a + Desk.weigh(x), 0), swap: () => { const now = { all: t.levels.map((f) => f.plain()), at: t.at, stored: t.stored, round: [...t.round], coats: t.coats, beads: t.beads, hair: t.hair }; t.levels.forEach((f) => f.free()); t.levels = was.all.map((x) => this.core.form(x, false)); t.at = was.at; t.stored = was.stored; t.round = was.round; t.coats = was.coats; t.beads = was.beads; t.hair = was.hair; was = now; } }); return true;
   }
   /** Runs something that only changes groups or what is hidden. */
   faces(t: Thing, name: string, fn: (m: number) => void) { const f = t.form, level = t.at; let g = f.g.slice(), h = f.fl.slice(); fn(f.m); this.done({ name, id: t.id, bytes: g.length * 3, swap: () => { this.go(t, level); const q = t.form, a = q.g.slice(), b = q.fl.slice(); q.g.set(g); q.fl.set(h); this.core.x.mesh_all(q.m, 96); g = a; h = b; } }); }
@@ -63,7 +65,7 @@ export class Desk {
   /** Things came, went or changed places. */
   list(name: string, fn: () => void) { let was = { l: [...this.things], a: this.active }; fn(); this.done({ name, bytes: 1000, swap: () => { const now = { l: [...this.things], a: this.active }; this.things = was.l; this.active = was.a; was = now; } }); }
   /** Puts another form in the place of the one in use, with its levels gone. */
-  become(t: Thing, f: Form) { t.levels.forEach((x) => x.free()); t.levels = [f]; t.at = 0; t.round = []; t.coats = undefined; t.stored = undefined; }
+  become(t: Thing, f: Form) { t.levels.forEach((x) => x.free()); t.levels = [f]; t.at = 0; t.round = []; t.coats = undefined; t.stored = undefined; t.beads = undefined; t.hair = undefined; }
   /** Where the masks are: how many points hold on. */
   masked(t: Thing) { const c = t.form.c; let n = 0; for (let i = 3; i < c.length; i += 4) if (c[i]) n++; return n; }
 

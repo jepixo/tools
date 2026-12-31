@@ -3,6 +3,9 @@ import { Form, type Plain } from './engine';
 import { invert, times4 } from './hand';
 import { away, work, type Job } from './jobs';
 import { startOf } from './start';
+import { HAIR, PARTS, grown, limbs, type Hair } from './makes';
+import { newFigure } from './maker';
+export { newFigure };
 
 /** Everything that is done to things as a whole. Buttons, menus and keys all call these. */
 const id = () => Math.random().toString(36).slice(2, 10), m12 = (m: Float32Array) => [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10], m[12], m[13], m[14]], ONE = () => Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), dice = () => (Math.random() * 1e9) | 0;
@@ -24,6 +27,14 @@ const part = (d: Desk, t: Thing, how: number, g = 0) => { const m = d.core.x.mes
 export const apart = (d: Desk, by: 'mask' | 'hidden' | 'groups' | 'loose') => { const t = d.thing; if (!t) return; if (by === 'mask' || by === 'hidden') { const a = part(d, t, by === 'mask' ? 4 : 2), b = part(d, t, by === 'mask' ? 5 : 1); if (!a || !b) { a?.free(); b?.free(); d.say(by === 'mask' ? 'Mask a part of it first' : 'Hide a part of it first'); return; } newOnes(d, t, 'Take apart', [a], b); return; } const q = t.form.copy(); if (by === 'loose') d.core.x.groups(q.m, 0, 0, 0, 0, 0, dice()); const G = q.g, F = q.f, all = new Set<number>(); for (let i = 0; i < G.length; i++) if (F[i * 4] !== 0xffffffff) all.add(G[i]); if (all.size < 2 || all.size > 64) { q.free(); d.say(all.size < 2 ? 'It is only one part' : `It has ${all.size} parts, and 64 is the most`); return; } const l = [...all].map((g) => { const m = d.core.x.mesh_part(q.m, 3, g); return m ? new Form(d.core, m) : undefined; }); q.free(); newOnes(d, t, 'Take apart', l.slice(1), l[0]); };
 /** All that is seen as one mesh, or this one with the one below it. */
 export const merge = (d: Desk, which: 'down' | 'seen') => { const t = d.thing; if (!t) return; const i = d.things.indexOf(t), l = which === 'down' ? d.things.slice(i, i + 2) : d.things.filter((x) => x.seen); if (l.length < 2) { d.say(which === 'down' ? 'There is nothing below it' : 'Only one thing is shown'); return; } const first = l[0], inv = invert(first.matrix); let f = first.form.copy(); for (const x of l.slice(1)) d.core.give(m12(times4(inv, x.matrix)), (q) => { const o = d.core.x.mesh_join(f.m, x.form.m, q, 0); f.free(); f = new Form(d.core, o); }); d.list('Merge', () => { const n = new Thing(id(), first.name, f); n.matrix = first.matrix.slice(); n.look = { ...first.look }; const at = d.things.indexOf(first); d.things = d.things.filter((x) => !l.includes(x)); d.add(n, at); }); };
+
+/** Makes a skin over a figure out of balls. The figure stays, hidden. */
+export const skinFigure = async (d: Desk, res = 160, smooth = 6) => { const t = d.thing; if (!t?.beads || d.busy) return; const one = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], x = await run(d, 'Making the skin', { do: 'remesh', all: limbs(t.beads, PARTS[0].make(d.core)).map((q) => ({ x: q, at: one, how: 0 as const })), res, smooth, project: false }); if (!x) return; d.list('Skin', () => { const n = new Thing(id(), free(d, 'Skin'), d.core.form(x)); n.matrix = t.matrix.slice(); n.look = { ...t.look }; n.form.g.fill(1); t.seen = false; d.add(n, d.things.indexOf(t)); }); };
+const strands = (t: Thing, h: Hair) => { const f = t.form, c = f.c; let any = false; for (let i = 3; i < c.length && !any; i += 4) any = c[i] > 8; return grown({ p: f.p.slice(), n: f.n.slice(), f: f.f.slice() }, any ? (i) => c[i * 4 + 3] / 255 : () => 1, h); };
+/** Hair on what is masked, or everywhere. It is a thing of its own, and the brushes that move work on it. */
+export const growHair = (d: Desk, set: Partial<Hair> = {}) => { const t = d.thing; if (!t) return; const b = t.form.bounds(), size = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1], b.b[2] - b.a[2]) / 3, h = { ...HAIR, long: HAIR.long * size, thick: HAIR.thick * size, ...set }, x = strands(t, h); if (!x.f.length) { d.say('There is no place for hair here'); return; } d.list('Grow hair', () => { const n = new Thing(id(), free(d, 'Hair'), d.core.form(x)); n.matrix = t.matrix.slice(); n.look = { mat: 'chalk' }; n.hair = { of: t.id, set: h }; d.add(n, d.things.indexOf(t) + 1); }); };
+/** Grows it again with other settings. What was combed is lost. */
+export const changeHair = (d: Desk, set: Partial<Hair>) => { const t = d.thing, of = t?.hair && d.things.find((q) => q.id === t.hair!.of); if (!t?.hair) return; if (!of) { d.say('What it grew on is gone'); return; } const h = { ...t.hair.set, ...set }, x = strands(of, h); if (!x.f.length) return; d.whole(t, 'Hair', () => { const k = { of: of.id, set: h }; d.become(t, d.core.form(x)); t.hair = k; }); };
 
 /* ---------- the net ---------- */
 /** One even skin over everything that is shown together with this one. What is set to cut out or to keep only what both have does that. */
