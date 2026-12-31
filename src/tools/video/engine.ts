@@ -21,6 +21,7 @@ import { before, upTo } from './graph';
 import { videoBook } from './book';
 import { usedIn } from './lines';
 import { within } from '../media/links';
+import { soundsLike, tune } from './hear';
 import { BLANK, PLAIN, cssFilter, easel, endOf, inside, layerOf, lengthOf, fullOf, placesOf, setOf, shortOf, sizeOf, stackOf, still, wholeOf, type Asset, type AudioItem, type Clip, type Layer, type Place, type Project, type Selection, type TextItem } from './model';
 import { isTracking, restsOn, settle, tied } from './follow';
 
@@ -72,7 +73,7 @@ export class Engine {
   }
   /** Takes on a project and lets go of films it does not use. */
   private adopt(project: Project, assets: Map<string, Asset>) {
-    if (project === this.project && assets === this.assets) return; this.project = project; this.assets = papers.now = assets; settle({ project, assets, size: (x, w, h) => { const g = this.picture.getContext('2d')!; g.save(); const m = this.measure(g, w, h, x); g.restore(); return this.frame(m, x); } }); this.places = placesOf(project.clips); this.overs = stackOf(project.clips).flat(); this.total = endOf(project);
+    tune(project, this.earOf); if (project === this.project && assets === this.assets) return; this.project = project; this.assets = papers.now = assets; settle({ project, assets, size: (x, w, h) => { const g = this.picture.getContext('2d')!; g.save(); const m = this.measure(g, w, h, x); g.restore(); return this.frame(m, x); } }); this.places = placesOf(project.clips); this.overs = stackOf(project.clips).flat(); this.total = endOf(project);
     const used = new Map([...project.clips, ...project.audios].map((x) => [x.id, x.asset])); [...project.clips, ...project.texts, wholeOf(project)].forEach((c) => [...(c.nodes ?? []), ...(c.comp ?? [])].forEach((n) => n.asset && used.set(`${c.id}/${n.id}`, n.asset)));
     for (const [id, el] of this.media) if (used.get(id) !== this.whose.get(el)) this.drop(id, el);
     for (const [id, x] of this.inner) if (used.get(id) !== x.of || !assets.get(x.of)?.line) { x.e.quit(); this.inner.delete(id); }
@@ -259,7 +260,8 @@ export class Engine {
     const a = n.asset ? this.assets.get(n.asset) : undefined; if (!a || a.kind === 'audio') return undefined; if (a.kind === 'image') return this.image(a, nodeValue(n, 's.hold') > 0.5 ? nodeValue(n, 's.at') : Math.max(0, (local ?? 0) * nodeValue(n, 's.speed') - nodeValue(n, 's.late')), this.exporting ? Math.min(4096, Math.max(this.picture.width, this.picture.height)) : 1280); const id = `${clip.id}/${n.id}`; if (a.line) return this.inner.get(id)?.e.picture; const el = this.element({ id, asset: a.id } as Clip, 'video') as HTMLVideoElement | undefined; if (!el) return undefined;
     if (local !== undefined) { this.fed.add(id); const { at, fast, hold } = this.when(n, a, clip, local); this.follow(el, at, Math.min(16, Math.max(0.0625, fast)), 0, live && !hold, el.paused); } return this.shot(el);
   };
-  private readonly me = ++engines; private burning = new WeakMap<Layer, { /** What it was made for, where it hangs on something else in the project. */ of?: Project; moving: unknown; at: (t: number) => ColourNode[] }>();
+  /** The sound of a file, for what moves along with it. */ private earOf = (id: string) => this.reels.get(id);
+  private readonly me = ++engines; private burning = new WeakMap<Layer, { /** What it was made for, where it hangs on something else in the project. */ of?: Project; /** The sounds of the film, if something in it listens. */ hears?: string; moving: unknown; at: (t: number) => ColourNode[] }>();
   /** The moment of a layer in the time its keyframes are in. */
   private when_(x: Layer, local = 0) { return 'asset' in x ? x.from + local * x.speed : local; }
   /** How a layer is carried over the picture, for a fire in it that feels that. */
@@ -269,8 +271,8 @@ export class Engine {
   }
   /** What a fire has to know about its layer. A film that was cut in two burns on in its second half, for as long as it takes to look the same. */
   fireOf(clip: Layer) {
-    const raw = layerOf(this.project, clip.id) ?? clip; let k = this.burning.get(raw); const hangs = tied(raw);
-    if (!k || (hangs && k.of !== this.project)) { const own = new Set([...fullOf(raw).filter(isFire), ...(raw.nodes ?? []).filter((n) => isGroup(n) || isTracking(n))].map((n) => n.id)), feels = (raw.nodes ?? []).some((n) => (n.v['s.firesim.feel'] ?? 0) > 0), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1]) || (feels && (id === 'x' || id === 'y'))), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length || hangs ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0, ...(hangs ? [restsOn(raw)] : [])] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { ...(hangs && { of: this.project }), moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
+    const raw = layerOf(this.project, clip.id) ?? clip; let k = this.burning.get(raw); const hangs = tied(raw), hears = (raw.nums ?? []).some((n) => n.num === 'sound') ? soundsLike(this.project, this.earOf) : '';
+    if (!k || (hangs && k.of !== this.project) || (hears && k.hears !== hears)) { const own = new Set([...fullOf(raw).filter(isFire), ...(raw.nodes ?? []).filter((n) => isGroup(n) || isTracking(n))].map((n) => n.id)), feels = (raw.nodes ?? []).some((n) => (n.v['s.firesim.feel'] ?? 0) > 0), mine = (o?: object) => Object.entries(o ?? {}).filter(([id]) => own.has(id.split(':')[1]) || (feels && (id === 'x' || id === 'y'))), keys = [mine(raw.keys), mine(raw.fns)], drives = mine(raw.drives), moving = keys.some((l) => l.length) || drives.length || hangs ? [...keys, drives, drives.length ? [raw.nums, raw.drives, raw.keys, raw.fns] : 0, ...(hangs ? [restsOn(raw)] : []), ...(hears ? [hears] : [])] : undefined, rest = moving ? undefined : fullOf(raw); let last: { t: number; l: ColourNode[] } | undefined; k = { ...(hangs && { of: this.project }), hears, moving, at: (t) => { if (rest) return rest; if (last?.t !== t) last = { t, l: fullOf(still(raw, t)) }; return last.l; } }; this.burning.set(raw, k); }
     return { layer: `${this.me}/${raw.id}`, from: Math.max(0, this.when_(raw) - 6), till: 'asset' in raw ? raw.to : 'duration' in raw ? raw.duration : undefined, fps: setOf(this.project).fps, every: this.every, stuff: 'text' in raw ? JSON.stringify([raw.text, raw.font, raw.size, raw.align, raw.outline, raw.box, raw.weight, raw.italic, raw.letter, raw.line]) : 'asset' in raw ? (raw.asset as string) : '', moving: k.moving, at: k.at, long: 'asset' in raw ? this.assets.get(raw.asset as string)?.duration : 'text' in raw ? (raw.duration as number) : undefined };
   }
   /** Where the film of a source node stands. It starts over at its end. */
