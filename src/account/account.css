@@ -1,0 +1,79 @@
+/* The account sheet. It sits inside .landing, whose colours it takes. */
+.sheet.sheet-account { width: min(400px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); margin: auto; border-radius: 20px; overflow: auto; animation: rise 220ms var(--ease); }
+.account, .account form { display: flex; flex-direction: column; gap: 10px; }
+.account { padding: 4px 20px 22px; }
+.account p { margin: 0; line-height: 1.45; text-wrap: pretty; }
+.landing .account .account-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 16px; border-radius: 13px; background: var(--box); font-weight: 500; transition: transform 250ms var(--back), opacity 150ms; }
+.landing .account .account-button:hover:enabled { transform: translateY(-2px); }
+.landing .account .account-button.is-main { background: var(--big); color: var(--ground); }
+.landing .account .account-button:disabled { opacity: .5; }
+.account input { min-height: 46px; width: 100%; box-sizing: border-box; padding: 0 14px; border: 2px solid var(--box); border-radius: 13px; background: none; color: inherit; font: inherit; font-size: 16px; letter-spacing: normal; }
+.account input:focus { outline: none; border-color: var(--big); }
+.account-or { display: flex; align-items: center; gap: 10px; color: var(--soft); font-size: 13px; }
+.account-or::before, .account-or::after { content: ''; flex: 1; height: 2px; background: var(--box); }
+.account-note { color: var(--soft); font-size: 14px; }
+.account-note.is-bad { color: #E03131; }
+.landing[data-theme=dark] .account :is(.account-note:not(.is-bad), .account-or) { color: #bfbfbf; }
+.account-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.account-who div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.account-who small { color: var(--soft); font-size: 14px; }
+.landing[data-theme=dark] .account-who small { color: #bfbfbf; }
+.face { flex: none; display: grid; place-items: center; width: 1em; height: 1em; overflow: hidden; border-radius: 50%; background: var(--big); color: var(--ground); line-height: 1; }
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.face b { font-size: .5em; font-weight: 700; letter-spacing: 0; }
+.account-who .face { font-size: 48px; }
+/* The way in on the landing page of a wide screen. Over files the rail has it, and phones have it at the foot of the menu. */
+.landing .ask-account { flex: none; margin-left: auto; font-size: 1.35em; line-height: 0; transition: transform 300ms var(--back); }
+.landing .ask-account:hover { transform: translateY(-3px); }
+.landing[data-phase=files] .ask-account { display: none; }
+@media (max-width: 760px) { .landing .ask-account { display: none; } }
+
+.account-note.is-good { color: #2F9E44; }
+
+/* The account page. It takes the landing page's colours and moves as that page does: the sheet wipes up, then what is
+   on it pops into place. Leaving is the reverse, and quicker. */
+.landing.account-page { position: fixed; inset: 0; z-index: 30; overflow: hidden auto; animation: page-in 560ms cubic-bezier(.76,0,.24,1) both; }
+.landing.account-page[data-leaving] { animation: page-out 420ms cubic-bezier(.76,0,.24,1) both; }
+@keyframes page-in { from { clip-path: inset(100% 0 0 0 round 48px 48px 0 0); transform: translateY(8vh); } to { clip-path: inset(0); } }
+@keyframes page-out { from { clip-path: inset(0); } to { clip-path: inset(100% 0 0 0 round 48px 48px 0 0); transform: translateY(8vh); } }
+@keyframes pop-up { from { opacity: 0; translate: 0 48px; scale: .94; } }
+@keyframes slide-in { from { opacity: 0; translate: -64px 0; } }
+.account-column { max-width: 1120px; margin: 0 auto; padding: 16px 0 56px; }
+.account-column > header { display: flex; align-items: center; gap: 10px; padding: 0 14px 10px; animation: slide-in 520ms cubic-bezier(.22,1,.36,1) 260ms backwards; }
+.account-column h1 { margin: 0; font: 400 clamp(52px, 7vw, 84px)/.8 'Micro 5', var(--indic-x), var(--pixel); letter-spacing: 0; color: var(--big); }
+.landing .account-column > header button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; } .landing .account-column > header button:hover { background: var(--box); }
+.account-why { margin: 0; padding: 4px 20px 8px; font-size: 17px; font-weight: 600; animation: pop-up 480ms cubic-bezier(.34,1.56,.64,1) 340ms backwards; }
+.account-who-box { max-width: 440px; animation: pop-up 480ms cubic-bezier(.34,1.56,.64,1) 380ms backwards; }
+.plan h2 { margin: 14px 0 0; font-size: 19px; font-weight: 600; }
+.plan-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 10px; } .plan-head h2 { margin: 0; }
+.plan-period { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--box); }
+.landing .plan-period button { min-height: 34px; padding: 0 16px; border-radius: 10px; } .landing .plan-period button[aria-pressed=true] { background: var(--big); color: var(--ground); }
+.plan input { max-width: 300px; }
+.plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr)); gap: 12px; }
+.plan-card { display: flex; flex-direction: column; gap: 10px; padding: 18px 16px 16px; border: 2px solid var(--box); border-radius: 18px; animation: pop-up 520ms cubic-bezier(.34,1.56,.64,1) calc(420ms + var(--i) * 75ms) backwards; transition: transform 250ms var(--back); }
+.plan-card:hover { transform: translateY(-4px); } .plan-card.is-plus, .plan-card.is-mine { border-color: var(--big); }
+.plan-card h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0; font-size: 18px; } .plan-card h3 em { font-size: 12px; font-style: normal; font-weight: 600; color: #2F9E44; }
+.plan-price { display: flex; align-items: baseline; gap: 8px; min-height: 40px; } .plan-price b { font-size: 36px; letter-spacing: -.04em; } .plan-price small { color: #2F9E44; font-size: 13px; }
+.plan-card ul { flex: 1; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.35; }
+.plan-card li { display: flex; gap: 8px; } .plan-card li svg { flex: none; margin-top: 1px; color: #2F9E44; } .plan-card li.is-not { color: var(--soft); } .plan-card li.is-not svg { color: var(--soft); }
+.plan-actions { display: flex; flex-direction: column; gap: 6px; }
+.landing .plan-buy { min-height: 44px; border-radius: 12px; background: var(--big); color: var(--ground); font-weight: 600; transition: transform 250ms var(--back), opacity 150ms; } .landing .plan-buy:hover:enabled { transform: translateY(-2px); } .landing .plan-buy:disabled { opacity: .5; }
+.landing[data-theme=dark] :is(.plan-card li.is-not, .plan-left) { color: #bfbfbf; }
+.plan-left { margin-inline-start: 8px; color: var(--soft); font-weight: 400; }
+.plan-bar { height: 8px; max-width: 440px; overflow: hidden; border-radius: 4px; background: var(--box); } .plan-bar i { display: block; height: 100%; background: var(--big); }
+.plan-past { max-width: 640px; margin: 0; padding: 0; list-style: none; } .plan-past li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 2px solid var(--box); } .plan-past span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; } .plan-past span + span { flex: none; align-items: flex-end; } .plan-past small { color: var(--soft); font-size: 12px; } .plan-past small.is-good { color: #2F9E44; } .plan-past small.is-bad { color: #E03131; }
+
+/* The mark in the ask box leads to the account page, and wears the plan: still with none, then livelier the more there is. */
+.ask-go[data-plan]:not([data-plan=none], .is-on) { --glow: #F59F00; animation: glow 3.2s ease-in-out infinite; }
+.ask-go[data-plan]:not([data-plan=none], .is-on) span { background: var(--glow); opacity: .9; }
+.ask-go[data-plan=basic]:not(.is-on) { --glow: #3FC8FF; animation-duration: 4.2s; }
+.ask-go[data-plan=plus]:not(.is-on) { --glow: #B197FC; animation-duration: 3.4s; }
+.ask-go[data-plan=pro]:not(.is-on) { --glow: #FFD43B; animation: glow 2.6s ease-in-out infinite, hue 9s linear infinite; }
+@keyframes glow { 0%, 100% { filter: drop-shadow(0 0 1px color-mix(in srgb, var(--glow) 30%, transparent)); } 50% { filter: drop-shadow(0 0 9px var(--glow)); } }
+@keyframes hue { from { --glow: #FFD43B; } 25% { --glow: #FF6B6B; } 50% { --glow: #B197FC; } 75% { --glow: #3FC8FF; } to { --glow: #FFD43B; } }
+@property --glow { syntax: '<color>'; inherits: true; initial-value: #F59F00; }
+
+/* Policy pages, and the links to them at the foot of the account page. */
+.account-legal { max-width: 720px; padding: 0 20px; letter-spacing: -.02em; line-height: 1.55; } .account-legal h2 { margin: 22px 0 6px; font-size: 17px; } .account-legal p { margin: 0 0 10px; }
+.account-foot { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 32px 20px 0; padding-top: 16px; border-top: 2px solid var(--box); font-size: 14px; }
+.landing .account-foot a { color: var(--soft); text-underline-offset: 3px; } .landing[data-theme=dark] .account-foot a { color: #bfbfbf; } .landing .account-foot a[aria-current=page] { color: inherit; font-weight: 600; }
