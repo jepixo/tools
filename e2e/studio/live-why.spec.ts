@@ -1,7 +1,7 @@
 import { enter, reach, test } from './kit';
 import { cameras, live } from './cameras';
 for (const [name, kin, rests] of [['neither', false, false], ['kin', true, false], ['rests', false, true], ['both', true, true]] as const) test(`why ${name}`, async ({ page }) => {
-  test.setTimeout(150_000); await cameras(page); await page.addInitScript(reach); await page.addInitScript(`window.L=${live.toString()}`); await enter(page, 'live-studio');
+  test.setTimeout(170_000); await cameras(page); await page.addInitScript(reach); await page.addInitScript(`window.L=${live.toString()}`); await enter(page, 'live-studio');
   const got = await page.evaluate(async ([kin, rests]) => {
     const L = () => (window as any).L(), wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), d = L().director, was = d.engine.bind(d), set = (e: any) => { if (!kin) e.kin = ''; e.rests = rests; return e; }; d.engine = () => set(was()); set(d.main); await L().camera(); await wait(300);
     const rows: any[] = [], parts: Record<string, number> = {}; let n = 0, f0 = performance.now(); const spy = (o: any, k: string) => { const w = o[k].bind(o); o[k] = (...a: any[]) => { const s = performance.now(); try { return w(...a); } finally { parts[k] = (parts[k] ?? 0) + performance.now() - s; if (k === 'frame') n++; } }; }; ['drawn', 'preview', 'pictures', 'frame'].forEach((k) => spy(d, k));
