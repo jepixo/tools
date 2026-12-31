@@ -12,6 +12,7 @@ import { effectOf } from './effects';
 import { inside, said, still, valueOf, type Dial, type Item, type Layer, type Selection } from './model';
 import { DETAIL, HDR, KEYER, LOGS, LUTMIX, MIX, MIXER, NODE_DIALS, OP_DIALS, PRIMARY, RANGES, SOURCE_DIALS, WARP, WHEELS, WINDOW, ZONES, labelOf, named, nodeDial, nodeValue, partsOf, type ColourNode } from './nodes';
 import { NUMBERS, leans, numOf, type NumKind } from './numbers';
+import { INPUTS } from './physics/falls';
 import { dialId, inputsOf, moreDials, optDial, optsOf, outputsOf, shaderOf, sockDials, type Sock } from './shaders';
 import { wireOf } from './shade';
 import { above, doorSays, doors, isGroup, portName, shown, type Door } from './group';
@@ -57,7 +58,7 @@ export const nameOf = (n: ColourNode, l: ColourNode[]) => { if (n.name) return n
 /** What a node shows on itself, from top to bottom: sliders, or something of its own that is so many rows high. */
 export type Line = ShadeLine | { dial: Dial; /** The input of a shader node that this number belongs to. */ sock?: Sock; extra?: undefined; rows?: undefined; tile?: undefined; part?: undefined } | { extra: 'how' | 'key' | 'file' | 'rest' | 'blend' | 'first' | 'alphaOut' | 'maskOut'; rows: number; sock?: undefined; dial?: undefined; tile?: undefined; part?: undefined } | { extra: Show; rows: number; part: Part; sock?: undefined; dial?: undefined; tile?: undefined } | TileLine;
 /** What only shader nodes show: their sockets, folds, and what is drawn or written on them. */
-export interface ShadeLine { shade: 'out' | 'in' | 'dye' | 'fold' | 'ramp' | 'curve' | 'code' | 'say' | 'bake' | 'pick' | 'enter' | 'table' | 'paper'; id: string; /** The socket of a node inside that this one of a group stands for. */ door?: Door; mask?: boolean; name: string; rows: number; sock?: Sock; /** Sockets that end here while this is folded. */ holds?: string[]; /** Settings that are inside. */ dials?: Dial[]; open?: boolean; fed?: boolean; used?: boolean; say?: [string, string]; extra?: undefined; dial?: undefined; part?: undefined; tile?: undefined }
+export interface ShadeLine { shade: 'out' | 'in' | 'dye' | 'fold' | 'ramp' | 'curve' | 'code' | 'say' | 'bake' | 'pick' | 'enter' | 'table' | 'paper' | 'about'; id: string; /** The socket of a node inside that this one of a group stands for. */ door?: Door; mask?: boolean; name: string; rows: number; sock?: Sock; /** Sockets that end here while this is folded. */ holds?: string[]; /** Settings that are inside. */ dials?: Dial[]; open?: boolean; fed?: boolean; used?: boolean; say?: [string, string]; extra?: undefined; dial?: undefined; part?: undefined; tile?: undefined }
 export const isShade = (x: Line): x is ShadeLine => 'shade' in x;
 export interface TileLine { tile: Part; open: boolean; used: boolean; deep: number; rows: 1; extra?: undefined; dial?: undefined; part?: undefined }
 export const isTile = (x: Line): x is TileLine => !!x.tile;
@@ -68,8 +69,10 @@ const starts = (l: Dial[], id: string) => l.filter((d) => d.id.startsWith(`${id}
 export const TILES: Part[] = [{ id: 'prim', name: 'Primaries', dials: PRIMARY }, { id: 'wheels', name: 'Wheels', dials: [], parts: wheels(WHEELS, NODE_DIALS) }, { id: 'log', name: 'Log wheels', dials: RANGES, parts: wheels(LOGS, NODE_DIALS) }, { id: 'hdr', name: 'HDR wheels', dials: [], parts: wheels(ZONES, HDR) }, { id: 'curves', name: 'Curves', dials: [], show: ['curve', 8] }, { id: 'warp', name: 'Colour warper', dials: WARP, show: ['net', 8], few: true }, { id: 'mixer', name: 'Mixer', dials: MIXER }, { id: 'detail', name: 'Blur and grain', dials: DETAIL }, { id: 'key', name: 'Colour mask', dials: KEYER, show: ['chosen', 1] }, { id: 'window', name: 'Window', dials: WINDOW, show: ['window', 1] }];
 export const inPart = every, tilesOf = (n: ColourNode): string[] => n.tiles ?? [...(!n.window && !n.key && !n.fx ? ['prim'] : []), ...(n.window ? ['window'] : []), ...(n.key ? ['key'] : [])];
 export const ROW = 24, OPEN = 188;
+/** What some numbers are about, in a word: a thing of the scene, a key, or a value of the game. */
+const ABOUT: Record<string, [string, string]> = { motion: ['thing', 'Thing'], input: ['key', 'Key'], value: ['name', 'Value'] }, KEYED = INPUTS.length - 1;
 export const linesOf = (n: ColourNode, x: Layer, l: ColourNode[] = x.nodes ?? []): Line[] => {
-  const at = (d: Dial): Line => ({ dial: nodeDial(named(n.id, d.id)) }); if (n.num) return numOf(n).dials.map(at); if (n.kind === 'shade') return shadeLines(n, x); if (isGroup(n)) return groupLines(n, l);
+  const at = (d: Dial): Line => ({ dial: nodeDial(named(n.id, d.id)) }); if (n.num) { const about = ABOUT[n.num]; return [...numOf(n).dials.slice(0, 1).map(at), ...(about && (n.num !== 'input' || Math.round(nodeValue(n, 'u.input.what')) === KEYED) ? [{ shade: 'about', id: about[0], name: about[1], rows: 1 } as ShadeLine] : []), ...numOf(n).dials.slice(1).map(at)]; } if (n.kind === 'shade') return shadeLines(n, x); if (isGroup(n)) return groupLines(n, l);
   const e = effectOf(n.fx), used = (d: Dial) => { const id = named(n.id, d.id); return d.id in n.v || !!x.keys?.[id] || !!x.fns?.[id] || !!x.drives?.[id]; }, open = new Set(tilesOf(n));
   const main: Dial[] = n.kind === 'source' ? SOURCE_DIALS.filter((d) => (nodeValue(n, 's.hold') > 0.5 ? d.id !== 's.late' && d.id !== 's.speed' : d.id !== 's.at') || used(d)) : n.kind === 'masks' ? [] : [...(e?.dials ?? []), ...(OP_DIALS[n.how!] ?? []), ...(n.lut ? [LUTMIX] : []), MIX];
   const worked = (p: Part): boolean => (p.id === 'curves' ? !!Object.keys(n.curves ?? {}).length || !!Object.keys(n.shapes ?? {}).some((k) => k !== 'pen' && !k.startsWith('r:')) : p.id === 'key' ? !!n.key : p.id === 'window' ? !!n.window : every(p).some(used));
