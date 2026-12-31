@@ -1,0 +1,9 @@
+import { useSyncExternalStore } from 'react';
+import type { Show, Session } from './session';
+
+/** Which game is running in the studio, for every panel that has to do with it. */
+export interface Live { /** Counts up with each start. 0 is no game. */ on: number; scene: string; show?: Show; session?: Session }
+let now: Live = { on: 0, scene: '' }, count = 0; const subs = new Set<() => void>();
+const put = (l: Live) => { now = l; subs.forEach((f) => f()); };
+export const live = () => now, useLive = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => now);
+export const start = (scene = '') => put({ on: ++count, scene }), halt = () => put({ ...now, on: 0, session: undefined }), hear = (show: Show, session: Session) => { if (now.on) put({ ...now, show, session }); };

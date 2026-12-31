@@ -37,7 +37,7 @@ const KEEP = 'jpxo_3d', kept = (() => { try { return JSON.parse(localStorage.get
 let now: Solid = { ui: FRESH, tool: 'select', shading: 'solid', xray: false, over: { ...OVERLAY, ...kept.over }, snap: { on: false, to: 'Increment', ...kept.snap }, pivot: 'Median', space: 'Global', fall: { on: false, kind: 'Smooth', size: 1, linked: false }, auto: false, way: kept.way ?? 'blender', axes: ['blender', 'max'].includes(kept.way ?? 'blender') ? Z_UP : Y_UP, cams: {}, front: '', tab: 'object', open: {} };
 const subs = new Set<() => void>(); let timer: ReturnType<typeof setTimeout> | undefined;
 export const solid = () => now;
-export const tell = (p: Partial<Solid>) => { now = { ...now, ...p }; subs.forEach((f) => f()); if (p.over || p.snap || p.way) { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEEP, JSON.stringify({ over: now.over, snap: now.snap, way: now.way })); } catch { /* private window */ } }, 400); } };
+export const tell = (p: Partial<Solid>) => { now = { ...now, ...p }; subs.forEach((f) => f()); if (p.over || p.snap || p.way) { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEEP, JSON.stringify({ over: now.over, snap: now.snap, way: now.way.includes('.') ? kept.way : now.way })); } catch { /* private window */ } }, 400); } };
 export const onSolid = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const useSolid = <T,>(pick: (d: Solid) => T): T => useSyncExternalStore(onSolid, () => pick(now));
 export const camOf = (id: string): Cam => now.cams[id] ?? HOME;

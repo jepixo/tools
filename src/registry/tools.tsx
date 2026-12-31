@@ -30,6 +30,7 @@ const ReadAloudTool = lazyTool(() => import('../tools/pdf/Aloud'), 'ReadAloudToo
 const PdfCompareTool = lazyTool(() => import('../tools/pdf/Compare'), 'PdfCompareTool');
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
+const GameTool = lazyTool(() => import('../tools/video/game/GameTool'), 'GameTool');
 const Solid3DTool = lazyTool(() => import('../tools/video/mesh/Solid3DTool'), 'Solid3DTool');
 const ImageStudio = lazyTool(loadImageStudio, 'ImageStudio');
 const TrimTool = lazyTool(() => import('../tools/audio/small/Trim'), 'TrimTool');
@@ -239,6 +240,18 @@ export const TOOLS: ToolDefinition[] = [
     phrases: ['open 3d studio', 'make a 3d model', 'animate in 3d', 'rig a character'],
     popular: true,
     component: Object.assign(Solid3DTool, { studio: true }),
+  },
+  {
+    id: 'game-studio',
+    slug: 'game-studio',
+    name: 'Game Studio',
+    category: 'Video',
+    categories: ['Video', 'Images'],
+    description: 'Build and play 3D games in the browser: characters, physics, rules without code, scripts in GDScript, and models, sounds, fire & water from the other studios',
+    keywords: ['game studio', 'game', 'game engine', 'make a game', 'game maker', 'game development', '3d game', 'platformer', 'gdscript', 'physics', 'character controller', 'visual scripting', 'web game', 'game editor', 'level editor'],
+    phrases: ['open game studio', 'make a game', 'build a 3d game'],
+    popular: true,
+    component: Object.assign(GameTool, { studio: true }),
   },
 
   // ================= SMALL VIDEO TOOLS =================

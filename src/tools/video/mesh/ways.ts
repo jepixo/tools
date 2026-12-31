@@ -74,7 +74,9 @@ export const WAYS: Way[] = [
     { id: 'script', name: 'Script', root: split('x', 0.5, view(), leaf('script3d')) },
   ] },
 ];
-export const wayOf = (id: string) => WAYS.find((w) => w.id === id) ?? WAYS[0];
+/** Ways that other studios bring for the same viewport. */
+export const MORE: Way[] = [];
+export const wayOf = (id: string) => WAYS.find((w) => w.id === id) ?? MORE.find((w) => w.id === id) ?? WAYS[0];
 export const useWay = () => wayOf(useSolid((d) => d.way));
 export const takeWay = (id: string) => { const w = wayOf(id); tell({ way: w.id, axes: w.axes, tool: w.hands.tool }); };
 /** The keys that count in a mode. What a mode says goes first. */

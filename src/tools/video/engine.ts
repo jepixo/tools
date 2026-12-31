@@ -56,7 +56,7 @@ export class Engine {
   /** The sound goes through the mixer of the audio studio. It runs on the sound clock, and the film keeps to it. */
   rig?: Rig; loudness?: Loudness; range: { a: number; b: number } | null = null; private desk: Desk = EMPTY; private voiced = new Set<string>(); private route = new Map<string, string>(); private sig = '';
   /** Whether the mixer sounds. */ private on = false; /** Sound clock minus film clock. */ private zero = 0; /** Where it set off, and whether the film waits there until it can be heard. */ private from = 0; private hold = false; /** When moving knobs were last turned. */ private turned = 0;
-  private waiting = false; private begun = -1; private reels: Reels;
+  private waiting = false; private begun = -1; readonly reels: Reels;
   constructor(reels: Reels) { this.reels = reels; }
   /** A timeline used as a clip is drawn by an engine of its own, which is told by this one where it stands. */
   private inner = new Map<string, { e: Engine; turn: number; of: string }>(); private outer?: Engine;
