@@ -144,12 +144,14 @@ export class Director {
     this.work = this.work ? this.work * 0.9 + ms * 0.1 : ms; this.times.push(now); while (this.times.length && this.times[0] < now - 1000) this.times.shift(); if (now - this.best < 500) return; this.best = now;
     let worst = 0; for (let i = 1; i < this.times.length; i++) worst = Math.max(worst, this.times[i] - this.times[i - 1]); const span = (this.times.at(-1)! - this.times[0]) / 1000, fps = span > 0.3 ? (this.times.length - 1) / span : 0, late = Math.max(0, ...[...this.sources.all.values()].map((s) => (s.stream && s.el ? s.late : 0)));
     this.stats = { fps, aim: this.aim, ms: this.work, worst, short: this.short, lost: this.stats.lost + Math.max(0, Math.round((this.aim - fps) / 2)), late }; if (fps && fps < this.aim * 0.9 && !document.hidden) { this.bad = Math.min(8, this.bad + 1); this.calm = 0; } else { this.calm++; if (this.calm > 6) this.bad = 0; }
-    if (this.bad >= 3) { const next = SIZES.find((x) => x < this.short); if (next) { this.short = next; this.bad = 1; this.ceiling = next; this.told(); } } else if (this.calm > 40 && this.short < this.most && this.work < (1000 / this.aim) * 0.45) { const up = [...SIZES].reverse().find((x) => x > this.short); if (up && up <= this.most) { this.short = up; this.calm = 0; this.told(); } }
+    // A smaller picture that does not come any faster is only a worse one: something else sets the pace, such as a screen or a battery that gives fewer beats. Then the size goes back up and stays for a minute.
+    if (this.bet && ++this.bet.wait > 5) { const { from, fps: was } = this.bet; if (fps && fps < was * 1.1 && fps < this.aim * 0.9) { this.short = Math.min(this.most, from); this.rest = 120; this.told(); } if (this.rest || fps >= this.aim * 0.9) this.bet = undefined; else this.bet = { from, fps: was, wait: -999 }; } if (this.rest) this.rest--;
+    if (this.bad >= 3 && !this.rest) { const next = SIZES.find((x) => x < this.short); if (next) { if (!this.bet || this.bet.wait < 0) this.bet = { from: this.short, fps, wait: 0 }; this.short = next; this.bad = 1; this.ceiling = next; this.told(); } } else if (this.calm > 40 && this.short < this.most && this.work < (1000 / this.aim) * 0.45) { const up = [...SIZES].reverse().find((x) => x > this.short); if (up && up <= this.most) { this.short = up; this.calm = 0; this.told(); } }
     this.clocks.forEach((f) => f());
   }
-  /** The size it had to come down to. */ ceiling = 0;
+  /** The size it had to come down to. */ ceiling = 0; /** What the picture was like before it was made smaller. */ private bet?: { from: number; fps: number; wait: number }; private rest = 0;
   /** The size and the number of pictures that are wanted. */
-  want(short: number, fps: number) { this.most = this.short = short; this.aim = fps; this.bad = this.calm = 0; this.shift(); this.told(); }
+  want(short: number, fps: number) { this.most = this.short = short; this.aim = fps; this.bad = this.calm = this.rest = 0; this.bet = undefined; this.shift(); this.told(); }
   get wanted() { return this.most; }
 
   /** Calls back once a picture is finished, while it is still there. */
