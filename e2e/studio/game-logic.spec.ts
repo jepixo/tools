@@ -134,10 +134,11 @@ test('a script opens a door, sets any slider, and what is moved pushes', async (
 });
 test('the games that come with it begin, can be steered, and say nothing wrong', async () => {
   for (const s of STARTS) {
-    const made = begun(s), p = await play({ id: 'whole', nodes: made.nodes, nums: [] } as unknown as Layer, new Store(), made.nodes.find((n) => n.op === 'scene3d')!.id), of = (name: string) => made.nodes.find((n) => n.name === name)!.id; p.go(0.6); expect(p.bad, s.name).toEqual([]);
+    const made = begun(s), p = await play({ id: 'whole', nodes: made.nodes, nums: made.nums ?? [], drives: made.drives } as unknown as Layer, new Store(), made.nodes.find((n) => n.op === 'scene3d')!.id), of = (name: string) => made.nodes.find((n) => n.name === name)!.id; p.go(0.6); expect(p.bad, s.name).toEqual([]);
     if (s.id === 'islands') { const a = p.at(of('Player'))!; expect(a[1]).toBeGreaterThan(0.4); expect(a[1]).toBeLessThan(0.75); p.pad.press('KeyW'); p.go(0.9); const b = p.at(of('Player'))!; expect(b[2]).toBeLessThan(a[2] - 2.5); expect(p.store.get('rings')).toBe(1); expect(p.at(of('Ring 1'))).toBeUndefined(); p.go(4); expect(p.at(of('Player'))![1]).toBeGreaterThan(-6); const lift = p.at(of('Lift'))![2]; p.go(1.5); expect(Math.abs(p.at(of('Lift'))![2] - lift)).toBeGreaterThan(0.4); }
     if (s.id === 'marble') { const a = p.at(of('Marble'))!; p.pad.press('KeyD'); p.go(0.6); expect(p.at(of('Marble'))![0]).toBeGreaterThan(a[0] + 0.3); expect(p.store.get('time')).toBeGreaterThan(0.8); }
     if (s.id === 'cans') { p.pad.press('KeyF'); p.go(0.05); p.pad.lift('KeyF'); p.go(2.5); expect(p.store.get('balls')).toBe(11); expect(p.store.get('down') ?? 0, 'cans that fell').toBeGreaterThan(0); }
+    if (s.id === 'fire') { const fuel = () => p.nodes().find((n) => n.name === 'Fire Emitter')!.v['s.fireemit.fuel']; const a = fuel(); expect(a).toBeGreaterThan(0.8); p.go(8); const b = fuel(); expect(b).toBeLessThan(a - 0.2); p.pad.press('KeyD'); p.go(1); p.pad.lift('KeyD'); p.go(1); expect(p.store.get('heat')).toBeLessThan(0.6); expect(p.nodes().filter((n) => n.name?.startsWith('Wood ')).length).toBe(9); p.go(16); expect(p.did).toContain('end The fire went out'); }
     if (s.id === 'plain') { p.pad.press('KeyD'); p.go(1); expect(p.at(of('Player'))![0]).toBeGreaterThan(1.2); }
     expect(p.bad, s.name).toEqual([]);
   }

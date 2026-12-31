@@ -5,8 +5,8 @@ import { STUFFS, tint, v3 } from '../render/presets';
 
 /** Games that are ready to play and to take apart. Each is a scene like any other, with a few layers of words over it. */
 type P3 = [number, number, number]; type Piece = Partial<ColourNode> & { op: string; in?: Record<string, string>; d?: Record<string, number> };
-export interface Start { id: string; name: string; about: string; words?: string; nodes: Record<string, Piece>; texts?: (Partial<TextItem> & { text: string })[] }
-const BOX = 0, BALL = 1, TUBE = 2, RING = 4, FLOOR = 6, EMPTY = 8;
+export interface Start { id: string; name: string; about: string; words?: string; nodes: Record<string, Piece>; texts?: (Partial<TextItem> & { text: string })[]; /** Game values that move sliders: `node.dial` goes along with the value of that name. */ goes?: Record<string, { name: string; first: number; by?: number; add?: number }>; /** What goes into the scene beside its things. */ into?: Record<string, string> }
+const BOX = 0, BALL = 1, TUBE = 2, CONE = 3, RING = 4, FLOOR = 6, EMPTY = 8;
 const stuff = (hex: string, d: Record<string, number> = {}, name?: string): Piece => ({ op: 'stuff3d', name, d: { ...tint('col', hex), rough: 0.6, ...d } }), ready = (id: string): Piece => ({ op: 'stuff3d', name: STUFFS.find((s) => s.id === id)!.name, d: STUFFS.find((s) => s.id === id)!.v });
 const thing = (name: string, kind: number, at: P3, size: P3, of: string, more: Record<string, string> = {}, d: Record<string, number> = {}): Piece => ({ op: 'object3d', name, d: { kind, ...v3('pos', at), ...(kind === EMPTY ? {} : v3('size', size)), ...d }, in: { ...(of && { stuff: of }), ...more } });
 const rule = (name: string, when: number, does: number, more: { in?: Record<string, string>; d?: Record<string, number>; say?: Record<string, string> } = {}): Piece => ({ op: 'rule3d', name, d: { when, does, ...more.d }, in: more.in, say: more.say });
@@ -135,17 +135,61 @@ const KNOCK: Start = { id: 'cans', name: 'Knock them down', about: 'Look around,
   ...Object.fromEntries(CANS.map((at, i) => [`can${i + 1}`, thing(`Can ${i + 1}`, TUBE, at, [0.36, 0.5, 0.36], i % 3 ? 'red' : 'steel', { body: 'can' }, { round: 0.03 })])), ball: { ...thing('Ball', BALL, [0, -3, 0], [0.24, 0.24, 0.24], 'skin', { body: 'solid' }), off: true },
   throws: script('Throw', THROW), hello: rule('Hello', 0, 10, { d: { long: 4 }, say: { name: 'Look around and press Fire' } }), game: { op: 'game3d', name: 'Game', in: { acts: 'throws' } }, ...camera('player', { how: 1, high: 1.55, slow: 0 }), room: { op: 'room3d', name: 'Sky', d: { kind: 1, turn: -30 } },
 }, texts: [words('Down {down}   Balls {balls}', 0, -0.42, 40)] };
+/* ---------- a fire at night ---------- */
+const TEND = `extends Node3D
+# The fire burns down. Wood brought to it makes it burn up again.
+@export var night := 60.0
+@export var burns := 0.035
+var heat := 0.8
+var carried := 0
+@onready var player = $Player
+
+func _ready():
+\tGame.set_value("wood", 0)
+
+func _process(delta):
+\tnight -= delta
+\theat = maxf(heat - burns * delta, 0.0)
+\tfor log in get_children():
+\t\tif log.name.begins_with("Wood") and log.visible and log.global_position.distance_to(player.global_position) < 1.0:
+\t\t\tlog.hide()
+\t\t\tcarried += 1
+\tvar near = Vector2(player.global_position.x, player.global_position.z).length()
+\tif carried > 0 and near < 1.9:
+\t\theat = minf(heat + 0.3 * carried, 1.3)
+\t\tcarried = 0
+\t\tGame.say("It burns up again", 1.5)
+\tGame.set_value("heat", heat)
+\tGame.set_value("wood", carried)
+\tGame.set_value("night", ceili(night))
+\tif heat <= 0.0:
+\t\tGame.end("The fire went out")
+\telif night <= 0.0:
+\t\tGame.end("Morning. It never went out")
+`;
+const LOGS: P3[] = [[5, 0.15, -3], [-6, 0.15, -4], [2, 0.15, -8], [-3.5, 0.15, 6.5], [7.5, 0.15, 4], [-8, 0.15, 2], [-1, 0.15, -10], [4, 0.15, 8.5]], TREES: P3[] = Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2 + 0.2, r = 11.5 + ((i * 7) % 5) * 0.6; return [Math.cos(a) * r, 0, Math.sin(a) * r]; });
+const NIGHT: Start = { id: 'fire', name: 'Keep the fire', about: 'Bring wood to a real fire and keep it burning until the morning.', words: 'campfire night survive wood flames fire', nodes: {
+  earth: stuff('5d5a40', { rough: 0.95 }, 'Ground'), stone: stuff('7c7770', { rough: 0.9 }, 'Stones'), bark: stuff('5b3b22', { rough: 0.9 }, 'Bark'), pale: stuff('b98a55', { rough: 0.8 }, 'Wood'), leaf: stuff('2f5a3a', { rough: 0.9 }, 'Needles'), ...hero([0, 0.01, 3.2], 'f0b23c'),
+  floor: thing('Ground', FLOOR, [0, 0, 0], [60, 1, 60], 'earth'), ...Object.fromEntries(Array.from({ length: 8 }, (_, i): [string, Piece] => { const a = (i / 8) * Math.PI * 2; return [`stone${i + 1}`, thing(`Stone ${i + 1}`, BOX, [Math.cos(a) * 0.72, -0.05, Math.sin(a) * 0.72], [0.36, 0.28, 0.3], 'stone', {}, { ...v3('turn', [4, i * 47, -5]), round: 0.09 })]; })),
+  log1: thing('Log 1', TUBE, [-0.2, -0.3, 0.1], [0.12, 0.84, 0.12], 'bark', {}, { ...v3('turn', [0, 14, -74]), round: 0.015 }), log2: thing('Log 2', TUBE, [0.2, -0.25, -0.1], [0.11, 0.8, 0.11], 'bark', {}, { ...v3('turn', [0, -34, 68]), round: 0.015 }),
+  ...Object.fromEntries(LOGS.map((at, i) => [`wood${i + 1}`, thing(`Wood ${i + 1}`, TUBE, at, [0.24, 0.9, 0.24], 'pale', { body: 'pick' }, { ...v3('turn', [0, i * 50, 90]), round: 0.03 })])), pick: { op: 'body3d', name: 'Wood area', d: { kind: 3 } },
+  ...Object.fromEntries(TREES.flatMap((at, i): [string, Piece][] => { const h = 3.4 + ((i * 5) % 4) * 0.5; return [[`trunk${i + 1}`, thing(`Trunk ${i + 1}`, TUBE, at, [0.4, 1.2, 0.4], 'bark')], [`tree${i + 1}`, thing(`Tree ${i + 1}`, CONE, [at[0], 0.9, at[2]], [2.4, h, 2.4], 'leaf')]]; })),
+  shape: { op: 'fireshape', name: 'Shape of the fire', d: { ...v3('pos', [0, 0.1, 0]), ...v3('size', [0.5, 0.06, 0.42]), rough: 3.2, grain: 8, pace: 3 } }, wind: { op: 'fireforce', name: 'Wind', d: { power: 0, gust: 0.5, pace: 0.8 } }, emit: { op: 'fireemit', name: 'Fire Emitter', in: { shape: 'shape' } }, sparks: { op: 'firespark', name: 'Sparks', in: { shape: 'shape' }, d: { rate: 65, life: 1.7, speed: 2.2, spread: 42, vary: 1, pops: 0.8, fall: 0.9, follow: 5.5, wild: 1.4, size: 0.006, streak: 0.045, bright: 70, blink: 0.6 } },
+  sim: { op: 'firesim', name: 'Fire', in: { o1: 'wind', e1: 'emit', k1: 'sparks' }, d: { detail: 56, curls: 0.1, 'size.x': 2, swirl: 1, shred: 20, life: 0.16, before: 1 } }, dye: { op: 'firedye', name: 'Fire Colours', d: { kelvin: 2150, contrast: 2.4, bright: 9, thick: 2.5, blue: 0.2, dense: 4 } },
+  tends: script('Tend the fire', TEND), hello: rule('Hello', 0, 10, { d: { long: 4 }, say: { name: 'Bring wood to the fire' } }), game: { op: 'game3d', name: 'Game', in: { acts: 'tends' } }, ...camera('player', { far: 6.5, high: 0.7, up: 24, slow: 0.1 }), room: { op: 'room3d', name: 'Night', d: { kind: 3, bright: 1.2 } },
+}, into: { fire: 'sim', dye: 'dye' }, goes: { 'emit.fuel': { name: 'heat', first: 0.8, by: 1.1, add: 0.05 }, 'sim.life': { name: 'heat', first: 0.8, by: 0.16, add: 0.05 } }, texts: [words('Wood {wood}   Morning in {night} s', 0, -0.42, 40)] };
 /* ---------- an empty one ---------- */
 const PLAIN: Start = { id: 'plain', name: 'A player on a floor', about: 'A character that walks and jumps, a camera behind it and a box to push. Build your own from here.', words: 'empty blank start', nodes: {
   ground: stuff('8b8f94', { rough: 0.9 }, 'Ground'), wood: stuff('b07a45', { rough: 0.7 }, 'Wood'), ...hero([0, 0.01, 0], '4a90e2'), loose: { op: 'body3d', name: 'Box body', d: { mass: 8 } }, floor: thing('Ground', FLOOR, [0, 0, 0], [60, 1, 60], 'ground'), box: thing('Box', BOX, [1.6, 0.01, -2], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }, { round: 0.04 }), game: { op: 'game3d', name: 'Game' }, ...camera('player', { far: 5.5, high: 0.6 }), room: { op: 'room3d', name: 'Sky', d: { kind: 1, turn: 40 } },
 } };
-export const STARTS: Start[] = [RUN, ROLL, KNOCK, PLAIN];
+export const STARTS: Start[] = [RUN, ROLL, KNOCK, NIGHT, PLAIN];
 
 /** Turns a start into nodes with ids of their own, and its layers of words. */
-export function begun(s: Start, seconds = 10): { nodes: ColourNode[]; texts: TextItem[]; /** The one that is played. */ hero?: string } {
-  const ids = new Map(Object.keys(s.nodes).map((k) => [k, `${k}${uid().slice(0, 6)}`])), scene = `sc${uid().slice(0, 6)}`, OUT: Record<string, string> = { stuff3d: 'm', body3d: 'b', walker3d: 'b', chase3d: 'a', object3d: 't', rule3d: 'r', script3d: 's', mesh3d: 'g', geomove: 'g', game3d: 'g', room3d: 'r' }, ref = (k: string) => `${ids.get(k)}:${OUT[s.nodes[k].op]}`;
+export function begun(s: Start, seconds = 10): { nodes: ColourNode[]; nums?: ColourNode[]; drives?: Record<string, string>; texts: TextItem[]; /** The one that is played. */ hero?: string } {
+  const ids = new Map(Object.keys(s.nodes).map((k) => [k, `${k}${uid().slice(0, 6)}`])), scene = `sc${uid().slice(0, 6)}`, OUT: Record<string, string> = { stuff3d: 'm', body3d: 'b', walker3d: 'b', chase3d: 'a', object3d: 't', rule3d: 'r', script3d: 's', mesh3d: 'g', geomove: 'g', game3d: 'g', room3d: 'r', fireshape: 'h', fireemit: 'e', fireforce: 'o', firespark: 'r', firesim: 'm', firedye: 'd' }, ref = (k: string) => `${ids.get(k)}:${OUT[s.nodes[k].op]}`;
   const nodes = Object.entries(s.nodes).map(([k, p]): ColourNode => { const { op, in: ins = {}, d = {}, ...more } = p; return { ...more, id: ids.get(k)!, kind: 'shade', op, from: [], v: Object.fromEntries(Object.entries(d).map(([x, y]) => [`s.${op}.${x}`, y])), ins: Object.fromEntries(Object.entries(ins).map(([x, y]) => [x, ref(y)])) }; });
   const game = nodes.find((n) => n.op === 'game3d'), rules = nodes.filter((n) => n.op === 'rule3d'); if (game) game.ins = { ...game.ins, ...Object.fromEntries(rules.map((n, i) => [`r${i + 1}`, `${n.id}:r`])) }; const stands = nodes.filter((n) => n.op === 'object3d' || n.op === 'cam3d'), eye = nodes.find((n) => n.op === 'cam3d'), room = nodes.find((n) => n.op === 'room3d');
-  nodes.push({ id: scene, kind: 'shade', op: 'scene3d', name: 'Scene', from: [], v: { 's.scene3d.behind': 1 }, ins: { ...Object.fromEntries(stands.map((n, i) => [`t${i + 1}`, `${n.id}:t`])), ...(eye && { eye: `${eye.id}:y` }), ...(room && { room: `${room.id}:r` }), ...(game && { game: `${game.id}:g` }) } }, { id: `o${uid().slice(0, 6)}`, v: {}, from: [scene], out: true });
-  const style = TEXT_STYLES[0].style; return { nodes, hero: ids.get(s.nodes.player ? 'player' : 'ball'), texts: (s.texts ?? []).map((t) => ({ ...style, ...t, id: uid(), start: 0, duration: seconds }) as TextItem) };
+  nodes.push({ id: scene, kind: 'shade', op: 'scene3d', name: 'Scene', from: [], v: { 's.scene3d.behind': 1 }, ins: { ...Object.fromEntries(stands.map((n, i) => [`t${i + 1}`, `${n.id}:t`])), ...(eye && { eye: `${eye.id}:y` }), ...(room && { room: `${room.id}:r` }), ...(game && { game: `${game.id}:g` }), ...Object.fromEntries(Object.entries(s.into ?? {}).map(([k, y]) => [k, ref(y)])) } }, { id: `o${uid().slice(0, 6)}`, v: {}, from: [scene], out: true });
+  const nums: ColourNode[] = [], drives: Record<string, string> = {}; for (const [at, g] of Object.entries(s.goes ?? {})) { const [k, dial] = at.split('.'), id = `u${uid().slice(0, 6)}`; nums.push({ id, num: 'value', name: g.name, from: [], v: { 'u.value.first': g.first, 'u.value.by': g.by ?? 1, 'u.value.add': g.add ?? 0 }, say: { name: g.name } }); drives[`n:${ids.get(k)}:s.${s.nodes[k].op}.${dial}`] = id; }
+  const style = TEXT_STYLES[0].style; return { nodes, nums: nums.length ? nums : undefined, drives: nums.length ? drives : undefined, hero: ids.get(s.nodes.player ? 'player' : 'ball'), texts: (s.texts ?? []).map((t) => ({ ...style, ...t, id: uid(), start: 0, duration: seconds }) as TextItem) };
 }
