@@ -1,0 +1,133 @@
+// Games, worked out without a browser: the language of scripts, rules, characters, and things that come and go.
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { still, type Clip, type Layer } from '../../src/tools/video/model';
+import { drop } from '../../src/tools/video/physics/falls';
+import { ready as load } from '../../src/tools/video/physics/film';
+import { makeSolver } from '../../src/tools/video/physics/solver';
+import { Game, Store, check, type Stage } from '../../src/tools/video/game/play';
+import { Pad } from '../../src/tools/video/game/pad';
+import { mapOf, worldOf } from '../../src/tools/video/mesh/nodes';
+import type { ColourNode } from '../../src/tools/video/nodes';
+
+type V = Record<string, number | number[]>;
+const flat = (op: string, v: V = {}) => Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (Array.isArray(x) ? ['x', 'y', 'z'].map((c, i) => [`s.${op}.${k}.${c}`, x[i]]) : [[`s.${op}.${k}`, x]]))) as Record<string, number>;
+const node = (id: string, op: string, v: V = {}, ins: Record<string, string> = {}, more: Partial<ColourNode> = {}): ColourNode => ({ id, name: id, kind: 'shade', op, from: [], v: flat(op, v), ins, ...more });
+const thing = (id: string, v: V, ins: Record<string, string> = {}, more: Partial<ColourNode> = {}) => node(id, 'object3d', v, ins, more), code = (id: string, s: string) => node(id, 'script3d', {}, {}, { say: { code: s } });
+const FLOOR = thing('Floor', { kind: 5, size: [90, 1, 90] });
+const layer = (l: ColourNode[], ins: Record<string, string> = {}, more: object = {}) => ({ id: 'whole', nodes: [...l, node('scene', 'scene3d', {}, { ...Object.fromEntries(l.filter((n) => n.op === 'object3d').map((n, i) => [`t${i + 1}`, `${n.id}:t`])), ...ins }, { out: true })], ...more }) as unknown as Layer;
+/** Plays a layer, and tells what came of it. */
+const play = async (x: Layer, store = new Store()) => { const said: string[] = [], bad: string[] = [], did: string[] = [], pad = new Pad(), stage: Stage = { touch: false, sound: (n) => did.push(`sound ${n}`), hush: () => {}, go: (n) => did.push(`go ${n ?? ''}`), end: (n) => did.push(`end ${n ?? ''}`), print: (s, b) => (b ? bad : said).push(s), say: (s) => did.push(`say ${s}`) }; const g = new Game(x, 'scene', pad, store, stage, await makeSolver()); let t = 0; const nodes = () => still(g.raw as unknown as Clip, t).nodes!; return { g, pad, store, said, bad, did, nodes, go: (s: number) => { const end = t + s; while (t < end - 1e-9) { t = Math.min(end, t + 1 / 60); nodes(); } }, at: (id: string) => { const l = nodes(), n = mapOf(l).get(id); if (!n || n.off) return undefined; const m = worldOf(l, n); return [m[9], m[10], m[11]]; } }; };
+/** Runs steps of a script and gives what they print. */
+const run = async (body: string, rest = '') => { const p = await play(layer([thing('It', { pos: [0, 0, 0] }, { acts: 'c:s' }), code('c', `extends Node3D\n${rest}\nfunc _ready():\n${body.split('\n').map((l) => `\t${l}`).join('\n')}\n`)])); p.go(0.05); if (p.bad.length) throw new Error(p.bad.join('\n')); return p.said; };
+test.describe.configure({ mode: 'default' });
+test.beforeAll(async () => { await load(readFileSync('src/tools/video/physics/world.wasm')); drop.exact = true; });
+
+test('the language counts, branches, loops and formats as Godot does', async () => {
+  expect(await run('print(7 / 2, " ", 7 / 2.0, " ", 7 % 3, " ", 2 ** 3, " ", -7 / 2)')).toEqual(['3 3.5 1 8 -3']);
+  expect(await run('var a := [3, 1, 2]\na.sort()\na.append_array([9])\nprint(a, a[-1], a.map(func(x): return x * 2))')).toEqual(['[1, 2, 3, 9]9[2, 4, 6, 18]']);
+  expect(await run('var s = 0\nfor i in range(10, 0, -3):\n\ts += i\nfor i in 3:\n\tif i == 1: continue\n\ts += i\nvar n = 0\nwhile true:\n\tn += 1\n\tif n > 4: break\nprint(s, " ", n)')).toEqual(['24 5']);
+  expect(await run('print("%s has %03d and %.2f%%" % ["He", 7, 12.345])\nprint("a,b".split(","), " ", "Hi".to_upper() + "!")')).toEqual(['He has 007 and 12.35%', '["a", "b"] HI!']);
+  expect(await run('var d = {"a": 1, b = 2}\nd["c"] = 3\nd.a += 5\nprint(d.a, d.get("z", 9), d.has("b"), d.size())\nfor k in d: print(k)')).toEqual(['69true3', 'a', 'b', 'c']);
+  expect(await run('print(kind(4), kind([1, 2]), kind("x"), kind(-1))', 'func kind(x):\n\tmatch x:\n\t\t1, 2, 4: return "few"\n\t\t[1, var b]: return "list %d" % b\n\t\t"x" when true: return "x!"\n\t\t_: return "else"\n')).toEqual(['fewlist 2x!else']);
+  expect(await run('print(1 if 2 > 1 else 0, " ", not true or false, " ", 3 in [1, 3], " ", 5 not in [5])')).toEqual(['1 false true false']);
+});
+test('vectors are values, and parts of them can be set', async () => {
+  expect(await run('var v = Vector3(1, 2, 3)\nvar w = v\nw.x = 9\nw += Vector3.UP * 2\nprint(v, w, v.dot(w), Vector3(3, 0, 4).length())\nposition.y = 4\nposition.x += 1\nprint(position)\nrotation_degrees.y = 90\nprint((-transform.basis.z).round())')).toEqual(['(1, 2, 3)(9, 4, 3)265', '(1, 4, 0)', '(-1, 0, 0)']);
+  expect(await run('var l = [Vector2(1, 1)]\nl[0].y = 5\nprint(l[0], Color.RED.g, Color("#00ff00").g)\nvar t = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(1, 0, 0))\nprint((t * Vector3(0, 0, -1)).snapped(Vector3.ONE * 0.01))')).toEqual(['(1, 5)01', '(0, 0, 0)']);
+});
+test('classes, signals, setters, enums, lambdas and waiting', async () => {
+  const p = await play(layer([thing('It', {}, { acts: 'c:s' }), code('c', `extends Node3D
+class_name Boss
+signal hurt(by)
+enum Mood { CALM, ANGRY = 5, WILD }
+const MAX := 10
+@export var speed := 2.5
+@export_range(0, 5) var lives: int = 3
+var hp := MAX:
+	set(v):
+		hp = clamp(v, 0, MAX)
+		hurt.emit(hp)
+	get:
+		return hp
+class Pet:
+	var name := "Rex"
+	func _init(n = "Rex"): name = n
+	func bark() -> String: return name + "!"
+class Cat extends Pet:
+	func bark() -> String: return super.bark() + " meow"
+static func twice(x: int) -> int: return x * 2
+func _ready() -> void:
+	hurt.connect(func(h): print("hp ", h))
+	hp -= 3
+	hp -= 30
+	print(Mood.WILD, Mood.keys(), twice(4), Boss.twice(5), speed)
+	print(Pet.new("Bo").bark(), Cat.new().bark())
+	var f := func(a, b := 2): return a * b
+	print(f.call(4), f.bind(3).call(5))
+	await get_tree().create_timer(0.5).timeout
+	print("later ", snappedf(Game.time, 0.1))
+	hurt.connect(_once, CONNECT_ONE_SHOT)
+	hp = 4
+	hp = 5
+func _once(h):
+	print("once ", h)
+`)])); for (let i = 0; i < 12; i++) { p.go(0.1); await new Promise((ok) => setTimeout(ok, 0)); } expect(p.bad).toEqual([]);
+  expect(p.said).toEqual(['hp 7', 'hp 0', '6["CALM", "ANGRY", "WILD"]8102.5', 'Bo!Rex! meow', '815', 'later 0.5', 'hp 4', 'once 4', 'hp 5']);
+  const c = check([{ id: 'c', name: 'c', code: (p.g.raw.nodes!.find((n) => n.id === 'c')!.say!).code }]).get('c')!; expect(c.exports.map((e) => [e.name, e.type, e.def, e.to])).toEqual([['speed', 'float', 2.5, undefined], ['lives', 'int', 3, 5]]);
+});
+test('what is wrong in a script is told with its line, and nothing outside can be reached', async () => {
+  const wrong = (s: string) => check([{ id: 'c', name: 'c', code: s }]).get('c')!.wrong; expect(wrong('extends Node3D\nfunc _ready():\n\tvar x = 1\n\tprint(y)\n')).toEqual({ said: 'y is not known here', line: 4, script: 'c' }); expect(wrong('func a():\n\tif true\n\t\tpass\n')!.line).toBe(2); expect(wrong('func a():\nprint(1)\n')!.line).toBe(2);
+  for (const s of ['window', 'document', 'fetch("x")', 'globalThis', 'eval("1")', 'Function', 'process', 'self.constructor', '"".constructor', 'Vector3.constructor', 'print.constructor', 'R', 'G']) expect(wrong(`func a():\n\treturn ${s}\n`), s).toBeTruthy();
+  for (const s of ['var o = {}\nprint(self.get("constructor"))', 'print(self["constructor"])', 'self.call("constructor")', 'var k = "__proto__"\nprint(Vector3.UP[k])', 'self.set("$g", 1)', 'print(self.get("$g"))']) await expect(run(s), s).rejects.toThrow();
+  const p = await play(layer([thing('It', {}, { acts: 'c:s' }), code('c', 'extends Node3D\nfunc _process(_d):\n\tvar n = null\n\tn.foo()\nfunc _ready():\n\tprint("fine")\n')])); p.go(0.1); expect(p.said).toEqual(['fine']); expect(p.bad).toEqual(['c, line 4: There is nothing here that could do foo']);
+  const q = await play(layer([thing('It', {}, { acts: 'c:s' }), code('c', 'extends Node3D\nfunc _ready():\n\twhile true:\n\t\tpass\n')])); expect(q.bad[0]).toContain('does not come to an end');
+});
+test('a character is steered by keys, and one with a script moves as move_and_slide does', async () => {
+  const p = await play(layer([FLOOR, thing('Hero', { kind: 8, pos: [0, 0, 0] }, { body: 'go:b' }), node('go', 'walker3d', { way: 2 })])); p.go(0.3); p.pad.press('KeyW'); p.go(1); p.pad.lift('KeyW'); p.go(0.5); const z = p.at('Hero')![2]; expect(z).toBeLessThan(-3.4); expect(z).toBeGreaterThan(-4.6); p.pad.press('Space'); p.go(0.05); p.pad.lift('Space'); p.go(0.15); expect(p.at('Hero')![1]).toBeGreaterThan(0.3);
+  const q = await play(layer([FLOOR, thing('Hero', { pos: [0, 2, 0], size: [0.6, 1.8, 0.6] }, { acts: 'c:s' }), code('c', `extends CharacterBody3D
+const SPEED = 5.0
+const JUMP_VELOCITY = 4.5
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+	if Input.is_action_just_pressed("ui_accept") and is_on_floor():
+		velocity.y = JUMP_VELOCITY
+	var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+	if direction:
+		velocity.x = direction.x * SPEED
+		velocity.z = direction.z * SPEED
+	else:
+		velocity.x = move_toward(velocity.x, 0, SPEED)
+		velocity.z = move_toward(velocity.z, 0, SPEED)
+	move_and_slide()
+`)])); q.go(1); expect(q.bad).toEqual([]); expect(q.at('Hero')![1]).toBeCloseTo(0.9, 1); q.pad.press('ArrowRight'); q.go(1); expect(q.at('Hero')![0]).toBeGreaterThan(4.7); expect(q.at('Hero')![0]).toBeLessThan(5.2); q.pad.press('Space'); q.go(0.25); expect(q.at('Hero')![1]).toBeGreaterThan(1.5);
+});
+test('rules: a coin is taken, counted and heard, and three of them win', async () => {
+  const coins = [1, 2, 3].map((i) => thing(`Coin${i}`, { kind: 1, pos: [i * 1.5, 0.3, 0], size: [0.4, 0.4, 0.4] }, { body: 'area:b' })), rules = coins.flatMap((c, i) => [node(`r${i}`, 'rule3d', { when: 1, does: 0 }, { a: `${c.id}:t`, b: 'Hero:t' }), node(`s${i}`, 'rule3d', { when: 1, does: 7 }, { a: `${c.id}:t`, b: 'Hero:t' }), node(`p${i}`, 'rule3d', { when: 1, does: 9 }, { a: `${c.id}:t`, b: 'Hero:t' }, { say: { name: 'ding' } })]), win = node('win', 'rule3d', { when: 3, does: 14 }, {}, { say: { name: 'You win' } });
+  const x = layer([FLOOR, thing('Hero', { kind: 8 }, { body: 'go:b' }), node('go', 'walker3d', { way: 2 }), ...coins, node('area', 'body3d', { kind: 3 }), ...rules, win, node('game', 'game3d', {}, Object.fromEntries([...rules, win].map((r, i) => [`r${i + 1}`, `${r.id}:r`])))], { game: 'game:g' }, { nums: [{ id: 'v', num: 'value', v: {}, say: { name: 'score' } }, { id: 'm', num: 'choose', v: { 'u.choose.b': 2.5, 'u.choose.yes': 1, 'u.choose.no': 0 } }], drives: { 'n:m:u.choose.a': 'v', 'n:win:s.rule3d.num': 'm' } });
+  const p = await play(x); p.go(0.2); p.pad.press('KeyD'); p.go(0.5); expect(p.store.get('score')).toBe(1); expect(p.at('Coin1')).toBeUndefined(); expect(p.at('Coin2')).toBeTruthy(); p.go(1.2); expect(p.bad).toEqual([]); expect(p.store.get('score')).toBe(3); expect(p.did).toEqual(['sound ding', 'sound ding', 'sound ding', 'end You win']);
+});
+test('a script makes more of a thing, throws it, and is told what it hits', async () => {
+  const p = await play(layer([FLOOR, thing('Bullet', { kind: 1, size: [0.2, 0.2, 0.2] }, { body: 'b:b' }, { off: true }), node('b', 'body3d', { mass: 1, falls: 0, slows: 0 }), thing('Wall', { pos: [0, 0, -5], size: [4, 4, 0.5] }), thing('Gun', { kind: 8, pos: [0, 1, 0] }, { acts: 'c:s' }), code('c', `extends Node3D
+@onready var bullet = preload("res://bullet.tscn")
+var shot
+func _ready():
+	add_to_group("guns")
+	shot = bullet.instantiate()
+	get_tree().root.add_child(shot)
+	shot.global_position = global_position + Vector3(0, 0, -1)
+	shot.linear_velocity = Vector3(0, 0, -10)
+	shot.body_entered.connect(_hit)
+	var t = create_tween()
+	t.tween_property(self, "position:x", 2.0, 0.5).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(func(): Game.score += 5)
+func _hit(what):
+	print("hit ", what.name, " ", get_tree().get_nodes_in_group("guns").size())
+	shot.queue_free()
+`)])); expect(p.bad).toEqual([]); p.go(0.2); expect(p.at('Bullet')).toBeUndefined(); expect(p.at('Bullet~1')![2]).toBeCloseTo(-3, 0); p.go(0.6); expect(p.bad).toEqual([]); expect(p.said).toEqual(['hit Wall 1']); expect(p.at('Bullet~1')).toBeUndefined(); expect(p.at('Gun')![0]).toBeCloseTo(2, 2); expect(p.store.get('score')).toBe(5);
+});
+test('a script opens a door, sets any slider, and what is moved pushes', async () => {
+  const p = await play(layer([FLOOR, thing('Door', { pos: [0, 0, 0], size: [1, 2, 0.2] }, { acts: 'c:s' }), thing('Ball', { kind: 1, pos: [1.2, 0, 0] }, { body: 'b:b' }), node('b', 'body3d'), code('c', 'extends Node3D\nfunc _process(d):\n\tif position.x < 1.0:\n\t\tposition.x += d\n\t$"../scene".slide("Exposure", 2.0)\n')])); p.go(1.5); expect(p.at('Door')![0]).toBeCloseTo(1, 1); expect(p.at('Ball')![0]).toBeGreaterThan(1.6); expect(p.nodes().find((n) => n.id === 'scene')!.v['s.scene3d.expo']).toBe(2); expect(p.bad).toEqual([]);
+});

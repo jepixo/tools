@@ -80,7 +80,7 @@ const bare = (r: string) => r.split(':')[0];
 const behind = (l: List, n: ColourNode, out = new Set<string>()): Set<string> => { if (out.has(n.id)) return out; out.add(n.id); for (const [k, r] of Object.entries(n.ins ?? {})) if (!/^(stuff\d?|body)$/.test(k)) { const m = mapOf(l).get(bare(r)); if (m) behind(l, m, out); } for (const b of n.bones ?? []) for (const id of [b.ik?.to, b.aim]) { const m = id ? mapOf(l).get(id) : undefined; if (m) behind(l, m, out); } return out; };
 
 /** Whoever plays a scene as a game. It hears of every step and may change anything. */
-export interface Play { /** Before each step, with everything as it is then. */ before(l: List, t: number): void; after(news: News, t: number): void; /** What scripts and rules changed in the nodes. */ edit(l: List): List; /** Counts up with every such change. */ version: number; steer(id: string): Steer | undefined; look(): Look }
+export interface Play { /** Before each step, with everything as it is then. */ before(l: List, t: number): void; after(news: News, t: number): void; /** What scripts and rules changed in the nodes. */ edit(l: List): List; /** Counts up with every such change. */ version: number; steer(id: string): Steer | undefined; look(): Look; given(n: ColourNode): number | undefined }
 /** One hit of a thing in a game, and how many there were. */ interface Struck { many: number; hard: number; t: number }
 export class Run {
   raw: Layer; readonly from: number; private s?: Solver; private recs: Rec[] = []; private of = new Map<string, number[]>(); private times: number[] = []; private frames: Float32Array[] = []; private bytes = 0; bumps: Bump[] = []; private inside = new Map<number, { t: number; many: number }[]>(); private links: { n: string; j: number }[] = []; private mine: number[] = [];
@@ -94,7 +94,7 @@ export class Run {
   private plain?: List; private told_ = -1; /** The nodes as they were last. */ get nodes() { return this.rest; }
   leave() { this.s?.close(); const s = this.s; this.s = undefined; return s; }
 
-  /** Begins at once, with a solver of its own. */ begin(s: Solver) { this.start(s); }
+  /** Begins at once, with a solver of its own. */ begin(s: Solver) { this.last = { moved: new Map(), motion: () => 0, given: this.play?.given }; this.start(s); } /** The nodes with what was changed in them just now. */ fresh() { return this.now(this.till); }
   private start(s: Solver) {
     const l = this.now(this.from), w = (this.world = worldIn(l, this.scene)); this.s = s; this.recs = []; this.of.clear(); this.links = []; this.mine = []; this.calm = 0; this.pull = ''; this.hangs = false; this.riders.clear();
     const plans = this.plan(l, objectsOf(l, this.scene)), many = plans.reduce((q, x) => q + (x.split?.all.length ?? 1), 0) + (this.play ? 1500 : 0); void w;
@@ -173,7 +173,7 @@ export class Run {
     const news = s.step(STEP, RATES[opt(this.world, 'rate')] / 60); if (this.arm) { this.follow(l, STEP); led = true; } void many; if (news.broke.length) this.links = this.links.filter((x) => !news.broke.includes(x.j)); let awake = led || go.length > 0; for (const x of this.recs) if (x.kind === 'free' && !x.gone && s.state[x.b * WIDE + 13]) { awake = true; break; }
     if (again) return; for (const h of news.hits) { const a = this.mine[h.a], b = this.mine[h.b]; if (this.play) { for (const e of [a, b]) if (h.hard > 0.15 && e !== undefined) { const q = this.struck.get(this.recs[e].id); this.struck.set(this.recs[e].id, { many: (q?.many ?? 0) + 1, hard: h.hard, t }); } } else if (h.hard > 0.15 && a !== undefined && b !== undefined && this.bumps.length < 2e5) this.bumps.push({ t, a, b, hard: h.hard, at: h.at }); }
     for (const [l_, by] of [[news.met, 1], [news.left, -1]] as const) for (const p of l_) for (const [x, y] of [p, [p[1], p[0]]]) { const i = this.mine[x]; if (i === undefined || this.recs[i].kind !== 'area' || this.recs[this.mine[y]]?.kind === 'still') continue; const q = this.inside.get(i) ?? []; if (this.play && q.length > 1) q.shift(); q.push({ t, many: Math.max(0, (q.at(-1)?.many ?? 0) + by) }); this.inside.set(i, q); }
-    this.note(t, awake || this.calm < 2 ? this.take() : this.frames.at(-1)!); this.calm = awake ? 0 : this.calm + 1; if (this.driven || this.play) this.last = this.at(t); this.play?.after(news, t);
+    this.note(t, awake || this.calm < 2 ? this.take() : this.frames.at(-1)!); this.calm = awake ? 0 : this.calm + 1; if (this.driven || this.play) { /* Only the numbers. Where things stand, the nodes themselves have to say here. */ const { motion } = this.at(t); this.last = { moved: new Map(), motion, given: this.play?.given }; } this.play?.after(news, t);
   }
   private struck = new Map<string, Struck>();
   /** Whether a number that comes from here leads back into it. */

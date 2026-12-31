@@ -1,10 +1,10 @@
 import { noise } from '../media/formula';
 import type { Dial } from './model';
 import type { ColourNode } from './nodes';
-import { MOTIONS } from './physics/falls';
+import { INPUTS, MOTIONS } from './physics/falls';
 
 /** Nodes that make a number instead of a picture. The number is what the slider at the end of the wire shows: 50 on an opacity is 50%. */
-export type NumKind = 'number' | 'time' | 'wave' | 'wiggle' | 'random' | 'math' | 'range' | 'blend' | 'choose' | 'steps' | 'motion';
+export type NumKind = 'number' | 'time' | 'wave' | 'wiggle' | 'random' | 'math' | 'range' | 'blend' | 'choose' | 'steps' | 'motion' | 'input' | 'value';
 interface Maker { id: NumKind; name: string; hint: string; dials: Dial[]; run: (v: (id: string) => number, t: number, seed: number) => number }
 const make = (id: NumKind, name: string, hint: string, dials: [string, string, number, number, number, Partial<Dial>?][], run: Maker['run']): Maker => ({ id, name, hint, run, dials: dials.map(([k, label, min, max, reset, more]) => ({ id: `u.${id}.${k}`, name: label, min, max, reset, step: 0.01, digits: 2, ...more })) });
 const BIG = 1000, mod = (a: number, b: number) => (b ? a - b * Math.floor(a / b) : 0), safe = (x: number) => (Number.isFinite(x) ? x : 0), dice = (seed: number, i: number) => { const x = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x); };
@@ -25,6 +25,9 @@ export const NUMBERS: Maker[] = [
   make('steps', 'Steps', 'Moves in jumps instead of smoothly', [['v', 'Value', -BIG, BIG, 0], ['by', 'Steps of', 0, BIG, 10]], (v) => (v('by') ? Math.floor(v('v') / v('by') + 1e-6) * v('by') : v('v'))),
   // Which thing it is about stands in `say.thing`. The number itself comes from the physics, through `counted`.
   make('motion', 'Motion', 'How a thing with a Physics Body moves', [['what', 'What about it', 0, MOTIONS.length - 1, 0, { ...whole, names: [...MOTIONS] }], ['by', 'Times', -BIG, BIG, 1], ['add', 'And plus', -BIG, BIG, 0]], (v) => v('add')),
+  // These two are alive while a game is played. In a film nobody plays, so they rest. A key and the name of a value stand in `say`.
+  make('input', 'Player input', 'What whoever plays does: keys, sticks, taps', [['what', 'What', 0, INPUTS.length - 1, 0, { ...whole, names: [...INPUTS] }], ['by', 'Times', -BIG, BIG, 1], ['add', 'And plus', -BIG, BIG, 0]], (v) => v('add')),
+  make('value', 'Game value', 'A value of the game by its name, such as the score', [['first', 'Begins with', -BIG, BIG, 0], ['by', 'Times', -BIG, BIG, 1], ['add', 'And plus', -BIG, BIG, 0]], (v) => v('first') * v('by') + v('add')),
 ];
 const BY = new Map(NUMBERS.map((m) => [m.id, m]));
 export const numOf = (n?: ColourNode) => BY.get(n?.num ?? 'number')!;
@@ -33,12 +36,12 @@ const seedOf = (id: string) => { let h = 7; for (let i = 0; i < id.length; i++) 
 
 export type Drives = Record<string, string>;
 /** What every number node gives at a moment. Wires that lead back to where they start count as not there. */
-export function counted(nums: ColourNode[], drives: Drives, t: number, valueOf: (n: ColourNode, dial: string) => number, motion?: (thing: string, what: number) => number): (id: string) => number | undefined {
+export function counted(nums: ColourNode[], drives: Drives, t: number, valueOf: (n: ColourNode, dial: string) => number, motion?: (thing: string, what: number) => number, given?: (n: ColourNode) => number | undefined): (id: string) => number | undefined {
   const by = new Map(nums.map((n) => [n.id, n])), done = new Map<string, number>(), on = new Set<string>();
   const get = (id: string): number | undefined => {
     const n = by.get(id); if (!n || n.off || on.has(id)) return undefined; if (done.has(id)) return done.get(id); on.add(id); const m = numOf(n);
     const v = (k: string) => { const d = m.dials.find((x) => x.id === `u.${m.id}.${k}`)!, wire = drives[`n:${id}:${d.id}`], x = wire ? get(wire) : undefined; return x === undefined ? valueOf(n, d.id) : x / (d.scale ?? 1); };
-    const out = safe(m.id === 'motion' ? (motion && n.say?.thing ? motion(n.say.thing, Math.round(v('what'))) : 0) * v('by') + v('add') : m.run(v, t, seedOf(id))); on.delete(id); done.set(id, out); return out;
+    const now = given && (m.id === 'input' || m.id === 'value') ? given(n) : undefined, out = safe(now !== undefined ? now * v('by') + v('add') : m.id === 'motion' ? (motion && n.say?.thing ? motion(n.say.thing, Math.round(v('what'))) : 0) * v('by') + v('add') : m.run(v, t, seedOf(id))); on.delete(id); done.set(id, out); return out;
   }; return get;
 }
 /** Whether a number node depends on another one, so that no circle can be wired. */
