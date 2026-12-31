@@ -18,7 +18,7 @@ export const TOOL: Tool = { mode: 'draw', keys: 'zb', brush: 'standard', smooth:
 /** A thing with its levels of detail. The one in use is `form`. */
 export interface Level { form: Form }
 export class Thing {
-  levels: Form[]; at = 0; look: Partial<Look> = {}; seen = true; locked = false; /** What it does when things are joined as one skin: 0 adds, 1 cuts out, 2 keeps only what both have. */ joins: 0 | 1 | 2 = 0; /** Layers of sculpting. */ coats?: Coats; /** Whether dividing also rounds, for each level. */ round: boolean[] = []; /** The form that was stored to go back to. */ stored?: Float32Array; matrix = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  levels: Form[]; at = 0; look: Partial<Look> = {}; seen = true; locked = false; /** What it does when things are joined as one skin: 0 adds, 1 cuts out, 2 keeps only what both have. */ joins: 0 | 1 | 2 = 0; /** Layers of sculpting. */ coats?: Coats; /** The thing of the 3D Studio it came from, to put it back there. */ home?: { project: string; clip: string; node: string }; /** Whether dividing also rounds, for each level. */ round: boolean[] = []; /** The form that was stored to go back to. */ stored?: Float32Array; matrix = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   constructor(readonly id: string, public name: string, form: Form) { this.levels = [form]; }
   get form() { return this.levels[this.at]; }
   free() { this.levels.forEach((f) => f.free()); }
