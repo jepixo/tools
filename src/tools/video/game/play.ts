@@ -138,12 +138,16 @@ export class Game implements Play {
 
   /* ---------- going on ---------- */
   private last?: Falls;
-  private at(t: number): Falls {
-    if (this.over || this.paused) { if (this.paused && !this.over) this.skew = t - this.time0; return this.shown(this.time0); } let to = t - this.skew; const first = this.run.till; if (to - first > 0.12) { this.skew += to - first - 0.12; to = first + 0.12; } /* Whoever asks for long ago wants to know how it began, to tell one film from another. Time itself never goes back here. */ if (to < this.time0 - 0.3) return this.begun;
-    if (to > first && !this.leaving) this.run.go(to); this.time0 = Math.max(this.time0, Math.min(to, this.run.till)); return this.shown(this.time0);
+  /** Time goes on to here. Only whoever plays the game says so, once for each picture, and it never goes back. A picture that took long does not make it jump. */
+  go(t: number) {
+    this.asked = t; if (this.over || this.paused) { if (this.paused && !this.over) this.skew = t - this.time0; return; } let to = t - this.skew; const first = this.run.till; if (to - first > 0.12) { this.skew += to - first - 0.12; to = first + 0.12; }
+    if (to > first && !this.leaving) this.run.go(to); this.time0 = Math.max(this.time0, Math.min(to, this.run.till));
   }
+  /** What is there now, whatever moment a picture, a fire or a particle asks about: a game has no other. Only the very beginning is known for good, by which one film is told from another. */
+  private at(t: number): Falls { return t < 0.05 && this.asked > 0.3 ? this.begun : this.shown(this.time0); }
   /** The clock starts at `t` now. One step is taken first, so that cameras are where they follow from, and the first picture is not from somewhere else. */
-  start(t: number) { this.skew = t; const a = 1 / 60; if (this.time0 < a) { this.skew = t - this.time0; this.at(t + a - this.time0); } this.skew = t - this.time0; }
+  start(t: number) { this.skew = t - this.time0; if (!this.time0) { this.go(t + 1 / 60); this.skew = t - this.time0; } this.asked = t; }
+  private asked = 0;
   private begun!: Falls; private time0 = 0; private shown(t: number): Falls { const f = this.run.at(Math.max(this.run.from, t)); this.last = f; return { ...f, also: this.edit, given: this.given }; }
   steer = (): Steer => ({ ahead: this.pad.axis('move_back', 'move_forward'), aside: this.pad.axis('move_left', 'move_right'), jump: this.pad.pressed('jump'), fast: Number(this.pad.pressed('run')) }); look = (): Look => this.pad.look;
   given = (n: ColourNode): number | undefined => { if (n.num === 'value') return n.say?.name ? Number(this.store.get(n.say.name) ?? nodeValue(n, 'u.value.first')) : undefined; const p = this.pad; switch (Math.round(nodeValue(n, 'u.input.what'))) { case 0: return p.axis('move_left', 'move_right'); case 1: return p.axis('move_back', 'move_forward'); case 2: return Number(p.pressed('jump')); case 3: return Number(p.pressed('run')); case 4: return Number(p.pressed('act')); case 5: return Number(p.pressed('fire')); case 6: return p.look.round; case 7: return -p.look.up; default: return n.say?.key ? Number(p.key(codeOf(n.say.key))) : 0; } };

@@ -346,7 +346,8 @@ export class Engine {
   /** The picture for the list of projects. While nobody looks it is only drawn anew now and then. */
   cover() { if (this.asleep && this.owed && !this.playing && performance.now() - this.drawnAt > 20_000) this.compose(false); return this.picture; }
   private drawnAt = -1e9;
-  draw(live = false) { if (this.asleep && !this.exporting && !this.exact) { this.owed = true; this.watchers.forEach((f) => f()); return; } this.owed = false; this.drawnAt = performance.now(); this.compose(live); this.watchers.forEach((f) => f()); }
+  /** Told of the moment before it is drawn. A game goes on to there first. */ onward?: (t: number) => void;
+  draw(live = false) { if (this.asleep && !this.exporting && !this.exact) { this.owed = true; this.watchers.forEach((f) => f()); return; } this.owed = false; this.drawnAt = performance.now(); this.onward?.(this.clock.t); this.compose(live); this.watchers.forEach((f) => f()); }
   /** While scrubbing onto a film that is only just being opened, the picture before stays instead of black. */
   private opening() {
     if (this.exact || this.exporting || !this.shown) return false; const t = Math.min(this.clock.t, Math.max(0, this.total - EPS)), at = this.places[this.index(t)]; const a = at && this.assets.get(at.clip.asset); if (a?.kind !== 'video') return false; if (a.line) return !this.inner.get(at.clip.id)?.e.good && !this.source(at.clip, t - at.start, false);
