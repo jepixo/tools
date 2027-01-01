@@ -28,4 +28,4 @@ The picture gets fewer dots before it gets fewer frames, and gets them back when
 
 ## Saving a game
 
-`vite.player.config.ts` builds `src/player` into `dist/player`: the page a saved game runs in, with only what a game needs, about 4 MB before packing. The Export panel packs those files, the project and the fonts it uses into a ZIP, with a manifest and a worker that keeps it for playing without a connection.
+`vite.player.config.ts` builds `src/player` into `dist/assets/pro/player`: the page a saved game runs in, with only what a game needs, about 4 MB before packing. The Export panel packs those files, the project and the fonts it uses into a ZIP, with a manifest and a worker that keeps it for playing without a connection.

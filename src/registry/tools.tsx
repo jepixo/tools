@@ -16,8 +16,8 @@ const loadStudent = () => import('../tools/student/StudentAndUtilityTools');
 
 const PdfMergeTool = lazyTool(() => import('../tools/pdf/Merge'), 'PdfMergeTool');
 const PdfSplitTool = lazyTool(() => import('../tools/pdf/Split'), 'PdfSplitTool');
-const PdfPagesTool = lazyTool(() => import('../tools/pdf/Pages'), 'PdfPagesTool');
-const PdfStampTool = lazyTool(() => import('../tools/pdf/Stamp'), 'PdfStampTool');
+const PdfPagesTool = lazyTool(() => import('../tools/pdf/Pages.tsx'), 'PdfPagesTool');
+const PdfStampTool = lazyTool(() => import('../tools/pdf/Stamp.tsx'), 'PdfStampTool');
 const PdfSecurityTool = lazyTool(() => import('../tools/pdf/Lock'), 'PdfSecurityTool');
 const PdfCompressTool = lazyTool(() => import('../tools/pdf/Compress'), 'PdfCompressTool');
 const PdfToImagesTool = lazyTool(() => import('../tools/pdf/Shots'), 'PdfToImagesTool');
@@ -39,7 +39,7 @@ const ConvertTool = lazyTool(() => import('../tools/audio/small/Convert'), 'Conv
 const ExamTool = lazyTool(() => import('../tools/image/Exam'), 'ExamTool');
 const PicturesTool = lazyTool(() => import('../tools/image/Pictures'), 'PicturesTool');
 const AnimationTool = lazyTool(() => import('../tools/image/Animation'), 'AnimationTool');
-const CropImageTool = lazyTool(() => import('../tools/image/Crop'), 'CropImageTool');
+const CropImageTool = lazyTool(() => import('../tools/image/Crop.tsx'), 'CropImageTool');
 const PaletteTool = lazyTool(() => import('../tools/image/Palette'), 'PaletteTool');
 const FaviconTool = lazyTool(() => import('../tools/image/Favicon'), 'FaviconTool');
 const PassportSheetTool = lazyTool(() => import('../tools/image/passport/PassportSheet'), 'PassportSheetTool');
@@ -52,17 +52,17 @@ const Base64Tool = lazyTool(() => import('../tools/dev/Encoders'), 'Base64Tool')
 const UrlEncodeTool = lazyTool(() => import('../tools/dev/Encoders'), 'UrlEncodeTool');
 const HashGeneratorTool = lazyTool(() => import('../tools/dev/Hashes'), 'HashGeneratorTool');
 const UuidGeneratorTool = lazyTool(loadDev, 'UuidGeneratorTool');
-const JwtDecoderTool = lazyTool(() => import('../tools/dev/Jwt'), 'JwtDecoderTool');
-const TimestampConverterTool = lazyTool(() => import('../tools/dev/When'), 'TimestampConverterTool');
-const RegexTesterTool = lazyTool(() => import('../tools/dev/Regex'), 'RegexTesterTool');
+const JwtDecoderTool = lazyTool(() => import('../tools/dev/Jwt.tsx'), 'JwtDecoderTool');
+const TimestampConverterTool = lazyTool(() => import('../tools/dev/When.tsx'), 'TimestampConverterTool');
+const RegexTesterTool = lazyTool(() => import('../tools/dev/Regex.tsx'), 'RegexTesterTool');
 const TextDiffTool = lazyTool(() => import('../tools/text/TextDiff'), 'TextDiffTool');
 const JsonCsvTool = lazyTool(() => import('../tools/dev/JsonTools'), 'JsonCsvTool');
-const ColorContrastTool = lazyTool(() => import('../tools/color/Contrast'), 'ColorContrastTool');
+const ColorContrastTool = lazyTool(() => import('../tools/color/Contrast.tsx'), 'ColorContrastTool');
 const PercentageCalcTool = lazyTool(() => import('../tools/calc/Percent'), 'PercentageCalcTool');
 const EmiCalcTool = lazyTool(() => import('../tools/calc/Loans'), 'EmiCalcTool');
 const GstCalcTool = lazyTool(() => import('../tools/calc/Gst'), 'GstCalcTool');
 const AgeDiffTool = lazyTool(() => import('../tools/calc/Dates'), 'AgeDiffTool');
-const UnitConverterTool = lazyTool(() => import('../tools/calc/Units'), 'UnitConverterTool');
+const UnitConverterTool = lazyTool(() => import('../tools/calc/Units.tsx'), 'UnitConverterTool');
 const NumberToWordsTool = lazyTool(() => import('../tools/calc/NumberWords'), 'NumberToWordsTool');
 const SipTool = lazyTool(() => import('../tools/calc/Growth'), 'SipTool');
 const CompoundTool = lazyTool(() => import('../tools/calc/Growth'), 'CompoundTool');
@@ -70,7 +70,7 @@ const DiscountCalcTool = lazyTool(loadCalc, 'DiscountCalcTool');
 const BmiCalcTool = lazyTool(() => import('../tools/calc/Bmi'), 'BmiCalcTool');
 const DateAdderTool = lazyTool(() => import('../tools/calc/Dates'), 'DateAdderTool');
 const NumberBaseTool = lazyTool(loadCalc, 'NumberBaseTool');
-const CgpaTool = lazyTool(() => import('../tools/student/Marks'), 'CgpaTool');
+const CgpaTool = lazyTool(() => import('../tools/student/Marks.tsx'), 'CgpaTool');
 const AttendanceTool = lazyTool(loadStudent, 'AttendanceTool');
 const CitationTool = lazyTool(() => import('../tools/student/Citation'), 'CitationTool');
 const PomodoroTool = lazyTool(() => import('../tools/time/Pomodoro'), 'PomodoroTool');
@@ -132,7 +132,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'pdf-studio',
     slug: 'pdf-studio',
-    name: 'PDF Studio',
+    name: 'Jepixo Dossier',
     category: 'PDF',
     description: 'Open a PDF to type, sign, draw, highlight, fill forms, redact and rearrange pages, or design one from scratch',
     keywords: ['pdf studio', 'pdf editor', 'full pdf', 'gui pdf', 'edit pdf', 'pdf writer', 'change pdf'],
@@ -145,7 +145,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'document-studio',
     slug: 'document-studio',
-    name: 'Document Studio',
+    name: 'Jepixo Docs',
     category: 'Text',
     categories: ['Text', 'Student'],
     description: 'Write and edit Word, Markdown, RTF and web documents, and save them as Word or PDF',
@@ -158,7 +158,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'sheet-studio',
     slug: 'sheet-studio',
-    name: 'Spreadsheet Studio',
+    name: 'Jepixo Sheets',
     category: 'Calculators',
     categories: ['Calculators', 'Student'],
     description: 'Open Excel and CSV files or start a new sheet, with formulas, filters, sorting and formatting',
@@ -171,7 +171,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'slides-studio',
     slug: 'slides-studio',
-    name: 'Slides Studio',
+    name: 'Jepixo Slides',
     category: 'Images',
     categories: ['Images', 'Student'],
     description: 'Open PowerPoint files or make slides with drawing, effects, filters and animation',
@@ -196,7 +196,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'vector-studio',
     slug: 'vector-studio',
-    name: 'Vector Studio',
+    name: 'Jepixo Splina',
     category: 'Images',
     description: 'Draw with a pen tool, shapes and point editing, combine shapes, and export clean SVG or PDF',
     keywords: ['vector', 'pen tool', 'logo', 'illustrator', 'draw svg', 'logo maker', 'vector drawing', 'bezier'],
@@ -207,7 +207,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'audio-studio',
     slug: 'audio-studio',
-    name: 'Audio Studio (Multi-Track DAW)',
+    name: 'Jepixo Spectrum',
     category: 'Audio',
     description: 'Make music and edit sound: synths, a piano roll, beats, MIDI, a sound library, recording, mixing & effects',
     keywords: ['audio studio', 'audacity', 'daw', 'waveform', 'multitrack', 'sound editor', 'audio editor', 'music editor', 'mix songs', 'record audio', 'edit song', 'music maker', 'beat maker', 'piano roll', 'synth', 'synthesizer', 'vst', 'midi', 'drum machine', 'step sequencer', 'sound effects', 'sound library', 'compose'],
@@ -219,7 +219,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'video-studio',
     slug: 'video-studio',
-    name: 'Video Studio',
+    name: 'Jepixo Kinora',
     category: 'Video',
     categories: ['Video', 'Audio'],
     description: 'Timeline video editor: trim, split, reorder clips, color grade, text overlays, audio track & WebM export',
@@ -2181,7 +2181,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'image-studio',
     slug: 'image-studio',
-    name: 'Image Studio',
+    name: 'Jepixo Prism',
     category: 'Images',
     description: 'Layers, brushes, blend modes, adjustments, filters and crop, with PSD in and out',
     keywords: ['image studio', 'photo editor', 'layers', 'blend mode', 'filters', 'edit photo', 'picture editor'],
@@ -2693,7 +2693,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'drawing-board',
     slug: 'online-drawing-board',
-    name: 'Drawing Board',
+    name: 'Jepixo Brush',
     category: 'Images',
     description: 'Draw and paint with brushes on a blank canvas or over a picture',
     keywords: ['drawing board', 'draw online', 'sketch pad', 'paint online', 'digital painting', 'whiteboard drawing', 'doodle', 'brush', 'ms paint'],

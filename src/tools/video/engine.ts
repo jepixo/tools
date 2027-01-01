@@ -43,7 +43,7 @@ const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 /** Plays and draws a project. Each clip has a media element of its own, so two halves of one file can stand at different places. */
 export class Engine {
   clock = new Clock();
-  playing = false; loop = false; exporting = false; /** Simulations and 3D scenes that are not kept yet are played picture by picture, slower than the film if they have to. Otherwise the film keeps its time and leaves some out. */ every = true; private slow = { ms: 0, lost: 0, back: 0, on: false };
+  playing = false; reverse = false; loop = false; exporting = false; /** Simulations and 3D scenes that are not kept yet are played picture by picture, slower than the film if they have to. Otherwise the film keeps its time and leaves some out. */ every = true; private slow = { ms: 0, lost: 0, back: 0, on: false };
   onState: () => void = () => {};
   private project: Project = BLANK; private places: Place[] = []; private overs: Place[] = []; private total = 0;
   private assets = new Map<string, Asset>();
@@ -142,15 +142,21 @@ export class Engine {
   }
 
   seek(t: number) { if (this.exporting) return; this.clock.set(clamp(t, 0, this.total)); this.last = performance.now(); if (this.playing) this.hush(); else this.draw(); }
-  toggle() { if (this.exporting) return; if (this.playing) this.pause(); else this.play(); }
-  play() {
-    if (this.playing || this.total <= 0) return;
-    if (this.clock.t >= this.total - 0.02) this.clock.set(0);
-    void getAudioContext().resume(); this.playing = true; this.shown = ''; this.last = performance.now(); this.held = 0; this.begun = -1; this.waiting = true; this.slow = { ms: 0, lost: 0, back: 0, on: false }; this.fresh = true; this.raf = requestAnimationFrame(this.tick); this.onState();
+  toggle() { if (this.exporting) return; if (this.playing) this.pause(); else this.play(false); }
+  toggleReverse() { if (this.exporting) return; if (this.playing && this.reverse) this.pause(); else this.play(true); }
+  play(reverse = false) {
+    if (this.total <= 0) return;
+    if (this.playing) { if (this.reverse === reverse) return; this.pause(); }
+    this.reverse = reverse;
+    const lo = this.range && !this.stopExport ? Math.min(this.range.a, this.total) : 0, hi = this.range && !this.stopExport ? Math.min(this.range.b, this.total) : this.total;
+    if (!reverse && this.clock.t >= this.total - 0.02) this.clock.set(lo);
+    if (reverse && this.clock.t <= lo + 0.02) this.clock.set(hi);
+    if (!reverse) void getAudioContext().resume();
+    this.playing = true; this.shown = ''; this.last = performance.now(); this.held = 0; this.begun = -1; this.waiting = !reverse; this.slow = { ms: 0, lost: 0, back: 0, on: false }; this.fresh = !reverse; this.raf = requestAnimationFrame(this.tick); this.onState();
   }
   /** Ends all sound at once. A film that came to its end by itself may ring out. */
   pause(rings = false) {
-    if (!this.playing) return; cancelAnimationFrame(this.raf); if (rings) this.hush(); else { this.on = false; this.rig?.silence(); } this.playing = false; this.halt(); this.onState(); this.draw();
+    if (!this.playing) return; cancelAnimationFrame(this.raf); if (rings) this.hush(); else { this.on = false; this.rig?.silence(); } this.playing = false; this.reverse = false; this.halt(); this.onState(); this.draw();
   }
   /** Lets go of everything before another project comes. */
   clear(t = 0) { this.stopExport?.(false); this.pause(); this.quit(); if (!this.outer) fires_?.quit(); easel.clear?.(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
@@ -160,6 +166,15 @@ export class Engine {
   private tick = (now: number) => {
     if (!this.playing) return;
     let dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
+    if (this.reverse) {
+      const start = this.range && !this.stopExport ? Math.min(this.range.a, this.total) : 0, end = this.range && !this.stopExport ? Math.min(this.range.b, this.total) : this.total;
+      let t = this.clock.t - dt;
+      if (t <= start) {
+        if (!this.loop) { this.clock.set(start); this.pause(); return; }
+        t = end; this.shown = ''; this.halt();
+      }
+      this.clock.set(t); this.draw(); this.raf = requestAnimationFrame(this.tick); return;
+    }
     // The clock waits a moment for a clip that is still finding its place, so its first frames are not lost.
     const at = this.places[this.index(this.clock.t)], el = this.lead();
     if (el && at && this.shown === at.clip.id && !el.ended && (el.seeking || el.readyState < 2) && this.held < 1.5) { this.held += dt; dt = 0; } else if (dt) this.held = Math.max(0, this.held - dt);

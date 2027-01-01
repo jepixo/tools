@@ -8,7 +8,7 @@ import { useStudio, type Studio } from '../studio';
 import { plays } from './play';
 
 /** A game as files that run by themselves: a page, the pieces of the studio that it needs, and the project. */
-const HOME = `${import.meta.env.BASE_URL}player/`, safe = (s: string) => s.trim().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, '-') || 'game';
+const HOME = `${import.meta.env.BASE_URL}assets/pro/player/`, safe = (s: string) => s.trim().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, '-') || 'game';
 const get = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url.split('/').at(-1)} could not be loaded`); return r.blob(); };
 /** What a phone shows on its home screen: the picture of the game, square. */
 const icon = (from: HTMLCanvasElement) => { const c = document.createElement('canvas'), n = 512, k = Math.min(from.width, from.height) || 1; c.width = c.height = n; const g = c.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.drawImage(from, (from.width - k) / 2, (from.height - k) / 2, k, k, 0, 0, n, n); return new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/png')); };

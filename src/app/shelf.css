@@ -34,3 +34,12 @@
   .shelf-bar { position: absolute; display: block; left: var(--side); right: var(--side); bottom: calc((var(--side) - 3px) / 2); height: 3px; touch-action: none; } .shelf-bar::after { content: ''; position: absolute; inset: -4px 0; } .shelf-bar i { position: absolute; inset: 0 auto 0 var(--x); width: var(--w); border-radius: 2px; background: var(--faint); }
   :is(.is-wide, .landing[data-roomy], .landing[data-phase=home]) .shelf-bar { display: none; }
 }
+/* Folders and picking several. */
+.shelf h2 { flex-wrap: wrap; row-gap: 4px; } .shelf h2 > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf h2 .shelf-acts { margin-inline-start: auto; gap: 2px; }
+.landing .shelf-do { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--quiet); } .landing .shelf-do:hover:enabled { background: var(--ground); color: inherit; } .shelf-do:disabled { opacity: .4; }
+.landing .shelf-do.is-synced { color: #2F9E44; } .landing .shelf-do:is(.is-plan, .is-full, .is-offline) { color: #E8590C; }
+.landing .shelf-back { display: flex; align-items: center; gap: 6px; max-width: 100%; font: inherit; color: inherit; }
+.file-card.is-folder { --file: var(--faint); } .is-folder .file-view { grid-auto-flow: column; gap: 8px; align-content: center; justify-content: center; font-size: 15px; } .is-folder .file-view small { font-size: 14px; font-variant-numeric: tabular-nums; }
+.landing .is-folder .file-name input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+

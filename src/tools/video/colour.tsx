@@ -291,8 +291,8 @@ const MixerHead: React.FC<PaneProps> = () => { const g = useGrade(); return <><W
 const MixerBody: React.FC<PaneProps> = () => { const g = useGrade(); return g.clip ? <div className="ms-insp-body">{(['r', 'g', 'b'] as const).map((c, i) => <section key={c} className="cg-mix" style={{ '--hue': [HUE.red, HUE.green, HUE.blue][i] } as React.CSSProperties}><div className="ms-many"><Dials g={g} ids={idsOf(MIXER).filter((x) => x[4] === c)} /></div></section>)}</div> : <Empty />; };
 
 /* Looks, LUTs and stills */
-const LooksHead: React.FC<PaneProps> = () => { const { s, clip } = useGrade(); return <button type="button" className="ms-chip kf-clear" disabled={!clip?.nodes?.some(works)} onClick={() => { s.keepStill({ id: uid(), name: `Still ${s.stills.filter((x) => !x.lut).length + 1}`, nodes: nowOf(s, clip!).nodes! }); }}>Save this look</button>; };
-const LooksBody: React.FC<PaneProps> = () => {
+export const LooksHead: React.FC<PaneProps> = () => { const { s, clip } = useGrade(); return <button type="button" className="ms-chip kf-clear" disabled={!clip?.nodes?.some(works)} onClick={() => { s.keepStill({ id: uid(), name: `Still ${s.stills.filter((x) => !x.lut).length + 1}`, nodes: nowOf(s, clip!).nodes! }); }}>Save this look</button>; };
+export const LooksBody: React.FC<PaneProps> = () => {
   const g = useGrade(), { s, clip, nodes } = g, box = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null), all: (Still & { ship?: boolean })[] = [...s.stills, ...LOOKS.map((l) => ({ ...l, id: l.name, ship: true }))];
   usePicture(() => { if (s.engine.playing) return; box.current?.querySelectorAll<HTMLCanvasElement>('canvas').forEach((c, i) => clip && all[i] && s.engine.small(clip, all[i].nodes, 150, c)); }, [clip?.id, assetOf(clip), s.stills]);
   const put = (x: Still & { ship?: boolean }) => { if (!clip) return; if (!x.ship && !x.lut) { g.edit(() => renew(x.nodes)); return; } const n: ColourNode = { ...x.nodes[0], id: uid(), look: true, name: x.name }; g.edit((l) => { const had = l.findIndex((q) => q.look); if (had >= 0) return l[had].name === x.name ? (remove(l, l[had].id)) : replace(l, l[had].id, n); return l.length === 1 && !works(l[0]) && !l[0].key && !l[0].window ? [n] : room(after(l, outOf(l), n)); }); s.setColour({ board: g.board, node: n.id }); };
@@ -423,5 +423,4 @@ export const COLOUR_EDITORS: Record<string, Editor> = {
   window: { name: 'Window', group: 'Colour', icon: IconVignette, hue: HUE.blue, Head: WindowHead, Body: own(WindowBody) },
   mixer: { name: 'Mixer', group: 'Colour', icon: IconAdjustmentsHorizontal, hue: HUE.blue, Head: MixerHead, Body: own(MixerBody) },
   detail: { name: 'Blur and grain', group: 'Colour', icon: IconBlur, hue: HUE.blue, Head: DetailHead, Body: own(DetailBody) },
-  looks: { name: 'Looks', group: 'Colour', icon: IconColorSwatch, hue: HUE.blue, Head: LooksHead, Body: LooksBody },
 };

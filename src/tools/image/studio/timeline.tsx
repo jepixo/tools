@@ -1,5 +1,5 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
-import { IconArrowsMove, IconChevronRight, IconCopyPlus, IconDiamond, IconDiamondFilled, IconDownload, IconKeyframes, IconMovie, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerSkipBackFilled, IconPlayerTrackNext, IconPlayerTrackPrev, IconPlus, IconSettings, IconSparkles, IconStack2 } from '@tabler/icons-react';
+import { IconArrowsMove, IconChevronRight, IconClock, IconCopyPlus, IconDiamond, IconDiamondFilled, IconDownload, IconKeyframes, IconMovie, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerSkipBackFilled, IconPlayerSkipForwardFilled, IconPlus, IconSettings, IconSparkles, IconStack2 } from '@tabler/icons-react';
 import { cx, toast } from '../../../ui';
 import { menu, openMenu, type Acts } from '../../media/Ctx';
 import { IconButton, clamp } from '../../media/kit';
@@ -8,7 +8,7 @@ import type { How } from '../../media/keys';
 import { find, type GroupNode, type Node } from '../../../studio/model';
 import { duplicate } from '../../../studio/commands';
 import { endGesture, get, remove, set, useStudio } from '../../../studio/store';
-import { MOVES, STANDARD, addFrame, addPoints, animate, begin, clearPoints, copyPoints, dropPoints, easePoints, frameAt, onTime, pause, reelOf, rekey, seek, setReel, setSpan, setTime, slidePoints, startReel, stepFrame, still, toggle, type Move } from '../../../studio/play';
+import { MOVES, STANDARD, addFrame, addPoints, animate, begin, clearPoints, copyPoints, dropPoints, easePoints, frameAt, isReversing, onTime, pause, play, reelOf, rekey, seek, setReel, setSpan, setTime, slidePoints, startReel, stepFrame, still, toggle, type Move } from '../../../studio/play';
 import { SETS, channel, moment, momentsOf, setOf, turnOf, type Reel, type Time } from '../../../studio/time';
 import { FILMS, exportFilm, type FilmOpts } from '../../../studio/io/moving';
 import { clipOf, loose, startOf } from '../../../studio/clips';
@@ -33,7 +33,52 @@ export const FilmSave: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
 
 /* ---------- the panel ---------- */
 type Pick = { layer: string; ids?: string[]; at: number[] };
-const Now: React.FC<{ pps: number }> = ({ pps }) => { const t = useNow(); return <i className="tl-now" style={{ transform: `translateX(${t * pps}px)` }} />; };
+const Now: React.FC<{ pps: number; time: Time; frames: boolean }> = ({ pps, time, frames }) => { const t = useNow(), label = frames ? String(Math.round(t * time.fps) + 1) : `${t.toFixed(1)}s`; return <i className="tl-now has-label" style={{ transform: `translateX(${t * pps}px)` }}><b>{label}</b></i>; };
+/** Editable, drag-scrubbable integer frame field for the timeline header. */
+const FrameNum: React.FC<{ label: string; value: number; min?: number; max?: number; caption?: string; readOnly?: boolean; className?: string; onCommit: (f: number) => void }> = ({ label, value, min = 1, max = 999999, caption, readOnly, className, onCommit }) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const drag = useRef<{ x: number; v: number; moved: boolean } | null>(null);
+  const done = () => { if (draft === null) return; const n = Math.round(Number(draft)); if (Number.isFinite(n)) onCommit(clamp(n, min, max)); setDraft(null); };
+  const startDrag = (e: React.PointerEvent, fromInput: boolean) => {
+    if (readOnly || e.button || (fromInput && draft !== null)) return;
+    drag.current = { x: e.clientX, v: value, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (!fromInput) e.preventDefault();
+  };
+  const moveDrag = (e: React.PointerEvent) => {
+    const s = drag.current; if (!s) return;
+    const dx = e.clientX - s.x;
+    if (!s.moved && Math.abs(dx) < 3) return;
+    if (!s.moved) { s.moved = true; setDraft(null); }
+    onCommit(clamp(s.v + Math.round(dx / 2) * (e.shiftKey ? 10 : 1), min, max));
+  };
+  const endDrag = (e: React.PointerEvent, fromInput: boolean) => {
+    const s = drag.current; drag.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (s?.moved) endGesture();
+    if (s && !s.moved && !fromInput) e.currentTarget.parentElement?.querySelector('input')?.focus();
+    else if (s?.moved && fromInput) (e.currentTarget as HTMLInputElement).blur();
+  };
+  return (
+    <label className={cx('tl-fnum', !readOnly && 'is-scrub', className)}>
+      {caption && <span onPointerDown={(e) => startDrag(e, false)} onPointerMove={moveDrag} onPointerUp={(e) => endDrag(e, false)} onPointerCancel={(e) => endDrag(e, false)}>{caption}</span>}
+      <input type="text" inputMode="numeric" aria-label={label} readOnly={readOnly} value={draft ?? String(value)}
+        onPointerDown={(e) => startDrag(e, true)} onPointerMove={moveDrag} onPointerUp={(e) => endDrag(e, true)} onPointerCancel={(e) => endDrag(e, true)}
+        onFocus={(e) => { if (!readOnly && !drag.current?.moved) { setDraft(String(value)); e.currentTarget.select(); } }}
+        onChange={(e) => setDraft(e.target.value)} onBlur={done}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') e.currentTarget.blur();
+          else if (e.key === 'Escape') { setDraft(null); e.currentTarget.blur(); }
+          else if (!readOnly && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            e.preventDefault(); setDraft(null);
+            onCommit(clamp(value + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1), min, max));
+          }
+        }} />
+    </label>
+  );
+};
+const CurFrame: React.FC<{ time: Time }> = ({ time }) => { const t = useNow(); return <FrameNum className="is-cur" label="Current frame" value={Math.round(t * time.fps) + 1} min={1} max={Math.max(1, Math.round(time.len * time.fps) + 1)} onCommit={(f) => { pause(); seek((f - 1) / time.fps); }} />; };
 const Clock: React.FC<{ time: Time }> = ({ time }) => { const t = useNow(); return <span className="tl-time" data-tip="Seconds : frames"><b>{said(t, time.fps)}</b> / {said(time.len, time.fps)}</span>; };
 /** Where it is, begins and ends, in seconds or in frames. */
 const Span: React.FC<{ time: Time; frames: boolean; onFrames: (v: boolean) => void }> = ({ time, frames, onFrames }) => {
@@ -72,19 +117,36 @@ export const Timeline: React.FC<PaneProps> = ({ opt, set: keep, w }) => {
       {open && n.type === 'group' && [...n.kids].reverse().map((k) => row(k, deep + 1))}</React.Fragment>;
   };
   const wheel = (e: React.WheelEvent) => { if (!e.ctrlKey && !e.altKey) return; keep({ zoom: clamp(zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2), 1, 40) }); };
+  const rev = playing && isReversing(), fwd = playing && !rev, endF = Math.max(1, Math.round(time.len * time.fps) + 1), startF = Math.round(begins * time.fps) + 1, preview = begins > 0;
   return <div className="tl" tabIndex={-1} onWheel={wheel} onKeyDown={(e) => { if ((e.target as Element).matches('input')) return; const go = (f: () => void) => { e.preventDefault(); e.stopPropagation(); f(); }; if (e.key === ' ') go(toggle); else if (e.key === 'ArrowLeft') go(() => stepFrame(-1)); else if (e.key === 'ArrowRight') go(() => stepFrame(1)); else if (e.key === 'Home') go(() => seek(begins)); else if (e.key === 'End') go(() => seek(time.len)); else if ((e.key === 'Delete' || e.key === 'Backspace') && pick) go(() => { dropPoints(pick.layer, pick.at, pick.ids); setPick(null); }); }}>
-    <div className="tl-bar"><IconButton tip="To the start" onClick={() => { pause(); seek(begins); }}><IconPlayerSkipBackFilled size={16} /></IconButton><IconButton tip={points.length ? 'Point before' : 'Frame before'} onClick={() => (points.length && !reel ? jump(-1) : stepFrame(-1))}><IconPlayerTrackPrev size={17} /></IconButton><button type="button" className="ms-play" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? <IconPlayerPauseFilled size={17} /> : <IconPlayerPlayFilled size={17} />}</button><IconButton tip={points.length ? 'Next point' : 'Next frame'} onClick={() => (points.length && !reel ? jump(1) : stepFrame(1))}><IconPlayerTrackNext size={17} /></IconButton><Clock time={time} /><ClipPop className="tl-b" button={<span className="tl-which">{clip?.name ?? 'Clip'}</span>} />
+    <div className="tl-bar">
+      <div className="tl-ctrl" role="group" aria-label="Playback">
+        <IconButton tip="To the start" onClick={() => { pause(); seek(begins); }}><IconPlayerSkipBackFilled size={15} /></IconButton>
+        <IconButton tip={points.length ? 'Point before' : 'Frame before'} onClick={() => (points.length && !reel ? jump(-1) : stepFrame(-1))}><svg width={15} height={15} viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d="M4.8 3.6 9.2 8l-4.4 4.4L.4 8z" /><path d="M15.4 3.4 9.2 8l6.2 4.6z" /></svg></IconButton>
+        <IconButton tip={rev ? 'Pause' : 'Play reverse'} on={rev} onClick={() => (rev ? pause() : play(true))}>{rev ? <IconPlayerPauseFilled size={15} /> : <IconPlayerPlayFilled size={15} style={{ transform: 'scaleX(-1)' }} />}</IconButton>
+        <IconButton className="is-fwd" tip={fwd ? 'Pause' : 'Play'} keys="Space" on={fwd} onClick={toggle}>{fwd ? <IconPlayerPauseFilled size={15} /> : <IconPlayerPlayFilled size={15} />}</IconButton>
+        <IconButton tip={points.length ? 'Next point' : 'Next frame'} onClick={() => (points.length && !reel ? jump(1) : stepFrame(1))}><svg width={15} height={15} viewBox="0 0 16 16" fill="currentColor" aria-hidden><path d="M.6 3.4 6.8 8 .6 12.6z" /><path d="M11.2 3.6 15.6 8l-4.4 4.4L6.8 8z" /></svg></IconButton>
+        <IconButton tip="To the end" onClick={() => { pause(); seek(time.len); }}><IconPlayerSkipForwardFilled size={15} /></IconButton>
+      </div>
+      <Clock time={time} /><ClipPop className="tl-b" button={<span className="tl-which">{clip?.name ?? 'Clip'}</span>} />
       <Pop tip="Add a point at the playhead" className="tl-b" button={<><IconDiamondFilled size={15} /><span>Point</span></>}>{(shut) => <div className="tl-list">{!chosen && <p className="ms-note">Select a layer first.</p>}<button type="button" disabled={!chosen} onClick={() => { addPoints(STANDARD); shut(); }}>Place, size, turn, opacity</button>{chosen && SETS.filter((s) => { const l: Node[] = []; const go = (n: Node) => { l.push(n); if (n.type === 'group') n.kids.forEach(go); }; go(chosen); return l.some((n) => s[1].some((id) => channel(id)?.get(n) !== undefined)); }).map((s) => <button key={s[0]} type="button" onClick={() => { addPoints(s[1]); shut(); }}>{s[0]}</button>)}<p className="ms-note">For effects, use the small diamond beside each of their sliders.</p></div>}</Pop>
       <Pop tip="Ready-made movements" className="tl-b" button={<><IconSparkles size={16} /><span>Move</span></>}>{(shut) => <Moves shut={shut} />}</Pop>
       <span className="tl-frames">{reel ? <><IconButton tip="New empty frame" onClick={() => addFrame()}><IconPlus size={17} /></IconButton><IconButton tip="Copy this frame" onClick={() => addFrame(true)}><IconCopyPlus size={17} /></IconButton><ReelSet g={reel} time={time} /></> : <button type="button" className="pn-pop-b tl-b" data-tip={sel.length > 1 ? 'Show the selected layers one after another' : 'Draw frame by frame'} onClick={() => startReel()}><IconStack2 size={16} /><span>Frames</span></button>}</span>
-      <span className="tl-gap" /><Pop tip="Time" className="ms-ico" button={<IconSettings size={18} />}>{() => <div className="tl-list"><Span time={time} frames={frames} onFrames={(v) => keep({ frames: v })} /><Nr label="Frames a second" value={time.fps} min={1} max={60} onChange={(v) => setTime({ fps: Math.round(v) }, 'fps')} /><Check label="Start over at the end" on={!!time.loop} onChange={(loop) => setTime({ loop, back: undefined })} /><Check label="Go back to the beginning at the end" on={!!time.back} onChange={(back) => setTime({ back: back || undefined, loop: undefined })} /><Nr label="Frames shining through" tip="Frames before are red, frames after are blue" value={time.onion ?? 0} min={0} max={5} onChange={(v) => setTime({ onion: Math.round(v) }, 'onion')} /><Check label="Changes move the whole way" tip="Moving a layer moves all of its points along, instead of making a new one" on={moment.whole} onChange={(v) => { moment.whole = v; again((x) => x + 1); }} /><button type="button" className="is-bad" onClick={() => { still(); setPick(null); }}>Stop all movement on this page</button></div>}</Pop>
+      <span className="tl-gap" />
+      <div className={cx('tl-range', preview && 'is-preview')} role="group" aria-label="Frame range">
+        <CurFrame time={time} />
+        <button type="button" className={cx('tl-prev-tog', preview && 'is-on')} aria-label="Use preview range" aria-pressed={preview} data-tip="Toggle start offset (preview range)" onClick={() => setTime({ start: preview ? undefined : Math.min(moment.t, time.len - 1 / time.fps) || 1 / time.fps }, 'start')}><IconClock size={14} /></button>
+        <FrameNum label="Start frame" caption="Start" value={startF} min={1} max={endF} onCommit={(f) => setTime({ start: f <= 1 ? undefined : Math.min((f - 1) / time.fps, time.len - 1 / time.fps) }, 'start')} />
+        <FrameNum label="End frame" caption="End" value={endF} min={startF} max={Math.round(600 * time.fps)} onCommit={(f) => setTime({ len: Math.max(begins + 1 / time.fps, (f - 1) / time.fps) }, 'len')} />
+      </div>
+      <Pop tip="Time" className="ms-ico" button={<IconSettings size={18} />}>{() => <div className="tl-list"><Span time={time} frames={frames} onFrames={(v) => keep({ frames: v })} /><Nr label="Frames a second" value={time.fps} min={1} max={60} onChange={(v) => setTime({ fps: Math.round(v) }, 'fps')} /><Check label="Start over at the end" on={!!time.loop} onChange={(loop) => setTime({ loop, back: undefined })} /><Check label="Go back to the beginning at the end" on={!!time.back} onChange={(back) => setTime({ back: back || undefined, loop: undefined })} /><Nr label="Frames shining through" tip="Frames before are red, frames after are blue" value={time.onion ?? 0} min={0} max={5} onChange={(v) => setTime({ onion: Math.round(v) }, 'onion')} /><Check label="Changes move the whole way" tip="Moving a layer moves all of its points along, instead of making a new one" on={moment.whole} onChange={(v) => { moment.whole = v; again((x) => x + 1); }} /><button type="button" className="is-bad" onClick={() => { still(); setPick(null); }}>Stop all movement on this page</button></div>}</Pop>
       <Pop tip="Save as GIF or video" className="ms-ico" button={<IconMovie size={18} />}>{(shut) => <FilmSave onDone={shut} />}</Pop></div>
     <div className="tl-room" ref={room} onClick={(e) => { if (e.target === e.currentTarget) setPick(null); }} {...menu(() => roomMenu(), 'Timeline')}><div className="tl-in" style={{ width: side + wide + 30 }}>
       <div className="tl-top"><div className="tl-name" style={{ width: side }}>{moment.whole && <span className="tl-whole"><IconArrowsMove size={13} />Whole way</span>}</div><div className="tl-ruler" role="slider" tabIndex={0} aria-label="Playhead" aria-valuemin={0} aria-valuemax={time.len} aria-valuenow={moment.t} style={{ width: wide }} onContextMenu={(e) => { const t = at(e); openMenu(e, roomMenu(t), said(t, time.fps)); }} onPointerDown={(e) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); scrub(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e); }}>{Array.from({ length: Math.min(600, Math.floor(time.len / step + 1e-6) + 1) }, (_, i) => <span key={i} style={{ left: i * step * pps }}>{frames ? Math.round(i * step * time.fps) : step < 0.05 ? `${i}` : `${+(i * step).toFixed(2)}s`}</span>)}{begins > 0 && <i className="tl-before" style={{ width: begins * pps }} />}
         {time.marks?.map((m) => { const name = (v: string) => { setNaming(null); if (v.trim()) setMarks((l) => l.map((x) => (x.id === m.id ? { ...x, name: v.trim() } : x))); }; return naming === m.id ? <input key={m.id} className="tl-mark ms-field" style={{ left: m.t * pps }} aria-label="Name of the marker" defaultValue={m.name} autoFocus onFocus={(e) => e.target.select()} onPointerDown={(e) => e.stopPropagation()} onBlur={(e) => name(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') setNaming(null); }} />
           : <button key={m.id} type="button" className="tl-mark" style={{ left: m.t * pps }} data-tip="Drag to move, double-click to rename" onDoubleClick={() => setNaming(m.id)} onContextMenu={(e) => openMenu(e, [{ name: 'Go to it', run: () => { pause(); seek(m.t); } }, { name: 'Rename', run: () => setNaming(m.id) }, null, { name: 'Delete the marker', bad: true, run: () => setMarks((l) => l.filter((x) => x.id !== m.id)) }], m.name)}
             onPointerDown={(e) => { e.stopPropagation(); if (!e.button) e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { e.stopPropagation(); if (!e.currentTarget.hasPointerCapture(e.pointerId)) return; const t = Math.round(at(e) * time.fps) / time.fps; if (Math.abs(t - m.t) * pps >= 3 || moment.t === m.t) setMarks((l) => l.map((x) => (x.id === m.id ? { ...x, t } : x)), `g:mark${m.id}`); }} onPointerUp={() => endGesture()}>{m.name}</button>; })}</div></div>
-      {!page.nodes.length && <p className="ms-note tl-none">There is nothing on this page yet.</p>}{[...page.nodes].reverse().map((n) => row(n, 0))}{lost.length > 0 && <p className="tl-lost" style={{ width: side }}>No layer here</p>}{lost.map((t) => <LooseTrack key={t.id} t={t} page={page} side={side} />)}<div className="tl-over" style={{ left: side, width: wide }}><Now pps={pps} /></div></div></div>
+      {!page.nodes.length && <p className="ms-note tl-none">There is nothing on this page yet.</p>}{[...page.nodes].reverse().map((n) => row(n, 0))}{lost.length > 0 && <p className="tl-lost" style={{ width: side }}>No layer here</p>}{lost.map((t) => <LooseTrack key={t.id} t={t} page={page} side={side} />)}<div className="tl-over" style={{ left: side, width: wide }}><Now pps={pps} time={time} frames={frames} /></div></div></div>
   </div>;
 };
 const swapFrames = (g: GroupNode, i: number, j: number) => { rekey([g.id], (x) => { if (x.type !== 'group') return x; const kids = [...x.kids]; [kids[i], kids[j]] = [kids[j], kids[i]]; return { ...x, kids }; }); seek(frameAt(find(get().doc.pages.find((p) => p.id === get().page)!.nodes, g.id) as GroupNode, j)); };

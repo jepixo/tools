@@ -1,6 +1,5 @@
 import React from 'react';
 import { cx } from '../../ui';
-import { LOUD } from '../audio/mixer';
 import { Choose, Count, Fader, Pick } from '../media/kit';
 import { Shape } from './AspectPicker';
 import { ASPECTS, FPS, SHORTS, endOf, shortOf, setOf, sizeOf, timecode, type Aspect, type Project, type Settings } from './model';
@@ -19,10 +18,9 @@ export const ProjectSettings: React.FC = () => {
     <div className="ms-insp-body is-many is-project">
       <section>
         <label className="ms-line"><span>Name</span><input className="ms-field" value={name} placeholder="Untitled" spellCheck={false} onChange={(e) => setName(e.target.value)} /></label>
-        {own ? <div className="ms-line"><span>Size</span><div><Count label="Width" value={v.own[0]} min={16} max={8192} onChange={(n) => set({ own: [Math.round(n / 2) * 2, v.own[1]] })} />×<Count label="Height" value={v.own[1]} min={16} max={8192} onChange={(n) => set({ own: [v.own[0], Math.round(n / 2) * 2] })} /></div></div>
-          : <Choose label="Size" value={shortOf(project)} items={SHORTS.map(([n, word]) => { const z = sizeOf(project, n); return [n, `${word}, ${z.w} × ${z.h}`]; })} onChange={(n) => set({ short: Number(n) })} />}
+        <Choose label="Preset" value={own ? 'own' : shortOf(project)} items={[...SHORTS.map(([n, word]) => { const z = sizeOf(project, n); return [n, `${word} (${z.w} × ${z.h})`] as [string | number, string]; }), ['own', 'Custom']]} onChange={(val) => (val === 'own' ? onProject(shapeTo(project, 'own')) : onProject({ aspect: own ? '16:9' : project.aspect, set: { ...project.set, short: Number(val) } }))} />
+        <div className="ms-line"><span>Size</span><div><Count label="Width" value={own ? v.own[0] : w} min={16} max={8192} step={2} onChange={(n) => onProject({ aspect: 'own', set: { ...project.set, own: [Math.round(n / 2) * 2, own ? v.own[1] : h] } })} />×<Count label="Height" value={own ? v.own[1] : h} min={16} max={8192} step={2} onChange={(n) => onProject({ aspect: 'own', set: { ...project.set, own: [own ? v.own[0] : w, Math.round(n / 2) * 2] } })} /></div></div>
         <Choose label="Frame rate" value={v.fps} items={FPS.map((n) => [n, `${n} fps`])} onChange={(n) => set({ fps: Number(n) })} />
-        <Choose label="Loudness" value={v.loud} items={LOUD} onChange={(n) => set({ loud: Number(n) })} />
       </section>
       <section><div className="ms-sub">Shape</div><AspectPicker project={project} onChange={onProject} /></section>
       <section>

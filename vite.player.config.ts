@@ -13,4 +13,4 @@ function pieces(): Plugin {
     generateBundle: { order: 'post', handler(_, bundle) { this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify(Object.keys(bundle).filter((f) => f !== 'files.json')) }); } },
   };
 }
-export default defineConfig({ root: 'src/player', publicDir: false, base: './', plugins: [pieces(), react()], worker: { format: 'es' }, build: { rollupOptions: { shimMissingExports: true }, outDir: '../../dist/player', emptyOutDir: true, chunkSizeWarningLimit: 4000 } });
+export default defineConfig({ root: 'src/player', publicDir: false, base: './', plugins: [pieces(), react()], worker: { format: 'es' }, build: { rollupOptions: { shimMissingExports: true }, outDir: '../../dist/assets/pro/player', emptyOutDir: true, chunkSizeWarningLimit: 4000 } });
