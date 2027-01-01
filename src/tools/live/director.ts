@@ -55,7 +55,7 @@ export class Director {
   wayTo(id: string): Way { const l = liveOf(this.root); return l.ways?.[id] ?? l.way; }
   private readonly kin = `show${Math.random().toString(36).slice(2, 8)}`;
   /** What draws one shot. They share the scenes in space, because shots are often the same place seen by another camera, and Move goes on where the shot before it stopped. */
-  private engine() { return Object.assign(new Engine(this.reels), { every: false, cards: false, rests: true, kin: this.kin }); }
+  private engine() { return Object.assign(new Engine(this.reels), { every: false, cards: false, rests: true, guest: true, kin: this.kin }); }
   private desk(id: string): Desk { let d = this.desks.get(id); if (!d) { const e = this.engine(); d = { e, since: performance.now(), turn: 0 }; this.desks.set(id, d); } return d; }
   private drop(id: string) { this.desks.get(id)?.e.dispose(); this.desks.delete(id); }
   /** Puts a shot on air: by its own way, or by one that is given. */
