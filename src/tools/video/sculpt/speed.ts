@@ -23,4 +23,4 @@ export async function measure(core: Core, w: number, h: number, ratio: number, m
   return out;
 }
 /** The finest clay that still follows the hand with thirty pictures a second. */
-export const smooth = (l: Speed[]) => l.filter((q) => q.work < 34).at(-1)?.points ?? l[0]?.points ?? 0;
+export const smooth = (l: Speed[]) => l.filter((q) => q.work < 34).at(-1)?.points ?? 0;
