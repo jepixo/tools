@@ -57,8 +57,8 @@ const RUN: Start = { id: 'islands', name: 'Island run', about: 'Run and jump fro
   sea1: { ...thing('Sea', FLOOR, [0, -6, -12], [160, 1, 160], 'sea') }, crate1: thing('Crate 1', BOX, [2.4, 0.01, 0.2], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }, { round: 0.04 }), crate2: thing('Crate 2', BOX, [2.4, 0.82, 0.2], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }, { round: 0.04, 'turn.y': 18 }), loose: { op: 'body3d', name: 'Crates', d: { mass: 12 } },
   ...Object.fromEntries(COINS.map((at, i) => [`coin${i + 1}`, thing(`Ring ${i + 1}`, RING, at, [0.7, 0.16, 0.7], 'gold', { body: 'ring', acts: 'spin' }, { ...v3('turn', [90, 0, 0]), hole: 0.2 })])),
   mast: thing('Flag pole', TUBE, [-1, 3.8, -27.4], [0.12, 3.2, 0.12], 'pole'), flag: thing('Flag', BOX, [-0.42, 6, -27.4], [1.1, 0.75, 0.05], 'red'), goal: thing('Goal', BOX, [-1, 3.8, -27.2], [1.6, 3, 1.6], '', { body: 'ring' }, { as: 3 }),
-  ...Object.fromEntries(COINS.flatMap((_, i): [string, Piece][] => [[`shine${i + 1}`, rule(`Ring ${i + 1} glitters`, 1, 16, { in: { a: `coin${i + 1}`, b: 'player' }, say: { name: 'Glitter' } })], [`take${i + 1}`, rule(`Take ring ${i + 1}`, 1, 0, { in: { a: `coin${i + 1}`, b: 'player' } })], [`count${i + 1}`, rule(`Count ring ${i + 1}`, 1, 7, { in: { a: `coin${i + 1}`, b: 'player' }, d: { much: 1 }, say: { name: 'rings' } })]])),
-  drown: rule('Back to the start', 6, 2, { in: { a: 'player' }, d: { low: -5 } }), win: rule('Reaches the flag', 1, 14, { in: { a: 'goal', b: 'player' }, say: { name: 'You made it' } }), hello: rule('Hello', 0, 10, { d: { long: 4 }, say: { name: 'Take the rings and reach the flag' } }),
+  ...Object.fromEntries(COINS.flatMap((_, i): [string, Piece][] => [[`shine${i + 1}`, rule(`Ring ${i + 1} glitters`, 1, 16, { in: { a: `coin${i + 1}`, b: 'player' }, say: { name: 'Glitter' } })], [`ting${i + 1}`, rule(`Ring ${i + 1} rings`, 1, 9, { in: { a: `coin${i + 1}`, b: 'player' }, d: { loud: 0.6 }, say: { name: 'Coin' } })], [`take${i + 1}`, rule(`Take ring ${i + 1}`, 1, 0, { in: { a: `coin${i + 1}`, b: 'player' } })], [`count${i + 1}`, rule(`Count ring ${i + 1}`, 1, 7, { in: { a: `coin${i + 1}`, b: 'player' }, d: { much: 1 }, say: { name: 'rings' } })]])),
+  drown: rule('Back to the start', 6, 2, { in: { a: 'player' }, d: { low: -5 } }), hops: rule('Jump sound', 4, 9, { d: { loud: 0.35 }, say: { name: 'Jump', key: 'Space' } }), cheer: rule('Cheer', 1, 9, { in: { a: 'goal', b: 'player' }, d: { loud: 0.7 }, say: { name: 'Level complete' } }), win: rule('Reaches the flag', 1, 14, { in: { a: 'goal', b: 'player' }, say: { name: 'You made it' } }), hello: rule('Hello', 0, 10, { d: { long: 4 }, say: { name: 'Take the rings and reach the flag' } }),
   glint: { op: 'fireshape', name: 'Where it glitters', d: { kind: 0, ...v3('size', [0.25, 0.25, 0.25]) } }, glitter: { op: 'swarm', name: 'Glitter', in: { shape: 'glint' }, d: { as: 1, rate: 0, pop: 70, life: 0.7, vary: 0.6, speed: 2.6, spread: 180, fall: 5, drag: 1.5, size: 0.035, size2: 0.2, trail: 0.05, glow: 14, blink: 0.4, 'col.r': 1, 'col.g': 0.78, 'col.b': 0.25, 'col2.r': 1, 'col2.g': 0.45, 'col2.b': 0.1 } },
   game: { op: 'game3d', name: 'Game', d: { deep: -40 } }, ...camera('player', { far: 6.5, high: 0.7, up: 20, slow: 0.1 }), room: { op: 'room3d', name: 'Sky', d: { kind: 1, turn: 40 } },
 }, into: { swarm: 'glitter' }, texts: [words('Rings {rings} of 8', -0.36, -0.42, 44, { align: 'left' })] };
@@ -97,7 +97,7 @@ const ROLL: Start = { id: 'marble', name: 'Marble', about: 'Roll a glass marble 
   plate1: thing('Board 1', BOX, [0, -0.4, 4], [8, 0.4, 8], 'board'), ramp: thing('Ramp', BOX, [0, 0.03, -2.4], [3, 0.3, 5.2], 'board', {}, v3('turn', [12, 0, 0])), plate2: thing('Board 2', BOX, [0, 0.67, -9], [8, 0.4, 8.2], 'board'), under: thing('Table', FLOOR, [0, -8, -4], [120, 1, 120], 'table'),
   w1: wall('Edge 1', -4, 4, 0.3, 8), w2: wall('Edge 2', 4, 4, 0.3, 8), w3: wall('Edge 3', 0, 8, 8.3, 0.3), w4: wall('Edge 4', -2.8, 0, 2.6, 0.3), w5: wall('Edge 5', 2.8, 0, 2.6, 0.3), w6: wall('Turn 1', -1.2, 4.4, 5.4, 0.3), w7: wall('Turn 2', 1.6, 2, 4.8, 0.3),
   ...Object.fromEntries(([[-2.2, -7], [2, -8.2], [-0.4, -10], [-2.6, -11.4]] as const).map(([x, z], i) => [`b${i + 1}`, thing(`Bumper ${i + 1}`, TUBE, [x, 1.07, z], [0.8, 0.6, 0.8], 'soft', { body: 'hop' }, { round: 0.12 })])), rim1: { ...wall('Rim 1', -4, -9, 0.3, 8.2), d: { ...wall('', -4, -9, 0.3, 8.2).d, 'pos.y': 1.07 } }, rim2: { ...wall('Rim 2', 4, -9, 0.3, 8.2), d: { ...wall('', 4, -9, 0.3, 8.2).d, 'pos.y': 1.07 } }, rim3: { ...wall('Rim 3', 0, -13, 8.3, 0.3), d: { ...wall('', 0, -13, 8.3, 0.3).d, 'pos.y': 1.07 } },
-  hoop: thing('Goal ring', RING, [2.4, 1.1, -11.6], [1.7, 0.2, 1.7], 'gold'), goal: thing('Goal', TUBE, [2.4, 1.1, -11.6], [0.9, 1, 0.9], '', { body: 'area' }, { as: 3 }), win: rule('Home', 1, 14, { in: { a: 'goal', b: 'ball' }, say: { name: 'Home' } }), hello: rule('Hello', 0, 10, { d: { long: 4 }, say: { name: 'Roll the marble into the golden ring' } }), game: { op: 'game3d', name: 'Game', in: { acts: 'clock' } },
+  hoop: thing('Goal ring', RING, [2.4, 1.1, -11.6], [1.7, 0.2, 1.7], 'gold'), goal: thing('Goal', TUBE, [2.4, 1.1, -11.6], [0.9, 1, 0.9], '', { body: 'area' }, { as: 3 }), cheer: rule('Cheer', 1, 9, { in: { a: 'goal', b: 'ball' }, d: { loud: 0.7 }, say: { name: 'Level complete' } }), win: rule('Home', 1, 14, { in: { a: 'goal', b: 'ball' }, say: { name: 'Home' } }), hello: rule('Hello', 0, 10, { d: { long: 4 }, say: { name: 'Roll the marble into the golden ring' } }), game: { op: 'game3d', name: 'Game', in: { acts: 'clock' } },
   ...camera('ball', { round: 180, far: 6, high: 0.2, up: 34, slow: 0.14 }), room: { op: 'room3d', name: 'Light', d: { kind: 0 } },
 }, texts: [words('{time} s', 0.4, -0.42, 44)] };
 /* ---------- knock it down ---------- */
@@ -119,11 +119,13 @@ func _process(_delta):
 \t\tadd_child(ball)
 \t\tball.global_position = eye.global_position - eye.global_transform.basis.z * 1.0
 \t\tball.linear_velocity = -eye.global_transform.basis.z * speed + Vector3.UP * 1.5
+\t\tGame.play("Whip crack", 0.3)
 \tvar down := 0
 \tfor can in get_children():
 \t\tif can.name.begins_with("Can") and can.global_position.y < 0.75:
 \t\t\tdown += 1
 \tif down != Game.get_value("down", 0):
+\t\tGame.play("Tin can kick", 0.6)
 \t\tGame.set_value("down", down)
 \t\tif down == 10:
 \t\t\tGame.end("All of them")
@@ -155,10 +157,12 @@ func _process(delta):
 \t\tif log is Node3D and log.name.begins_with("Wood") and log.visible and log.global_position.distance_to(player.global_position) < 1.0:
 \t\t\tlog.hide()
 \t\t\tcarried += 1
+\t\t\tGame.play("Crate drop", 0.5)
 \tvar near = Vector2(player.global_position.x, player.global_position.z).length()
 \tif carried > 0 and near < 1.9:
 \t\theat = minf(heat + 0.3 * carried, 1.3)
 \t\tcarried = 0
+\t\tGame.play("Catching fire", 0.7)
 \t\tGame.say("It burns up again", 1.5)
 \tGame.set_value("heat", heat)
 \tGame.set_value("wood", carried)
@@ -189,6 +193,7 @@ func _process(_delta):
 \tif not open and Game.get_value("keys", 0) >= keys:
 \t\topen = true
 \t\tGame.say("The gate is open", 2)
+\t\tGame.play("Garage door", 0.5)
 \t\tvar way = create_tween()
 \t\tway.tween_property(self, "position:y", position.y - 2.2, 1.2)
 `;
@@ -197,7 +202,7 @@ const HUNT: Start = { id: 'hunt', name: 'Three keys', about: 'Find the three key
   ground: stuff('4b5563', { rough: 0.85 }, 'Ground'), stone: stuff('94a3b8', { rough: 0.7 }, 'Walls'), gold: ready('gold'), red: stuff('e23d4e', { rough: 0.35, coat: 0.5 }, 'Hunters'), iron: stuff('3b82f6', { rough: 0.3, metal: 0.6 }, 'Blue iron'), ...hero([0, 0.01, 9.5], '34d399'),
   floor: thing('Ground', BOX, [0, -0.5, 1.5], [27, 0.5, 30], 'ground'), ...Object.fromEntries(WALLS.map(([x, z, w, d], i) => [`wall${i + 1}`, thing(`Wall ${i + 1}`, BOX, [x, 0, z], [w, 1.5, d], 'stone', {}, { round: 0.06 })])),
   opens: script('Opens with the keys', GATE), slides: { op: 'body3d', name: 'Gate body', d: { kind: 2 } }, gate: thing('Gate', BOX, [0, 0, 12], [4, 1.4, 0.35], 'iron', { body: 'slides', acts: 'opens' }, { round: 0.06 }), goal: thing('Way out', BOX, [0, 0, 14.6], [4, 2, 1.5], '', { body: 'area' }, { as: 3 }), area: { op: 'body3d', name: 'Area', d: { kind: 3 } }, spin: script('Spin', SPIN),
-  ...Object.fromEntries(KEYS.flatMap((at, i): [string, Piece][] => [[`key${i + 1}`, thing(`Key ${i + 1}`, RING, at, [0.7, 0.18, 0.7], 'gold', { body: 'area', acts: 'spin' }, { ...v3('turn', [90, 0, 0]), hole: 0.24 })], [`get${i + 1}`, rule(`Take key ${i + 1}`, 1, 7, { in: { a: `key${i + 1}`, b: 'player' }, d: { much: 1 }, say: { name: 'keys' } })], [`gone${i + 1}`, rule(`Key ${i + 1} is gone`, 1, 0, { in: { a: `key${i + 1}`, b: 'player' } })]])),
+  ...Object.fromEntries(KEYS.flatMap((at, i): [string, Piece][] => [[`key${i + 1}`, thing(`Key ${i + 1}`, RING, at, [0.7, 0.18, 0.7], 'gold', { body: 'area', acts: 'spin' }, { ...v3('turn', [90, 0, 0]), hole: 0.24 })], [`get${i + 1}`, rule(`Take key ${i + 1}`, 1, 7, { in: { a: `key${i + 1}`, b: 'player' }, d: { much: 1 }, say: { name: 'keys' } })], [`ting${i + 1}`, rule(`Key ${i + 1} rings`, 1, 9, { in: { a: `key${i + 1}`, b: 'player' }, d: { loud: 0.6 }, say: { name: 'Keys jingle' } })], [`gone${i + 1}`, rule(`Key ${i + 1} is gone`, 1, 0, { in: { a: `key${i + 1}`, b: 'player' } })]])),
   hunts: { op: 'walker3d', name: 'Hunter body', in: { after: 'player' }, d: { by: 2, near: 0.5, sees: 11, speed: 3.6 } }, ...Object.fromEntries(([[-9, 0.01, 1], [4.5, 0.01, -4]] as P3[]).flatMap((at, i): [string, Piece][] => [[`hunter${i + 1}`, thing(`Hunter ${i + 1}`, CONE, at, [0.9, 1.3, 0.9], 'red', { body: 'hunts' })], [`caught${i + 1}`, rule(`Caught by hunter ${i + 1}`, 1, 13, { in: { a: `hunter${i + 1}`, b: 'player' } })]])),
   win: rule('Gets out', 1, 14, { in: { a: 'goal', b: 'player' }, say: { name: 'You got out' } }), hello: rule('Hello', 0, 10, { d: { long: 4 }, say: { name: 'Find three keys. Keep away from the hunters' } }), game: { op: 'game3d', name: 'Game' }, ...camera('player', { far: 10, high: 0.6, up: 52, slow: 0.12, walls: 1 }), room: { op: 'room3d', name: 'Light', d: { kind: 1, turn: 30 } },
 }, texts: [words('Keys {keys} of 3', -0.36, -0.42, 44, { align: 'left' })] };
