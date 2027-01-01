@@ -64,7 +64,7 @@ export const PEAKS = 60; // loudness values kept for each second of sound
 
 export interface Clip {
   id: string; asset: string; from: number; to: number; speed: number; volume: number; muted: boolean; fadeIn: number; fadeOut: number;
-  fill: boolean; scale: number; x: number; y: number; rotation: number; opacity: number; flipX: boolean; flipY: boolean; grade: Grade; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; /** Where physics in it began, in its own seconds, if that was before it was cut in two. */ fell?: number; /** Which number node feeds a slider. */ drives?: Drives;
+  fill: boolean; /** Draws its nodes and nothing of its file, and is as large as the picture. Never saved. */ bare?: boolean; scale: number; x: number; y: number; rotation: number; opacity: number; flipX: boolean; flipY: boolean; grade: Grade; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; /** Where physics in it began, in its own seconds, if that was before it was cut in two. */ fell?: number; /** Which number node feeds a slider. */ drives?: Drives;
   /** Values that change over time, by the file's own seconds, so a cut or a trim leaves them where they were. */ keys?: Keys; fns?: Fns;
   /** Plugins on its sound, and what the audio studio calls it. */ sfx?: Device[]; name?: string; /** Its sound was deleted in the audio studio. */ gone?: boolean;
   /** Lies over the main track from this second on, instead of standing in it. */ over?: number; /** How it mixes with what is under it. */ mix?: Mix; /** Whether a design shows the colour of its page. Left out, it does on the main track only. */ paper?: boolean;

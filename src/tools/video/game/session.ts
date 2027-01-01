@@ -1,7 +1,8 @@
+import { IN } from '../graph';
 import { getAudioContext } from '../../../utils/audioCore';
 import { Engine } from '../engine';
 import { lineAssets } from '../lines';
-import { endOf, still, type Asset, type Clip, type Layer, type Project, type TextItem } from '../model';
+import { endOf, sizeOf, still, type Asset, type Clip, type Layer, type Project, type TextItem } from '../model';
 import type { ColourNode } from '../nodes';
 import { fetchSolver, makeSolver, type Solver, type V3 } from '../physics/solver';
 import { ready } from '../physics/film';
@@ -15,6 +16,8 @@ import { Game, Store, plays, sceneOf, type Stage } from './play';
 /** A game that is running: the project as a film that never ends, drawn by an engine of its own, with its scenes alive in it. What is on the desk of the studio stays as it is. */
 export interface Told { /** Lines that scripts printed. */ said: string; bad?: boolean; many: number }
 export interface Show { /** Words that stand over the picture for a moment. */ words: string; end?: string | true; paused: boolean; name: string; log: Told[]; fps: number; ready: boolean; /** Its picture as wide by high, when that is not the shape of the project. */ ratio?: number; /** What touch needs. */ pad: number; /** The buttons it has a use for. */ keys: string[]; grab: number }
+/** Whether a layer shows only what its nodes make, so that it can take the shape of the screen. */
+const alone = (c: Clip) => plays(c) && !c.comp && !(c.nodes ?? []).some((n) => !n.off && [...(n.from ?? []), ...(n.mask ? [n.mask] : []), ...Object.values(n.ins ?? {})].some((r) => r.split(':')[0] === IN)) && c.scale === 1 && !c.x && !c.y && !c.rotation;
 const LONG = 36_000, NAMES = /\{([^{}]+)\}/g;
 const spoken = (v: number | string | undefined) => (typeof v === 'number' ? String(Math.round(v * 100) / 100) : (v ?? '0'));
 export class Session {
@@ -40,13 +43,13 @@ export class Session {
   }
   settings = { fits: true, pad: 0, grab: 0, pace: 0, eases: true, sharp: 1 }; private assets = new Map<string, Asset>();
   /** The shape of the screen it is on. */ private ratio = 0; fit(r: number) { r = Math.round(Math.min(4, Math.max(0.25, r)) * 100) / 100; if (r === this.ratio) return; this.ratio = r; if (!this.show.ready) return; this.wide = { ...this.wide, project: this.shaped(this.wide.project), round: -1 }; this.fresh(); this.engine.draw(); }
-  private shaped(p: Project): Project { if (!this.ratio || !this.settings.fits) return p; const r = this.ratio; this.tell({ ratio: r }); return { ...p, aspect: 'own', set: { ...p.set, own: r > 1 ? [Math.round(1080 * r), 1080] : [1080, Math.round(1080 / r)] } }; }
+  private shaped(p: Project): Project { if (!this.ratio || !this.settings.fits) return p; const r = this.ratio; this.tell({ ratio: r }); return { ...p, clips: p.clips.map((c) => (alone(c) ? { ...c, bare: true } : c)), aspect: 'own', set: { ...p.set, own: r > 1 ? [Math.round(1080 * r), 1080] : [1080, Math.round(1080 / r)] } }; }
   /** Which buttons a thumb needs: those that something in the game listens to. */
   private used() { const l = this.games.flatMap((g) => g.raw.nodes ?? []), nums = this.games.flatMap((g) => (g.raw as { nums?: ColourNode[] }).nums ?? []), code = l.map((n) => (n.op === 'script3d' ? n.say?.code ?? '' : '')).join('\n'), keys = l.flatMap((n) => (n.op === 'rule3d' && opt(n, 'when') === 4 ? [(n.say?.key ?? 'E').toLowerCase()] : [])), what = nums.filter((n) => n.num === 'input').map((n) => Math.round(n.v['u.input.what'] ?? 0)); return [['Act', /["'](act|interact|use|action)["']|KEY_E\b/, ['e', 'act', 'interact', 'use'], 4], ['Fire', /["'](fire|shoot|attack|click)["']|KEY_F\b/, ['f', 'fire', 'shoot', 'attack', 'mouse', 'click'], 5], ['Jump', /["'](jump|ui_accept|ui_select)["']|KEY_SPACE/, ['space', 'jump'], 2]].filter(([name, re, k, w]) => (re as RegExp).test(code) || keys.some((x) => (k as string[]).includes(x)) || what.includes(w as number) || (name === 'Jump' && l.some((n) => n.op === 'walker3d' && opt(n, 'by') === 0))).map((x) => x[0] as string); }
   private leave() { this.engine.pause(); this.loops.forEach((s) => { try { s.stop(); } catch { /* it has not begun */ } }); this.loops = []; for (const l of this.playing.values()) for (const s of l) s.stop(); this.playing.clear(); for (const g of this.games) { const s = g.end(); if (s) this.spare.push(s); } this.games = []; this.times = []; this.pad.clear(); }
   /** Puts what the layers of words say now into the project. */
   private fresh(first = false) {
-    if (!first && this.wide.round === this.store.round) return; const told = this.games.map((g) => g.told), texts = this.wide.project.texts.map((t) => { let s = t.text; for (const m of told) if (m.has(t.id)) s = m.get(t.id)!; const now = s.replace(NAMES, (_, k: string) => spoken(this.store.get(k.trim()) ?? this.firsts.get(k.trim()))); return now === t.text ? t : { ...t, text: now }; }), made = { ...this.wide.project, texts }; if (first) this.firsts = this.first(); if (first && texts.some((t) => NAMES.test(t.text))) { this.wide.round = -1; this.fresh(); return; } this.wide = { ...this.wide, round: this.store.round, made }; this.engine.load(made, this.assets, deskOf(made, this.reels, this.assets));
+    if (!first && this.wide.round === this.store.round) return; const told = this.games.map((g) => g.told), texts = this.wide.project.texts.map((t) => { let s = t.text; for (const m of told) if (m.has(t.id)) s = m.get(t.id)!; const now = s.replace(NAMES, (_, k: string) => spoken(this.store.get(k.trim()) ?? this.firsts.get(k.trim()))); const y = now === t.text ? t : { ...t, text: now }; if (!this.ratio || !this.settings.fits || y.keys || y.nodes?.length || Math.abs(y.x) > 0.5 || Math.abs(y.y) > 0.5) return y; const { w, h } = sizeOf(this.wide.project); return this.engine.fitIn(y, w, h); }), made = { ...this.wide.project, texts }; if (first) this.firsts = this.first(); if (first && texts.some((t) => NAMES.test(t.text))) { this.wide.round = -1; this.fresh(); return; } this.wide = { ...this.wide, round: this.store.round, made }; this.engine.load(made, this.assets, deskOf(made, this.reels, this.assets));
   }
   /** What values begin with, as their nodes say. */ private firsts = new Map<string, number>(); private first() { const o = new Map<string, number>(); for (const c of [...this.project.clips, ...this.project.texts]) for (const n of (c as { nums?: ColourNode[] }).nums ?? []) if (n.num === 'value' && n.say?.name) o.set(n.say.name, n.v['u.value.first'] ?? 0); return o; }
 

@@ -235,9 +235,12 @@ export class Engine {
   /** How large a design is drawn: as large as it is seen, in steps, so that a slow zoom does not draw it anew each time. */
   private reach(c: Clip, a: Asset) { const { width: W, height: H } = this.picture, k = (c.fill ? Math.max : Math.min)(W / a.w, H / a.h) * c.scale, px = Math.max(a.w, a.h) * k; return Math.min(4096, Math.ceil(2 ** (Math.ceil(Math.log2(Math.max(64, px)) * 2 - 0.02) / 2))); }
 
+  /** A layer of words, smaller and further in where it would reach over the edge of a picture of this size. */
+  fitIn(x: TextItem, w: number, h: number): TextItem { const g = this.picture.getContext('2d')!; g.save(); const edge = Math.min(w, h) * 0.04, k = Math.min(1, (w - 2 * edge) / Math.max(1, this.measure(g, w, h, x).w)), y = k < 1 ? { ...x, size: x.size * k } : x, m = this.measure(g, w, h, y), to = (v: number, half: number, all: number) => { const room = Math.max(0, all / 2 - edge - half) / all; return Math.min(room, Math.max(-room, v)); }; g.restore(); return { ...y, x: to(y.x, m.w / 2, w), y: to(y.y, m.h / 2, h) }; }
+  private nothing?: HTMLCanvasElement; /** What a layer that only draws its nodes stands on. */ private empty() { if (!this.nothing) { this.nothing = document.createElement('canvas'); this.nothing.width = this.nothing.height = 2; } return { src: this.nothing, w: this.picture.width, h: this.picture.height }; }
   /** The picture of a clip `local` seconds after its start, or undefined while it loads. */
   private source(clip: Clip, local: number, live: boolean, hold = false): { src: CanvasImageSource; w: number; h: number } | undefined {
-    const a = this.assets.get(clip.asset); if (!a) return undefined;
+    if (clip.bare) return this.empty(); const a = this.assets.get(clip.asset); if (!a) return undefined;
     if (a.kind === 'image') { const src = this.image(a, clip.from + local * clip.speed, this.reach(clip, a), clip.paper ?? clip.over === undefined); if (!src && !this.images.get(a.id)?.complete) this.lacking = true; return src && (a.design ? { src, w: src.width, h: src.height } : { src, w: a.w, h: a.h }); }
     const loud = clip.muted || this.project.quiet ? 0 : clip.volume * fade(local, lengthOf(clip), clip.fadeIn, clip.fadeOut);
     if (a.line) { const { width: W, height: H } = this.picture, at = clamp(clip.from + local * clip.speed, clip.from, Math.max(clip.from, Math.min(clip.to, a.duration) - 0.001)), src = this.nest(clip.id, a, at, live && !hold, clip.speed, this.voiced.has(clip.id) ? 0 : loud, Math.min(a.w, a.h) * (clip.fill ? Math.max : Math.min)(W / a.w, H / a.h) * clip.scale); return src && { src, w: src.width, h: src.height }; }
@@ -252,7 +255,7 @@ export class Engine {
   raw(clip: Layer): { src: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement; w: number; h: number } | undefined {
     if ('text' in clip) { const its = inside(this.project, { kind: 'text', id: clip.id }), { w, h } = sizeOf(this.project, PREVIEW, 2560), x = its ? still(clip, its.of(this.clock.t)) : clip; return this.sheet(x, this.measure(this.picture.getContext('2d')!, w, h, x), Infinity, its ? its.of(this.clock.t) : 1); }
     if (!('asset' in clip)) return { src: this.plain ?? this.picture, w: this.picture.width, h: this.picture.height };
-    const a = this.assets.get(clip.asset); if (!a) return undefined; if (a.kind === 'image') { const c = clip as Clip, src = this.image(a, inside(this.project, { kind: 'clip', id: c.id })?.of(this.clock.t) ?? c.from, a.design && this.reach(c, a), c.paper ?? c.over === undefined); return src && (a.design ? { src, w: src.width, h: src.height } : { src, w: a.w, h: a.h }); }
+    if ((clip as Clip).bare) return this.empty(); const a = this.assets.get(clip.asset); if (!a) return undefined; if (a.kind === 'image') { const c = clip as Clip, src = this.image(a, inside(this.project, { kind: 'clip', id: c.id })?.of(this.clock.t) ?? c.from, a.design && this.reach(c, a), c.paper ?? c.over === undefined); return src && (a.design ? { src, w: src.width, h: src.height } : { src, w: a.w, h: a.h }); }
     if (a.line) { const src = this.inner.get(clip.id)?.e.picture; return src && { src, w: src.width, h: src.height }; }
     const el = this.media.get(clip.id); const src = el instanceof HTMLVideoElement ? this.shot(el) : undefined; return src && { src, w: (el as HTMLVideoElement).videoWidth || src.width, h: (el as HTMLVideoElement).videoHeight || src.height };
   }
