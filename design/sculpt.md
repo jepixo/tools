@@ -39,3 +39,9 @@ Both keep projects in the same place (`media/vault.ts`), so a sculpt goes into a
 | Flat maps and baked maps | Flat map |
 
 Not there yet: lines drawn by hand that a new net follows, editing single faces (the 3D Studio does that), and strokes over several things at once.
+
+## State
+- 2027-01-01: `2eed143` is done and tested, and is what goes to main. It stands on `studio-3d`. Tests that ran: `sculpt-logic` (15), types and build on `2eed143` itself; in a real browser the sculpting, every panel on a phone, the kept sculpts and the way to the 3D Studio and back, and 735 tests of the rest of the site, on the commits just before it.
+- Shared files it changes: `media/vault.ts` (slots for a studio's own names, `change`), `video/keep.ts` (one line for dense meshes), `registry/tools.tsx`, `media/HomeMenu.tsx`, the tool's icon and its names in six languages.
+- Speed work goes on in `sculpt-speed` and comes here once it has passed the same tests.
+- Not measured yet: a real phone.
