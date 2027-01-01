@@ -35,6 +35,7 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 | `states` | The rules of the state graph without the page: arrows, waiting, Override, Next, Back, routers, variables, splits, and that pages without a graph run as before |
 | `states-ui` | The state graph in a real slideshow: mouse, keys, Tab and Enter, pen, three sizes |
 | `fire` | Fire and smoke: they burn, are the same every time, take keyframes and other colours, burn a layer in its own shape, bake and save |
+| `particles` | Particles in a 3D Scene: falling, landing, bursting, shadows, and the Sound number |
 | `solver` | 3D tracking, on a made-up camera path with a known answer |
 | `audio` | Mixer, sends, automation, plug-ins, clips |
 | `touch` | Scrubbing, swiping and menus with a finger |

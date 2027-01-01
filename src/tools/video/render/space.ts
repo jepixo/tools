@@ -14,7 +14,7 @@ import { clothIn, fireIn, objectsOf, waterIn } from './nodes';
 let loaded: typeof import('./scenes') | undefined;
 const word = (l: ColourNode[], moving: unknown) => JSON.stringify([l.map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, own(n), n.op === 'object3d' ? n.say : 0, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), moving ?? 0]);
 /** How many points of the screen the player's picture is wide. While a film plays, more than that is work that nobody sees. */
-const shown = { at: -1e9, many: 1e4 }; const across = () => { const now = performance.now(); if (typeof document !== 'undefined' && now - shown.at > 1000) { shown.at = now; const r = document.querySelector('.ms-frame')?.getBoundingClientRect(), many = r && Math.max(r.width, r.height) * devicePixelRatio; shown.many = many ? Math.max(960, Math.ceil(many / 32) * 32) : 1e4; } return shown.many; };
+const shown = { at: -1e9, many: 1e4 }; export const across = () => { const now = performance.now(); if (typeof document !== 'undefined' && now - shown.at > 1000) { shown.at = now; const r = document.querySelector('.ms-frame')?.getBoundingClientRect(), many = r && Math.max(r.width, r.height) * devicePixelRatio; shown.many = many ? Math.max(960, Math.ceil(many / 32) * 32) : 1e4; } return shown.many; };
 /** What decides how particles fly: they themselves, and the things of the scene if they can hit them. */
 const flown = (l: ColourNode[], id: string, moving: unknown) => { const s = swarmsIn(l, id); if (!s.length) return ''; const own = [...new Set(s.flatMap((x) => kinOf(l, x.n.id)))], hits = s.some((x) => (x.n.v['s.swarm.hit'] ?? 0) > 0); return word(flightOf([...own, ...(hits ? objectsOf(l, id) : [])]), moving); };
 export const SPACE: Kind = {
