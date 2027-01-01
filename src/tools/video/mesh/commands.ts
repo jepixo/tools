@@ -202,7 +202,7 @@ cmd('mesh.weight_set', 'Assign Weight', 'Vertex', ED, [text('bone', 'Group'), f(
 /* ---------- running them ---------- */
 /* ---------- simulations ---------- */
 /** What chosen meshes take up in the scene. */
-const roomOf = (w: Work, l: ColourNode[]): [V3, V3] | undefined => { const p = l.flatMap((n) => { const { v } = w.shape(n.id), m = w.world(n.id), [a, b_] = boxOf(v); return v.length ? [0, 1, 2, 3, 4, 5, 6, 7].map((k) => points(m, [k & 1 ? b_[0] : a[0], k & 2 ? b_[1] : a[1], k & 4 ? b_[2] : a[2]])) : []; }); return p.length ? boxOf(p.flat()) : undefined; };
+const roomOf = (w: Work, l: ColourNode[]): [V3, V3] | undefined => { const p = l.flatMap((n) => { const { v } = w.shape(n.id), m = w.world(n.id), [a, b_] = boxOf(v); return v.length ? [0, 1, 2, 3, 4, 5, 6, 7].map((k) => add(points(m, [k & 1 ? b_[0] : a[0], k & 2 ? b_[1] : a[1], k & 4 ? b_[2] : a[2]]), [m[9], m[10], m[11]])) : []; }); return p.length ? boxOf(p.flat()) : undefined; };
 const three = (id: string, v_: number[]) => Object.fromEntries(['x', 'y', 'z'].map((k, j) => [`${id}.${k}`, +v_[j].toFixed(4)])), firm = (w: Work) => w.chosen.filter((n) => n.op === 'object3d' && !isEmpty(n));
 /** The simulation of a scene, and whether it is new. A scene has one of each kind. */
 const simOf = (w: Work, way: 'cloth' | 'water' | 'fire', v0: Record<string, number>): { sim: ColourNode; fresh: boolean } => { const at_ = w.node(w.scene)?.ins?.[way]?.split(':')[0], had = at_ ? w.node(at_) : undefined; if (had) return { sim: had, fresh: false }; const sim = w.add(`${way}sim`, v0); w.wire(w.scene, way, from(sim)); return { sim, fresh: true }; };
