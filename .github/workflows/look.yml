@@ -1,0 +1,27 @@
+name: 3D looks (scratch branch, never merged)
+on:
+  push:
+    branches: [studio-3d-checks]
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+env:
+  E2E_CHANNEL: chrome
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6, 7] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: mkdir -p out && (npx playwright test --project=e2e --retries 0 --workers 2 --shard=${{ matrix.part }}/7 e2e/look3d 2>&1 | grep -v 'WebServer\|^$' | tee out/log-${{ matrix.part }}.txt)
+        shell: bash
+      - name: Lay the pictures on a branch of their own
+        if: always()
+        run: |
+          git checkout -q --orphan studio-3d-out-${{ matrix.part }} && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/studio-3d-out-${{ matrix.part }}
