@@ -154,6 +154,37 @@ Edges that are seen through water or in a mirror are found by rays, so the usual
 One such picture can keep a graphics chip busy for seconds, and then the browser takes the chip away and everything turns black. That happened on a Mac with the tank at 1280 wide. So whatever follows rays is drawn in sixteen pieces there, and the chip is let go after each.
 
 
+## Light from thing to thing
+`bounce.ts`, `cards.ts`. In Realistic, light goes on from whatever it lands on: a red wall colours the floor, a neon sign lights the room. The dial is `Light from thing to thing` on the 3D Scene. It is on in new scenes, and a project that does not know the dial comes out exactly as before.
+- Every thing has a small card for each of its sides with the light that lands there. A few cards are made anew for each picture, and their light goes round again, so it bounces more than once without costing more.
+- Rays start from a picture of half the size, in directions that are the same in every picture, so nothing flickers. What they meet is looked up on the cards. Grain is taken out with the colour, the way a surface faces and its distance as a guide (Dammertz and others, 2010).
+- What glows is known by 256 places, spread over its skin by area. Each point weighs 32 of them (a phone 16) without asking for shadows, takes one by its weight, and follows one ray to it (Talbot and others, 2005).
+- There are no probes in a grid, because there are patents on the good ways to do that.
+
+## Particles
+`swarm/`. The node 3D Particles goes into a 3D Scene, up to four of them, and each can begin where another ends or along its way.
+- Where they are, how fast and how old is in three textures, and the graphics chip moves them on, 60 steps a second. So they come out the same whichever way one gets to a moment.
+- Forces are the Fire Force nodes, shapes the Fire Shape nodes. They also begin on a thing, on the cloth or in the flames, fly in the air of the fire, and float on water or splash into it.
+- They meet things by the same rays as light does (`tree.ts`).
+- Soft ones are laid over each other without being sorted (McGuire and Bavoil, 2013). As Things they are one net with everybody else, so light, shadows, mirrors and every look know them. They do not push each other.
+- `hear.ts`: the number node Sound follows how loud the film is, in all, in the bass, the middle or the highs, and can move any dial.
+
+## Dense nets
+`fine.ts`, `fine.worker.ts`. From 150,000 triangles on, a net is cut into pieces beside the page, and groups of pieces are thinned to half, again and again. Where a group ends nothing is taken away, so pieces of different fineness fit without a gap (after Karis and others, Nanite, 2021). Cutting and thinning is done by meshoptimizer (MIT).
+- For each view those pieces are taken that are off by less than a point of the screen. What counts is the shape and also how far the light on it changes, or small bumps would go dull long before the outline moves.
+- Shadow maps only ask for the shape. Rays and light from the sky use one coarse net of 16,000, drawn in by as much as it is off, or places on the fine one would lie inside it and turn dark.
+- 2 million triangles took 14 s to cut on the machine without a chip, and 137,000 to 428,000 are drawn, by how close one is. Until it is cut, and while somebody works on it, all of it is drawn.
+
+## Games and live shows
+No picture there is ever shown twice, so nothing is kept, and what nobody sees is left out. That holds wherever the engine plays with `every` off (`Ask.swift`).
+- Light from the sky needs 16 small maps. Four of them are made anew for each picture, more when something moves fast. Genshin Impact does the like with its far shadows.
+- A single lamp gets the whole shadow map and not a quarter of it. In a world wider than 16 metres the maps lie around where one looks, and move in steps so that edges do not crawl.
+- If the picture is smaller than where it is shown, edges are drawn a little harder first. How small it gets is for the game to say (`engine.quality`).
+- In every look and always: what is out of sight is not handed to the graphics chip, neither for the picture nor for a shadow map.
+- In a world of 60 blocks that was 2.39 million triangles a picture before and 0.41 to 0.49 after.
+
+What a web page cannot have and an app of its own could: chips' own tile memory between passes, mesh shaders, hardware rays, and being told how warm the phone is.
+
 ## Nodes
 - **Scene**: takes things (simulations and objects), lamps, surroundings and the camera, and gives the picture. Look is a choice on it.
 - **Object**: ball, box, tube, ring, cone, cloth stand, or a file (glTF, OBJ). It is also a Solid, so the same ball can catch cloth and be seen.
