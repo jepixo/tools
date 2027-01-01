@@ -9,9 +9,10 @@ Mesh *OUT(mesh_new)(i32 nv, i32 nf) {
 }
 static void nohistory(Mesh *m) { release(m->op); release(m->on); release(m->oc); release(m->lay); release(m->os); release(m->hit); m->op = m->on = m->lay = NULL; m->oc = NULL; m->os = m->hit = NULL; m->nhit = 0; }
 void nonear(Mesh *m) { release(m->hb); m->hb = NULL; m->hn = 0; }
-void OUT(mesh_free)(Mesh *m) { if (!m) return; nohistory(m); nonear(m); void *l[] = {m->p, m->n, m->gn, m->c, m->f, m->fn, m->g, m->fl, m->uv, m->cr, m->mt, m->vh, m->cn, m->box, m->bd, m->vd, m->vs, m->fs, m->ts, m->tv, m->mo, m->dt, m->c0, m->fv, m}; for (u32 i = 0; i < sizeof(l) / 4; i++) release(l[i]); }
+void OUT(mesh_free)(Mesh *m) { if (!m) return; nohistory(m); nonear(m); void *l[] = {m->p, m->n, m->gn, m->c, m->f, m->fn, m->g, m->fl, m->uv, m->cr, m->mt, m->vh, m->cn, m->box, m->bd, m->vd, m->vs, m->fs, m->ts, m->tv, m->mo, m->dt, m->c0, m->fv, m->bp, m->bl, m}; for (u32 i = 0; i < sizeof(l) / 4; i++) release(l[i]); }
 /* Room for more points and faces, as many as asked and some to spare. */
 void OUT(mesh_room)(Mesh *m, i32 nv, i32 nf) {
+  m->own = 0;
   if (nv > m->cv) {
     i32 had = m->cv, c = highi(nv, had + had / 2 + 1024); m->cv = c;
 #define V_(x, T, k) if (m->x) m->x = widen(m->x, had * (k) * sizeof(T), c * (k) * sizeof(T))
@@ -24,9 +25,13 @@ void OUT(mesh_room)(Mesh *m, i32 nv, i32 nf) {
     m->box = widen(m->box, b0 * 24, b1 * 24); m->bd = widen(m->bd, b0, b1); memset(m->bd + b0, 0, b1 - b0);
   }
 }
+/* Lists the points of each block once, so that a brush looks at none of them twice. What is hidden is left out. */
+void owners(Mesh *m) {
+  release(m->bp); release(m->bl); m->bp = NEW(u32, m->nb + 1); m->bl = NEW(u32, m->nv + 4); u32 t = ++m->tick, n = 0; for (i32 b = 0; b < m->nb; b++) { m->bp[b] = n; for (i32 f = b << BSHIFT, e = lowi(f + BLOCK, m->nf); f < e; f++) { const u32 *q = m->f + f * 4; if (q[0] == NONE || m->fl[f] & HIDDEN) continue; for (i32 k = 0; k < 4; k++) { u32 i = q[k]; if (i == NONE || m->vs[i] == t) continue; m->vs[i] = t; m->bl[n++] = i; } } } m->bp[m->nb] = n; m->own = 1;
+}
 /* Who has which corners. */
 void OUT(mesh_links)(Mesh *m) {
-  memset(m->vh, 255, m->nv * 4); m->live = 0; m->holes = 0;
+  m->own = 0;   memset(m->vh, 255, m->nv * 4); m->live = 0; m->holes = 0;
   for (i32 f = m->nf - 1; f >= 0; f--) { u32 *q = m->f + f * 4; if (q[0] == NONE) { m->holes++; continue; } m->live++; for (i32 k = q[3] == NONE ? 2 : 3; k >= 0; k--) { u32 c = f * 4 + k, i = q[k]; if (m->vh[i] == NONE) { m->cn[c] = c; } else { u32 h = m->vh[i]; m->cn[c] = m->cn[h]; m->cn[h] = c; } m->vh[i] = c; } }
 }
 IN V wayround(const Mesh *m, u32 i) { V s = v(0, 0, 0); ROUND(m, i, c) { u32 f = c >> 2; s = add(s, at(m->fn, f)); } return unit(s); }
@@ -43,7 +48,7 @@ static void boxed(Mesh *m, i32 b) {
 }
 void OUT(mesh_boxes)(Mesh *m) { m->nb = (m->nf + BLOCK - 1) >> BSHIFT; for (i32 b = 0; b < m->nb; b++) { boxed(m, b); m->bd[b] &= ~1; } nonear(m); }
 /* Everything of a kind has to go to the graphics card again. For points 1 and 2, for faces 2 and 4 times 16. */
-void OUT(mesh_all)(Mesh *m, i32 what) { for (i32 i = 0; i <= m->nv >> PSHIFT; i++) m->vd[i] |= what & 3; for (i32 b = 0; b < m->nb; b++) m->bd[b] |= (what >> 4) & 6; }
+void OUT(mesh_all)(Mesh *m, i32 what) { if (what & 32) m->own = 0; for (i32 i = 0; i <= m->nv >> PSHIFT; i++) m->vd[i] |= what & 3; for (i32 b = 0; b < m->nb; b++) m->bd[b] |= (what >> 4) & 6; }
 
 /* Puts faces that are close together next to each other, and points too, so that a brush touches little memory. */
 static u32 spread(u32 x) { x &= 1023; x = (x | x << 16) & 0x030000ff; x = (x | x << 8) & 0x0300f00f; x = (x | x << 4) & 0x030c30c3; return (x | x << 2) & 0x09249249; }
@@ -71,12 +76,20 @@ void moved(Mesh *m, u32 i) { if (m->ts[i] == m->tt) return; m->ts[i] = m->tt; m-
 /* Brings normals and boxes up to date with what has moved. */
 /* Says that these points are about to change: their form with 1, their colour with 2. */
 void OUT(touch_some)(Mesh *m, const u32 *l, i32 n, i32 what) { for (i32 k = 0; k < n; k++) { touch(m, l[k]); if (what & 1) moved(m, l[k]); if (what & 2) m->vd[l[k] >> PSHIFT] |= 2; } }
-void OUT(commit)(Mesh *m) {
-  i32 n = m->ntv; if (!n) return; u32 t = ++m->tick; f32 *P = m->p;
-  for (i32 j = 0; j < n; j++) { u32 i = m->tv[j]; ROUND(m, i, c) { u32 f = c >> 2; if (m->fs[f] == t) continue; m->fs[f] = t; put(m->fn, f, faceway(m, f)); m->bd[f >> BSHIFT] |= 1; } }
-  u32 vt = ++m->tick; for (i32 j = 0; j < n; j++) { u32 i = m->tv[j]; ROUND(m, i, c) { const u32 *q = m->f + (c & ~3u); for (i32 k = 0; k < 4; k++) { u32 o = q[k]; if (o == NONE || m->vs[o] == vt) continue; m->vs[o] = vt; wayput(m, o); m->vd[o >> PSHIFT] |= 1; } } if (m->vh[i] == NONE) m->vd[i >> PSHIFT] |= 1; }
-  for (i32 b = 0; b < m->nb; b++) if (m->bd[b] & 1) { boxed(m, b); m->bd[b] &= ~1; } m->ntv = 0; m->tt++; if (m->hb) nonear(m); (void)P;
+static u32 *fq = NULL; static i32 fqn = 0;
+static void freshen(Mesh *m) {
+  i32 n = m->ntv, k = 0; if (fqn < m->cf) { release(fq); fqn = m->cf; fq = NEW(u32, fqn); } u32 t = ++m->tick, vt = ++m->tick, *fs = m->fs, *vs = m->vs;
+  for (i32 j = 0; j < n; j++) { u32 i = m->tv[j]; if (m->vh[i] == NONE) m->vd[i >> PSHIFT] |= 1; ROUND(m, i, c) { u32 f = c >> 2; if (fs[f] == t) continue; fs[f] = t; put3(m->fn, f, facefast(m, f)); m->bd[f >> BSHIFT] |= 1; fq[k++] = f; } }
+  for (i32 j = 0; j < k; j++) { const u32 *q = m->f + fq[j] * 4; for (i32 e = 0; e < 4; e++) { u32 i = q[e]; if (i == NONE || vs[i] == vt) continue; vs[i] = vt; v128_t s = wasm_f32x4_const_splat(0); ROUND(m, i, c) s = wasm_f32x4_add(s, at4(m->fn, c >> 2)); V w = unit(v(wasm_f32x4_extract_lane(s, 0), wasm_f32x4_extract_lane(s, 1), wasm_f32x4_extract_lane(s, 2))); put(m->n, i, w); m->gn[i] = packed(w); m->vd[i >> PSHIFT] |= 1; } }
+  m->ntv = 0; m->tt++; if (m->hb) nonear(m);
 }
+/* Makes the boxes as small as they can be again. */
+void OUT(tighten)(Mesh *m) { for (i32 b = 0; b < m->nb; b++) { if (m->bd[b] & 1) boxed(m, b); m->bd[b] &= ~9; } m->marks = 0; }
+void OUT(commit)(Mesh *m) { if (!m->ntv) return; freshen(m); tighten(m); }
+/* The same between two marks of a stroke. Boxes may stay a little too large for a while, which changes nothing but how many points are looked at. */
+void OUT(commit_mark)(Mesh *m) { if (!m->ntv) return; freshen(m); if (++m->marks >= 8) tighten(m); else for (i32 b = 0; b < m->nb; b++) m->bd[b] &= ~8; }
+/* A form that is only kept, such as another level, needs no room for strokes. */
+void OUT(mesh_rest)(Mesh *m) { nohistory(m); nonear(m); release(m->bp); release(m->bl); m->bp = m->bl = NULL; m->own = 0; }
 /* A stroke as something that can be taken back: which points, their places, and their colours before it. */
 i32 OUT(stroke_many)(Mesh *m) { return m->nhit; }
 void OUT(stroke_take)(Mesh *m, u32 *idx, f32 *pos, u32 *col) { for (i32 j = 0; j < m->nhit; j++) { u32 i = m->hit[j]; idx[j] = i; put(pos, j, at(m->op, i)); col[j] = ((u32 *)m->oc)[i]; } }

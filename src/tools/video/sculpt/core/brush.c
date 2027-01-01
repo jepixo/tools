@@ -43,16 +43,29 @@ IN f32 boxfar(const f32 *b, V c) { f32 x = high(high(b[0] - c.x, c.x - b[3]), 0)
 /* Collects the points under the brush into a set. Gives how many. */
 i32 OUT(gather)(Mesh *m, i32 set) {
   Set *s = &S[set]; s->n = 0; V C = D.at; f32 square = D.flags & F_SQUARE ? 1.41422f : 1, R = D.r * square, R2 = R * R, ir = 1 / D.r; u32 t = ++m->tick; i32 fl = D.flags; u32 *I = s->I; f32 *W = s->W; i32 n = 0; const f32 *P = m->p; V E = D.eye;
+  if (m->free != 0 && !m->own) owners(m); i32 own = m->own && m->free != 0, was = fl & F_BEFORE, tube = fl & F_TUBE; v128_t cx = wasm_f32x4_splat(C.x), cy = wasm_f32x4_splat(C.y), cz = wasm_f32x4_splat(C.z), far4 = wasm_f32x4_splat(R2);
   for (i32 b = 0; b < m->nb; b++) {
-    const f32 *bx = m->box + b * 6; if (fl & F_TUBE) { V h = v((bx[0] + bx[3]) / 2, (bx[1] + bx[4]) / 2, (bx[2] + bx[5]) / 2), o = sub(h, C); f32 rr = len(v(bx[3] - h.x, bx[4] - h.y, bx[5] - h.z)); if (len(madd(o, E, -dot(o, E))) > R + rr) continue; } else if (boxfar(bx, C) > R2) continue;
-    if (n + BLOCK * 4 > s->cap) { i32 c = highi(4096, s->cap * 2); s->I = widen(s->I, n * 4, c * 4); s->W = widen(s->W, n * 4, c * 4); s->cap = c; I = s->I; W = s->W; } m->bd[b] |= 8; const u32 *q = m->f + (b << BSHIFT) * 4; i32 f0 = b << BSHIFT;
-    for (i32 k = 0, e = lowi(BLOCK, m->nf - f0) * 4; k < e; k++) { u32 i = q[k]; if (i == NONE || m->vs[i] == t) continue; if (m->fl[f0 + (k >> 2)] & HIDDEN) continue; m->vs[i] = t; const f32 *a = fl & F_BEFORE && m->os[i] == m->stroke ? m->op + i * 3 : P + i * 3; V o = v(a[0] - C.x, a[1] - C.y, a[2] - C.z); if (fl & F_TUBE) o = madd(o, E, -dot(o, E)); f32 d = len2(o); if (d >= R2) continue; I[n] = i; W[n++] = d; }
+    const f32 *bx = m->box + b * 6; if (tube) { V h = v((bx[0] + bx[3]) / 2, (bx[1] + bx[4]) / 2, (bx[2] + bx[5]) / 2), o = sub(h, C); f32 rr = len(v(bx[3] - h.x, bx[4] - h.y, bx[5] - h.z)); if (len(madd(o, E, -dot(o, E))) > R + rr) continue; } else if (boxfar(bx, C) > R2) continue;
+    if (n + BLOCK * 4 > s->cap) { i32 c = highi(4096, s->cap * 2); s->I = widen(s->I, n * 4, c * 4); s->W = widen(s->W, n * 4, c * 4); s->cap = c; I = s->I; W = s->W; } m->bd[b] |= 8;
+    if (own) {
+      const u32 *q = m->bl + m->bp[b], *e = m->bl + m->bp[b + 1];
+      if (!was && !tube) for (; q + 4 <= e; q += 4) {
+        v128_t a0 = at4(P, q[0]), a1 = at4(P, q[1]), a2 = at4(P, q[2]), a3 = at4(P, q[3]), l = wasm_i32x4_shuffle(a0, a1, 0, 4, 1, 5), h = wasm_i32x4_shuffle(a2, a3, 0, 4, 1, 5), x = wasm_f32x4_sub(wasm_i32x4_shuffle(l, h, 0, 1, 4, 5), cx), y = wasm_f32x4_sub(wasm_i32x4_shuffle(l, h, 2, 3, 6, 7), cy), z = wasm_f32x4_sub(wasm_i32x4_shuffle(wasm_i32x4_shuffle(a0, a1, 2, 6, 2, 6), wasm_i32x4_shuffle(a2, a3, 2, 6, 2, 6), 0, 1, 4, 5), cz), d = wasm_f32x4_add(wasm_f32x4_add(wasm_f32x4_mul(x, x), wasm_f32x4_mul(y, y)), wasm_f32x4_mul(z, z)); u32 in = wasm_i32x4_bitmask(wasm_f32x4_lt(d, far4)); if (!in) continue;
+        I[n] = q[0]; W[n] = wasm_f32x4_extract_lane(d, 0); n += in & 1; I[n] = q[1]; W[n] = wasm_f32x4_extract_lane(d, 1); n += in >> 1 & 1; I[n] = q[2]; W[n] = wasm_f32x4_extract_lane(d, 2); n += in >> 2 & 1; I[n] = q[3]; W[n] = wasm_f32x4_extract_lane(d, 3); n += in >> 3;
+      }
+      for (; q < e; q++) { u32 i = *q; const f32 *a = was && m->os[i] == m->stroke ? m->op + i * 3 : P + i * 3; V o = v(a[0] - C.x, a[1] - C.y, a[2] - C.z); if (tube) o = madd(o, E, -dot(o, E)); f32 d = len2(o); I[n] = i; W[n] = d; n += d < R2; }
+      continue;
+    }
+    const u32 *q = m->f + (b << BSHIFT) * 4; i32 f0 = b << BSHIFT;
+    for (i32 k = 0, e = lowi(BLOCK, m->nf - f0) * 4; k < e; k++) { u32 i = q[k]; if (i == NONE || m->vs[i] == t) continue; if (m->fl[f0 + (k >> 2)] & HIDDEN) continue; m->vs[i] = t; const f32 *a = was && m->os[i] == m->stroke ? m->op + i * 3 : P + i * 3; V o = v(a[0] - C.x, a[1] - C.y, a[2] - C.z); if (tube) o = madd(o, E, -dot(o, E)); f32 d = len2(o); if (d >= R2) continue; I[n] = i; W[n++] = d; }
   }
   /* The plane of what is there, from the points near the middle, as they were before this stroke unless it builds up. */
   V N = v(0, 0, 0), M = v(0, 0, 0); f32 sum = 0, sr2 = sq(D.r * high(0.05f, D.sample)); if (!(fl & F_FIXED)) { for (i32 j = 0; j < n; j++) { if (W[j] > sr2) continue; u32 i = I[j]; i32 old = !(fl & F_KEEP) && m->os && m->os[i] == m->stroke; const f32 *q = old ? m->on : m->n; V a = at(q, i); if (dot(a, E) < -0.2f && fl & F_BACK) continue; f32 w = 1 - 0.7f * W[j] / sr2; N = madd(N, a, w); M = madd(M, at(m->p, i), w); sum += w; } }
   if (sum > 0) { N = unit(N); M = mul(M, 1 / sum); if (len2(N) < 0.5f) N = E; } else { N = D.way; M = C; } if (fl & F_OWNWAY) N = D.way; s->way = N; s->mid = M;
   V T = D.side; T = unit(madd(T, N, -dot(T, N))); V B = cross(N, T); if (len2(T) < 0.5f) sides(N, &T, &B); if (D.spare < 0) B = mul(B, -1); f32 flat = D.aflat > 0 ? D.aflat : 1;
-  i32 k = 0; f32 bm = D.back; for (i32 j = 0; j < n; j++) {
+  i32 k = 0; f32 bm = D.back; if (!(fl & (F_SQUARE | F_DEPTH | F_CAVITY | F_COLOUR | F_GROUP | 1 << 20)) && !D.alpha && flat >= 1) { /* What most brushes need, and nothing else. */
+    for (i32 j = 0; j < n; j++) { u32 i = I[j], mask = m->c[i * 4 + 3]; f32 w = falls(root(W[j]) * ir) * (255 - mask) * (1 / 255.f); if (fl & F_BACK) w *= 1 - bm * (1 - soft(hold(dot(at(m->n, i), E) * 4 + 0.25f, 0, 1))); I[k] = i; W[k] = w; k += w != 0; }
+  } else for (i32 j = 0; j < n; j++) {
     u32 i = I[j]; u32 mask = m->c[i * 4 + 3]; if (mask == 255 && !(fl & (1 << 20))) continue; f32 w; const f32 *a = fl & F_BEFORE && m->os[i] == m->stroke ? m->op + i * 3 : P + i * 3; V o = v((a[0] - C.x) * ir, (a[1] - C.y) * ir, (a[2] - C.z) * ir);
     if (fl & F_SQUARE) { f32 x = mag(dot(o, T)), y = mag(dot(o, B)) / flat; if (x > 1 || y > 1) continue; w = falls(high(x, y)); } else if (flat < 1) { f32 x = dot(o, T), y = dot(o, B) / flat, h = dot(o, N), d = x * x + y * y + h * h; if (d >= 1) continue; w = falls(root(d)); } else w = falls(root(W[j]) * ir);
     if (D.alpha) { f32 g = alphaat(dot(o, T) * 0.5f + 0.5f, dot(o, B) * 0.5f / flat + 0.5f); w *= fl & F_SIGNED ? (g - D.amid) * 2 : g; }
@@ -76,7 +89,7 @@ f32 *OUT(set_plane)(i32 set) { return &S[set].way.x; }
 u32 *OUT(set_points)(i32 set) { return S[set].I; } f32 *OUT(set_weights)(i32 set) { return S[set].W; } i32 OUT(set_many)(i32 set) { return S[set].n; }
 
 /* Boxes only grow while a stroke goes on; they are made tight again when normals are. */
-static void loosen(Mesh *m, f32 by) { by = root(by) * 1.0001f + 1e-9f; for (i32 b = 0; b < m->nb; b++) if (m->bd[b] & 8) { f32 *x = m->box + b * 6; m->bd[b] = (m->bd[b] & ~8) | 1; x[0] -= by; x[1] -= by; x[2] -= by; x[3] += by; x[4] += by; x[5] += by; } }
+static void loosen(Mesh *m, f32 by) { by = root(by) * 1.0001f + 1e-9f; for (i32 b = 0; b < m->nb; b++) if (m->bd[b] & 8) { f32 *x = m->box + b * 6; m->bd[b] |= 1; x[0] -= by; x[1] -= by; x[2] -= by; x[3] += by; x[4] += by; x[5] += by; } }
 IN void go(Mesh *m, u32 i, V to, f32 *far) { V p = at(m->p, i); f32 d = len2(sub(to, p)); if (d > *far) *far = d; touch(m, i); put(m->p, i, to); moved(m, i); }
 
 f32 noise3(f32 x, f32 y, f32 z);
@@ -92,7 +105,16 @@ void OUT(act)(Mesh *m, i32 set, i32 kind) {
     /* Fills up to a plane that lies a little above what is there, or digs down to one below. */
     case CLAY: { V top = madd(M, N, a + D.imbed * r); f32 sgn = a < 0 ? -1 : 1, most = mag(a) * 2; for (i32 j = 0; j < n; j++) { u32 i = I[j]; V p = at(m->p, i); f32 h = dot(sub(top, p), N) * sgn; if (h <= 0) continue; if (h > most) h = most; go(m, i, madd(p, N, h * W[j] * sgn), &far); } break; }
     case PLANE: { V top = madd(M, N, D.imbed * r); f32 k = mag(D.power); for (i32 j = 0; j < n; j++) { u32 i = I[j]; V p = at(m->p, i); f32 h = dot(sub(p, top), N), w = low(1, W[j] * k); w *= h > 0 ? D.up : D.down; if (w == 0) continue; go(m, i, madd(p, N, -h * w), &far); } break; }
-    case SMOOTH: case RELAX: case SHARPEN: { V *q = room(n); f32 k = mag(D.power); for (i32 t = 0, e = highi(1, D.times); t < e; t++) { for (i32 j = 0; j < n; j++) { u32 i = I[j]; V p = at(m->p, i), g = ring(m, i, m->p); V d = sub(g, p); if (kind == RELAX) d = madd(d, at(m->n, i), -dot(d, at(m->n, i))); if (D.flags & F_EDGES) { /* The borders of groups stay. */ u32 c0 = m->vh[i]; i32 edge = 0; ROUND(m, i, c) if (m->g[c >> 2] != m->g[c0 >> 2]) edge = 1; if (edge) d = v(0, 0, 0); } if (D.up != D.down) { f32 h = dot(d, at(m->n, i)); d = mul(d, h < 0 ? D.up : D.down); } q[j] = madd(p, d, low(1, W[j] * k) * (kind == SHARPEN ? -0.5f : 1)); } for (i32 j = 0; j < n; j++) go(m, I[j], q[j], &far); } break; }
+    case SMOOTH: case RELAX: case SHARPEN: { /* Who is next to whom is looked up once, however often it goes round. */
+      static u32 *nl = NULL; static i32 nln = 0; V *q = room(n); i32 *no = (i32 *)slotroom(n + 1), k = 0; f32 by = mag(D.power), sum = 0;
+      for (i32 j = 0; j < n; j++) { u32 i = I[j], x = 0; if (k + 68 > nln) { i32 c = highi(n * 5 + 256, nln + nln / 2 + 256); nl = widen(nl, k * 4, c * 4); nln = c; } no[j] = k; if (D.flags & F_EDGES) { /* The borders of groups stay. */ u32 c0 = m->vh[i]; i32 edge = 0; ROUND(m, i, c) if (m->g[c >> 2] != m->g[c0 >> 2]) edge = 1; if (edge) continue; }
+        i32 k0 = k; ROUND(m, i, c) { u32 a = after(m, c); x ^= a ^ before(m, c); if (k - k0 < 64) nl[k++] = a; } if (x) { k = k0; u32 seen[64]; i32 e = 0; u8 cnt[64]; ROUND(m, i, c) { u32 o[2] = {after(m, c), before(m, c)}; for (i32 a = 0; a < 2; a++) { i32 b = 0; for (; b < e; b++) if (seen[b] == o[a]) break; if (b == e) { if (e == 64) break; seen[e] = o[a]; cnt[e++] = 0; } cnt[b]++; } } for (i32 b = 0; b < e; b++) if (cnt[b] == 1) nl[k++] = seen[b]; if (k - k0 < 2) k = k0; } } no[n] = k;
+      for (i32 j = 0; j < n; j++) { touch(m, I[j]); moved(m, I[j]); } const f32 *P = m->p;
+      for (i32 t = 0, e = highi(1, D.times); t < e; t++) { v128_t most = wasm_f32x4_const_splat(0);
+        for (i32 j = 0; j < n; j++) { i32 a = no[j], b = no[j + 1]; u32 i = I[j]; v128_t p = at4(P, i); if (a == b) { wasm_v128_store(q + j, p); continue; } v128_t g = wasm_f32x4_const_splat(0); for (i32 c = a; c < b; c++) g = wasm_f32x4_add(g, at4(P, nl[c])); v128_t d = wasm_f32x4_sub(wasm_f32x4_mul(g, wasm_f32x4_splat(1.f / (b - a))), p); f32 w = low(1, W[j] * by) * (kind == SHARPEN ? -0.5f : 1);
+          if (kind == RELAX || D.up != D.down) { V dd = v(wasm_f32x4_extract_lane(d, 0), wasm_f32x4_extract_lane(d, 1), wasm_f32x4_extract_lane(d, 2)), N1 = at(m->n, i); if (kind == RELAX) dd = madd(dd, N1, -dot(dd, N1)); if (D.up != D.down) { f32 h = dot(dd, N1); dd = mul(dd, h < 0 ? D.up : D.down); } d = wasm_f32x4_make(dd.x, dd.y, dd.z, 0); }
+          d = wasm_f32x4_mul(d, wasm_f32x4_splat(w)); most = wasm_f32x4_pmax(most, wasm_f32x4_abs(d)); wasm_v128_store(q + j, wasm_f32x4_add(p, d)); }
+        for (i32 j = 0; j < n; j++) put(m->p, I[j], q[j]); f32 x = wasm_f32x4_extract_lane(most, 0), y = wasm_f32x4_extract_lane(most, 1), z = wasm_f32x4_extract_lane(most, 2); sum += root(x * x + y * y + z * z); } far = sum * sum; break; }
     case PINCH: for (i32 j = 0; j < n; j++) { u32 i = I[j]; V p = at(m->p, i), o = sub(C, p); o = madd(o, N, -dot(o, N)); if (D.flags & F_LINE) o = madd(o, D.by, -dot(o, D.by)); go(m, i, madd(madd(p, o, W[j] * D.power), N, W[j] * D.lift * r), &far); } break;
     /* A stroke that holds on to what it took: everything goes back first, then each copy of the brush adds its share. */
     case GRAB0: for (i32 j = 0; j < n; j++) { u32 i = I[j]; touch(m, i); go(m, i, at(m->op, i), &far); } break;

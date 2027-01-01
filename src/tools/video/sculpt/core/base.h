@@ -84,6 +84,8 @@ typedef struct {
   i32 holes;           /* free places for faces */
   f32 *mo;             /* a stored form to go back to */
   f32 *dt; u8 *c0;     /* how this form differs from its smoothed lower one, in the frame of each point; the colours it had when it was left */
+  u32 *bp, *bl; i32 own; /* every point that is seen, once, under the first block that uses it; 0 when it has to be made anew */
+  i32 marks;           /* marks since the boxes were last made tight */
   f32 *hb;             /* boxes for finding the nearest place, made when needed */ i32 hn;
 } Mesh;
 IN i32 many(const Mesh *m, u32 f) { return m->f[f * 4 + 3] == NONE ? 3 : 4; }
@@ -93,6 +95,10 @@ IN u32 after(const Mesh *m, u32 c) { u32 f = c & ~3u, k = (c & 3) + 1; return m-
 IN u32 before(const Mesh *m, u32 c) { u32 f = c & ~3u, k = c & 3; return m->f[f + (k ? k - 1 : m->f[f + 3] == NONE ? 2 : 3)]; }
 IN V faceway(const Mesh *m, u32 f) { const u32 *q = m->f + f * 4; V a = at(m->p, q[0]), b = at(m->p, q[1]), c = at(m->p, q[2]); return q[3] == NONE ? mul(cross(sub(b, a), sub(c, a)), 0.5f) : mul(cross(sub(c, a), sub(at(m->p, q[3]), b)), 0.5f); }
 IN V faceheart(const Mesh *m, u32 f) { const u32 *q = m->f + f * 4; V s = add(add(at(m->p, q[0]), at(m->p, q[1])), at(m->p, q[2])); return q[3] == NONE ? mul(s, 1 / 3.f) : mul(add(s, at(m->p, q[3])), 0.25f); }
+/* Three numbers at once. Every array has room for the fourth that is read with them. */
+IN v128_t at4(const f32 *p, u32 i) { return wasm_v128_load(p + i * 3); }
+IN void put3(f32 *p, u32 i, v128_t a) { p += i * 3; wasm_v128_store64_lane(p, a, 0); wasm_v128_store32_lane(p + 2, a, 2); }
+IN v128_t facefast(const Mesh *m, u32 f) { const u32 *q = m->f + f * 4; v128_t a = at4(m->p, q[0]), b = at4(m->p, q[1]), c = at4(m->p, q[2]), e, g; if (q[3] == NONE) { e = wasm_f32x4_sub(b, a); g = wasm_f32x4_sub(c, a); } else { e = wasm_f32x4_sub(c, a); g = wasm_f32x4_sub(at4(m->p, q[3]), b); } v128_t r = wasm_f32x4_sub(wasm_f32x4_mul(e, wasm_i32x4_shuffle(g, g, 1, 2, 0, 3)), wasm_f32x4_mul(wasm_i32x4_shuffle(e, e, 1, 2, 0, 3), g)); return wasm_f32x4_mul(wasm_i32x4_shuffle(r, r, 1, 2, 0, 3), wasm_f32x4_splat(0.5f)); }
 IN u32 packed(V n) { i32 x = (i32)(n.x * 511.f), y = (i32)(n.y * 511.f), z = (i32)(n.z * 511.f); return (x & 1023) | (y & 1023) << 10 | (z & 1023) << 20; }
 IN V turned(const f32 *t, V a) { return v(t[0] * a.x + t[3] * a.y + t[6] * a.z + t[9], t[1] * a.x + t[4] * a.y + t[7] * a.z + t[10], t[2] * a.x + t[5] * a.y + t[8] * a.z + t[11]); }
 
@@ -107,6 +113,7 @@ void mesh_room(Mesh *m, i32 nv, i32 nf);
 void touch(Mesh *m, u32 i);
 void moved(Mesh *m, u32 i);
 void commit(Mesh *m);
+void owners(Mesh *m);
 void mesh_box(Mesh *m, f32 *o, i32 seen);
 void flip(Mesh *m);
 void smooth_all(Mesh *m, i32 times, f32 by, i32 back, i32 masked, i32 borders);

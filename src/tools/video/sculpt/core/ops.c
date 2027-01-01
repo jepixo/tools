@@ -38,7 +38,7 @@ void OUT(mask_sky)(Mesh *m, i32 looks, f32 strength, f32 power, i32 *out) {
 
 /* ---------- groups and hiding ---------- */
 IN u16 newgroup(u32 *s) { return (u16)(1 + dice(s) % 65534); }
-static void faces_new(Mesh *m, i32 what) { for (i32 b = 0; b < m->nb; b++) m->bd[b] |= what; }
+static void faces_new(Mesh *m, i32 what) { if (what & 2) m->own = 0; for (i32 b = 0; b < m->nb; b++) m->bd[b] |= what; }
 IN i32 beside(Mesh *m, u32 f, i32 k) { const u32 *q = m->f + f * 4; i32 e = many(m, f); u32 a = q[k], b = q[k + 1 == e ? 0 : k + 1]; ROUND(m, a, c) if (c >> 2 != f && (after(m, c) == b || before(m, c) == b)) return c >> 2; return -1; }
 /* 0: one for each loose part; 1: where the surface turns by more than an angle; 2: by colour; 3: all that is seen; 4: what is masked; 5: what looks this way; 6: parts of the skin; 7: by how strong the mask is. */
 i32 OUT(groups)(Mesh *m, i32 how, f32 a, f32 x, f32 y, f32 z, u32 seed) {
