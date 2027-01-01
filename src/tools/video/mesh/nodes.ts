@@ -2,7 +2,7 @@ import type { ColourNode } from '../nodes';
 import type { Dial } from '../model';
 import type { Choice, Shader, Sock, SockKind } from '../shaders';
 import { towards, type View } from '../fire/look';
-import { learn, lensBy, opt, reader } from '../fire/nodes';
+import { learn, lensBy, opt, reader, solidsBy } from '../fire/nodes';
 import type { Net } from '../render/scene';
 import { STILL, carries, degreesOf, goes, points, posed, skinned, times, turnedBy, undo, type Bone, type M34, type Pose } from './bones';
 import { FALLS } from './edit';
@@ -145,3 +145,11 @@ lensBy(lensOf);
 /** Everything that stands in a scene, in the order it was put there: objects, skeletons and cameras. */
 export const standsIn = (l: List, id: string): ColourNode[] => { const n = mapOf(l).get(id); return [...new Set(Object.entries(n?.ins ?? {}).filter(([k]) => /^t\d+$/.test(k) || k === 'eye').sort(([a], [b]) => Number(a.slice(1)) - Number(b.slice(1)) || 0).map(([, r]) => mapOf(l).get(bare(r))))].filter((x): x is ColourNode => !!x && ['object3d', 'rig3d', 'cam3d'].includes(x.op!)); };
 export { FALLS, STILL, degreesOf, goes, points, times, undo, countOf, type Bone, type M34, type Mesh, type V3 };
+const fits = new WeakMap<Mesh, { kind: 'ball' | 'box' | 'tube' | 'ring' | 'cone'; mid: V3; half: V3 }>();
+/** The plain shape that fits a mesh best. Simulations collide with shapes, and not with every triangle. */
+const fitOf = (m: Mesh, base?: number) => { let f = fits.get(m); if (f) return f; const lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9], n = m.v.length; for (let i = 0; i < n; i++) { const k = i % 3; lo[k] = Math.min(lo[k], m.v[i]); hi[k] = Math.max(hi[k], m.v[i]); } const mid = lo.map((x, k) => (x + hi[k]) / 2) as V3, half = lo.map((x, k) => Math.max(5e-4, (hi[k] - x) / 2)) as V3; let round = n > 3 * 11, tube = n > 3 * 11; for (let i = 0; i < n && (round || tube); i += 3) { const x = (m.v[i] - mid[0]) / half[0], y = (m.v[i + 1] - mid[1]) / half[1], z = (m.v[i + 2] - mid[2]) / half[2], flat = Math.hypot(x, z); if (Math.abs(Math.hypot(x, y, z) - 1) > 0.05) round = false; if (flat < 0.94 && Math.abs(y) < 0.97) tube = false; if (flat > 1.06) tube = false; }
+  f = round ? { kind: 'ball', mid, half } : base === 8 ? { kind: 'ring', mid, half: [half[0] - half[1], half[1], half[2] - half[1]] } : base === 7 ? { kind: 'cone', mid, half } : { kind: tube ? 'tube' : 'box', mid, half }; fits.set(m, f); return f; };
+solidsBy((l, n) => {
+  const g = shapeOf(l, n)?.mesh; if (!g?.v.length) return undefined; const { base, mods } = opt(n, 'kind') === 8 ? chainOf(l, n) : { base: undefined, mods: [] as ColourNode[] }, { kind, mid, half } = fitOf(g, base && !base.mesh && !mods.some((m) => !['geobevel', 'geosub', 'geoshade'].includes(m.op!)) ? opt(base, 'kind') : undefined), m = worldOf(l, n), x: V3 = [m[0], m[1], m[2]], y: V3 = [m[3], m[4], m[5]], z: V3 = [m[6], m[7], m[8]], s = [len(x), len(y), len(z)], pos = points(m, mid), c = unit(cross(unit(x), unit(y)));
+  return { kind, pos: [pos[0] + m[9], pos[1] + m[10], pos[2] + m[11]], turn: degreesOf(unit(x), unit(y), c), size: half.map((h, k) => Math.max(5e-4, h * s[k])) as V3 };
+});

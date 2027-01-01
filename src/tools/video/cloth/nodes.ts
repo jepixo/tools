@@ -2,7 +2,7 @@ import type { ColourNode } from '../nodes';
 import type { Choice, Shader, Sock, SockKind } from '../shaders';
 import type { V3 } from '../fire/grid';
 import type { Lamp } from '../fire/look';
-import { LAMPS, bodyOf, cameraOf, learn, opt, plain, reader, type Timing } from '../fire/nodes';
+import { LAMPS, bodyOf, cameraOf, firmAs, learn, opt, plain, reader, type Timing } from '../fire/nodes';
 import { cutOf, shirtOf, weigh } from './dress';
 import { body, missing, pose, ready, skin, type Moves } from './person';
 import { FORCE_KINDS, SHAPE_KINDS, type Force } from '../fire/solver';
@@ -137,7 +137,7 @@ export const bodiesOf = (l: ColourNode[], sim: ColourNode, time: number) => { co
 const blockOf = (l: ColourNode[], n: ColourNode): Thing => { const r = nodesOf(l), k = opt(n, 'kind'), flat = k === 5 || k === 6, [x, y, z] = r.v(n, 'size').map((q) => Math.max(5e-4, Math.abs(q) / 2)), [a, b, c] = r.v(n, 'pos'), turn = r.v(n, 'turn'), low = posed({ pos: [0, 0, 0], turn, size: [1, 1, 1] }).way([0, flat ? -SLAB : 0, 0]); return { kind: (['box', 'ball', 'tube', 'cone', 'ring', 'box', 'tube', 'prism'] as const)[k], pos: [a + low[0], b + low[1] + (flat ? 0 : y), c + low[2]], turn, size: k === 4 ? [x * (1 - r.f(n, 'hole')), y, z * (1 - r.f(n, 'hole'))] : [x, flat ? SLAB : y, z], soft: 0, rough: 0, grain: 1, pace: 0 }; }, SLAB = 0.06;
 /** Things with sharp edges are a hair larger for cloth than they look, because it goes round their corners in short straight pieces. */
 const gapOf = (l: ColourNode[], sim: ColourNode) => Math.min(0.03, ...ownOf(l, sim).filter((p) => !isRope(p)).map((p) => Math.max(nodesOf(l).f(p, 'wide'), nodesOf(l).f(p, 'high')) / Math.max(4, nodesOf(l).f(p, 'detail')))), SHARP = ['box', 'tube', 'cone', 'prism'];
-const objectsOn = (l: ColourNode[], sim: ColourNode) => { const gap = gapOf(l, sim); return wires(l, sim, 'x', 6, 'object3d').map((n) => blockOf(l, n)).map((s) => (SHARP.includes(s.kind) && s.size[1] !== SLAB && Math.min(...s.size) > gap ? { ...s, size: s.size.map((x) => x + gap * (s.kind === 'cone' ? 0.9 : 0.35)) as V3 } : s)); };
+const objectsOn = (l: ColourNode[], sim: ColourNode) => { const gap = gapOf(l, sim); return wires(l, sim, 'x', 6, 'object3d').flatMap((n): Thing[] => { if (opt(n, 'kind') < 8) return [blockOf(l, n)]; const s = firmAs(l, n); return s ? [{ ...s, soft: 0, rough: 0, grain: 1, pace: 0 }] : []; }).map((s) => (SHARP.includes(s.kind) && s.size[1] !== SLAB && Math.min(...s.size) > gap ? { ...s, size: s.size.map((x) => x + gap * (s.kind === 'cone' ? 0.9 : 0.35)) as V3 } : s)); };
 const solidsOf = (l: ColourNode[], sim: ColourNode, objects = true): Solid[] => [...wires(l, sim, 'x', 6, 'firesolid').map((n) => shapeOf(l, nodesOf(l).at(n, 'shape', 'fireshape') ?? plain('fireshape'))).filter((s) => s.kind !== 'picture'), ...(objects ? objectsOn(l, sim) : [])].map((shape) => ({ shape, rough: 0.35 }));
 /** How it is seen. Prints come from whoever draws it. */
 export const clothLook = (l: ColourNode[], id: string, now = 0): Omit<Look, 'prints'> => {
