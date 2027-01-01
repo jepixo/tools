@@ -126,9 +126,9 @@ const Gravity: React.FC<{ desk: Desk3 }> = ({ desk }) => {
 const Physics: TabOf['Body'] = ({ desk, n }) => {
   const l = desk.nodes(), sc = sceneOf(desk), sims = ([['water', 'Fluid'], ['fire', 'Fire and smoke'], ['cloth', 'Cloth']] as const).flatMap(([k, name]) => { const m = mapOf(l).get(bare(sc.ins?.[k])); return m ? [{ k, name, m }] : []; }), hit = (m: ColourNode) => Object.entries(m.ins ?? {}).find(([, r]) => r === `${n.id}:x`)?.[0], spare = (m: ColourNode) => shaderOf(m.op).ins.find((i) => i.t === 'x' && !m.ins?.[i.id])?.id;
   return <>{n.op === 'object3d' && !isEmpty(n) && <Rigid desk={desk} n={n} />}{n.op === 'object3d' && !isEmpty(n) && sims.map(({ k, name, m }) => { const on = hit(m), free = spare(m); return <label key={k} className="p3-line is-check"><input type="checkbox" checked={!!on} disabled={!on && !free} onChange={() => change(desk, (w) => w.wire(m.id, (on ?? free)!, on ? undefined : `${n.id}:x`))} /><span>{name} collides with it</span></label>; })}
-    {sims.map(({ k, name, m }) => <Sect key={k} name={name}><Form desk={desk} n={m} /><button type="button" className="ms-btn" onClick={() => { desk.s.setColour({ node: m.id }); desk.s.show('nodes', { mode: 'nodes' }); }}>Open in the nodes</button></Sect>)}
+    {sims.map(({ k, name, m }) => <Sect key={k} name={name}><Form desk={desk} n={m} /><div className="p3-row"><button type="button" className="ms-btn" onClick={() => { desk.s.setColour({ node: m.id }); desk.s.show('nodes', { mode: 'nodes' }); }}>Open in the nodes</button><button type="button" className="ms-btn" onClick={() => desk.run('sim.remove', { kind: { water: 'Fluid', fire: 'Smoke and Fire', cloth: 'Cloth' }[k] })}>Remove</button></div></Sect>)}
     <Gravity desk={desk} />
-    {!sims.length && <p className="ms-note">Water, fire and cloth show their settings here once the scene has some. Add them from the Add menu.</p>}</>;
+    {(['cloth', 'water', 'fire'] as const).filter((k) => !sc.ins?.[k]).map((k) => <button key={k} type="button" className="ms-btn p3-add" onClick={() => desk.run(`sim.${k}_add`)}><IconPlus size={17} />{{ cloth: 'Cloth falls on it', water: 'Fluid', fire: 'Smoke and fire' }[k]}</button>)}</>;
 };
 const LIGHTS = ['Sun', 'Point', 'Spot'];
 const Data: TabOf['Body'] = ({ desk, n }) => {

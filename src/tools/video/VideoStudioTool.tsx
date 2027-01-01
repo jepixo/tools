@@ -62,10 +62,10 @@ const BIG = new Set([...COLOUR, 'effects', ...AUDIO, 'curves', 'scopes', 'projec
 /** Scrolls the row of keys to the one that is open. */
 const inView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', inline: 'center' });
 /** What a studio of its own brings that is made of this one: its name, its panels and what it begins with. */
-export interface Own { id: string; name: string; hue: string; /** Its own light or dark. */ theme?: { key: string; first: 'light' | 'dark' }; className: string; /** Sets of workspaces. Which one counts is said by `now`, and there are always as many. */ layouts: { id: string; spaces: () => Space[] }[]; now: string; editors: Record<string, Editor>; /** The panel that stays on a phone, and the one below it. */ main: string; rest: string; untitled: string; /** Panels that do not need the finished picture. */ blind: string[]; /** The nodes of the picture that a new project begins with. */ start: () => ColourNode[]; /** Pictures as they began. */ untouched: WeakSet<object>; /** More keys for the row on a phone. */ Keys: React.FC<{ sheet: string; open: (id: string, p?: Record<string, unknown>) => void }>; /** Stands at the top, before the export. */ pick?: React.ReactNode; /** Works along without being seen. */ Inside?: React.FC; /** What the Export button does once its panel is open, in place of writing a video. */ save?: (s: Studio) => void }
+export interface Own { id: string; name: string; hue: string; /** Its own light or dark. */ theme?: { key: string; first: 'light' | 'dark' }; className: string; /** Sets of workspaces. Which one counts is said by `now`, and there are always as many. */ layouts: { id: string; spaces: () => Space[] }[]; now: string; editors: Record<string, Editor>; /** The panel that stays on a phone, and the one below it. */ main: string; rest: string; untitled: string; /** Panels that do not need the finished picture. */ blind: string[]; /** The nodes of the picture that a new project begins with. */ start: () => ColourNode[]; /** Pictures as they began. */ untouched: WeakSet<object>; /** More keys for the row on a phone. */ Keys: React.FC<{ sheet: string; open: (id: string, p?: Record<string, unknown>) => void }>; /** Stands at the top, before the export. */ pick?: React.ReactNode; /** Works along without being seen. */ Inside?: React.FC; /** What the Export button does once its panel is open, in place of writing a video. */ save?: (s: Studio) => void; /** Files that it takes for itself. */ takes?: { picks: string; is: (files: File[]) => boolean; take: (files: File[]) => Promise<void> } }
 const FILM = [{ id: '', spaces: ship }];
 export const VideoStudioTool: React.FC<ToolContextProps & { own?: Own }> = ({ attachedFiles, own }) => {
-  const untitled = own?.untitled ?? 'Untitled video', editors = own?.editors ?? EDITORS, hue = own?.hue ?? HUE.red;
+  const untitled = own?.untitled ?? 'Untitled video', editors = own?.editors ?? EDITORS, takes = own?.takes, hue = own?.hue ?? HUE.red;
   const [theme, setTheme] = useTheme(own?.theme);
   /* The whole project with every timeline in it. `project` is the timeline on the table: the main one, or one that was opened. */
   const { value: root, edit: writeRoot, reset, rebase, undo: undoRoot, redo: redoRoot, canUndo, canRedo } = useHistory<Project>(BLANK, renamedLines);
@@ -170,6 +170,7 @@ export const VideoStudioTool: React.FC<ToolContextProps & { own?: Own }> = ({ at
   }, [change, reels]);
   /** Reads files into the library and, if asked, onto the timeline. */
   const take = useCallback(async (given: File[], put: boolean) => {
+    if (takes?.is(given)) { await takes.take(given); return []; }
     const files = given.some((f) => PROJECTS.test(f.name)) ? await projects(given) : given;
     const subs = files.filter((f) => SUBTITLES.test(f.name)), good = files.filter(opens), no = files.filter((f) => !opens(f) && !subs.includes(f)); if (no.length) toast(`These cannot be opened here: ${no.map((f) => f.name).slice(0, 3).join(', ')}`, 'bad', 5000);
     for (const f of subs) { const l = subtitles(await f.text()); if (!l.length) { toast(`${f.name} has no lines in it`, 'bad', 5000); continue; } edit((p) => ({ ...p, texts: [...p.texts, ...l.map((x): TextItem => ({ ...TEXT_STYLES.find((q) => q.name === 'Caption')!.style, id: uid(), text: x.text, start: x.from, duration: x.to - x.from }))] })); toast(`${l.length} subtitles are on the timeline`); }
@@ -181,7 +182,7 @@ export const VideoStudioTool: React.FC<ToolContextProps & { own?: Own }> = ({ at
     setBusy(false); if (!done.length) return done;
     if (!now.current.project.clips.length && !now.current.project.audios.length) setName((n) => (n === untitled ? done[0].name : n));
     if (put) place(done); if (!compact) openTab(done.some((a) => a.kind !== 'audio') ? 'media' : 'audio'); return done;
-  }, [place, compact, openTab, projects]);
+  }, [place, compact, openTab, projects, takes]);
 
   const [library] = useState(() => new Library(reels, (id, patch) => setAssets((l) => l.map((a) => (a.id === id ? { ...a, ...patch } : a))))), all_ = useRef({ assets, stills, out, name }); all_.current = { assets, stills, out, name };
   const desk_ = useProject({
@@ -362,7 +363,7 @@ export const VideoStudioTool: React.FC<ToolContextProps & { own?: Own }> = ({ at
     <CrowdContext.Provider value={crowd_}><UndoContext.Provider value={compact && !lying ? back_ : null}><StudioContext.Provider value={studio}><AudioContext.Provider value={audio}><WorksContext.Provider value={works}>
       <div className={cx('ms', 'is-video', own?.className, compact && 'is-compact', compact && isDraw(sheet) && lined && 'is-drawing')} data-theme={theme} style={{ '--hue': hue } as React.CSSProperties} onWheel={(e) => { const row = (e.target as Element).closest('.pn-tools, .ms-keys, .pn-spaces'); if (row && !e.deltaX) row.scrollLeft += e.deltaY; }}
         onPointerDownCapture={pressed} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const a = byId.get(e.dataTransfer.getData(DRAG_TYPE)); if (a) place([a]); else if (e.dataTransfer.files.length) void take([...e.dataTransfer.files], true); }}>
-        <input ref={mediaIn} type="file" accept={PICKS} multiple hidden onChange={(e) => { if (e.target.files?.length) void take([...e.target.files], compact || !project.clips.length); e.target.value = ''; }} />
+        <input ref={mediaIn} type="file" accept={takes ? `${PICKS},${takes.picks}` : PICKS} multiple hidden onChange={(e) => { if (e.target.files?.length) void take([...e.target.files], compact || !project.clips.length); e.target.value = ''; }} />
         <input ref={audioIn} type="file" accept={HEARS} multiple hidden onChange={(e) => { if (e.target.files?.length) { void take([...e.target.files], compact); if (compact) setSheet(''); } e.target.value = ''; }} />
         {!lying && <TopBar id={own?.id ?? 'video-studio'} name={own?.name ?? 'Video Studio'} project={compact && inLine ? inLine.name : name} onProject={compact && inLine ? (v) => lines_.renameLine(inLine.id, v) : setName} theme={theme} onTheme={setTheme} {...back_} desk={<ProjectButton desk={desk_} words={!compact} />} middle={compact ? undefined : <SpaceTabs spaces={spaces} />}>
           {own?.pick}{export_}
