@@ -11,17 +11,19 @@ import { useStudio, type Studio } from '../studio';
 import { worldFor } from '../physics/acts';
 import { gameFor, gameOf } from './acts';
 import { ADDITIONS, seek, type Addition } from './additions';
-import { ask, halt, live, start, useBox, useLive } from './live';
+import { ask, halt, live, seats, start, useBox, useLive } from './live';
 import { ACTIONS } from './pad';
 import { keysOf } from './play';
 
 /** What stands around the panels of the Game Studio: the buttons that play, the scenes, the list of what can be added, and the settings of the whole game. */
 const here = (s: Studio) => s.trail.at(-1)?.id ?? '';
-export const play = (s: Studio, scene: string) => { s.engine.pause(); if (live().on) halt(); s.show('play'); setTimeout(() => start(scene), 0); };
+/** A game is played in the Game panel. Where none is open it takes the place of the viewport for as long as it runs. */
+export const play = (s: Studio, scene: string) => { s.engine.pause(); if (live().on) halt(); if (s.compact || (!seats.play && !seats.view)) s.show('play'); setTimeout(() => start(scene), 0); };
 
 /* ---------- playing ---------- */
 export const PlayBar: React.FC = () => {
-  const s = useStudio(), l = useLive(), still = !!l.show?.paused, B = (p: { name: string; keys: string; on?: boolean; off?: boolean; run: () => void; children: React.ReactNode }) => <button type="button" className={cx('ms-ico', p.on && 'is-on')} aria-label={p.name} data-tip={`${p.name}  ${p.keys}`} disabled={p.off} onClick={p.run}>{p.children}</button>;
+  const s = useStudio(), l = useLive(), still = !!l.show?.paused, { compact } = s, B = (p: { name: string; keys: string; on?: boolean; off?: boolean; run: () => void; children: React.ReactNode }) => <button type="button" className={cx('ms-ico', p.on && 'is-on')} aria-label={p.name} data-tip={`${p.name}  ${p.keys}`} disabled={p.off} onClick={p.run}>{p.children}</button>;
+  if (compact) return null; /* A phone has these in the row at its bottom. */
   return <div className="gd-play" role="group" aria-label="Play">{B({ name: 'Play the game', keys: 'F5', on: l.on > 0 && !still, run: () => play(s, ''), children: <IconPlayerPlay size={18} /> })}{B({ name: 'Pause', keys: 'F7', on: still, off: !l.on, run: () => l.session?.pause(), children: <IconPlayerPause size={18} /> })}{B({ name: 'Stop', keys: 'F8', off: !l.on, run: halt, children: <IconPlayerStop size={18} /> })}{B({ name: 'Play this scene', keys: 'F6', run: () => play(s, here(s)), children: <IconDeviceGamepad2 size={18} /> })}<button type="button" className="ms-ico" aria-label="Game settings" data-tip="Game settings" onClick={() => ask('set')}><IconSettings size={18} /></button></div>;
 };
 /** The keys that hold everywhere in the studio. */
@@ -51,7 +53,7 @@ const AddBox: React.FC<{ desk: Desk3 }> = ({ desk }) => {
   const take = (a?: Addition) => { if (!a) return; try { localStorage.setItem(LAST, JSON.stringify([a.name, ...old.filter((x) => x !== a.name)].slice(0, 6))); } catch { /* private window */ } ask(''); a.run(desk, s); };
   return <Over name="Add to the scene" className="is-add"><header><IconSearch size={18} /><input autoFocus={!s.compact} value={word} placeholder="What do you want to add?" aria-label="What do you want to add?" spellCheck={false} onChange={(e) => { setWord(e.target.value); setAt(0); }} onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.min(list.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))); } if (e.key === 'Enter') take(here_); }} /><button type="button" className="ms-ico" aria-label="Close" onClick={() => ask('')}><IconX size={18} /></button></header>
     <nav aria-label="Kinds">{['', ...groups].map((g) => <button key={g} type="button" aria-pressed={group === g && !word} onClick={() => { setGroup(g); setWord(''); setAt(0); }}>{g || 'Everything'}</button>)}</nav>
-    <div className="gd-list" role="listbox" aria-label="What can be added" ref={ul}>{list.map((a, i) => <button key={`${a.name}${a.like}`} type="button" role="option" aria-selected={a === here_} className={cx(!word && !group && i < old.length && 'is-old')} onPointerEnter={() => setAt(i)} onClick={() => take(a)}>{ICONS[a.group]}<span><b>{a.name}</b><small>{a.about}</small></span><code>{a.like}</code></button>)}{!list.length && <p className="ms-note">Nothing has that name. Try another word, such as box, light or score.</p>}</div></Over>;
+    <div className="gd-list" role="listbox" aria-label="What can be added" ref={ul}>{list.map((a, i) => <button key={`${a.name}${a.like}`} type="button" role="option" aria-selected={a === here_} className={cx(!word && !group && i < old.length && 'is-old')} onPointerMove={(e) => e.pointerType === 'mouse' && at !== i && setAt(i)} onClick={() => take(a)}>{ICONS[a.group]}<span><b>{a.name}</b><small>{a.about}</small></span><code>{a.like}</code></button>)}{!list.length && <p className="ms-note">Nothing has that name. Try another word, such as box, light or score.</p>}</div></Over>;
 };
 
 /* ---------- settings of the whole game ---------- */

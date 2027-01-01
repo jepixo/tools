@@ -11,3 +11,4 @@ export const start = (scene = '') => put({ on: ++count, scene }), halt = () => p
 /** What stands over the studio: the list of things to add, the kinds of game, or the settings of the game. */
 export type Box = '' | 'add' | 'set' | 'new'; let box: Box = ''; const waits = new Set<() => void>();
 export const ask = (b: Box) => { box = b; waits.forEach((f) => f()); }, useBox = () => useSyncExternalStore((f) => { waits.add(f); return () => { waits.delete(f); }; }, () => box);
+/** Panels that are open and could show a game. */ export const seats = { play: 0, view: 0 };

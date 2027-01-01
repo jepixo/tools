@@ -19,7 +19,8 @@ import { takeWay, useWay } from '../mesh/ways';
 import { speak3 } from '../mesh/words';
 import { ask, halt, start as begin, useLive } from './live';
 import { STARTS, begun } from './starts';
-import { Boxes, PlayBar, SceneTabs } from './deck';
+import { Boxes, PlayBar } from './deck';
+import { Stage } from './parts';
 import { GameExport, saveGame } from './Export';
 import { ExportBody } from '../Export';
 import { GAME_WAYS } from './ways';
@@ -27,7 +28,7 @@ import '../mesh/solid.css';
 import './game.css';
 
 const MINE = ['play', 'view3d', 'outline3d', 'props3d', 'signals', 'gamefiles', 'script3d', 'nodes', 'output', 'keys3d', 'curves'], NAMES: Record<string, string> = { player: 'Screen', timeline: 'Layers', library: 'Library', outline3d: 'Scene', props3d: 'Inspector' };
-const PANELS: Record<string, Editor> = (() => { const all: Record<string, Editor> = { ...EDITORS, curves: CURVES3 }, order = [...MINE.filter((k) => k in all), ...Object.keys(all).filter((k) => !MINE.includes(k))]; const View = all.view3d.Body; all.view3d = { ...all.view3d, Body: (p) => <div className="gd-stage"><SceneTabs /><View {...p} /></div> }; all.export = { ...all.export, Body: () => <div className="gs-export"><GameExport /><ExportBody /></div> }; return Object.fromEntries(order.map((k) => [k, { ...all[k], ...(NAMES[k] && { name: NAMES[k] }), ...(MINE.includes(k) && { group: 'Game' }) }])); })();
+const PANELS: Record<string, Editor> = (() => { const all: Record<string, Editor> = { ...EDITORS, curves: CURVES3 }, order = [...MINE.filter((k) => k in all), ...Object.keys(all).filter((k) => !MINE.includes(k))]; const View = all.view3d.Body; all.view3d = { ...all.view3d, Body: (p) => <Stage {...p} View={View} /> }; all.export = { ...all.export, Body: () => <div className="gs-export"><GameExport /><ExportBody /></div> }; return Object.fromEntries(order.map((k) => [k, { ...all[k], ...(NAMES[k] && { name: NAMES[k] }), ...(MINE.includes(k) && { group: 'Game' }) }])); })();
 const layouts = GAME_WAYS.map((w) => ({ id: w.id, spaces: () => w.spaces().filter((x) => leavesOf(x.root).every((l) => l.kind in PANELS)) }));
 const KEEP = 'jpxo_game_way', kept = () => { try { return localStorage.getItem(KEEP) ?? ''; } catch { return ''; } }, keep = (id: string) => { try { localStorage.setItem(KEEP, id); } catch { /* private window */ } takeWay(id); };
 /** The row of keys on a phone. */
