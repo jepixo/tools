@@ -1,6 +1,7 @@
 import type { V3 } from '../fire/grid';
 import type { Eye } from '../fire/look';
 import type { Tex } from './gpu';
+import type { Fine } from './fine';
 
 export type { V3, Eye };
 /** What everything in a scene has in common. Fire, water, cloth and objects fill these in, and all three looks read them. Metres, seconds, linear light. */
@@ -28,7 +29,7 @@ export interface Room { kind: 'studio' | 'day' | 'evening' | 'night' | 'plain' |
 /** A net of triangles. `x` has four numbers a point (the fourth is free), `face` four (which way it faces), `uv` two (metres on a sheet). */
 export interface Net { x: Float32Array; face: Float32Array; uv?: Float32Array; tris: Uint32Array; /** Counts up when places have changed, and when triangles have. */ moved: number; made: number }
 /** One thing with a net. */
-export interface Thing { id: string; net: Net; stuff: Stuff; /** Where it stands: twelve numbers, three columns that say where its sides point and one with its place. Nothing: as the net says. */ at?: Float32Array; /** A simpler net of the same thing for rays and for light from the sky. */ low?: Net; /** Half as wide, high and deep as it is, if it is a ball. Rays then find it without its net. */ ball?: V3; /** No straight line leaves it and comes back in. */ convex?: boolean; /** Water and the like. Drawn looks do not treat it as glass. */ liquid?: boolean; /** Thin sheets are seen from both sides. */ thin?: boolean; /** 0 is not seen itself, but throws shadows and is mirrored. */ seen?: boolean;
+export interface Thing { id: string; net: Net; stuff: Stuff; /** Where it stands: twelve numbers, three columns that say where its sides point and one with its place. Nothing: as the net says. */ at?: Float32Array; /** A simpler net of the same thing for rays and for light from the sky. */ low?: Net; /** Pieces of a very dense net in many finenesses. */ fine?: Fine; /** Half as wide, high and deep as it is, if it is a ball. Rays then find it without its net. */ ball?: V3; /** No straight line leaves it and comes back in. */ convex?: boolean; /** Water and the like. Drawn looks do not treat it as glass. */ liquid?: boolean; /** Thin sheets are seen from both sides. */ thin?: boolean; /** 0 is not seen itself, but throws shadows and is mirrored. */ seen?: boolean;
   /** A sheet that things stand on or in front of, like a floor or a wall. It may be large without making the shadows of everything else coarse. */ flat?: boolean;
   /** It stands in for something in footage: nothing is seen of it but the shadows that fall on it, this dark from 0 to 1, and it hides what is behind it. */ catch?: number }
 export interface Ground { /** `catch` only shows the shadows on it, so that things can stand in footage. */ kind: 'none' | 'catch' | 'solid'; high: number; stuff: Stuff; /** How dark its shadows are, from 0 to 1. */ shadow: number }

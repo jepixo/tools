@@ -3,6 +3,8 @@ import { HEAD, type Gpu, type Prog, type Tex, type Val } from './gpu';
 import { gathers, isCloth } from './later';
 import { BARE, GATHERED, VEIL } from './light';
 import { weave } from '../cloth/weave';
+import { choose, sidesOf, type Choice_, type Glance } from './fine';
+import type { Pieces } from './fine.worker';
 import { type Lamp, type Net, type Scene, type Stuff, type Thing, type V3, wordOf } from './scene';
 
 /** Holds the things of a scene on the graphics card, says where everything is seen from, and draws the shadow maps that all looks use. */
@@ -74,8 +76,8 @@ const cloudy = (s: Scene): Record<string, Val> => { const c = CLOUDS[s.room.kind
 export class Stage {
   private held = new Map<string, Held>(); private turn = 0; private lampMap?: Tex; private lessMap?: Tex; private skyMap?: Tex; drawn = '';
   /** \`small\` spares what phones are slow at. */
-  constructor(readonly gpu: Gpu, readonly small = false) {}
-  drop() { for (const h of this.held.values()) this.let_(h); this.held.clear(); this.gpu.free(this.lampMap, this.lessMap, this.skyMap); this.lampMap = this.lessMap = this.skyMap = undefined; this.drawn = ''; for (const t of this.weaves) if (t) this.gpu.g.deleteTexture(t.t); this.weaves = []; }
+  constructor(readonly gpu: Gpu, readonly small = false) { this.multi = gpu.g.getExtension('WEBGL_multi_draw'); }
+  drop() { this.chosen.clear(); for (const h of this.held.values()) this.let_(h); this.held.clear(); this.gpu.free(this.lampMap, this.lessMap, this.skyMap); this.lampMap = this.lessMap = this.skyMap = undefined; this.drawn = ''; for (const t of this.weaves) if (t) this.gpu.g.deleteTexture(t.t); this.weaves = []; }
   private weaves: (Tex | undefined)[] = [];
   /** Close-ups of a fabric and of a crumpled sheet, made when they are first needed. `see` asks for them before anything is drawn, because making them leaves the context in a mess. */
   woven(s: Stuff): Record<string, Val> { const { gpu, small } = this, g = gpu.g, of = (k: number) => { if (!(k in this.weaves)) { const size = k === 6 || small ? 512 : 1024, t = weave(g, k, size, (v, f) => { const p = gpu.prog(v, f); return p && { p: p.p, at: (n) => p.at.get(n)?.l ?? null }; }, gpu.whole()); this.weaves[k] = t && { t, w: size, h: size, form: 'rgba8' }; } return this.weaves[k]; }; return { WV: of(s.weave ?? 5), WN: of(6) }; }
@@ -89,13 +91,20 @@ export class Stage {
     if (was.tris !== n.tris || h.made !== n.made) { put(g.ELEMENT_ARRAY_BUFFER, h.pi, n.tris, g.STATIC_DRAW); h.many = n.tris.length; } h.made = n.made; return h;
   }
   /** Draws the net of a thing with the program in use. */
-  draw(t: Thing, low = false) { const g = this.gpu.g, h = low && t.low ? this.hold(`${t.id}/low`, t.low) : this.hold(t.id, t.net); g.drawElements(g.TRIANGLES, h.many, g.UNSIGNED_INT, 0); }
+  draw(t: Thing, low = false) {
+    const g = this.gpu.g, fine = low ? undefined : t.fine; if (!fine) { const h = low && t.low ? this.hold(`${t.id}/low`, t.low) : this.hold(t.id, t.net); g.drawElements(g.TRIANGLES, h.many, g.UNSIGNED_INT, 0); return; }
+    /* Only as many triangles as can be seen from here. */ const key = `${t.id}/fine`, h = this.hold(key, { ...t.net, tris: fine.pieces.tris }), m = placed(t), at = `${this.glance.is}/${[...m]}`; let c = this.chosen.get(key); if (!c) this.chosen.set(key, (c = [])); let x = c.find((x) => x.at === at && x.p === fine.pieces); if (!x) { x = c.length < 6 ? { at, p: fine.pieces, o: undefined } : c.shift()!; x.at = at; x.p = fine.pieces; x.o = choose(fine.pieces, m, this.glance, x.o); c.push(x); } const o = x.o!; this.many += o.tris;
+    if (this.multi) this.multi.multiDrawElementsWEBGL(g.TRIANGLES, o.counts, 0, g.UNSIGNED_INT, o.offsets, 0, o.many); else for (let i = 0; i < o.many; i++) g.drawElements(g.TRIANGLES, o.counts[i], g.UNSIGNED_INT, o.offsets[i]); void h;
+  }
+  private chosen = new Map<string, { at: string; p: Pieces; o?: Choice_ }[]>(); private glance: Glance & { is: string } = { is: '', k: 1 }; private multi: { multiDrawElementsWEBGL(mode: number, counts: Int32Array, a: number, type: number, offsets: Int32Array, b: number, many: number): void } | null; /** Triangles of dense nets that were drawn since somebody last set this to 0. */ many = 0;
+  /** From where things are looked at from here on. */
+  look(is: string, g: Glance) { this.glance = { ...g, is }; }
   /** Draws many things with one simple shader, and those with holes with one that knows of them. */
   lay(things: Thing[], code: (holed: boolean) => string, vals: Record<string, Val>, own: (t: Thing) => Record<string, Val> = () => ({})) {
     for (const some of [false, true]) { const l = things.filter((t) => holed(t) === some), p = l.length ? this.gpu.prog(VERT, code(some)) : undefined; if (!p) continue; this.gpu.use(p, vals); for (const t of l) { this.gpu.set({ zB: placed(t), THIN: t.thin ? 1 : 0, ...(some ? { WIDE: t.stuff.wide ?? [1, 1], THREAD: t.stuff.thread ?? 0.003, ...pierced(t.stuff) } : {}), ...own(t) }); this.draw(t); } }
   }
   /** What was not drawn for a while is let go. */
-  sweep() { this.turn++; for (const [k, h] of this.held) if (this.turn - h.used > 60) { this.let_(h); this.held.delete(k); } }
+  sweep() { this.turn++; for (const [k, h] of this.held) if (this.turn - h.used > 60) { this.let_(h); this.held.delete(k); this.chosen.delete(k); } }
 
   /** Where everything is, with the maps of what is in the shade. */
   see(s: Scene, w: number, h: number, light: (d: V3) => V3): Sight {
@@ -115,10 +124,12 @@ export class Stage {
     const sig = JSON.stringify([signs, lamps.map((l) => [l.kind, l.round, l.up, l.pos])]); if (sig !== this.drawn) {
       this.drawn = sig; this.turns++; const p = gpu.prog(CAST, DARK(false)), torn = s.things.some((t) => t.stuff.torn) ? gpu.prog(CAST, DARK(true)) : undefined; if (p) { g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(true); g.disable(g.BLEND); g.disable(g.CULL_FACE); g.enable(g.POLYGON_OFFSET_FILL); gpu.use(p, {}); g.clearDepth(1);
         const cast = (V: M4, low: boolean, up = false) => { let now = p; gpu.use(p, { zV: V }); for (const t of s.things) { if (((t.stuff.clear ?? 0) > 0.5 && (low || !gathers(s, t))) || t.catch || (t === floor && up)) continue; const q = t.stuff.torn && torn && !low ? torn : p; if (q !== now) { now = q; gpu.use(q, { zV: V }); } gpu.set({ zB: placed(t), SHEER: t.stuff.net ? (s.drawn ? 1.1 : 0.8) : (t.stuff.sheer ?? 0) * 0.85, ...(q === p ? {} : { WIDE: t.stuff.wide ?? [1, 1], THREAD: t.stuff.thread ?? 0.003, ...pierced(t.stuff) }) }); this.draw(t, low); } }, half = side / 2, part = this.skyMap.w / 4;
+        /* A shadow can show nothing smaller than a point of its map. */ this.look(`lamp/${R}`, { k: 1, off: (R * 2) / (side / 2) });
         gpu.into([], this.lampMap); g.clear(g.DEPTH_BUFFER_BIT); g.polygonOffset(1.5, 2); lamps.forEach((l, i) => { g.viewport((i & 1) * half, (i >> 1) * half, half, half); cast(LM[i], false, l.kind === 'sun' ? l.up > 0 : !!floor && l.pos[1] > placed(floor)[13]); }); gpu.into([], this.skyMap); g.clear(g.DEPTH_BUFFER_BIT); g.polygonOffset(2, 4); SM.forEach((V, i) => { g.viewport((i & 3) * part, (i >> 2) * part, part, part); cast(V, true, true); }); g.disable(g.POLYGON_OFFSET_FILL); g.depthFunc(g.ALWAYS); gpu.into([], this.lessMap); gpu.pass(LESS, { S: { raw: this.lampMap } }); g.depthFunc(g.LEQUAL); }
     }
     const SC = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => SC.set(light(d), i * 4));
     const dist = Math.hypot(...view.eye.map((x, i) => x - mid[i])), near = Math.max(0.02, dist - R * 3), /* The camera of a film may look past the middle of the picture. */ sx = dot(view.z, view.x), sy = dot(view.z, view.y), P = lens(view.tall, w / h, near, dist + Math.max(40, R * 30)), V = (P.set([sx / (view.tall * (w / h)), sy / view.tall], 8), mul(P, seat(view.eye, view.x, view.y, view.z.map((q, i) => q - view.x[i] * sx - view.y[i] * sy) as V3))), sk = new Float32Array(SKIES * 4); ROUND.forEach((d, i) => sk.set(d, i * 4));
+    const pts = (h / 2 / view.tall) / (small ? 1.25 : 0.8); this.look(`${view.eye}/${pts}/${[...V]}`, { eye: view.eye, k: pts, sides: sidesOf(V) });
     return { view, V, mid, R, near, wide: w / h, vals: { SH: this.lampMap, SHS: this.lessMap, SHR: { raw: this.lampMap }, AO: this.skyMap, AOR: { raw: this.skyMap }, LM: flat(LM), LW, LP, LC, LA, MANY: lamps.length, SK: sk, SC, SM: flat(SM), SLIP: R * 0.012, SOFTER: [1.2 / (side / 2), 0], EYE: view.eye, zV: V, EXPO: s.exposure, ...cloudy(s) } };
   }
   private turns = 0; private told?: { tex: Tex; turn: number };

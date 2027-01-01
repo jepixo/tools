@@ -5,6 +5,7 @@ import type { Sounds } from './sound';
 import type { Line } from './lines';
 import type { Deep } from '../media/raw';
 import { counted, type Drives } from './numbers';
+import { loudAt } from './hear';
 import { clamp, uid } from '../media/small';
 import { moveKeys, run, type Fns, type Keys } from '../media/keys';
 import { chain, firm } from './graph';
@@ -175,11 +176,13 @@ export function still<T extends Item>(x: T, t: number, bare = false): T {
   const raw = x; for (const b of ['nodes', 'comp'] as const) { const l = (x as unknown as Clip)[b], now = l && formed(l, t); if (now !== l) x = { ...x, [b]: now }; }
   const fed = !bare && 'drives' in x && x.drives; const fell = !bare && falls(x) ? fallen(raw, t) : undefined, goes = (l0: T): T => { const l = fell ? drop.lay!(l0 as T & Graphs, fell) : l0; return bare || !tied(l) ? l : follow(l, raw, t); }; if (!x.keys && !fed && (bare || !x.fns)) return goes(x); let out = { ...x } as Record<string, unknown>;
   for (const id of new Set([...Object.keys(x.keys ?? {}), ...(bare ? [] : Object.keys(x.fns ?? {}))])) { const v = run(x.keys?.[id], bare ? undefined : x.fns?.[id], valueOf(x, id), t, dialOf(x, id)); if (isNamed(id)) out = withNode(out, id, v); else if ('grade' in x && id in PLAIN) out.grade = { ...(out.grade as Grade), [id]: v }; else out[id] = v; }
-  if (fed) { const nums = (out.nums as ColourNode[] | undefined) ?? [], get = counted(nums, fed, t, nodeValue, fell?.motion, fell?.given); for (const [id, from] of Object.entries(fed)) { const v = get(from); if (v === undefined || (isNamed(id) && (nums.some((n) => n.id === partsOf(id)[0]) || !nodeIn(out as Graphs, partsOf(id)[0])))) continue; const d = dialOf(x, id); if (!d) continue; const w = Math.min(d.max, Math.max(d.min, v / (d.scale ?? 1))); if (isNamed(id)) out = withNode(out, id, w); else if ('grade' in x && id in PLAIN) out.grade = { ...(out.grade as Grade), [id]: w }; else out[id] = w; } }
+  if (fed) { const nums = (out.nums as ColourNode[] | undefined) ?? [], get = counted(nums, fed, t, nodeValue, fell?.motion, fell?.given, hearing(raw, t)); for (const [id, from] of Object.entries(fed)) { const v = get(from); if (v === undefined || (isNamed(id) && (nums.some((n) => n.id === partsOf(id)[0]) || !nodeIn(out as Graphs, partsOf(id)[0])))) continue; const d = dialOf(x, id); if (!d) continue; const w = Math.min(d.max, Math.max(d.min, v / (d.scale ?? 1))); if (isNamed(id)) out = withNode(out, id, w); else if ('grade' in x && id in PLAIN) out.grade = { ...(out.grade as Grade), [id]: w }; else out[id] = w; } }
   return goes(out as unknown as T);
 }
+/** What a layer hears of the film it is in, at a moment of its own. */
+const hearing = (x: Item, t: number) => (band: number, calm: number) => loudAt(x as Layer, t, band, calm, (l) => [...placesOf(l), ...oversOf(l)]);
 /** What a number node gives at a moment. */
-export const numberAt = (x: Layer, id: string, t: number) => { const y = still(x, t); return counted(y.nums ?? [], y.drives ?? {}, t, nodeValue, falls(x) ? fallen(x, t)?.motion : undefined)(id) ?? 0; };
+export const numberAt = (x: Layer, id: string, t: number) => { const y = still(x, t); return counted(y.nums ?? [], y.drives ?? {}, t, nodeValue, falls(x) ? fallen(x, t)?.motion : undefined, undefined, hearing(x, t))(id) ?? 0; };
 
 export const lengthOf = (c: Clip) => (c.to - c.from) / c.speed;
 export interface Place { clip: Clip; start: number; end: number }
