@@ -1,0 +1,14 @@
+Made 24 steps
+Made 69 steps
+python 10462 ms
+Getting Python, about 6 MB the first time
+
+There are 82 things now
+AttributeError: There is no command mesh.primitive_cub_add. Close to it: mesh.primitive_cube_add, mesh.primitive_plane_add, mesh.primitive_grid_add, mesh.primitive_circle_add, mesh.primitive_uv_sphere_add, mesh.primitive_ico_sphere_add. Did you mean: 'primitive_cube_add'?
+Line 2
+  studio.mesh.primitive_cub_add(at=(0, 0, 1))
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The scene is as it was before.
+It is on Water now, and moves with the timeline.
+{"ok":true,"printed":"2"}
