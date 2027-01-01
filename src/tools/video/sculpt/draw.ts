@@ -20,12 +20,14 @@ const INK_V = `${HEAD}layout(location=0) in vec2 k;layout(location=1) in vec4 ab
 const INK_F = `${HEAD}in vec4 C;in float E,H;out vec4 o;void main(){o=vec4(C.rgb,1.)*C.a*clamp(H+.5-abs(E),0.,1.);}`;
 const AREA_V = `${HEAD}layout(location=0) in vec2 p;uniform vec2 S;void main(){gl_Position=vec4(p.x/S.x*2.-1.,1.-p.y/S.y*2.,0.,1.);}`, AREA_F = `${HEAD}uniform vec4 COL;out vec4 o;void main(){o=vec4(COL.rgb,1.)*COL.a;}`;
 type Prog = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
-interface Body { vao: WebGLVertexArrayObject; p: WebGLBuffer; n: WebGLBuffer; c: WebGLBuffer; m?: WebGLBuffer; t: WebGLBuffer; made: number; room: number; faces: number; matRoom: number; tex?: { P: WebGLTexture; K: WebGLTexture; Q: WebGLTexture; F: WebGLTexture; G: WebGLTexture; rows: number; frows: number }; stale: boolean; used: number; /** Pieces the textures still have to get. */ pp: Uint8Array; fp: Uint8Array }
+interface Body { vao: WebGLVertexArrayObject; p: WebGLBuffer; n: WebGLBuffer; c: WebGLBuffer; m?: WebGLBuffer; t: WebGLBuffer; made: number; room: number; faces: number; matRoom: number; tex?: { P: WebGLTexture; K: WebGLTexture; Q: WebGLTexture; F: WebGLTexture; G: WebGLTexture; rows: number; frows: number }; stale: boolean; used: number; /** What lies behind: whether some of it was seen not long ago, and the question to the card that will say so. */ behind: number; ask?: WebGLQuery; waits: boolean; /** Pieces the textures still have to get. */ pp: Uint8Array; fp: Uint8Array }
 /** One line on the screen in points, from the top left. */
 export interface Ink { a: [number, number]; b: [number, number]; colour: [number, number, number, number]; wide?: number }
 export const ring = (x: number, y: number, r: number, colour: Ink['colour'], wide = 1.5, n = Math.max(20, Math.min(96, Math.round(r * 1.2)))): Ink[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2; return { a: [x + Math.cos(a) * r, y + Math.sin(a) * r], b: [x + Math.cos(b) * r, y + Math.sin(b) * r], colour, wide }; });
 /** Normals turn by the inverse of the matrix, laid on its side. */
 const normal3 = (m: Float32Array) => { const [a, b, c, , d, e, f, , g, h, i] = m, k = a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e) < 0 ? -1 : 1; return Float32Array.from([(e * i - f * h) * k, (f * g - d * i) * k, (d * h - e * g) * k, (c * h - b * i) * k, (a * i - c * g) * k, (b * g - a * h) * k, (b * f - c * e) * k, (c * d - a * f) * k, (a * e - b * d) * k]); };
+/** A place, or a direction if `w` is 0, in the space of something that stands at `m`. */
+const turnedIn = (m: Float32Array, px: number, py: number, pz: number, w: number) => { const [a, b, c, , d, e, f, , g, h, i] = m, x = px - m[12] * w, y = py - m[13] * w, z = pz - m[14] * w, k = 1 / (a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e)); return [((e * i - f * h) * x + (f * g - d * i) * y + (d * h - e * g) * z) * k, ((c * h - b * i) * x + (a * i - c * g) * y + (b * g - a * h) * z) * k, ((b * f - c * e) * x + (c * d - a * f) * y + (a * e - b * d) * z) * k]; };
 const mul4 = (a: Float32Array, b: Float32Array) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
 
 export class Painter {
@@ -38,7 +40,7 @@ export class Painter {
 
   /** Brings the graphics card up to date with a form. */
   private body(f: Form, frame: boolean): Body {
-    const g = this.g, x = f.core.x; let b = this.bodies.get(f); if (!b) { b = { vao: g.createVertexArray()!, p: g.createBuffer()!, n: g.createBuffer()!, c: g.createBuffer()!, t: g.createBuffer()!, made: -1, room: 0, faces: 0, matRoom: 0, stale: true, used: 0, pp: new Uint8Array(0), fp: new Uint8Array(0) }; this.bodies.set(f, b); } b.used = this.tick; g.bindVertexArray(b.vao);
+    const g = this.g, x = f.core.x; let b = this.bodies.get(f); if (!b) { b = { vao: g.createVertexArray()!, p: g.createBuffer()!, n: g.createBuffer()!, c: g.createBuffer()!, t: g.createBuffer()!, made: -1, room: 0, faces: 0, matRoom: 0, stale: true, used: 0, behind: 30, waits: false, pp: new Uint8Array(0), fp: new Uint8Array(0) }; this.bodies.set(f, b); } b.used = this.tick; g.bindVertexArray(b.vao);
     const nv = f.many, nb = f.blocks, whole = b.made !== f.made || nv > b.room || nb > b.faces, lay = (l: number, buf: WebGLBuffer, n: number, t: number, norm: boolean) => { g.bindBuffer(g.ARRAY_BUFFER, buf); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, n, t, norm, 0, 0); };
     if (whole) {
       if (nv > b.room || nv < b.room / 3) { b.room = Math.ceil((nv * 1.12) / PIECE) * PIECE; for (const [q, s] of [[b.p, 12], [b.n, 4], [b.c, 4]] as const) { g.bindBuffer(g.ARRAY_BUFFER, q); g.bufferData(g.ARRAY_BUFFER, b.room * s, g.DYNAMIC_DRAW); } lay(0, b.p, 3, g.FLOAT, false); lay(1, b.n, 4, g.INT_2_10_10_10_REV, false); lay(2, b.c, 4, g.UNSIGNED_BYTE, true); }
@@ -67,8 +69,8 @@ export class Painter {
     const marks = b.pp.slice(); go(b.pp, 1, PIECE, nv, pt(t.P, g.RGB, g.FLOAT, P, 3)); go(marks, 1, PIECE, nv, pt(t.K, g.RED_INTEGER, g.UNSIGNED_INT, N, 1)); go(b.pp, 2, PIECE, nv, pt(t.Q, g.RGBA, g.UNSIGNED_BYTE, C, 4));
     const fm = b.fp.slice(); go(b.fp, 1, BLOCK, slots, pt(t.F, g.RGBA_INTEGER, g.UNSIGNED_INT, F, 4)); go(fm, 1, BLOCK, slots, (x, y, w, h, a) => { const q = new Uint32Array(w * h); for (let i = 0; i < q.length; i++) q[i] = G[a + i] | ((H[a + i] & 1) << 16); g.bindTexture(g.TEXTURE_2D, t.G); g.texSubImage2D(g.TEXTURE_2D, 0, x, y, w, h, g.RED_INTEGER, g.UNSIGNED_INT, q); }); g.pixelStorei(g.UNPACK_ALIGNMENT, 4);
   }
-  /** Draws forms, each with where it stands and how it looks. */
-  draw(all: { form: Form; at: Float32Array; look: Look }[], e: Eyes) {
+  /** Draws forms, each with where it stands and how it looks. Half of a closed form looks away and is covered by the other half. While something moves that half is left out, and the card is asked now and then whether any of it would show: through a hole, or from inside. A picture that stays has everything. */
+  draw(all: { form: Form; at: Float32Array; look: Look }[], e: Eyes, still = true) {
     const g = this.g; this.tick++; this.drawn = 0; this.sent = 0; if (!all.length) return; const ids = [...new Set(all.flatMap((q) => [q.look.mat, ...q.look.mats]))]; while (ids.length % 4) ids.push(ids[0]);
     g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL);
     for (const q of all) {
@@ -78,12 +80,13 @@ export class Painter {
       if (look.both) g.disable(g.CULL_FACE); else { g.enable(g.CULL_FACE); g.cullFace(det < 0 ? g.FRONT : g.BACK); } if (look.ghost < 1) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); } else { g.disable(g.BLEND); g.depthMask(true); }
       /* The six sides of what is seen, in the space of the form. */
       const k = mul4(e.vp, m), row = (i: number) => [k[i], k[4 + i], k[8 + i], k[12 + i]], w = row(3), planes = [0, 1, 2].flatMap((i) => { const r = row(i); return [...w.map((v, j) => v + r[j]), ...w.map((v, j) => v - r[j])]; });
-      const runs = q.form.core.give(planes, (pl) => q.form.core.lend(4096, (o) => { const n = q.form.core.x.seen(q.form.m, pl, 2, o, 512); return q.form.core.i(o, n * 2).slice(); }));
-      for (let i = 0; i < runs.length; i += 2) { const n = runs[i + 1] * BLOCK * 6; if (frame) g.drawArrays(g.TRIANGLES, runs[i] * BLOCK * 6, n); else g.drawElements(g.TRIANGLES, n, g.UNSIGNED_INT, runs[i] * BLOCK * 24); this.drawn += n / 3; }
+      const x = q.form.core.x, f = q.form, eye = e.flat ? [...turnedIn(m, e.view[2], e.view[6], e.view[10], 0), 0] : [...turnedIn(m, e.eye[0], e.eye[1], e.eye[2], 1), 1], some = (which: number) => { const runs = f.core.give([...planes, ...eye], (pl) => f.core.lend(4096, (o) => { const n = x.seen(f.m, pl, pl + 96, which, 2, o, 512); return f.core.i(o, n * 2).slice(); })); for (let i = 0; i < runs.length; i += 2) { const n = runs[i + 1] * BLOCK * 6; if (frame) g.drawArrays(g.TRIANGLES, runs[i] * BLOCK * 6, n); else g.drawElements(g.TRIANGLES, n, g.UNSIGNED_INT, runs[i] * BLOCK * 24); this.drawn += n / 3; } };
+      if (look.ghost < 1 || f.blocks < 24) { some(0); continue; } some(1); if (b.waits && g.getQueryParameter(b.ask!, g.QUERY_RESULT_AVAILABLE)) { b.waits = false; b.behind = g.getQueryParameter(b.ask!, g.QUERY_RESULT) ? 30 : b.behind - 1; if (!g.getQueryParameter(b.ask!, g.QUERY_RESULT)) b.behind = Math.min(b.behind, 2); }
+      /* Once nothing of it showed three times, it is only asked about every eighth picture. */ if (still || b.behind > 0 || this.tick % 8 === 0) { const ask = !b.waits; if (ask) { b.ask ??= g.createQuery()!; g.beginQuery(g.ANY_SAMPLES_PASSED, b.ask); } g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(1, 2); g.depthFunc(g.LESS); some(2); g.depthFunc(g.LEQUAL); g.disable(g.POLYGON_OFFSET_FILL); if (ask) { g.endQuery(g.ANY_SAMPLES_PASSED); b.waits = true; } }
     }
-    g.bindVertexArray(null); g.disable(g.CULL_FACE); g.depthMask(true); if (this.tick % 60 === 0) for (const [f, b] of this.bodies) if (f.gone || this.tick - b.used > 600) this.drop(f, b);
+    g.bindVertexArray(null); g.disable(g.CULL_FACE); g.depthMask(true); if (this.tick % 30 === 0) for (const [f, b] of this.bodies) if (f.gone || this.tick - b.used > 120) this.drop(f, b);
   }
-  private drop(f: Form, b: Body) { const g = this.g; g.deleteVertexArray(b.vao); for (const x of [b.p, b.n, b.c, b.t, b.m]) if (x) g.deleteBuffer(x); if (b.tex) for (const t of [b.tex.P, b.tex.K, b.tex.Q, b.tex.F, b.tex.G]) g.deleteTexture(t); this.bodies.delete(f); }
+  private drop(f: Form, b: Body) { const g = this.g; g.deleteVertexArray(b.vao); for (const x of [b.p, b.n, b.c, b.t, b.m]) if (x) g.deleteBuffer(x); if (b.ask) g.deleteQuery(b.ask); if (b.tex) for (const t of [b.tex.P, b.tex.K, b.tex.Q, b.tex.F, b.tex.G]) g.deleteTexture(t); this.bodies.delete(f); }
   /** Lines over everything, in points of the screen. */
   lines(l: Ink[], w: number, h: number, ratio: number) {
     if (!l.length) return; const g = this.g; if (!this.ink) { this.ink = { v: g.createVertexArray()!, b: g.createBuffer()! }; this.corner ??= g.createBuffer()!; g.bindVertexArray(this.ink.v); g.bindBuffer(g.ARRAY_BUFFER, this.corner); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, 0, 1, 0, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.bindBuffer(g.ARRAY_BUFFER, this.ink.b); for (const [i, n, o] of [[1, 4, 0], [2, 4, 16], [3, 1, 32]]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, g.FLOAT, false, 36, o); g.vertexAttribDivisor(i, 1); } }

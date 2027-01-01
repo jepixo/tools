@@ -1,4 +1,4 @@
-import { load, pack } from './file';
+import { load, pack, packSoon } from './file';
 import type { Sculpt } from './studio';
 import { addThing } from './acts';
 
@@ -11,11 +11,13 @@ const LAST = 'jpxo_sculpt_last', last = () => { try { return localStorage.getIte
 
 export class Keeper {
   id = uid(); name = 'Untitled sculpt'; private made = Date.now(); private had: number; private timer = 0; private told = false; private going?: Promise<void>; private off: () => void; private hear = new Set<() => void>(); version = 0;
-  constructor(readonly s: Sculpt, /** Says what went wrong. */ private say: (words: string) => void) { this.had = s.desk.forms; this.off = s.desk.sub(() => { if (!this.timer && this.had !== s.desk.forms) this.timer = window.setTimeout(this.save, 2500); }); document.addEventListener('visibilitychange', this.hide); }
+  constructor(readonly s: Sculpt, /** Says what went wrong. */ private say: (words: string) => void) { this.had = s.desk.forms; this.off = s.desk.sub(() => { if (!this.timer && this.had !== s.desk.forms) this.timer = window.setTimeout(this.save, this.wait); }); document.addEventListener('visibilitychange', this.hide); }
   sub = (f: () => void) => { this.hear.add(f); return () => { this.hear.delete(f); }; }; get = () => this.version; private tell() { this.version++; this.hear.forEach((f) => f()); }
   private hide = () => { if (document.hidden && this.timer) void this.now(); };
-  private save = () => { this.timer = 0; const { s } = this; if (s.hand.doing || s.desk.busy) { this.timer = window.setTimeout(this.save, 1500); return; } if (this.had !== s.desk.forms) void this.write(); };
-  private async write() { await this.going; const { s, id, name, made } = this; this.had = s.desk.forms; const b = pack(s.desk), k: Kept = { id, name, at: Date.now(), made, points: s.desk.things.reduce((a, t) => a + t.form.many, 0), bytes: b.size, pic: small(s.picture()) }; this.going = go('readwrite', (q) => { q('heads').put(k, id); q('bodies').put(b, id); }).then(() => { note(id); this.told = false; this.tell(); }, (e) => { console.warn('The sculpt could not be kept', e); if (!this.told) { this.told = true; this.say('This sculpt is too large to keep in the browser. Save it as a file under Files.'); } }); await this.going; }
+  /** The larger it is, the longer the hand has to rest: a slow device has better things to do. */
+  private save = () => { this.timer = 0; const { s } = this; if (s.hand.doing || s.desk.busy) { this.timer = window.setTimeout(this.save, 1500); return; } if (this.had !== s.desk.forms) void packSoon(s.desk, () => !!s.hand.doing).then((b) => { if (b) return this.write(b); if (!this.timer) this.timer = window.setTimeout(this.save, 2500); }); };
+  private async write(ready?: Blob) { if (!ready) await this.going; const { s, id, name, made } = this; this.had = s.desk.forms; const b = ready ?? pack(s.desk), k: Kept = { id, name, at: Date.now(), made, points: s.desk.things.reduce((a, t) => a + t.form.many, 0), bytes: b.size, pic: small(s.picture(240)) }; const before = this.going; this.going = (async () => { await before; await go('readwrite', (q) => { q('heads').put(k, id); q('bodies').put(b, id); }); })().then(() => { note(id); this.told = false; this.wait = 2500 + b.size / 2e4; this.tell(); }, (e) => { console.warn('The sculpt could not be kept', e); if (!this.told) { this.told = true; this.say('This sculpt is too large to keep in the browser. Save it as a file under Files.'); } }); await this.going; }
+  private wait = 2500;
   /** Writes down what is not written yet, right away. */
   async now() { clearTimeout(this.timer); this.timer = 0; if (this.had !== this.s.desk.forms) await this.write(); else await this.going; }
   async rename(name: string) { this.name = name; this.tell(); const { id } = this; if ((await sculpts()).some((k) => k.id === id)) await go('readwrite', (q) => { const r = q('heads').get(id); r.onsuccess = () => { if (r.result) q('heads').put({ ...(r.result as Kept), name }, id); }; }); this.tell(); }
@@ -29,4 +31,4 @@ export class Keeper {
   async drop(id: string): Promise<() => Promise<void>> { const k = (await sculpts()).find((q) => q.id === id), b = await go('readonly', (q) => q('bodies').get(id) as IDBRequest<Blob | undefined>); if (id === this.id) { this.had = this.s.desk.forms; clearTimeout(this.timer); this.timer = 0; } await go('readwrite', (q) => { q('heads').delete(id); q('bodies').delete(id); }); if (id === this.id) await this.fresh(); this.tell(); return async () => { if (k && b) await go('readwrite', (q) => { q('heads').put(k, id); q('bodies').put(b, id); }); this.tell(); }; }
   stop() { this.off(); void this.now(); document.removeEventListener('visibilitychange', this.hide); }
 }
-const small = (c: HTMLCanvasElement) => { try { const k = Math.min(1, 240 / Math.max(c.width, c.height)), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(c.width * k)); o.height = Math.max(1, Math.round(c.height * k)); o.getContext('2d')!.drawImage(c, 0, 0, o.width, o.height); return o.toDataURL('image/webp', 0.75); } catch { return undefined; } };
+const small = (c: HTMLCanvasElement) => { try { return c.toDataURL('image/webp', 0.75); } catch { return undefined; } };

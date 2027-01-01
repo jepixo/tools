@@ -72,7 +72,7 @@ typedef struct {
   u8 *mt;              /* the material of a point, or nothing */
   u32 *vh, *cn;        /* one corner of each point, and for each corner the next one at the same point: a ring */
   f32 *box;            /* six numbers a block */
-  u8 *bd;              /* 1: the box has to be made anew, 2: its triangles have changed, 4: its groups have */
+  u8 *bd;              /* 1: the box has to be made anew, 2: its triangles have changed, 4: its groups have, 8: a brush has reached it, 16: its faces look another way */
   u8 *vd;              /* a piece of points has changed: 1 places and normals, 2 colours and mask */
   u32 *vs, *fs;        /* when a point and a face were last looked at */
   u32 tick;
@@ -85,6 +85,7 @@ typedef struct {
   f32 *mo;             /* a stored form to go back to */
   f32 *dt; u8 *c0;     /* how this form differs from its smoothed lower one, in the frame of each point; the colours it had when it was left */
   u32 *bp, *bl; i32 own; /* every point that is seen, once, under the first block that uses it; 0 when it has to be made anew */
+  f32 *cone; i32 cones; /* which way the faces of a block look: an axis and how far they stray from it; 0 when none was made */
   i32 marks;           /* marks since the boxes were last made tight */
   f32 *hb;             /* boxes for finding the nearest place, made when needed */ i32 hn;
 } Mesh;

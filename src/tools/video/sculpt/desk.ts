@@ -29,7 +29,7 @@ export class Thing {
 /** One thing that was done and can be taken back. Doing it again is the same call. */
 export interface Step { name: string; swap: () => void; bytes: number; /** What it was done to. */ id?: string; free?: () => void }
 export class Desk {
-  things: Thing[] = []; active = ''; tool: Tool = structuredClone(TOOL); look: Look = structuredClone(LOOK); private subs = new Set<() => void>(); version = 0; past: Step[] = []; next: Step[] = []; /** Bytes that taking back may use. */ most = 400e6; /** Goes up with each change to a form. */ forms = 0; onForm = (_id: string) => {}; note = ''; busy = '';
+  things: Thing[] = []; active = ''; tool: Tool = structuredClone(TOOL); look: Look = structuredClone(LOOK); private subs = new Set<() => void>(); version = 0; past: Step[] = []; next: Step[] = []; /** Bytes that taking back may use: less where there is little memory. */ most = Math.min(400e6, ((globalThis.navigator as { deviceMemory?: number } | undefined)?.deviceMemory ?? 8) * 50e6); /** Goes up with each change to a form. */ forms = 0; onForm = (_id: string) => {}; note = ''; busy = '';
   constructor(readonly core: Core) {}
   get thing() { return this.things.find((t) => t.id === this.active); }
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; }; get = () => this.version; tell() { this.version++; this.subs.forEach((f) => f()); }
@@ -47,6 +47,7 @@ export class Desk {
   private after(s: Step) { this.turn(s.id); this.forms++; if (s.id) { if (this.things.some((t) => t.id === s.id)) this.active = s.id; this.onForm(s.id); } this.tell(); }
 
   /* ---------- ways to remember ---------- */
+  private worked?: Form; /** A stroke needs room beside the form. Only the last one that was worked on keeps it. */ begun(f: Form) { if (this.worked && this.worked !== f && !this.worked.gone) this.core.x.mesh_rest(this.worked.m); this.worked = f; }
   /** What the last stroke touched, as a step. Nothing if it touched nothing. */
   stroke(t: Thing, name: string): boolean {
     const f = t.form, c = this.core, n = c.x.stroke_many(f.m); if (!n) return false; let idx!: Uint32Array, pos!: Float32Array, col!: Uint32Array; c.lend(n * 20, (p) => { c.x.stroke_take(f.m, p, p + n * 4, p + n * 16); idx = c.u(p, n).slice(); pos = c.f(p + n * 4, n * 3).slice(); col = c.u(p + n * 16, n).slice(); }); const level = t.at;
@@ -73,7 +74,7 @@ export class Desk {
 
   /* ---------- levels of detail ---------- */
   /** Goes to another level. What was done on one shows on all the others. */
-  go(t: Thing, n: number) { n = Math.max(0, Math.min(t.levels.length - 1, n)); const x = this.core.x; while (t.at > n) { if (t.came.get(t.form) !== t.turns) x.level_down(t.levels[t.at - 1].m, t.levels[t.at].m, t.round[t.at - 1] === false ? 0 : 1); t.at--; } while (t.at < n) { x.level_up(t.levels[t.at].m, t.levels[t.at + 1].m, t.round[t.at] === false ? 0 : 1); t.at++; t.came.set(t.form, t.turns); } }
+  go(t: Thing, n: number) { n = Math.max(0, Math.min(t.levels.length - 1, n)); if (n === t.at) return; const x = this.core.x; while (t.at > n) { if (t.came.get(t.form) !== t.turns) x.level_down(t.levels[t.at - 1].m, t.levels[t.at].m, t.round[t.at - 1] === false ? 0 : 1); t.at--; } while (t.at < n) { x.level_up(t.levels[t.at].m, t.levels[t.at + 1].m, t.round[t.at] === false ? 0 : 1); t.at++; t.came.set(t.form, t.turns); } for (const f of t.levels) if (f !== t.form) x.mesh_rest(f.m); }
   level(n: number) { const t = this.thing; if (!t || n === t.at) return; this.go(t, n); this.forms++; this.tell(); }
   divide(round = true) { const t = this.thing; if (!t) return; if (t.coats?.list.length && t.at === t.levels.length - 1) { this.say('Bake the layers first. They belong to this level.'); return; } if (t.at < t.levels.length - 1) return this.level(t.levels.length - 1); const m = this.core.x.divide(t.form.m, round ? 1 : 0); t.levels.push(new Form(this.core, m)); t.round[t.at] = round; t.at++; const all = t.levels.length;
     this.done({ name: 'Divide', id: t.id, bytes: 0, swap: () => { if (t.levels.length === all) { this.go(t, all - 2); t.levels.pop()!.free(); } else { this.go(t, all - 2); t.levels.push(new Form(this.core, this.core.x.divide(t.form.m, round ? 1 : 0))); t.at++; } } }); }

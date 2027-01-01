@@ -9,7 +9,7 @@ Mesh *OUT(mesh_new)(i32 nv, i32 nf) {
 }
 static void nohistory(Mesh *m) { release(m->op); release(m->on); release(m->oc); release(m->lay); release(m->os); release(m->hit); m->op = m->on = m->lay = NULL; m->oc = NULL; m->os = m->hit = NULL; m->nhit = 0; }
 void nonear(Mesh *m) { release(m->hb); m->hb = NULL; m->hn = 0; }
-void OUT(mesh_free)(Mesh *m) { if (!m) return; nohistory(m); nonear(m); void *l[] = {m->p, m->n, m->gn, m->c, m->f, m->fn, m->g, m->fl, m->uv, m->cr, m->mt, m->vh, m->cn, m->box, m->bd, m->vd, m->vs, m->fs, m->ts, m->tv, m->mo, m->dt, m->c0, m->fv, m->bp, m->bl, m}; for (u32 i = 0; i < sizeof(l) / 4; i++) release(l[i]); }
+void OUT(mesh_free)(Mesh *m) { if (!m) return; nohistory(m); nonear(m); void *l[] = {m->p, m->n, m->gn, m->c, m->f, m->fn, m->g, m->fl, m->uv, m->cr, m->mt, m->vh, m->cn, m->box, m->bd, m->vd, m->vs, m->fs, m->ts, m->tv, m->mo, m->dt, m->c0, m->fv, m->bp, m->bl, m->cone, m}; for (u32 i = 0; i < sizeof(l) / 4; i++) release(l[i]); }
 /* Room for more points and faces, as many as asked and some to spare. */
 void OUT(mesh_room)(Mesh *m, i32 nv, i32 nf) {
   m->own = 0;
@@ -31,13 +31,13 @@ void owners(Mesh *m) {
 }
 /* Who has which corners. */
 void OUT(mesh_links)(Mesh *m) {
-  m->own = 0;   memset(m->vh, 255, m->nv * 4); m->live = 0; m->holes = 0;
+  m->own = m->cones = 0; memset(m->vh, 255, m->nv * 4); m->live = 0; m->holes = 0;
   for (i32 f = m->nf - 1; f >= 0; f--) { u32 *q = m->f + f * 4; if (q[0] == NONE) { m->holes++; continue; } m->live++; for (i32 k = q[3] == NONE ? 2 : 3; k >= 0; k--) { u32 c = f * 4 + k, i = q[k]; if (m->vh[i] == NONE) { m->cn[c] = c; } else { u32 h = m->vh[i]; m->cn[c] = m->cn[h]; m->cn[h] = c; } m->vh[i] = c; } }
 }
 IN V wayround(const Mesh *m, u32 i) { V s = v(0, 0, 0); ROUND(m, i, c) { u32 f = c >> 2; s = add(s, at(m->fn, f)); } return unit(s); }
 IN void wayput(Mesh *m, u32 i) { V n = wayround(m, i); put(m->n, i, n); m->gn[i] = packed(n); }
 void OUT(mesh_ways)(Mesh *m) {
-  for (i32 f = 0; f < m->nf; f++) if (m->f[f * 4] != NONE) put(m->fn, f, faceway(m, f));
+  m->cones = 0;   for (i32 f = 0; f < m->nf; f++) if (m->f[f * 4] != NONE) put(m->fn, f, faceway(m, f));
   memset(m->n, 0, m->nv * 12); for (i32 f = 0; f < m->nf; f++) { const u32 *q = m->f + f * 4; if (q[0] == NONE) continue; V w = at(m->fn, f); for (i32 k = 0, e = q[3] == NONE ? 3 : 4; k < e; k++) put(m->n, q[k], add(at(m->n, q[k]), w)); }
   for (i32 i = 0; i < m->nv; i++) { V n = unit(at(m->n, i)); put(m->n, i, n); m->gn[i] = packed(n); }
 }
@@ -95,8 +95,8 @@ IN i32 spreadway(Mesh *m, const u32 *q, v128_t w, u32 vt, i32 en) { u32 *ts = m-
 static void freshen(Mesh *m, i32 near) {
   i32 n = m->ntv, en = 0; if (edgen < m->cv) { release(edge_); edgen = m->cv; edge_ = NEW(u32, edgen); } u32 *fs = m->fs, *ts = m->ts, tt = m->tt, vt = ++m->tick; const u32 *tv = m->tv; f32 *N = m->n;
   for (i32 j = 0; j < n; j++) { u32 i = tv[j]; N[i * 3] = N[i * 3 + 1] = N[i * 3 + 2] = 0; }
-  if (near) { for (i32 b = 0; b < m->nb; b++) { if (!(m->bd[b] & 8)) continue; i32 any = 0; u32 f = b << BSHIFT, e = lowi(f + BLOCK, m->nf); const u32 *q = m->f + f * 4; for (; f < e; f++, q += 4) { if (q[0] == NONE || !((ts[q[0]] == tt) | (ts[q[1]] == tt) | (ts[q[2]] == tt) | (q[3] != NONE && ts[q[3]] == tt))) continue; v128_t w = facefast(m, f); put3(m->fn, f, w); any = 1; en = spreadway(m, q, w, vt, en); } if (any) m->bd[b] |= 1; } }
-  else for (i32 j = 0; j < n; j++) { u32 i = tv[j]; ROUND(m, i, c) { u32 f = c >> 2; if (fs[f] == vt) continue; fs[f] = vt; v128_t w = facefast(m, f); put3(m->fn, f, w); m->bd[f >> BSHIFT] |= 1; en = spreadway(m, m->f + f * 4, w, vt, en); } }
+  if (near) { for (i32 b = 0; b < m->nb; b++) { if (!(m->bd[b] & 8)) continue; i32 any = 0; u32 f = b << BSHIFT, e = lowi(f + BLOCK, m->nf); const u32 *q = m->f + f * 4; for (; f < e; f++, q += 4) { if (q[0] == NONE || !((ts[q[0]] == tt) | (ts[q[1]] == tt) | (ts[q[2]] == tt) | (q[3] != NONE && ts[q[3]] == tt))) continue; v128_t w = facefast(m, f); put3(m->fn, f, w); any = 1; en = spreadway(m, q, w, vt, en); } if (any) m->bd[b] |= 17; } }
+  else for (i32 j = 0; j < n; j++) { u32 i = tv[j]; ROUND(m, i, c) { u32 f = c >> 2; if (fs[f] == vt) continue; fs[f] = vt; v128_t w = facefast(m, f); put3(m->fn, f, w); m->bd[f >> BSHIFT] |= 17; en = spreadway(m, m->f + f * 4, w, vt, en); } }
   for (i32 j = 0; j < en; j++) { u32 i = edge_[j]; v128_t s = wasm_f32x4_const_splat(0); ROUND(m, i, c) s = wasm_f32x4_add(s, at4(m->fn, c >> 2)); put3(N, i, s); }
   finish(m, tv, n); finish(m, edge_, en); m->ntv = 0; m->tt++; if (m->hb) nonear(m);
 }
@@ -138,7 +138,14 @@ void OUT(block_tris)(Mesh *m, i32 b, u32 *o) { i32 f = b << BSHIFT; for (i32 i =
 void OUT(blocks_tris)(Mesh *m, i32 b, i32 n, u32 *o) { for (i32 i = 0; i < n; i++) block_tris(m, b + i, o + i * BLOCK * 6); }
 /* Runs of pieces that have changed: first, how many, first, how many. Takes the mark off. */
 i32 OUT(runs)(u8 *d, i32 n, i32 bit, i32 gap, i32 *o, i32 most) { i32 k = 0; for (i32 i = 0; i < n; i++) { if (!(d[i] & bit)) continue; d[i] &= ~bit; if (k && i - (o[k * 2 - 2] + o[k * 2 - 1]) <= gap) o[k * 2 - 1] = i + 1 - o[k * 2 - 2]; else if (k < most) { o[k * 2] = i; o[k * 2 + 1] = 1; k++; } else o[k * 2 - 1] = i + 1 - o[k * 2 - 2]; } return k; }
-/* Which blocks a view can see: inside its six planes, and not facing away as a whole. Gives runs of blocks. */
-i32 OUT(seen)(Mesh *m, const f32 *pl, i32 gap, i32 *o, i32 most) {
-  i32 k = 0; for (i32 b = 0; b < m->nb; b++) { const f32 *x = m->box + b * 6; if (x[0] > x[3]) continue; i32 in = 1; for (i32 i = 0; i < 6 && in; i++) { const f32 *q = pl + i * 4; f32 d = q[0] * (q[0] > 0 ? x[3] : x[0]) + q[1] * (q[1] > 0 ? x[4] : x[1]) + q[2] * (q[2] > 0 ? x[5] : x[2]) + q[3]; if (d < 0) in = 0; } if (!in) continue; if (k && b - (o[k * 2 - 2] + o[k * 2 - 1]) <= gap) o[k * 2 - 1] = b + 1 - o[k * 2 - 2]; else if (k < most) { o[k * 2] = b; o[k * 2 + 1] = 1; k++; } else o[k * 2 - 1] = b + 1 - o[k * 2 - 2]; } return k;
+/* The cone that all faces of a block look into. A block whose faces look all over gets one that is never turned away. */
+static void coned(Mesh *m, i32 b) {
+  f32 *o = m->cone + b * 4; i32 a = b << BSHIFT, e = lowi(a + BLOCK, m->nf); v128_t s = wasm_f32x4_const_splat(0); for (i32 f = a; f < e; f++) if (m->f[f * 4] != NONE) s = wasm_f32x4_add(s, at4(m->fn, f)); V n = unit(v(wasm_f32x4_extract_lane(s, 0), wasm_f32x4_extract_lane(s, 1), wasm_f32x4_extract_lane(s, 2))); f32 k = 1; if (len2(n) < 0.5f) k = -1; else for (i32 f = a; f < e; f++) if (m->f[f * 4] != NONE) { V w = at(m->fn, f); f32 l = len(w); if (l > 1e-20f) k = low(k, dot(w, n) / l); } o[0] = n.x; o[1] = n.y; o[2] = n.z; o[3] = k > 0.05f ? root(high(0, 1 - k * k)) + 1e-4f : 2;
+}
+/* Which blocks a view can see: inside its six planes, and by `which` all, those with a face towards the eye, or those that look away as a whole. The eye is a place if its fourth number is 1, and a direction if it is 0. Gives runs of blocks. */
+i32 OUT(seen)(Mesh *m, const f32 *pl, const f32 *eye, i32 which, i32 gap, i32 *o, i32 most) {
+  if (which && m->cones != m->nb) { release(m->cone); m->cone = NEW(f32, m->nb * 4); m->cones = m->nb; for (i32 b = 0; b < m->nb; b++) m->bd[b] |= 16; }
+  i32 k = 0, before = -9; V E = v(eye[0], eye[1], eye[2]); if (!eye[3]) E = unit(E); for (i32 b = 0; b < m->nb; b++) { const f32 *x = m->box + b * 6; if (x[0] > x[3]) continue; i32 in = 1; for (i32 i = 0; i < 6 && in; i++) { const f32 *q = pl + i * 4; f32 d = q[0] * (q[0] > 0 ? x[3] : x[0]) + q[1] * (q[1] > 0 ? x[4] : x[1]) + q[2] * (q[2] > 0 ? x[5] : x[2]) + q[3]; if (d < 0) in = 0; } if (!in) continue;
+    if (which) { if (m->bd[b] & 16) { coned(m, b); m->bd[b] &= ~16; } const f32 *c = m->cone + b * 4; V ax = v(c[0], c[1], c[2]); i32 away; if (eye[3]) { V h = v((x[0] + x[3]) / 2, (x[1] + x[4]) / 2, (x[2] + x[5]) / 2), d = sub(h, E); away = dot(d, ax) >= c[3] * len(d) + len(v(x[3] - h.x, x[4] - h.y, x[5] - h.z)); } else away = -dot(E, ax) >= c[3]; if (away != (which == 2)) { before = -9; continue; } }
+    if (k && b - (o[k * 2 - 2] + o[k * 2 - 1]) <= (before >= 0 ? gap : 0)) o[k * 2 - 1] = b + 1 - o[k * 2 - 2]; else if (k < most) { o[k * 2] = b; o[k * 2 + 1] = 1; k++; } else o[k * 2 - 1] = b + 1 - o[k * 2 - 2]; before = b; } return k;
 }
