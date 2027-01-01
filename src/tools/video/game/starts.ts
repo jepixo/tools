@@ -179,11 +179,33 @@ const NIGHT: Start = { id: 'fire', name: 'Keep the fire', about: 'Bring wood to 
   sim: { op: 'firesim', name: 'Fire', in: { o1: 'wind', e1: 'emit', k1: 'sparks' }, d: { detail: 56, curls: 0.1, 'size.x': 2, swirl: 1, shred: 20, life: 0.16, before: 1 } }, dye: { op: 'firedye', name: 'Fire Colours', d: { kelvin: 2150, contrast: 2.4, bright: 9, thick: 2.5, blue: 0.2, dense: 4 } },
   tends: script('Tend the fire', TEND), hello: rule('Hello', 0, 10, { d: { long: 4 }, say: { name: 'Bring wood to the fire' } }), game: { op: 'game3d', name: 'Game', in: { acts: 'tends' } }, ...camera('player', { far: 6.5, high: 0.7, up: 24, slow: 0.1 }), room: { op: 'room3d', name: 'Night', d: { kind: 3, bright: 1.2 } },
 }, into: { fire: 'sim', dye: 'dye' }, goes: { 'emit.fuel': { name: 'heat', first: 0.8, by: 1.1, add: 0.05 }, 'sim.life': { name: 'heat', first: 0.8, by: 0.16, add: 0.05 } }, texts: [words('Wood {wood}   Morning in {night} s', 0, -0.42, 40)] };
+/* ---------- keys and hunters ---------- */
+const GATE = `extends Node3D
+# Goes down once all keys are there.
+@export var keys := 3
+var open := false
+
+func _process(_delta):
+\tif not open and Game.get_value("keys", 0) >= keys:
+\t\topen = true
+\t\tGame.say("The gate is open", 2)
+\t\tvar way = create_tween()
+\t\tway.tween_property(self, "position:y", position.y - 2.2, 1.2)
+`;
+const WALLS: [number, number, number, number][] = [[0, -12, 26, 0.5], [-7.5, 12, 11, 0.5], [7.5, 12, 11, 0.5], [-12.8, 0, 0.5, 24.5], [12.8, 0, 0.5, 24.5], [-7, 6, 8, 0.5], [6, 7, 0.5, 6], [0, 2, 9, 0.5], [-4.2, -2.5, 0.5, 8.6], [7.5, -1.5, 7, 0.5], [2, -6.5, 0.5, 6], [-9, -6.5, 4, 0.5], [7.5, -7.5, 0.5, 5]], KEYS: P3[] = [[-10, 0.7, -9.5], [10, 0.7, -9.8], [10, 0.7, 2]];
+const HUNT: Start = { id: 'hunt', name: 'Three keys', about: 'Find the three keys and get out. The hunters find their own way to you.', words: 'maze chase enemy stealth keys ai path', nodes: {
+  ground: stuff('4b5563', { rough: 0.85 }, 'Ground'), stone: stuff('94a3b8', { rough: 0.7 }, 'Walls'), gold: ready('gold'), red: stuff('e23d4e', { rough: 0.35, coat: 0.5 }, 'Hunters'), iron: stuff('3b82f6', { rough: 0.3, metal: 0.6 }, 'Gate'), ...hero([0, 0.01, 9.5], '34d399'),
+  floor: thing('Ground', BOX, [0, -0.5, 1.5], [27, 0.5, 30], 'ground'), ...Object.fromEntries(WALLS.map(([x, z, w, d], i) => [`wall${i + 1}`, thing(`Wall ${i + 1}`, BOX, [x, 0, z], [w, 1.5, d], 'stone', {}, { round: 0.06 })])),
+  opens: script('Opens with the keys', GATE), slides: { op: 'body3d', name: 'Gate body', d: { kind: 2 } }, gate: thing('Gate', BOX, [0, 0, 12], [4, 1.4, 0.35], 'iron', { body: 'slides', acts: 'opens' }, { round: 0.06 }), goal: thing('Way out', BOX, [0, 0, 14.6], [4, 2, 1.5], '', { body: 'area' }, { as: 3 }), area: { op: 'body3d', name: 'Area', d: { kind: 3 } }, spin: script('Spin', SPIN),
+  ...Object.fromEntries(KEYS.flatMap((at, i): [string, Piece][] => [[`key${i + 1}`, thing(`Key ${i + 1}`, RING, at, [0.7, 0.18, 0.7], 'gold', { body: 'area', acts: 'spin' }, { ...v3('turn', [90, 0, 0]), hole: 0.24 })], [`get${i + 1}`, rule(`Take key ${i + 1}`, 1, 7, { in: { a: `key${i + 1}`, b: 'player' }, d: { much: 1 }, say: { name: 'keys' } })], [`gone${i + 1}`, rule(`Key ${i + 1} is gone`, 1, 0, { in: { a: `key${i + 1}`, b: 'player' } })]])),
+  hunts: { op: 'walker3d', name: 'Hunter body', in: { after: 'player' }, d: { by: 2, near: 0.5, sees: 11, speed: 3.4 } }, ...Object.fromEntries(([[-9, 0.01, 1], [4.5, 0.01, -9.5]] as P3[]).flatMap((at, i): [string, Piece][] => [[`hunter${i + 1}`, thing(`Hunter ${i + 1}`, CONE, at, [0.9, 1.3, 0.9], 'red', { body: 'hunts' })], [`caught${i + 1}`, rule(`Caught by hunter ${i + 1}`, 1, 13, { in: { a: `hunter${i + 1}`, b: 'player' } })]])),
+  win: rule('Gets out', 1, 14, { in: { a: 'goal', b: 'player' }, say: { name: 'You got out' } }), hello: rule('Hello', 0, 10, { d: { long: 4 }, say: { name: 'Find three keys. Keep away from the hunters' } }), game: { op: 'game3d', name: 'Game' }, ...camera('player', { far: 9, high: 0.6, up: 48, slow: 0.12 }), room: { op: 'room3d', name: 'Light', d: { kind: 2, turn: 30 } },
+}, texts: [words('Keys {keys} of 3', -0.36, -0.42, 44, { align: 'left' })] };
 /* ---------- an empty one ---------- */
 const PLAIN: Start = { id: 'plain', name: 'A player on a floor', about: 'A character that walks and jumps, a camera behind it and a box to push. Build your own from here.', words: 'empty blank start', nodes: {
   ground: stuff('8b8f94', { rough: 0.9 }, 'Ground'), wood: stuff('b07a45', { rough: 0.7 }, 'Wood'), ...hero([0, 0.01, 0], '4a90e2'), loose: { op: 'body3d', name: 'Box body', d: { mass: 8 } }, floor: thing('Ground', FLOOR, [0, 0, 0], [60, 1, 60], 'ground'), box: thing('Box', BOX, [1.6, 0.01, -2], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }, { round: 0.04 }), game: { op: 'game3d', name: 'Game' }, ...camera('player', { far: 5.5, high: 0.6 }), room: { op: 'room3d', name: 'Sky', d: { kind: 1, turn: 40 } },
 } };
-export const STARTS: Start[] = [RUN, ROLL, KNOCK, NIGHT, PLAIN];
+export const STARTS: Start[] = [RUN, ROLL, KNOCK, NIGHT, HUNT, PLAIN];
 
 /** Turns a start into nodes with ids of their own, and its layers of words. */
 export function begun(s: Start, seconds = 10): { nodes: ColourNode[]; nums?: ColourNode[]; drives?: Record<string, string>; texts: TextItem[]; /** The one that is played. */ hero?: string } {
