@@ -156,7 +156,7 @@ One such picture can keep a graphics chip busy for seconds, and then the browser
 
 ## Light from thing to thing
 `bounce.ts`, `cards.ts`. In Realistic, light goes on from whatever it lands on: a red wall colours the floor, a neon sign lights the room. The dial is `Light from thing to thing` on the 3D Scene. It is on in new scenes, and a project that does not know the dial comes out exactly as before.
-- Every thing has a small card for each of its sides with the light that lands there. A few cards are made anew for each picture, and their light goes round again, so it bounces more than once without costing more.
+- Every thing has a small card for each of its sides with the light that lands there. When something changes they are filled in two rounds on a phone, three while a film plays elsewhere, and four standing still. Each round lights the next, so light bounces more than once.
 - Rays start from a picture of half the size, in directions that are the same in every picture, so nothing flickers. What they meet is looked up on the cards. Grain is taken out with the colour, the way a surface faces and its distance as a guide (Dammertz and others, 2010).
 - What glows is known by 256 places, spread over its skin by area. Each point weighs 32 of them (a phone 16) without asking for shadows, takes one by its weight, and follows one ray to it (Talbot and others, 2005).
 - There are no probes in a grid, because there are patents on the good ways to do that.
