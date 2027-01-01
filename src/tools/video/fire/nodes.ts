@@ -40,6 +40,8 @@ export const FIRE_NODES: Shader[] = [
 /** What a texture or a ramp can go by, at every place of a fire. It is part of the program and no fire node of its own. */
 export const FIRE_INFO: Shader = { id: 'fireinfo', name: 'Fire Info', group: FIRE_GROUP, keys: 'fire smoke flame heat temperature density height shader material', ins: [], outs: [f('heat', 'Heat', 0, 0, 1), f('flame', 'Flame', 0, 0, 1), f('smoke', 'Smoke', 0, 0, 1), f('fuel', 'Fuel', 0, 0, 1), f('high', 'Height', 0, 0, 1), v('pos', 'Position', [0, 0, 0], -10, 10)], opts: [], help: 'What the fire is like at the place that is being coloured. Wire Heat into a Colour Ramp and that into the Flame colour of Fire Colours. Outside a fire it is all 0.', code: () => ({ heat: 'FI.x', flame: 'FI.y', smoke: 'FI.z', fuel: 'FI.w', high: 'Q.y', pos: 'PO' }) };
 const DEFS = new Map(FIRE_NODES.map((x) => [x.id, x]));
+/** The nodes of a list by their id, kept as long as the list. Lists are made anew whenever something in them changes. */
+const maps = new WeakMap<ColourNode[], Map<string, ColourNode>>(); export const mapped = (l: ColourNode[]) => { let m = maps.get(l); if (!m) maps.set(l, (m = new Map(l.map((n) => [n.id, n])))); return m; };
 /** Lets nodes of other simulations, like water, be read in the same way. */
 export const learn = (l: Shader[]) => l.forEach((x) => DEFS.set(x.id, x));
 export const isFire = (n?: ColourNode) => n?.kind === 'shade' && DEFS.has(n.op ?? '');

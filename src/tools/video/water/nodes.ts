@@ -2,7 +2,7 @@ import type { ColourNode } from '../nodes';
 import type { Choice, Shader, Sock, SockKind } from '../shaders';
 import type { V3 } from '../fire/grid';
 import type { Lamp } from '../fire/look';
-import { LAMPS, bodyOf, burning, cameraOf, learn, opt, plain, reader, type Timing, solidOn } from '../fire/nodes';
+import { mapped, LAMPS, bodyOf, burning, cameraOf, learn, opt, plain, reader, type Timing, solidOn } from '../fire/nodes';
 import { FORCE_KINDS, SHAPE_KINDS, type Force, type Shape } from '../fire/solver';
 import type { Drain, Block, Pool, Source } from './solver';
 import type { Froth } from './foam';
@@ -39,7 +39,7 @@ export const isWaterPicture = (n?: ColourNode) => n?.kind === 'shade' && n.op ==
 
 /** Thickness on the slider, to square metres a second. Most of what people know lies in its middle. */
 export const thickOf = (x: number) => (x <= 0 ? 0 : 0.8 * x ** 3);
-const nodesOf = (l: ColourNode[]) => reader(new Map(l.map((n) => [n.id, n])));
+const nodesOf = (l: ColourNode[]) => reader(mapped(l));
 export const poolOf = (l: ColourNode[], id: string) => { const n = l.find((x) => x.id === id); const r = n && !n.off ? nodesOf(l) : undefined; return r && (r.at(n!, 'sim', 'watersim') ?? r.at(n!, 'sim', 'watersea')); };
 export const isSea = (n?: ColourNode) => n?.op === 'watersea';
 /** How many times smaller cubes are in an export than while the film plays. */

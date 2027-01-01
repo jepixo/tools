@@ -4,7 +4,7 @@ import type { V3 } from '../fire/grid';
 import { spaceOf, turned, type View } from '../fire/look';
 import { drawn as meshNet, placed, webOf, type Mesh } from '../mesh/mesh';
 import { shapeOf, worldOf } from '../mesh/nodes';
-import { LAMPS, bodyOf, cameraOf, learn, opt, plain, reader } from '../fire/nodes';
+import { mapped, LAMPS, bodyOf, cameraOf, learn, opt, plain, reader } from '../fire/nodes';
 import { SWARM_SOCKS, swarmNodes } from '../swarm/nodes';
 import type { Lamp, LookKind, Net, Room, Scene, Stuff, Thing } from './scene';
 import { ball, block, cone, disc, plane, prism, ring, stretch, tube } from './shapes';
@@ -39,7 +39,7 @@ learn(SPACE_NODES);
 /** What a new scene starts with that older ones, which say nothing about it, do without. */
 export const FRESH: Record<string, number> = { 's.scene3d.bounce': 1 };
 export const isScenePicture = (n?: ColourNode) => n?.kind === 'shade' && n.op === 'scene3d';
-const nodesOf = (l: ColourNode[]) => reader(new Map(l.map((n) => [n.id, n])));
+const nodesOf = (l: ColourNode[]) => reader(mapped(l));
 
 /** How bright each of the surroundings is, and the sun that comes with it. */
 const ROOMS: { kind: Room['kind']; bright: number; colour: V3; power: number; round: number; up: number }[] = [{ kind: 'studio', bright: 0.36, colour: [1, 0.96, 0.9], power: 0.95, round: -38, up: 46 }, { kind: 'day', bright: 0.5, colour: [1, 0.94, 0.82], power: 1.5, round: -44, up: 42 }, { kind: 'evening', bright: 0.62, colour: [1, 0.52, 0.2], power: 1.25, round: -58, up: 16 }, { kind: 'night', bright: 1.5, colour: [0.5, 0.66, 1], power: 0.5, round: 40, up: 50 }, { kind: 'plain', bright: 0.7, colour: [1, 1, 1], power: 0.9, round: -38, up: 46 }];
@@ -68,7 +68,10 @@ const meshed = (l: ColourNode[], n: ColourNode, all: Float32Array): Thing[] => {
 };
 const scaled = new WeakMap<Mesh, { is: string; mesh: Mesh }>(), scaledOf = (g: Mesh, m: ArrayLike<number>) => { const is = Array.from(m, (x) => x.toFixed(6)).join(), had = scaled.get(g); if (had?.is === is) return had.mesh; const mesh = placed(g, m); scaled.set(g, { is, mesh }); return mesh; };
 const opens = new WeakMap<number[][], boolean>(), isOpen = (m: Mesh) => { let x = opens.get(m.f); if (x === undefined) { x = false; for (const l of webOf(m).faces.values()) if (l.length === 1) { x = true; break; } opens.set(m.f, x); } return x; };
-const thingOf = (l: ColourNode[], n: ColourNode, all: Float32Array): Thing => {
+/** What does not change from one moment to the next is worked out once. That is most of what stands in a level of a game. */
+const made_ = new WeakMap<ColourNode, { stuff?: ColourNode; all: Float32Array; t: Thing }>();
+const thingOf = (l: ColourNode[], n: ColourNode, all: Float32Array): Thing => { const stuff = nodesOf(l).at(n, 'stuff', 'stuff3d'), had = made_.get(n); if (had && had.stuff === stuff && (had.all === all || had.all.every((x, i) => x === all[i]))) return had.t; const t = thingFor(l, n, all); /* Unless another node feeds one of its sliders. */ if (Object.keys(n.ins ?? {}).every((k) => k === 'stuff' || k === 'body' || k === 'acts') && !Object.keys(stuff?.ins ?? {}).length) made_.set(n, { stuff, all, t }); return t; };
+const thingFor = (l: ColourNode[], n: ColourNode, all: Float32Array): Thing => {
   const r = nodesOf(l), kind = opt(n, 'kind'), size = r.v(n, 'size').map((x) => Math.max(1e-3, Math.abs(x))) as V3, flat = kind === 5 || kind === 6, as = opt(n, 'as'); return { id: n.id, net: netOf(kind, size, r.f(n, 'round'), r.f(n, 'hole')), stuff: stuffOf(l, r.at(n, 'stuff', 'stuff3d')), at: both(all, standing(r.v(n, 'pos'), r.v(n, 'turn'), flat ? 0 : size[1] / 2)), ...(flat ? { flat, thin: true } : {}), ...(kind === 1 ? { ball: size.map((x) => x / 2) as V3 } : {}), ...(kind !== 4 ? { convex: true } : {}), ...(as === 1 ? { catch: Math.max(1e-3, r.f(n, 'dark')) } : {}), ...(as === 2 ? { seen: false } : {}) };
 };
 /** The objects of a scene, as if the scene stood where it is made. */

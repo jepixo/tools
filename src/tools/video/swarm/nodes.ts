@@ -2,7 +2,7 @@ import type { ColourNode } from '../nodes';
 import type { Choice, Shader, Sock, SockKind } from '../shaders';
 import type { V3 } from '../fire/grid';
 import { SHAPE_KINDS } from '../fire/solver';
-import { opt, plain, reader } from '../fire/nodes';
+import { mapped, opt, plain, reader } from '../fire/nodes';
 
 /** The node for particles. One node is one kind of them: where they are born, how they fly, what they hit, and how they are drawn. Forces and shapes are those of fire, water and cloth.
  *  Wired into one another they make chains: a rocket leaves a trail and ends in a hundred sparks. */
@@ -30,7 +30,7 @@ export interface Push { kind: number; pos: V3; dir: V3; power: number; radius: n
 export interface Swarm { id: string; as: number; of: number; hit: number; /** The particles it goes by. */ from?: string; seen: boolean; shape: { kind: number; pos: V3; size: V3; turn: V3 }; thing?: ColourNode; look?: ColourNode; cap: number; each: number; rate: number; pop: number; time: number; late: number; long: number; rest: number; life: number; vary: number; dir: V3; speed: number; spread: number; out: number; keep: number; fall: number; drag: number; wild: number; curl: number; follow: number; forces: Push[]; bounce: number; grip: number; size: number; size2: number; col: V3; col2: V3; hues: number; dense: number; glow: number; blink: number; trail: number; spin: number; seed: number; /** Counts up each time a game wants a burst. Below 0 they fly all the time, and with 0 not at all. */ cue?: number }
 /** Dials that only say how they look. Changing them does not start the flight anew. */
 const LOOKS = new Set(['cue', 'size2', 'col.r', 'col.g', 'col.b', 'col2.r', 'col2.g', 'col2.b', 'hues', 'dense', 'glow', 'blink'].map((k) => `s.swarm.${k}`));
-const nodesOf = (l: ColourNode[]) => reader(new Map(l.map((n) => [n.id, n])));
+const nodesOf = (l: ColourNode[]) => reader(mapped(l));
 /** The particles that are wired into a scene, and those that these go by, which come first. */
 export const swarmsIn = (l: ColourNode[], id: string): { n: ColourNode; seen: boolean }[] => {
   const n = l.find((x) => x.id === id); if (!n || n.off || !SWARM_SOCKS.some((k) => n.ins?.[k])) return []; const r = nodesOf(l), out: { n: ColourNode; seen: boolean }[] = []; const add = (m: ColourNode, seen: boolean, deep: number) => { const had = out.find((x) => x.n === m); if (had) { had.seen ||= seen; return; } const p = deep < 6 && opt(m, 'of') >= OF.ends ? r.at(m, 'from', 'swarm') : undefined; if (p) add(p, false, deep + 1); if (!out.some((x) => x.n === m)) out.push({ n: m, seen }); };

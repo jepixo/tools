@@ -2,7 +2,7 @@ import type { ColourNode } from '../nodes';
 import type { Choice, Shader, Sock, SockKind } from '../shaders';
 import type { V3 } from '../fire/grid';
 import type { Lamp } from '../fire/look';
-import { LAMPS, bodyOf, cameraOf, learn, opt, plain, reader, type Timing } from '../fire/nodes';
+import { mapped, LAMPS, bodyOf, cameraOf, learn, opt, plain, reader, type Timing } from '../fire/nodes';
 import { cutOf, shirtOf, weigh } from './dress';
 import { body, missing, pose, ready, skin, type Moves } from './person';
 import { FORCE_KINDS, SHAPE_KINDS, type Force } from '../fire/solver';
@@ -68,7 +68,7 @@ learn(CLOTH_NODES);
 export const isClothPicture = (n?: ColourNode) => n?.kind === 'shade' && n.op === 'cloth';
 /** Cloth takes sixty steps for each second. */
 const RATE = 60;
-const nodesOf = (l: ColourNode[]) => reader(new Map(l.map((n) => [n.id, n]))), wires = (l: ColourNode[], n: ColourNode, k: string, many: number, op: string) => { const r = nodesOf(l); return count(many, (i) => r.at(n, `${k}${i}`, op)).filter((x): x is ColourNode => !!x); };
+const nodesOf = (l: ColourNode[]) => reader(mapped(l)), wires = (l: ColourNode[], n: ColourNode, k: string, many: number, op: string) => { const r = nodesOf(l); return count(many, (i) => r.at(n, `${k}${i}`, op)).filter((x): x is ColourNode => !!x); };
 /** What a simulation is made of, in the order the solver has it: sheets and ropes. */
 const ownOf = (l: ColourNode[], sim: ColourNode) => { const r = nodesOf(l); return count(PIECES, (i) => r.at(sim, `p${i}`, 'clothpiece') ?? r.at(sim, `p${i}`, 'clothrope')).filter((x): x is ColourNode => !!x); }, isRope = (n: ColourNode) => n.op === 'clothrope';
 export const clothOf = (l: ColourNode[], id: string) => { const n = l.find((x) => x.id === id); return n && !n.off ? nodesOf(l).at(n, 'sim', 'clothsim') ?? nodesOf(l).at(n, 'cloth', 'clothsim') : undefined; };

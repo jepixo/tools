@@ -2,7 +2,7 @@ import type { ColourNode } from '../nodes';
 import type { Dial } from '../model';
 import type { Choice, Shader, Sock, SockKind } from '../shaders';
 import { towards, type View } from '../fire/look';
-import { learn, lensBy, opt, reader, standsBy } from '../fire/nodes';
+import { learn, lensBy, mapped, opt, reader, standsBy } from '../fire/nodes';
 import type { Net } from '../render/scene';
 import { STILL, carries, degreesOf, goes, points, posed, skinned, times, turnedBy, undo, type Bone, type M34, type Pose } from './bones';
 import { FALLS } from './edit';
@@ -67,7 +67,7 @@ export const poseIn = (n: ColourNode, id: string): Pose => { const g = (k: strin
 
 /* ---------- working it out ---------- */
 export type List = ColourNode[];
-const maps = new WeakMap<List, Map<string, ColourNode>>(); export const mapOf = (l: List) => { let m = maps.get(l); if (!m) maps.set(l, (m = new Map(l.map((n) => [n.id, n])))); return m; };
+export const mapOf: (l: List) => Map<string, ColourNode> = mapped;
 const bare = (r: string) => r.split(':')[0], from = (l: List, n: ColourNode, id: string) => { const r = n.ins?.[id], m = r ? mapOf(l).get(bare(r)) : undefined; return m?.kind === 'shade' ? m : undefined; };
 const words = new WeakMap<object, number>(); let count = 0; const wordOf = (x: object) => { let k = words.get(x); if (!k) words.set(x, (k = ++count)); return k; };
 /** A mesh or a skeleton in a node, as a word that is short and changes with it. */
