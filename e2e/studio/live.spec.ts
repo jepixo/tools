@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
-import { ALL, at, enter, expect, press, reach, shut, test as base, type Size } from './kit';
+import { ALL, at, enter, expect as quick, press, reach, shut, test as base, type Size } from './kit';
 import { cameras, live } from './cameras';
 /* The live studio: nothing starts by itself, shots go on air the way they should, words change while they are seen, and what is recorded is what was shown. */
 
+const expect = quick.configure({ timeout: 60_000 });
 const test = base.extend<{ show: Page }>({ show: async ({ page }, use) => { await cameras(page); await page.addInitScript(reach); await page.addInitScript(`window.L=${live.toString()}`); await enter(page, 'live-studio'); await use(page); } });
 const L = <T,>(page: Page, fn: (l: any) => T) => page.evaluate(`(${fn.toString()})(window.L())`) as Promise<T>;
 const S = <T,>(page: Page, fn: (s: any) => T) => page.evaluate(`(${fn.toString()})(window.S())`) as Promise<T>;
@@ -25,6 +26,8 @@ at(ALL, () => {
   });
 });
 
+// Where there is no graphics card every picture is worked out by the processor, and two of these at once leave too little for either.
+test.describe.configure({ mode: 'default', timeout: 180_000 });
 test('every way from one shot to the next begins with the one and ends with the other', async ({ show: page }) => {
   await two(page); await L(page, (l) => l.goLive(l.shots[0].id, true)); await page.waitForTimeout(200); const wrong: string[] = []; page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
   const ways = await page.locator('.lv-ways button').evaluateAll((l) => l.length); expect(ways).toBeGreaterThan(15); await expect(page.locator('.lv-ways img[src^="data:"]')).toHaveCount(ways);
@@ -43,9 +46,9 @@ test('Cut and the way swap what is ready with what is on air, by key as well', a
 test('a title comes and goes over the shot, and its words change on air', async ({ show: page }) => {
   await two(page); await L(page, (l) => l.goLive(l.shots[1].id, true)); await page.getByRole('button', { name: 'Name', exact: true }).click(); await page.getByRole('switch', { name: 'Name 1 on air' }).click();
   // The red plate behind the first line.
-  const red = async () => { for (let x = 0.08; x < 0.5; x += 0.01) for (const y of [0.74, 0.77, 0.8]) if (near(await out(page, x, y), [224, 49, 49], 30)) return true; return false; }; await expect.poll(red, { timeout: 20_000 }).toBe(true);
+  const red = async () => { for (let x = 0.08; x < 0.5; x += 0.01) for (const y of [0.74, 0.77, 0.8]) if (near(await out(page, x, y), [224, 49, 49], 30)) return true; return false; }; await expect.poll(red, { timeout: 60_000 }).toBe(true);
   await page.getByRole('textbox', { name: 'Words in Name 1' }).first().fill('Somebody else'); await expect.poll(() => L(page, (l) => l.overs[0].project.texts[0].text)).toBe('Somebody else'); expect(await L(page, (l) => l.director.projectOf(l.overs[0].id).texts[0].text)).toBe('Somebody else');
-  await page.getByRole('switch', { name: 'Name 1 on air' }).click(); await expect.poll(red, { timeout: 20_000 }).toBe(false);
+  await page.getByRole('switch', { name: 'Name 1 on air' }).click(); await expect.poll(red, { timeout: 60_000 }).toBe(false);
 });
 test('changes can be held back until they are sent', async ({ show: page }) => {
   await two(page); await L(page, (l) => l.goLive(l.open, true)); await L(page, (l) => l.director.hold(true)); await S(page, (s) => s.onClip(s.project.clips[0].id, { x: 0.3 })); await page.waitForTimeout(200);
@@ -67,28 +70,28 @@ test('a stream goes out by WebRTC and arrives, and its key is kept nowhere', asy
   await two(page); await L(page, (l) => l.goLive(l.shots[1].id, true));
   // The service is a second connection in the same page.
   await page.evaluate(() => { const was = window.fetch; (window as any).got = {}; window.fetch = async (u: any, o: any) => { if (!String(u).includes('/whip')) return was(u, o); const g = (window as any).got; if (o.method === 'DELETE') { g.gone = true; return new Response(); } g.auth = o.headers.Authorization; const pc = (g.pc = new RTCPeerConnection()); pc.ontrack = (e) => { if (e.track.kind !== 'video') return; const v = (g.v = document.createElement('video')); v.muted = true; v.srcObject = new MediaStream([e.track]); void v.play(); }; await pc.setRemoteDescription({ type: 'offer', sdp: o.body }); await pc.setLocalDescription(await pc.createAnswer()); await new Promise<void>((r) => { if (pc.iceGatheringState === 'complete') r(); pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); setTimeout(r, 2000); }); return new Response(pc.localDescription!.sdp, { status: 201, headers: { Location: '/whip/1' } }); }; });
-  await L(page, (l) => { void l.outs.send('https://localhost/whip', 'test-key'); }); await expect.poll(() => L(page, (l) => l.outs.cast?.state), { timeout: 20_000 }).toBe('live'); expect(await page.evaluate(() => (window as any).got.auth)).toBe('Bearer test-key');
-  await expect.poll(() => page.evaluate(() => { const v = (window as any).got.v; if (!v?.videoWidth) return false; const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; const g = c.getContext('2d')!; g.drawImage(v, 0, 0); const p = g.getImageData(Math.round(c.width * 0.04), Math.round(c.height * 0.9), 1, 1).data; return Math.abs(p[0] - 185) < 40 && Math.abs(p[2] - 94) < 40; }), { timeout: 20_000 }).toBe(true);
+  await L(page, (l) => { void l.outs.send('https://localhost/whip', 'test-key'); }); await expect.poll(() => L(page, (l) => l.outs.cast?.state), { timeout: 60_000 }).toBe('live'); expect(await page.evaluate(() => (window as any).got.auth)).toBe('Bearer test-key');
+  await expect.poll(() => page.evaluate(() => { const v = (window as any).got.v; if (!v?.videoWidth) return false; const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; const g = c.getContext('2d')!; g.drawImage(v, 0, 0); const p = g.getImageData(Math.round(c.width * 0.04), Math.round(c.height * 0.9), 1, 1).data; return Math.abs(p[0] - 185) < 40 && Math.abs(p[2] - 94) < 40; }), { timeout: 60_000 }).toBe(true);
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain('test-key'); await L(page, (l) => l.outs.end()); await expect.poll(() => page.evaluate(() => (window as any).got.gone)).toBe(true);
 });
 test('a show is there again after a reload, with its cameras off', async ({ show: page }) => {
-  await two(page); await page.getByRole('button', { name: 'Name', exact: true }).click(); await S(page, (s) => s.setName('My show')); await page.waitForTimeout(400); await page.keyboard.press('Control+s'); await page.waitForTimeout(800); await page.reload(); await expect.poll(() => S(page, (s) => s?.name), { timeout: 20_000 }).toBe('My show');
+  await two(page); await page.getByRole('button', { name: 'Name', exact: true }).click(); await S(page, (s) => s.setName('My show')); await page.waitForTimeout(400); await page.keyboard.press('Control+s'); await page.waitForTimeout(800); await page.reload(); await expect.poll(() => S(page, (s) => s?.name), { timeout: 60_000 }).toBe('My show');
   await expect.poll(() => L(page, (l) => [l.shots.length, l.overs.length, l.sources.all.size, l.director.air])).toEqual([2, 1, 0, '']); expect(await page.evaluate(() => (window as any).asked)).toEqual([]);
   await L(page, (l) => { const a = [...l.director.assets.values()].find((x: any) => x.live); return l.wake(a); }); await expect.poll(() => L(page, (l) => l.sources.all.size)).toBe(1);
 });
 export type { Size };
 test('a green wall goes away, and the source keeps that on its next shot', async ({ show: page }) => {
   await L(page, (l) => l.camera()); await L(page, (l) => l.camera()); await L(page, (l) => l.camera()); await expect.poll(() => L(page, (l) => l.shots.length)).toBe(3); await L(page, (l) => l.goLive(l.shots[2].id, true)); await expect.poll(async () => near(await out(page, 0.04, 0.5), [31, 174, 75], 30)).toBe(true);
-  await L(page, (l) => l.green([...l.director.assets.values()].find((a: any) => a.id === l.shots[2].project.clips[0].asset), true)); await expect.poll(async () => near(await out(page, 0.04, 0.5), [0, 0, 0], 30), { timeout: 20_000 }).toBe(true); expect(near(await out(page, 0.5, 0.95), [59, 77, 143], 40)).toBe(true);
+  await L(page, (l) => l.green([...l.director.assets.values()].find((a: any) => a.id === l.shots[2].project.clips[0].asset), true)); await expect.poll(async () => near(await out(page, 0.04, 0.5), [0, 0, 0], 30), { timeout: 60_000 }).toBe(true); expect(near(await out(page, 0.5, 0.95), [59, 77, 143], 40)).toBe(true);
   for (const id of ['news', 'stage']) { await page.evaluate((id) => (window as any).L().addPlace(id), id); await page.waitForTimeout(300); } await expect.poll(() => L(page, (l) => l.shots.length)).toBe(5); expect(await L(page, (l) => l.shots.slice(3).map((s: any) => s.project.clips.at(-1).nodes?.some((n: any) => n.fx === 'chroma')))).toEqual([true, true]);
-  await L(page, (l) => l.goLive(l.shots[3].id, true)); await expect.poll(async () => { const c = await out(page, 0.04, 0.5); /* Blue wall, no green. */ return c[2] > c[0] + 25 && c[2] > c[1] + 15; }, { timeout: 20_000 }).toBe(true);
+  await L(page, (l) => l.goLive(l.shots[3].id, true)); await expect.poll(async () => { const c = await out(page, 0.04, 0.5); /* Blue wall, no green. */ return c[2] > c[0] + 25 && c[2] > c[1] + 15; }, { timeout: 60_000 }).toBe(true);
 });
 test('a camera flies through the 3D stage from one shot to the next', async ({ show: page }) => {
   for (let i = 1; i < 3; i++) { await L(page, (l) => l.addPlace('stage')); await expect.poll(() => L(page, (l) => l.shots.filter((s: any) => s.name.startsWith('3D stage')).length)).toBe(i); }
   expect(await L(page, (l) => l.shots.slice(-2).map((s: any) => s.project.clips[0].nodes.find((n: any) => n.op === 'firecam').v['s.firecam.round']))).toEqual([0, -26]);
   await L(page, (l) => { l.setLive({ way: { kind: 'move', long: 1 } }); l.goLive(l.shots.at(-2).id, true); }); await page.waitForTimeout(400); await L(page, (l) => l.director.bar(l.shots.at(-1).id, 0.5));
   // Half way the camera is half way round.
-  await expect.poll(() => L(page, (l) => Math.round(l.director.mid?.was?.clips.at(-1).nodes.find((n: any) => n.op === 'firecam').v['s.firecam.round'] ?? 0)), { timeout: 30_000 }).toBe(-13);
+  await expect.poll(() => L(page, (l) => Math.round(l.director.mid?.was?.clips.at(-1).nodes.find((n: any) => n.op === 'firecam').v['s.firecam.round'] ?? 0)), { timeout: 60_000 }).toBe(-13);
 });
 test('cameras that are asked for one right after the other all stay on', async ({ show: page }) => {
   await page.evaluate(async () => { const w = window as any; await w.L().camera(); await w.L().camera(); await w.L().camera(); }); await page.waitForTimeout(600); expect(await L(page, (l) => [...l.sources.all.values()].filter((s: any) => s.stream?.active).length)).toBe(3);
@@ -96,6 +99,6 @@ test('cameras that are asked for one right after the other all stay on', async (
 test('a scene in space that stands still is drawn once, and drawn anew when it is changed', async ({ show: page }) => {
   await L(page, (l) => l.addPlace('stage')); await expect.poll(() => L(page, (l) => l.shots.filter((s: any) => s.name.startsWith('3D stage')).length)).toBe(1); await L(page, (l) => l.goLive(l.shots.at(-1).id, true));
   // The wall of the stage is there, and stays there once the picture is kept.
-  const lit = async () => { const c = await out(page, 0.5, 0.2); return c[0] + c[1] + c[2]; }; await expect.poll(lit, { timeout: 40_000 }).toBeGreaterThan(60); await page.waitForTimeout(6000); expect(await lit()).toBeGreaterThan(60);
-  await L(page, (l) => { const s = l.shots.at(-1); l.write(s.id, (p: any) => ({ ...p, clips: p.clips.map((c: any, i: number) => (i ? c : { ...c, nodes: c.nodes.map((n: any) => (n.op === 'room3d' ? { ...n, v: { ...n.v, 's.room3d.bright': 0 } } : n)) })) })); }); await expect.poll(lit, { timeout: 40_000 }).toBeLessThan(40);
+  const lit = async () => { const c = await out(page, 0.5, 0.2); return c[0] + c[1] + c[2]; }; await expect.poll(lit, { timeout: 60_000 }).toBeGreaterThan(60); await page.waitForTimeout(6000); expect(await lit()).toBeGreaterThan(60);
+  await L(page, (l) => { const s = l.shots.at(-1); l.write(s.id, (p: any) => ({ ...p, clips: p.clips.map((c: any, i: number) => (i ? c : { ...c, nodes: c.nodes.map((n: any) => (n.op === 'room3d' ? { ...n, v: { ...n.v, 's.room3d.bright': 0 } } : n)) })) })); }); await expect.poll(lit, { timeout: 60_000 }).toBeLessThan(40);
 });
