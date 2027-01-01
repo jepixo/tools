@@ -9,6 +9,7 @@ import { Game, Store, check, type Stage } from '../../src/tools/video/game/play'
 import { STARTS, begun } from '../../src/tools/video/game/starts';
 import { Pad } from '../../src/tools/video/game/pad';
 import { mapOf, worldOf } from '../../src/tools/video/mesh/nodes';
+import { DRAW_, GLOSSY_ } from '../../src/tools/video/render/real';
 import type { ColourNode } from '../../src/tools/video/nodes';
 
 type V = Record<string, number | number[]>;
@@ -22,7 +23,7 @@ const play = async (x: Layer, store = new Store(), scene = 'scene') => { const s
 /** Runs steps of a script and gives what they print. */
 const run = async (body: string, rest = '') => { const p = await play(layer([thing('It', { pos: [0, 0, 0] }, { acts: 'c:s' }), code('c', `extends Node3D\n${rest}\nfunc _ready():\n${body.split('\n').map((l) => `\t${l}`).join('\n')}\n`)])); p.go(0.05); if (p.bad.length) throw new Error(p.bad.join('\n')); return p.said; };
 test.describe.configure({ mode: 'default' });
-test.beforeAll(async () => { await load(readFileSync('src/tools/video/physics/world.wasm')); drop.exact = true; });
+test.beforeAll(async () => { await load(readFileSync('src/tools/video/physics/world.wasm'), readFileSync('src/tools/video/paths/paths.wasm')); drop.exact = true; });
 
 test('the language counts, branches, loops and formats as Godot does', async () => {
   expect(await run('print(7 / 2, " ", 7 / 2.0, " ", 7 % 3, " ", 2 ** 3, " ", -7 / 2)')).toEqual(['3 3.5 1 8 -3']);
@@ -146,4 +147,14 @@ test('the games that come with it begin, can be steered, and say nothing wrong',
 test('particles wait for a game: a script lets them fly once, somewhere, or all the time', async () => {
   const p = await play(layer([FLOOR, thing('Box', { pos: [0, 0, 0] }, { acts: 'c:s' }), node('sh', 'fireshape'), node('Dust', 'swarm', { rate: 30 }, { shape: 'sh:h' }), code('c', 'extends Node3D\nvar t = 0.0\nfunc _ready():\n\t$"../Dust".emitting = false\nfunc _process(d):\n\tt += d\n\tif t > 0.5 and t - d <= 0.5:\n\t\t$"../Dust".burst(Vector3(1, 2, 3))\n\t\t$"../Dust".burst(Vector3(4, 5, 6))\n\tif t > 1 and t - d <= 1:\n\t\t$"../Dust".emitting = true\n')], { swarm: 'Dust:s' })), cue = () => p.nodes().find((n) => n.id === 'Dust')!.v['s.swarm.cue'], at = () => p.nodes().find((n) => n.id === 'sh')!.v['s.fireshape.pos.x'];
   p.go(0.2); expect(p.bad).toEqual([]); expect(cue()).toBe(0); p.go(0.5); expect(cue()).toBe(2); expect(at()).toBe(4); p.go(0.6); expect(cue()).toBe(-1); expect(p.bad).toEqual([]);
+});
+test('no drawing asks a device for more than 16 pictures', async () => {
+  const many = (s: string) => { const body = s.replace(/uniform[^;]*;/g, ''), all = new Set<string>(); for (const m of s.matchAll(/uniform (?:lowp |mediump |highp )?u?sampler\w+ ([^;]+);/g)) for (const n of m[1].split(',')) { const k = n.trim().replace(/\[.*/, ''); if (new RegExp(`\\b${k}\\b`).test(body)) all.add(k); } return all.size; }, on = [false, true];
+  for (const cloth of on) for (const rays of on) for (const small of on) for (const holed of on) for (const burns of on) for (const found of on) { if ((found && (!rays || holed)) || (cloth && rays)) continue; expect(many(DRAW_(cloth, rays, small, holed, burns, found)), JSON.stringify({ cloth, rays, small, holed, burns, found })).toBeLessThanOrEqual(16); } for (const burns of on) expect(many(GLOSSY_(burns))).toBeLessThanOrEqual(16);
+});
+test('one that goes after something walks round a wall, without a script and with one', async () => {
+  const wall = thing('Wall', { pos: [0, 0, 0], size: [8, 2, 0.4] }), foot = (id: string, v: V, ins: Record<string, string> = {}) => thing(id, { kind: 2, size: [0.6, 1.6, 0.6], ...v }, ins), p = await play(layer([FLOOR, wall, foot('Prey', { pos: [0, 0, 4] }), foot('Hunter', { pos: [1, 0, -4] }, { body: 'w:b' }), node('w', 'walker3d', { by: 2, near: 1, speed: 5 }, { after: 'Prey:t' })]));
+  p.go(0.8); expect(p.at('Hunter')![0]).toBeGreaterThan(2); expect(p.at('Hunter')![2]).toBeLessThan(0); p.go(2.2); const a = p.at('Hunter')!; expect(Math.hypot(a[0], a[2] - 4)).toBeLessThan(1.1); expect(p.bad).toEqual([]);
+  const q = await play(layer([FLOOR, wall, foot('Prey', { pos: [0, 0, 4] }), foot('Hunter', { pos: [-1, 0, -4] }, { body: 'w:b', acts: 'c:s' }), node('w', 'walker3d', { by: 1 }), code('c', 'extends CharacterBody3D\n@onready var agent = $NavigationAgent3D\nfunc _physics_process(d):\n\tagent.target_position = $"../Prey".global_position\n\tif agent.is_navigation_finished():\n\t\tvelocity = Vector3.ZERO\n\telse:\n\t\tvelocity = global_position.direction_to(agent.get_next_path_position()) * 5\n\tmove_and_slide()\n')]));
+  q.go(0.8); expect(q.bad).toEqual([]); expect(q.at('Hunter')![0]).toBeLessThan(-2); q.go(2.2); const b = q.at('Hunter')!; /* The prey stands in the way itself, so the way ends beside it. */ expect(Math.hypot(b[0], b[2] - 4)).toBeLessThan(1.8);
 });

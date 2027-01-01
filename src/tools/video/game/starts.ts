@@ -152,7 +152,7 @@ func _process(delta):
 \tnight -= delta
 \theat = maxf(heat - burns * delta, 0.0)
 \tfor log in get_children():
-\t\tif log.name.begins_with("Wood") and log.visible and log.global_position.distance_to(player.global_position) < 1.0:
+\t\tif log is Node3D and log.name.begins_with("Wood") and log.visible and log.global_position.distance_to(player.global_position) < 1.0:
 \t\t\tlog.hide()
 \t\t\tcarried += 1
 \tvar near = Vector2(player.global_position.x, player.global_position.z).length()

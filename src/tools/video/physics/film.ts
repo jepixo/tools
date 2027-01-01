@@ -10,6 +10,7 @@ import { HUNG, SPEED } from '../mesh/nodes';
 import { drop, type Falls, type Moved } from './falls';
 import { FORCES, JOINTS, RATES } from './nodes';
 import { armOf, camTurn, lead, pace, pillOf, wayOf, type Arm, type Look, type Steer, type Walk } from './walk';
+import { fetchPaths, groundOf, type Ground } from '../paths/paths';
 import { WIDE, fetchSolver, makeSolver, type Link, type News, type Q4, type Solver, type V3, type Walked } from './solver';
 
 /* Physics in a film. A film can be looked at anywhere and always has to show the same, while a solver only knows how to go on from where it is. So the things of a scene are let go where the layer begins, in even steps, and
@@ -96,7 +97,7 @@ export class Run {
 
   /** Begins at once, with a solver of its own. */ begin(s: Solver) { this.last = { moved: new Map(), motion: () => 0, given: this.play?.given }; this.start(s); } /** The nodes with what was changed in them just now. */ fresh() { return this.now(this.till); }
   private start(s: Solver) {
-    const l = this.now(this.from), w = (this.world = worldIn(l, this.scene)); this.s = s; this.recs = []; this.of.clear(); this.links = []; this.mine = []; this.calm = 0; this.pull = ''; this.hangs = false; this.riders.clear();
+    const l = this.now(this.from), w = (this.world = worldIn(l, this.scene)); this.s = s; this.recs = []; this.of.clear(); this.links = []; this.mine = []; this.calm = 0; this.pull = ''; this.hangs = false; this.riders.clear(); this.grounds.clear();
     const plans = this.plan(l, objectsOf(l, this.scene)), many = plans.reduce((q, x) => q + (x.split?.all.length ?? 1), 0) + (this.play ? 1500 : 0); void w;
     s.open(NONE, Math.max(64, many + 8), Math.min(60000, Math.max(4096, many * 24))); this.tune(l); this.enter(l, plans);
     this.arm = armOf(l, this.scene); this.tie(l); s.look(); if (this.arm) this.follow(l, 0); if (!this.times.length) { this.times = [this.from]; this.frames = [this.take()]; } this.done_ = 0;
@@ -230,8 +231,23 @@ export class Run {
   hits(id: string): Bump[] { const l = new Set(this.of.get(id) ?? []); let q = this.kept.get(id); if (!q) this.kept.set(id, (q = { n: 0, l: [] })); for (; q.n < this.bumps.length; q.n++) { const b = this.bumps[q.n]; if (l.has(b.a) || l.has(b.b)) q.l.push(b); } return q.l; }
   /** Moves a character for one step: as its script says, or as whoever plays or its sliders want it. */
   private walks(l: List, x: Rec) {
-    const W = x.walk!, s = this.s!, n = mapOf(l).get(x.id), b = n && reader(mapOf(l)).at(n, 'body', 'walker3d'); if (!b) return; if (W.own) { W.own = false; return; } const r = reader(mapOf(l)), steer = this.play && opt(b, 'by') === 0 ? this.play.steer(x.id) : undefined, pull = -r.v(this.world, 'pull')[1];
+    const W = x.walk!, s = this.s!, n = mapOf(l).get(x.id), b = n && reader(mapOf(l)).at(n, 'body', 'walker3d'); if (!b) return; if (W.own) { W.own = false; return; } const r = reader(mapOf(l)), by = opt(b, 'by'), steer = by === 2 ? this.hunts(l, x, b, r) : this.play && by === 0 ? this.play.steer(x.id) : undefined, pull = -r.v(this.world, 'pull')[1];
     const want = wayOf(r, b, W, steer ?? { ahead: r.f(b, 'ahead'), aside: r.f(b, 'aside'), jump: r.f(b, 'jump') > 0.5, fast: r.f(b, 'fast') }, this.eyeWay(l), pull, STEP), got = s.walk(W.i, want, STEP); this.walked(x, got, r.f(b, 'push') * len([want[0], 0, want[2]]));
+  }
+  /* ---------- finding the way ---------- */
+  private grounds = new Map<string, Ground | undefined>();
+  /** Where someone of this size can walk, over everything that stands still. It is worked out when it is first needed, and again after something was taken away or came. */
+  private ground(l: List, id: string): Ground | undefined {
+    const n = mapOf(l).get(id)!, b = reader(mapOf(l)).at(n, 'body', 'walker3d'), g = shapeOf(l, n), m = worldOf(l, n), half = g ? boundsOf(cloudOf(g).x, [0, 3, 6].map((e) => Math.hypot(m[e], m[e + 1], m[e + 2])) as V3).half : ([0.3, 0.9, 0.3] as V3), steep = b ? reader(mapOf(l)).f(b, 'steep') : 45, wide = Math.max(0.05, Math.max(half[0], half[2])), feet = { high: half[1] * 2, wide: Math.round(wide * 20) / 20 || 0.05, climb: Math.max(0.1, half[1] * 0.3), steep }, key = JSON.stringify(feet); if (this.grounds.has(key)) return this.grounds.get(key);
+    const p: number[] = [], t: number[] = []; for (const x of this.recs) { if (x.gone || x.kind !== 'still') continue; const o = mapOf(l).get(x.id), q = o && shapeOf(l, o); if (!q) continue; const c = cloudOf(q), M = worldOf(l, o), from = p.length / 3, flip = M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]) < 0; for (let i = 0; i < c.x.length; i += 3) for (let k = 0; k < 3; k++) p.push(M[k] * c.x[i] + M[3 + k] * c.x[i + 1] + M[6 + k] * c.x[i + 2] + M[9 + k]); const f = c.tris(); for (let i = 0; i < f.length; i += 3) t.push(from + f[i], from + f[i + (flip ? 2 : 1)], from + f[i + (flip ? 1 : 2)]); }
+    const made = groundOf(p, t, feet); this.grounds.set(key, made); return made;
+  }
+  /** The corners from a thing to a place. */ way(id: string, to: V3): { l: V3[]; whole: boolean } | undefined { const l = this.rest, at = this.where(id)?.pos, g = at && this.ground(l, id); return g && at ? g.way(at, to) : undefined; } /** Somewhere that it could walk to. */ some(id: string, r: number): V3 | undefined { return this.ground(this.rest, id)?.some(r); }
+  /** How one that goes after something wants to go now. */
+  private hunts(l: List, x: Rec, b: ColourNode, r: ReturnType<typeof reader>): Steer {
+    const W = x.walk!, still_: Steer = { ahead: 0, aside: 0, jump: false, fast: 0, to: [0, 0] }, n = r.at(b, 'after', 'object3d'); if (!n || n.off || (this.play && !this.one(n.id) && !mapOf(l).has(n.id))) return still_; const own = this.where(n.id), to = own ? own.pos : (Array.from(worldOf(l, n).slice(9, 12)) as V3), at = this.where(x.id)!.pos, flat = (p: V3) => Math.hypot(p[0] - at[0], p[2] - at[2]);
+    if (flat(to) <= r.f(b, 'near') && Math.abs(to[1] - at[1]) < 2) { W.path = undefined; W.holds = 0; return still_; } if (len([to[0] - at[0], to[1] - at[1], to[2] - at[2]]) > r.f(b, 'sees')) { W.path = undefined; return still_; }
+    if (!W.path || (W.holds = (W.holds ?? 0) - 1) <= 0) { W.path = this.ground(l, x.id)?.way(at, to).l ?? [to]; /* Not all of them in the same step. */ W.holds = 12 + (x.b % 7); } while (W.path.length > 1 && flat(W.path[0]) < 0.35) W.path.shift(); const c = W.path[0], d = flat(c); if (W.path.length === 1 && d < 0.1) return still_; return { ...still_, fast: r.f(b, 'fast'), to: [(c[0] - at[0]) / (d || 1), (c[2] - at[2]) / (d || 1)] };
   }
   private walked(x: Rec, got: Walked, push: number) { const W = x.walk!; W.v = got.speed; W.floor = got.floor; W.got = got; if (push > 0) for (const h of new Set(got.hits)) { const y = this.recs[this.mine[h]]; if (y?.kind !== 'free' || y.late > 0) continue; const S = this.s!.state, o = y.b * WIDE, d: V3 = [S[o] - got.pos[0], 0, S[o + 2] - got.pos[2]], m = len(d) || 1; this.s!.knock(y.b, d.map((q) => (q / m) * push * Math.min(4, y.mass) * 0.25) as V3, [S[o], S[o + 1], S[o + 2]]); } }
   /** The way the camera of the scene looks, in radians round. */
@@ -252,10 +268,10 @@ export class Run {
   /** What touches it now. */ touching(id: string): string[] { const x = this.one(id), out = new Set<string>(); if (x) for (const y of this.recs) if (!y.gone && y !== x && this.s!.touches(x.b, y.b)) out.add(y.id); if (x?.walk?.got) for (const h of x.walk.got.hits) { const n = this.nameAt(h); if (n && n !== id) out.add(n); } return [...out]; }
   ray(from: V3, to: V3, except?: string, sees = 0x7fff, areas = false) { const x = except ? this.one(except) : undefined, h = this.s!.ray(from, to.map((q, i) => q - from[i]) as V3, sees, x?.b ?? -1, areas), id = h && this.nameAt(h.body); return h && id ? { id, at: h.at, up: h.up } : undefined; }
   /** The thing a body of the solver belongs to. */ nameAt(b: number): string | undefined { const i = this.mine[b]; return i === undefined ? undefined : this.recs[i]?.id; }
-  remove(id: string) { for (const i of this.of.get(id) ?? []) { const x = this.recs[i]; if (x.gone) continue; this.links = this.links.filter((q) => { void q; return true; }); this.s!.drop(x.b); this.mine[x.b] = undefined as never; x.gone = true; } this.of.delete(id); this.struck.delete(id); this.inside.clear(); }
-  /** Takes in things that were added to the nodes. */ join(l: List, ids: string[], speed?: V3, spin?: V3) { const all = new Set(ids), things = objectsOf(l, this.scene).filter((n) => all.has(n.id)); if (!things.length) return; const on = things.filter((n) => !this.of.has(n.id)); this.enter(l, this.plan(l, on), speed, spin); this.s!.look(); const [a, b] = this.frames, f = this.take(); if (a && b) { const wide = (g: Float32Array) => { const h = f.slice(), had = g.length - (this.arm ? 7 : 0); h.set(g.subarray(0, had)); if (this.arm) h.set(g.subarray(g.length - 7), h.length - 7); return h; }; this.frames = [wide(a), wide(b)]; this.memo = undefined; } }
+  remove(id: string) { for (const i of this.of.get(id) ?? []) { const x = this.recs[i]; if (x.gone) continue; if (x.kind === 'still') this.grounds.clear(); this.links = this.links.filter((q) => { void q; return true; }); this.s!.drop(x.b); this.mine[x.b] = undefined as never; x.gone = true; } this.of.delete(id); this.struck.delete(id); this.inside.clear(); }
+  /** Takes in things that were added to the nodes. */ join(l: List, ids: string[], speed?: V3, spin?: V3) { const all = new Set(ids), things = objectsOf(l, this.scene).filter((n) => all.has(n.id)); if (!things.length) return; const on = things.filter((n) => !this.of.has(n.id)); this.enter(l, this.plan(l, on), speed, spin); if (on.some((n) => this.one(n.id)?.kind === 'still')) this.grounds.clear(); this.s!.look(); const [a, b] = this.frames, f = this.take(); if (a && b) { const wide = (g: Float32Array) => { const h = f.slice(), had = g.length - (this.arm ? 7 : 0); h.set(g.subarray(0, had)); if (this.arm) h.set(g.subarray(g.length - 7), h.length - 7); return h; }; this.frames = [wide(a), wide(b)]; this.memo = undefined; } }
   /** Something is moved by a script from now on, and all that hangs on it with it. */
-  touched(l: List, id: string) { for (const x of this.recs) { if (x.gone || x.moves || x.part || x.kind === 'free' || x.kind === 'walker') continue; const n = mapOf(l).get(x.id); if (!n || !behind(l, n).has(id)) continue; x.moves = true; if (x.kind !== 'still') continue; const i = this.recs.indexOf(x), shape = this.form(l, n, x.how, x.was, false); this.s!.drop(x.b); this.mine[x.b] = undefined as never; x.kind = 'led'; x.b = this.add(l, x, shape, false); this.mine[x.b] = i; this.s!.look(); } }
+  touched(l: List, id: string) { for (const x of this.recs) { if (x.gone || x.moves || x.part || x.kind === 'free' || x.kind === 'walker') continue; const n = mapOf(l).get(x.id); if (!n || !behind(l, n).has(id)) continue; x.moves = true; if (x.kind !== 'still') continue; this.grounds.clear(); const i = this.recs.indexOf(x), shape = this.form(l, n, x.how, x.was, false); this.s!.drop(x.b); this.mine[x.b] = undefined as never; x.kind = 'led'; x.b = this.add(l, x, shape, false); this.mine[x.b] = i; this.s!.look(); } }
   /** The camera that follows something. */ get chase() { return this.arm; }
   has(id: string) { return this.of.has(id); } nameOf(rec: number) { return this.recs[rec]?.id; } heaviness(rec: number) { const x = this.recs[rec]; return x?.kind === 'free' ? x.mass : 0; }
 }
@@ -302,7 +318,7 @@ const setOf = (raw: Layer): Set_ => {
 const pool: Solver[] = []; const give = (r: Run) => { const s = r.leave(); if (s) pool.push(s); };
 const borrow = (r: Run): Solver | undefined => { if (!pool.length) { const old = [...kept.values()].filter((x) => x !== r && !x.idle).sort((a, b) => a.used - b.used)[0]; if (old) give(old); } return pool.pop(); };
 /** Fetches the solver. `bytes` stands in for that in tests. */
-export const ready = async (bytes?: BufferSource) => { await fetchSolver(bytes); while (pool.length < 3) pool.push(await makeSolver()); drop.at = at; drop.mark = mark; drop.lay = laid; };
+export const ready = async (bytes?: BufferSource, paths?: BufferSource) => { await Promise.all([fetchSolver(bytes), (!bytes || paths) && fetchPaths(paths).catch((e) => console.warn(e))]); while (pool.length < 3) pool.push(await makeSolver()); drop.at = at; drop.mark = mark; drop.lay = laid; };
 
 /** Milliseconds that one picture of the player may wait for physics, and those that are taken from idle moments. */
 const LIVE = 14, SPARE = 6; let rests = 0, waits = 0, counting = 0, timer: ReturnType<typeof setTimeout> | undefined; const wanted = new Map<Run, number>(), idle = typeof document !== 'undefined';
