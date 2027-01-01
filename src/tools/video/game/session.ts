@@ -10,6 +10,7 @@ import { sceneIn } from '../render/nodes';
 import { deskOf, type Reels } from '../sound';
 import { opt, reader } from '../fire/nodes';
 import { mapOf } from '../mesh/nodes';
+import { GNode, GNode3 } from './api';
 import { DOES } from './nodes';
 import { Pad } from './pad';
 import { Game, Store, plays, sceneOf, type Stage } from './play';
@@ -54,6 +55,8 @@ export class Session {
   }
   /** What values begin with, as their nodes say. */ private firsts = new Map<string, number>(); private first() { const o = new Map<string, number>(); for (const c of [...this.project.clips, ...this.project.texts]) for (const n of (c as { nums?: ColourNode[] }).nums ?? []) if (n.num === 'value' && n.say?.name) o.set(n.say.name, n.v['u.value.first'] ?? 0); return o; }
 
+  /** What is in the game right now, for whoever looks for a mistake. */
+  facts() { const list: { id: string; name: string; kind: string; deep: number; at?: number[]; off?: boolean }[] = [], go = (n: GNode, deep: number) => { if (list.length > 400) return; list.push({ id: n.$id || `${deep}/${n.name}/${list.length}`, name: n.name, kind: (n as unknown as { $is: string }).$is, deep, ...(n instanceof GNode3 && { at: [n.global_position.x, n.global_position.y, n.global_position.z], off: !n.visible }) }); for (const k of n.$kids) go(k, deep + 1); }; for (const g of this.games) go(g.root, 0); return { fps: this.show.fps, dots: this.engine.quality, time: this.engine.clock.t, step: this.games.reduce((a, g) => a + g.took, 0), moving: this.games.reduce((a, g) => a + g.run.awake, 0), list, values: [...this.store.values] }; }
   /** After every picture. */
   private drawn() {
     if (!this.show.ready || this.show.paused || this.show.end) return; const now = performance.now(), dt = now - this.last; this.last = now; this.pad.read(); this.fresh(); if (dt > 500) return; this.times.push(dt); if (this.times.length < 45) return; const l = [...this.times].sort((a, b) => a - b), middle = l[l.length >> 1]; this.times = []; const fps = Math.round(1000 / middle); for (const g of this.games) g.fps = fps; if (fps !== this.show.fps) this.tell({ fps });

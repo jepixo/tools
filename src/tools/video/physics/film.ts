@@ -89,6 +89,7 @@ export class Run {
   constructor(raw: Layer, readonly scene: string, readonly key: string, readonly play?: Play) {
     this.raw = raw; this.alive = aliveIn(raw); const l = this.now(startOf(raw)), w = worldIn(l, scene); this.from = startOf(raw) + Math.max(0, reader(mapOf(l)).f(w, 'start'));
   }
+  /** How many things are in motion. */ get awake() { const S = this.s?.state; return S ? this.recs.filter((x) => !x.gone && x.kind === 'free' && S[x.b * WIDE + 13] > 0.5).length : 0; }
   get till() { return this.times.at(-1) ?? this.from; } get idle() { return !this.s; }
   /** The nodes at a moment, as if nothing fell. */
   private now(t: number): List { const p = this.play; if (!this.alive.size && this.rest && (!p || p.version === this.told_)) return this.rest; const was = busy; busy = this; try { let l = this.alive.size || !this.plain ? (this.plain = fullOf(still(this.raw as Item & Layer, t))) : this.plain; if (p) { this.told_ = p.version; l = p.edit(l); } return (this.rest = l); } finally { busy = was; } }

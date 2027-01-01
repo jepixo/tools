@@ -1,0 +1,70 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { IconBox, IconBrush, IconCode, IconCube, IconFileMusic, IconFolder, IconLink, IconMovie, IconPhoto, IconPlus, IconStack2, IconTrash, IconX } from '@tabler/icons-react';
+import { cx } from '../../../ui';
+import { openMenu, type Acts } from '../../media/Ctx';
+
+import type { PaneProps } from '../../media/panes';
+import { Tree, TreeSearch, type TreeRow } from '../../media/Tree';
+import { opt } from '../fire/nodes';
+import type { Asset } from '../model';
+import { askModels } from '../mesh/Models';
+import { Goal, Sect, change } from '../mesh/Props';
+import { mapOf } from '../mesh/nodes';
+import { solid, tell, useDesk3, useSolid } from '../mesh/solid';
+import { calledOf, everythingIn } from '../mesh/work';
+import { create, remove, rename, scriptsIn } from '../script/files';
+import { useStudio } from '../studio';
+import { SIGNALS, gameOf, rulesFor } from './acts';
+import { useLive } from './live';
+import { DOES } from './nodes';
+import { play } from './deck';
+
+const bare = (r?: string) => r?.split(':')[0] ?? '';
+/* ---------- signals and groups ---------- */
+/** What happens to the chosen thing, and which functions hear of it. A connection is a rule like any other, so the nodes and the rules show it too. */
+export const SignalsBody: React.FC<PaneProps> = () => {
+  const desk = useDesk3(), ui = useSolid((d) => d.ui), [open, setOpen] = useState(''), [to, setTo] = useState(''), [func, setFunc] = useState(''), [group, setGroup] = useState(''); useSolid((d) => d.draft); const l = desk.nodes(), m = mapOf(l), n = m.get(ui.active); useEffect(() => { setOpen(''); }, [ui.active]);
+  if (!desk.home || n?.op !== 'object3d') return <p className="ms-note p3-empty">Choose a thing to see what can happen to it.</p>;
+  const g = gameOf(l, desk.home.scene), rules = rulesFor(l, desk.home.scene, n.id).filter((x) => bare(x.n.ins?.a) === n.id && DOES[opt(x.n, 'does')] === 'Run a function'), groups = (n.say?.groups ?? '').split(',').map((x) => x.trim()).filter(Boolean), all = [...new Set(everythingIn(l, desk.home.scene).flatMap((x) => (x.say?.groups ?? '').split(',').map((y) => y.trim())).filter(Boolean))], tidy = calledOf(n).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''), set = (x: string[]) => { desk.run('game.group_set', { names: x.join(', ') }); };
+  const show = (id: string, name: string) => { const s = m.get(bare(m.get(id)?.ins?.acts)); if (s) desk.s.show('script3d', { file: s.id, at: name }); };
+  return <div className="p3-body gd-dock"><Sect name="Signals" id="gdsig">{SIGNALS.map(([k, about, when]) => { const mine = rules.filter((x) => opt(x.n, 'when') === when); return <div key={k} className="gd-sig"><div><span><code>{k}</code><small>{about}</small></span><button type="button" className="ms-ico" aria-label={`Connect ${k}`} data-tip="Connect" aria-expanded={open === k} onClick={() => { setOpen(open === k ? '' : k); setTo(n.id); setFunc(`_on_${tidy || 'thing'}_${k}`); }}><IconLink size={16} /></button></div>
+      {mine.map((x) => { const on = bare(x.n.ins?.on) || n.id, name = x.n.say?.name ?? ''; return <p key={x.n.id}><button type="button" onClick={() => show(on, name)}>{m.get(on) ? calledOf(m.get(on)!) : 'Gone'} <code>{name}</code></button><button type="button" aria-label="Disconnect" data-tip="Disconnect" onClick={() => change(desk, (w) => { w.wire(g!.id, x.k); w.drop([x.n.id]); })}><IconX size={13} /></button></p>; })}
+      {open === k && <form onSubmit={(e) => { e.preventDefault(); desk.run('game.signal_connect', { signal: k, to: to || n.id, function: func }); setOpen(''); setTimeout(() => show(to || n.id, func), 60); }}><Goal desk={desk} label="Tells" value={to || n.id} fit={(x) => x.op === 'object3d'} onChange={(id) => setTo(id || n.id)} /><label className="p3-line"><span>Function</span><input type="text" value={func} spellCheck={false} onChange={(e) => setFunc(e.target.value.replace(/\W/g, '_'))} onKeyDown={(e) => e.stopPropagation()} /></label><button type="submit" className="ms-btn is-main">Connect</button></form>}</div>; })}</Sect>
+    <Sect name="Groups" id="gdgrp"><div className="gd-chips">{groups.map((x) => <button key={x} type="button" aria-label={`Take out of ${x}`} data-tip="Take it out" onClick={() => set(groups.filter((y) => y !== x))}>{x}<IconX size={12} /></button>)}{!groups.length && <small>In no group yet. A script finds all of a group with get_tree().get_nodes_in_group("enemies").</small>}</div>
+      <form className="gd-row" onSubmit={(e) => { e.preventDefault(); const x = group.trim().replace(/,/g, ' '); if (x && !groups.includes(x)) set([...groups, x]); setGroup(''); }}><input className="ms-field" value={group} list="gdgroups" placeholder="enemies" aria-label="New group" onChange={(e) => setGroup(e.target.value)} onKeyDown={(e) => e.stopPropagation()} /><datalist id="gdgroups">{all.filter((x) => !groups.includes(x)).map((x) => <option key={x} value={x} />)}</datalist><button type="submit" className="ms-ico" aria-label="Add" disabled={!group.trim()}><IconPlus size={17} /></button></form></Sect></div>;
+};
+
+/* ---------- files ---------- */
+interface File_ extends TreeRow { icon: React.ReactNode; kind: 'folder' | 'scene' | 'script' | 'asset' | 'stuff'; id?: string; a?: Asset }
+const KINDS: [string, string, (a: Asset) => boolean, React.ReactNode][] = [['img', 'Pictures', (a) => a.kind === 'image', <IconPhoto size={16} />], ['snd', 'Sounds', (a) => a.kind === 'audio', <IconFileMusic size={16} />], ['vid', 'Videos', (a) => a.kind === 'video', <IconMovie size={16} />]];
+/** Everything the game is made of: its scenes, scripts, materials, pictures and sounds, in folders. */
+export const FilesBody: React.FC<PaneProps> = ({ opt: o }) => {
+  const s = useStudio(), desk = useDesk3(), open = useSolid((d) => d.open), find = ((o.find as string) ?? '').trim().toLowerCase(), here = s.trail.at(-1)?.id ?? '', l = desk.home?.layer.nodes; useSolid((d) => d.draft);
+  const rows = useMemo(() => {
+    const out: File_[] = [], folder = (key: string, name: string, kids: File_[]) => { const l_ = find ? kids.filter((x) => x.name.toLowerCase().includes(find)) : kids; if (find && !l_.length) return; out.push({ key, depth: 0, name, icon: <IconFolder size={16} />, kind: 'folder', count: l_.length }); if (find || (open[`f:${key}`] ?? true)) out.push(...l_); };
+    folder('scenes', 'Scenes', [{ id: '', name: 'Main' }, ...(s.root.lines ?? [])].map((x): File_ => ({ key: `scene/${x.id}`, id: x.id, depth: 1, name: x.name, icon: <IconStack2 size={16} />, kind: 'scene' })));
+    folder('scripts', 'Scripts', desk.home ? scriptsIn(desk).map((x): File_ => ({ key: `script/${x.id}`, id: x.id, depth: 1, name: x.name, icon: <IconCode size={16} />, kind: 'script' })) : []);
+    folder('stuffs', 'Materials', (l ?? []).filter((n) => n.op === 'stuff3d').map((n): File_ => ({ key: `stuff/${n.id}`, id: n.id, depth: 1, name: n.name ?? 'Material', icon: <IconBrush size={16} />, kind: 'stuff' })));
+    for (const [k, name, is, icon] of KINDS) { const a = s.assets.filter((x) => !x.hidden && is(x)); if (a.length || k !== 'vid') folder(k, name, a.map((x): File_ => ({ key: `asset/${x.id}`, id: x.id, a: x, depth: 1, name: x.name, icon, kind: 'asset' }))); } return out;
+  }, [l, s.root.lines, s.assets, open, find]); // eslint-disable-line react-hooks/exhaustive-deps
+  const press = (r: File_) => { if (r.kind === 'folder') tell({ open: { ...solid().open, [`f:${r.key}`]: !(open[`f:${r.key}`] ?? true) } }); else if (r.kind === 'scene') { if (r.id === here) return; if (r.id) s.openLine(r.id); else s.closeLine(''); } else if (r.kind === 'script') s.show('script3d', { file: r.id }); else if (r.kind === 'stuff') desk.run('material.assign', { name: r.id! }); };
+  const script = (r: File_) => scriptsIn(desk).find((x) => x.id === r.id), acts = (r: File_, name: () => void): Acts => (r.kind === 'scene' ? [{ name: 'Open', run: () => press(r) }, { name: 'Play this scene', run: () => play(s, r.id!) }, ...(r.id ? [{ name: 'Rename', run: name }, { name: 'Duplicate', run: () => s.copyLine(r.id!) }, null, { name: 'Delete', bad: true, run: () => s.dropLine(r.id!) }] : [])] : r.kind === 'script' ? [{ name: 'Open', run: () => press(r) }, { name: 'Rename', run: name }, null, { name: 'Delete', bad: true, run: () => { const x = script(r); if (x) remove(desk, x); } }] : r.kind === 'stuff' ? [{ name: 'Put on what is chosen', run: () => press(r) }, { name: 'Rename', run: name }] : r.kind === 'asset' ? [{ name: 'Show in the library', run: () => s.show('library') }] : []);
+  return <Tree rows={rows} label="Files" high={s.compact ? 40 : 28} look={(r) => ({ open: !!find || (open[`f:${r.key}`] ?? true), on: r.kind === 'scene' && r.id === here, className: cx(r.kind === 'folder' && 'is-board'), icon: <span className="im-kind">{r.icon}</span> })} onPress={press} onOpen={(r, on) => tell({ open: { ...solid().open, [`f:${r.key}`]: on } })} acts={acts} onTwice={() => true}
+    onName={(r, to) => { if (r.kind === 'scene' && r.id) s.renameLine(r.id, to); if (r.kind === 'script') { const x = script(r); if (x) rename(desk, x, to.replace(/\.\w+$/, '')); } if (r.kind === 'stuff') change(desk, (w) => w.update(r.id!, { name: to })); }} carries={() => 0} over={() => null} onDrop={() => undefined} none={<p className="ms-note im-none">No file has that name.</p>} />;
+};
+export const FilesHead: React.FC<PaneProps> = ({ opt: o, set }) => { const s = useStudio(), desk = useDesk3(); return <><TreeSearch className="p3-search" value={(o.find as string) ?? ''} label="Search the files" onChange={(find) => set({ find })} /><button type="button" className="ms-ico" aria-label="New file" data-tip="New" onClick={(e) => openMenu(e, [{ name: 'Scene', icon: <IconStack2 size={17} />, run: () => s.addLine() }, { name: 'Game script', icon: <IconCode size={17} />, run: () => s.show('script3d', { file: create(desk, 'gd') }) }, { name: 'Material', icon: <IconBrush size={17} />, run: () => { desk.run('material.new'); } }, null, { name: 'Model from a file', icon: <IconCube size={17} />, run: askModels }, { name: 'Pictures and sounds', icon: <IconBox size={17} />, run: () => s.show('library') }], 'New')}><IconPlus size={17} /></button></>; };
+
+/* ---------- output and looking for mistakes ---------- */
+const TABS = ['Output', 'Errors', 'Speed', 'Live'] as const; type Tab = (typeof TABS)[number];
+export const OutHead: React.FC<PaneProps> = ({ opt: o, set }) => { const l = useLive(), log = l.show?.log ?? [], bad = log.reduce((a, x) => a + (x.bad ? x.many : 0), 0), now = (o.tab as Tab) ?? 'Output'; return <><div className="gd-outs" role="tablist">{TABS.map((t) => <button key={t} type="button" role="tab" aria-selected={t === now} onClick={() => set({ tab: t })}>{t}{t === 'Errors' && bad > 0 && <i>{bad}</i>}</button>)}</div><span className="is-end" />{(now === 'Output' || now === 'Errors') && <button type="button" className="ms-ico" aria-label="Clear" data-tip="Clear" disabled={!log.length} onClick={() => l.session?.clear()}><IconTrash size={17} /></button>}</>; };
+const useFacts = (on: boolean) => { const l = useLive(), [f, setF] = useState<ReturnType<NonNullable<typeof l.session>['facts']>>(), s = l.on ? l.session : undefined; useEffect(() => { if (!on || !s) { setF(undefined); return; } const go = () => setF(s.facts()); go(); const t = setInterval(go, 250); return () => clearInterval(t); }, [on, s]); return f; };
+const Speed: React.FC = () => {
+  const f = useFacts(true), [l, setL] = useState<number[]>([]); useEffect(() => { if (f) setL((x) => [...x.slice(-119), f.fps]); else setL([]); }, [f]); if (!f) return <p className="is-hint">Play the game to see how fast it runs.</p>; const top = Math.max(60, ...l);
+  return <div className="gd-speed"><dl>{[['Pictures a second', f.fps || '…'], ['Sharpness', `${Math.round(f.dots * 100)}%`], ['Physics, rules and scripts', `${f.step.toFixed(1)} ms`], ['Things', f.list.length], ['In motion', f.moving], ['Played for', `${Math.floor(f.time)} s`]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><svg viewBox="0 0 120 40" preserveAspectRatio="none" aria-label="Pictures a second over the last 30 seconds"><path d={`M0 ${40 - (30 / top) * 38}H120`} className="is-line" /><polyline points={l.map((y, i) => `${120 - l.length + i},${40 - (y / top) * 38}`).join(' ')} /></svg></div>;
+};
+const Live_: React.FC = () => { const f = useFacts(true); if (!f) return <p className="is-hint">Play the game to see everything in it while it runs, and the values it keeps.</p>; return <div className="gd-live"><table><tbody>{f.values.map(([k, v]) => <tr key={k} className="is-value"><th>{k}</th><td>{typeof v === 'number' ? Math.round(v * 100) / 100 : v}</td></tr>)}{f.list.map((x) => <tr key={x.id} className={cx(x.off && 'is-off')}><th style={{ paddingInlineStart: 8 + x.deep * 14 }}>{x.name} <code>{x.kind}</code></th><td>{x.at?.map((q) => q.toFixed(1)).join('  ')}</td></tr>)}</tbody></table></div>; };
+export const OutBody: React.FC<PaneProps> = ({ opt: o }) => {
+  const s = useStudio(), desk = useDesk3(), l = useLive(), now = (o.tab as Tab) ?? 'Output', log = (l.show?.log ?? []).filter((x) => now !== 'Errors' || x.bad), box = React.useRef<HTMLDivElement>(null); useEffect(() => { if (now === 'Output' || now === 'Errors') box.current?.scrollTo(0, 1e9); }, [log.length, now]);
+  const where = (said: string) => { const m = /^(.*?)[:,] line (\d+)/i.exec(said); if (!m) return; const x = scriptsIn(desk).find((q) => q.name === m[1] || q.name === `${m[1]}.gd`); if (x) s.show('script3d', { file: x.id, line: Number(m[2]) }); };
+  return <div ref={box} className="gs-log" role="log">{now === 'Speed' ? <Speed /> : now === 'Live' ? <Live_ /> : <>{log.map((x, i) => <p key={i} className={cx(x.bad && 'is-bad')} onDoubleClick={() => where(x.said)}>{x.said}{x.many > 1 && <small>{x.many}</small>}</p>)}{!log.length && <p className="is-hint">{now === 'Errors' ? 'What goes wrong in scripts stands here. Press one twice to go to its line.' : 'What scripts print stands here while the game runs, and what goes wrong in them.'}</p>}</>}</div>;
+};
