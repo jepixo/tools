@@ -30,3 +30,13 @@ Crea música, o corta, limpia y mezcla grabaciones. Empieza con una canción hec
 - **Mode**, arriba a la derecha, coloca teclas, ratón y paneles como en FL Studio, Ableton Live, Pro Tools o Logic Pro.
 
 Abre y guarda archivos MIDI. **Export** escribe WAV, MP3 y otros formatos.
+
+## Estudio 3D
+
+Modela, crea esqueletos, anima y renderiza en un solo lugar. Todo lo que hay en la escena es también un nodo que puedes abrir, conectar y mover en el tiempo.
+
+- Tab pasa a los puntos, aristas y caras de una malla. Arrastra con la rueda pulsada, o con dos dedos, para mirar alrededor.
+- **Outliner** muestra lo que hay en la escena y **Properties** todo sobre lo que elegiste.
+- **Script** ejecuta Python o Blood. Python se descarga la primera vez, unos 6 MB.
+
+Abre y guarda GLB, OBJ y STL.
