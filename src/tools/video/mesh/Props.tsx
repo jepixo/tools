@@ -1,4 +1,4 @@
-import React, { useState, useSyncExternalStore } from 'react';
+import React, { useRef, useState, useSyncExternalStore } from 'react';
 import { WORDS } from './words';
 import { IconArmchair, IconBone, IconCamera, IconCameraCog, IconChevronDown, IconChevronUp, IconCode, IconCone, IconDots, IconEye, IconEyeOff, IconLink, IconPlus, IconPrinter, IconSphere, IconSquareRotated, IconTool, IconTopologyStar3, IconTriangleSquareCircle, IconWind, IconWorld, IconX } from '@tabler/icons-react';
 import { cx } from '../../../ui';
@@ -19,6 +19,7 @@ import { Num, menuOf } from './menus';
 import { countOf, type V3 } from './mesh';
 import { chainOf, mapOf } from './nodes';
 import { onSolid, solid, tell, useDesk3, useSolid, type Desk3 } from './solid';
+import { PICTURES, shelf } from './commands';
 import { askFront } from './ViewPanel';
 import { PLAIN_CODE } from './nodes';
 import { scriptOf } from '../script/node';
@@ -135,7 +136,13 @@ const Material: TabOf['Body'] = ({ desk, n }) => {
     <div className="p3-row">{last < 4 && <button type="button" className="ms-btn" onClick={() => { setSlot(last + (at(last) ? 1 : 0)); }}><IconPlus size={14} />Slot</button>}{edit && <button type="button" className="ms-btn" onClick={() => desk.run('mesh.assign_material', { slot })}>Assign</button>}</div>
     <div className="p3-line"><span>Material</span><Select<string> label="Material" value={m?.id ?? ''} items={[['', 'None'], ...mats.map((x) => [x.id, calledMat(x)] as const)]} onChange={(id) => (id ? desk.run('material.assign', { name: id, slot }) : desk.run('material.clear', { slot }))} /></div>
     <div className="p3-row"><button type="button" className="ms-btn" onClick={() => desk.run('material.new', { slot, like: 'Plain' })}><IconPlus size={14} />New</button><button type="button" className="ms-btn" onClick={(e) => openMenu(e, STUFFS.map((k) => ({ name: k.name, run: () => { desk.run('material.new', { slot, like: k.name }); } })), 'Start from')}>Start from</button></div>
-    {m && <Sect name="Surface" side={<span className="p3-tools"><button type="button" aria-label="Open in the nodes" data-tip="Open in the nodes" onClick={() => { desk.s.setColour({ node: m.id }); desk.s.show('nodes', { mode: 'nodes' }); }}><IconTopologyStar3 size={15} /></button></span>}><label className="p3-line"><span>Name</span><input type="text" value={m.name ?? ''} spellCheck={false} onChange={(e) => change(desk, (w) => w.update(m.id, { name: e.target.value || undefined }), `mat${m.id}`)} onKeyDown={(e) => e.stopPropagation()} /></label><Form desk={desk} n={m} only={['col', 'metal', 'rough', 'bend', 'clear', 'tint', 'coat', 'fuzz', 'silk', 'glowc', 'glow']} /></Sect>}</>;
+    {m && <Sect name="Surface" side={<span className="p3-tools"><button type="button" aria-label="Open in the nodes" data-tip="Open in the nodes" onClick={() => { desk.s.setColour({ node: m.id }); desk.s.show('nodes', { mode: 'nodes' }); }}><IconTopologyStar3 size={15} /></button></span>}><label className="p3-line"><span>Name</span><input type="text" value={m.name ?? ''} spellCheck={false} onChange={(e) => change(desk, (w) => w.update(m.id, { name: e.target.value || undefined }), `mat${m.id}`)} onKeyDown={(e) => e.stopPropagation()} /></label><Picture desk={desk} m={m} slot={slot} /><Form desk={desk} n={m} only={['col', ...(m.ins?.pic ? ['many', 'cut'] : []), 'metal', 'rough', 'bend', 'clear', 'tint', 'coat', 'fuzz', 'silk', 'glowc', 'glow']} /></Sect>}</>;
+};
+/** What is on a material: a picture or a film of the library, one from this device, or a pattern that nodes make. */
+const Picture: React.FC<{ desk: Desk3; m: ColourNode; slot: number }> = ({ desk, m, slot }) => {
+  const file = useRef<HTMLInputElement>(null), n = m.ins?.pic ? mapOf(desk.nodes()).get(bare(m.ins.pic)) : undefined, many = nodeValue(m, 's.stuff3d.many') || 1, cut = nodeValue(m, 's.stuff3d.cut') > 0.5, put = (from: string, id = '') => { desk.run('material.picture', { from, file: id, many, cut, slot }); }, files = desk.s.assets.filter((a) => a.kind === 'image' || a.kind === 'video');
+  const load = async (f?: File) => { if (!f) return; const [a] = await desk.s.take([f], false); if (!a) return; if (!shelf.files.some((x) => x.id === a.id)) shelf.files = [...shelf.files, { id: a.id, name: a.name }]; put('File', a.id); };
+  return <div className="p3-line"><span>Picture</span><button type="button" className="ms-btn p3-pic" onClick={(e) => openMenu(e, [{ name: 'Open a picture or film', run: () => file.current?.click() }, ...files.map((a) => ({ name: a.name, run: () => put('File', a.id) })), ...PICTURES.slice(1, -1).map((k) => ({ name: k, run: () => put(k) })), ...(n ? [{ name: 'Take it off', run: () => put('None') }] : [])], 'Picture')}>{n ? n.name ?? 'Nodes' : 'None'}</button><input ref={file} type="file" hidden accept="image/*,video/*" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ''; }} /></div>;
 };
 const calledMat = (m: ColourNode) => m.name ?? 'Material';
 const AXES = ['x', 'y', 'z'] as const;

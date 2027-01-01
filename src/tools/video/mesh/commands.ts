@@ -1,6 +1,7 @@
 import { LAMPS, opt } from '../fire/nodes';
 import { WORDS } from './words';
 import { named, type ColourNode } from '../nodes';
+import { bare } from '../shade';
 import { FABRICS } from '../cloth/fabrics';
 import { fabricNode } from '../cloth/presets';
 import { STUFFS, matterNode } from '../render/presets';
@@ -153,6 +154,16 @@ cmd('object.modifier_apply', 'Apply Modifier', 'Modifier', O, [WHICH], 'Works a 
 const slotOf = (k: number) => (k > 1 ? `stuff${k}` : 'stuff'), SLOT = i('slot', 'Slot', 1, 1, 4);
 export const READY = ['Plain', ...STUFFS.map((x) => x.name)];
 cmd('material.new', 'New Material', 'Material', ANY, [pick('like', 'Start as', READY), SLOT, text('name', 'Name')], 'Gives what is chosen a new material.', (w, a) => { const ready = STUFFS.find((x) => x.name === a.like), n = w.add('stuff3d', {}, { ...(ready ? matterNode(ready) : {}), name: w.free(a.name || ready?.name || 'Material') }); if (ready) w.update(n.id, { v: matterNode(ready).v! }); let used = false; for (const o of w.chosen) if (o.op === 'object3d' && !isEmpty(o)) { w.wire(o.id, slotOf(a.slot), `${n.id}:m`); used = true; } if (!used) { w.nodes = w.nodes.filter((x) => x.id !== n.id); fail(w, 'Choose a mesh first.'); } });
+/** The pictures and films of the project, for commands that are told a name. Whoever has the project keeps it up to date. */
+export const shelf: { files: { id: string; name: string }[] } = { files: [] };
+/** Pictures that nodes make: what they are called, and the node. */
+const MADE: Record<string, string> = { Checker: 'checker', Brick: 'brick', Noise: 'noise', Cells: 'voronoi', Waves: 'wave', Gradient: 'gradient' };
+export const PICTURES = ['File', ...Object.keys(MADE), 'None'];
+cmd('material.picture', 'Picture on a Material', 'Material', ANY, [pick('from', 'Picture', PICTURES), text('file', 'File'), f('many', 'Repeats', 1, 0.01, 200), b('cut', 'Cut away what is see-through'), SLOT], 'Puts a picture or a film of the library on the material of what is chosen, or a pattern that nodes make. A mesh that is not unwrapped gets it from six sides, a metre a picture.', (w, a) => {
+  const o = w.active, k = slotOf(a.slot); if (o?.op !== 'object3d' || isEmpty(o)) { fail(w, 'Choose a mesh first.'); return; } let m = w.node(bare(o.ins?.[k])); const old = m?.ins?.pic; if (a.from === 'None') { if (m && old) { w.wire(m.id, 'pic'); dropLoose(w, [bare(old)!]); } return; }
+  let ref: string; if (a.from === 'File') { const name = a.file.trim().toLowerCase(), x = shelf.files.find((q) => q.id === a.file) ?? shelf.files.find((q) => q.name.toLowerCase() === name) ?? shelf.files.find((q) => q.name.toLowerCase().replace(/\.[^.]+$/, '') === name); if (!x) { fail(w, name ? `There is no picture ${a.file} in the library.` : 'Say which file.'); return; } const n = w.add('', {}, { kind: 'source', op: undefined, asset: x.id, name: x.name }); w.update(n.id, { v: { 's.fit': 2 } }); ref = n.id; } else ref = `${w.add(MADE[a.from], {}, { name: w.free(a.from) }).id}:col`;
+  if (!m) { m = w.add('stuff3d', {}, { name: w.free('Material') }); w.wire(o.id, k, `${m.id}:m`); } w.wire(m.id, 'pic', ref); w.update(m.id, (n) => ({ ...n, v: { ...n.v, 's.stuff3d.many': a.many, 's.stuff3d.cut': a.cut ? 1 : 0 } })); if (old) dropLoose(w, [bare(old)!]);
+});
 cmd('material.assign', 'Use Material', 'Material', ANY, [text('name', 'Material'), SLOT], 'Gives what is chosen a material that is there already.', (w, a) => { const m = w.nodes.find((x) => x.op === 'stuff3d' && (x.id === a.name || x.name === a.name)); if (!m) { fail(w, `There is no material ${a.name}.`); return; } for (const o of w.chosen) if (o.op === 'object3d') w.wire(o.id, slotOf(a.slot), `${m.id}:m`); });
 cmd('material.clear', 'Remove Material', 'Material', ANY, [SLOT], 'Takes the material off.', (w, a) => { for (const o of w.chosen) if (o.op === 'object3d') { const r = o.ins?.[slotOf(a.slot)]; w.wire(o.id, slotOf(a.slot)); if (r) dropLoose(w, [r.split(':')[0]]); } });
 
