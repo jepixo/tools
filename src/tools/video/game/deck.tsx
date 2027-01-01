@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { IconBolt, IconBox, IconBulb, IconDeviceGamepad2, IconFlame, IconPhoto, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconPlus, IconRun, IconSearch, IconSettings, IconShape, IconX } from '@tabler/icons-react';
 import { cx } from '../../../ui';
@@ -11,12 +11,11 @@ import { useStudio, type Studio } from '../studio';
 import { worldFor } from '../physics/acts';
 import { gameFor, gameOf } from './acts';
 import { ADDITIONS, seek, type Addition } from './additions';
-import { halt, live, start, useLive } from './live';
+import { ask, halt, live, start, useBox, useLive } from './live';
 import { ACTIONS } from './pad';
 import { keysOf } from './play';
 
 /** What stands around the panels of the Game Studio: the buttons that play, the scenes, the list of what can be added, and the settings of the whole game. */
-type Box = '' | 'add' | 'set'; let box: Box = ''; const subs = new Set<() => void>(); export const ask = (b: Box) => { box = b; subs.forEach((f) => f()); }; const useBox = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => box);
 const here = (s: Studio) => s.trail.at(-1)?.id ?? '';
 export const play = (s: Studio, scene: string) => { s.engine.pause(); if (live().on) halt(); s.show('play'); setTimeout(() => start(scene), 0); };
 
