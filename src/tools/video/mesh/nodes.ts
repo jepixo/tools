@@ -2,12 +2,12 @@ import type { ColourNode } from '../nodes';
 import type { Dial } from '../model';
 import type { Choice, Shader, Sock, SockKind } from '../shaders';
 import { towards, type View } from '../fire/look';
-import { learn, lensBy, mapped, opt, reader, standsBy } from '../fire/nodes';
+import { hidesBy, learn, lensBy, mapped, opt, reader, solidsBy, SPEED, type Hide } from '../fire/nodes';
 import type { Net } from '../render/scene';
 import { STILL, carries, degreesOf, goes, points, posed, skinned, times, turnedBy, undo, type Bone, type M34, type Pose } from './bones';
 import { FALLS } from './edit';
 import { MAKES, making, turnedRound } from './make';
-import { EMPTY, countOf, cross, joined, len, placed, sub, unit, type Mesh, type V3 } from './mesh';
+import { EMPTY, countOf, cross, drawn, joined, len, placed, sub, unit, type Mesh, type V3 } from './mesh';
 import { bentBy, bumped, casts, combined, fewer, mirrored, rounder, rows, shadeByAngle, smooth, chooseAll, softened, strewn, subdivide, thicker, triangles, waves, wired, wrapped } from './mods';
 import { weld } from './edit';
 import { scripted } from '../script/node';
@@ -142,14 +142,28 @@ export const chainOf = (l: List, n: ColourNode): { base?: ColourNode; mods: Colo
 /** What a camera in the scene sees. Its picture is as high as film of 24 mm. */
 export const lensOf = (l: List, n: ColourNode): View => { const m = worldOf(l, n), x = unit([m[0], m[1], m[2]]), y = unit([m[3], m[4], m[5]]), z = unit([m[6], m[7], m[8]]); return { eye: [m[9], m[10], m[11]], x, y, z: [-z[0], -z[1], -z[2]], tall: 12 / Math.max(1, reader(mapOf(l)).f(n, 'lens')) }; };
 lensBy(lensOf);
-/** What a thing is for fire and water, which know balls, boxes, tubes, rings and cones: a mesh is the box round it. Sheets are slabs under what is seen of them. */
-export const SPEED = ['x', 'y', 'z'].map((k) => `s.object3d.goes.${k}`);
-standsBy((l, n) => {
-  const kind = opt(n, 'kind'), m = worldOf(l, n), size = [0, 3, 6].map((i) => len([m[i], m[i + 1], m[i + 2]]) || 1e-9) as V3, axes = [0, 3, 6].map((i, k) => [m[i] / size[k], m[i + 1] / size[k], m[i + 2] / size[k]]) as [V3, V3, V3], turn = degreesOf(...axes), r = reader(mapOf(l)), flat = kind === 5 || kind === 6; let half: V3, mid: V3 = [0, flat ? -0.03 : 0, 0];
-  if (kind === 8) { const g = shapeOf(l, n), v = g?.dense?.net.x ?? g?.mesh.v; if (!v?.length) return undefined; const a: V3 = [Infinity, Infinity, Infinity], b: V3 = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < v.length; i++) { const k = i % 3; if (v[i] < a[k]) a[k] = v[i]; if (v[i] > b[k]) b[k] = v[i]; } half = a.map((q, i) => Math.max(1e-3, ((b[i] - q) / 2) * size[i])) as V3; mid = a.map((q, i) => (q + b[i]) / 2) as V3; }
-  else { const s = r.v(n, 'size').map((q, i) => Math.max(1e-3, (Math.abs(q) * size[i]) / 2)) as V3; half = kind === 4 ? [s[0] * (1 - r.f(n, 'hole')), s[1], s[2] * (1 - r.f(n, 'hole'))] : [s[0], flat ? 0.03 : s[1], s[2]]; }
-  return { shape: { kind: (['ball', 'box', 'tube', 'ring', 'cone'] as const)[[1, 0, 2, 4, 3, 1, 2, 1, 1][kind]], pos: goes(m, mid), turn, size: half, soft: 0, rough: 0, grain: 1, pace: 0 }, vel: SPEED.map((k) => n.v[k] ?? 0) as V3 };
-});
+export { SPEED };
 /** Everything that stands in a scene, in the order it was put there: objects, skeletons and cameras. */
 export const standsIn = (l: List, id: string): ColourNode[] => { const n = mapOf(l).get(id); return [...new Set(Object.entries(n?.ins ?? {}).filter(([k]) => /^t\d+$/.test(k) || k === 'eye').sort(([a], [b]) => Number(a.slice(1)) - Number(b.slice(1)) || 0).map(([, r]) => mapOf(l).get(bare(r))))].filter((x): x is ColourNode => !!x && ['object3d', 'rig3d', 'cam3d'].includes(x.op!)); };
 export { FALLS, STILL, degreesOf, goes, points, times, undo, countOf, type Bone, type M34, type Mesh, type V3 };
+const fits = new WeakMap<Mesh, { kind: 'ball' | 'box' | 'tube' | 'ring' | 'cone'; mid: V3; half: V3; /** It says all there is to say. */ sure: boolean }>();
+/** The plain shape that fits a mesh best. Simulations collide with shapes, and not with every triangle. */
+const fitOf = (m: Mesh, base?: number) => { let f = fits.get(m); if (f) return f; const lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9], n = m.v.length; for (let i = 0; i < n; i++) { const k = i % 3; lo[k] = Math.min(lo[k], m.v[i]); hi[k] = Math.max(hi[k], m.v[i]); } const mid = lo.map((x, k) => (x + hi[k]) / 2) as V3, half = lo.map((x, k) => Math.max(5e-4, (hi[k] - x) / 2)) as V3; let round = n > 3 * 11, tube = n > 3 * 11, box = true, ring = n > 3 * 23 && half[0] > half[1] * 1.5 && Math.abs(half[0] / half[2] - 1) < 0.03; const far = half[0] - half[1]; for (let i = 0; i < n && (round || tube || box || ring); i += 3) { if (ring && Math.abs(Math.hypot(Math.hypot(m.v[i] - mid[0], m.v[i + 2] - mid[2]) - far, m.v[i + 1] - mid[1]) / half[1] - 1) > 0.08) ring = false; const x = (m.v[i] - mid[0]) / half[0], y = (m.v[i + 1] - mid[1]) / half[1], z = (m.v[i + 2] - mid[2]) / half[2], flat = Math.hypot(x, z); if (Math.abs(Math.hypot(x, y, z) - 1) > 0.05) round = false; if (flat < 0.94 && Math.abs(y) < 0.97) tube = false; if (flat > 1.06) tube = false; if ([x, y, z].filter((q) => Math.abs(q) > 0.97).length < (half.some((h) => h < 1e-3) ? 1 : 2)) box = false; }
+  f = round ? { kind: 'ball', mid, half, sure: true } : ring || base === 8 ? { kind: 'ring', mid, half: [half[0] - half[1], half[1], half[2] - half[1]], sure: true } : base === 7 ? { kind: 'cone', mid, half, sure: true } : { kind: tube ? 'tube' : 'box', mid, half, sure: tube || box }; fits.set(m, f); return f; };
+const plainOf = (l: List, n: ColourNode, g: Mesh) => { const { base, mods } = opt(n, 'kind') === 8 ? chainOf(l, n) : { base: undefined, mods: [] as ColourNode[] }; return fitOf(g, base && !base.mesh && !mods.some((m) => !['geobevel', 'geosub', 'geoshade'].includes(m.op!)) ? opt(base, 'kind') : undefined); };
+/** One that is too dense for a mesh, as the points of its net. */
+const skins = new WeakMap<Dense, Mesh>(), skinOf = (d: Dense): Mesh => { let m = skins.get(d); if (!m) skins.set(d, (m = { ...EMPTY, v: d.net.x as unknown as number[] })); return m; };
+solidsBy((l, n, thick) => {
+  const got = shapeOf(l, n), g = got?.dense ? skinOf(got.dense) : got?.mesh; if (!g?.v.length) return undefined; const { kind, mid: mid_, half: half_ } = plainOf(l, n, g), sheet = thick && half_[1] < 0.002, half: V3 = sheet ? [half_[0], 0.03, half_[2]] : half_, mid: V3 = sheet ? [mid_[0], mid_[1] - 0.03, mid_[2]] : mid_, m = worldOf(l, n), x: V3 = [m[0], m[1], m[2]], y: V3 = [m[3], m[4], m[5]], z: V3 = [m[6], m[7], m[8]], s = [len(x), len(y), len(z)], pos = points(m, mid), c = unit(cross(unit(x), unit(y)));
+  return { kind, pos: [pos[0] + m[9], pos[1] + m[10], pos[2] + m[11]], turn: degreesOf(unit(x), unit(y), c), size: half.map((h, k) => Math.max(5e-4, h * s[k])) as V3 };
+});
+/** Points spread over the skin of a mesh, each as a share of three corners. */
+interface Spread { at: Uint32Array; share: Float32Array; n: number }
+const spreads = new WeakMap<object, Spread | null>(), hides = new WeakMap<Mesh, { is: string; hide: Hide }>(), ROOM = 40000;
+const spread = (g: Mesh, scale: number): Spread | null => { const key = g.f, had = spreads.get(key); if (had !== undefined) return had; const d = drawn(g), { tris, x } = d; let area = 0; const size = (t: number) => { const [a, b, c] = [tris[t] * 4, tris[t + 1] * 4, tris[t + 2] * 4], u: V3 = [x[b] - x[a], x[b + 1] - x[a + 1], x[b + 2] - x[a + 2]], w: V3 = [x[c] - x[a], x[c + 1] - x[a + 1], x[c + 2] - x[a + 2]]; return { u: len(u) * scale, w: len(w) * scale, e: len(sub(u, w)) * scale, area: (len(cross(u, w)) / 2) * scale * scale }; }; for (let t = 0; t < tris.length; t += 3) area += size(t).area; const step = Math.max(0.022, Math.sqrt(area / ROOM) * 1.4); if (step > 0.06 || !(area > 0)) { spreads.set(key, null); return null; }
+  const at: number[] = [], share: number[] = []; for (let t = 0; t < tris.length; t += 3) { const q = size(t), k = Math.max(1, Math.min(400, Math.ceil(Math.max(q.u, q.w, q.e) / step))); for (let i = 0; i < k; i++) for (let j = 0; j < k - i; j++) { const a = (i + 1 / 3) / k, b = (j + 1 / 3) / k; at.push(tris[t], tris[t + 1], tris[t + 2]); share.push(1 - a - b, a, b); } } const out = at.length / 3 > ROOM * 3 ? null : { at: Uint32Array.from(at), share: Float32Array.from(share), n: at.length / 3 }; spreads.set(key, out); return out; };
+hidesBy((l, n) => {
+  const g = shapeOf(l, n)?.mesh; if (!g?.f.length || plainOf(l, n, g).sure) return undefined; const m = worldOf(l, n), s = [0, 3, 6].map((i) => Math.hypot(m[i], m[i + 1], m[i + 2])), is = Array.from(m, (q) => q.toFixed(5)).join(), had = hides.get(g); if (had?.is === is) return had.hide; const p = spread(g, Math.max(...s)); if (!p) return undefined;
+  /* Ways turn with the thing, and lean where it is stretched. */ const d = drawn(g), x = new Float32Array(p.n * 3), w = new Float32Array(p.n * 3), c0 = cross([m[3], m[4], m[5]], [m[6], m[7], m[8]]), c1 = cross([m[6], m[7], m[8]], [m[0], m[1], m[2]]), c2 = cross([m[0], m[1], m[2]], [m[3], m[4], m[5]]), turn = c0[0] * m[0] + c0[1] * m[1] + c0[2] * m[2] < 0 ? -1 : 1; for (let i = 0; i < p.n; i++) { const a: V3 = [0, 0, 0], f: V3 = [0, 0, 0]; for (let e = 0; e < 3; e++) { const q = p.at[i * 3 + e] * 4, k = p.share[i * 3 + e]; for (let r = 0; r < 3; r++) { a[r] += d.x[q + r] * k; f[r] += d.face[q + r] * k; } } const o = points(m, a), v = unit([0, 1, 2].map((r) => turn * (c0[r] * f[0] + c1[r] * f[1] + c2[r] * f[2])) as V3); for (let r = 0; r < 3; r++) { x[i * 3 + r] = o[r] + m[9 + r]; w[i * 3 + r] = v[r]; } }
+  const hide: Hide = { x, n: w, firm: Uint32Array.from({ length: p.n }, (_, i) => i), rough: 0.5 }; hides.set(g, { is, hide }); return hide;
+});

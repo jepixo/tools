@@ -3,7 +3,7 @@ import type { ColourNode } from '../nodes';
 import type { Ask, Shot } from '../fire/fires';
 import type { Card, Tex } from '../fire/grid';
 import { turned } from '../fire/look';
-import { kinOf, bodyOf, opt } from '../fire/nodes';
+import { kinOf, bodyOf, markOf, opt } from '../fire/nodes';
 import { CLOTH, ClothWork } from '../cloth/cloths';
 import { Fine } from '../cloth/fine';
 import { stitchOf, WEAVES } from '../cloth/look';
@@ -45,7 +45,7 @@ export class SceneWork implements Work {
   constructor(private card: Card) { this.renderer = new Renderer(card.g, small()); }
   get steps() { return this.made; } get away() { return !!this.cloth?.away; } get said() { return this.cloth?.said; } get held() { return !!this.cloth?.held; }
   /** How far water and fire are, each by itself, and what they were made of. */ private at = { water: 0, fire: 0 }; private made_ = { water: '', fire: '' }; private graph?: unknown;
-  private partsOf(l: ColourNode[], q: Ask) { const at = q.moving ? q.at(q.from) : l, u = waterIn(at, q.step.id), f = fireIn(at, q.step.id), of = (id?: string) => (id ? JSON.stringify([kinOf(at, id).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins]), q.moving ?? 0]) : ''); return { water: of(u?.sim.id), fire: of(f?.id) }; }
+  private partsOf(l: ColourNode[], q: Ask) { const at = q.moving ? q.at(q.from) : l, u = waterIn(at, q.step.id), f = fireIn(at, q.step.id), of = (id?: string) => (id ? JSON.stringify([kinOf(at, id).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, markOf(n.mesh)]), q.moving ?? 0]) : ''); return { water: of(u?.sim.id), fire: of(f?.id) }; }
   reset(now?: Parameters<Work['reset']>[0]) {
     this.made = 0; this.cloth?.reset(); this.swarms?.reset(); const own = now && this.partsOf(now.l, now.q), stays = (k: 'water' | 'fire') => !!own && !!own[k] && own[k] === this.made_[k] && this.at[k] <= now!.want;
     if (!stays('water')) { this.water?.reset(); this.at.water = 0; } if (!stays('fire')) { this.blaze?.reset(); this.at.fire = 0; } this.skinned = this.drawing = undefined; this.skinnedAt = -1;

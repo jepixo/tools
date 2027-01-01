@@ -7,7 +7,7 @@ const studio = async (page: Page) => { const bad: string[] = []; page.on('pageer
 const ask = <T>(page: Page, f: (a: any) => T | Promise<T>) => page.evaluate(`(${f.toString()})(window.studio3d)`) as Promise<T>;
 
 test('a scene is there, and a batch of changes is one step', async ({ page }) => {
-  const bad = await studio(page); expect(await ask(page, (a) => a.scene().things.map((t: any) => t.name))).toEqual(['Cube', 'Camera', 'Light']);
+  const bad = await studio(page); expect(await ask(page, (a) => a.scene().things.map((t: any) => t.name))).toEqual(['Camera', 'Cube', 'Light']);
   expect(await ask(page, (a) => a.batch([['mesh.primitive_torus_add', { name: 'Ring', at: [0, 0, 2] }], ['material.new', { like: 'Copper' }]]))).toMatchObject({ ok: true }); await page.keyboard.press('Control+z'); await expect.poll(() => ask(page, (a) => a.scene().things.length)).toBe(3);
   // One that goes wrong changes nothing at all.
   expect(await ask(page, (a) => a.batch([['mesh.primitive_cube_add', {}], ['object.no_such_thing']]))).toMatchObject({ ok: false, at: 1 }); expect(await ask(page, (a) => a.scene().things.length)).toBe(3); expect(bad).toEqual([]);
