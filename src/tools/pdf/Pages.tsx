@@ -10,7 +10,7 @@ import { useResult } from '../parts/files';
 import { pdfTrouble } from '../parts/pdfPages';
 import { More, Num, numberIn } from '../parts/quick';
 import { Select } from '../parts/Select';
-import { CutFrame } from '../image/Crop';
+import { CutFrame } from '../image/Crop.tsx';
 import { inside, type Cut } from '../image/crop';
 import { Grid, paintPage, soon, usePdf, type Pdf } from './Grid';
 import { lift } from './lift';

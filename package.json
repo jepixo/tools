@@ -1,6 +1,6 @@
 {
   "name": "jepixo-tools",
-  "version": "0.2.6",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "i18n:check": "node src/i18n/check.mjs",
     "test:e2e": "playwright test --project=e2e",
-    "test:stress": "playwright test --project=stress --workers=1"
+    "test:stress": "playwright test --project=stress --workers=1",
+    "test:worker": "tsc -p worker && node --test worker/test.mjs"
   },
   "dependencies": {
     "@fontsource/abril-fatface": "^5.3.1",
@@ -32,9 +33,11 @@
     "diff": "^9.0.0",
     "docx": "^9.18.0",
     "esbuild": "^0.28.2",
+    "firebase": "^13.5.1",
     "gifenc": "^1.0.3",
     "gifuct-js": "^2.1.2",
     "heic2any": "^0.0.4",
+    "jose": "^6.3.1",
     "jszip": "^3.10.2",
     "lucide-react": "^1.94.0",
     "pdf-lib": "^1.17.1",
@@ -55,6 +58,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261229.1",
     "@playwright/test": "^1.66.1",
     "@types/diff": "^7.0.2",
     "@types/pixelmatch": "^5.2.6",
@@ -62,7 +66,9 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "miniflare": "^5.20261217.1",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "wrangler": "^4.177.0"
   }
 }

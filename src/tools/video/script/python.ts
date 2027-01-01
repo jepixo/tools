@@ -4,7 +4,7 @@ import type { Session } from './session';
 
 /** Real Python, the usual one, which runs in the page. It is only fetched when somebody runs a script in it: about 6 MB, kept by the browser afterwards. Libraries such as numpy come from the Pyodide project when a script asks for them. */
 interface Py { runPython: (code: string, o?: { globals?: unknown; filename?: string }) => unknown; runPythonAsync: (code: string) => Promise<unknown>; loadPackagesFromImports: (code: string, o?: { messageCallback?: (m: string) => void }) => Promise<unknown>; registerJsModule: (name: string, m: object) => void; setStdout: (o: { batched: (s: string) => void }) => void; setStderr: (o: { batched: (s: string) => void }) => void; setInterruptBuffer: (b: unknown) => void; globals: { get: (k: string) => unknown }; version: string }
-const VERSION = '314.0.8', HOME = new URL(`python-${VERSION}/`, document.baseURI).href;
+const VERSION = '314.0.8', HOME = new URL(`python-${VERSION}/`, new URL(import.meta.env.BASE_URL, location.origin)).href;
 let py: Promise<Py> | undefined, now: Session | undefined, until = 0;
 /** The first few lines of every script: the studio as a module, with every command under its own name and everything in the scene as a thing with a place, a turn and points. */
 const STUDIO = `

@@ -176,9 +176,9 @@ export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>;
 };
 
 /** The line that shows the time. It never shows behind the names on the left. On a phone it stays in the middle and the timeline runs under it. */
-export const Playhead: React.FC<{ clock: Clock; scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; centred?: boolean; playing: boolean }> = ({ clock, scroller, pps, pad, head, centred, playing }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const before = useRef(pps);
+export const Playhead: React.FC<{ clock: Clock; scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; centred?: boolean; playing: boolean; /** Optional live readout shown inside the playhead cap (e.g. seconds or frame). */ label?: (t: number) => string }> = ({ clock, scroller, pps, pad, head, centred, playing, label }) => {
+  const ref = useRef<HTMLDivElement>(null), cap = useRef<HTMLElement>(null);
+  const before = useRef(pps), fmt = useRef(label); fmt.current = label;
   useEffect(() => {
     const box = scroller.current; if (!box) return;
     // Zooming keeps the playhead where it was on the screen.
@@ -186,14 +186,15 @@ export const Playhead: React.FC<{ clock: Clock; scroller: React.RefObject<HTMLDi
     before.current = pps;
     const place = () => {
       const x = clock.t * pps;
+      if (cap.current && fmt.current) cap.current.textContent = fmt.current(clock.t);
       if (centred) { if (Math.abs(box.scrollLeft - x) > 1) { box.scrollLeft = x; delete box.dataset.hand; } return; }
       if (ref.current) ref.current.style.transform = `translateX(${head + pad + x}px)`;
       const seen = pad + x - box.scrollLeft, room = box.clientWidth - head;
       if (playing && (seen > room - 24 || seen < 0)) box.scrollLeft = pad + x - 60;
     };
     place(); return clock.sub(place);
-  }, [clock, scroller, pps, pad, head, centred, playing]);
-  return <><div ref={ref} className={cx('ms-playhead', centred && 'is-centred')} aria-hidden><i /></div>{head > 0 && !centred && <div className="ms-behind" aria-hidden><i style={{ width: head }} /></div>}</>;
+  }, [clock, scroller, pps, pad, head, centred, playing, label]);
+  return <><div ref={ref} className={cx('ms-playhead', centred && 'is-centred', !!label && 'has-label')} aria-hidden><i ref={cap} /></div>{head > 0 && !centred && <div className="ms-behind" aria-hidden><i style={{ width: head }} /></div>}</>;
 };
 
 const css = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
@@ -233,6 +234,24 @@ export const Zoom: React.FC<{ pps: number; min: number; max: number; label: stri
   return <input className="ms-zoom" type="range" aria-label={label} data-tip={label} min={0} max={1} step={0.005} value={p} style={{ '--p': p } as React.CSSProperties} onChange={(e) => onChange(min * (max / min) ** Number(e.target.value))} />;
 };
 
-/** A number that is taken over when you are done typing. */
-export const Count: React.FC<{ label: string; value: number; min: number; max: number; onChange: (n: number) => void }> = ({ label, value, min, max, onChange }) => <input key={value} className="ms-field ms-count" inputMode="decimal" aria-label={label} defaultValue={value} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = String(value); e.currentTarget.blur(); } }} onBlur={(e) => { const n = Number(e.target.value.replace(',', '.')); if (Number.isFinite(n) && n > 0) { const v = clamp(n, min, max); e.target.value = String(v); if (v !== value) onChange(v); } else e.target.value = String(value); }} />;
+/** A number that can be dragged horizontally to scrub (Shift for 10×), stepped with arrows, or clicked to type. */
+export const Count: React.FC<{ label: string; value: number; min: number; max: number; step?: number; onChange: (n: number) => void }> = ({ label, value, min, max, step = 1, onChange }) => {
+  const ref = useRef<HTMLInputElement>(null);
+  const drag = useRef<{ x: number; v: number; moved: boolean } | null>(null);
+  useEffect(() => { if (ref.current && document.activeElement !== ref.current) ref.current.value = String(value); }, [value]);
+  return (
+    <input ref={ref} className="ms-field ms-count" inputMode="decimal" aria-label={label} defaultValue={value}
+      onPointerDown={(e) => { if (e.button || document.activeElement === e.currentTarget) return; drag.current = { x: e.clientX, v: value, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={(e) => { const s = drag.current; if (!s) return; const dx = e.clientX - s.x; if (!s.moved && Math.abs(dx) < 3) return; s.moved = true; const v = clamp(s.v + Math.round(dx / 2) * step * (e.shiftKey ? 10 : 1), min, max); e.currentTarget.value = String(v); if (v !== value) onChange(v); }}
+      onPointerUp={(e) => { const s = drag.current; drag.current = null; if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); if (s?.moved) e.currentTarget.blur(); }}
+      onPointerCancel={(e) => { drag.current = null; if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); }}
+      onFocus={(e) => { if (!drag.current?.moved) e.currentTarget.select(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        else if (e.key === 'Escape') { e.currentTarget.value = String(value); e.currentTarget.blur(); }
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = clamp(value + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1), min, max); e.currentTarget.value = String(v); onChange(v); }
+      }}
+      onBlur={(e) => { const n = Number(e.target.value.replace(',', '.')); if (Number.isFinite(n) && n > 0) { const v = clamp(n, min, max); e.target.value = String(v); if (v !== value) onChange(v); } else e.target.value = String(value); }} />
+  );
+};
 export const Choose: React.FC<{ label: string; value: string | number; items: [string | number, string][]; onChange: (v: string) => void }> = ({ label, value, items, onChange }) => <label className="ms-line"><span>{label}</span><Select className="ms-field" label={label} value={String(value)} items={items.map(([v, name]) => [String(v), name] as const)} onChange={onChange} /></label>;

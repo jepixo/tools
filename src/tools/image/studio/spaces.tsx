@@ -1,7 +1,7 @@
 import React from 'react';
-import { IconPresentation, IconListDetails, IconMathFunction, IconBook2, IconForms, IconSignature, IconAdjustments, IconPlayerPlay, IconTypography, IconAdjustmentsHorizontal, IconScribble, IconBrush, IconChartHistogram, IconDownload, IconFiles, IconFrame, IconHistory, IconKeyframes, IconLibraryPhoto, IconListTree, IconSitemap, IconPalette, IconRuler2, IconShadow } from '@tabler/icons-react';
+import { IconPresentation, IconListDetails, IconMathFunction, IconBook2, IconForms, IconSignature, IconAdjustments, IconPlayerPlay, IconTypography, IconAdjustmentsHorizontal, IconScribble, IconBrush, IconChartHistogram, IconColorSwatch, IconDownload, IconFiles, IconFrame, IconHistory, IconKeyframes, IconLibraryPhoto, IconListTree, IconSitemap, IconPalette, IconRuler2, IconShadow } from '@tabler/icons-react';
 import { CATEGORY_HUE, HUE } from '../../../app/ToolIcon';
-import { COLOUR_EDITORS } from '../../video/colour';
+import { COLOUR_EDITORS, LooksBody, LooksHead } from '../../video/colour';
 import { ScopesBody, ScopesHead } from '../../video/Scopes';
 import { leaf, leavesOf, split, type Editor, type PaneProps, type Space } from '../../media/panes';
 import { useStudio } from '../../video/studio';
@@ -30,6 +30,7 @@ export const EDITORS: Record<string, Editor> = {
   contents: { name: 'Contents', group: 'Documents', icon: IconListDetails, hue: green, Body: ContentsPane }, fields: { name: 'Form and labels', group: 'Documents', icon: IconForms, hue: green, Body: FieldsPane }, read: { name: 'Read and find', group: 'Documents', icon: IconBook2, hue: green, Body: ReadPane }, sign: { name: 'Sign', group: 'Documents', icon: IconSignature, hue: green, Body: SignPane },
   props: { name: 'Properties', group: 'Settings', icon: IconAdjustments, hue: red, Body: Properties }, light: { name: 'Light and colour', group: 'Settings', icon: IconAdjustmentsHorizontal, hue: red, Body: Light }, styles: { name: 'Styles', group: 'Settings', icon: IconShadow, hue: red, Body: StylesPane }, words: { name: 'Text styles', group: 'Settings', icon: IconTypography, hue: red, Body: WordsPane }, moves: { name: 'Animate', group: 'Settings', icon: IconPlayerPlay, hue: red, Body: MovesPane }, colour: { name: 'Colours', group: 'Settings', icon: IconPalette, hue: red, Body: Colour }, brush: { name: 'Brush', group: 'Settings', icon: IconBrush, hue: red, Body: BrushPane }, stroke: { name: 'Brush and steps', group: 'Settings', icon: IconScribble, hue: red, Body: StrokePane }, time: { name: 'Timeline', group: 'File', icon: IconKeyframes, hue: red, Body: Timeline }, guides: { name: 'Drawing guides', group: 'Settings', icon: IconRuler2, hue: red, Body: GuidePane },
   ...Object.fromEntries(Object.entries(COLOUR_EDITORS).map(([k, e]) => [k, onLayer(e)])),
+  looks: onLayer({ name: 'Looks', group: 'Colour', icon: IconColorSwatch, hue: blue, Head: LooksHead, Body: LooksBody }),
   ...(COLOUR_EDITORS.track && { track: { ...COLOUR_EDITORS.track, Head: undefined, group: 'Colour and effects', Body: () => <p className="ms-note im-none">Tracking follows something through filmed footage, and a layer here is a single picture, so there is nothing to follow. To make a layer move, open the Timeline.</p> } }),
   chain: { name: 'Layer nodes', group: 'Colour and effects', icon: IconSitemap, hue: green, Body: Chain },
   scopes: { name: 'Scopes', group: 'Colour and effects', icon: IconChartHistogram, hue: green, Head: ScopesHead, Body: ScopesBody },

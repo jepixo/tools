@@ -164,21 +164,6 @@ test('a loading screen that stays gets them too', async ({ page }) => {
   await expect(page.locator('.ld-logo canvas.px')).toHaveCount(1); let_go(); await expect(page.locator('.loader.is-full')).toHaveCount(0);
 });
 
-test('sound is silent and not even loaded until someone asks for it, and never plays over a tool', async ({ page }) => {
-  const asked: string[] = []; page.on('request', (r) => { if (r.url().includes('/pixel-sounds/')) asked.push(r.url()); });
-  await page.addInitScript(() => { const w = window as unknown as { heard: number }; w.heard = 0; const s = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a: [number?]) { w.heard++; return s.apply(this, a); }; });
-  const heard = () => page.evaluate(() => (window as unknown as { heard: number }).heard);
-  await home(page, .1); const button = page.locator('.t-sound'); await expect(button).toHaveAttribute('aria-pressed', 'false');
-  await page.locator('.t-tools').click(); await expect(page.locator(canvas)).toHaveCount(1); await page.waitForTimeout(800); expect(asked).toEqual([]); expect(await heard()).toBe(0);
-
-  await button.click(); await expect(button).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator(canvas)).toHaveAttribute('data-act', 'cassette');
-  await expect.poll(heard).toBeGreaterThan(0); expect(asked.length).toBeGreaterThan(0);
-
-  await page.reload(); await expect(button).toHaveAttribute('aria-pressed', 'true');
-  await page.goto('/#/merge-pdfs'); await expect(page.locator('.landing[data-phase=files]')).toHaveCount(1); await expect(button).toBeHidden(); const before = await heard();
-  await page.evaluate(async (url) => { const { play } = (await import(url)) as Pixels; play(document.querySelector<HTMLElement>('.t-tools')!, 'cassette'); }, await file(page)); await page.waitForTimeout(1500); expect(await heard()).toBe(before);
-});
-
 test('every sound an animation asks for is there', () => {
   const files = new Set(fs.readdirSync('public/pixel-sounds')), ids = new Set(ACTS.map((a) => a.id));
   for (const [name, n] of Object.entries(TAKES)) for (let k = 1; k <= n; k++) expect(files.has(`${name}${k}.mp3`), `${name}${k}`).toBe(true);

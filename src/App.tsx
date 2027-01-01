@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { HashRouter, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import { IconLayoutGrid, IconMovie, IconVector, IconWaveSine } from '@tabler/icons-react';
 import { TOOLS, findToolByIdOrSlug } from './registry/tools';
 import { classifyFile, matchTools } from './utils/matcher';
@@ -8,6 +8,13 @@ import type { ToolDefinition, ToolContextProps } from './types/tool';
 import { Home } from './app/Home';
 import { loadHistory, record, saveHistory } from './app/history';
 import { keep, loadKept, renamed, type Kept } from './app/keep';
+import * as tree from './app/tree';
+import { useAccount } from './account/account';
+import { useDrive } from './account/drive';
+import { LOCK, PAID, useAccess } from './account/access';
+import { AccountPage } from './account/AccountPage';
+import { DOCS, type Doc } from './account/legal';
+import { cameFromPaying } from './account/PlanPanel';
 import { sameCard } from './app/Shelf';
 import { leaveSplash, splashReady } from './app/splash';
 import { S } from './app/strings';
@@ -144,7 +151,10 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
   // The files page needs files: removing the last one, or opening its address cold, leads home.
   useEffect(() => { if (slug === 'files' && !attached) navigate('/', { replace: true }); }, [slug, attached]);
 
-  useEffect(() => { keep({ files, text, textName }).catch((e) => { console.warn('Could not keep the files', e); toast(S.notKept, 'bad', 6000); }); }, [files, text, textName]);
+  useEffect(() => { keep({ files, text, textName }).catch((e) => { console.warn('Could not keep the files', e); toast(S.notKept, 'bad', 6000); }); tree.holds(files); }, [files, text, textName]);
+  // Signed in, the workspace is the same everywhere, and it is where the app starts.
+  const { who } = useAccount(), landed = useRef(false);
+  useEffect(() => { if (!who || !files.length || landed.current) return; landed.current = true; if (!slug) navigate('/files'); }, [who?.uid, files.length]);
 
   const clearFiles = () => { setFiles([]); setText(''); };
   const remove = (f: File) => {
@@ -154,8 +164,10 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
   };
   const rename = (f: File, name: string) => {
     const to = new File([f], name + (/\.[^.]+$/.exec(f.name)?.[0] ?? ''), { type: f.type, lastModified: f.lastModified }), swap = (l: File[]) => l.map((x) => (x === f ? to : x));
-    renamed(f, to); sameCard(f, to); setFiles(swap); setTicks((t) => t && { ...t, files: swap(t.files) }); return to;
+    tree.adopt(to, tree.info(f)); renamed(f, to); sameCard(f, to); setFiles(swap); setTicks((t) => t && { ...t, files: swap(t.files) }); return to;
   };
+  useEffect(() => { tree.serve({ add: (list) => setFiles((p) => [...p, ...list]), remove: (list) => setFiles((p) => p.filter((x) => !list.includes(x))) }); }, []);
+  useDrive({ files, add: (list) => setFiles((p) => [...p, ...list]), remove: (list) => { setFiles((p) => p.filter((x) => !list.includes(x))); setTicks((t) => (t?.files.some((x) => list.includes(x)) ? undefined : t)); }, replace: (from, to) => { renamed(from, to); sameCard(from, to); setFiles((p) => p.map((x) => (x === from ? to : x))); setTicks((t) => t && { ...t, files: t.files.map((x) => (x === from ? to : x)) }); } });
   /** The tick boxes for a tool, or nothing if none of the files are for it. */
   const ticksFor = (t: ToolDefinition) => {
     if (!files.some((f) => usable(t, f))) return undefined;
@@ -174,6 +186,16 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
     return tr(kind === 'pdf' ? 'shell.uses.toPdf' : kind === 'one' ? 'shell.uses.toOne' : 'shell.uses.toEach', { count: kind === 'each' ? on.length * formats : on.length, files: new Intl.ListFormat(intlLocale ?? 'en').format(parts) });
   };
   const own = isStudio || tool?.id === 'audio-studio';
+  // A studio is not put on the screen, nor its code asked for, until the plan is known to cover it.
+  const locked = LOCK && !!tool && PAID.has(tool.id), access = useAccess(locked), shut = locked && access !== 'yes';
+  const [refused, setRefused] = useState<string>();
+  useEffect(() => { if (!shut || access === 'checking' || !tool) return; setRefused(access === 'offline' ? tr('shell.account.error.network') : tr('shell.studio.locked', { name: tool.name })); navigate('/account', { replace: true }); }, [shut, access, tool?.id]);
+  // Back from PayU: the account page says how it went.
+  useEffect(() => { if (cameFromPaying()) navigate('/account', { replace: true }); }, []);
+  useEffect(() => { if (slug !== 'account') setRefused(undefined); }, [slug]);
+  // The account page lies over whatever was open, which stays as it was and is returned to.
+  const doc = Object.hasOwn(DOCS, slug) ? slug as Doc : undefined, paying = slug === 'account' || !!doc, under = useRef('');
+  if (!paying && !PAID.has(tool?.id ?? '')) under.current = slug;
   const runTool = (t: ToolDefinition) => {
     const on = ticked(t, files, ticks), swap = makes(t.id) === 'single' && on.length === 1 && files.filter((f) => usable(t, f)).length > 1;
     return (
@@ -182,12 +204,13 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
       </IntakeContext>
     );
   };
-  const body = tool && !own ? runTool(tool) : tool && (
+  const body = shut ? undefined : tool && !own ? runTool(tool) : tool && (
     <Suspense fallback={<div className="loading"><Loader full label={S.loading} /></div>}>
       <tool.component key={tool.id} attachedFiles={isStudio && !handed ? [] : text && !files.length && /^(document|sheet)-studio$/.test(tool.id) ? [new File([text], textName || (tool.id === 'sheet-studio' ? `${S.pasted}.csv` : `${S.pasted}.md`))] : files} attachedText={text} initialQuery={asked} preset={preset} onClearFiles={clearFiles} onOpenTool={openId} />
     </Suspense>
   );
   const picked = <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files?.length) add(e.target.files); e.target.value = ''; }} />;
+  if (shut) return <div className="app"><div className="loading"><Loader full label={S.loading} /></div></div>;
   if (isStudio) return <div className="app"><div className="app-studio">{body}</div></div>;
 
   if (tool?.id === 'audio-studio') {
@@ -203,13 +226,13 @@ const Workspace: React.FC<{ kept: Kept }> = ({ kept }) => {
   const back = () => navigate(attached ? '/files' : '/');
   return (
     <div className="app"><main ref={main} className="app-home">
-      <Home working={!!tool || attached && (slug === 'files' || slug === 'tools')} as={as} tool={tool} body={body} stage={(t) => (fills(t) || t.id === 'audio-studio' ? null : runTool(t))} related={related} onClose={back} browsing={slug === 'tools'} onBrowsed={back}
+      <Home covered={paying} working={paying ? attached && under.current === 'files' : !!tool || attached && (slug === 'files' || slug === 'tools')} as={as} tool={tool} body={body} stage={(t) => (fills(t) || t.id === 'audio-studio' ? null : runTool(t))} related={related} onClose={back} browsing={slug === 'tools'} onBrowsed={back}
           onHome={() => navigate('/')} onFiles={() => navigate('/files')}
           shelf={{ files, text, textName, onRemove: remove, onRemoveText: () => { setText(''); setFed((n) => n + 1); }, onClear: () => { clearFiles(); setFed((n) => n + 1); } }}
           ticks={ticksFor} tools={all} results={match.results} searching={searching} message={localizeMatcherMessage(match.message, tr)} query={query} dragging={dragging} history={history} inputRef={input}
           onQuery={setQuery} onBrowse={() => picker.current?.click()} onOpen={(t) => open(t)} onClear={() => { setHistory([]); saveHistory([]); }}
           onGo={() => { if (match.strong && match.results[0]) open(match.results[0]); else navigate('/tools'); }} />
-    </main>{picked}</div>
+    </main>{picked}<AccountPage open={paying} why={refused} doc={doc} onBack={() => navigate(doc ? '/account' : `/${under.current}`)} /></div>
   );
 };
 
@@ -219,6 +242,6 @@ export const App: React.FC = () => {
   // The page is put up only when it can be shown as it should look; its entrance starts by itself then.
   useEffect(() => { void lastTime.then(async (k) => { await splashReady(); setKept(k); }); }, []);
   useEffect(() => { if (kept) leaveSplash(); }, [kept]);
-  return <HashRouter>{kept && <Workspace kept={kept} />}<TooltipHost /><ToastHost /></HashRouter>;
+  return <BrowserRouter>{kept && <Workspace kept={kept} />}<TooltipHost /><ToastHost /></BrowserRouter>;
 };
 export default App;

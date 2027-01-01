@@ -1,7 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { IconAdjustmentsHorizontal, IconArrowUp, IconCheck, IconChevronDown, IconSearch, IconX } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconArrowLeft, IconArrowUp, IconCheck, IconChevronDown, IconCloudCheck, IconCloudOff, IconCloudUp, IconFolderFilled, IconFolderPlus, IconFolderSymlink, IconSearch, IconSquareCheck, IconTrash, IconX } from '@tabler/icons-react';
+import { useAccount } from '../account/account';
+import { Face } from '../account/Face';
+import { useDriveState } from '../account/drive';
 import { useI18n } from '../i18n';
+import { ContextMenu, toast, type MenuEntry } from '../ui';
+import * as tree from './tree';
 import { TOOLS } from '../registry/tools';
 import { classifyFile } from '../utils/matcher';
 import { studioFor } from '../utils/suggest';
@@ -41,13 +46,13 @@ function useThumb(file?: File) {
 }
 
 /** `on` is whether the file is ticked for the tool in use. Without `onTick` that tool can't use it. */
-const Card: React.FC<{ file?: File; name: string; text?: string; order: number; hidden: boolean; on?: boolean; onTick?: () => void; onRemove: () => void }> = ({ file, name, text, order, hidden, on, onTick, onRemove }) => {
+const Card: React.FC<{ file?: File; name: string; text?: string; order: number; hidden: boolean; on?: boolean; onTick?: () => void; onRemove: () => void; onMenu?: (e: React.MouseEvent) => void; onDrag?: (e: React.DragEvent) => void }> = ({ file, name, text, order, hidden, on, onTick, onRemove, onMenu, onDrag }) => {
   const [src, fail] = useThumb(file);
   const [i] = useState(Math.min(Math.max(order, 0), 9));
   const cut = Math.max(0, name.length - 6);
   const view = src ? <img src={src} alt="" decoding="async" onError={fail} /> : text ? <p>{text.slice(0, 400)}</p> : <ToolIcon id={file ? studioFor(TOOLS, file)?.id ?? READER[extOf(file)] ?? GLYPH[classifyFile(file)] : GLYPH.text} />;
   return (
-    <li hidden={hidden} className={`file-card${on === false ? ' is-off' : ''}`} style={{ '--i': i, '--file': fileHue(name, file) } as React.CSSProperties}>
+    <li hidden={hidden} onContextMenu={onMenu} draggable={!!onDrag} onDragStart={onDrag} className={`file-card${on === false ? ' is-off' : ''}`} style={{ '--i': i, '--file': fileHue(name, file) } as React.CSSProperties}>
       <div className="file-name" title={name}><span>{name.slice(0, cut)}</span><b>{name.slice(cut)}</b>
         <button type="button" aria-label={`${S.remove} ${name}`} onClick={onRemove}><IconX size="1.15em" stroke={2.6} /></button>
       </div>
@@ -62,7 +67,7 @@ export interface ShelfProps {
   /** No room for searching: every file is listed as it was added. */
   plain?: boolean;
   files: File[]; text: string; textName: string; open: boolean; dark: boolean;
-  onRemove: (f: File) => void; onRemoveText: () => void; onClear: () => void; onRecents: () => void; onTheme: () => void;
+  onRemove: (f: File) => void; onRemoveText: () => void; onClear: () => void; onRecents: () => void; onAccount: () => void;
 }
 
 type Sort = 'added' | 'changed' | 'name' | 'size' | 'type';
@@ -105,12 +110,12 @@ const Tuner: React.FC<{ id: string; from: () => HTMLElement | null | undefined; 
 };
 
 /** Clearing deletes the browser's only copy, so it asks first. */
-const Sure: React.FC<{ count: number; onNo: () => void; onYes: () => void }> = ({ count, onNo, onYes }) => {
+const Sure: React.FC<{ cloud: boolean; count: number; onNo: () => void; onYes: () => void }> = ({ cloud, count, onNo, onYes }) => {
   const { t } = useI18n(), ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); }, []);
   return (
     <dialog ref={ref} className="sheet shelf-sure" aria-labelledby="shelf-sure" onClose={onNo} onClick={(e) => { if (e.target === e.currentTarget) onNo(); }}><div>
-      <h3 id="shelf-sure">{t('shell.files.clearTitle', { count })}</h3><p>{t('shell.files.clearText')}</p><p>{t('shell.files.clearMade')}</p>
+      <h3 id="shelf-sure">{t('shell.files.clearTitle', { count })}</h3><p>{t(cloud ? 'shell.files.clearCloud' : 'shell.files.clearText')}</p><p>{t('shell.files.clearMade')}</p>
       <footer><button type="button" onClick={onNo}>{t('shell.files.clearNo')}</button><button type="button" className="is-sure" onClick={onYes}>{t('shell.files.clearYes')}</button></footer>
     </div></dialog>
   );
@@ -128,26 +133,48 @@ const Bar: React.FC<{ of: React.RefObject<HTMLUListElement | null>; watch: unkno
 };
 
 /** The attached files: a rail and a column of cards on wide screens, a strip under the logo on phones. */
-export const Shelf: React.FC<ShelfProps> = ({ files, text, textName, ticks, plain, open, dark, onRemove, onRemoveText, onClear, onRecents, onTheme }) => {
+export const Shelf: React.FC<ShelfProps> = ({ files, text, textName, ticks, plain, open, dark, onRemove, onRemoveText, onClear, onRecents, onAccount }) => {
+  const { who } = useAccount();
   const { t } = useI18n();
   const [wide, setWide] = useState(false), [tune, setTune] = useState(PLAIN), [finding, setFinding] = useState(false), [sure, setSure] = useState(false);
   const total = files.length + (text ? 1 : 0), before = useRef(0), list = useRef<HTMLUListElement>(null), field = useRef<HTMLInputElement>(null), openers = useRef<(HTMLButtonElement | null)[]>([]);
+  // The folder that is open, the files being picked out, and the menu that is up.
+  const { folders } = tree.useTree(), drive = useDriveState();
+  const [at, setAt] = useState(''), [chosen, setChosen] = useState<Set<File> | null>(null), [menu, setMenu] = useState<{ x: number; y: number; entries: MenuEntry[] }>(), [naming, setNaming] = useState('');
+  const inside = folders.some((f) => f.id === at) ? at : '';
+  const placeOf = (f?: File) => { const id = f && tree.info(f).folder; return id && folders.some((x) => x.id === id) ? id : ''; };
+  const picked = chosen ? files.filter((f) => chosen.has(f)) : [];
   const any = total > 0, entries: Entry[] = files.map((f, i) => ({ key: idOf(f), file: f, name: f.name, type: extOf(f), size: f.size, at: i }));
   if (text) entries.push({ key: 'text', name: textName || S.pasted, type: /\.(\w+)$/.exec(textName)?.[1].toLowerCase() ?? 'txt', size: text.length, at: files.length });
   // A type that is gone from the files no longer filters them.
   const types = tune.types.filter((k) => entries.some((e) => e.type === k)), now = any && !plain ? { ...tune, types } : PLAIN;
   const { order, shown } = tuned(entries, now), active = now.types.length + +!!now.added + +!!now.changed, change = (to: Partial<Tune>) => setTune({ ...tune, types, ...to });
+  // Searching looks through every folder; otherwise a folder shows what is in it.
+  const here = (e: Entry) => shown.has(e) && (!!now.find || placeOf(e.file) === inside), count = order.filter(here).length, boxes = !inside && !now.find ? folders : [];
+  const inFolder = (id: string) => files.filter((f) => placeOf(f) === id);
+  const newFolder = (list: File[]) => { setChosen(null); setAt(''); setNaming(tree.addFolder(t('shell.files.folder'), list)); };
+  const deleteFiles = (list: File[]) => { if (list.length > 1 && !confirm(t('shell.files.deleteAsk', { count: list.length }))) return false; list.forEach(onRemove); return true; };
+  const moves = (list: File[]): MenuEntry[] => [{ label: t('shell.files.top'), disabled: list.every((f) => !placeOf(f)), run: () => { tree.move(list); setChosen(null); } }, ...folders.map((x) => ({ label: x.name, icon: <IconFolderFilled size={15} />, disabled: list.every((f) => placeOf(f) === x.id), run: () => { tree.move(list, x.id); setChosen(null); } }))];
+  const up = (e: React.MouseEvent, items: MenuEntry[]) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, entries: items }); };
+  const fileMenu = (f: File) => (e: React.MouseEvent) => { const list = chosen?.has(f) ? picked : [f]; up(e, [{ label: t('shell.files.select'), icon: <IconSquareCheck size={15} />, run: () => setChosen(new Set([...(chosen ?? []), f])) }, { label: t('shell.files.moveTo'), icon: <IconFolderSymlink size={15} />, items: moves(list) }, { label: t('shell.files.group'), icon: <IconFolderPlus size={15} />, run: () => newFolder(list) }, { divider: true }, { label: S.remove, icon: <IconTrash size={15} />, danger: true, run: () => { deleteFiles(list); } }]); };
+  const folderMenu = (x: tree.Folder) => (e: React.MouseEvent) => up(e, [{ label: t('shell.files.rename'), run: () => setNaming(x.id) }, { label: t('shell.files.ungroup'), run: () => tree.dropFolder(x.id) }, { label: t('shell.files.deleteFolder'), icon: <IconTrash size={15} />, danger: true, run: () => { if (!inFolder(x.id).length || deleteFiles(inFolder(x.id))) tree.dropFolder(x.id); } }]);
+  const carry = (f: File) => (e: React.DragEvent) => { e.dataTransfer.setData('jpxo/file', String(idOf(f))); e.dataTransfer.effectAllowed = 'move'; };
+  const drop = (folder: string) => ({ onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes('jpxo/file')) { e.preventDefault(); e.stopPropagation(); } }, onDrop: (e: React.DragEvent) => { const id = e.dataTransfer.getData('jpxo/file'), f = files.find((x) => String(idOf(x)) === id); if (!f) return; e.preventDefault(); e.stopPropagation(); tree.move(chosen?.has(f) ? picked : [f], folder || undefined); setChosen(null); } });
+  // A file added while a folder is open goes into it.
+  const had = useRef<Set<File>>(new Set(files));
+  useEffect(() => { const fresh = files.filter((f) => !had.current.has(f)); had.current = new Set(files); if (inside && fresh.length && fresh.every((f) => !tree.info(f).folder)) tree.move(fresh, inside); }, [files]);
+  useEffect(() => { if (!total) { setChosen(null); setAt(''); } }, [total]);
   // Only cards that are new since last time take part in the staggered pop.
   useEffect(() => {
     if (before.current && total > before.current) {
       // Files that were just added always show, whatever was being looked for.
       if (shown.size < total) { setTune({ ...PLAIN, sort: tune.sort, down: tune.down }); }
-      const last = order.findIndex((e) => e.at === total - 1); list.current?.children[last]?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+      const last = order.findIndex((e) => e.at === total - 1); list.current?.querySelectorAll('li.file-card:not(.is-folder)')[last]?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     }
     before.current = total; if (total <= FIT) setWide(false); if (!total) { setTune(PLAIN); setFinding(false); }
   }, [total]);
   // Cards slide to their new places.
-  const spots = useRef(new Map<Element, [number, number]>()), layout = order.filter((e) => shown.has(e)).map((e) => e.key).join();
+  const spots = useRef(new Map<Element, [number, number]>()), layout = `${at}:${order.filter((e) => shown.has(e)).map((e) => e.key).join()}`;
   useLayoutEffect(() => {
     const was = spots.current, next = new Map<Element, [number, number]>(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     for (const li of list.current!.querySelectorAll<HTMLElement>('.file-card:not([hidden])')) {
@@ -163,10 +190,18 @@ export const Shelf: React.FC<ShelfProps> = ({ files, text, textName, ticks, plai
     <aside className={`shelf${wide ? ' is-wide' : ''}${finding && any ? ' is-finding' : ''}`} inert={!open} aria-label={title}>
       <div className="shelf-rail">
         <button type="button" aria-label={S.recents} data-tip={S.recents} data-tip-side="right" onClick={onRecents}><ToolIcon id="ui-recents" /></button>
-        <button type="button" className="shelf-theme" aria-label={theme} data-tip={theme} data-tip-side="right" onClick={onTheme} />
+        <button type="button" className="shelf-face" aria-label={t(who ? 'shell.account.account' : 'shell.account.signIn')} data-tip={t(who ? 'shell.account.account' : 'shell.account.signIn')} data-tip-side="right" onClick={onAccount}><Face who={who} /></button>
       </div>
       <div className="shelf-files">
-        <h2><span>{title}</span>{any && <span className="shelf-acts">
+        <h2>{chosen ? <span>{t('shell.files.selected', { count: picked.length })}</span> : inside ? <button type="button" className="shelf-back" onClick={() => setAt('')} {...drop('')}><IconArrowLeft size={18} stroke={2.6} /><span>{folders.find((f) => f.id === inside)!.name}</span></button> : <span>{title}</span>}{chosen ? <span className="shelf-acts">
+          <button type="button" className="shelf-do" aria-label={t('shell.files.group')} data-tip={t('shell.files.group')} disabled={!picked.length} onClick={() => newFolder(picked)}><IconFolderPlus size={19} /></button>
+          <button type="button" className="shelf-do" aria-label={t('shell.files.moveTo')} data-tip={t('shell.files.moveTo')} disabled={!picked.length} onClick={(e) => up(e, moves(picked))}><IconFolderSymlink size={19} /></button>
+          <button type="button" className="shelf-do" aria-label={S.remove} data-tip={S.remove} disabled={!picked.length} onClick={() => { if (deleteFiles(picked)) setChosen(null); }}><IconTrash size={19} /></button>
+          <button type="button" className="shelf-do" aria-label={t('shell.files.done')} data-tip={t('shell.files.done')} onClick={() => setChosen(null)}><IconCheck size={19} stroke={2.6} /></button>
+        </span> : any && <span className="shelf-acts">
+          {drive.is !== 'off' && (() => { const say = t(`shell.files.sync.${drive.is}`, { done: (drive.done ?? 0) + 1, of: drive.of ?? 1 }); return <button type="button" role="status" className={`shelf-do is-${drive.is}`} aria-label={say} data-tip={say} onClick={() => toast(say)}>{drive.is === 'synced' ? <IconCloudCheck size={19} /> : drive.is === 'syncing' ? <IconCloudUp size={19} /> : <IconCloudOff size={19} />}</button>; })()}
+          <button type="button" className="shelf-do" aria-label={t('shell.files.newFolder')} data-tip={t('shell.files.newFolder')} onClick={() => newFolder([])}><IconFolderPlus size={19} /></button>
+          <button type="button" className="shelf-do" aria-label={t('shell.files.select')} data-tip={t('shell.files.select')} onClick={() => setChosen(new Set())}><IconSquareCheck size={19} /></button>
           <button type="button" className="shelf-icon" aria-label={t('shell.files.find')} aria-expanded={finding} data-on={now.find ? '' : undefined} onClick={search}><IconSearch size={19} stroke={2.4} /></button>
           {opener(0, 'shelf-icon', <IconAdjustmentsHorizontal size={20} stroke={2.2} />)}
           {total > 1 && <button type="button" className="shelf-clear" onClick={() => setSure(true)}>{S.clear}</button>}
@@ -175,16 +210,21 @@ export const Shelf: React.FC<ShelfProps> = ({ files, text, textName, ticks, plai
           <label><IconSearch size={17} stroke={2.4} /><input ref={field} type="text" enterKeyHint="search" autoComplete="off" spellCheck={false} aria-label={t('shell.files.find')} placeholder={t('shell.files.find')} value={tune.find} onChange={(e) => change({ find: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { if (tune.find) change({ find: '' }); else setFinding(false); } }} />{tune.find && <button type="button" aria-label={S.clear} onClick={() => { change({ find: '' }); field.current?.focus(); }}><IconX size={16} stroke={2.6} /></button>}</label>
           {opener(1, 'shelf-by', <><IconAdjustmentsHorizontal size={17} stroke={2.2} /><span>{[t(`shell.files.${now.sort}`), ...now.types.map((k) => (k ? k.toUpperCase() : t('shell.files.other')))].join(', ')}</span><IconArrowUp className={now.down ? 'is-down' : ''} size={15} stroke={2.6} /></>)}
         </div>}
-        <ul ref={list} data-tuned={now === PLAIN || JSON.stringify(now) === JSON.stringify(PLAIN) ? undefined : ''}>
-          {order.map((e) => { const f = e.file; return f ? <Card key={e.key} file={f} name={f.name} hidden={!shown.has(e)} order={e.at - before.current} on={ticks?.on.includes(f)} onTick={ticks?.can(f) ? () => ticks.toggle(f) : undefined} onRemove={() => onRemove(f)} />
-            : <Card key="text" name={e.name} text={text} hidden={!shown.has(e)} order={e.at - before.current} on={ticks && false} onRemove={onRemoveText} />; })}
+        <ul ref={list} data-tuned={now === PLAIN || JSON.stringify(now) === JSON.stringify(PLAIN) ? undefined : ''} {...drop(inside)}>
+          {boxes.map((x) => <li key={x.id} className="file-card is-folder" onContextMenu={folderMenu(x)} {...drop(x.id)}>
+            <div className="file-name" title={x.name}>{naming === x.id ? <input aria-label={t('shell.files.rename')} defaultValue={x.name} autoFocus onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = x.name; e.currentTarget.blur(); } }} onBlur={(e) => { const name = e.currentTarget.value.trim(); if (name && name !== x.name) tree.renameFolder(x.id, name); setNaming(''); }} /> : <><b>{x.name}</b><button type="button" aria-label={`${t('shell.files.folderMenu')} ${x.name}`} onClick={folderMenu(x)}>⋯</button></>}</div>
+            <button type="button" className="file-view" aria-label={x.name} onClick={() => setAt(x.id)}><IconFolderFilled size="2.6em" /><small>{inFolder(x.id).length}</small></button>
+          </li>)}
+          {order.map((e) => { const f = e.file; return f ? <Card key={e.key} file={f} name={f.name} hidden={!here(e)} order={e.at - before.current} on={chosen ? chosen.has(f) : ticks?.on.includes(f)} onTick={chosen ? () => { const next = new Set(chosen); if (!next.delete(f)) next.add(f); setChosen(next); } : ticks?.can(f) ? () => ticks.toggle(f) : undefined} onRemove={() => onRemove(f)} onMenu={fileMenu(f)} onDrag={carry(f)} />
+            : <Card key="text" name={e.name} text={text} hidden={!here(e)} order={e.at - before.current} on={ticks && false} onRemove={onRemoveText} />; })}
           {any && !shown.size && <li className="shelf-none">{t('shell.files.none')}<button type="button" onClick={() => setTune({ ...PLAIN, sort: tune.sort, down: tune.down })}>{t('shell.files.reset')}</button></li>}
         </ul>
         <Bar of={list} watch={`${layout}${wide}`} />
       </div>
       {any && !plain && <Tuner id="shelf-tune" from={() => openers.current.find((b) => b?.offsetParent)} list={entries} tune={now} onTune={change} />}
-      {sure && <Sure count={total} onNo={() => setSure(false)} onYes={() => { setSure(false); onClear(); }} />}
-      {(shown.size > FIT || wide) && <button type="button" className="shelf-more" aria-label={wide ? S.filesLess : S.filesMore} aria-expanded={wide} onClick={() => setWide(!wide)}><IconChevronDown size={18} stroke={3} /></button>}
+      {menu && <ContextMenu {...menu} onClose={() => setMenu(undefined)} />}
+      {sure && <Sure cloud={drive.is !== 'off'} count={total} onNo={() => setSure(false)} onYes={() => { setSure(false); onClear(); }} />}
+      {(count + boxes.length > FIT || wide) && <button type="button" className="shelf-more" aria-label={wide ? S.filesLess : S.filesMore} aria-expanded={wide} onClick={() => setWide(!wide)}><IconChevronDown size={18} stroke={3} /></button>}
     </aside>
   );
 };
