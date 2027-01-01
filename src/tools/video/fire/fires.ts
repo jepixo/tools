@@ -8,7 +8,7 @@ import { Card, type Tex, type V3 } from './grid';
 import { give, read, room, type Host, type Out } from './outs';
 import { valuesOf } from '../shade';
 import { Painter, partOf, type Show, type Skin } from './look';
-import { cameraOf, finerOf, glowsOf, isFire, kinOf, lookOf, pictured, skinned, sceneOf, simOf, streamOf, timingOf, type FireStep } from './nodes';
+import { cameraOf, finerOf, glowsOf, isFire, kinOf, lookOf, markOf, pictured, skinned, sceneOf, simOf, streamOf, timingOf, type FireStep } from './nodes';
 import { Solver, cubesOf, type State } from './solver';
 
 /** Keeps the fires of a project burning. Fire has no picture for a moment by itself: it has to burn up to there. So each one remembers how far it is,
@@ -146,7 +146,7 @@ let count = 0; const tags = new WeakMap<Baked, number>(), tagOf = (b: Baked) => 
 /** Everything that decides how a fire burns, or how it looks, as one word. */
 /** Sliders of sparks that only change how they look. */
 const SHINE = ['kelvin', 'bright', 'size', 'streak', 'cool', 'blink'].map((k) => `s.firespark.${k}`), shine = (n: ColourNode, looks: boolean) => (n.op === 'firespark' ? Object.fromEntries(Object.entries(n.v).filter(([k]) => SHINE.includes(k) === looks)) : n.v);
-const sigOf = (q: Pick<Ask, 'moving' | 'from' | 'step' | 'at'>, now: ColourNode[], burns: boolean) => { const l = q.moving ? q.at(q.from) : now, sim = simOf(l, q.step.id), fire = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []); return JSON.stringify([kinOf(l, q.step.id).filter((n) => fire.has(n.id) === burns || (!burns && n.op === 'firespark')).map((n) => [n.id, n.op, n.off ? 1 : 0, shine(n, !burns), n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]); };
+const sigOf = (q: Pick<Ask, 'moving' | 'from' | 'step' | 'at'>, now: ColourNode[], burns: boolean) => { const l = q.moving ? q.at(q.from) : now, sim = simOf(l, q.step.id), fire = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []); return JSON.stringify([kinOf(l, q.step.id).filter((n) => fire.has(n.id) === burns || (!burns && n.op === 'firespark')).map((n) => [n.id, n.op, n.off ? 1 : 0, shine(n, !burns), n.ins, ...(n.mesh ? [markOf(n.mesh)] : []), ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]); };
 const stuffOf = (q: Pick<Ask, 'step' | 'stuff'>, l: ColourNode[]) => { const looks = skinned(l, q.step.id); return pictured(l, q.step.id) || (looks && kinOf(l, looks.dye.id).some((n) => Object.values(n.ins ?? {}).includes('in') || n.from?.includes('in'))) ? q.stuff : ''; };
 const whole = (q: Same) => { const l = q.at(q.from); return `${sigOf(q, l, true)}|${sigOf(q, l, false)}|${stuffOf(q, l)}`; };
 /** It is moved by the way its layer and its box go. */ const feels = (l: ColourNode[], id: string) => { const sim = simOf(l, id); return !!sim && (!!sim.ins?.feel || Number(sim.v['s.firesim.feel'] ?? 0) > 0); };

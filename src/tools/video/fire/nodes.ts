@@ -71,6 +71,11 @@ const LAMP_KINDS = ['sun', 'lamp', 'spot'] as const;
 /** A thing of a 3D scene as a shape that simulations can collide with. */
 export interface Firm { kind: 'ball' | 'box' | 'tube' | 'ring' | 'cone'; pos: V3; turn: V3; size: V3 }
 let firmOf: ((l: ColourNode[], n: ColourNode) => Firm | undefined) | undefined; export const solidsBy = (f: typeof firmOf) => { firmOf = f; }, firmAs = (l: ColourNode[], n: ColourNode) => firmOf?.(l, n);
+/** The skin of a modelled mesh, as points with the way out at each, for what can lie on any shape. Nothing where a plain shape says it just as well. */
+export interface Hide { x: Float32Array; n: Float32Array; firm: Uint32Array; rough: number }
+let hideOf: ((l: ColourNode[], n: ColourNode) => Hide | undefined) | undefined; export const hidesBy = (f: typeof hideOf) => { hideOf = f; }, hideAs = (l: ColourNode[], n: ColourNode) => hideOf?.(l, n);
+/** A number for a mesh, another one after every change. */
+const marks = new WeakMap<object, number>(); let marked = 0; export const markOf = (m?: object) => { if (!m) return undefined; let k = marks.get(m); if (!k) marks.set(m, (k = ++marked)); return k; };
 let lens: ((l: ColourNode[], n: ColourNode) => NonNullable<Look['eye']['full']>) | undefined; export const lensBy = (f: typeof lens) => { lens = f; };
 export const cameraOf = (l: ColourNode[], id: string): Look['eye'] => { const by = new Map(l.map((n) => [n.id, n])), r = reader(by), n = by.get(id), e = n && r.at(n, 'eye', 'firecam'), c = n && lens && r.at(n, 'eye', 'cam3d'); if (c) { const p = plain('firecam'); return { round: num(p, 'round'), up: num(p, 'up'), far: num(p, 'far'), wide: num(p, 'wide'), aim: [0, 0, 0], full: lens!(l, c) }; } if (!e) { const p = plain('firecam'), q = n ?? plain('fire'); return { round: num(p, 'round'), up: r.f(q, 'above'), far: r.f(q, 'back'), wide: num(p, 'wide'), aim: [0, 0, 0] }; } return { round: r.f(e, 'round'), up: r.f(e, 'up'), far: r.f(e, 'far'), wide: r.f(e, 'wide'), aim: r.v(e, 'aim') }; };
 /** Where the whole fire stands, how it is turned round its middle, and how big it is. */

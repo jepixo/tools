@@ -5,7 +5,7 @@ import { pose, skin, type Body } from './person';
 import { Solver, type Scene, type Skinned, type Torn } from './solver';
 
 /** One step of a cloth: what is there, how long it is, and whether where the cloth is after it is wanted. */
-export interface Step { /** Counts from the first one. */ i: number; scene: Omit<Scene, 'bodies'> & { movers?: Mover[] }; /** Seconds, as the scene counts them. */ time: number; pace: number; keep: boolean }
+export interface Step { /** Counts from the first one. */ i: number; scene: Omit<Scene, 'bodies'> & { movers?: Mover[]; /** Modelled things that cloth lies on. */ skins?: Skinned[] }; /** Seconds, as the scene counts them. */ time: number; pace: number; keep: boolean }
 /** There can be three cloths: the one that is kept for the film, a quick one with fewer points, and one that moves on while the film stands still. */
 export type Lane = 'full' | 'quick' | 'hand';
 export interface Order { lane: Lane; /** Counts up with every new start. */ turn: number; /** Begins anew with this. */ anew?: Step; /** Goes on from here: places now and one step before, four numbers a point, what is sewn, and which of its nets it was. */ from?: { x: Float32Array; was: Float32Array; sewn: Int32Array; net: number }; steps: Step[]; person?: Body }
@@ -22,8 +22,8 @@ export class Desk {
   private cloths = new Map<Lane, Cloth>(); private person?: Body; private torn = new Map<number, Torn>();
   constructor(private post: (r: Reply, move: Transferable[]) => void) {}
   private scene(at: Step, worn: Skinned[]): Scene {
-    const { movers, ...rest } = at.scene, b = this.person; if (!movers?.length || !b) return rest;
-    movers.forEach((m, k) => { const w = (worn[k] ??= { x: new Float32Array(b.n * 3), n: new Float32Array(b.n * 3), firm: b.firm, arms: b.arms, rough: m.rough }); skin(b, pose(at.time, m.moves), w.x, w.n); }); worn.length = movers.length; return { ...rest, bodies: worn };
+    const { movers, skins, ...rest } = at.scene, b = this.person; if (!movers?.length || !b) return skins?.length ? { ...rest, bodies: skins } : rest;
+    movers.forEach((m, k) => { const w = (worn[k] ??= { x: new Float32Array(b.n * 3), n: new Float32Array(b.n * 3), firm: b.firm, arms: b.arms, rough: m.rough }); skin(b, pose(at.time, m.moves), w.x, w.n); }); worn.length = movers.length; return { ...rest, bodies: skins?.length ? [...worn, ...skins] : worn };
   }
   do({ lane, turn, anew, from, steps, person }: Order) {
     if (person) this.person = person;
