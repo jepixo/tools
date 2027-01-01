@@ -3,7 +3,7 @@ import type { Reels } from '../video/sound';
 import { arrived, feeds } from '../video/feeds';
 import { sizeOf, type Asset, type Project, type Way } from '../video/model';
 import { bare, between, dated, enters, leaves, leaving, lineOf, liveOf, moves, oversIn, rests, shotsOf } from './show';
-import { MOVE, Mixer, fitting, whole, type Pic } from './mix';
+import { ALL_WAYS, MOVE, Mixer, fitting, whole, type Pic } from './mix';
 import type { Sources } from './sources';
 
 /* Runs the show. It has the shot on air and what lies over it drawn picture by picture, takes one shot over into the next, and hands the finished picture to the screen, the recording and the stream alike. The engine that draws is the one of the video studio. */
@@ -90,7 +90,9 @@ export class Director {
   }
 
   /* ---------- Picture by picture ---------- */
-  start() { this.gone = false; if (this.raf || this.worker) return; document.addEventListener('visibilitychange', this.shift); this.shift(); }
+  start() { this.gone = false; if (this.raf || this.worker) return; this.warm(); document.addEventListener('visibilitychange', this.shift); this.shift(); }
+  /** Every way is made ready one by one in quiet moments, so that the first use of it on air is as smooth as the tenth. */
+  private warm() { const l = ['cut', 'over', ...ALL_WAYS.map((x) => x.id)], go = () => { const id = l.shift(); if (!id || this.gone) return; this.mixer.ready(id); setTimeout(go, this.bad > 0 ? 400 : 120); }; setTimeout(go, 300); }
   /** A page out of sight gets no pictures from the browser. A worker keeps the time there, so that the show goes on. */
   private shift = () => {
     cancelAnimationFrame(this.raf); this.raf = 0; this.worker?.terminate(); this.worker = undefined; this.due = 0; if (this.gone) return;
