@@ -153,7 +153,7 @@ export class Engine {
     if (!this.playing) return; cancelAnimationFrame(this.raf); if (rings) this.hush(); else { this.on = false; this.rig?.silence(); } this.playing = false; this.halt(); this.onState(); this.draw();
   }
   /** Lets go of everything before another project comes. */
-  clear(t = 0) { this.stopExport?.(false); this.pause(); this.quit(); if (!this.outer) fires_?.quit(); easel.clear?.(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
+  clear(t = 0) { this.stopExport?.(false); this.pause(); this.quit(); if (!this.outer && !this.guest) fires_?.quit(); easel.clear?.(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
   /** Leaving the studio. */
   dispose() { this.late?.(); this.late = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.halt(); if (!this.outer) fires_?.quit(); const rig = this.rig; if (!rig) return; rig.quit(); this.rig = undefined; }
 
@@ -294,6 +294,7 @@ export class Engine {
   }
   /** Whether scenes in space where nothing moves are drawn once and then kept, whoever shows them next. A show has many pictures of the same scene at once. */ rests = false;
   /** One name for several of these that show the same layers, so that a scene in space is built once for all of them. What is simulated has a clock of its own and is never shared. */ kin = '';
+  /** One of several that are there at once. When it goes the scenes of the others stay. */ guest = false;
   /** Runs a clip's colour nodes over its picture, as large as it is shown. */
   private graded(clip: Layer, s: { src: CanvasImageSource; w: number; h: number }, k: number, local: number, live: boolean): CanvasImageSource {
     const view = this.view?.clip === clip.id && !this.exporting ? this.view.id : ''; if (!clip.nodes && !clip.comp && this.peek?.clip !== clip.id) return s.src; const peek = this.peek?.clip === clip.id && !this.exporting ? this.peek : undefined; let l = this.before && !this.exporting ? [] : fullOf(clip); if (view && l.some((n) => n.id === view)) l = this.view!.into ? before(l, view) : upTo(l, view); if (!peek && !active(l)) return s.src;
