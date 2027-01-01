@@ -76,18 +76,35 @@ void moved(Mesh *m, u32 i) { if (m->ts[i] == m->tt) return; m->ts[i] = m->tt; m-
 /* Brings normals and boxes up to date with what has moved. */
 /* Says that these points are about to change: their form with 1, their colour with 2. */
 void OUT(touch_some)(Mesh *m, const u32 *l, i32 n, i32 what) { for (i32 k = 0; k < n; k++) { touch(m, l[k]); if (what & 1) moved(m, l[k]); if (what & 2) m->vd[l[k] >> PSHIFT] |= 2; } }
-static u32 *fq = NULL; static i32 fqn = 0;
-static void freshen(Mesh *m) {
-  i32 n = m->ntv, k = 0; if (fqn < m->cf) { release(fq); fqn = m->cf; fq = NEW(u32, fqn); } u32 t = ++m->tick, vt = ++m->tick, *fs = m->fs, *vs = m->vs;
-  for (i32 j = 0; j < n; j++) { u32 i = m->tv[j]; if (m->vh[i] == NONE) m->vd[i >> PSHIFT] |= 1; ROUND(m, i, c) { u32 f = c >> 2; if (fs[f] == t) continue; fs[f] = t; put3(m->fn, f, facefast(m, f)); m->bd[f >> BSHIFT] |= 1; fq[k++] = f; } }
-  for (i32 j = 0; j < k; j++) { const u32 *q = m->f + fq[j] * 4; for (i32 e = 0; e < 4; e++) { u32 i = q[e]; if (i == NONE || vs[i] == vt) continue; vs[i] = vt; v128_t s = wasm_f32x4_const_splat(0); ROUND(m, i, c) s = wasm_f32x4_add(s, at4(m->fn, c >> 2)); V w = unit(v(wasm_f32x4_extract_lane(s, 0), wasm_f32x4_extract_lane(s, 1), wasm_f32x4_extract_lane(s, 2))); put(m->n, i, w); m->gn[i] = packed(w); m->vd[i >> PSHIFT] |= 1; } }
-  m->ntv = 0; m->tt++; if (m->hb) nonear(m);
+/* Makes what was added up at these points as long as 1, four at a time, and packs it for the graphics card. */
+static void finish(Mesh *m, const u32 *l, i32 n) {
+  f32 *N = m->n; u32 *G = m->gn; i32 j = 0; const v128_t one = wasm_f32x4_const_splat(1), least = wasm_f32x4_const_splat(1e-38f), k5 = wasm_f32x4_const_splat(511.f), ten = wasm_i32x4_const_splat(1023);
+  for (; j + 4 <= n; j += 4) {
+    u32 i0 = l[j], i1 = l[j + 1], i2 = l[j + 2], i3 = l[j + 3]; v128_t a0 = at4(N, i0), a1 = at4(N, i1), a2 = at4(N, i2), a3 = at4(N, i3), p = wasm_i32x4_shuffle(a0, a1, 0, 4, 1, 5), q = wasm_i32x4_shuffle(a2, a3, 0, 4, 1, 5), x = wasm_i32x4_shuffle(p, q, 0, 1, 4, 5), y = wasm_i32x4_shuffle(p, q, 2, 3, 6, 7), z = wasm_i32x4_shuffle(wasm_i32x4_shuffle(a0, a1, 2, 6, 2, 6), wasm_i32x4_shuffle(a2, a3, 2, 6, 2, 6), 0, 1, 4, 5);
+    v128_t d = wasm_f32x4_add(wasm_f32x4_add(wasm_f32x4_mul(x, x), wasm_f32x4_mul(y, y)), wasm_f32x4_mul(z, z)), k = wasm_v128_and(wasm_f32x4_div(one, wasm_f32x4_sqrt(wasm_f32x4_pmax(d, least))), wasm_f32x4_gt(d, least)); x = wasm_f32x4_mul(x, k); y = wasm_f32x4_mul(y, k); z = wasm_f32x4_mul(z, k);
+    v128_t g = wasm_v128_or(wasm_v128_or(wasm_v128_and(wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_mul(x, k5)), ten), wasm_i32x4_shl(wasm_v128_and(wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_mul(y, k5)), ten), 10)), wasm_i32x4_shl(wasm_v128_and(wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_mul(z, k5)), ten), 20)); wasm_v128_store32_lane(G + i0, g, 0); wasm_v128_store32_lane(G + i1, g, 1); wasm_v128_store32_lane(G + i2, g, 2); wasm_v128_store32_lane(G + i3, g, 3);
+    p = wasm_i32x4_shuffle(x, y, 0, 4, 1, 5); q = wasm_i32x4_shuffle(x, y, 2, 6, 3, 7); wasm_v128_store64_lane(N + i0 * 3, p, 0); wasm_v128_store32_lane(N + i0 * 3 + 2, z, 0); wasm_v128_store64_lane(N + i1 * 3, p, 1); wasm_v128_store32_lane(N + i1 * 3 + 2, z, 1); wasm_v128_store64_lane(N + i2 * 3, q, 0); wasm_v128_store32_lane(N + i2 * 3 + 2, z, 2); wasm_v128_store64_lane(N + i3 * 3, q, 1); wasm_v128_store32_lane(N + i3 * 3 + 2, z, 3);
+    m->vd[i0 >> PSHIFT] |= 1; m->vd[i1 >> PSHIFT] |= 1; m->vd[i2 >> PSHIFT] |= 1; m->vd[i3 >> PSHIFT] |= 1;
+  }
+  for (; j < n; j++) { u32 i = l[j]; V w = unit(at(N, i)); put(N, i, w); G[i] = packed(w); m->vd[i >> PSHIFT] |= 1; }
+}
+static u32 *edge_ = NULL; static i32 edgen = 0;
+/* Adds the way of a face to its corners. A point that did not move itself is noted instead: some of its faces are as they were. */
+IN i32 spreadway(Mesh *m, const u32 *q, v128_t w, u32 vt, i32 en) { u32 *ts = m->ts, tt = m->tt; f32 *N = m->n; for (i32 e = 0; e < 4; e++) { u32 i = q[e]; if (i == NONE) break; if (ts[i] == tt) put3(N, i, wasm_f32x4_add(at4(N, i), w)); else if (m->vs[i] != vt) { m->vs[i] = vt; edge_[en++] = i; } } return en; }
+/* Normals of what has moved. With `near` every face that has to change lies in a block the brush has reached, so those are gone through in order; otherwise one goes round each point. */
+static void freshen(Mesh *m, i32 near) {
+  i32 n = m->ntv, en = 0; if (edgen < m->cv) { release(edge_); edgen = m->cv; edge_ = NEW(u32, edgen); } u32 *fs = m->fs, *ts = m->ts, tt = m->tt, vt = ++m->tick; const u32 *tv = m->tv; f32 *N = m->n;
+  for (i32 j = 0; j < n; j++) { u32 i = tv[j]; N[i * 3] = N[i * 3 + 1] = N[i * 3 + 2] = 0; }
+  if (near) { for (i32 b = 0; b < m->nb; b++) { if (!(m->bd[b] & 8)) continue; i32 any = 0; u32 f = b << BSHIFT, e = lowi(f + BLOCK, m->nf); const u32 *q = m->f + f * 4; for (; f < e; f++, q += 4) { if (q[0] == NONE || !((ts[q[0]] == tt) | (ts[q[1]] == tt) | (ts[q[2]] == tt) | (q[3] != NONE && ts[q[3]] == tt))) continue; v128_t w = facefast(m, f); put3(m->fn, f, w); any = 1; en = spreadway(m, q, w, vt, en); } if (any) m->bd[b] |= 1; } }
+  else for (i32 j = 0; j < n; j++) { u32 i = tv[j]; ROUND(m, i, c) { u32 f = c >> 2; if (fs[f] == vt) continue; fs[f] = vt; v128_t w = facefast(m, f); put3(m->fn, f, w); m->bd[f >> BSHIFT] |= 1; en = spreadway(m, m->f + f * 4, w, vt, en); } }
+  for (i32 j = 0; j < en; j++) { u32 i = edge_[j]; v128_t s = wasm_f32x4_const_splat(0); ROUND(m, i, c) s = wasm_f32x4_add(s, at4(m->fn, c >> 2)); put3(N, i, s); }
+  finish(m, tv, n); finish(m, edge_, en); m->ntv = 0; m->tt++; if (m->hb) nonear(m);
 }
 /* Makes the boxes as small as they can be again. */
 void OUT(tighten)(Mesh *m) { for (i32 b = 0; b < m->nb; b++) { if (m->bd[b] & 1) boxed(m, b); m->bd[b] &= ~9; } m->marks = 0; }
-void OUT(commit)(Mesh *m) { if (!m->ntv) return; freshen(m); tighten(m); }
+void OUT(commit)(Mesh *m) { if (!m->ntv) return; freshen(m, 0); tighten(m); }
 /* The same between two marks of a stroke. Boxes may stay a little too large for a while, which changes nothing but how many points are looked at. */
-void OUT(commit_mark)(Mesh *m) { if (!m->ntv) return; freshen(m); if (++m->marks >= 8) tighten(m); else for (i32 b = 0; b < m->nb; b++) m->bd[b] &= ~8; }
+void OUT(commit_mark)(Mesh *m, i32 near) { if (!m->ntv) return; freshen(m, near); if (++m->marks >= 8) tighten(m); else for (i32 b = 0; b < m->nb; b++) m->bd[b] &= ~8; }
 /* A form that is only kept, such as another level, needs no room for strokes. */
 void OUT(mesh_rest)(Mesh *m) { nohistory(m); nonear(m); release(m->bp); release(m->bl); m->bp = m->bl = NULL; m->own = 0; }
 /* A stroke as something that can be taken back: which points, their places, and their colours before it. */

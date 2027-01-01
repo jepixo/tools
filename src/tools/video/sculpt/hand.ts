@@ -74,7 +74,7 @@ class Stroke {
     if (b.still && !this.plane) { const w = c.f(x.set_plane(0), 6); this.plane = { way: [w[0], w[1], w[2]], at: [w[3], w[4], w[5]] }; }
     /* All of them are gathered before the first one moves anything, so that both sides stay the same. */
     list.forEach((q, i) => { this.dab(q.at, r, on3(q.m, way), on3(q.m, eye), { power, by: by ? on3(q.m, by) : step && on3(q.m, step), turn: q.flip ? -turn : turn, side: on3(q.m, side), rgb: mask ? (b.z / 100) * pz : rgb, group, flip: q.flip, k: q.k }); if (mask) x.paint(m, i, this.how === 'mask' ? 1 : 2); else if (b.act === 'paint') { if (t.paint !== 'm') x.paint(m, i, 0); } else if (b.act === 'blur') x.paint(m, i, 3); else if (b.act !== 'mask' && b.act !== 'clone') { if (t.z || this.how === 'smooth') x.act(m, i, ACT[b.act]); if (this.how === 'brush' && t.paint !== 'off' && t.paint !== 'm') x.paint(m, i, 0); } });
-    x.commit_mark(m); this.marks++;
+    x.commit_mark(m, b.before || this.whole ? 0 : 1); this.marks++;
   }
   private refine(at: V, r: number) { if (!this.whole) return; const x = this.desk.core.x, size = (this.desk.tool.detail * scaleAt(this.host.sight, place(this.thing.matrix, at))) / this.scale; for (const q of this.all) { const a = on3(q.m, at); x.refine(this.form.m, a[0], a[1], a[2], r * 1.05, size, 0.42, 0, 20000); } }
 
