@@ -1,0 +1,4 @@
+Running 2 tests using 2 workers, shard 7 of 7
+··
+  2 passed (1.3m)
+::notice title=🎭 Playwright Run Summary::  2 passed (1.3m)
