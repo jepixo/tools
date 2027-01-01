@@ -51,7 +51,7 @@ export class Game implements Play {
     this.raw = ready(layer); Ref.$now = this; this.rt = new Runtime({ kind: (n) => KINDS[n], cls: (n) => [...this.scripts.values()].find((s) => s.c?.name === n)?.make, isKind, wrong: (e) => this.fault(e) }); this.G = everywhere(this); const list = scriptsIn(this.raw.nodes ?? []); this.files = list.map((s) => s.name);
     const got = check(list); for (const s of list) { const x = got.get(s.id)!; this.scripts.set(s.id, { ...x, name: s.name }); if (x.wrong) this.tellWrong(x.wrong); } /* One that goes on from another has to come after it. */ const made = new Set<string>(), make = (id: string, deep = 0) => { const s = this.scripts.get(id)!; if (made.has(id) || !s.js || deep > 32) return; made.add(id); const up = [...this.scripts].find(([, o]) => o.c?.name && o.c.name === s.c?.base); if (up) make(up[0], deep + 1); this.safe(() => { s.make = (new Function('R', 'G', s.js!) as (r: Runtime, g: unknown) => new () => GNode)(this.rt, this.G); }); }; for (const id of this.scripts.keys()) make(id);
     this.run = new Run(this.raw, scene, 'game', this); this.run.begin(solver); this.l = this.run.nodes; const g = mapOf(this.l).get(scene), r = reader(mapOf(this.l)); this.game = g && r.at(g, 'game', 'game3d'); this.rules = this.rulesOf(this.l); this.build(); games.set(this.raw, (t) => this.at(t));
-    for (const n of this.ordered()) this.begin(n);
+    for (const n of this.ordered()) this.begin(n); this.begun = { ...this.shown(0), also: (l) => l, given: (n) => (n.num === 'value' ? nodeValue(n, 'u.value.first') : 0) };
   }
   end() { this.over = true; games.delete(this.raw); if (Ref.$now === this) Ref.$now = undefined; return this.run.leave(); }
 
@@ -139,10 +139,10 @@ export class Game implements Play {
   /* ---------- going on ---------- */
   private last?: Falls;
   private at(t: number): Falls {
-    if (this.over || this.paused) { if (this.paused && !this.over) this.skew = t - this.time0; return this.shown(this.time0); } let to = t - this.skew; const first = this.run.till; if (to - first > 0.12) { this.skew += to - first - 0.12; to = first + 0.12; } if (to < this.time0 - 0.5) { /* The page began to count anew. */ this.skew = t - this.time0; to = this.time0; }
+    if (this.over || this.paused) { if (this.paused && !this.over) this.skew = t - this.time0; return this.shown(this.time0); } let to = t - this.skew; const first = this.run.till; if (to - first > 0.12) { this.skew += to - first - 0.12; to = first + 0.12; } /* Whoever asks for long ago wants to know how it began, to tell one film from another. Time itself never goes back here. */ if (to < this.time0 - 0.3) return this.begun;
     if (to > first && !this.leaving) this.run.go(to); this.time0 = Math.max(this.time0, Math.min(to, this.run.till)); return this.shown(this.time0);
   }
-  private time0 = 0; private shown(t: number): Falls { const f = this.run.at(Math.max(this.run.from, t)); this.last = f; return { ...f, also: this.edit, given: this.given }; }
+  private begun!: Falls; private time0 = 0; private shown(t: number): Falls { const f = this.run.at(Math.max(this.run.from, t)); this.last = f; return { ...f, also: this.edit, given: this.given }; }
   steer = (): Steer => ({ ahead: this.pad.axis('move_back', 'move_forward'), aside: this.pad.axis('move_left', 'move_right'), jump: this.pad.pressed('jump'), fast: Number(this.pad.pressed('run')) }); look = (): Look => this.pad.look;
   given = (n: ColourNode): number | undefined => { if (n.num === 'value') return n.say?.name ? Number(this.store.get(n.say.name) ?? nodeValue(n, 'u.value.first')) : undefined; const p = this.pad; switch (Math.round(nodeValue(n, 'u.input.what'))) { case 0: return p.axis('move_left', 'move_right'); case 1: return p.axis('move_back', 'move_forward'); case 2: return Number(p.pressed('jump')); case 3: return Number(p.pressed('run')); case 4: return Number(p.pressed('act')); case 5: return Number(p.pressed('fire')); case 6: return p.look.round; case 7: return -p.look.up; default: return n.say?.key ? Number(p.key(codeOf(n.say.key))) : 0; } };
   before(l: List) {
