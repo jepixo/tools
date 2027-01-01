@@ -106,6 +106,9 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 `)])); q.go(1); expect(q.bad).toEqual([]); expect(q.at('Hero')![1]).toBeCloseTo(0.9, 1); q.pad.press('ArrowRight'); q.go(1); expect(q.at('Hero')![0]).toBeGreaterThan(4.7); expect(q.at('Hero')![0]).toBeLessThan(5.2); q.pad.press('Space'); q.go(0.25); expect(q.at('Hero')![1]).toBeGreaterThan(1.5);
 });
+test('a game that begins anew goes on at once, although the clock was further on before', async () => {
+  const p = await play(layer([FLOOR, thing('Ball', { kind: 1, pos: [0, 5, 0] }, { body: 'b:b' }), node('b', 'body3d')])), clip = p.g.raw as unknown as Clip; still(clip, 2.7); p.g.start(0); const high = p.at('Ball')![1]; p.go(0.5); expect(high - p.at('Ball')![1]).toBeGreaterThan(0.8);
+});
 test('rules: a coin is taken, counted and heard, and three of them win', async () => {
   const coins = [1, 2, 3].map((i) => thing(`Coin${i}`, { kind: 1, pos: [i * 1.5, 0.3, 0], size: [0.4, 0.4, 0.4] }, { body: 'area:b' })), rules = coins.flatMap((c, i) => [node(`r${i}`, 'rule3d', { when: 1, does: 0 }, { a: `${c.id}:t`, b: 'Hero:t' }), node(`s${i}`, 'rule3d', { when: 1, does: 7 }, { a: `${c.id}:t`, b: 'Hero:t' }), node(`p${i}`, 'rule3d', { when: 1, does: 9 }, { a: `${c.id}:t`, b: 'Hero:t' }, { say: { name: 'ding' } })]), win = node('win', 'rule3d', { when: 3, does: 14 }, {}, { say: { name: 'You win' } });
   const x = layer([FLOOR, thing('Hero', { kind: 8 }, { body: 'go:b' }), node('go', 'walker3d', { way: 2 }), ...coins, node('area', 'body3d', { kind: 3 }), ...rules, win, node('game', 'game3d', {}, Object.fromEntries([...rules, win].map((r, i) => [`r${i + 1}`, `${r.id}:r`])))], { game: 'game:g' }, { nums: [{ id: 'v', num: 'value', v: {}, say: { name: 'score' } }, { id: 'm', num: 'choose', v: { 'u.choose.b': 2.5, 'u.choose.yes': 1, 'u.choose.no': 0 } }], drives: { 'n:m:u.choose.a': 'v', 'n:win:s.rule3d.num': 'm' } });
