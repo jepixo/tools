@@ -1,0 +1,1 @@
+{"points":12162,"move":4.8,"editMove":97.8,"subdivide":1287.7,"moveAmong60":6.3}

@@ -1,0 +1,4 @@
+Running 3 tests using 2 workers, shard 3 of 7
+···
+  3 passed (37.6s)
+::notice title=🎭 Playwright Run Summary::  3 passed (37.6s)
