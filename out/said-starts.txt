@@ -1,0 +1,18 @@
+start 0 {"t":7.833100000000013,"fps":34,"q":0.4437053124999999,"log":[]}
+start 1 {"t":7.482724000000015,"fps":45,"q":0.5220062499999999,"log":[]}
+start 2 {"t":8.949699999999995,"fps":19,"q":0.5220062499999999,"log":[]}
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+warning: WebGL: INVALID_OPERATION: bindTexture: attempt to use a deleted object
+start 3 {"t":8.516200000000005,"fps":40,"q":0.4,"log":[]}
+start 4 {"t":8.799600000000023,"fps":51,"q":0.85,"log":[]}
+start 5 {"t":8.09974,"fps":26,"q":0.5220062499999999,"log":[]}
