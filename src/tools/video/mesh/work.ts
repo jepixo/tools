@@ -29,7 +29,7 @@ export const everythingIn = (l: ColourNode[], scene: string): ColourNode[] => { 
 
 export class Work {
   layer: Layer; ui: Ui; /** Something to tell. */ said = ''; private at?: { of: Layer; l: ColourNode[] };
-  constructor(layer: Layer, readonly scene: string, ui: Ui, /** The moment, in the layer's own time. */ readonly t: number, /** Pictures a second. */ readonly fps = 30, /** Every change makes a key where one stands. */ readonly auto = false) { this.layer = { ...layer }; this.ui = { ...ui, sel: ui.sel.slice(), on: new Set(ui.on), bones: ui.bones.slice() }; }
+  constructor(layer: Layer, readonly scene: string, ui: Ui, /** The moment, in the layer's own time. */ readonly t: number, /** Pictures a second. */ readonly fps = 30, /** Every change makes a key where one stands. */ readonly auto = false) { this.layer = { ...layer }; this.ui = { ...ui, sel: ui.sel.slice(), /* Nobody changes it in place, and it can be large. */ on: ui.on, bones: ui.bones.slice() }; }
   /** The nodes as they are kept. */ get nodes(): ColourNode[] { return nodesOf(this.layer); }
   set nodes(l: ColourNode[]) { this.layer = { ...this.layer, nodes: l }; }
   /** The nodes as they are at this moment, with every slider that moves where it is now. */
