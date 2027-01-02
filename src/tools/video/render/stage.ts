@@ -50,7 +50,7 @@ const mat2 GOLD=mat2(-.7373688,.6754903,-.6754903,-.7373688);${VEIL}
 float cast_(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;q.z=min(q.z,1.);vec2 lo=vec2(ivec2(i&1,i>>1))*.5;if(min(q.x,q.y)<.002||max(q.x,q.y)>.998||c.w<=0.)return 1.;float by=c.w==1.?nearby(p):1.;if(by<=0.)return 1.;float n=0.,z=0.,big=LW[i].x;vec2 w0=vec2(cos(float(i)*1.3),sin(float(i)*1.3)),w=w0;
   vec2 at=q.xy*HALF+lo;/* Closer together in the middle, so that nothing is missed that a wide lamp is mostly hidden by. */for(int k=0;k<12;k++){float d=float(k)/11.*big*HALF;float r=textureLod(SHR,clamp(at+w*d,lo+.001,lo+HALF-.001),0.).r;if(r<q.z-LW[i].w){z+=r;n++;}w=GOLD*w;}
   if(n<.5)return 1.;z/=n;float r=clamp((q.z-z)*LW[i].y,SOFTER.x,big)*HALF,s=0.;
-  bool far=r>SOFTER.x*4.;float soft=q.z-(far?LW[i].w*2.:0.);w=w0;
+  bool far=r>SOFTER.x*9.;float soft=q.z-(far?LW[i].w*2.:0.);w=w0;
   for(int k=0;k<16;k++){float d=sqrt((float(k)+.5)/16.)*r;vec3 e=vec3(clamp(at+w*d,lo+.002,lo+HALF-.002),soft);s+=far?texture(SHS,e):texture(SH,e);w=GOLD*w;}/* A lamp among the things does not see all of them. Its shadows end softly there. */if(c.w!=1.){vec2 b=min(q.xy,1.-q.xy);return mix(1.,s/16.,smoothstep(0.,.1,min(b.x,b.y)));}return mix(1.,s/16.,by);}
 /** The same with one look, for what is only seen in a mirror. */
 float glance_(int i,vec3 p){vec4 c=LM[i]*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;vec2 lo=vec2(ivec2(i&1,i>>1))*.5;if(min(q.x,q.y)<.002||max(q.x,q.y)>.998||c.w<=0.)return 1.;return mix(1.,texture(SHS,vec3(clamp(q.xy*HALF+lo,lo+.002,lo+HALF-.002),min(q.z,1.)-LW[i].w*2.)),c.w==1.?nearby(p):1.);}

@@ -49,7 +49,10 @@ export class Gpu {
   /** Something of the right kind for a sampler that nothing was given to: without it Chrome draws nothing. */
   private blank(kind: number): Tex { const g = this.g, form: Form = kind === g.SAMPLER_2D_SHADOW ? 'depth' : kind === g.UNSIGNED_INT_SAMPLER_2D ? 'rgba32u' : 'rgba8'; return (this.none[form] ??= this.tex(1, 1, form, { data: form === 'rgba8' ? new Uint8Array(4) : new Uint32Array(4).fill(form === 'depth' ? 0xffffffff : 0).subarray(0, form === 'depth' ? 1 : 4) })); }
   /** Takes a program and all of its settings. Textures that were not given are blank. */
-  use(p: Prog, vals: Record<string, Val>) { const g = this.g; g.useProgram(p.p); this.now = p; for (const s of p.units) { const b = this.blank(s.kind); g.activeTexture(g.TEXTURE0 + s.unit); g.bindTexture(g.TEXTURE_2D, b.t); g.bindSampler(s.unit, null); } this.set(vals); }
+  use(p: Prog, vals: Record<string, Val>) { const g = this.g; this.shared = undefined; g.useProgram(p.p); this.now = p; for (const s of p.units) { const b = this.blank(s.kind); g.activeTexture(g.TEXTURE0 + s.unit); g.bindTexture(g.TEXTURE_2D, b.t); g.bindSampler(s.unit, null); } this.set(vals); }
+  /** For many things in a row that have most settings in common: `all` is only sent when the program or `all` is another one than for the last thing. So `own` has to hold everything in which things can differ. */
+  each(p: Prog, all: Record<string, Val>, own: Record<string, Val>) { if (this.now === p && this.shared === all) { this.set(own); return; } this.use(p, { ...all, ...own }); this.shared = all; }
+  private shared?: Record<string, Val>;
   /** Changes some settings of the program that is in use. */
   set(vals: Record<string, Val>) {
     const g = this.g, p = this.now!; for (const k in vals) {
