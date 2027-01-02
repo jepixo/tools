@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: sudo apt-get update -q && sudo apt-get install -yq obs-studio xvfb openbox imagemagick > /tmp/apt.log 2>&1 || tail -20 /tmp/apt.log
+      - run: for i in 1 2 3; do sudo timeout 60 apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive timeout 150 apt-get install -yq --no-install-recommends obs-studio xvfb openbox imagemagick > /tmp/apt.log 2>&1 && break; tail -5 /tmp/apt.log; done; which obs
       - shell: bash
         run: |
           export DISPLAY=:9 LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR=/tmp/run; mkdir -p -m 700 $XDG_RUNTIME_DIR
