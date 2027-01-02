@@ -20,6 +20,8 @@ export interface Kind {
 }
 
 const loaded = new WeakMap<BaseAudioContext, Promise<void>>();
+/** Only what a meter needs, for a clock that plays finished sound. */
+export const listening = (ctx: BaseAudioContext) => ctx.audioWorklet.addModule(workletUrl);
 /** Plugins need their audio-thread code in place before they can be made. */
 export const ready = (ctx: BaseAudioContext) => { let p = loaded.get(ctx); if (!p) { p = Promise.all([workletUrl, moreUrl, synthUrl].map((u) => ctx.audioWorklet.addModule(u))).then(() => undefined); loaded.set(ctx, p); } return p; };
 
@@ -28,7 +30,7 @@ export const origin = new WeakMap<BaseAudioContext, number>();
 /** Beats a minute of the project that a context plays. */
 export const tempo = new WeakMap<BaseAudioContext, number>();
 /** For an export every change is written down ahead of time. `t` is the moment being written, `step` the gap since the one before. */
-interface Pen { t: number; step: number; last: Map<AudioParam, { v: number; t: number }> }
+export interface Pen { t: number; step: number; last: Map<AudioParam, { v: number; t: number }> }
 let pen: Pen | null = null, ease = 0;
 export const setPen = (p: Pen | null) => { pen = p; };
 /** How slowly live changes glide, for when they come seldom. */

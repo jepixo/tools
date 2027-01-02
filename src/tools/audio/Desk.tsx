@@ -14,18 +14,18 @@ import { PAN, SEND, VOLUME, gainOf, reTime } from './auto';
 import { Moves } from './Automation';
 import { EFFECTS, KINDS, MIXED, newDevice, type Device } from './devices';
 import { toDb, dbText } from './dsp';
-import { forNotes, MASTER, lengthOf, pieceOf, type Tap } from './mixer';
+import { forNotes, MASTER, lengthOf, pieceOf, type Ear } from './mixer';
 import { FxShelf, IdeaShelf, OwnShelf, PresetShelf, SongShelf } from './Browser';
 import { EFFECT_GRAPHS } from './synth/presets';
 import { DeviceMenu, Knob, heights, hill, rule } from './Rack';
-import { aimed, carry, freqAt, hz, receive, sheet, tint, useFrame, useLastAim, useStudio } from './studio';
+import { aimed, carry, earOf, freqAt, hz, receive, sheet, tint, useFrame, useLastAim, useStudio } from './studio';
 
 /* ---------- Mixer ---------- */
 const TOP = 2, toPos = (g: number) => (g / TOP) ** 0.4, toGain = (p: number) => TOP * p ** 2.5;
 const level = (d: number) => clamp((d + 60) / 63, 0, 1);
 
 /** Left and right, with the highest moment held for a while. A click on it clears the overload light. */
-const Meter: React.FC<{ tap: () => Tap | undefined; wide?: boolean }> = ({ tap, wide }) => {
+const Meter: React.FC<{ tap: () => Ear | undefined; wide?: boolean }> = ({ tap, wide }) => {
   const ref = useRef<HTMLCanvasElement>(null), m = useRef({ v: [-90, -90], top: [-90, -90], at: [0, 0], hot: false });
   useFrame(() => {
     const c = ref.current, o = sheet(c); if (!o || !c) return; const { g, w, h } = o, t = tap(), p = t?.peaks() ?? [0, 0], now = performance.now(), q = m.current, head = 7, H = h - head, scale = wide ? 26 : 0, bw = (w - scale - 2) / 2;
@@ -74,7 +74,7 @@ export const MixerBody: React.FC<PaneProps> = ({ opt, set, w, h }) => {
           {s.band && tracks.some(forNotes) && !t.bus && <InstTag k={t} />}
           <Dots fx={t.fx} />
           {(h > 260 || s.compact) && <div className="au-turns"><Moves at={{ home: t.id }} q={PAN}>{(v, on, extra) => <Knob small param={PAN} value={v} onChange={(pan) => on(Math.abs(pan) < 0.03 ? 0 : pan)} extra={extra} />}</Moves>{!t.bus && buses.map((b) => <span key={b.id} style={{ '--hue': b.hue } as React.CSSProperties}><Moves at={{ home: t.id }} q={{ ...SEND, id: b.id, name: b.name }}>{(v, on, extra) => <Knob small param={{ ...SEND, name: b.name }} value={v} onChange={on} extra={extra} />}</Moves></span>)}</div>}
-          <div className="au-run"><Moves at={{ home: t.id }} q={VOLUME}>{(v, on, extra) => <Slide label={`${t.name} volume`} value={v} onChange={on} extra={extra} />}</Moves><Meter tap={() => s.player.rig?.strips.get(t.id)?.tap} /></div>
+          <div className="au-run"><Moves at={{ home: t.id }} q={VOLUME}>{(v, on, extra) => <Slide label={`${t.name} volume`} value={v} onChange={on} extra={extra} />}</Moves><Meter tap={() => earOf(s.player, t.id)} /></div>
           <footer><button type="button" className={cx('ms-tog', t.muted && 'is-mute')} aria-label="Mute" aria-pressed={t.muted} onClick={() => s.patchTrack(t.id, { muted: !t.muted })}>M</button><button type="button" className={cx('ms-tog', t.solo && 'is-solo')} aria-label="Solo" aria-pressed={t.solo} onClick={() => s.patchTrack(t.id, { solo: !t.solo })}>S</button></footer>
         </section>
       ))}
@@ -89,9 +89,9 @@ export const ScopeHead: React.FC<PaneProps> = ({ opt, set }) => <><Pick label="V
 export const ScopeBody: React.FC<PaneProps> = ({ opt }) => {
   const s = useStudio(), ref = useRef<HTMLCanvasElement>(null), data = useRef(new Uint8Array(4096)), held = useRef<Float32Array | null>(null), fall = useRef<HTMLCanvasElement | null>(null), as = opt.as ?? 'line', mouse = useRef<number | null>(null);
   useFrame(() => {
-    const c = ref.current, o = sheet(c); if (!o || !c) return; const { g, w, h } = o, rig = s.player.rig, tap = opt.of === 'track' && s.track ? rig?.strips.get(s.track.id)?.tap : rig?.tap, hue = tint(c, '--hue'), quiet = tint(c, '--quiet'), H = h - 16;
+    const c = ref.current, o = sheet(c); if (!o || !c) return; const { g, w, h } = o, tap = opt.of === 'track' && s.track ? earOf(s.player, s.track.id) : earOf(s.player), hue = tint(c, '--hue'), quiet = tint(c, '--quiet'), H = h - 16;
     if (as === 'fall') {
-      const f = fall.current ??= document.createElement('canvas'), W = Math.round(w), HH = Math.max(1, Math.round(H)); if (f.width !== W || f.height !== HH) { f.width = W; f.height = HH; } const k = f.getContext('2d')!; if (s.playing && tap) { k.globalCompositeOperation = 'copy'; k.drawImage(f, 0, 2); k.globalCompositeOperation = 'source-over'; heights(tap, Math.ceil(W / 2), data.current).forEach((v, i) => { k.fillStyle = `rgba(${v > 0.66 ? '242,170,0' : '255,74,74'},${v ** 1.6})`; k.fillRect(i * 2, 0, 2, 2); }); } g.drawImage(f, 0, 0, w, H); rule(g, w, h, 'transparent', quiet); return;
+      const f = fall.current ??= document.createElement('canvas'), W = Math.round(w), HH = Math.max(1, Math.round(H)); if (f.width !== W || f.height !== HH) { f.width = W; f.height = HH; } const k = f.getContext('2d')!; if (s.playing && tap?.f) { k.globalCompositeOperation = 'copy'; k.drawImage(f, 0, 2); k.globalCompositeOperation = 'source-over'; heights(tap.f, Math.ceil(W / 2), data.current).forEach((v, i) => { k.fillStyle = `rgba(${v > 0.66 ? '242,170,0' : '255,74,74'},${v ** 1.6})`; k.fillRect(i * 2, 0, 2, 2); }); } g.drawImage(f, 0, 0, w, H); rule(g, w, h, 'transparent', quiet); return;
     }
     rule(g, w, h, tint(c, '--grid'), quiet); g.save(); g.beginPath(); g.rect(0, 0, w, H); g.clip(); g.fillStyle = hue; g.globalAlpha = 0.85; const now = hill(g, tap, w, H, data.current); g.globalAlpha = 1;
     const n = Math.ceil(w / 2) + 1; if (held.current?.length !== n) held.current = new Float32Array(n); const top = held.current; g.beginPath(); for (let i = 0; i < n; i++) { top[i] = Math.max(now?.[i] ?? 0, top[i] - 0.0018); const y = H - top[i] * H * 0.94; if (i) g.lineTo(i * 2, y); else g.moveTo(0, y); } g.strokeStyle = tint(c, '--text'); g.lineWidth = 1.6; g.globalAlpha = 0.6; g.stroke(); g.restore();
@@ -109,7 +109,7 @@ export const LoudBody: React.FC<PaneProps> = ({ opt, w, h }) => {
   useFrame(() => {
     const m = s.player.loud; [m?.i, m?.s, m?.m, m?.top].forEach((v, i) => { const el = nums.current[i], t = show(v); if (el && el.textContent !== t) el.textContent = t; }); nums.current[0]?.parentElement?.setAttribute('data-fit', m && m.i > -69 ? (Math.abs(m.i - goal) < 1 ? 'yes' : m.i > goal ? 'over' : 'under') : '');
     if (bar.current) bar.current.style.setProperty('--v', `${clamp(((m?.m ?? -60) + 60) / 60, 0, 1) * 100}%`); if (twin.current) twin.current.style.left = `${((m?.alike ?? 0) + 1) * 50}%`;
-    const c = ref.current, o = sheet(c); if (!o || !c) return; const { g, w: W, h: H } = o, r = Math.min(W, H) / 2 - 4, x0 = W / 2, y0 = H / 2; g.strokeStyle = tint(c, '--grid'); g.beginPath(); g.moveTo(x0, y0 - r); g.lineTo(x0 + r, y0); g.lineTo(x0, y0 + r); g.lineTo(x0 - r, y0); g.closePath(); g.moveTo(x0, y0 - r); g.lineTo(x0, y0 + r); g.moveTo(x0 - r, y0); g.lineTo(x0 + r, y0); g.stroke(); const tap = s.player.rig?.tap; if (!tap) return; tap.l.getFloatTimeDomainData(L.current); tap.r.getFloatTimeDomainData(R.current); g.fillStyle = tint(c, '--hue'); g.globalAlpha = 0.6; for (let i = 0; i < 2048; i += 2) { const a = L.current[i], b = R.current[i]; g.fillRect(x0 + ((b - a) / 2) * r, y0 - ((a + b) / 2) * r, 1.8, 1.8); } g.globalAlpha = 1;
+    const c = ref.current, o = sheet(c); if (!o || !c) return; const { g, w: W, h: H } = o, r = Math.min(W, H) / 2 - 4, x0 = W / 2, y0 = H / 2; g.strokeStyle = tint(c, '--grid'); g.beginPath(); g.moveTo(x0, y0 - r); g.lineTo(x0 + r, y0); g.lineTo(x0, y0 + r); g.lineTo(x0 - r, y0); g.closePath(); g.moveTo(x0, y0 - r); g.lineTo(x0, y0 + r); g.moveTo(x0 - r, y0); g.lineTo(x0 + r, y0); g.stroke(); const tap = earOf(s.player); if (!tap?.l || !tap.r) return; tap.l.getFloatTimeDomainData(L.current); tap.r.getFloatTimeDomainData(R.current); g.fillStyle = tint(c, '--hue'); g.globalAlpha = 0.6; for (let i = 0; i < 2048; i += 2) { const a = L.current[i], b = R.current[i]; g.fillRect(x0 + ((b - a) / 2) * r, y0 - ((a + b) / 2) * r, 1.8, 1.8); } g.globalAlpha = 1;
   });
   return <div className={cx('au-loud', w > h * 1.5 && 'is-row')}><div className="au-nums"><div className="is-main"><small>Integrated</small><b ref={(e) => { nums.current[0] = e; }}>--</b><span>LUFS, aim {goal}</span></div>{['Short term', 'Momentary', 'Peak dB'].map((n, i) => <div key={n}><small>{n}</small><b ref={(e) => { nums.current[i + 1] = e; }}>--</b></div>)}<i ref={bar} className="au-lbar"><u style={{ left: `${((goal + 60) / 60) * 100}%` }} /></i></div><div className="au-field"><canvas ref={ref} aria-label="Stereo picture" /><div className="au-twin" data-tip="How alike left and right are"><i ref={twin} /></div></div></div>;
 };

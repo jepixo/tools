@@ -31,7 +31,7 @@ at(['desktop', 'upright', 'sideways'], () => {
 });
 at(['desktop'], () => {
   test('in every way of working a new track is empty, also in steps and in the clip grid', async ({ aud: page }) => {
-    await fresh(page); for (const m of ['FL Studio', 'Ableton', 'Pro Tools', 'Logic', '^(?!FL|Ableton|Pro|Logic)']) {
+    await fresh(page); for (const m of ['Patterns', 'Clips', 'Tracks', 'Editor', '^(?!Patterns|Clips|Tracks|Editor)']) {
       await page.locator('.wy-b').first().click(); await page.locator('.pn-pop:popover-open button').filter({ hasText: new RegExp(m) }).first().click(); await page.waitForTimeout(500); const n = (await tracks(page)).length; await page.evaluate(() => window.A().band.show('tracks')); await page.waitForTimeout(300); await page.locator('.ms-inst-b').first().click(); await page.locator('.pn-pop:popover-open').getByRole('button', { name: 'An empty track' }).click(); await expect.poll(async () => (await tracks(page)).length, { message: m }).toBe(n + 1); expect((await tracks(page)).every((k: any) => !k.inst), m).toBe(true);
     }
     await page.evaluate(() => { const a = window.A(); a.band.setCell(a.project.tracks[0].id, 'first', { id: 'c', name: 'x', notes: [], span: 4 }); }); await show(page, 'launch'); await expect(page.locator('.lp-name .tk-inst.is-new').first()).toBeVisible();
