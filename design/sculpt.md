@@ -50,7 +50,8 @@ Both keep projects in the same place (`media/vault.ts`), so a sculpt goes into a
 Not there yet: lines drawn by hand that a new net follows, editing single faces (the 3D Studio does that), and strokes over several things at once.
 
 ## State
-- 2027-01-01: `2eed143` is done and tested, and is what goes to main. It stands on `studio-3d`. Tests that ran: `sculpt-logic` (15), types and build on `2eed143` itself; in a real browser the sculpting, every panel on a phone, the kept sculpts and the way to the 3D Studio and back, and 735 tests of the rest of the site, on the commits just before it.
+- 2027-01-02: the tip of `sculpt-studio` is done and tested, and is what goes to main. It holds the speed work as well.
+- Tests that ran on it, joined with `studio-3d` and main: `sculpt-logic` (18), types, build, in a real browser the sculpting, the figure, the phone, the kept sculpts, that a moving picture is the same dot for dot as a full one, the trial page, and the tests of the rest of the site. 21 of those fail in the same way on `studio-3d` with main and without the Sculpt Studio (`shell` 18, `desks` 1, `reopen` 2).
 - Shared files it changes: `media/vault.ts` (slots for a studio's own names, `change`), `video/keep.ts` (one line for dense meshes), `registry/tools.tsx`, `media/HomeMenu.tsx`, the tool's icon and its names in six languages.
-- Speed work goes on in `sculpt-speed` and comes here once it has passed the same tests.
+- Measured in Chrome on a test Mac whose processor was slowed down six times, 405,602 points, before and after: Standard about 10 and 25 pictures a second, Smooth 13 and 28, Snake Hook 5 and 12 (before its light was worked out once a picture). In the first seconds the page stopped 42 times before, 3 to 4 times now.
 - Not measured yet: a real phone.
