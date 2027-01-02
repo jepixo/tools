@@ -102,3 +102,21 @@ test('a scene in space that stands still is drawn once, and drawn anew when it i
   const lit = async () => { const c = await out(page, 0.5, 0.2); return c[0] + c[1] + c[2]; }; await expect.poll(lit, { timeout: 60_000 }).toBeGreaterThan(60); await page.waitForTimeout(6000); expect(await lit()).toBeGreaterThan(60);
   await L(page, (l) => { const s = l.shots.at(-1); l.write(s.id, (p: any) => ({ ...p, clips: p.clips.map((c: any, i: number) => (i ? c : { ...c, nodes: c.nodes.map((n: any) => (n.op === 'room3d' ? { ...n, v: { ...n.v, 's.room3d.bright': 0 } } : n)) })) })); }); await expect.poll(lit, { timeout: 60_000 }).toBeLessThan(40);
 });
+
+test('the clean window shows what is on air and nothing else', async ({ show: page }) => {
+  await two(page); await L(page, (l) => l.goLive(l.shots[0].id, true)); await expect.poll(() => L(page, (l) => l.director.air === l.shots[0].id)).toBe(true); const [w] = await Promise.all([page.waitForEvent('popup'), L(page, (l) => l.outs.open())]);
+  expect(await w.title()).toBe('Live output'); expect(await w.evaluate(() => document.body.children.length)).toBe(1);
+  const spot = (x: number, y: number) => w.evaluate(([x, y]) => { const c = document.querySelector('canvas')!; return [...c.getContext('2d')!.getImageData(Math.round(x * c.width), Math.round(y * c.height), 1, 1).data]; }, [x, y]);
+  await expect.poll(async () => near(await spot(0.04, 0.6), WALL)).toBe(true); await L(page, (l) => l.goLive(l.shots[1].id, true)); await expect.poll(async () => near(await spot(0.04, 0.9), WOOD)).toBe(true);
+  expect(await L(page, (l) => l.outs.watched)).toBe(true); await w.close(); await expect.poll(() => L(page, (l) => l.outs.opened)).toBe(false);
+});
+
+for (const [name, size] of [['sideways', { width: 844, height: 390 }], ['upright', { width: 390, height: 844 }]] as const) test(`only the picture fills a phone held ${name}`, async ({ show: page }) => {
+  await page.setViewportSize(size); await page.evaluate(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('none')); }); await two(page); await L(page, (l) => l.goLive(l.shots[0].id, true)); await expect.poll(() => L(page, (l) => l.director.air === l.shots[0].id)).toBe(true);
+  const home = await L(page, (l) => l.director.mixer.canvas.parentElement.className); await L(page, (l) => l.bare()); const box = page.locator('.lv-bare'); await expect(box).toBeVisible();
+  expect(await box.evaluate((b) => { const r = b.getBoundingClientRect(), top = [[0.02, 0.02], [0.98, 0.02], [0.5, 0.5], [0.02, 0.98], [0.98, 0.98]].every(([x, y]) => document.elementFromPoint(x * innerWidth, y * innerHeight) === b); return [r.width === innerWidth, r.height === innerHeight, top, b.textContent]; })).toEqual([true, true, true, '']);
+  const { width: w, height: h } = size, swipe = async (by: number) => { await page.mouse.move(w / 2, h / 2); await page.mouse.down(); await page.mouse.move(w / 2 + by, h / 2 + 5, { steps: 3 }); await page.mouse.up(); };
+  await swipe(-120); await expect.poll(() => L(page, (l) => [l.director.air === l.shots[1].id, !l.director.change])).toEqual([true, true]); await swipe(120); await expect.poll(() => L(page, (l) => [l.director.air === l.shots[0].id, !l.director.change])).toEqual([true, true]);
+  await page.mouse.dblclick(w / 2, h / 2); await expect(box).toHaveClass(/is-filled/); await page.mouse.down(); await expect(box).toHaveCount(0); await page.mouse.up();
+  expect(await L(page, (l) => [l.director.mixer.canvas.parentElement?.className, l.director.only])).toEqual([home, false]);
+});
