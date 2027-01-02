@@ -1,0 +1,23 @@
+name: Game checks (scratch branch, never merged)
+on: { push: { branches: [game-checks] } }
+permissions: { contents: write }
+concurrency: { group: game-checks, cancel-in-progress: true }
+env: { E2E_CHANNEL: chrome }
+jobs:
+  run:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { include: [{ name: desktop, os: ubuntu-latest, what: 'studio/edit-shots', grep: 'edit: desktop' }, { name: upright, os: ubuntu-latest, what: 'studio/edit-shots', grep: 'edit: upright' }, { name: sideways, os: ubuntu-latest, what: 'studio/edit-shots', grep: 'edit: sideways' }] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright test --project=e2e --retries=0 --workers=1 ${{ matrix.what }} -g "${{ matrix.grep }}" 2>&1 | grep -v 'WebServer\|^$'
+        shell: bash
+      - if: always()
+        shell: bash
+        run: |
+          [ -d out ] || exit 0
+          git checkout -q --orphan game-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/game-out-$NAME
+        env: { NAME: "${{ matrix.name }}" }
