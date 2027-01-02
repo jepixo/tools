@@ -17,7 +17,7 @@ import { ALL_WAYS } from './mix';
 import { PLACES, isGreen } from './sets';
 import { TITLES, clipOf, isOver, lineOf } from './show';
 import { Sources } from './sources';
-import { portrait } from './portrait';
+import { portrayed } from './portrait';
 
 const nameOf = (s: { root: Parameters<typeof lineOf>[0] }, id: string) => lineOf(s.root, id)?.name ?? '';
 /** A canvas the director paints a small picture of a shot on, about as wide as it is seen. */
@@ -82,6 +82,8 @@ const ShotsBody: React.FC<PaneProps> = () => {
 };
 
 /* ---------- Switching ---------- */
+/** What a way looks like half done. Until its picture is made there is a plain tile of the same size. */
+const Portrait: React.FC<{ id: string }> = ({ id }) => { const [src, setSrc] = useState<string>(), here = useRef(true); useEffect(() => { here.current = true; const now = portrayed(id, (url) => { if (here.current) setSrc(url); }); if (now) setSrc(now); return () => { here.current = false; }; }, [id]); return src ? <img src={src} alt="" draggable={false} /> : <i />; };
 const SwitchBody: React.FC<PaneProps> = ({ w }) => {
   const s = useLive(), d = useAir(), { way } = s.live, ready = s.open !== d.air && !isOver(s.root, s.open) && !!lineOf(s.root, s.open), bar = useRef<HTMLInputElement>(null);
   // While a way runs by itself, the bar goes along with it.
@@ -90,7 +92,7 @@ const SwitchBody: React.FC<PaneProps> = ({ w }) => {
   return <div className={cx('lv-switch', w < 260 && 'is-slim')}>
     <div className="lv-go"><button type="button" className="ms-btn" disabled={!ready} onClick={() => s.take(true)} data-tip="Space">Cut</button><button type="button" className="ms-btn is-main" disabled={!ready} onClick={() => s.take()} data-tip="Enter">{(ALL_WAYS.find((x) => x.id === way.kind) ?? ALL_WAYS[1]).name}</button></div>
     <label className="lv-bar"><span>By hand</span><input ref={bar} type="range" min={0} max={1} step={0.001} defaultValue={0} disabled={!ready && !d.change} onInput={(e) => { const v = +e.currentTarget.value, was = d.air; e.currentTarget.style.setProperty('--p', String(v)); d.bar(s.open, v); if (v >= 1) { e.currentTarget.blur(); if (was) s.edit(was); } }} onPointerUp={(e) => e.currentTarget.blur()} /></label>
-    <div className="lv-ways" role="radiogroup" aria-label="Transition">{ALL_WAYS.map((x) => <button key={x.id} type="button" role="radio" aria-checked={way.kind === x.id} onClick={() => pick(x.id, x.long)}><img src={portrait(x.id)} alt="" draggable={false} /><span>{x.name}</span></button>)}</div>
+    <div className="lv-ways" role="radiogroup" aria-label="Transition">{ALL_WAYS.map((x) => <button key={x.id} type="button" role="radio" aria-checked={way.kind === x.id} onClick={() => pick(x.id, x.long)}><Portrait id={x.id} /><span>{x.name}</span></button>)}</div>
     {way.kind !== 'cut' && <Fader label="Length" value={way.long} min={0.1} max={4} step={0.05} digits={2} unit="s" reset={ALL_WAYS.find((x) => x.id === way.kind)?.long ?? 0.6} onChange={(long) => s.setLive({ way: { ...way, long } }, 'way')} />}
   </div>;
 };

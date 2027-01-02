@@ -3,7 +3,7 @@ import type { Reels } from '../video/sound';
 import { arrived, feeds } from '../video/feeds';
 import { sizeOf, type Asset, type Project, type Way } from '../video/model';
 import { bare, between, dated, enters, leaves, leaving, lineOf, liveOf, moves, oversIn, rests, shotsOf } from './show';
-import { MOVE, Mixer, fitting, whole, type Pic } from './mix';
+import { ALL_WAYS, MOVE, Mixer, fitting, whole, type Pic } from './mix';
 import type { Sources } from './sources';
 
 /* Runs the show. It has the shot on air and what lies over it drawn picture by picture, takes one shot over into the next, and hands the finished picture to the screen, the recording and the stream alike. The engine that draws is the one of the video studio. */
@@ -27,7 +27,7 @@ export class Director {
   stats: Stats = { fps: 0, aim: 30, ms: 0, worst: 0, short: 720, lost: 0, late: 0 }; private rehearsed = performance.now();
   private raf = 0; private worker?: Worker; private due = 0; private times: number[] = []; private work = 0; private bad = 0; private calm = 0; private count_ = 0; private gone = false; private views = new Set<HTMLCanvasElement>(); private lately = 0;
   private subs = new Set<() => void>(); private n = 0; private clocks = new Set<() => void>();
-  constructor(main: Engine, reels: Reels, sources: Sources, root: Project) { this.main = main; this.reels = reels; this.sources = sources; this.root = root; main.onPlay = () => { this.rehearse(); }; main.every = false; main.rests = true; /* The one on the table and the small ones have a renderer of their own: taking turns with the one on air, at other sizes, costs more than it saves. */ }
+  constructor(main: Engine, reels: Reels, sources: Sources, root: Project) { this.main = main; this.reels = reels; this.sources = sources; this.root = root; main.onPlay = () => { this.rehearse(); }; main.every = false; main.rests = true; main.kin = this.kin; }
 
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; }; count = () => this.n; private told() { this.needs(); this.n++; this.subs.forEach((f) => f()); }
   /** Twice a second, for what shows numbers. */ often = (f: () => void) => { this.clocks.add(f); return () => { this.clocks.delete(f); }; }; beat = () => this.count_;
@@ -55,7 +55,7 @@ export class Director {
   wayTo(id: string): Way { const l = liveOf(this.root); return l.ways?.[id] ?? l.way; }
   private readonly kin = `show${Math.random().toString(36).slice(2, 8)}`;
   /** What draws one shot. They share the scenes in space, because shots are often the same place seen by another camera, and Move goes on where the shot before it stopped. */
-  private engine() { return Object.assign(new Engine(this.reels), { every: false, cards: false, rests: true, kin: this.kin }); }
+  private engine() { return Object.assign(new Engine(this.reels), { every: false, cards: false, rests: true, guest: true, kin: this.kin }); }
   private desk(id: string): Desk { let d = this.desks.get(id); if (!d) { const e = this.engine(); d = { e, since: performance.now(), turn: 0 }; this.desks.set(id, d); } return d; }
   private drop(id: string) { this.desks.get(id)?.e.dispose(); this.desks.delete(id); }
   /** Puts a shot on air: by its own way, or by one that is given. */
@@ -90,7 +90,14 @@ export class Director {
   }
 
   /* ---------- Picture by picture ---------- */
-  start() { this.gone = false; if (this.raf || this.worker) return; document.addEventListener('visibilitychange', this.shift); this.shift(); }
+  start() { this.gone = false; if (this.raf || this.worker) return; this.warm(); document.addEventListener('visibilitychange', this.shift); this.shift(); }
+  /** Every way is made ready one by one in quiet moments, so that the first use of it on air is as smooth as the tenth. */
+  onReady?: () => void;
+  private warm() {
+    const l = ['cut', 'over', ...ALL_WAYS.map((x) => x.id)], left = [...l], go = () => {
+      if (this.gone) return; const id = l.shift(); if (id) this.mixer.ready(id); else if (left.length) { if (this.mixer.finish(left[0])) left.shift(); } else { this.onReady?.(); return; } setTimeout(go, id ? 30 : this.bad > 0 ? 300 : 90);
+    }; setTimeout(go, 300);
+  }
   /** A page out of sight gets no pictures from the browser. A worker keeps the time there, so that the show goes on. */
   private shift = () => {
     cancelAnimationFrame(this.raf); this.raf = 0; this.worker?.terminate(); this.worker = undefined; this.due = 0; if (this.gone) return;
@@ -134,7 +141,7 @@ export class Director {
   private pictures() {
     const l = [...this.tiles].filter(([, s]) => s.size); if (!l.length) return; const every = this.bad > 0 ? 6 : 2; if (this.lately++ % every) return; const [id, set] = l[this.tile++ % l.length], p = lineOf(this.root, id)?.project; if (!p) return;
     let src: HTMLCanvasElement | HTMLVideoElement | HTMLImageElement | undefined, sw = 0, sh = 0, fill = true; const solo = bare(p), f = solo && feeds.get(solo.asset)?.now();
-    if (f) { src = f.src; sw = f.w; sh = f.h; fill = solo!.fill; } else if (id === this.open && this.seen) src = this.main.picture; else if (id === this.air && this.desks.has(id)) src = this.desks.get(id)!.e.picture; else { /* Nothing is worth a late picture on air. */ if (this.change) return; const e = (this.small ??= Object.assign(this.engine(), { cards: true, kin: `${this.kin}, small` })); e.sized(180); e.takes(p, this.assets); e.run(6); src = e.picture; }
+    if (f) { src = f.src; sw = f.w; sh = f.h; fill = solo!.fill; } else if (id === this.open && this.seen) src = this.main.picture; else if (id === this.air && this.desks.has(id)) src = this.desks.get(id)!.e.picture; else { /* Nothing is worth a late picture on air. */ if (this.change) return; const e = (this.small ??= Object.assign(this.engine(), { cards: true })); e.sized(180); e.takes(p, this.assets); e.run(6); src = e.picture; }
     sw ||= src.width; sh ||= src.height; if (!sw || !sh) return; for (const c of set) { const g = c.getContext('2d')!, k = (fill ? Math.max : Math.min)(c.width / sw, c.height / sh); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, (c.width - sw * k) / 2, (c.height - sh * k) / 2, sw * k, sh * k); }
   }
   /** Which sources are heard: a microphone and music always, a film or a screen only while it is on air. */
@@ -148,21 +155,25 @@ export class Director {
     let worst = 0; for (let i = 1; i < this.times.length; i++) worst = Math.max(worst, this.times[i] - this.times[i - 1]); const span = (this.times.at(-1)! - this.times[0]) / 1000, fps = span > 0.3 ? (this.times.length - 1) / span : 0, late = Math.max(0, ...[...this.sources.all.values()].map((s) => (s.stream && s.el ? s.late : 0)));
     this.stats = { fps, aim: this.aim, ms: this.work, worst, short: this.short, lost: this.stats.lost + Math.max(0, Math.round((this.aim - fps) / 2)), late }; if (fps && fps < this.aim * 0.9 && !document.hidden) { this.bad = Math.min(8, this.bad + 1); this.calm = 0; } else { this.calm++; if (this.calm > 6) this.bad = 0; }
     // A smaller picture that does not come any faster is only a worse one: something else sets the pace, such as a screen or a battery that gives fewer beats. Then the size goes back up and stays for a minute.
-    if (this.bet && ++this.bet.wait > 5) { const { from, fps: was } = this.bet; if (fps && fps < was * 1.1 && fps < this.aim * 0.9) { this.short = Math.min(this.most, from); this.rest = 120; this.told(); } if (this.rest || fps >= this.aim * 0.9) this.bet = undefined; else this.bet = { from, fps: was, wait: -999 }; } if (this.rest) this.rest--;
-    if (this.bad >= 3 && !this.rest) { const next = SIZES.find((x) => x < this.short); if (next) { if (!this.bet || this.bet.wait < 0) this.bet = { from: this.short, fps, wait: 0 }; this.short = next; this.bad = 1; this.ceiling = next; this.told(); } } else if (this.calm > 40 && this.short < this.most && this.work < (1000 / this.aim) * 0.45) { const up = [...SIZES].reverse().find((x) => x > this.short); if (up && up <= this.most) { this.short = up; this.calm = 0; this.told(); } }
+    if (this.bet && ++this.bet.wait > 5) { const { from, fps: was } = this.bet; if (fps && fps < was * 1.1 && fps < this.aim * 0.9) { this.short = Math.min(this.most, from); this.rest = this.long; this.long = Math.min(960, this.long * 2); this.told(); } if (this.rest || fps >= this.aim * 0.9) this.bet = undefined; else this.bet = { from, fps: was, wait: -999 }; } if (this.rest) this.rest--;
+    // It may also have become smaller for something that has passed, such as the start. While it is late all the same, it tries a larger one now and then, and keeps that unless fewer pictures come.
+    this.mean = this.mean ? this.mean * 0.7 + fps * 0.3 : fps; const small = this.short < this.most && !this.test && (!this.bet || this.bet.wait < 0), larger = () => [...SIZES].reverse().find((x) => x > this.short && x <= this.most);
+    if (this.test && ++this.test.wait > 6) { const { from, fps: was } = this.test; this.test = undefined; this.tests = 0; if (this.mean < was * 0.92) { this.short = from; this.pause_ = Math.min(480, this.pause_ * 2); this.told(); } else { this.rest = 120; this.pause_ = 16; } }
+    else if (small && this.bad && ++this.tests > this.pause_) { const up = larger(); if (up) { this.test = { from: this.short, fps: this.mean, wait: 0 }; this.bet = undefined; this.short = up; this.told(); } }
+    if (this.bad >= 3 && !this.rest && !this.test) { const next = SIZES.find((x) => x < this.short); if (next) { if (this.rose) { this.rose = 0; this.high = Math.min(960, this.high * 2); } if (!this.bet || this.bet.wait < 0) this.bet = { from: this.short, fps, wait: 0 }; this.short = next; this.bad = 1; this.ceiling = next; this.told(); } } else if (this.calm > this.high && this.short < this.most && this.work < (1000 / this.aim) * 0.45) { const up = larger(); if (up) { this.short = up; this.calm = 0; this.rose = 20; this.told(); } } if (this.rose) this.rose--;
     this.clocks.forEach((f) => f());
   }
-  /** The size it had to come down to. */ ceiling = 0; /** What the picture was like before it was made smaller. */ private bet?: { from: number; fps: number; wait: number }; private rest = 0;
+  /** The size it had to come down to. */ ceiling = 0; /** What the picture was like before it was made smaller. */ private bet?: { from: number; fps: number; wait: number }; private rest = 0; private mean = 0; private test?: { from: number; fps: number; wait: number }; private tests = 0; private pause_ = 24; /** How long it leaves a size alone that did not help, and how long all must be well before it grows. Both get longer each time that it was for nothing. */ private long = 120; private high = 40; private rose = 0;
   /** The size and the number of pictures that are wanted. */
-  want(short: number, fps: number) { this.most = this.short = short; this.aim = fps; this.bad = this.calm = this.rest = 0; this.bet = undefined; this.shift(); this.told(); }
+  want(short: number, fps: number) { this.most = this.short = short; this.aim = fps; this.bad = this.calm = this.rest = this.tests = 0; this.pause_ = 24; this.long = 120; this.high = 40; this.rose = 0; this.bet = this.test = undefined; this.shift(); this.told(); }
   get wanted() { return this.most; }
 
   /** Calls back once a picture is finished, while it is still there. */
   after(f: () => void) { this.afters.add(f); return () => { this.afters.delete(f); }; } private afters = new Set<() => void>();
   /** Keeps a canvas showing what goes out. */
   show(v: HTMLCanvasElement) { this.views.add(v); return () => { this.views.delete(v); }; }
-  dispose() { this.gone = true; document.removeEventListener('visibilitychange', this.shift); cancelAnimationFrame(this.raf); this.raf = 0; this.worker?.terminate(); this.worker = undefined; this.main.onPlay = undefined; this.desks.forEach((d) => d.e.dispose()); this.desks.clear(); this.overs.forEach((o) => o.desk.e.dispose()); this.overs.clear(); this.mid = undefined; this.small?.dispose(); this.small = undefined; this.sources.quit(); }
+  dispose() { this.gone = true; document.removeEventListener('visibilitychange', this.shift); cancelAnimationFrame(this.raf); this.raf = 0; this.worker?.terminate(); this.worker = undefined; this.main.onPlay = undefined; this.desks.forEach((d) => d.e.dispose()); this.desks.clear(); this.overs.forEach((o) => o.desk.e.dispose()); this.overs.clear(); this.mid = undefined; this.small?.dispose(); this.small = undefined; this.sources.quit(); Engine.quitScenes(); }
   /** Another show comes on the desk. */
-  clear() { this.air = ''; this.change = undefined; this.kept.clear(); this.desks.forEach((d) => d.e.dispose()); this.desks.clear(); this.mid = undefined; this.overs.forEach((o) => o.desk.e.dispose()); this.overs.clear(); this.sources.quit(); this.told(); }
+  clear() { this.air = ''; this.change = undefined; this.kept.clear(); this.desks.forEach((d) => d.e.dispose()); this.desks.clear(); this.mid = undefined; this.overs.forEach((o) => o.desk.e.dispose()); this.overs.clear(); this.sources.quit(); Engine.quitScenes(); this.told(); }
   shots() { return shotsOf(this.root); }
 }

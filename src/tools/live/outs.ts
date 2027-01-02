@@ -15,7 +15,7 @@ export class Outs {
   private d: Director; private sound: () => AudioNode; private subs = new Set<() => void>(); private n = 0;
   rec?: Rec; cast?: Cast; window_?: Window | null; /** Megabits a second of the picture. */ rate = 6;
   private recorder?: MediaRecorder; private pc?: RTCPeerConnection; private place = ''; private key = ''; private timer = 0; private tries = 0; private tap?: MediaStreamAudioDestinationNode; private pic?: MediaStream; private fps = 0;
-  constructor(d: Director, sound: () => AudioNode) { this.d = d; this.sound = sound; }
+  constructor(d: Director, sound: () => AudioNode) { this.d = d; this.sound = sound; d.onReady = () => { void import('./tape').then((t) => t.prime(d.mixer.canvas, d.aim, this.rate * 1e6)); }; }
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; }; count = () => this.n; private told() { this.n++; this.subs.forEach((f) => f()); }
 
   /** The picture and the sound as they go out. One stream serves all. */

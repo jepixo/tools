@@ -53,17 +53,28 @@ interface Prog { p: WebGLProgram; at: (n: string) => WebGLUniformLocation | null
 export class Mixer {
   readonly canvas = document.createElement('canvas'); private g?: WebGL2RenderingContext; private progs = new Map<string, Prog>(); private texs = new Map<string, { t: WebGLTexture; of?: Drawable; turn: number; w: number; h: number }>(); tint: [number, number, number] = [0.88, 0.19, 0.19];
   /** The graphics card took everything back, and what is there has to be made again. */ private lost = false;
-  constructor() { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.progs.clear(); this.texs.clear(); }); }
+  constructor() { this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.progs.clear(); this.coming.clear(); this.aside = undefined; this.texs.clear(); }); }
   private open() { if (!this.g) { const g = this.canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, desynchronized: false, powerPreference: 'high-performance' }); if (!g) return undefined; this.g = g; g.bindVertexArray(g.createVertexArray()); } return this.lost ? undefined : this.g; }
   get works() { return !!this.open(); }
   sized(w: number, h: number) { if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
+  /** Hands a program to the card, which works on it by itself. Only asking how it went makes the page wait, so nobody asks before it is needed. */
+  private begin(id: string) {
+    const had = this.coming.get(id); if (had) return had; const g = this.g!, make = (kind: number, code: string) => { const s = g.createShader(kind)!; g.shaderSource(s, code); g.compileShader(s); return s; }, p = g.createProgram(), f = make(g.FRAGMENT_SHADER, id === 'over' ? OVER : `${HEAD}${LOOK}${TOOLS}vec3 go(){${wayOf(id).code}}void main(){o=vec4(go(),1.);}`);
+    g.attachShader(p, make(g.VERTEX_SHADER, VERT)); g.attachShader(p, f); g.linkProgram(p); const made = { p, f }; this.coming.set(id, made); return made;
+  }
+  private coming = new Map<string, { p: WebGLProgram; f: WebGLShader }>();
   private prog(id: string): Prog {
-    const had = this.progs.get(id); if (had) return had; const g = this.g!, make = (kind: number, code: string) => { const s = g.createShader(kind)!; g.shaderSource(s, code); g.compileShader(s); return s; }, p = g.createProgram(), f = make(g.FRAGMENT_SHADER, id === 'over' ? OVER : `${HEAD}${LOOK}${TOOLS}vec3 go(){${wayOf(id).code}}void main(){o=vec4(go(),1.);}`);
-    g.attachShader(p, make(g.VERTEX_SHADER, VERT)); g.attachShader(p, f); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) throw new Error(`${id}: ${g.getShaderInfoLog(f) ?? ''} ${g.getProgramInfoLog(p) ?? ''}`);
+    const had = this.progs.get(id); if (had) return had; const g = this.g!, { p, f } = this.begin(id); this.coming.delete(id); if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) throw new Error(`${id}: ${g.getShaderInfoLog(f) ?? ''} ${g.getProgramInfoLog(p) ?? ''}`);
     const known = new Map<string, WebGLUniformLocation | null>(), made: Prog = { p, at: (n) => { if (!known.has(n)) known.set(n, g.getUniformLocation(p, n)); return known.get(n)!; } }; this.progs.set(id, made); return made;
   }
   /** Makes a way ready, so that the first use of it does not stutter. */
-  ready(id: string) { if (id !== MOVE.id && this.open()) this.prog(id); }
+  ready(id: string) { if (id !== MOVE.id && this.open() && !this.progs.has(id)) this.begin(id); }
+  /** Uses a way once where nobody sees it, if the card is done with it. A card does part of its work only at the first use. */
+  finish(id: string): boolean {
+    const g = id !== MOVE.id && this.open(), c = g && this.coming.get(id); if (!g || !c) return true; const quick = g.getExtension('KHR_parallel_shader_compile'); if (quick && !g.getProgramParameter(c.p, quick.COMPLETION_STATUS_KHR)) return false;
+    try { const q = this.prog(id); if (!this.aside) { const t = g.createTexture()!; g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, null); this.aside = g.createFramebuffer()!; g.bindFramebuffer(g.FRAMEBUFFER, this.aside); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); } g.bindFramebuffer(g.FRAMEBUFFER, this.aside); g.viewport(0, 0, 1, 1); g.useProgram(q.p); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.bindFramebuffer(g.FRAMEBUFFER, null); } catch (e) { console.warn(e); } return true;
+  }
+  private aside?: WebGLFramebuffer;
   /** Puts a picture on the card, unless it is there already. */
   private load(slot: string, unit: number, x: Pic, clear = false) {
     const g = this.g!; let s = this.texs.get(slot); if (!s) { const t = g.createTexture()!; s = { t, turn: -1, w: 0, h: 0 }; this.texs.set(slot, s); g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, t); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); }
