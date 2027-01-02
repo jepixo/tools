@@ -13,7 +13,7 @@ export type Node = Leaf | Split;
 export interface Space { id: string; name: string; root: Node }
 
 export interface PaneProps { opt: Opt; set: (p: Opt) => void; w: number; h: number; id: string }
-export interface Editor { name: string; group: string; icon: React.ComponentType<{ size?: number | string; stroke?: number | string }>; hue: string; /** A class for its head and body, for editors that bring a look of their own. */ own?: string; /** Needs room: on a phone it opens over the whole screen. */ full?: boolean; Head?: React.FC<PaneProps>; Body: React.FC<PaneProps> }
+export interface Editor { name: string; group: string; icon: React.ComponentType<{ size?: number | string; stroke?: number | string }>; hue: string; /** A class for its head and body, for editors that bring a look of their own. */ own?: string; /** Needs room: on a phone it opens over the whole screen. */ full?: boolean; /** On a phone on its side it takes the full height, over the timeline. */ tall?: boolean; Head?: React.FC<PaneProps>; Body: React.FC<PaneProps> }
 
 export const leaf = (kind: string, opt: Opt = {}): Leaf => ({ id: uid(), kind, opt });
 export const split = (dir: 'x' | 'y', at: number, a: Node, b: Node): Split => ({ id: uid(), dir, at, a, b });
