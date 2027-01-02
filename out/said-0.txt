@@ -1,0 +1,10 @@
+new-tools: 384 pictures in 11.4 s
+["",[6002,24008,96032]]
+figure: 399 pictures in 10.7 s
+new-tools-phone: 337 pictures in 8.6 s
+0: 337408 of 337408, 0 differ, most 0
+40: 224256 of 224256, 0 differ, most 0
+95: 233472 of 233472, 0 differ, most 0
+170: 229376 of 229376, 0 differ, most 0
+250: 239104 of 239104, 0 differ, most 0
+320: 230400 of 230400, 0 differ, most 0
