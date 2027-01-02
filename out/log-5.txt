@@ -1,0 +1,414 @@
+Running 96 tests using 2 workers
+······················································F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A21%3A51 › desktop › the logo leads out of the video studio,line=23,col=195::  1) [e2e] › e2e/studio/shell.spec.ts:21:51 › desktop › the logo leads out of the video studio ─────%0A    Error: expect(locator).toBeAttached() failed%0A%0A    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A    Expected: attached%0A    Timeout: 15000ms%0A    Error: element(s) not found%0A%0A    Call log:%0A      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms%0A      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A%0A%0A      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {%0A      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');%0A    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();%0A         |                                                                                                                                                                                                   ^%0A      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();%0A      25 |     // What you left it for stands under Recents when you come back.%0A      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A21%3A51 › desktop › the logo leads out of the audio studio,line=23,col=195::  2) [e2e] › e2e/studio/shell.spec.ts:21:51 › desktop › the logo leads out of the audio studio ─────%0A    Error: expect(locator).toBeAttached() failed%0A%0A    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A    Expected: attached%0A    Timeout: 15000ms%0A    Error: element(s) not found%0A%0A    Call log:%0A      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms%0A      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A%0A%0A      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {%0A      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');%0A    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();%0A         |                                                                                                                                                                                                   ^%0A      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();%0A      25 |     // What you left it for stands under Recents when you come back.%0A      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › desktop › the picture fills the screen%2C there and back (real),line=36,col=38::  3) [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (real) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › desktop › the picture fills the screen%2C there and back (silent),line=36,col=38::  4) [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (silent) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › desktop › the picture fills the screen%2C there and back (refused),line=36,col=38::  5) [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (refused) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › desktop › the picture fills the screen%2C there and back (none),line=36,col=38::  6) [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (none) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+···F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A21%3A51 › upright › the logo leads out of the video studio,line=23,col=195::  7) [e2e] › e2e/studio/shell.spec.ts:21:51 › upright › the logo leads out of the video studio ─────%0A    Error: expect(locator).toBeAttached() failed%0A%0A    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A    Expected: attached%0A    Timeout: 15000ms%0A    Error: element(s) not found%0A%0A    Call log:%0A      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms%0A      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A%0A%0A      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {%0A      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');%0A    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();%0A         |                                                                                                                                                                                                   ^%0A      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();%0A      25 |     // What you left it for stands under Recents when you come back.%0A      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A21%3A51 › upright › the logo leads out of the audio studio,line=23,col=195::  8) [e2e] › e2e/studio/shell.spec.ts:21:51 › upright › the logo leads out of the audio studio ─────%0A    Error: expect(locator).toBeAttached() failed%0A%0A    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A    Expected: attached%0A    Timeout: 15000ms%0A    Error: element(s) not found%0A%0A    Call log:%0A      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms%0A      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A%0A%0A      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {%0A      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');%0A    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();%0A         |                                                                                                                                                                                                   ^%0A      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();%0A      25 |     // What you left it for stands under Recents when you come back.%0A      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › upright › the picture fills the screen%2C there and back (real),line=36,col=38::  9) [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (real) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › upright › the picture fills the screen%2C there and back (silent),line=36,col=38::  10) [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (silent) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › upright › the picture fills the screen%2C there and back (refused),line=36,col=38::  11) [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (refused) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › upright › the picture fills the screen%2C there and back (none),line=36,col=38::  12) [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (none) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+···F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A21%3A51 › sideways › the logo leads out of the video studio,line=23,col=195::  13) [e2e] › e2e/studio/shell.spec.ts:21:51 › sideways › the logo leads out of the video studio ───%0A    Error: expect(locator).toBeAttached() failed%0A%0A    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A    Expected: attached%0A    Timeout: 15000ms%0A    Error: element(s) not found%0A%0A    Call log:%0A      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms%0A      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A%0A%0A      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {%0A      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');%0A    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();%0A         |                                                                                                                                                                                                   ^%0A      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();%0A      25 |     // What you left it for stands under Recents when you come back.%0A      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A21%3A51 › sideways › the logo leads out of the audio studio,line=23,col=195::  14) [e2e] › e2e/studio/shell.spec.ts:21:51 › sideways › the logo leads out of the audio studio ───%0A    Error: expect(locator).toBeAttached() failed%0A%0A    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A    Expected: attached%0A    Timeout: 15000ms%0A    Error: element(s) not found%0A%0A    Call log:%0A      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms%0A      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()%0A%0A%0A      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {%0A      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');%0A    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();%0A         |                                                                                                                                                                                                   ^%0A      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();%0A      25 |     // What you left it for stands under Recents when you come back.%0A      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › sideways › the picture fills the screen%2C there and back (real),line=36,col=38::  15) [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (real) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › sideways › the picture fills the screen%2C there and back (silent),line=36,col=38::  16) [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (silent) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › sideways › the picture fills the screen%2C there and back (refused),line=36,col=38::  17) [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (refused) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+F
+::error file=e2e/studio/shell.spec.ts,title=[e2e] › e2e/studio/shell.spec.ts%3A30%3A69 › sideways › the picture fills the screen%2C there and back (none),line=36,col=38::  18) [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (none) %0A    TimeoutError: locator.click: Timeout 12000ms exceeded.%0A    Call log:%0A      - waiting for locator('.ms-player:visible').first().locator('.ms-play')%0A%0A%0A      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);%0A      35 |     // It still plays, and every button can be reached.%0A    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();%0A         |                                      ^%0A      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();%0A      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);%0A      39 |   });%0A        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+··
+················
+  1) [e2e] › e2e/studio/shell.spec.ts:21:51 › desktop › the logo leads out of the video studio ─────
+    Error: expect(locator).toBeAttached() failed
+    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+    Expected: attached
+    Timeout: 15000ms
+    Error: element(s) not found
+    Call log:
+      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms
+      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {
+      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');
+    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();
+         |                                                                                                                                                                                                   ^
+      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();
+      25 |     // What you left it for stands under Recents when you come back.
+      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+    Error Context: test-results/studio-shell-desktop-the-logo-leads-out-of-the-video-studio-e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-desktop-the-logo-leads-out-of-the-video-studio-e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-desktop-the-logo-leads-out-of-the-video-studio-e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  2) [e2e] › e2e/studio/shell.spec.ts:21:51 › desktop › the logo leads out of the audio studio ─────
+    Error: expect(locator).toBeAttached() failed
+    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+    Expected: attached
+    Timeout: 15000ms
+    Error: element(s) not found
+    Call log:
+      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms
+      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {
+      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');
+    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();
+         |                                                                                                                                                                                                   ^
+      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();
+      25 |     // What you left it for stands under Recents when you come back.
+      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+    Error Context: test-results/studio-shell-desktop-the-logo-leads-out-of-the-audio-studio-e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-desktop-the-logo-leads-out-of-the-audio-studio-e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-desktop-the-logo-leads-out-of-the-audio-studio-e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  3) [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (real) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-desktop-the-p-e0c88-screen-there-and-back-real--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-desktop-the-p-e0c88-screen-there-and-back-real--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-desktop-the-p-e0c88-screen-there-and-back-real--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  4) [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (silent) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-desktop-the-p-b72b4-reen-there-and-back-silent--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-desktop-the-p-b72b4-reen-there-and-back-silent--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-desktop-the-p-b72b4-reen-there-and-back-silent--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  5) [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (refused) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-desktop-the-p-a946a-een-there-and-back-refused--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-desktop-the-p-a946a-een-there-and-back-refused--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-desktop-the-p-a946a-een-there-and-back-refused--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  6) [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (none) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-desktop-the-p-a6a9c-screen-there-and-back-none--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-desktop-the-p-a6a9c-screen-there-and-back-none--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-desktop-the-p-a6a9c-screen-there-and-back-none--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  7) [e2e] › e2e/studio/shell.spec.ts:21:51 › upright › the logo leads out of the video studio ─────
+    Error: expect(locator).toBeAttached() failed
+    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+    Expected: attached
+    Timeout: 15000ms
+    Error: element(s) not found
+    Call log:
+      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms
+      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {
+      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');
+    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();
+         |                                                                                                                                                                                                   ^
+      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();
+      25 |     // What you left it for stands under Recents when you come back.
+      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+    Error Context: test-results/studio-shell-upright-the-logo-leads-out-of-the-video-studio-e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-upright-the-logo-leads-out-of-the-video-studio-e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-upright-the-logo-leads-out-of-the-video-studio-e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  8) [e2e] › e2e/studio/shell.spec.ts:21:51 › upright › the logo leads out of the audio studio ─────
+    Error: expect(locator).toBeAttached() failed
+    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+    Expected: attached
+    Timeout: 15000ms
+    Error: element(s) not found
+    Call log:
+      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms
+      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {
+      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');
+    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();
+         |                                                                                                                                                                                                   ^
+      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();
+      25 |     // What you left it for stands under Recents when you come back.
+      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+    Error Context: test-results/studio-shell-upright-the-logo-leads-out-of-the-audio-studio-e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-upright-the-logo-leads-out-of-the-audio-studio-e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-upright-the-logo-leads-out-of-the-audio-studio-e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  9) [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (real) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-upright-the-p-15082-screen-there-and-back-real--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-upright-the-p-15082-screen-there-and-back-real--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-upright-the-p-15082-screen-there-and-back-real--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  10) [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (silent) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-upright-the-p-8655c-reen-there-and-back-silent--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-upright-the-p-8655c-reen-there-and-back-silent--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-upright-the-p-8655c-reen-there-and-back-silent--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  11) [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (refused) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-upright-the-p-c7cc5-een-there-and-back-refused--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-upright-the-p-c7cc5-een-there-and-back-refused--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-upright-the-p-c7cc5-een-there-and-back-refused--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  12) [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (none) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-upright-the-p-63fae-screen-there-and-back-none--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-upright-the-p-63fae-screen-there-and-back-none--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-upright-the-p-63fae-screen-there-and-back-none--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  13) [e2e] › e2e/studio/shell.spec.ts:21:51 › sideways › the logo leads out of the video studio ───
+    Error: expect(locator).toBeAttached() failed
+    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+    Expected: attached
+    Timeout: 15000ms
+    Error: element(s) not found
+    Call log:
+      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms
+      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {
+      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');
+    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();
+         |                                                                                                                                                                                                   ^
+      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();
+      25 |     // What you left it for stands under Recents when you come back.
+      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+    Error Context: test-results/studio-shell-sideways-the-logo-leads-out-of-the-video-studio-e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-sideways-the-logo-leads-out-of-the-video-studio-e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-sideways-the-logo-leads-out-of-the-video-studio-e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  14) [e2e] › e2e/studio/shell.spec.ts:21:51 › sideways › the logo leads out of the audio studio ───
+    Error: expect(locator).toBeAttached() failed
+    Locator: getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+    Expected: attached
+    Timeout: 15000ms
+    Error: element(s) not found
+    Call log:
+      - Expect "toBeAttached" getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first() with timeout 15000ms
+      - waiting for getByRole('navigation', { name: 'Go to' }).getByRole('button', { name: 'Image Studio', exact: true }).first()
+      21 |   for (const tool of ['video', 'audio'] as const) test(`the logo leads out of the ${tool} studio`, async ({ into }) => {
+      22 |     const page = await into(tool), other = tool === 'video' ? 'Audio Studio' : 'Video Studio'; await home(page).click(); const nav = page.getByRole('navigation', { name: 'Go to' }); await expect(nav).toBeVisible(); await inside(page, '.pn-pop:popover-open');
+    > 23 |     for (const name of ['Home', 'All tools', 'Image Studio', 'Video Studio', 'Audio Studio', 'PDF Studio', 'Vector Studio']) await expect(nav.getByRole('button', { name, exact: true }).first()).toBeAttached();
+         |                                                                                                                                                                                                   ^
+      24 |     await nav.getByRole('button', { name: other, exact: true }).last().click(); await expect(page).toHaveURL(new RegExp(other.split(' ')[0].toLowerCase())); await expect(nav).toBeHidden(); await page.waitForTimeout(600); const close = page.locator('[role=dialog]').getByRole('button', { name: 'Close' }); if (await close.count()) await close.first().click();
+      25 |     // What you left it for stands under Recents when you come back.
+      26 |     await home(page).click(); await nav.getByRole('button', { name: tool === 'video' ? 'Video Studio' : 'Audio Studio', exact: true }).last().click(); await page.waitForTimeout(600); if (await close.count()) await close.first().click();
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:23:195
+    Error Context: test-results/studio-shell-sideways-the-logo-leads-out-of-the-audio-studio-e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-sideways-the-logo-leads-out-of-the-audio-studio-e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-sideways-the-logo-leads-out-of-the-audio-studio-e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  15) [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (real) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-sideways-the--9e23c-screen-there-and-back-real--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-sideways-the--9e23c-screen-there-and-back-real--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-sideways-the--9e23c-screen-there-and-back-real--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  16) [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (silent) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-sideways-the--442eb-reen-there-and-back-silent--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-sideways-the--442eb-reen-there-and-back-silent--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-sideways-the--442eb-reen-there-and-back-silent--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  17) [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (refused) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-sideways-the--fbd4a-een-there-and-back-refused--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-sideways-the--fbd4a-een-there-and-back-refused--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-sideways-the--fbd4a-een-there-and-back-refused--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  18) [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (none) 
+    TimeoutError: locator.click: Timeout 12000ms exceeded.
+    Call log:
+      - waiting for locator('.ms-player:visible').first().locator('.ms-play')
+      34 |     await go.click(); await expect(back).toBeVisible(); await expect.poll(async () => (await room()).all).toBe(true); await page.waitForTimeout(500); const full = await room(); expect(full.on).toBe(true); expect(full.in).toBe(true); if (page.viewportSize()!.width > 400) expect(full.frame).toBeGreaterThan(was.frame); else expect(full.frame).toBeGreaterThanOrEqual(was.frame - 1);
+      35 |     // It still plays, and every button can be reached.
+    > 36 |     await player.locator('.ms-play').click(); await expect.poll(() => page.evaluate(() => window.S().engine.clock.t)).toBeGreaterThan(0.1); await player.locator('.ms-play').click();
+         |                                      ^
+      37 |     await back.click(); await expect(go).toBeVisible(); await expect.poll(async () => Math.round((await room()).frame / 100)).toBe(Math.round(was.frame / 100)); expect(await player.getAttribute('popover')).toBeNull();
+      38 |     if (how === 'real') return; await go.click(); await expect(back).toBeVisible(); await page.keyboard.press('Escape'); await expect(go).toBeVisible(); expect((await room()).all).toBe(false);
+      39 |   });
+        at /home/runner/work/tools/tools/e2e/studio/shell.spec.ts:36:38
+    Error Context: test-results/studio-shell-sideways-the--c0d93-screen-there-and-back-none--e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-shell-sideways-the--c0d93-screen-there-and-back-none--e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-shell-sideways-the--c0d93-screen-there-and-back-none--e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  18 failed
+    [e2e] › e2e/studio/shell.spec.ts:21:51 › desktop › the logo leads out of the video studio ──────
+    [e2e] › e2e/studio/shell.spec.ts:21:51 › desktop › the logo leads out of the audio studio ──────
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (real) 
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (silent) 
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (refused) 
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (none) 
+    [e2e] › e2e/studio/shell.spec.ts:21:51 › upright › the logo leads out of the video studio ──────
+    [e2e] › e2e/studio/shell.spec.ts:21:51 › upright › the logo leads out of the audio studio ──────
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (real) 
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (silent) 
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (refused) 
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (none) 
+    [e2e] › e2e/studio/shell.spec.ts:21:51 › sideways › the logo leads out of the video studio ─────
+    [e2e] › e2e/studio/shell.spec.ts:21:51 › sideways › the logo leads out of the audio studio ─────
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (real) 
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (silent) 
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (refused) 
+    [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (none) 
+  78 passed (7.5m)
+::notice title=🎭 Playwright Run Summary::  18 failed%0A    [e2e] › e2e/studio/shell.spec.ts:21:51 › desktop › the logo leads out of the video studio ──────%0A    [e2e] › e2e/studio/shell.spec.ts:21:51 › desktop › the logo leads out of the audio studio ──────%0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (real) %0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (silent) %0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (refused) %0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › desktop › the picture fills the screen, there and back (none) %0A    [e2e] › e2e/studio/shell.spec.ts:21:51 › upright › the logo leads out of the video studio ──────%0A    [e2e] › e2e/studio/shell.spec.ts:21:51 › upright › the logo leads out of the audio studio ──────%0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (real) %0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (silent) %0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (refused) %0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › upright › the picture fills the screen, there and back (none) %0A    [e2e] › e2e/studio/shell.spec.ts:21:51 › sideways › the logo leads out of the video studio ─────%0A    [e2e] › e2e/studio/shell.spec.ts:21:51 › sideways › the logo leads out of the audio studio ─────%0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (real) %0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (silent) %0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (refused) %0A    [e2e] › e2e/studio/shell.spec.ts:30:69 › sideways › the picture fills the screen, there and back (none) %0A  78 passed (7.5m)
