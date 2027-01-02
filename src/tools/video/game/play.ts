@@ -18,6 +18,7 @@ import { Bad } from './gd/lex';
 import { parse, type Class } from './gd/parse';
 import { Basis, Fault, Runtime, Signal, Trans, V2, V3, later, settle, text, yes } from './gd/run';
 import { DOES } from './nodes';
+import { kindIs } from './sorts';
 import { codeOf, type Pad } from './pad';
 
 /** A scene that is played. It is a layer like any other: the same nodes, drawn by the same renderer. What changes while it is played lies beside the nodes and is gone when the game ends. It goes on in even steps, sixty a second, however fast pictures are drawn. */
@@ -63,7 +64,7 @@ export class Game implements Play {
   end() { this.over = true; games.delete(this.raw); if (Ref.$now === this) Ref.$now = undefined; return this.run.leave(); }
 
   /* ---------- what stands in the scene ---------- */
-  private kindOf(n: ColourNode): string { if (n.op === 'cam3d') return 'Camera3D'; if (n.op === 'firelamp') return ['DirectionalLight3D', 'OmniLight3D', 'SpotLight3D'][opt(n, 'kind')]; if (n.op === 'rig3d') return 'Skeleton3D'; const r = reader(mapOf(this.l)), b = r.at(n, 'body', 'body3d'), w = r.at(n, 'body', 'walker3d'); if (w) return kindFor.walker; if (b) return [kindFor.free, kindFor.still, kindFor.led, kindFor.area][opt(b, 'kind')]; return opt(n, 'kind') === 8 && !n.ins?.geo ? 'Node3D' : 'MeshInstance3D'; }
+  private kindOf(n: ColourNode): string { return kindIs(this.l, n); }
   private make(n: ColourNode): GNode3 {
     const kind = this.kindOf(n), s = n.ins?.acts ? this.scripts.get(bare(n.ins.acts)) : undefined; let C = KINDS[kind] as new () => GNode3; if (s?.make) { if (isKind(C.prototype as unknown, s.base) || s.base === kind || this.fits(kind, s.base)) C = s.make as new () => GNode3; else this.tellWrong({ said: `This script is for a ${s.base}, but ${calledOf(n)} is a ${kind}`, line: 1, script: s.name }); }
     const o = new C(); o.$id = n.id; o.$name = calledOf(n); o.$seen = !this.hidden.has(n.id); this.nodes.set(n.id, o); for (const g of (n.say?.groups ?? '').split(',')) if (g.trim()) o.add_to_group(g.trim()); if (s?.make && C === (s.make as unknown)) this.dress(o, s, n); return o;
