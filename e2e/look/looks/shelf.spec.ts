@@ -1,0 +1,11 @@
+import { test, expect, type Page } from '@playwright/test';
+import { S, enter, say, shot, drag } from './kit';
+test.use({ viewport: { width: 1440, height: 860 }, colorScheme: 'dark' });
+const files = async (p: Page) => { await p.getByRole('tab', { name: 'Files' }).or(p.getByRole('button', { name: 'Files', exact: true })).first().click(); await p.waitForTimeout(400); };
+test('shelf: sculpts stay, open again, and come back after deleting', async ({ page }) => {
+  test.setTimeout(150000); await enter(page); const many = () => S(page, (s) => s.desk.thing.form.many), first = () => S(page, (s) => Array.from(s.desk.thing.form.p.slice(0, 3000) as Float32Array)) as Promise<number[]>;
+  await drag(page, [[0.45, 0.5], [0.55, 0.45]]); await S(page, (s) => { void s.keeper.rename('First one'); }); await S(page, (s) => s.keeper.now()); const a = await first(); await files(page); const cards = page.locator('.sc-shelf > button'); await expect(cards).toHaveCount(1); await expect(cards.first().locator('img')).toBeVisible();
+  await page.getByRole('button', { name: 'New sculpt' }).first().click(); await page.waitForTimeout(200); await shot(page, 'shelf-new'); await page.locator('.pn-pop button', { hasText: 'Head' }).first().click(); await page.waitForTimeout(800); const b = await many(); await S(page, (s) => { s.desk.divide(); }); await S(page, (s) => s.keeper.now()); await expect(cards).toHaveCount(2); await page.waitForTimeout(400); await shot(page, 'shelf');
+  await page.reload(); await page.waitForFunction(() => !!(window as any).sculpt?.host); expect(await many()).toBeGreaterThan((b as number) * 3); await files(page); await page.getByRole('button', { name: 'Open First one' }).click(); await page.waitForTimeout(800); expect(await first()).toEqual(a);
+  await cards.filter({ hasText: 'First one' }).click({ button: 'right' }); await page.getByRole('menuitem', { name: 'Delete' }).or(page.getByRole('button', { name: 'Delete', exact: true })).first().click(); await expect(cards.filter({ hasText: 'First one' })).toHaveCount(0); await page.getByRole('button', { name: 'Undo', exact: true }).last().click(); await expect(cards.filter({ hasText: 'First one' })).toHaveCount(1); say('shelf ok');
+});

@@ -1,0 +1,35 @@
+name: Sculpt looks (scratch branch, never merged)
+on:
+  push:
+    branches: [sculpt-checks-2]
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+env:
+  E2E_CHANNEL: chrome
+jobs:
+  look:
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: 1, on: macos-15, run: '-g "new tools$|phone|figure|missing" e2e/look' }
+          - { part: 3, on: ubuntu-latest, run: 'e2e/every-tool.spec.ts e2e/startup.spec.ts e2e/menu.spec.ts e2e/search.spec.ts e2e/look/shelf.spec.ts' }
+          - { part: 4, on: ubuntu-latest, run: 'e2e/studio/desks.spec.ts e2e/studio/empty.spec.ts e2e/studio/keep.spec.ts e2e/studio/kept.spec.ts e2e/studio/projects.spec.ts e2e/studio/reopen.spec.ts e2e/studio/library.spec.ts e2e/studio/sculpt-logic.spec.ts' }
+          - { part: 5, on: ubuntu-latest, run: 'e2e/studio/clips-ui.spec.ts e2e/studio/shell.spec.ts e2e/studio/drawings.spec.ts e2e/studio/alive.spec.ts e2e/studio/groups.spec.ts e2e/studio/solid.spec.ts' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: which ffmpeg || ( [ "$RUNNER_OS" = macOS ] && HOMEBREW_NO_AUTO_UPDATE=1 brew install -q ffmpeg ) || sudo apt-get install -yq ffmpeg
+      - run: mkdir -p out && (npx playwright test --project=e2e --retries 0 --workers ${{ matrix.part < 3 && 1 || 2 }} ${{ matrix.run }} 2>&1 | grep -v 'WebServer\|^$' | tee out/log-${{ matrix.part }}.txt)
+        shell: bash
+      - name: Lay the pictures on a branch of their own
+        if: always()
+        run: |
+          git checkout -q --orphan sculpt-out-${{ matrix.part }} && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/sculpt-out-${{ matrix.part }}
