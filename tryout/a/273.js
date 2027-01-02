@@ -1,0 +1,1 @@
+import{Xn as e}from"./76.js";function t(t){return e(t)&&Object.keys(t).length===0}export{t};

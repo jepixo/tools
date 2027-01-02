@@ -1,0 +1,1 @@
+import{En as e}from"./76.js";function t(t,n,r={}){return t.createNode(`SPEC`,n,{name:`Spec`,width:720,height:1,...e(),...r})}export{t};

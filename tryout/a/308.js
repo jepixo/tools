@@ -1,0 +1,1 @@
+export{a as ready}from"./88.js";

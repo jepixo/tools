@@ -1,0 +1,1 @@
+function e(e){return e.charAt(0).toUpperCase()+e.slice(1).toLowerCase()}var t=/\p{Lu}?\p{Ll}+|[0-9]+|\p{Lu}+(?!\p{Ll})|\p{Emoji_Presentation}|\p{Extended_Pictographic}|\p{L}+/gu;function n(e){return e.match(t)??[]}function r(t){let r=n(t);if(r.length===0)return``;let i=r[0].toLowerCase();for(let t=1;t<r.length;t++)i+=e(r[t]);return i}export{n,e as r,r as t};

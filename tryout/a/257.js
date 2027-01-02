@@ -1,0 +1,1 @@
+import{a as e,s as t}from"./89.js";function n(e,t){return t===`display-p3`?e.ColorSpace.DISPLAY_P3:e.ColorSpace.SRGB}function r(e,t,r,i,a=e.ColorType.RGBA_8888){return{width:r,height:i,colorType:a,alphaType:e.AlphaType.Premul,colorSpace:n(e,t)}}function i(n,r){return e(t(n),r.documentColorSpace)}export{i as n,n as r,r as t};

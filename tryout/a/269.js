@@ -1,0 +1,1 @@
+export{t as Flats,n as flatIn,r as flatWords,i as flatsOf,a as matrixFor,o as onPicture,s as onlyFlat,c as picOf}from"./21.js";

@@ -1,0 +1,1 @@
+import{g as e,o as t,s as n,t as r}from"./156.js";function i(i,a=0){let o=r.find(e=>e.id===i);if(!o)throw Error(`There is no sound called ${i}`);return{rate:n,l:e(o.make(new t(i,a)),o.loop),loop:o.loop}}export{i as serve};

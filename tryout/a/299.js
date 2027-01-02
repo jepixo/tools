@@ -1,0 +1,1 @@
+export{t as graphInSRGB}from"./226.js";

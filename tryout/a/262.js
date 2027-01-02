@@ -1,0 +1,1 @@
+import{Kt as e}from"./56.js";import{R as t}from"./46.js";async function n(n,r){let i=t.acquireProvider(n);try{return await r(t=>e(n,i,t))}finally{t.releaseProvider(i)}}export{n as t};

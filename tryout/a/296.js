@@ -1,0 +1,1 @@
+export{n as vectorElementWith}from"./231.js";

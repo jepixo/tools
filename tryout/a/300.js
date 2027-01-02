@@ -1,0 +1,1 @@
+export{c as shootPage}from"./206.js";

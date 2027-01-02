@@ -1,0 +1,1 @@
+import{a as e,c as t,p as n}from"./176.js";function r(){return{duration:.3,easing:n(`OUT_CUBIC`)}}function i(e){return e.transition?t(e.transition):[]}function a(t,n){return t.transition?{...t,transition:e(t.transition,n)}:t}export{a as n,i as r,r as t};
