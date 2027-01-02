@@ -1,0 +1,28 @@
+name: Game film (scratch branch, never merged)
+on: { push: { branches: [game-film] } }
+permissions: { contents: write }
+concurrency: { group: game-film, cancel-in-progress: true }
+env: { E2E_CHANNEL: chrome }
+jobs:
+  run:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [sideways/make/0, desktop/make/0]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright test --project=e2e --retries=0 --workers=1 studio/$([[ $SHOOT == */make/* ]] && echo make || echo game)-film 2>&1 | grep -v 'WebServer\|^$'
+        shell: bash
+        env: { SHOOT: "${{ matrix.what }}" }
+      - if: always()
+        shell: bash
+        run: |
+          [ -d out ] || exit 0
+          NAME=$(echo "$WHAT" | cut -d/ -f1,2 | tr / -)
+          git checkout -q --orphan game-film-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a film" && git push -qf origin HEAD:refs/heads/game-film-$NAME
+        env: { WHAT: "${{ matrix.what }}" }
