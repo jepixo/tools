@@ -18,7 +18,7 @@ uint owen(uint x,uint s){x=flip(x);x+=s;x^=x*0x6c50b47cu;x^=x*0xb82f1e52u;x^=x*0
 vec2 dice(){uint s=mix32(SEEDP+SEEDD*0x9e3779b9u);SEEDD++;uint i=owen(SEEDI,s),y=0u,v=0x80000000u,j=i;for(int k=0;k<32&&j!=0u;k++){if((j&1u)!=0u)y^=v;j>>=1;v^=v>>1;}return vec2(owen(flip(i),mix32(s^0xa511e9b3u))>>8,owen(y,mix32(s^0x63d83595u))>>8)/16777216.;}
 `;
 /** The first look: where each point is, which way it faces, and what it is made of. */
-const FIRST_ = (cloth: boolean, holed: boolean) => `${HEAD}${POINT}${TURN}${SURFACE(cloth, false, holed)}uniform float ID,PASS;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;
+const FIRST_ = (cloth: boolean, holed: boolean, pic = false) => `${HEAD}${POINT}${TURN}${SURFACE(cloth, pic, holed)}uniform float ID,PASS;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;
 void main(){Pt s=surface();if(s.sheer>0.${holed ? '||HOLE<1.' : ''}){float f=abs(dot(s.g,s.v)),see=mix(1.-s.sheer,1.,pow(1.-f,2.5))${holed ? '*HOLE' : ''},r=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy)+PASS*5.588238,vec2(.06711056,.00583715))));if(r>see)discard;}
   vec3 x=spin(s.n),y=cross(s.n,x);float turn=fract(atan(dot(s.t,y),dot(s.t,x))/3.14159265+1.);o0=vec4(s.p,1.+ID+turn*.99);o1=vec4(fold(s.n),fold(s.g));o2=vec4(sqrt(clamp(s.base,0.,1.)),s.metal);o3=vec4(s.rough,s.fuzz,s.silk,s.through);}`;
 const FIRST = once(FIRST_);
@@ -93,7 +93,7 @@ export class Traced {
   /** Draws what each point shows. Every pass looks through another place in the points, which makes edges smooth. */
   private look(s: Scene, at: Sight, w: number, h: number, J: [number, number]) {
     const { gpu, stage } = this, g = gpu.g, V: M4 = Float32Array.from(at.V); for (let c = 0; c < 4; c++) { V[c * 4] -= J[0] * V[c * 4 + 3]; V[c * 4 + 1] -= J[1] * V[c * 4 + 3]; } void w; void h; gpu.into(this.g, this.depth); g.depthMask(true); g.clearColor(0, 0, 0, 0); g.clearDepth(1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.disable(g.BLEND); g.disable(g.CULL_FACE);
-    s.things.forEach((t, i) => { if (t.seen === false) return; const p = gpu.prog(VERT, FIRST(isCloth(t), holed(t))); if (!p) return; gpu.use(p, { ...at.vals, ...stuffed(t.stuff), ...(isCloth(t) ? stage.woven(t.stuff) : {}), zV: V, zB: placed(t), THIN: t.thin ? 1 : 0, SEED: i, ID: i, PASS: this.passes }); stage.draw(t); }); g.disable(g.DEPTH_TEST);
+    s.things.forEach((t, i) => { if (t.seen === false) return; const p = gpu.prog(VERT, FIRST(isCloth(t), holed(t), !!t.stuff.print?.plain)); if (!p) return; gpu.use(p, { ...at.vals, ...stuffed(t.stuff), ...(isCloth(t) ? stage.woven(t.stuff) : {}), zV: V, zB: placed(t), THIN: t.thin ? 1 : 0, SEED: i, ID: i, PASS: this.passes }); stage.draw(t); }); g.disable(g.DEPTH_TEST);
   }
   /** Whether there is room for another piece: two may wait, so that the graphics card never stands still. Learns how large they may be, to take about `ms` each. */
   /** Waits here until the last piece is done, for an export. A browser never says so by itself before a page has let go of its turn, but reading a point back waits for everything before it. */

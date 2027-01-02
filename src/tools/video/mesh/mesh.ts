@@ -29,10 +29,10 @@ export const middle = (v: ArrayLike<number>, f: number[]): V3 => { const s: V3 =
 
 /** Who is next to whom. */
 export interface Web { /** The faces of each edge. */ faces: Map<number, number[]>; /** The faces of each point. */ round: number[][]; /** The points that each point has an edge with. */ next: number[][] }
-const webs = new WeakMap<Mesh, Web>();
+const webs = new WeakMap<Mesh, Web>(), /* Who is next to whom stays the same while points only move. */ still = new WeakMap<object, { e: Mesh['e']; n: number; w: Web }>();
 export const webOf = (m: Mesh): Web => {
-  let w = webs.get(m); if (w) return w; const n = countOf(m), faces = new Map<number, number[]>(), round: number[][] = Array.from({ length: n }, () => []), next: number[][] = Array.from({ length: n }, () => []), join = (a: number, b: number, f?: number) => { const k = edge(a, b); let l = faces.get(k); if (!l) { faces.set(k, (l = [])); next[a].push(b); next[b].push(a); } if (f !== undefined) l.push(f); };
-  m.f.forEach((f, i) => f.forEach((a, j) => { round[a].push(i); join(a, f[(j + 1) % f.length], i); })); for (const [a, b] of m.e ?? []) join(a, b); webs.set(m, (w = { faces, round, next })); return w;
+  let w = webs.get(m); if (w) return w; const n = countOf(m), had = still.get(m.f); if (had && had.n === n && had.e === m.e) { webs.set(m, had.w); return had.w; } const faces = new Map<number, number[]>(), round: number[][] = Array.from({ length: n }, () => []), next: number[][] = Array.from({ length: n }, () => []), join = (a: number, b: number, f?: number) => { const k = edge(a, b); let l = faces.get(k); if (!l) { faces.set(k, (l = [])); next[a].push(b); next[b].push(a); } if (f !== undefined) l.push(f); };
+  m.f.forEach((f, i) => f.forEach((a, j) => { round[a].push(i); join(a, f[(j + 1) % f.length], i); })); for (const [a, b] of m.e ?? []) join(a, b); webs.set(m, (w = { faces, round, next })); still.set(m.f, { e: m.e, n, w }); return w;
 };
 /** Every edge once. */
 export const edgesOf = (m: Mesh): number[] => [...webOf(m).faces.keys()];

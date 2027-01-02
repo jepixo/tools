@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import { at, expect, test } from './kit';
 
-const begin = async (page: Page, song: string) => { await page.getByRole('button', { name: new RegExp(`^${song}`) }).click(); await expect.poll(() => page.evaluate(() => window.A().project.tracks.length)).toBeGreaterThan(2); };
+const begin = async (page: Page, song: string) => { await page.getByRole('button', { name: new RegExp(`^${song}`) }).click(); await expect.poll(() => page.evaluate(() => window.A().project.tracks.length)).toBeGreaterThan(2); /* These listen to the instruments themselves, also on a phone. */ await page.evaluate(() => { window.A().player.slow = false; }); };
 const name = (page: Page, i: number) => page.evaluate((i) => window.A().project.tracks[i].inst?.[0]?.own?.from, i);
 const play = async (page: Page) => { await page.getByRole('button', { name: 'Play', exact: true }).first().click(); await expect.poll(() => page.evaluate(() => window.A().playing)).toBe(true); };
 /** What comes out of one track for a while: how loud, and how many decibels of it lie low, in the middle, high and very high. Voices that drift against each other change these by a decibel or two, another sound by far more. */

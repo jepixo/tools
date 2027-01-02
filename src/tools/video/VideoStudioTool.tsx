@@ -123,7 +123,8 @@ export const VideoStudioTool: React.FC<ToolContextProps & { own?: Own }> = ({ at
     if (id ? changed(id) : !sameTop(root, was)) return; const l = root.lines?.filter((x) => was.lines?.some((y) => y.id === x.id) && changed(x.id)) ?? [], deep = l.find((x) => !l.some((y) => y !== x && x.project.clips.some((c) => c.asset === y.id)));
     if (deep) goTo([deep.id]); else if (id && !sameTop(root, was)) goTo([]);
   }, [root, goTo]);
-  useEffect(() => { engine.onState = () => setPlaying(engine.playing); void engine.boot().catch((e) => { console.warn(e); toast('The mixer could not start, so clips play without plugins', 'bad'); }); return () => { engine.onState = () => undefined; recorder.current?.stop(); engine.dispose(); now.current.assets.forEach((a) => URL.revokeObjectURL(a.url)); }; }, [engine]);
+  const calm = useRef(!!own);
+  useEffect(() => { engine.onState = () => setPlaying(engine.playing); const boot = () => void engine.boot().catch((e) => { console.warn(e); toast('The mixer could not start, so clips play without plugins', 'bad'); }); /* A studio for pictures shows itself first. */ let soon = 0; if (calm.current) soon = window.setTimeout(boot, 2500); else boot(); return () => { clearTimeout(soon); engine.onState = () => undefined; recorder.current?.stop(); engine.dispose(); now.current.assets.forEach((a) => URL.revokeObjectURL(a.url)); }; }, [engine]);
   useEffect(() => { engine.loop = loop; }, [engine, loop]);
   // Once something is cut out, black would hide whether it worked.
   const chess = chessBy ?? [...project.clips, ...project.texts, wholeOf(project)].some((x) => x.nodes?.some((n) => n.alpha) || x.comp?.some((n) => n.alpha || n.fx || n.kind)); useEffect(() => { engine.chess = chess; if (!engine.playing) engine.draw(); }, [engine, chess]);
@@ -154,7 +155,7 @@ export const VideoStudioTool: React.FC<ToolContextProps & { own?: Own }> = ({ at
   }, [edit, engine]);
 
   /** A see-through picture as large as the video that holds a 3D scene. */
-  const scened = async (long?: number) => { const [{ blank }, { startNodes, untouched }] = await Promise.all([import('./Sketch'), import('./mesh/start')]), p = now.current.project, { w, h } = sizeOf(p, 1080), set_ = setOf(p), asset = blank(w, h, exact(set_.fps), 'Scene'), nodes = room((own?.start ?? startNodes)()), clip: Clip = { ...newClip(asset), to: long ?? 250 / exact(set_.fps), scale: 1, nodes }; untouched.add(nodes); return { asset, clip }; };
+  const scened = async (long?: number) => { const [{ blank }, { startNodes, untouched }] = await Promise.all([import('./blank'), import('./mesh/start')]), p = now.current.project, { w, h } = sizeOf(p, 1080), set_ = setOf(p), asset = blank(w, h, exact(set_.fps), 'Scene'), nodes = room((own?.start ?? startNodes)()), clip: Clip = { ...newClip(asset), to: long ?? 250 / exact(set_.fps), scale: 1, nodes }; untouched.add(nodes); return { asset, clip }; };
   const solid = (bare = false) => void scened(bare ? undefined : 10).then(({ asset, clip }) => { engine.pause(); setAssets((l) => [...l, asset]); const c = bare || !now.current.project.clips.length ? clip : { ...clip, over: Math.max(0, engine.clock.t) }; if (bare) { shaped.current = true; reset(mergedAll({ ...BLANK, clips: [c] })); } else { edit((q) => ({ ...q, clips: [...q.clips, c] })); setSel({ kind: 'clip', id: c.id }); studioRef.current?.show('view3d'); } }).catch((e) => { console.warn(e); toast('The 3D scene could not be made', 'bad'); }), studioRef = useRef<Studio | null>(null);
   const openIt = useRef<(id: string) => Promise<void>>(async () => undefined);
   /** Projects of the studios: a video opens, and the tracks of a sound project go under this one. A design is left for the library. */
@@ -300,7 +301,7 @@ export const VideoStudioTool: React.FC<ToolContextProps & { own?: Own }> = ({ at
   const toDraw = drawOpen && !!drawClip && (compact || inDraw), drawn = useRef(false); drawn.current = toDraw;
   const back_ = toDraw ? { undo: () => drawing().undo(), redo: () => drawing().redo(), canUndo: dPast > 0, canRedo: dFuture > 0 } : { undo, redo, canUndo, canRedo };
   const showDraw = () => { if (compact) setSheet('d.canvas'); else if (!drawOpen) { const l = spaces.list.find((x) => leavesOf(x.root).some((n) => n.kind === 'd.canvas')); if (l) spaces.go(l.id); else spaces.setRoot((r) => reveal(r, 'd.canvas')); } };
-  const draw = () => void import('./Sketch').then(({ blank }) => {
+  const draw = () => void import('./blank').then(({ blank }) => {
     const p = now.current.project, { w, h } = sizeOf(p, 1080), set_ = setOf(p), a = blank(w, h, exact(set_.fps), `Drawing ${assets.filter((x) => x.design).length + 1}`), c = { ...newClip(a, set_.still), over: Math.max(0, engine.clock.t), scale: 1 };
     engine.pause(); setAssets((l) => [...l, a]); edit((q) => ({ ...q, clips: [...q.clips, c] })); setSel({ kind: 'clip', id: c.id }); showDraw(); setInDraw(true);
   }).catch(() => toast('Drawing could not be opened', 'bad'));
@@ -310,7 +311,7 @@ export const VideoStudioTool: React.FC<ToolContextProps & { own?: Own }> = ({ at
   }).catch((e) => { console.error(e); toast('The pattern could not be opened', 'bad'); });
 
   /** A see-through picture as large as the video, with a fire or water in its graph. */
-  const burns = (name: string, set: FireSet) => void import('./Sketch').then(({ blank }) => {
+  const burns = (name: string, set: FireSet) => void import('./blank').then(({ blank }) => {
     const p = now.current.project, { w, h } = sizeOf(p, 1080), set_ = setOf(p), a = blank(w, h, exact(set_.fps), `${name} ${assets.filter((x) => x.design && x.name.startsWith(name)).length + 1}`), made = ignite([newNode()], set, handheld()), c = { ...newClip(a, set_.still), over: Math.max(0, engine.clock.t), scale: 1, nodes: room(made.list) };
     engine.pause(); setAssets((l) => [...l, a]); edit((q) => ({ ...q, clips: [...q.clips, c] })); setSel({ kind: 'clip', id: c.id }); studio.setColour({ board: 'nodes', node: made.id }); studio.show('nodes', { mode: 'nodes' });
   }).catch(() => toast(`The ${name.toLowerCase()} could not be made`, 'bad'));

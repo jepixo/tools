@@ -28,6 +28,7 @@ Make music, or cut, clean and mix recordings. Start from a finished song, a few 
 - **Browser** holds the instruments, effects, songs and a library of sounds. Your own files, zips and folders go there too and stay in this browser.
 - **Launcher** starts patterns by hand, and can lay what you played on the timeline.
 - **Mode**, at the top right, puts the keys, the mouse and the panels where people coming from FL Studio, Ableton Live, Pro Tools or Logic Pro expect them. The song stays the same.
+- On a phone, a big song is made ready a little ahead of the playhead, so it plays without crackling. The play button fills up while it waits. A change you make while it plays is heard a moment later.
 
 It opens and saves MIDI files. **Export** writes WAV, MP3 and other sound files, the whole song or each track.
 

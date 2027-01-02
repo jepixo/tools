@@ -59,7 +59,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   const [name, setName] = useState(''), [sounds, setSounds] = useState<Sound[]>([]);
   const [trackId, setTrackId] = useState(''), [clipId, setClipId] = useState('');
   const [sheet, setSheet] = useState(''), [out, setOut_] = useState<Out>(OUT), [got, setGot] = useState(''), setOut = useCallback((p: Partial<Out>) => { setGot(''); setOut_((v) => ({ ...v, ...p })); }, []), [writing, setWriting] = useState(false), [phone, setPhone] = useState<Record<string, Record<string, unknown>>>({});
-  const [snap, setSnap] = useState(true), [loop, setLoop] = useState(false), [playing, setPlaying] = useState(false), [recording, setRecording] = useState(false);
+  const [snap, setSnap] = useState(true), [loop, setLoop] = useState(false), [playing, setPlaying] = useState(false), /** While a big song is made ready to play: how far that is, in percent. */ [waits, setWaits] = useState(0), [recording, setRecording] = useState(false);
   const [player] = useState(() => new Player());
   const compact = useMedia('(max-width: 900px), (max-height: 520px)'), lying = useMedia('(max-height: 520px) and (orientation: landscape)');
   const root = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), recorder = useRef<MediaRecorder | null>(null);
@@ -75,7 +75,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   useLayoutEffect(() => { player.load(project); }, [player, project]);
   band.current = shared.band; useEffect(() => { player.tick = tick; }, [player, tick]); useEffect(() => { player.hot = trackId; }, [player, trackId]);
   useEffect(() => { player.loop = loop; player.range = range; }, [player, loop, range]);
-  useEffect(() => { player.onState = () => setPlaying(player.playing); void player.boot().catch((e) => { console.warn(e); toast('The sound engine could not start', 'bad'); }); return () => { player.onState = () => undefined; recorder.current?.stop(); player.close(); }; }, [player]);
+  useEffect(() => { player.onState = () => { setPlaying(player.playing); setWaits(player.waits ? Math.max(1, Math.round(player.share * 20) * 5) : 0); }; void player.boot().catch((e) => { console.warn(e); toast('The sound engine could not start', 'bad'); }); return () => { player.onState = () => undefined; recorder.current?.stop(); player.close(); }; }, [player]);
   // A browser lets sound begin only once the page was touched, and a finger counts when it is lifted. So the very first tap wakes it, whatever it was on.
   useEffect(() => { const wake = () => { const c = getAudioContext(); if (c.state === 'suspended') void c.resume(); else off(); }, l = ['pointerup', 'touchend', 'keydown'] as const, off = () => l.forEach((k) => window.removeEventListener(k, wake, true)); l.forEach((k) => window.addEventListener(k, wake, true)); return off; }, []);
   // An undo can take away what was selected.
@@ -106,7 +106,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
       return () => { recorder.current?.stop(); player.stop(); setSheet(''); setGot(''); setOut_({ ...OUT, ...b?.out }); setRange(null); setSounds(got?.sounds ?? []); setName(p?.meta.name ?? ''); const k = got?.project.tracks[0]; setTrackId(k?.id ?? ''); setClipId(k?.clips[0]?.id ?? ''); reset(got?.project ?? EMPTY); requestAnimationFrame(() => player.seek(b?.at ?? 0)); };
     },
   }), { pick: pickProject, saveNow, picking } = desk; openIt.current = desk.open;
-  openSong.current = async (n) => { setBusy(true); setComing(n); try { const p = await compose(n); if (now.current.tracks.length) await desk.create(); player.stop(); change(() => p); setName(n); setTrackId(p.tracks[0]!.id); setClipId(''); setSheet(''); const long = totalOf(p.tracks), whole = (w: number) => ({ pps: Math.max(2, w / long) }); if (compact) setPhone((v) => ({ ...v, tracks: { ...v.tracks, ...whole(innerWidth - 150) } })); else { spaces.show('notes'); setTimeout(() => spaces.show('tracks', whole((root.current?.querySelector('.ms-lines')?.clientWidth ?? innerWidth * 0.55) - 215)), 80); } requestAnimationFrame(() => player.seek(0)); } catch (e) { console.warn(e); toast(`${n} could not be opened`, 'bad'); } finally { setBusy(false); } };
+  openSong.current = async (n) => { setBusy(true); setComing(n); try { const { project: p, later } = await compose(n); if (now.current.tracks.length) await desk.create(); player.stop(); change(() => p); for (const x of later) void x.then((put) => rebase(put)).catch((e) => { console.warn(e); toast(`A sound of ${n} could not be made`, 'bad'); }); setName(n); setTrackId(p.tracks[0]!.id); setClipId(''); setSheet(''); const long = totalOf(p.tracks), whole = (w: number) => ({ pps: Math.max(2, w / long) }); if (compact) setPhone((v) => ({ ...v, tracks: { ...v.tracks, ...whole(innerWidth - 150) } })); else { spaces.show('notes'); setTimeout(() => spaces.show('tracks', whole((root.current?.querySelector('.ms-lines')?.clientWidth ?? innerWidth * 0.55) - 215)), 80); } requestAnimationFrame(() => player.seek(0)); } catch (e) { console.warn(e); toast(`${n} could not be opened`, 'bad'); } finally { setBusy(false); } };
   const { crowd } = desk, crowd_ = useMemo(() => ({ crowd, place: '' }), [crowd]); useLook(desk, player.clock, clipId || trackId, '');
   // A recording that is still going belongs to the project it was begun in.
   useEffect(() => { if (picking) recorder.current?.stop(); }, [picking]);
@@ -159,7 +159,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
   }, [player, way, live.typing, picking, pickProject, saveNow]);
 
   const back = <IconButton tip={t('daw.skipStart')} disabled={!any} onClick={() => player.seek(0)}><IconPlayerSkipBackFilled size={18} /></IconButton>;
-  const play = <button type="button" className="ms-play" aria-label={t(playing ? 'daw.pause' : 'daw.play')} data-tip={compact ? undefined : `${t(playing ? 'daw.pause' : 'daw.play')}  Space`} disabled={(!total && !shared.band?.player.stage.size && !tracks.some((k) => Object.values(k.cells ?? {}).some((c) => c.notes?.length || c.buffer))) || recording} onClick={toggle}>{playing ? <IconPlayerPauseFilled size={20} /> : <IconPlayerPlayFilled size={20} />}</button>;
+  const play = <button type="button" className={cx('ms-play', waits > 0 && 'is-waiting')} aria-busy={waits > 0 || undefined} style={waits ? { '--share': `${waits}%` } as React.CSSProperties : undefined} aria-label={t(playing ? 'daw.pause' : 'daw.play')} data-tip={compact ? undefined : `${t(playing ? 'daw.pause' : 'daw.play')}  Space`} disabled={(!total && !shared.band?.player.stage.size && !tracks.some((k) => Object.values(k.cells ?? {}).some((c) => c.notes?.length || c.buffer))) || recording} onClick={toggle}>{playing ? <IconPlayerPauseFilled size={20} /> : <IconPlayerPlayFilled size={20} />}</button>;
   const rec = <button type="button" className={cx('ms-rec', recording && 'is-on')} aria-label={t(recording ? 'au.stopRecording' : 'daw.recordMic')} data-tip={recording ? t('au.stopRecording') : track?.inst ? 'Record what you play' : t('daw.recordMic')} onClick={() => void record()}>{recording ? <IconPlayerStopFilled size={18} /> : <i />}</button>;
   const round = <IconButton tip={t('daw.loop')} keys={compact ? undefined : 'L'} on={loop} onClick={() => setLoop(!loop)}><IconRepeat size={19} /></IconButton>;
   const key = (label: string, icon: React.ReactNode, on: () => void, off = false, lit?: boolean) => <button key={label} type="button" className={cx(lit && 'is-on')} aria-pressed={lit} disabled={off} onClick={on}>{icon}<span>{label}</span></button>;
@@ -186,11 +186,11 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
         </TopBar>
         {compact ? <>
           {any ? <PhoneStage editors={SHOWN} open={sheet} onClose={() => setSheet('')} view={view} wide={lying} /> : <section className="ms-panel pn-phone">{hello}</section>}
-          <section className="ms-panel ms-deck"><div>{back}{play}{rec}{round}<Clock2 player={player} total={total} />{tracks.some(forNotes) ? <Beat {...{ tidy, setTidy, countIn, setCountIn }} /> : <Out player={player} />}</div></section>
+          <section className="ms-panel ms-deck"><div>{back}{play}{rec}{round}{waits ? <span className="ms-clock au-wait" role="status" aria-label="Getting ready"><b>{waits}%</b><small>Getting ready</small></span> : <Clock2 player={player} total={total} />}{tracks.some(forNotes) ? <Beat {...{ tidy, setTidy, countIn, setCountIn }} /> : <Out player={player} />}</div></section>
           <nav className="ms-keys">{nav.map((id) => { const e = SHOWN[id]; return key(e.name, <e.icon size={22} />, () => flip(id), !any, any && (id === 'auto' ? strips : sheet === id)); })}</nav>
         </> : <>
           <div className="pn-stage">{any ? <Panes key={`${way.id}${spaces.now.id}`} root={spaces.now.root} onRoot={spaces.setRoot} editors={SHOWN} hue={HUE.green} /> : <section className="ms-panel">{hello}</section>}</div>
-          <section className="ms-panel ms-deck"><div><p className="au-now">{said || clip?.name || track?.name}</p></div><div>{back}{play}{rec}{round}<Clock2 player={player} total={total} /><Beat {...{ tidy, setTidy, countIn, setCountIn }} /></div><div><Out player={player} /></div></section>
+          <section className="ms-panel ms-deck"><div><p className="au-now">{said || clip?.name || track?.name}</p></div><div>{back}{play}{rec}{round}{waits ? <span className="ms-clock au-wait" role="status" aria-label="Getting ready"><b>{waits}%</b><small>Getting ready</small></span> : <Clock2 player={player} total={total} />}<Beat {...{ tidy, setTidy, countIn, setCountIn }} /></div><div><Out player={player} /></div></section>
         </>}
         {picking && <ProjectPicker desk={desk} title="Audio projects" />}<Reading /><MenuHost />
       </div>
@@ -201,7 +201,7 @@ export const AudioStudioTool: React.FC<ToolContextProps> = ({ attachedFiles }) =
 /** The master's level, always in sight. */
 const Out: React.FC<{ player: Player }> = ({ player }) => {
   const ref = useRef<HTMLDivElement>(null), v = useRef([-90, -90]);
-  useEffect(() => { let id = 0; const go = () => { const p = player.rig?.tap?.peaks() ?? [0, 0]; p.forEach((x, i) => { v.current[i] = Math.max(toDb(x), v.current[i] - 0.8); const el = ref.current?.children[i] as HTMLElement | undefined; if (el) { el.style.setProperty('--v', String(clamp((v.current[i] + 60) / 63, 0, 1))); el.dataset.hot = v.current[i] > -0.1 ? 'yes' : ''; } }); id = requestAnimationFrame(go); }; go(); return () => cancelAnimationFrame(id); }, [player]);
+  useEffect(() => { let id = 0; const go = () => { const p = player.ear()?.peaks() ?? [0, 0]; p.forEach((x, i) => { v.current[i] = Math.max(toDb(x), v.current[i] - 0.8); const el = ref.current?.children[i] as HTMLElement | undefined; if (el) { el.style.setProperty('--v', String(clamp((v.current[i] + 60) / 63, 0, 1))); el.dataset.hot = v.current[i] > -0.1 ? 'yes' : ''; } }); id = requestAnimationFrame(go); }; go(); return () => cancelAnimationFrame(id); }, [player]);
   return <div ref={ref} className="au-out" aria-hidden><i /><i /></div>;
 };
 

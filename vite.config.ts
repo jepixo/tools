@@ -20,7 +20,17 @@ function pixels(): Plugin {
   };
 }
 
-/* The code only the audio and video studios use goes to assets/pro/, which the server hands only to a paid plan.
+/** Python for the scripts of the 3D Studio. It looks for its files by name in one folder, so they keep their names and the folder has the version in it. */
+function python(): Plugin {
+  const from = 'node_modules/pyodide', folder = `python-${JSON.parse(readFileSync(`${from}/package.json`, 'utf8')).version}`, types: Record<string, string> = { 'pyodide.mjs': 'text/javascript', 'pyodide.asm.mjs': 'text/javascript', 'pyodide.asm.wasm': 'application/wasm', 'python_stdlib.zip': 'application/zip', 'pyodide-lock.json': 'application/json' };
+  return {
+    name: 'python',
+    generateBundle() { for (const f of Object.keys(types)) this.emitFile({ type: 'asset', fileName: `${folder}/${f}`, source: readFileSync(`${from}/${f}`) }); },
+    configureServer(s) { s.middlewares.use((q, r, next) => { const f = q.url?.split('?')[0].split(`/${folder}/`)[1]; if (!f || !types[f]) { next(); return; } r.setHeader('Content-Type', types[f]); createReadStream(`${from}/${f}`).pipe(r); }); },
+  };
+}
+
+/* The code only the audio, video, 3D and game studios use goes to assets/pro/, which the server hands only to a paid plan.
    Whatever anything free also imports stays where it is. */
 const PRO = ['src/tools/audio/AudioStudioTool.tsx', 'src/tools/video/VideoStudioTool.tsx', 'src/tools/video/mesh/Solid3DTool.tsx', 'src/tools/video/game/GameTool.tsx'];
 let paidOnly = new Set<string>();
@@ -40,16 +50,6 @@ function studios(): Plugin {
       paidOnly = new Set(ids.filter((id) => !free.has(id)));
       if (paid.size !== PRO.length) this.error('A studio that is to be locked was not found.');
     },
-  };
-}
-
-/** Python for the scripts of the 3D Studio. It looks for its files by name in one folder, so they keep their names and the folder has the version in it. */
-function python(): Plugin {
-  const from = 'node_modules/pyodide', folder = `python-${JSON.parse(readFileSync(`${from}/package.json`, 'utf8')).version}`, types: Record<string, string> = { 'pyodide.mjs': 'text/javascript', 'pyodide.asm.mjs': 'text/javascript', 'pyodide.asm.wasm': 'application/wasm', 'python_stdlib.zip': 'application/zip', 'pyodide-lock.json': 'application/json' };
-  return {
-    name: 'python',
-    generateBundle() { for (const f of Object.keys(types)) this.emitFile({ type: 'asset', fileName: `${folder}/${f}`, source: readFileSync(`${from}/${f}`) }); },
-    configureServer(s) { s.middlewares.use((q, r, next) => { const f = q.url?.split('?')[0].split(`/${folder}/`)[1]; if (!f || !types[f]) { next(); return; } r.setHeader('Content-Type', types[f]); createReadStream(`${from}/${f}`).pipe(r); }); },
   };
 }
 

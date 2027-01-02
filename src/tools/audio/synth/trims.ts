@@ -15,7 +15,7 @@ export const TRIMS: Record<string, number> = {
   'wave/Eight-o long': 0.674,
   'wave/Eight-o broken': 0.692,
   'wave/Neuro coil': 0.836,
-  'wave/Hoover tube': 0.842,
+  'wave/Rave tube': 0.842,
   'wave/Funk clip': 1.2,
   'wave/Deep dish': 1.26,
   'wave/Cinema low': 1.13,

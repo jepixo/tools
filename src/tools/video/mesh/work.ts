@@ -29,7 +29,7 @@ export const everythingIn = (l: ColourNode[], scene: string): ColourNode[] => { 
 
 export class Work {
   layer: Layer; ui: Ui; /** Something to tell. */ said = ''; private at?: { of: Layer; l: ColourNode[] };
-  constructor(layer: Layer, readonly scene: string, ui: Ui, /** The moment, in the layer's own time. */ readonly t: number, /** Pictures a second. */ readonly fps = 30, /** Every change makes a key where one stands. */ readonly auto = false) { this.layer = { ...layer }; this.ui = { ...ui, sel: ui.sel.slice(), on: new Set(ui.on), bones: ui.bones.slice() }; }
+  constructor(layer: Layer, readonly scene: string, ui: Ui, /** The moment, in the layer's own time. */ readonly t: number, /** Pictures a second. */ readonly fps = 30, /** Every change makes a key where one stands. */ readonly auto = false) { this.layer = { ...layer }; this.ui = { ...ui, sel: ui.sel.slice(), /* Nobody changes it in place, and it can be large. */ on: ui.on, bones: ui.bones.slice() }; }
   /** The nodes as they are kept. */ get nodes(): ColourNode[] { return nodesOf(this.layer); }
   set nodes(l: ColourNode[]) { this.layer = { ...this.layer, nodes: l }; }
   /** The nodes as they are at this moment, with every slider that moves where it is now. */
@@ -59,7 +59,7 @@ export class Work {
   drop(ids: string[]) {
     const gone = new Set(ids); const used = (id: string) => this.nodes.some((n) => !gone.has(n.id) && (Object.values(n.ins ?? {}).some((r) => bare(r) === id) || n.from?.some((r) => bare(r) === id)));
     for (const id of ids) for (const k of this.kidsOf(id)) if (!gone.has(k.id)) this.hang(k.id, undefined, true);
-    for (const go = [...ids]; go.length; ) { const n = this.node(go.pop()!); for (const r of Object.values(n?.ins ?? {})) { const m = this.node(bare(r)); if (m && !gone.has(m.id) && !STANDS.includes(m.op!) && m.kind === 'shade' && !['scene3d', 'room3d'].includes(m.op!) && !used(m.id)) { gone.add(m.id); go.push(m.id); } } }
+    for (const go = [...ids]; go.length; ) { const n = this.node(go.pop()!); for (const r of Object.values(n?.ins ?? {})) { const m = this.node(bare(r)); if (m && !gone.has(m.id) && !STANDS.includes(m.op!) && (m.kind === 'shade' || m.kind === 'source') && !['scene3d', 'room3d'].includes(m.op!) && !used(m.id)) { gone.add(m.id); go.push(m.id); } } }
     const clean = <V,>(all?: Record<string, V>) => { const l = Object.entries(all ?? {}).filter(([k]) => !isNamed(k) || !gone.has(partsOf(k)[0])); return l.length ? Object.fromEntries(l) : undefined; };
     this.nodes = firm(this.nodes).filter((n) => !gone.has(n.id)).map((n) => (Object.values(n.ins ?? {}).some((r) => gone.has(bare(r))) ? { ...n, ins: Object.fromEntries(Object.entries(n.ins!).filter(([, r]) => !gone.has(bare(r)))) } : n)).map((n) => (n.bones?.some((b) => (b.ik && gone.has(b.ik.to)) || (b.aim && gone.has(b.aim))) ? { ...n, bones: n.bones.map((b) => ({ ...b, ...(b.ik && gone.has(b.ik.to) && { ik: undefined }), ...(b.aim && gone.has(b.aim) && { aim: undefined }) })) } : n));
     this.layer = { ...this.layer, keys: clean(this.layer.keys), fns: clean(this.layer.fns), drives: clean(this.layer.drives) } as Layer; this.choose(this.ui.sel.filter((x) => !gone.has(x)));
