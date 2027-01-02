@@ -51,6 +51,7 @@ import { EDITORS, mend, renew } from './spaces';
 import { WorksContext } from '../../media/formulas';
 import { WORKS } from '../../../studio/works';
 import '../../../studio/studio.css';
+import '../../media/tree.css';
 import './image.css';
 
 /** Opens a panel on the right of another one. */

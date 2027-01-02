@@ -5,11 +5,12 @@ import { clothTiming, clothWait } from '../cloth/nodes';
 import type { Kind } from '../water/runs';
 import { waterTiming } from '../water/nodes';
 import { WATER } from '../water/waters';
+import { own } from '../mesh/nodes';
 import { clothIn, fireIn, waterIn } from './nodes';
 
 /** Scenes as one more kind of picture that `Runs` keeps going. The renderer itself is only fetched when a film has a scene in it. */
 let loaded: typeof import('./scenes') | undefined;
-const word = (l: ColourNode[], moving: unknown) => JSON.stringify([l.map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), moving ?? 0]);
+const word = (l: ColourNode[], moving: unknown) => JSON.stringify([l.map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, own(n), n.op === 'object3d' ? n.say : 0, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), moving ?? 0]);
 /** How many points of the screen the player's picture is wide. While a film plays, more than that is work that nobody sees. */
 const shown = { at: -1e9, many: 1e4 }; const across = () => { const now = performance.now(); if (typeof document !== 'undefined' && now - shown.at > 1000) { shown.at = now; const r = document.querySelector('.ms-frame')?.getBoundingClientRect(), many = r && Math.max(r.width, r.height) * devicePixelRatio; shown.many = many ? Math.max(960, Math.ceil(many / 32) * 32) : 1e4; } return shown.many; };
 export const SPACE: Kind = {
