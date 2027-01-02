@@ -231,8 +231,8 @@ export class Rig {
 
 /** How long an instrument sounds on once the last key is let go. */
 const tailOf = (p: Record<string, number>) => Math.min(12, Math.max(p.e1_r ?? 0.6, 0.3) + (p.ring ? Math.min(6, p.ring) : 0) + (p.room > 0 ? p.room_time : 0) + (p.echo > 0 ? 1 + p.echo_back * 5 : 0));
-/** A plugin of an older project may lack a knob that is counted here. */
-const sure = (n?: number) => (Number.isFinite(n) ? n! : 1);
+/** A plugin of an older project may lack a knob that is counted here. One that says nothing of ringing on does not. */
+const sure = (n = 0) => (Number.isFinite(n) ? n : 1);
 /** How long things ring on after the last clip. */
 export const ring = (p: Project) => { const top = (d: Device) => (d.keys ? { ...d.p, ...Object.fromEntries(Object.entries(d.keys).map(([id, l]) => [id, Math.max(...l.map((k) => k.v))])) } : d.p), of = (l: Device[]) => l.reduce((n, d) => n + (d.on ? sure(KINDS[d.kind]?.tail?.(top(d))) : 0), 0); return Math.min(15, of(p.master.fx) + Math.max(0, ...p.tracks.map((t) => Math.max(0, ...(t.inst ?? []).map((d) => (d.on ? sure(tailOf(top(d))) : 0))) + of(t.fx) + Math.max(0, ...t.clips.map((c) => of(c.fx)))))); };
 
