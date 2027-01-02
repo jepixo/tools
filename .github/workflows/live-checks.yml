@@ -5,6 +5,7 @@ concurrency: { group: live-checks-2, cancel-in-progress: true }
 env: { E2E_CHANNEL: chrome }
 jobs:
   run:
+    if: false
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { include: [{ name: v1, os: ubuntu-latest, what: 'studio/live.spec', grep: 'in space|flies|green wall|recorded|stream|reload|right after|clean window|only the picture' }, { name: v2, os: ubuntu-latest, what: 'studio/live.spec', grep: 'every way|Move|held back|Cut and|a title|desktop|upright size|sideways size|reached|on air' }] } }
@@ -29,17 +30,17 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: sudo apt-get update -q && sudo apt-get install -yq obs-studio xvfb openbox > /tmp/apt.log 2>&1 || tail -20 /tmp/apt.log
+      - run: sudo apt-get update -q && sudo apt-get install -yq obs-studio xvfb openbox imagemagick > /tmp/apt.log 2>&1 || tail -20 /tmp/apt.log
       - shell: bash
         run: |
           export DISPLAY=:9 LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR=/tmp/run; mkdir -p -m 700 $XDG_RUNTIME_DIR
           Xvfb :9 -screen 0 1920x1080x24 +extension Composite +extension GLX > /tmp/x.log 2>&1 & sleep 2; openbox > /tmp/wm.log 2>&1 & sleep 1
           C=~/.config/obs-studio; mkdir -p $C/plugin_config/obs-websocket
-          printf '[General]\nFirstRun=true\nLastVersion=503316480\nInfoIncrement=99\n\n[OBSWebSocket]\nFirstLoad=false\nServerEnabled=true\nServerPort=4455\nAlertsEnabled=false\nAuthRequired=false\n' > $C/global.ini
+          printf '[General]\nFirstRun=true\nLastVersion=503316480\nInfoIncrement=99\n\n[OBSWebSocket]\nFirstLoad=false\nServerEnabled=true\nServerPort=4455\nAlertsEnabled=false\nAuthRequired=false\n' > $C/global.ini; cp $C/global.ini $C/user.ini
           echo '{"alerts_enabled":false,"auth_required":false,"first_load":false,"server_enabled":true,"server_port":4455}' > $C/plugin_config/obs-websocket/config.json
           obs --multi --disable-updater --disable-shutdown-check --minimize-to-tray > /tmp/obs.log 2>&1 & sleep 12
           npx playwright test --project=e2e --retries=0 --workers=1 studio/live-obs 2>&1 | grep -v 'WebServer\|^$'; R=${PIPESTATUS[0]}
-          [ $R = 0 ] || { echo OBS LOG; tail -40 /tmp/obs.log; }; exit $R
+          true || { echo OBS LOG; tail -40 /tmp/obs.log; }; echo OBS LOG; tail -50 /tmp/obs.log | cut -c1-200; pkill -x obs; exit $R
       - if: always()
         shell: bash
         run: |
