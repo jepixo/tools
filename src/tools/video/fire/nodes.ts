@@ -43,7 +43,7 @@ const DEFS = new Map(FIRE_NODES.map((x) => [x.id, x]));
 /** The nodes of a list by their id, kept as long as the list. Lists are made anew whenever something in them changes. */
 const maps = new WeakMap<ColourNode[], Map<string, ColourNode>>(); export const mapped = (l: ColourNode[]) => { let m = maps.get(l); if (!m) maps.set(l, (m = new Map(l.map((n) => [n.id, n])))); return m; };
 /** Lets nodes of other simulations, like water, be read in the same way. */
-export const learn = (l: Shader[]) => l.forEach((x) => DEFS.set(x.id, x));
+const spots = new Map<string, Map<string, Spot>>(); export const learn = (l: Shader[]) => l.forEach((x) => { DEFS.set(x.id, x); spots.delete(x.id); });
 export const isFire = (n?: ColourNode) => n?.kind === 'shade' && DEFS.has(n.op ?? '');
 /** The node that turns a simulation into pictures. */
 export const isFirePicture = (n?: ColourNode) => n?.kind === 'shade' && n.op === 'fire';
@@ -53,15 +53,18 @@ export interface FireStep { /** The Fire Picture node. */ id: string; show: Show
 /** The program that colours a fire, and which inputs of its Fire Colours it is for. */
 export interface Skinned { ids: string[]; nodes: ColourNode[]; built: Built; plain: () => Built; base?: string }
 const bare = (ref: string) => ref.split(':')[0];
-export const opt = (n: ColourNode, id: string) => { const d = DEFS.get(n.op!)!.opts.find((x) => x.id === id)!; return Math.min(d.names.length - 1, Math.max(0, Math.round(n.v[`s.${n.op}.${id}`] ?? d.reset))); };
-const num = (n: ColourNode, id: string) => n.v[`s.${n.op}.${id}`] ?? DEFS.get(n.op!)!.ins.find((x) => x.id === id)!.def[0];
+/** Where a node keeps one of its values and what it is at rest. Looked up once for each kind of node, since a game asks for thousands of them for every picture. */
+interface Spot { key: string; xyz: string[]; rgb: string[]; def: number[]; most: number; rest: number }
+const spot = (op: string, id: string): Spot => { let m = spots.get(op); if (!m) spots.set(op, (m = new Map())); let s = m.get(id); if (!s) { const d = DEFS.get(op)!, key = `s.${op}.${id}`, o = d.opts.find((x) => x.id === id), on = (l: string[]) => l.map((k) => `${key}.${k}`); m.set(id, (s = { key, xyz: on(['x', 'y', 'z']), rgb: on(['r', 'g', 'b']), def: d.ins.find((x) => x.id === id)?.def ?? [], most: (o?.names.length ?? 1) - 1, rest: o?.reset ?? 0 })); } return s; };
+export const opt = (n: ColourNode, id: string) => { const d = spot(n.op!, id); return Math.min(d.most, Math.max(0, Math.round(n.v[d.key] ?? d.rest))); };
+const num = (n: ColourNode, id: string) => { const d = spot(n.op!, id); return n.v[d.key] ?? d.def[0]; };
 /** What a node gives where a wire brings a number, a vector or a colour. Only nodes that are the same everywhere can do that here. */
-const given = (by: Map<string, ColourNode>, n: ColourNode, id: string): number[] | undefined => { const r = n.ins?.[id], m = r ? by.get(bare(r)) : undefined; if (!m || m.kind !== 'shade' || m.off) return undefined; const q = (k: string, d: number) => m.v[`s.${m.op}.${k}`] ?? d; if (m.op === 'value') return [q('v', 0.5)]; if (m.op === 'integer') return [Math.round(q('v', 0))]; if (m.op === 'vector') return ['x', 'y', 'z'].map((k) => q(`v.${k}`, 0)); if (m.op === 'color') return ['r', 'g', 'b'].map((k) => q(`v.${k}`, 0.5)); return undefined; };
+const given = (by: Map<string, ColourNode>, n: ColourNode, id: string): number[] | undefined => { const r = n.ins?.[id]; if (!r) return undefined; const m = by.get(bare(r)); if (!m || m.kind !== 'shade' || m.off) return undefined; const q = (k: string, d: number) => m.v[`s.${m.op}.${k}`] ?? d; if (m.op === 'value') return [q('v', 0.5)]; if (m.op === 'integer') return [Math.round(q('v', 0))]; if (m.op === 'vector') return ['x', 'y', 'z'].map((k) => q(`v.${k}`, 0)); if (m.op === 'color') return ['r', 'g', 'b'].map((k) => q(`v.${k}`, 0.5)); return undefined; };
 const light = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
 export const reader = (by: Map<string, ColourNode>) => ({
   f: (n: ColourNode, id: string) => given(by, n, id)?.[0] ?? num(n, id),
-  v: (n: ColourNode, id: string) => { const d = DEFS.get(n.op!)!.ins.find((x) => x.id === id)!.def, g = given(by, n, id); return (g ? [g[0], g[1] ?? g[0], g[2] ?? g[0]] : ['x', 'y', 'z'].map((k, i) => n.v[`s.${n.op}.${id}.${k}`] ?? d[i])) as V3; },
-  c: (n: ColourNode, id: string) => { const d = DEFS.get(n.op!)!.ins.find((x) => x.id === id)!.def, g = given(by, n, id); return (g ? [g[0], g[1] ?? g[0], g[2] ?? g[0]] : ['r', 'g', 'b'].map((k, i) => n.v[`s.${n.op}.${id}.${k}`] ?? d[i])).map(light) as V3; },
+  v: (n: ColourNode, id: string): V3 => { const g = given(by, n, id); if (g) return [g[0], g[1] ?? g[0], g[2] ?? g[0]]; const { def, xyz } = spot(n.op!, id), v = n.v; return [v[xyz[0]] ?? def[0], v[xyz[1]] ?? def[1], v[xyz[2]] ?? def[2]]; },
+  c: (n: ColourNode, id: string) => { const g = given(by, n, id), { def, rgb } = spot(n.op!, id); return (g ? [g[0], g[1] ?? g[0], g[2] ?? g[0]] : rgb.map((k, i) => n.v[k] ?? def[i])).map(light) as V3; },
   at: (n: ColourNode, id: string, op: string) => { const r = n.ins?.[id], m = r ? by.get(bare(r)) : undefined; return m?.op === op && !m.off ? m : undefined; },
 });
 /** The Fire Colours behind a Fire Picture, and those of its inputs that nodes decide at every place. */
