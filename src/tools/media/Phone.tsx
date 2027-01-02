@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { IconArrowsMaximize, IconArrowsMinimize, IconX } from '@tabler/icons-react';
 import { cx } from '../../ui';
 import { IconButton, UndoKeys, clamp, useSize } from './kit';
@@ -19,6 +19,7 @@ export const Slot: React.FC<{ id: string; editor: Editor; view: View; bare?: boo
 export const PhoneStage: React.FC<{ editors: Record<string, Editor>; open: string; onClose: () => void; view: View; wide: boolean; main?: string; bare?: boolean; rest?: string; first?: { x: number; y: number }; /** A slim timeline that stays while another panel is open. */ line?: React.ReactNode; /** Before the tools of the open panel. */ crumb?: React.ReactNode }> = ({ editors, open: asked, onClose, view, wide, main = 'tracks', bare, rest = '', first = { x: 0.6, y: 0.56 }, line, crumb }) => {
   const box = useRef<HTMLDivElement>(null), from = useRef<{ at: number; share: number } | null>(null), [shares, setShares] = useState(first), [full, setFull] = useState(false);
   const open = asked || rest, only = open === rest, axis = wide ? 'x' : 'y', share = shares[axis], big = full && !!open, put = (v: number) => setShares((s) => ({ ...s, [axis]: v }));
+  const roomy = !!editors[asked]?.full; useEffect(() => { if (roomy) setFull(true); }, [asked, roomy]);
   const at = (e: React.PointerEvent) => (wide ? e.clientX : e.clientY);
   const drop = () => { if (!from.current) return; from.current = null; if (share < 0.25 && !only) { onClose(); put(first[axis]); } else if (share > 0.88) { setFull(true); put(first[axis]); } else put(clamp(share, 0.34, 0.8)); };
   return (

@@ -38,20 +38,20 @@ func _physics_process(delta):
 \tposition.x = home + sin(time * speed / far) * far
 `;
 const LEVEL = [
-  '................................................................',
-  '................................................====............',
-  '..................===...................................===.....',
-  '..........................=====......tt.........................',
-  '.........===........................tttt....,f..................',
-  '..b,.........,f.b......tt,.........tttttt...####.......x...,b...',
-  '##################..########..############..####..##############',
-  '##################..########..############..####..##############',
-  '##################..########..############..####..##############',
+  'tt......................................................................',
+  'tt......................................................====............',
+  'tt........................===...................................===.....',
+  'ttt...............................=====......tt.........................',
+  'ttt....b.........===........................tttt....,f..................',
+  'tttt..,...b,.........,f.b......tt,.........tttttt...####.......x...,b...',
+  '##########################..########..############..####..##############',
+  '##########################..########..############..####..##############',
+  '##########################..########..############..####..##############',
 ], GOLD: P3[] = [[2.5, 2.3, 0], [3.5, 2.3, 0], [11.5, 4.3, 0], [12.5, 4.3, 0], [20.5, 3.3, 0], [22.5, 3.3, 0], [31, 5.3, 0], [42.5, 5.3, 0], [43.5, 5.3, 0], [50.5, 4.3, 0]], SHARP: P3[] = [[8.5, 0, 0], [26.5, 0, 0], [45.5, 0, 0]], SLIMES: P3[] = [[5, 0, 0], [51, 0, 0]];
 const each = <T,>(l: T[], f: (x: T, i: number) => [string, Piece][]) => Object.fromEntries(l.flatMap(f));
 const FLAT: Start = { id: '2d-side', name: '2D from the side', about: 'Run and jump over a level of tiles, take the coins and reach the flag.', nodes: {
   look: sprite('Sprout', WALKER, 1.625, { plays: 1, slim: 0.6, tall: 0.85 }, WALKER_MOVES), walks: { op: 'walker3d', name: 'Player body', d: { speed: 6, run: 9, high: 3.1, again: 1, falls: 2.6, quick: 60, stops: 70, air: 0.7, turns: 7200, snap: 0.1, ...SIGHTS.flat.walk } }, player: flat('Player', 'look', [-3, 0.01, 0], { body: 'walks' }, { 'turn.y': 90 }),
-  ground: tiles('Level tiles', SIDE_TILES, SIDE_KINDS, LEVEL, -7, -3, { order: -1 }), level: flat('Level', 'ground', [0, 0, 0]),
+  ground: tiles('Level tiles', SIDE_TILES, SIDE_KINDS, LEVEL, -15, -3, { order: -1 }), level: flat('Level', 'ground', [0, 0, 0]),
   sky: sprite('Sky picture', SKY, 60, { order: -10, away: 1, flip: 1, foot: 1, crisp: 1, across: 12 }), heaven: flat('Sky', 'sky', [0, 8, -20], {}, { as: 1 }), far: sprite('Hills picture', HILLS, 9, { order: -9, away: 0.8, flip: 1, across: 5 }), hills: flat('Hills', 'far', [5, -1.5, -16]), near: sprite('Near hills picture', HILLS_NEAR, 6, { order: -8, away: 0.6, flip: 1, across: 6 }), hills2: flat('Near hills', 'near', [5, -1.5, -14]),
   puff: sprite('Cloud', CLOUD, 1.6, { order: -9, away: 0.9, flip: 1, fade: 0.1 }), ...each([[-5, 6, -18], [3, 7.6, -18], [11, 5.8, -18]] as P3[], (at, i) => [[`cloud${i + 1}`, flat(`Cloud ${i + 1}`, 'puff', at)]]),
   area: { op: 'body3d', name: 'Touch area', d: { kind: 3 } }, gold: sprite('Coin', COIN, 0.8, { plays: 2, flip: 1, foot: 1 }, [{ n: 'turn', a: 0, b: 3, f: 8 }]), sharp: sprite('Spikes', SPIKES, 1, { flip: 1, tall: 0.5 }), ooze: sprite('Slime', SLIME, 1, { plays: 2, tall: 0.7 }, [{ n: 'wobble', a: 0, b: 1, f: 3 }]), cloth: sprite('Flag picture', FLAG, 2.6, { plays: 2, flip: 1, order: 0 }, [{ n: 'wave', a: 0, b: 1, f: 4 }]), patrol: script('Patrol', PATROL),
@@ -92,16 +92,16 @@ const MAP: Start = { id: '2d-above', name: '2D from above', about: 'Walk through
 const seen = (s: Start, k: keyof typeof SIGHTS, more: Partial<Start>, nodes: Record<string, Piece | undefined> = {}): Start => { const { cam, arm, walk } = SIGHTS[k], all = { ...s.nodes, ...nodes }; for (const [id, p] of Object.entries(all)) { if (!p) delete all[id]; else if (p.op === 'cam3d') all[id] = { ...p, d: { ...p.d, ...cam } }; else if (p.op === 'chase3d') all[id] = { ...p, d: { ...p.d, ...arm } }; else if (p.op === 'walker3d' && !p.d?.by) all[id] = { ...p, d: { ...p.d, ...walk } }; } return { ...s, ...more, nodes: all as Record<string, Piece> }; };
 const LOOSE: Piece = { op: 'body3d', name: 'Box body', d: { mass: 8 } }, WOOD = stuff('b07a45', { rough: 0.7 }, 'Wood'), DAY: Piece = { op: 'room3d', name: 'Sky', d: { kind: 1, turn: 40 } }, GAME: Piece = { op: 'game3d', name: 'Game' };
 const box = (name: string, at: P3, size: P3, of: string, more: Record<string, string> = {}) => thing(name, BOX, at, size, of, more, { round: 0.05 });
-const YARD: Record<string, Piece> = { ground: stuff('7fb069', { rough: 0.9 }, 'Grass'), wood: WOOD, stone: stuff('c9ccd1', { rough: 0.8 }, 'Stone'), loose: LOOSE, floor: thing('Ground', FLOOR, [0, 0, 0], [60, 1, 60], 'ground'), wall1: box('Wall 1', [-4, 0, -4], [5, 1.4, 0.6], 'stone'), wall2: box('Wall 2', [-6.2, 0, -1.9], [0.6, 1.4, 4.2], 'stone'), step1: box('Step 1', [4, 0, -3], [2.4, 0.5, 2.4], 'stone'), step2: box('Step 2', [5.6, 0, -4.4], [2.4, 1, 2.4], 'stone'), box1: box('Box 1', [1.6, 0.01, -2], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }), box2: box('Box 2', [2.6, 0.01, 1.4], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }), box3: box('Box 3', [-2.4, 0.01, 2], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }), ...hero([0, 0.01, 0], '4a90e2'), game: GAME, room: DAY };
+const YARD: Record<string, Piece> = { ground: stuff('5f9a4c', { rough: 0.9 }, 'Grass'), wood: WOOD, stone: stuff('989da6', { rough: 0.8 }, 'Stone'), loose: LOOSE, floor: thing('Ground', FLOOR, [0, 0, 0], [60, 1, 60], 'ground'), wall1: box('Wall 1', [-4, 0, -4], [5, 1.4, 0.6], 'stone'), wall2: box('Wall 2', [-6.2, 0, -1.9], [0.6, 1.4, 4.2], 'stone'), step1: box('Step 1', [4, 0, -3], [2.4, 0.5, 2.4], 'stone'), step2: box('Step 2', [5.6, 0, -4.4], [2.4, 1, 2.4], 'stone'), box1: box('Box 1', [1.6, 0.01, -2], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }), box2: box('Box 2', [2.6, 0.01, 1.4], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }), box3: box('Box 3', [-2.4, 0.01, 2], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }), ...hero([0, 0.01, 0], '4a90e2'), game: GAME, room: DAY };
 const yard = (k: keyof typeof SIGHTS, id: string, name: string, about: string, more: Record<string, Piece | undefined> = {}) => seen({ id, name, about, nodes: { ...YARD, ...camera('player', {}) } }, k, {}, more);
 const SIDE25: Start = seen({ id: '25d', name: '2.5D', about: 'A 3D world that you run through from the side.', nodes: {
-  grass: stuff('6fae4f', { rough: 0.9 }, 'Grass'), earth: stuff('8f6a4a', { rough: 0.95 }, 'Earth'), wood: WOOD, loose: { ...LOOSE, name: 'Box body', d: { mass: 8 } }, ground: { op: 'tiles3d', name: 'Level tiles', d: { shown: 1, thick: 3, cols: SIDE_TILES.cols, rows: SIDE_TILES.rows }, say: { art: SIDE_TILES.art, tiles: JSON.stringify(SIDE_KINDS), map: JSON.stringify({ x: -7, y: -3, rows: LEVEL.map((r) => r.replace(/[,fb]/g, '.')) }) } }, level: thing('Level', EMPTY, [0, 0, 0], [1, 1, 1], 'earth', { geo: 'ground', stuff2: 'grass' }), box1: box('Box 1', [3, 0.01, 0], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }), ...hero([-3, 0.01, 0], '4a90e2'),
+  grass: stuff('6fae4f', { rough: 0.9 }, 'Grass'), earth: stuff('8f6a4a', { rough: 0.95 }, 'Earth'), wood: WOOD, loose: { ...LOOSE, name: 'Box body', d: { mass: 8 } }, ground: { op: 'tiles3d', name: 'Level tiles', d: { shown: 1, thick: 3, cols: SIDE_TILES.cols, rows: SIDE_TILES.rows }, say: { art: SIDE_TILES.art, tiles: JSON.stringify(SIDE_KINDS), map: JSON.stringify({ x: -15, y: -3, rows: LEVEL.map((r) => r.replace(/[,fb]/g, '.')) }) } }, level: thing('Level', EMPTY, [0, 0, 0], [1, 1, 1], 'earth', { geo: 'ground', stuff2: 'grass' }), box1: box('Box 1', [3, 0.01, 0], [0.8, 0.8, 0.8], 'wood', { body: 'loose' }), ...hero([-3, 0.01, 0], '4a90e2'),
   drown: rule('Falls down', 6, 2, { in: { a: 'player' }, d: { low: -6 } }), game: { ...GAME, d: { deep: -30 } }, room: DAY, ...camera('player', {}),
 } }, 'side', {}); SIDE25.nodes.player = { ...SIDE25.nodes.player, d: { ...SIDE25.nodes.player.d, 'turn.y': 90 } }; SIDE25.nodes.walks = { ...SIDE25.nodes.walks, d: { ...SIDE25.nodes.walks.d, high: 3, falls: 2.2 } };
 
 export const KINDS: Kind[] = [
   { id: '3d', name: '3D', about: 'From behind somebody who walks, runs and jumps', can: 'Physics, slopes, steps, a camera that goes round walls', sight: 'behind', start: PLAIN },
-  { id: 'first', name: 'First person', about: 'Through the eyes of whoever plays', can: 'Mouse or finger to look, physics, clicking on things', sight: 'eyes', start: yard('eyes', 'first', 'First person', 'You look through the eyes of whoever plays.', { eyel: undefined, eyer: undefined, pupill: undefined, pupilr: undefined, white: undefined, black: undefined, player: { ...YARD.player, d: { ...YARD.player.d, as: 2 } } }) },
+  { id: 'first', name: 'First person', about: 'Through the eyes of whoever plays', can: 'Mouse or finger to look, physics, clicking on things', sight: 'eyes', start: yard('eyes', 'first', 'First person', 'You look through the eyes of whoever plays.', { eyel: undefined, eyer: undefined, pupill: undefined, pupilr: undefined, white: undefined, black: undefined, player: { ...YARD.player, d: { ...YARD.player.d, as: 2, ...v3('pos', [0, 0.01, 7]) } } }) },
   { id: 'above', name: 'Top-down', about: 'A 3D world from above', can: 'Physics, chasers that find their way, rules and scripts', sight: 'above', start: yard('above', 'above', 'Top-down', 'A 3D world from above.') },
   { id: 'iso', name: 'Isometric', about: 'From a corner, everything the same size near and far', can: 'The flat camera, physics, everything that 3D has', sight: 'iso', start: yard('iso', 'iso', 'Isometric', 'A 3D world from a corner, without perspective.') },
   { id: '25d', name: '2.5D', about: 'A 3D world from the side, left and right only', can: 'Tiles as 3D blocks, physics, jumps', sight: 'side', start: SIDE25 },
