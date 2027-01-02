@@ -1,5 +1,5 @@
 import { back, C, clamp, dither, ease, H, hue, LAMPS, letterAt, mix, NONE, out, rnd, span, W, WORD, type Act, type Grid, type Ink } from './grid';
-import { frameOf, mid, over, photo, pointer, round, stay, tag, TAU, text, textWidth, turned } from './kit';
+import { frameOf, has, mid, over, photo, pointer, round, stay, tag, TAU, text, textWidth, turned } from './kit';
 import { actsAbout, low, sin } from './small';
 import { picture } from './tools-image';
 
@@ -26,7 +26,19 @@ export const VIDEO: Act[] = [
     },
   },
   {
-    id: 'node-graph', title: 'Node graph', tier: 'common', tools: ['video-studio', 'studio'], about: ['video', 'image'], seconds: 7.4, best: .62,
+    id: 'in-the-round', title: 'Flat no more', tier: 'common', tools: ['3d-studio'], about: ['video', 'image'], seconds: 7.2, best: .5,
+    start: () => (g, t) => {
+      // The letters are solid after all: each gets its depth, turns once round itself with the light on one side, and lies flat again.
+      const on = stay(t, .2, 6.9, .4); if (on === 0) { g.word(); return; }
+      if (on > .1) for (let y = 4; y < H; y += 8) for (let x = 2; x < W; x += 6) if (dither(x, y, on)) g.dot(x, y, g.soft);
+      WORD.forEach((l, i) => { const p = over(t, .7 + i * .42, 3.6 + i * .42), a = p * TAU, deep = 7 * on, cos = Math.cos(a), sn = Math.sin(a), reach = Math.ceil(l.w / 2 + deep), cx = mid(i), c = LAMPS[i % 4];
+        for (let row = 0; row < H / 8; row++) for (let x = -reach; x < reach; x++) { const u = x + .5;
+          for (let z = reach, was = 0; z >= -reach; z -= .5) { const lx = u * cos + z * sn, lz = z * cos - u * sn, thick = Math.abs(lz) <= deep, solid = thick && has(l, lx + l.w / 2, row * 8 + 4); if (solid) { const face = was === 1, lit = clamp(.5 + .5 * (face ? cos * Math.sign(lz) : sn * (lx > 0 ? -1 : 1))); g.rect(cx + x, row * 8, 1, 8, p === 0 || p === 1 ? g.ink : face ? mix(g.ink, c, (1 - Math.abs(cos)) * .5) : mix(c, 0x10131c, .55 * (1 - lit))); break; } was = thick ? 0 : 1; } } });
+      if (on > .9 && t < 6.4) { const k = Math.min(4, Math.max(0, Math.floor((t - .9) / .95))), x = mid(k); for (const [dx, dy, c] of [[9, 0, C.red], [0, -9, C.green], [-6, 6, C.blue]] as const) { for (let q = 0; q <= 9; q++) { g.rect(x + dx * q / 9 - 1, 20 + dy * q / 9 - 1, 3, 3, NONE); } for (let q = 0; q <= 9; q++) g.dot(x + dx * q / 9, 20 + dy * q / 9, c); g.rect(x + dx - 1, 20 + dy - 1, 3, 3, c); } }
+    },
+  },
+  {
+    id: 'node-graph', title: 'Node graph', tier: 'common', tools: ['video-studio', '3d-studio', 'studio'], about: ['video', 'image'], seconds: 7.4, best: .62,
     start: () => {
       // A picture goes in on the left. Wires are pulled from node to node, and what comes out on the right has got its colours.
       const at = [[13, 20], [40, 10], [40, 30], [72, 20], [103, 20]], wires: [number, number, number][] = [[0, 1, 1.3], [0, 2, 1.7], [1, 3, 2.1], [2, 3, 2.5], [3, 4, 2.9]], hues = [C.grey, C.red, C.blue, C.violet, C.green];
@@ -86,7 +98,7 @@ export const VIDEO: Act[] = [
     },
   },
   {
-    id: 'keyframes', title: 'Keyframes', tier: 'common', tools: ['video-studio', 'studio'], about: ['video', 'vector'], seconds: 7.2, best: .45,
+    id: 'keyframes', title: 'Keyframes', tier: 'common', tools: ['video-studio', '3d-studio', 'studio'], about: ['video', 'vector'], seconds: 7.2, best: .45,
     start: () => {
       // Four diamonds on a curve, and the s does what the curve says.
       const keys = [[8, 26], [36, 6], [64, 30], [92, 12]], y = (x: number) => { let k = 0; while (k < 2 && x > keys[k + 1][0]) k++; const p = ease(clamp((x - keys[k][0]) / (keys[k + 1][0] - keys[k][0]))); return keys[k][1] + (keys[k + 1][1] - keys[k][1]) * p; };
