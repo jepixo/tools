@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconCheck, IconChevronDown, IconDots, IconLayoutColumns, IconLayoutRows, IconPlus, IconRefresh, IconTrash, IconX } from '@tabler/icons-react';
+import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconCheck, IconChevronDown, IconDots, IconDotsVertical, IconLayoutColumns, IconLayoutRows, IconPlus, IconRefresh, IconTrash, IconX } from '@tabler/icons-react';
 import { cx } from '../../ui';
 import { menu } from './Ctx';
 import { IconButton, clamp, uid, useSize } from './kit';
@@ -13,7 +13,7 @@ export type Node = Leaf | Split;
 export interface Space { id: string; name: string; root: Node }
 
 export interface PaneProps { opt: Opt; set: (p: Opt) => void; w: number; h: number; id: string }
-export interface Editor { name: string; group: string; icon: React.ComponentType<{ size?: number | string; stroke?: number | string }>; hue: string; /** A class for its head and body, for editors that bring a look of their own. */ own?: string; Head?: React.FC<PaneProps>; Body: React.FC<PaneProps> }
+export interface Editor { name: string; group: string; icon: React.ComponentType<{ size?: number | string; stroke?: number | string }>; hue: string; /** A class for its head and body, for editors that bring a look of their own. */ own?: string; Head?: React.FC<PaneProps>; /** Extra controls shown inside the panel's 3-dots menu. */ More?: React.FC<PaneProps & { shut: () => void }>; Body: React.FC<PaneProps> }
 
 export const leaf = (kind: string, opt: Opt = {}): Leaf => ({ id: uid(), kind, opt });
 export const split = (dir: 'x' | 'y', at: number, a: Node, b: Node): Split => ({ id: uid(), dir, at, a, b });
@@ -119,7 +119,8 @@ export const Panes: React.FC<{ root: Node; onRoot: (n: Node) => void; editors: R
             <header className={cx('pn-head', ed.own)} {...menu(() => [{ name: 'Change editor', more: () => [...new Set(Object.values(editors).map((x) => x.group))].flatMap((g) => [g, ...Object.entries(editors).filter(([, x]) => x.group === g).map(([kind, x]) => ({ name: x.name, icon: <x.icon size={17} />, on: kind === l.kind, run: () => change(l.id, (n) => ({ ...(n as Leaf), kind, opt: kind === l.kind ? l.opt : {} })) }))]) }, null, { name: 'Split side by side', icon: <IconLayoutColumns size={17} />, run: () => { setFull(null); halve(l.id, 'x'); } }, { name: 'Split top and bottom', icon: <IconLayoutRows size={17} />, run: () => { setFull(null); halve(l.id, 'y'); } }, { name: big ? 'Restore' : 'Fill the window', keys: 'Ctrl Space', icon: big ? <IconArrowsDiagonalMinimize2 size={17} /> : <IconArrowsDiagonal size={17} />, run: () => setFull(big ? null : l.id) }, { name: 'Close panel', bad: true, off: all.length < 2, icon: <IconX size={17} />, run: () => close(l.id) }], ed.name)} onPointerDown={start(l.id, false)} {...grab} onDoubleClick={(e) => { if (!(e.target as Element).closest('button, input, select, [popover]')) setFull(big ? null : l.id); }}>
               <Pop tip="Change editor" className="pn-kind" wide button={<><Icon size={18} /><b>{ed.name}</b><IconChevronDown size={13} stroke={2.6} /></>}>{(shut) => <Kinds editors={editors} now={l.kind} onPick={(kind) => { shut(); change(l.id, (n) => ({ ...(n as Leaf), kind, opt: kind === l.kind ? l.opt : {} })); }} />}</Pop>
               <div className="pn-tools">{ed.Head && <ed.Head key={l.kind} {...props} />}</div>
-              <Pop tip="Panel options" className="pn-more" button={<IconDots size={17} />}>{(shut) => { const does = (f: () => void) => () => { shut(); f(); }; return <>
+              <Pop tip="Panel options" className="pn-more" button={<IconDotsVertical size={17} />}>{(shut) => { const does = (f: () => void) => () => { shut(); f(); }; return <>
+                {ed.More && <ed.More {...props} shut={shut} />}
                 <button type="button" onClick={does(() => { setFull(null); halve(l.id, 'x'); })}><IconLayoutColumns size={18} />Split side by side</button><button type="button" onClick={does(() => { setFull(null); halve(l.id, 'y'); })}><IconLayoutRows size={18} />Split top and bottom</button>
                 <button type="button" onClick={does(() => setFull(big ? null : l.id))}>{big ? <IconArrowsDiagonalMinimize2 size={18} /> : <IconArrowsDiagonal size={18} />}{big ? 'Restore' : 'Fill the window'}<kbd>Ctrl Space</kbd></button>
                 <button type="button" disabled={all.length < 2} onClick={does(() => close(l.id))}><IconX size={18} />Close panel</button>
