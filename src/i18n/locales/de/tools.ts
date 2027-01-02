@@ -11,6 +11,7 @@ const tools: ToolMessages = {
   'audio-studio': ['Audiostudio (Mehrspur-DAW)', 'Musik machen und Ton bearbeiten: Synthesizer, Piano-Roll, Beats, MIDI, Klangbibliothek, Aufnahme, Mischen und Effekte'],
   'video-studio': ['Videostudio', 'Timeline-Videoeditor: Clips trimmen, teilen und ordnen, Farbkorrektur, Text-Overlays, Tonspur und WebM-Export'],
   '3d-studio': ['3D-Studio', 'Modellieren, Skelette bauen, animieren und rendern in 3D: Netze bearbeiten, Modifikatoren, Materialien, Knochen, Kameras, Simulationen und ein Knotengraph'],
+  'live-studio': ['Live-Studio', 'Live zwischen Kameras, Bildschirmen und Filmen umschalten, mit 3D-Übergängen, Titeln mit Tiefe und Effekten, aufnehmen oder streamen'],
   'video-trim': ['Video schneiden', 'Anfang und Ende eines Videos abschneiden und nur den gewünschten Teil behalten'],
   'video-split': ['Video teilen', 'Ein langes Video in Teile von 30 oder 60 Sekunden oder in gleich lange Stücke zerlegen'],
   'video-merge': ['Videos zusammenfügen', 'Mehrere Clips zu einem Video verbinden, mit hartem Schnitt oder Übergang'],

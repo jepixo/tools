@@ -11,8 +11,8 @@ import { Crowd, Room, type Here, type Side } from './together';
 
 /** What the design studios make. */
 export type Design = 'image' | 'pdf' | 'vector' | 'write' | 'sheet' | 'slides';
-export type Kind = 'video' | 'audio' | Design;
-export const isDesign = (k: Kind): k is Design => k !== 'video' && k !== 'audio';
+export type Kind = 'video' | 'audio' | 'live' | Design;
+export const isDesign = (k: Kind): k is Design => k !== 'video' && k !== 'audio' && k !== 'live';
 /** An earlier version of a project. Its body has a record of its own. */
 export interface Back { at: number; files: Record<string, number>; length: number }
 export interface Meta { id: string; kind: Kind; name: string; made: number; changed: number; /** Seconds. */ length: number; thumb?: string; /** Such as its size in pixels. */ note?: string; /** Its files and how large each is. */ files: Record<string, number>; backs?: Back[]; /** The files in the workspace it was made from. */ from?: number[] }

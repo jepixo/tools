@@ -26,11 +26,12 @@ export const speaks = (url: string) => new Promise<boolean>((ok) => { const v = 
 
 const AVC = ['avc1.640028', 'avc1.64002a', 'avc1.640033', 'avc1.640034', 'avc1.4d0033', 'avc1.42e033'], VP9 = ['vp09.00.40.08', 'vp09.00.51.08', 'vp09.00.10.08'];
 interface Want { ext: string; w: number; h: number; fps: number; bits: number; /** Keeps see-through parts see-through. Only WebM can. */ clear?: boolean }
-const videoSetup = async ({ ext, w, h, fps, bits }: Want): Promise<VideoEncoderConfig | undefined> => { if (typeof VideoEncoder === 'undefined') return undefined; for (const codec of ext === 'mp4' ? AVC : VP9) { const c: VideoEncoderConfig = { codec, width: w, height: h, bitrate: bits, framerate: fps, latencyMode: 'quality', ...(ext === 'mp4' && { avc: { format: 'avc' as const } }) }; if ((await VideoEncoder.isConfigSupported(c).catch(() => undefined))?.supported) return c; } return undefined; };
-const soundSetup = async (ext: string, bitrate = 192_000): Promise<AudioEncoderConfig | undefined> => { if (typeof AudioEncoder === 'undefined') return undefined; for (const codec of ext === 'mp4' ? ['mp4a.40.2', 'opus'] : ['opus']) { const c: AudioEncoderConfig = { codec, sampleRate: RATE, numberOfChannels: 2, bitrate }; if ((await AudioEncoder.isConfigSupported(c).catch(() => undefined))?.supported) return c; } return undefined; };
+export const videoSetup = async ({ ext, w, h, fps, bits }: Want): Promise<VideoEncoderConfig | undefined> => { if (typeof VideoEncoder === 'undefined') return undefined; for (const codec of ext === 'mp4' ? AVC : VP9) { const c: VideoEncoderConfig = { codec, width: w, height: h, bitrate: bits, framerate: fps, latencyMode: 'quality', ...(ext === 'mp4' && { avc: { format: 'avc' as const } }) }; if ((await VideoEncoder.isConfigSupported(c).catch(() => undefined))?.supported) return c; } return undefined; };
+export const soundSetup = async (ext: string, bitrate = 192_000, sampleRate = RATE): Promise<AudioEncoderConfig | undefined> => { if (typeof AudioEncoder === 'undefined') return undefined; for (const codec of ext === 'mp4' ? ['mp4a.40.2', 'opus'] : ['opus']) { const c: AudioEncoderConfig = { codec, sampleRate, numberOfChannels: 2, bitrate }; if ((await AudioEncoder.isConfigSupported(c).catch(() => undefined))?.supported) return c; } return undefined; };
 export const canFilm = async (want: Want) => !!(await videoSetup(want)) && !!(await soundSetup(want.ext));
 
-const copy = (c: { byteLength: number; copyTo: (b: Uint8Array) => void }) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); return b; }, raw = (d?: AllowSharedBufferSource) => (!d ? new Uint8Array() : d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array((d as ArrayBufferView).buffer as ArrayBuffer, (d as ArrayBufferView).byteOffset, (d as ArrayBufferView).byteLength).slice());
+export const copy = (c: { byteLength: number; copyTo: (b: Uint8Array) => void }) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); return b; };
+export const raw = (d?: AllowSharedBufferSource) => (!d ? new Uint8Array() : d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array((d as ArrayBufferView).buffer as ArrayBuffer, (d as ArrayBufferView).byteOffset, (d as ArrayBufferView).byteLength).slice());
 
 /** Stereo at 48 kHz, whole or in stretches. */
 export type Sound = AudioBuffer | AsyncIterable<AudioBuffer>;
@@ -110,11 +111,11 @@ export async function gifOf(fps: number, clear: boolean, seconds: number, pictur
   put(); gif.finish(); return new Blob([gif.bytes().buffer as ArrayBuffer], { type: 'image/gif' });
 }
 /** How many samples an AAC encoder puts in front differs from system to system, so a short tick is sent through and looked for. */
-async function warmup(ac: AudioEncoderConfig): Promise<number> {
+export async function warmup(ac: AudioEncoderConfig): Promise<number> {
   try {
     const got: EncodedAudioChunk[] = [], heard: number[] = [], none = () => undefined; let told: AudioDecoderConfig | undefined;
     const e = new AudioEncoder({ error: none, output: (c, m) => { got.push(c); told ??= m?.decoderConfig; } }), n = 9600, HIT = 4000; e.configure(ac);
-    const data = new Float32Array(n * 2); for (let i = 0; i < 480; i++) data[HIT + i] = data[n + HIT + i] = Math.sin(i / 6) * 0.9; const s = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: 0, data }); e.encode(s); s.close(); await e.flush(); e.close(); if (!told) return 0;
+    const data = new Float32Array(n * 2); for (let i = 0; i < 480; i++) data[HIT + i] = data[n + HIT + i] = Math.sin(i / 6) * 0.9; const s = new AudioData({ format: 'f32-planar', sampleRate: ac.sampleRate, numberOfFrames: n, numberOfChannels: 2, timestamp: 0, data }); e.encode(s); s.close(); await e.flush(); e.close(); if (!told) return 0;
     const d = new AudioDecoder({ error: none, output: (a) => { const b = new Float32Array(a.numberOfFrames); a.copyTo(b, { planeIndex: 0, format: 'f32-planar' }); for (const v of b) heard.push(v); a.close(); } }); d.configure(told); got.forEach((c) => d.decode(c)); await d.flush(); d.close();
     const at = heard.findIndex((v) => Math.abs(v) > 0.45); return at < 0 ? 0 : Math.max(0, at - HIT - 3);
   } catch { return 0; }

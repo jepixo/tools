@@ -9,7 +9,7 @@ import type { ToolDefinition } from '../../types/tool';
 import { cx } from '../../ui';
 import { Pop } from './panes';
 
-const STUDIOS = ['image-studio', 'video-studio', '3d-studio', 'audio-studio', 'pdf-studio', 'document-studio', 'sheet-studio', 'slides-studio', 'vector-studio'];
+const STUDIOS = ['image-studio', 'video-studio', 'live-studio', '3d-studio', 'audio-studio', 'pdf-studio', 'document-studio', 'sheet-studio', 'slides-studio', 'vector-studio'];
 /** The XO logo at the top left of every studio. Opens a list of where to go: home, all tools, what you used last and the other studios. */
 export const HomeMenu: React.FC<{ className?: string }> = ({ className }) => {
   const nav = useNavigate(), here = findToolByIdOrSlug(useLocation().pathname.slice(1))?.id, { t, toolName } = useI18n();

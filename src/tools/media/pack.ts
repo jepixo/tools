@@ -1,7 +1,7 @@
 /* A project of any studio as one file: a line that says what it is, the project as text, and then the files and long lists of numbers one after the other.
    A design is written down the same way whether it is a file of its own or part of a video: its document, and its pictures as `~pic/` files. */
 
-export type Studio = 'image' | 'video' | 'audio';
+export type Studio = 'image' | 'video' | 'audio' | /** A show is kept as a video is, with shots for timelines. */ 'live';
 const MARK = 'JPXO project 1\n', LISTS = { Float32Array, Uint8Array, Uint16Array, Float64Array, Int16Array, Uint8ClampedArray }; type Listed = keyof typeof LISTS;
 interface Head<M> { meta: M; body: string; files: { id: string; name: string; type: string; at: number }[]; sizes: number[] }
 

@@ -125,7 +125,7 @@ const MediaBin: React.FC<LibProps> = (p) => {
         : a.peaks ? <Wave peaks={a.peaks} rate={PEAKS} from={0} to={a.duration} width={180} height={42} theme={p.theme} />
           : <span className="mb-ph">{a.line ? <IconMovie size={20} /> : a.kind === 'audio' ? <IconMusic size={20} /> : <IconPhoto size={20} />}</span>}
       {a.line && <b className="ms-asset-line" aria-hidden><IconMovie size={13} stroke={2.2} /></b>}
-      {a.kind !== 'image' && <em>{brief(a.duration)}</em>}
+      {a.kind !== 'image' && !a.live && <em>{brief(a.duration)}</em>}
       <i><IconPlus size={15} stroke={2.6} /></i>
     </>
   );
@@ -237,7 +237,7 @@ const MediaBin: React.FC<LibProps> = (p) => {
                       {view === 'list' ? (
                         <div className="mb-row-meta">
                           {a.line && p.onName ? <NameBox className="ms-asset-name" label={`Name of ${a.name}`} value={a.name} onName={(v) => p.onName!(a.id, v)} /> : <span className="mb-row-name">{a.name}</span>}
-                          <small>{kindOf(a)}{a.kind !== 'image' ? ` · ${brief(a.duration)}` : ''}</small>
+                          <small>{kindOf(a)}{a.kind !== 'image' && !a.live ? ` · ${brief(a.duration)}` : ''}</small>
                         </div>
                       ) : (
                         a.line && p.onName ? <NameBox className="ms-asset-name" label={`Name of ${a.name}`} value={a.name} onName={(v) => p.onName!(a.id, v)} /> : <span>{a.name}</span>
