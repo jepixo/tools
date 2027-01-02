@@ -47,7 +47,7 @@ const LEVEL = [
   '##################..########..############..####..##############',
   '##################..########..############..####..##############',
   '##################..########..############..####..##############',
-], GOLD: P3[] = [[2.5, 2.3, 0], [3.5, 2.3, 0], [11.5, 4.3, 0], [12.5, 4.3, 0], [20.5, 3.3, 0], [22.5, 3.3, 0], [31, 5.3, 0], [42.5, 5.3, 0], [43.5, 5.3, 0], [50.5, 4.3, 0]], SHARP: P3[] = [[8.5, 0, 0], [26.5, 0, 0], [45.5, 0, 0]], SLIMES: P3[] = [[16, 0, 0], [47.5, 0, 0]];
+], GOLD: P3[] = [[2.5, 2.3, 0], [3.5, 2.3, 0], [11.5, 4.3, 0], [12.5, 4.3, 0], [20.5, 3.3, 0], [22.5, 3.3, 0], [31, 5.3, 0], [42.5, 5.3, 0], [43.5, 5.3, 0], [50.5, 4.3, 0]], SHARP: P3[] = [[8.5, 0, 0], [26.5, 0, 0], [45.5, 0, 0]], SLIMES: P3[] = [[5, 0, 0], [51, 0, 0]];
 const each = <T,>(l: T[], f: (x: T, i: number) => [string, Piece][]) => Object.fromEntries(l.flatMap(f));
 const FLAT: Start = { id: '2d-side', name: '2D from the side', about: 'Run and jump over a level of tiles, take the coins and reach the flag.', nodes: {
   look: sprite('Sprout', WALKER, 1.625, { plays: 1, slim: 0.6, tall: 0.85 }, WALKER_MOVES), walks: { op: 'walker3d', name: 'Player body', d: { speed: 6, run: 9, high: 3.1, again: 1, falls: 2.6, quick: 60, stops: 70, air: 0.7, turns: 7200, snap: 0.1, ...SIGHTS.flat.walk } }, player: flat('Player', 'look', [-3, 0.01, 0], { body: 'walks' }, { 'turn.y': 90 }),
