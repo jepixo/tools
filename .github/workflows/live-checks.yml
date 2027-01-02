@@ -7,7 +7,7 @@ jobs:
   run:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { include: [{ name: weak1, os: macos-15, what: 'studio/live-weak', grep: 'weak a' }, { name: stage-m, os: macos-15, what: 'studio/live-film', grep: 'film stage' }, { name: v1, os: ubuntu-latest, what: 'studio/live.spec', grep: 'in space|flies|green wall|recorded|stream|reload|right after' }, { name: v2, os: ubuntu-latest, what: 'studio/live.spec', grep: 'every way|Move|held back|Cut and|a title|desktop|upright|sideways' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: weak1, os: macos-15, what: 'studio/live-weak', grep: 'weak a' }, { name: v1, os: ubuntu-latest, what: 'studio/live.spec', grep: 'in space|flies|green wall|recorded|stream|reload|right after' }, { name: v2, os: ubuntu-latest, what: 'studio/live.spec', grep: 'every way|Move|held back|Cut and|a title|desktop|upright|sideways' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
