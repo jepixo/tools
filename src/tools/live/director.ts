@@ -168,8 +168,8 @@ export class Director {
   after(f: () => void) { this.afters.add(f); return () => { this.afters.delete(f); }; } private afters = new Set<() => void>();
   /** Keeps a canvas showing what goes out. */
   show(v: HTMLCanvasElement) { this.views.add(v); return () => { this.views.delete(v); }; }
-  dispose() { this.gone = true; document.removeEventListener('visibilitychange', this.shift); cancelAnimationFrame(this.raf); this.raf = 0; this.worker?.terminate(); this.worker = undefined; this.main.onPlay = undefined; this.desks.forEach((d) => d.e.dispose()); this.desks.clear(); this.overs.forEach((o) => o.desk.e.dispose()); this.overs.clear(); this.mid = undefined; this.small?.dispose(); this.small = undefined; this.sources.quit(); }
+  dispose() { this.gone = true; document.removeEventListener('visibilitychange', this.shift); cancelAnimationFrame(this.raf); this.raf = 0; this.worker?.terminate(); this.worker = undefined; this.main.onPlay = undefined; this.desks.forEach((d) => d.e.dispose()); this.desks.clear(); this.overs.forEach((o) => o.desk.e.dispose()); this.overs.clear(); this.mid = undefined; this.small?.dispose(); this.small = undefined; this.sources.quit(); Engine.quitScenes(); }
   /** Another show comes on the desk. */
-  clear() { this.air = ''; this.change = undefined; this.kept.clear(); this.desks.forEach((d) => d.e.dispose()); this.desks.clear(); this.mid = undefined; this.overs.forEach((o) => o.desk.e.dispose()); this.overs.clear(); this.sources.quit(); this.told(); }
+  clear() { this.air = ''; this.change = undefined; this.kept.clear(); this.desks.forEach((d) => d.e.dispose()); this.desks.clear(); this.mid = undefined; this.overs.forEach((o) => o.desk.e.dispose()); this.overs.clear(); this.sources.quit(); Engine.quitScenes(); this.told(); }
   shots() { return shotsOf(this.root); }
 }

@@ -155,7 +155,7 @@ export class Engine {
   /** Lets go of everything before another project comes. */
   clear(t = 0) { this.stopExport?.(false); this.pause(); this.quit(); if (!this.outer && !this.guest) fires_?.quit(); easel.clear?.(); this.shown = ''; this.view = this.peek = undefined; this.range = null; this.total = Math.max(this.total, t); this.clock.set(t); }
   /** Leaving the studio. */
-  dispose() { this.late?.(); this.late = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.halt(); if (!this.outer) fires_?.quit(); const rig = this.rig; if (!rig) return; rig.quit(); this.rig = undefined; }
+  dispose() { this.late?.(); this.late = undefined; this.gone = true; this.stopExport?.(false); this.pause(); this.halt(); if (!this.outer && !this.guest) fires_?.quit(); const rig = this.rig; if (!rig) return; rig.quit(); this.rig = undefined; }
 
   private tick = (now: number) => {
     if (!this.playing) return;
@@ -356,6 +356,7 @@ export class Engine {
   takes(p: Project, assets: Map<string, Asset>) { this.lives = true; this.adopt(p, assets); } private lives = false;
   /** Before the pictures of one moment are drawn, however many engines draw them. */
   static begin() { fires_?.begin(); }
+  /** Lets go of all scenes and simulations, for whoever has guests. */ static quitScenes() { fires_?.quit(); }
   /** How many pixels the shorter side of the picture has. */
   sized(short: number) { this.short = short; }
   /** Holds the camera of a stage at a moment while something is moved by hand. */ hold_(on: boolean) { this.still_ = on ? this.still_ ?? this.at : undefined; } private still_?: number;
