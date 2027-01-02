@@ -1,0 +1,8 @@
+missing /favicon.ico
+try: Failed to load resource: the server responded with a status of 404 (Not Found)
+Points	Still	Sculpting
+20,186	7.6 ms	10.0 ms
+80,738	14.7 ms	9.6 ms
+322,946	8.1 ms	17.4 ms
+1,291,778	14.5 ms	12.6 ms
+5,167,106	11.6 ms	3.6 ms
