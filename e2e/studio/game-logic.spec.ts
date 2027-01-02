@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { still, type Clip, type Layer } from '../../src/tools/video/model';
 import { drop } from '../../src/tools/video/physics/falls';
 import { ready as load } from '../../src/tools/video/physics/film';
-import { makeSolver } from '../../src/tools/video/physics/solver';
+import { makeSolver, WIDE } from '../../src/tools/video/physics/solver';
 import { Game, Store, check, type Stage } from '../../src/tools/video/game/play';
 import { STARTS, begun } from '../../src/tools/video/game/starts';
 import { Pad } from '../../src/tools/video/game/pad';
@@ -12,7 +12,7 @@ import { KINDS } from '../../src/tools/video/game/kinds';
 import { hull, planned, tileAt } from '../../src/tools/video/mesh/sprite';
 import { flatsOf } from '../../src/tools/video/render/flats';
 import { FLAT } from '../../src/tools/video/render/nodes';
-import { lensOf, mapOf, worldOf } from '../../src/tools/video/mesh/nodes';
+import { lensOf, mapOf, shapeOf, worldOf } from '../../src/tools/video/mesh/nodes';
 import { DRAW_, GLOSSY_ } from '../../src/tools/video/render/real';
 import type { ColourNode } from '../../src/tools/video/nodes';
 
@@ -188,4 +188,18 @@ test('a level of tiles is one closed mesh, and painting in it makes it grow and 
 test('a script plays a movement of a sprite, and says so when it has none of that name', async () => {
   const made = begun(KINDS.find((k) => k.id === '2d')!.start), player = made.nodes.find((n) => n.name === 'Player')!, nodes = made.nodes.map((n) => (n.id === player.id ? { ...n, ins: { ...n.ins, acts: 'c:s' } } : n)).concat(code('c', 'extends CharacterBody3D\nfunc _ready():\n\tprint(sprite_frames.size())\n\tplay("blink")\n\tprint(animation)\n\tawait get_tree().create_timer(0.3).timeout\n\tstop()\n\tplay("nap")\n')), p = await play({ id: 'whole', nodes, nums: [], drives: {} } as unknown as Layer, new Store(), made.nodes.find((n) => n.op === 'scene3d')!.id);
   const frame = () => { const l = p.nodes(); return Math.round(flatsOf(l, l.filter((n) => n.id === player.id), FLAT, 5, lensOf(l, l.find((n) => n.op === 'cam3d')!))[0].rows[9] * 8); }; p.go(0.2); expect(p.said).toEqual(['6', 'blink']); expect(frame()).toBe(1); p.go(0.4); await new Promise((ok) => setTimeout(ok)); p.go(0.1); expect(frame()).toBe(0); expect(p.bad.join()).toContain('no movement called nap');
+});
+test('nobody and nothing goes through what is solid in the games that come with the studio, however it is steered', async () => {
+  test.setTimeout(240_000); const KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'KeyF'], all = [...STARTS, ...KINDS.map((k) => k.start)], through: string[] = [], deep = new Map<string, number>(), middles = new Map<number, number[]>();
+  for (const s of all) for (const seed of [1, 2]) {
+    let z = seed * 7919; const dice = () => (z = (z * 16807) % 2147483647) / 2147483647, made = begun(s), p = await play({ id: 'whole', nodes: made.nodes, nums: made.nums ?? [], drives: made.drives } as unknown as Layer, new Store(), made.nodes.find((n) => n.op === 'scene3d')!.id), was = new Map<number, number[]>(); middles.clear();
+    for (let i = 0; i < 60 * 20 && !p.did.some((d) => d.startsWith('end')); i++) {
+      if (i % 20 === 0) for (const k of KEYS) { const on = dice(); if (on < 0.35) p.pad.press(k); else if (on < 0.8) p.pad.lift(k); } p.go(1 / 60); const run = (p.g as any).run, solver = run.s, st = solver.state;
+      for (const x of run.recs) { if (x.gone || !['free', 'walker'].includes(x.kind)) continue; const o = x.b * WIDE; let mid = middles.get(x.b)!; if (!mid) { const v = shapeOf(run.nodes, mapOf(run.nodes).get(x.id)!)!.mesh.v, lo = [9, 9, 9], hi = [-9, -9, -9]; v.forEach((q: number, j: number) => { lo[j % 3] = Math.min(lo[j % 3], q); hi[j % 3] = Math.max(hi[j % 3], q); }); mid = lo.map((q, k) => ((q + hi[k]) / 2) * x.size[k]); const half = lo.map((q, k) => Math.abs(((hi[k] - q) / 2) * x.size[k])); /* Somebody who walks is where their feet are. */ if (x.kind === 'walker') mid[1] += half[1]; middles.set(x.b, (mid = [...mid, Math.min(...half)])); }
+        const [qx, qy, qz, qw] = [3, 4, 5, 6].map((k) => st[o + k]), c = [qy * mid[2] - qz * mid[1] + qw * mid[0], qz * mid[0] - qx * mid[2] + qw * mid[1], qx * mid[1] - qy * mid[0] + qw * mid[2]], at = [mid[0] + 2 * (qy * c[2] - qz * c[1]) + st[o], mid[1] + 2 * (qz * c[0] - qx * c[2]) + st[o + 1], mid[2] + 2 * (qx * c[1] - qy * c[0]) + st[o + 2]], old = was.get(x.b); was.set(x.b, at); if (!old) continue; const way = at.map((q, k) => q - old[k]), far = Math.hypot(...way); if (far > 2 || far < 1e-4) continue;
+        const hit = solver.ray(old, way, 0x7fff, x.b), r = hit && run.recs.find((y: any) => y.b === hit.body); if (r && ['still', 'led'].includes(r.kind)) through.push(`${s.name} ${x.id} through ${r.id} at ${i}`);
+        /* Nor does it sink in by more than a few centimetres, for the one step in which something hits hard. */ const big = mid[3]; for (const d of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]]) { const h = solver.ray(at, d.map((q) => q * big), 0x7fff, x.b), y = h && run.recs.find((e: any) => e.b === h.body); if (y && ['still', 'led'].includes(y.kind) && 1 - h.share > 0.45) { const k = `${s.name} ${x.id} in ${y.id}`; deep.set(k, Math.max(deep.get(k) ?? 0, +(1 - h.share).toFixed(2))); } } }
+    }
+  }
+  expect(through).toEqual([]); expect([...deep]).toEqual([]);
 });
