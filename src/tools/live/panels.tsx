@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  IconAppWindow, IconArrowLeft, IconArrowRight, IconBroadcast, IconCamera, IconCameraRotate, IconCopy, IconDeviceDesktop, IconDeviceTv, IconLayoutGrid, IconLetterT, IconLock, IconMicrophone, IconMovie, IconPencil, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerStopFilled,
+  IconAppWindow, IconArrowLeft, IconArrowRight, IconBroadcast, IconCamera, IconCameraRotate, IconCopy, IconDeviceDesktop, IconDeviceMobile, IconDeviceTv, IconLayoutGrid, IconLetterT, IconLock, IconMicrophone, IconMovie, IconPencil, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerStopFilled,
   IconPlus, IconPower, IconRefresh, IconSparkles, IconSquare, IconStack3, IconTrash, IconUpload, IconVideo, IconVolume, IconVolumeOff, IconX, IconArrowsMaximize, IconArrowsMinimize, IconLockOpen,
 } from '@tabler/icons-react';
 import { HUE } from '../../app/ToolIcon';
@@ -141,13 +141,38 @@ const DepthBody: React.FC<PaneProps> = () => {
 };
 
 /* ---------- Sending it out ---------- */
+/** What OBS needs, in the order in which it is done. */
+const Clean: React.FC = () => {
+  const o = useOuts(), s = useLive();
+  return <><h4>OBS on a computer</h4><button type="button" className="ms-btn" aria-pressed={o.opened} onClick={() => o.open()}><IconAppWindow size={18} />{o.opened ? 'Close the clean window' : 'Open the clean window'}</button>
+    <label className="ms-line"><span>Let the sound be heard, for OBS</span><input type="checkbox" role="switch" checked={s.loud} onChange={(e) => s.setLoud(e.target.checked)} /></label>
+    <details className="lv-how"><summary>How to stream with OBS</summary><ol>
+      <li>Open the clean window. It shows only the picture on air.</li>
+      <li>In OBS, press + under Sources. On Windows or Linux choose Window Capture. On a Mac choose macOS Screen Capture, then Window Capture.</li>
+      <li>Pick the window named Live output.</li>
+      <li>Hold Alt (Option on a Mac) and drag the top edge down until the address bar is gone. Then press Ctrl+F (Cmd+F) to fit it.</li>
+      <li>For sound, turn on the switch above, and tick Capture Audio on the source if OBS shows it. Wear headphones while a microphone is on.</li>
+      <li>In OBS, open Settings, then Stream, and sign in to YouTube or Twitch. Press Start Streaming.</li>
+    </ol><p className="ms-note">Keep the clean window open and uncovered. A browser can stop drawing a window that is hidden or made small.</p></details></>;
+};
+/** What an app that streams the screen of a phone needs. */
+const Alone: React.FC = () => {
+  const d = useAir(), { bare } = useLive();
+  return <><h4>A phone, or this whole screen</h4><button type="button" className="ms-btn" disabled={!d.air} onClick={bare}><IconDeviceMobile size={18} />Show only the picture</button><p className="ms-note">{d.air ? 'Swipe for the next shot. Tap twice to fill the screen. Hold a finger on it to come back.' : 'Put a shot on air first.'}</p>
+    <details className="lv-how"><summary>How to stream from a phone</summary><ol>
+      <li>Get an app that streams the screen of a phone, such as Streamlabs, and sign in to YouTube or Twitch there.</li>
+      <li>Here, put a shot on air and press Show only the picture.</li>
+      <li>Start the screen stream in that app, then come back here.</li>
+      <li>Let that app use the microphone, and leave it off here. Most phones give it to one app at a time.</li>
+    </ol><p className="ms-note">For an upright stream, choose an upright shape under Project first. Turn off notifications, as they would be seen too.</p></details></>;
+};
 const SendBody: React.FC<PaneProps> = () => {
-  const s = useLive(), d = useAir(), o = useOuts(), [place, setPlace] = useState(''), [key, setKey] = useState(''), [fit, setFit] = useState({ short: d.wanted, fps: d.aim, rate: o.rate }), c = o.cast, busy = o.busy;
+  const s = useLive(), st = useStudio(), d = useAir(), o = useOuts(), [place, setPlace] = useState(''), [key, setKey] = useState(''), [fit, setFit] = useState({ short: d.wanted, fps: d.aim, rate: o.rate }), c = o.cast, busy = o.busy;
   const put = (v: Partial<typeof fit>) => { const n = { ...fit, ...v }; setFit(n); keepFit(n); o.rate = n.rate; if (n.short !== d.wanted || n.fps !== d.aim) d.want(n.short, n.fps); };
   return <div className="lv-list lv-send">
     <h4>Picture</h4><Choose label="Size" value={fit.short} items={[[1080, '1080p'], [720, '720p'], [480, '480p'], [360, '360p']]} onChange={(v) => !busy && put({ short: +v })} /><Choose label="Pictures a second" value={fit.fps} items={[[60, '60'], [30, '30'], [24, '24']]} onChange={(v) => !busy && put({ fps: +v })} /><Fader label="Megabits a second" value={fit.rate} min={1} max={20} step={0.5} digits={1} reset={6} onChange={(rate) => put({ rate })} />
     {d.short < d.wanted && <p className="ms-note">Drawn at {d.short}p for now, so that no pictures are lost on this device.</p>}{busy && <p className="ms-note">Size and pictures a second can change once the recording and the stream have ended.</p>}
-    <h4>Clean window</h4><button type="button" className="ms-btn" aria-pressed={o.opened} onClick={() => o.open()}><IconAppWindow size={18} />{o.opened ? 'Close the window' : 'Open the window'}</button><p className="ms-note">Shows only the picture. OBS can capture it as a window and send it to YouTube, Twitch or anywhere else.</p>
+    {st.compact ? <><Alone /><Clean /></> : <><Clean /><Alone /></>}
     <h4>Stream by WHIP</h4>{c ? <><dl><dt>State</dt><dd>{c.state === 'live' ? `Live for ${brief((performance.now() - c.since) / 1000)}` : c.state === 'again' ? 'Reconnecting' : 'Connecting'}</dd><dt>Sent</dt><dd>{(c.bits / 1e6).toFixed(1)} Mbit/s, {Math.round(c.fps)} fps</dd><dt>There and back</dt><dd>{Math.round(c.trip)} ms{c.lost > 0.5 && `, ${c.lost.toFixed(1)}% lost`}</dd></dl><button type="button" className="ms-btn is-main" onClick={() => o.end()}><IconPlayerStopFilled size={18} />End the stream</button></>
       : <form onSubmit={(e) => { e.preventDefault(); void o.send(place, key).then(() => setKey('')); }} autoComplete="off"><input className="ms-field" aria-label="Address of the service" placeholder="https:// address of the service" value={place} onChange={(e) => setPlace(e.target.value)} spellCheck={false} /><input className="ms-field" type="password" aria-label="Stream key" placeholder="Stream key" autoComplete="off" data-1p-ignore data-lpignore="true" value={key} onChange={(e) => setKey(e.target.value)} /><button type="submit" className="ms-btn is-main" disabled={!place.trim() || !d.air}><IconBroadcast size={18} />Start the stream</button><p className="ms-note">{d.air ? 'The key is used for this stream only. It is not saved, and it is not part of the project.' : 'Put a shot on air first.'}</p></form>}
     {s.outs.rec && <p className="ms-note">Recording, {(s.outs.rec.size / 1e6).toFixed(0)} MB so far.</p>}

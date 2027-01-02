@@ -113,6 +113,7 @@ export class Director {
     const q = dated(p, t); if (d.was !== q || !d.still || t < enters(p) + 0.2) { d.e.sized(short); d.e.takes(q, this.assets); d.e.run(t); d.was = q; d.still = !solo && rests(p, (id) => feeds.has(id) || !!this.assets.get(id)?.live || !!this.assets.get(id)?.line) && d.e.picture.width === w; d.turn++; }
     return whole(d.e.picture, d.turn);
   }
+  /** Only the picture on air is on the screen, so nothing else is drawn. */ only = false;
   private frame(now: number) {
     const t0 = performance.now(); Engine.begin(); const c = this.change, { w, h } = sizeOf(this.root, this.most, 4096); this.mixer.sized(w, h);
     if (c?.since !== undefined) { c.p = Math.min(1, (now - c.since) / (c.long * 1000)); if (c.p >= 1) this.land(); }
@@ -129,7 +130,7 @@ export class Director {
       this.mixer.draw(pa, pb, kind, way?.p ?? 0, over);
     } catch (e) { console.error(e); this.change = undefined; }
     this.afters.forEach((f) => f()); this.views.forEach((v) => { const g = v.getContext('2d')!; if (v.width !== w || v.height !== h) { v.width = w; v.height = h; } g.drawImage(this.mixer.canvas, 0, 0); });
-    this.sound(); this.preview(now, a); this.pictures(); this.judge(now, performance.now() - t0);
+    this.sound(); if (!this.only) { this.preview(now, a); this.pictures(); } this.judge(now, performance.now() - t0);
   }
   /** The shot being worked on. Where it is on air just as it is, its picture is taken from there. */
   private preview(now: number, a?: Project) {
