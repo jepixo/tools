@@ -30,3 +30,13 @@ Musik machen, oder Aufnahmen schneiden, säubern und mischen. Der Anfang ist ein
 - **Mode**, oben rechts, ordnet Tasten, Maus und Fenster so an, wie man es von FL Studio, Ableton Live, Pro Tools oder Logic Pro kennt.
 
 MIDI-Dateien lassen sich öffnen und speichern. **Export** schreibt WAV, MP3 und andere Formate.
+
+## 3D-Studio
+
+Modellieren, Skelette bauen, animieren und rendern an einem Ort. Alles in der Szene ist auch ein Knoten, den Sie öffnen, verbinden und über die Zeit bewegen können.
+
+- Tab wechselt zu den Punkten, Kanten und Flächen eines Netzes. Mit gedrücktem Mausrad oder zwei Fingern sehen Sie sich um.
+- **Outliner** zeigt, was in der Szene ist, **Properties** alles über das Ausgewählte.
+- **Script** führt Python oder Blood aus. Python wird beim ersten Mal geladen, etwa 6 MB.
+
+Es öffnet und speichert GLB, OBJ und STL.

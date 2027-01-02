@@ -16,7 +16,7 @@ import { PieceOver, placeable } from '../cloth/PieceOver';
 /** Whether a node of a fire is chosen, so that the fire and what lights it can be grabbed in the player. */
 /** The Fire Picture of a group, so that a whole fire can be moved while it is one node. */
 const burns = (l: ColourNode[], n: ColourNode) => (isGroup(n) ? inner(l, n.id).find((x) => BOXED.includes(x.op!) && !x.off) : undefined);
-export const useFireOver = () => { const { s, clip, node } = useGrade(); return !!clip && !!s.fire && !!node && s.colour.node === node.id && (isFire(node) || !!burns(listOf(clip, 'nodes'), node)) && !s.engine.exporting && (!s.playing || (ways.cloth === 'pull' && isCloth(listOf(clip, 'nodes'), node))); };
+export const useFireOver = () => { const { s, clip, node } = useGrade(); return !!clip && !!s.fire && !!node && s.colour.node === node.id && /* Meshes and cameras are moved in the 3D view. */ !listOf(clip, 'nodes').some((n) => n.op === 'mesh3d' || n.op === 'cam3d' || n.op === 'rig3d') && (isFire(node) || !!burns(listOf(clip, 'nodes'), node)) && !s.engine.exporting && (!s.playing || (ways.cloth === 'pull' && isCloth(listOf(clip, 'nodes'), node))); };
 const ICONS = { sun: IconSunHigh, lamp: IconBulb, spot: IconViewfinder, aim: IconFocus2, shape: IconFlame, force: IconArrowsMove };
 const round = (x: number, k: number) => Math.round(x * k) / k, css = (c: V3) => `rgb(${c.map((x) => Math.round(255 * Math.min(1, x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055))).join(' ')})`;
 const AXES: { k: 'x' | 'y' | 'z'; d: V3; hue: string }[] = [{ k: 'x', d: [1, 0, 0], hue: HUE.red }, { k: 'y', d: [0, 1, 0], hue: HUE.green }, { k: 'z', d: [0, 0, 1], hue: HUE.blue }];

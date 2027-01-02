@@ -26,7 +26,7 @@ type BinView = 'grid' | 'large' | 'list';
 type BinFilter = 'all' | 'video' | 'audio' | 'image' | 'timeline';
 type BinSort = 'name' | 'type' | 'duration';
 const BIN_FILTERS: [BinFilter, string][] = [['all', 'All'], ['video', 'Video'], ['audio', 'Audio'], ['image', 'Image'], ['timeline', 'Timeline']];
-const kindOf = (a: Asset): Exclude<BinFilter, 'all'> => (a.line ? 'timeline' : a.kind);
+const kindOf = (a: Asset): Exclude<BinFilter, 'all'> => (a.line ? 'timeline' : /* Dense meshes are always hidden. */ a.kind as Exclude<Asset['kind'], 'mesh'>);
 const BIN_DRAG = 'application/x-jpxo-asset';
 
 /** The media of this project, or the files kept in the app, which every project can draw on. */

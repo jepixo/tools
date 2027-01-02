@@ -3,7 +3,7 @@ import { Fires, type Ask, type Baked, type Shot } from '../fire/fires';
 import type { Card, Tex, V3 } from '../fire/grid';
 import type { Show } from '../fire/look';
 import type { Host } from '../fire/outs';
-import { isFire, kinOf, pictured } from '../fire/nodes';
+import { isFire, kinOf, markOf, pictured } from '../fire/nodes';
 import { FineWater, canDo, ready, roomFor, wake } from './fine';
 import type { Froth } from './foam';
 import { WaterPainter, type WaterShow } from './look';
@@ -65,7 +65,7 @@ const tankOf = (l: ColourNode[], sim: ColourNode, q: Ask | undefined, card: Card
 export const WATER: Kind = {
   sorry: 'This device cannot work out water: its graphics card has no fine enough numbers', sim: poolOf, timing: waterTiming,
   words: (q, now) => {
-    const l = q.moving ? q.at(q.from) : now, sim = poolOf(l, q.step.id), run = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []), word = (runs: boolean) => JSON.stringify([kinOf(l, q.step.id).filter((n) => run.has(n.id) === runs).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]), pic = pictured(l, q.step.id);
+    const l = q.moving ? q.at(q.from) : now, sim = poolOf(l, q.step.id), run = new Set(sim ? kinOf(l, sim.id).map((n) => n.id) : []), word = (runs: boolean) => JSON.stringify([kinOf(l, q.step.id).filter((n) => run.has(n.id) === runs).map((n) => [n.id, n.op, n.off ? 1 : 0, n.v, n.ins, ...(n.mesh ? [markOf(n.mesh)] : []), ...(isFire(n) ? [] : [n.kind, n.asset, n.from, n.curves, n.say])]), q.moving ?? 0]), pic = pictured(l, q.step.id);
     return { run: word(true) + (pic && sim && !isSea(sim) ? JSON.stringify(waterEye(l, q.step.id)) : ''), look: word(false), stuff: q.stuff };
   },
   frame: (l, sim, card, q) => (isSea(sim) ? 'sea' : JSON.stringify([bare(l, sim), card.most, finer(l, sim) && ready(), finer(l, sim) && q?.how === 'exact' ? bestOf(sim) : 0])), make: (card, l, sim, q) => (isSea(sim) ? new SeaWork(card) : cubesOf(bare(l, sim)).some((x) => !(x > 0)) ? undefined : new WaterWork(card, l, sim, q)),

@@ -46,6 +46,7 @@
     "pixelmatch": "^8.0.0",
     "polygon-clipping": "^0.15.7",
     "pptxgenjs": "^4.0.1",
+    "pyodide": "314.0.8",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

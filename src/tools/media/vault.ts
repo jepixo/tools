@@ -115,18 +115,18 @@ export async function fromFile(file: File): Promise<string> {
 const claim = (id: string) => new Promise<(() => void) | null>((ok) => { if (!navigator.locks) { ok(() => undefined); return; } void navigator.locks.request(`jpxo-project-${id}`, { ifAvailable: true }, (l) => (l ? new Promise<void>((free) => ok(free)) : (ok(null), undefined))).catch(() => ok(() => undefined)); });
 /** After a refresh the old page can hold on to it for a moment longer. */
 const claimed = async (id: string) => { for (let i = 0; i < 6; i++) { const free = await claim(id); if (free) return free; await new Promise((r) => setTimeout(r, 180)); } return null; };
-const spot = (kind: Kind) => `jpxo_open_${kind}`, begun = new WeakSet<File>();
+const spot = (kind: string) => `jpxo_open_${kind}`, begun = new WeakSet<File>();
 /** Keeps something that is not on the desk as a project of its own. With `front` it is what opens first here. */
 export async function keepNew(kind: Kind, name: string, p: Pack, front = false): Promise<void> { const t = Date.now(), id = uid(); await store({ id, kind, name, made: t, changed: t, length: p.length, files: {} }, p); if (front && !last(kind)) noted(kind, id); }
-const noted = (kind: Kind, id?: string) => { try { if (id) sessionStorage.setItem(spot(kind), id); else sessionStorage.removeItem(spot(kind)); } catch { /* private window */ } }, last = (kind: Kind) => { try { return sessionStorage.getItem(spot(kind)); } catch { return null; } };
+const noted = (kind: string, id?: string) => { try { if (id) sessionStorage.setItem(spot(kind), id); else sessionStorage.removeItem(spot(kind)); } catch { /* private window */ } }, last = (kind: string) => { try { return sessionStorage.getItem(spot(kind)); } catch { return null; } };
 
 export type State = 'new' | 'saved' | 'saving' | 'full' | 'failed';
 export interface Desk { id?: string; state: State; /** When it was last stored. */ at: number; picking: boolean; /** A project is being opened. */ busy: boolean; pick: (on: boolean) => void; open: (id: string) => Promise<void>; create: (files?: File[]) => Promise<void>; saveNow: () => Promise<void>; kind: Kind; /** Who else has it open. */ crowd: Crowd; /** Tells them what is looked at here. */ look: (h: Here) => void }
 /** What a studio does so that a project can be open in several places at once. */
 export type Share = Pick<Side, 'take' | 'ready' | 'fits'> & { put: (ops: Op[]) => void };
 /** Keeps a studio's work stored while it goes on, as DaVinci Resolve does: there is nothing to press. */
-export function useProject(o: { kind: Kind; name: string; /** Whatever is worth storing when it changes. */ live: unknown[]; empty: boolean; pack: () => Pack; /** Puts a stored project on the desk, or an empty one. The last step has to happen at once. */ load: (p: { meta: Meta; body: unknown; files: Map<string, File> } | null) => Promise<() => void>; files: File[]; /** Whether it can do something with a file of the workspace. */ takes?: (f: File) => boolean; begin: (f: File[]) => void; share: Share; /** False while the studio is still getting ready. */ ready?: boolean; /** True when nothing was changed since it was stored. */ calm?: () => boolean; /** Told what was stored. */ kept?: (p: Pack) => void }): Desk {
-  const now = useRef(o); now.current = o; const { kind } = o;
+export function useProject(o: { kind: Kind; name: string; /** Whatever is worth storing when it changes. */ live: unknown[]; empty: boolean; pack: () => Pack; /** Puts a stored project on the desk, or an empty one. The last step has to happen at once. */ load: (p: { meta: Meta; body: unknown; files: Map<string, File> } | null) => Promise<() => void>; files: File[]; /** Whether it can do something with a file of the workspace. */ takes?: (f: File) => boolean; begin: (f: File[]) => void; share: Share; /** Which studio this is, where two keep the same kind of project: each goes back to what was open in it. */ slot?: string; /** Lays out something to begin with, where a studio opens without the choice of projects. */ fresh?: () => void; /** False while the studio is still getting ready. */ ready?: boolean; /** True when nothing was changed since it was stored. */ calm?: () => boolean; /** Told what was stored. */ kept?: (p: Pack) => void }): Desk {
+  const now = useRef(o); now.current = o; const { kind } = o, slot = o.slot ?? kind;
   const [id, setId] = useState<string>(), [state, setState] = useState<State>('new'), [at, setAt] = useState(0), [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [epoch, setEpoch] = useState(0);
   const cur = useRef<Meta | null>(null), free = useRef<(() => void) | null>(null), dirty = useRef(0), timer = useRef(0), job = useRef<Promise<void> | null>(null), quiet = useRef(true), told = useRef(false), gone = useRef(false), given = useRef<File[]>([]);
   const room = useRef<Room | null>(null), wait = useRef<AbortController | null>(null), [crowd] = useState(() => new Crowd()), want = useRef(0), [shown, setShown] = useState(0), seen = useRef(0); useLayoutEffect(() => { seen.current = shown; }, [shown]);
@@ -142,7 +142,7 @@ export function useProject(o: { kind: Kind; name: string; /** Whatever is worth 
       setState('saving'); let meta = cur.current;
       try {
         // What is handed over is taken before anything waits, so that it belongs together.
-        const p = now.current.pack(), name = now.current.name; if (!meta) { const t = Date.now(); meta = { id: uid(), kind, name, made: t, changed: t, length: 0, files: {} }; cur.current = meta; noted(kind, meta.id); setId(meta.id); void navigator.storage?.persist?.().catch(() => false); free.current = await claim(meta.id); if (free.current) share(new Room(meta.id, uid(), true)); }
+        const p = now.current.pack(), name = now.current.name; if (!meta) { const t = Date.now(); meta = { id: uid(), kind, name, made: t, changed: t, length: 0, files: {} }; cur.current = meta; noted(slot, meta.id); setId(meta.id); void navigator.storage?.persist?.().catch(() => false); free.current = await claim(meta.id); if (free.current) share(new Room(meta.id, uid(), true)); }
         const from = [...new Set([...(meta.from ?? []), ...keysOf(given.current)])], next = await store({ ...meta, name, ...(from.length && { from }) }, p); if (cur.current?.id === next.id) cur.current = next; now.current.kept?.(p); told.current = false; setAt(next.changed); setState(dirty.current ? 'saving' : 'saved');
       } catch (e) {
         console.warn('Could not store the project', e); dirty.current ||= Date.now(); const full = e instanceof DOMException && e.name === 'QuotaExceededError'; setState(full ? 'full' : 'failed'); if (!told.current) { told.current = true; toast(full ? 'There is no room left, so this project is not being saved. Delete old projects, or save this one as a file.' : 'This project could not be saved. It will be tried again.', 'bad', 9000); }
@@ -150,7 +150,7 @@ export function useProject(o: { kind: Kind; name: string; /** Whatever is worth 
       }
     };
     job.current = run(); await job.current; job.current = null;
-  }, [kind, share]);
+  }, [kind, slot, share]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (quiet.current) { quiet.current = false; return; } if (room.current) { room.current.poke(); if (!room.current.leads) return; } if (now.current.calm?.()) return; if (now.current.empty && !cur.current) return; const t = Date.now(); if (!dirty.current) dirty.current = t; setState((s) => (s === 'full' || s === 'failed' ? s : 'saving'));
@@ -170,7 +170,7 @@ export function useProject(o: { kind: Kind; name: string; /** Whatever is worth 
 
   /** Lets go of the open project once everything is stored. */
   const leave = useCallback(async () => { await save(); if (dirty.current) throw new Error('not stored'); await part(); free.current?.(); free.current = null; cur.current = null; }, [save, part]);
-  const put = useCallback(async (p: Awaited<ReturnType<typeof read>>) => { const last = await now.current.load(p); quiet.current = true; dirty.current = 0; given.current = []; cur.current = p?.meta ?? null; want.current++; last(); setShown(want.current); setId(p?.meta.id); setAt(p?.meta.changed ?? 0); setState(p ? 'saved' : 'new'); setEpoch((n) => n + 1); noted(kind, p?.meta.id); setPicking(false); }, [kind]);
+  const put = useCallback(async (p: Awaited<ReturnType<typeof read>>) => { const last = await now.current.load(p); quiet.current = true; dirty.current = 0; given.current = []; cur.current = p?.meta ?? null; want.current++; last(); setShown(want.current); setId(p?.meta.id); setAt(p?.meta.changed ?? 0); setState(p ? 'saved' : 'new'); setEpoch((n) => n + 1); noted(slot, p?.meta.id); setPicking(false); }, [slot]);
   /** Asks first when the open project could not be stored, as it would be lost. */
   const left = useCallback(async () => { try { await leave(); return true; } catch { if (!confirm('The open project is not saved. Close it anyway?')) return false; dirty.current = 0; await part(); free.current?.(); free.current = null; cur.current = null; return true; } }, [leave, part]);
   const open = useCallback(async (to: string) => {
@@ -193,13 +193,13 @@ export function useProject(o: { kind: Kind; name: string; /** Whatever is worth 
     if (!started.current && now.current.ready !== false) { started.current = true; void sweep().catch(() => undefined); void (async () => {
       const files = now.current.files.filter((f) => !begun.has(f) && now.current.takes?.(f) !== false); files.forEach((f) => begun.add(f)); const list = await all(kind).catch((e) => { console.warn(e); return [] as Meta[]; });
       // After a refresh the workspace hands over the same files once more. What was made of them goes on.
-      if (files.length) { noted(kind); const made = await madeOf(list, files).catch((e) => { console.warn(e); return undefined; }); if (made) { await open(made); if (!cur.current) setPicking(true); } else { given.current = files; now.current.begin(files); } return; }
-      const had = last(kind); if (had && list.some((m) => m.id === had)) { await open(had); if (!cur.current) setPicking(true); return; } if (list.length && !cur.current && !dirty.current) setPicking(true);
+      if (files.length) { noted(slot); const made = await madeOf(list, files).catch((e) => { console.warn(e); return undefined; }); if (made) { await open(made); if (!cur.current) setPicking(true); } else { given.current = files; now.current.begin(files); } return; }
+      const had = last(slot); if (had && list.some((m) => m.id === had)) { await open(had); if (!cur.current) setPicking(true); return; } if (now.current.fresh) { if (!cur.current && !dirty.current) now.current.fresh(); } else if (list.length && !cur.current && !dirty.current) setPicking(true);
     })(); }
     const flush = () => { if (dirty.current) void save(); }, bye = () => { flush(); room.current?.flush(); room.current?.shut(); }, hide = () => { if (document.hidden) flush(); }, stay = (e: BeforeUnloadEvent) => { if (dirty.current || job.current) { flush(); e.preventDefault(); } };
     document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', bye); window.addEventListener('beforeunload', stay);
-    return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', bye); window.removeEventListener('beforeunload', stay); out.current = window.setTimeout(() => { gone.current = true; clearTimeout(timer.current); noted(kind); void save().finally(() => { clearTimeout(timer.current); void part().finally(() => { free.current?.(); free.current = null; }); }); }, 0); };
-  }, [kind, open, save, part, o.ready]);
+    return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', bye); window.removeEventListener('beforeunload', stay); out.current = window.setTimeout(() => { gone.current = true; clearTimeout(timer.current); noted(slot); void save().finally(() => { clearTimeout(timer.current); void part().finally(() => { free.current?.(); free.current = null; }); }); }, 0); };
+  }, [kind, slot, open, save, part, o.ready]);
   // Files that are handed over later, such as from the workspace while the studio is open.
   useEffect(() => { if (!started.current) return; const l = o.files.filter((f) => !begun.has(f) && now.current.takes?.(f) !== false); if (!l.length) return; l.forEach((f) => begun.add(f)); setPicking(false); given.current = [...given.current, ...l]; now.current.begin(l); }, [o.files]);
   return { id, state, at, picking, busy, pick: setPicking, open, create, saveNow: save, kind, crowd, look };
