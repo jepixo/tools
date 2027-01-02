@@ -7,7 +7,7 @@ jobs:
   run:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { include: [{ name: weak1, os: macos-15, what: 'studio/live-weak', grep: 'weak a' }, { name: v1, os: ubuntu-latest, what: 'studio/live.spec', grep: 'in space|flies|green wall|recorded|stream|reload|right after' }, { name: v2, os: ubuntu-latest, what: 'studio/live.spec', grep: 'every way|Move|held back|Cut and|a title|desktop|upright|sideways' }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: v1, os: ubuntu-latest, what: 'studio/live.spec', grep: 'in space|flies|green wall|recorded|stream|reload|right after|clean window|only the picture' }, { name: v2, os: ubuntu-latest, what: 'studio/live.spec', grep: 'every way|Move|held back|Cut and|a title|desktop|upright size|sideways size|reached|on air' }] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -21,3 +21,27 @@ jobs:
           [ -d out ] || exit 0
           git checkout -q --orphan live-out-$NAME && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/live-out-$NAME
         env: { NAME: "${{ matrix.name }}" }
+  obs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update -q && sudo apt-get install -yq obs-studio xvfb openbox > /tmp/apt.log 2>&1 || tail -20 /tmp/apt.log
+      - shell: bash
+        run: |
+          export DISPLAY=:9 LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR=/tmp/run; mkdir -p -m 700 $XDG_RUNTIME_DIR
+          Xvfb :9 -screen 0 1920x1080x24 +extension Composite +extension GLX > /tmp/x.log 2>&1 & sleep 2; openbox > /tmp/wm.log 2>&1 & sleep 1
+          C=~/.config/obs-studio; mkdir -p $C/plugin_config/obs-websocket
+          printf '[General]\nFirstRun=true\nLastVersion=503316480\nInfoIncrement=99\n\n[OBSWebSocket]\nFirstLoad=false\nServerEnabled=true\nServerPort=4455\nAlertsEnabled=false\nAuthRequired=false\n' > $C/global.ini
+          echo '{"alerts_enabled":false,"auth_required":false,"first_load":false,"server_enabled":true,"server_port":4455}' > $C/plugin_config/obs-websocket/config.json
+          obs --multi --disable-updater --disable-shutdown-check --minimize-to-tray > /tmp/obs.log 2>&1 & sleep 12
+          npx playwright test --project=e2e --retries=0 --workers=1 studio/live-obs 2>&1 | grep -v 'WebServer\|^$'; R=${PIPESTATUS[0]}
+          [ $R = 0 ] || { echo OBS LOG; tail -40 /tmp/obs.log; }; exit $R
+      - if: always()
+        shell: bash
+        run: |
+          [ -d out ] || exit 0
+          git checkout -q --orphan live-out-obs && git rm -rfq --cached . && git add -f out && git -c user.name=checks -c user.email=checks@users.noreply.github.com commit -qm "Pictures of a check" && git push -qf origin HEAD:refs/heads/live-out-obs

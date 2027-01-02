@@ -1,0 +1,18 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { test as base, expect } from '@playwright/test';
+import { enter, reach } from './kit';
+import { cameras, live } from './cameras';
+/* The real OBS picks up the clean window. It is asked by its own remote control what it sees. */
+const test = base; test.use({ headless: false, viewport: { width: 1280, height: 760 } });
+const L = (page: any, fn: (l: any) => any) => page.evaluate(`(${fn.toString()})(window.L())`);
+const obs = async () => { const w = new WebSocket('ws://127.0.0.1:4455'), waits = new Map<string, (d: any) => void>(); await new Promise<void>((ok, no) => { w.onerror = () => no(new Error('no obs')); w.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.op === 0) w.send(JSON.stringify({ op: 1, d: { rpcVersion: 1, eventSubscriptions: 0 } })); else if (m.op === 2) ok(); else if (m.op === 7) waits.get(m.d.requestId)?.(m.d); }; }); let n = 0; return (type: string, data: object = {}) => new Promise<any>((ok) => { const id = String(++n); waits.set(id, (d) => { if (!d.requestStatus.result) console.log('OBS', type, d.requestStatus.code, d.requestStatus.comment); ok(d.responseData ?? {}); }); w.send(JSON.stringify({ op: 6, d: { requestType: type, requestId: id, requestData: data } })); }); };
+test('obs sees the clean window', async ({ page }) => {
+  test.setTimeout(240_000); mkdirSync('out', { recursive: true }); await cameras(page); await page.addInitScript(reach); await page.addInitScript(`window.L=${live.toString()}`); await enter(page, 'live-studio'); await L(page, (l) => l.camera()); await L(page, (l) => l.camera()); await expect.poll(() => L(page, (l) => l.shots.length)).toBe(2);
+  await L(page, (l) => l.goLive(l.shots[0].id, true)); const [w] = await Promise.all([page.waitForEvent('popup'), L(page, (l) => l.outs.open())]); await w.waitForTimeout(1500); console.log('OBS window', await w.evaluate(() => [innerWidth, innerHeight, outerWidth, outerHeight, devicePixelRatio, document.title].join(' ')));
+  const ask = await obs(); console.log('OBS version', (await ask('GetVersion')).obsVersion); console.log('OBS kinds', JSON.stringify((await ask('GetInputKindList')).inputKinds)); const scene = (await ask('GetSceneList')).currentProgramSceneName; await ask('CreateInput', { sceneName: scene, inputName: 'Show', inputKind: 'xcomposite_input', inputSettings: {} });
+  const list = (await ask('GetInputPropertiesListPropertyItems', { inputName: 'Show', propertyName: 'capture_window' })).propertyItems ?? []; console.log('OBS windows', JSON.stringify(list.map((x: any) => x.itemName))); const it = list.find((x: any) => /Live output/.test(x.itemName)); expect(it).toBeTruthy(); await ask('SetInputSettings', { inputName: 'Show', inputSettings: { capture_window: it.itemValue, show_cursor: false } });
+  const shot = async (name: string) => { const d = (await ask('GetSourceScreenshot', { sourceName: 'Show', imageFormat: 'png' })).imageData as string; if (!d) return 0; const b = Buffer.from(d.split(',')[1], 'base64'); writeFileSync(`out/${name}.png`, b); return b.length; };
+  await page.waitForTimeout(2500); console.log('OBS shot', await shot('obs-1')); await L(page, (l) => l.goLive(l.shots[1].id, true)); await page.waitForTimeout(2000); console.log('OBS shot', await shot('obs-2'));
+  await page.bringToFront(); await L(page, (l) => l.goLive(l.shots[0].id, true)); await page.waitForTimeout(2500); console.log('OBS shot behind', await shot('obs-3-behind')); const s = (await ask('GetSceneItemList', { sceneName: scene })).sceneItems?.[0]; console.log('OBS size', JSON.stringify(s?.sceneItemTransform));
+  const stats = await ask('GetStats'); console.log('OBS stats', stats.activeFps, await L(page, (l) => l.director.stats.fps));
+});
