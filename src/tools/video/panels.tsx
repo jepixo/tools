@@ -49,7 +49,7 @@ const PlayerHead: React.FC<PaneProps> = () => {
     <Pop tip="Shape" button={<><Shape ratio={ratioOf(s.project)} size={15} />{s.project.aspect === 'own' ? ratioOf(s.project).join(' × ') : s.project.aspect}</>}>{(shut) => <AspectPicker project={s.project} onChange={(p) => { s.onProject(p); shut(); if (p.aspect === 'own') s.show('project'); }} />}</Pop></>;
 };
 /** The picture over the whole screen. Some browsers have no full screen for this (iPhones) or never answer: there it fills the window instead. */
-const useFull = (box: React.RefObject<HTMLDivElement | null>): [full: boolean, big: boolean, flip: () => void] => {
+export const useFull = (box: React.RefObject<HTMLDivElement | null>): [full: boolean, big: boolean, flip: () => void] => {
   const [real, setReal] = useState(false), [big, setBig] = useState(false);
   useEffect(() => { const on = () => { const is = !!box.current && document.fullscreenElement === box.current; setReal(is); if (is) setBig(false); }; document.addEventListener('fullscreenchange', on); return () => document.removeEventListener('fullscreenchange', on); }, [box]);
   useLayoutEffect(() => {
@@ -121,18 +121,18 @@ const usePhoneUnit = () => useSyncExternalStore((f) => { phoneSubs.add(f); retur
 let playerMounted = 0;
 const plSubs = new Set<() => void>();
 const useHasPlayer = () => useSyncExternalStore((f) => { plSubs.add(f); return () => { plSubs.delete(f); }; }, () => playerMounted > 0);
-const PlayerBody: React.FC<PaneProps> = ({ w }) => {
+export const PlayerBody: React.FC<PaneProps & { /** In place of the clock and the keys to play. */ foot?: (full: React.ReactNode) => React.ReactNode; /** What an empty one says. */ empty?: React.ReactNode }> = ({ w, foot, empty }) => {
   const { t } = useI18n(), s = useStudio(), { engine, project, total, compact } = s, pUnit = usePhoneUnit(), box = useRef<HTMLDivElement>(null), over = useOver(), fire = useFireOver() && !over, near = useLayer(s), [goal, setGoal] = useState(false), [full, big, flip] = useFull(box);
   useEffect(() => { playerMounted++; plSubs.forEach((f) => f()); return () => { playerMounted--; plSubs.forEach((f) => f()); }; }, []);
   return (
     <div ref={box} className={cx('ms-player', big && 'is-big', w < 330 && !full && 'is-slim', goal && 'is-goal')} onDragOver={(e) => { if (!e.dataTransfer.types.includes(FX_CARD)) return; e.preventDefault(); e.dataTransfer.dropEffect = near ? 'copy' : 'none'; setGoal(!!near); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setGoal(false); }}
       onDrop={(e) => { setGoal(false); const fx = e.dataTransfer.getData(FX_CARD); if (!fx) return; e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.querySelector('.ms-frame')?.getBoundingClientRect(), hit = r && engine.hit((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), id = hit?.kind === 'clip' || hit?.kind === 'text' ? hit.id : near?.id; if (id) layEffect(s, id, fx); }}>
-      {total || compact ? <Stage plain={over || fire} onMenu={(e, hit) => { if (hit) { s.select(hit); openMenu(e, itemActs(s, hit), 'On the picture'); } else openMenu(e, playerActs(s), 'Player'); }} engine={engine} project={project} sel={s.sel} onSelect={s.select} onShape={(sel, was, patch) => {
+      {total || compact || empty ? <Stage plain={over || fire} onMenu={(e, hit) => { if (hit) { s.select(hit); openMenu(e, itemActs(s, hit), 'On the picture'); } else openMenu(e, playerActs(s), 'Player'); }} engine={engine} project={project} sel={s.sel} onSelect={s.select} onShape={(sel, was, patch) => {
         const its = inside(was, sel)!, old = still(its.item, its.of(engine.clock.t), true), out: Record<string, number> = {};
         if (patch.grow) { if (sel.kind === 'text') out.size = clamp(valueOf(old, 'size') * patch.grow, 12, 400); else out.scale = clamp(valueOf(old, 'scale') * patch.grow, 0.1, 4); } if (patch.x !== undefined) { out.x = patch.x; out.y = patch.y!; } if (patch.rotation !== undefined) out.rotation = patch.rotation - Math.round(carriedBy(its.item, its.of(engine.clock.t)).turn); s.turn(sel, out, 'shape');
-      }}>{over && <Over />}{fire && <FireOver />}<ClothNews engine={engine} />{!total && <div className="ms-cover"><Tray label={s.busy ? 'Reading…' : 'New video'} icon={<IconCamera size={22} />} onClick={() => s.browse('media')} /></div>}</Stage>
+      }}>{over && <Over />}{fire && <FireOver />}<ClothNews engine={engine} />{!total && (empty ?? <div className="ms-cover"><Tray label={s.busy ? 'Reading…' : 'New video'} icon={<IconCamera size={22} />} onClick={() => s.browse('media')} /></div>)}</Stage>
         : <div className="ms-stage"><div className="ms-welcome"><Tray label={s.busy ? 'Reading…' : 'Drop a video here'} icon={<IconCamera size={24} />} onClick={() => s.browse('media')} /><p>or pick a shape to start with</p><AspectPicker project={project} onChange={(p) => { s.onProject(p); if (p.aspect === 'own') s.show('project'); }} /></div></div>}
-      <div className="ms-transport">
+      {foot ? <div className="ms-transport">{foot(<IconButton tip={full ? 'Leave full screen' : 'Full screen'} onClick={flip}>{full ? <IconArrowsMinimize size={18} /> : <IconArrowsMaximize size={18} />}</IconButton>)}</div> : <div className="ms-transport">
         <Time />
         <div><TransportGroup compact={compact} /></div>
         <div>{w >= 330 && <IconButton tip={t('daw.loop')} on={s.loop} onClick={() => s.setLoop(!s.loop)}><IconRepeat size={18} /></IconButton>}
@@ -148,7 +148,7 @@ const PlayerBody: React.FC<PaneProps> = ({ w }) => {
             </div>
           )}</Pop>}
           <IconButton tip={full ? 'Leave full screen' : 'Full screen'} onClick={flip}>{full ? <IconArrowsMinimize size={18} /> : <IconArrowsMaximize size={18} />}</IconButton></div>
-      </div>
+      </div>}
     </div>
   );
 };
@@ -292,8 +292,8 @@ const LibraryBody: React.FC<PaneProps> = ({ id, opt, set, w, h }) => {
   useEffect(() => { const { shelves } = s; shelves.set(id, { tab, show: (t) => show.current({ tab: t }) }); return () => { shelves.delete(id); }; }, [s, id, tab]);
   return (
     <div className={cx('ms-library', (w < 350 || h < 230) && 'is-tight')} onPointerDownCapture={() => { const me = s.shelves.get(id); if (me) { s.shelves.delete(id); s.shelves.set(id, me); } }}>
-      {!s.compact && <div className="ms-libtabs" role="tablist">{TABS.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === tab} aria-label={x.name} data-tip={w < 350 || h < 230 ? x.name : undefined} onClick={() => set({ tab: x.id })}>{x.icon}<span>{x.name}</span></button>)}</div>}
-      {tab === 'effects' ? <EffectsShelf id={id} opt={opt} set={set} w={w} h={h} /> : tab === 'looks' ? <><div style={{ padding: '6px 12px 0', display: 'flex', justifyContent: 'flex-end' }}><LooksHead id={id} opt={opt} set={set} w={w} h={h} /></div><LooksBody id={id} opt={opt} set={set} w={w} h={h} /></> : <Library tab={tab} assets={s.assets} used={new Set([...s.project.clips, ...s.project.audios].map((x) => x.asset))} busy={s.busy} recording={s.recording} onDraw={s.draw} onFire={s.fire} onWater={s.water && (() => s.water!())} onLine={s.addLine} onName={s.renameLine} theme={s.theme} clip={near} still={near && s.byId.get(near.asset)?.thumb} cut={cut} canCut={s.project.clips.length > 1}
+      {!s.compact && <div className="ms-libtabs" role="tablist">{TABS.filter((x) => !s.untimed || x.id !== 'transitions').map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === tab} aria-label={x.name} data-tip={w < 350 || h < 230 ? x.name : undefined} onClick={() => set({ tab: x.id })}>{x.icon}<span>{x.name}</span></button>)}</div>}
+      {tab === 'effects' ? <EffectsShelf id={id} opt={opt} set={set} w={w} h={h} /> : tab === 'looks' ? <><div style={{ padding: '6px 12px 0', display: 'flex', justifyContent: 'flex-end' }}><LooksHead id={id} opt={opt} set={set} w={w} h={h} /></div><LooksBody id={id} opt={opt} set={set} w={w} h={h} /></> : <Library tab={tab} assets={s.assets} used={new Set([...s.project.clips, ...s.project.audios].map((x) => x.asset))} busy={s.busy} recording={s.recording} onDraw={s.draw} onFire={s.fire} onWater={s.water && (() => s.water!())} onLine={s.untimed ? undefined : s.addLine} onName={s.renameLine} theme={s.theme} clip={near} still={near && s.byId.get(near.asset)?.thumb} cut={cut} canCut={s.project.clips.length > 1}
         actsOf={(a) => assetActs(s, a)} onImport={s.browse} onFiles={(l) => void s.take(l, false)} onAdd={(a) => s.place([a])} onHide={s.hide} onRecord={s.record} onText={s.addText} onGrade={(g) => near && s.turn({ kind: 'clip', id: near.id }, { ...g })} onTransition={(kind) => cut && s.transition(cut.id, kind)} onLength={(duration) => cut?.enter && s.onClip(cut.id, { enter: { ...cut.enter, duration } }, 'enter')} onAllCuts={() => cut?.enter && s.cutAll(cut.id)} />}
     </div>
   );

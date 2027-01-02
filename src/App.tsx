@@ -29,7 +29,7 @@ const LiveTool: React.FC<ToolContextProps & { tool: ToolDefinition }> = ({ tool,
   const [first] = useState({ attachedText, initialQuery, preset });
   return <Suspense fallback={<div className="loading"><Loader label={S.loading} /></div>}><tool.component {...first} {...rest} /></Suspense>;
 };
-const STUDIO = new Set(['unified-studio', 'pdf-studio', 'image-studio', 'vector-studio', 'audio-studio', 'video-studio', '3d-studio', 'sculpt-studio', 'document-studio', 'sheet-studio', 'slides-studio']);
+const STUDIO = new Set(['unified-studio', 'pdf-studio', 'image-studio', 'vector-studio', 'audio-studio', 'video-studio', 'live-studio', '3d-studio', 'sculpt-studio', 'document-studio', 'sheet-studio', 'slides-studio']);
 /** A project of one of the studios. What it holds says which one. */
 const PROJECT = /\.jpx(o|video|audio)$/i;
 const DESIGN = /\.(fig|pen|sketch|xd|ait?|eps|idml|ind[dt]|psb|ora|kra|xcf|afdesign|afphoto|afpub|af|cdr|bbc)$/i;

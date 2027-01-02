@@ -51,7 +51,7 @@ export type TransitionKind = (typeof TRANSITIONS)[number][0];
 
 export interface Asset {
   id: string; /** A `mesh` is a dense form of the 3D studio. It is always hidden: it stands in a scene and not on a timeline. */ kind: 'video' | 'image' | 'audio' | 'mesh'; name: string; url: string; duration: number; w: number; h: number;
-  thumb?: string; /** Small frames side by side, spread evenly over the length. */ strip?: { image: HTMLCanvasElement; count: number; w: number; h: number }; /** What it was read from, to keep with the project. */ file?: File;
+  /** It has no file: it is a camera or a screen, and is there once somebody turns it on. */ live?: 'camera' | 'screen' | 'sound'; /** Which camera it was. */ from?: string; thumb?: string; /** Small frames side by side, spread evenly over the length. */ strip?: { image: HTMLCanvasElement; count: number; w: number; h: number }; /** What it was read from, to keep with the project. */ file?: File;
   peaks?: Float32Array; hidden?: boolean; /** More bits than the picture shows, from a RAW photo. */ deep?: Deep; /** The frames of a moving picture. */ moving?: Moving;
   /** A page of the Image Studio, drawn anew for every frame. It has no file. */ design?: Design; /** Seconds a moving design runs before it is over or begins anew. */ run?: number;
   /** A timeline of this project, played like a film. It has no file either. */ line?: Project;
@@ -67,6 +67,7 @@ export interface Clip {
   /** Values that change over time, by the file's own seconds, so a cut or a trim leaves them where they were. */ keys?: Keys; fns?: Fns;
   /** Plugins on its sound, and what the audio studio calls it. */ sfx?: Device[]; name?: string; /** Its sound was deleted in the audio studio. */ gone?: boolean;
   /** Lies over the main track from this second on, instead of standing in it. */ over?: number; /** How it mixes with what is under it. */ mix?: Mix; /** Whether a design shows the colour of its page. Left out, it does on the main track only. */ paper?: boolean;
+  /** How far it stands in front of the picture, or behind it. Only a stage makes use of it. */ deep?: number;
   /** How this clip comes in after the one before it. */ enter?: { kind: TransitionKind; duration: number };
 }
 export const MIXES = [['source-over', 'Normal'], ['screen', 'Screen'], ['multiply', 'Multiply'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['lighten', 'Lighten'], ['darken', 'Darken'], ['lighter', 'Add'], ['difference', 'Difference']] as const;
@@ -74,8 +75,9 @@ export type Mix = (typeof MIXES)[number][0];
 export interface TextItem {
   id: string; text: string; sticker?: boolean; start: number; duration: number; x: number; y: number; size: number; rotation: number;
   font: string; color: string; box: string; outline: string; align: 'left' | 'center' | 'right'; motion: 'none' | 'fade' | 'pop' | 'rise' | 'type';
+  /** A time that runs by itself in the live studio: down from what is written, up from it, or the time of day. */ runs?: 'down' | 'up' | 'now'; /** The side of it that stays where it is when its words get longer. */ hold?: 'left' | 'right';
   /** The rest of a look from the image studio. Sizes count in letter heights. */ weight?: number; italic?: boolean; grad?: Gradient; letter?: number; line?: number; styles?: Styles; shadow?: { x: number; y: number; blur: number; color: string }; /** How it comes in, leaves and keeps moving. */ show?: Show;
-  opacity?: number; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; drives?: Drives; /** By seconds since its start. */ keys?: Keys; fns?: Fns;
+  opacity?: number; /** How far it stands in front of the picture. */ deep?: number; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; drives?: Drives; /** By seconds since its start. */ keys?: Keys; fns?: Fns;
 }
 /** The finished picture with every layer in it. Its nodes work on all of them at once, by the time of the project. */
 export interface Whole { id: 'whole'; nodes?: ColourNode[]; comp?: ColourNode[]; nums?: ColourNode[]; drives?: Drives; keys?: Keys; fns?: Fns }
@@ -85,7 +87,13 @@ export const wholeOf = (p: Project): Whole => p.whole ?? WHOLE;
 export type Layer = Clip | TextItem | Whole;
 export interface AudioItem { id: string; asset: string; start: number; from: number; to: number; volume: number; muted: boolean; fadeIn: number; fadeOut: number; /** By the file's own seconds. */ keys?: Keys; fns?: Fns;
   sfx?: Device[]; name?: string; /** The track of the audio studio it is on. */ track?: string; /** The clip whose sound it was. It follows that clip. */ of?: string; /** The voice it wears, and how it sounded before. */ voice?: { id: string; asset: string; from: number; to: number } }
-export interface Project { clips: Clip[]; texts: TextItem[]; audios: AudioItem[]; aspect: Aspect; back: string; quiet: boolean; whole?: Whole; set?: Partial<Settings>; /** The tracks, plugins and master of the audio studio. */ sound?: Sounds; /** The other timelines of a project. Only the main one has them. */ lines?: Line[]; /** What was tracked in its films. */ tracks?: Track[] }
+/** Depth without 3D: layers at different distances shift against each other when the camera moves, and those in front throw a shadow. */
+export interface Stand { /** Where the camera is, as a share of the picture. */ x: number; y: number; /** How much larger things in front are. */ near: number; /** How far the camera drifts by itself, and how often. */ sway: number; pace: number; /** How dark the shadows are. */ shade: number }
+export const STAND: Stand = { x: 0, y: 0, near: 0.25, sway: 0.4, pace: 0.25, shade: 0.5 };
+/** How one shot turns into the next, over how many seconds. */
+export interface Way { kind: string; long: number }
+export interface Live { /** Lines that lie over every shot, such as names and logos. */ over: string[]; way: Way; /** How a shot comes in, where it has a way of its own. */ ways?: Record<string, Way> }
+export interface Project { clips: Clip[]; texts: TextItem[]; audios: AudioItem[]; aspect: Aspect; back: string; quiet: boolean; whole?: Whole; set?: Partial<Settings>; /** The tracks, plugins and master of the audio studio. */ sound?: Sounds; /** The other timelines of a project. Only the main one has them. */ lines?: Line[]; /** What was tracked in its films. */ tracks?: Track[]; /** Its layers stand at different depths, and a camera looks at them. */ stage?: Stand; /** What the live studio keeps with a show. */ live?: Live }
 export const BLANK: Project = { clips: [], texts: [], audios: [], aspect: '16:9', back: '#000000', quiet: false };
 export type Selection = { kind: 'clip' | 'text' | 'audio' | 'cut' | 'whole'; id: string } | null;
 
@@ -111,6 +119,8 @@ export const newAudio = (a: Asset, start: number): AudioItem => ({ id: uid(), as
 /** A slider: what it turns and how far. */
 export interface Dial { /** What the whole numbers from its lowest one on stand for. */ names?: string[]; id: string; name: string; min: number; max: number; step?: number; scale?: number; unit?: string; digits?: number; reset: number }
 const pct = { scale: 100, unit: '%' }, whole = { scale: 100 };
+/** Only where there is a stage. */
+export const DEEP: Dial = { id: 'deep', name: 'Depth', min: -1, max: 1, ...whole, reset: 0 };
 export const CLIP_DIALS: Dial[] = [
   { id: 'scale', name: 'Scale', min: 0.1, max: 4, ...pct, reset: 1 }, { id: 'x', name: 'Position X', min: -1, max: 1, ...whole, reset: 0 }, { id: 'y', name: 'Position Y', min: -1, max: 1, ...whole, reset: 0 },
   { id: 'rotation', name: 'Rotate', min: -180, max: 180, step: 1, unit: '°', reset: 0 }, { id: 'opacity', name: 'Opacity', min: 0, max: 1, ...pct, reset: 1 }, { id: 'volume', name: 'Volume', min: 0, max: 2, ...pct, reset: 1 },
@@ -166,8 +176,8 @@ export const selOf = (x: Layer) => ({ kind: kindOf(x), id: x.id });
 export const layerOf = (p: Project, id: string): Layer | undefined => id === 'whole' ? wholeOf(p) : p.clips.find((c) => c.id === id) ?? p.texts.find((x) => x.id === id);
 /** The file a layer shows, if it shows one. */
 export const assetOf = (x?: Layer) => (x && 'asset' in x ? x.asset : undefined);
-export const valueOf = (x: Item, id: string): number => (isNamed(id) ? nodeValue(nodeIn(x as Clip, partsOf(id)[0]), partsOf(id)[1]) : 'grade' in x && id in x.grade ? x.grade[id as keyof Grade] : (x as unknown as Record<string, number>)[id] ?? ('text' in x ? WORDS.get(id)?.reset : undefined) ?? 1);
-const DIALS = new Map([...CLIP_DIALS, ...GRADE_DIALS].map((d) => [d.id, d])), WORDS = new Map(TEXT_DIALS.map((d) => [d.id, d]));
+export const valueOf = (x: Item, id: string): number => (isNamed(id) ? nodeValue(nodeIn(x as Clip, partsOf(id)[0]), partsOf(id)[1]) : 'grade' in x && id in x.grade ? x.grade[id as keyof Grade] : (x as unknown as Record<string, number>)[id] ?? ('text' in x ? WORDS : DIALS).get(id)?.reset ?? 1);
+const DIALS = new Map([...CLIP_DIALS, ...GRADE_DIALS, DEEP].map((d) => [d.id, d])), WORDS = new Map([...TEXT_DIALS, DEEP].map((d) => [d.id, d]));
 export const dialOf = (x: Item, id: string) => isNamed(id) ? nodeDial(id) : ('text' in x ? WORDS : DIALS).get(id)!;
 /** An item as it is at one moment, with every changing value filled in. `bare` leaves its functions out, and what it hangs on: that is what the sliders show and change. */
 export function still<T extends Item>(x: T, t: number, bare = false): T {

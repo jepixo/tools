@@ -130,7 +130,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
   const go = () => { if (pick) onOpen(pick); else if (tool && !typed) setSheet('tools'); else onGo(); };
   const row = (t: ToolDefinition, extra?: React.ReactNode, label = t.name) => <button key={t.id} type="button" className="sheet-row" style={hue(t)} onClick={() => onOpen(t)}><ToolIcon id={t.id} /><span>{label}</span>{extra}</button>;
   const cats = Object.keys(CATEGORY_HUE) as ToolCategory[];
-  const studios = ['image-studio', 'audio-studio', 'video-studio', '3d-studio', 'sculpt-studio', 'document-studio', 'sheet-studio', 'slides-studio'].map(byId).filter((t) => !!t);
+  const studios = ['image-studio', 'audio-studio', 'video-studio', 'live-studio', '3d-studio', 'sculpt-studio', 'document-studio', 'sheet-studio', 'slides-studio'].map(byId).filter((t) => !!t);
   // What the menu lists: the studios on top, then each category. The other name of PDF Studio is left out.
   const shelves = cats.map((c) => ({ c, list: tools.filter((t) => t.category === c && !studios.includes(t) && t.id !== 'unified-studio') })), listed = studios.length + shelves.reduce((n, s) => n + s.list.length, 0);
 

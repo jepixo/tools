@@ -30,9 +30,9 @@ function python(): Plugin {
   };
 }
 
-/* The code only the audio, video, 3D and sculpt studios use goes to assets/pro/, which the server hands only to a paid plan.
+/* The code only the audio, video, 3D, sculpt and live studios use goes to assets/pro/, which the server hands only to a paid plan.
    Whatever anything free also imports stays where it is. */
-const PRO = ['src/tools/audio/AudioStudioTool.tsx', 'src/tools/video/VideoStudioTool.tsx', 'src/tools/video/mesh/Solid3DTool.tsx', 'src/tools/video/sculpt/SculptStudioTool.tsx'];
+const PRO = ['src/tools/audio/AudioStudioTool.tsx', 'src/tools/video/VideoStudioTool.tsx', 'src/tools/video/mesh/Solid3DTool.tsx', 'src/tools/video/sculpt/SculptStudioTool.tsx', 'src/tools/live/LiveStudioTool.tsx'];
 let paidOnly = new Set<string>();
 /** Packages are anyone's to download; only our own code decides where a file goes. */
 const own = (ids: string[]) => ids.filter((id) => !id.includes('node_modules'));

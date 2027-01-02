@@ -16,6 +16,16 @@ const wire = (g: Grid, x0: number, y0: number, x1: number, y1: number, p: number
 
 export const VIDEO: Act[] = [
   {
+    id: 'tally-light', title: 'Camera on air', tier: 'common', tools: ['live-studio'], about: ['video'], seconds: 7.2, best: .55,
+    start: () => {
+      // Every letter is a camera. The one on air is red and stands in the frame, and the frame jumps from one to the next while the first O lights up as the lamp over the door.
+      const cuts: [number, number][] = [[1, 0], [2.1, 3], [3, 4], [3.9, 2], [4.8, 0]];
+      return (g, t) => { const p = over(t, .3, .9) * (1 - over(t, 6, 6.8)), k = cuts.reduce((a, [s], i) => (t >= s ? i : a), -1), on = k < 0 || t > 5.8 ? -1 : cuts[k][1], since = k < 0 ? 0 : t - cuts[k][0];
+        WORD.forEach((l, i) => { if (i === 1 && p > 0) { round(g, 1, p, 9, 0, mix(g.ink, C.red, p)); if (p === 1) for (let r = 0; r < 2; r++) { const q = ((t * .9 + r / 2) % 1), R = 11 + q * 9; for (let a = 0; a < TAU; a += .08) if (Math.abs(Math.sin(a)) < .72) g.dot(Math.round(mid(1) + Math.cos(a) * R), Math.round(20 + Math.sin(a) * R), mix(C.red, g.dark ? 0x202020 : 0xffffff, q)); } return; } const hop = i === on ? Math.round(3 * Math.max(0, 1 - since / .2)) : 0; g.letter(i, i === on ? C.red : g.ink, { dy: -hop }); void l; });
+        if (on >= 0) { const l = WORD[on], x = l.x - 3, w = l.w + 6; for (const [cx, dx] of [[x, 1], [x + w - 1, -1]]) for (const [cy, dy] of [[0, 1], [H - 1, -1]]) { g.rect(dx > 0 ? cx : cx - 5, cy, 6, 1, C.gold); g.rect(cx, dy > 0 ? cy : cy - 5, 1, 6, C.gold); } } };
+    },
+  },
+  {
     id: 'timeline', title: 'On the timeline', tier: 'common', tools: ['video-studio'], about: ['video'], seconds: 7.4, best: .62,
     start: () => {
       // The letters are clips. They come in from all sides, snap to one another, and the playhead runs over them.
@@ -88,7 +98,7 @@ export const VIDEO: Act[] = [
     },
   },
   {
-    id: 'green-screen', title: 'Green screen', tier: 'common', tools: ['video-studio'], about: ['video'], seconds: 7, best: .72,
+    id: 'green-screen', title: 'Green screen', tier: 'common', tools: ['video-studio', 'live-studio'], about: ['video'], seconds: 7, best: .72,
     start: () => (g, t) => {
       // A green wall rolls down behind the word. One touch of the picker, and the word stands in the mountains, then under water, then in space.
       const roll = over(t, .3, 1.1) * 41, key = span(t, 2.2, 3), off = over(t, 6, 6.8), k = t < 3.9 ? 0 : t < 4.9 ? 1 : 2, cut = t < 3.9 ? 9 : t < 4.9 ? t - 3.9 : t - 4.9; const scene = (n: number, x: number, y: number): Ink => (n === 0 ? picture(x, y, t) : n === 1 ? (rnd(x >> 1, (y + Math.floor(t * 14)) >> 1) > .985 ? C.white : mix(0x35b6d6, 0x0b3a74, y / H + Math.sin(x * .15 + t * 3) * .06)) : rnd(x, y) > .97 ? (rnd(y, x + frameOf(t, 4)) > .3 ? C.white : C.gold) : Math.hypot(x - 92, y - 34) < 15 ? mix(0xd9845b, 0x7a3b3f, (Math.sin(y * .9) + 1) / 2) : 0x0d0b22); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (letterAt(x, y) >= 0) { const rim = key > 0 && key < 1 && rnd(x, y) < .08; g.dot(x, y, rim ? 0x34c759 : off < 1 && roll > 40 ? (g.dark ? 0xf2f2f2 : 0x161616) : g.ink); continue; } if (y >= roll || dither(x, y, off)) continue; const d = Math.hypot(x - 37, y - 20) / 82, hit = key > d; const s = dither(x, y, clamp(cut / .3)) ? scene(k, x, y) : scene(Math.max(0, k - 1), x, y); g.dot(x, y, hit ? s : ((x >> 3) + Math.floor(y / 14)) % 9 === 0 ? 0x2bb04e : 0x34c759); } if (roll > 0 && roll < 41) g.rect(0, roll, W, 2, C.grey); if (t > 1.3 && t < 2.8) { const q = over(t, 1.3, 2); g.sprite(['......kk', '.....kkk', '....kkk.', '...wkk..', '..www...', '.www....', 'ww......'], 96 - 60 * q, 28 - 15 * q, { k: C.black, w: C.white }, { edge: true }); } if (off > .6) g.word((x, y) => (dither(x, y, (off - .6) * 2.5) ? g.ink : g.get(x, y)));
@@ -117,7 +127,7 @@ export const VIDEO: Act[] = [
     },
   },
   {
-    id: 'transitions', title: 'From one clip to the next', tier: 'common', tools: ['video-studio'], about: ['video'], seconds: 7.4, best: .42,
+    id: 'transitions', title: 'From one clip to the next', tier: 'common', tools: ['video-studio', 'live-studio'], about: ['video'], seconds: 7.4, best: .42,
     start: () => {
       // Dissolve, wipe, slide, push, zoom: five ways to get from one colour to another.
       const c = [C.blue, C.red, C.gold, C.violet, C.green], names = ['DISSOLVE', 'WIPE', 'SLIDE', 'PUSH', 'ZOOM', 'DISSOLVE'], at = (k: number) => .5 + k * 1.12;

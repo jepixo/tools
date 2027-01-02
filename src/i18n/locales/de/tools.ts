@@ -12,6 +12,7 @@ const tools: ToolMessages = {
   'video-studio': ['Videostudio', 'Timeline-Videoeditor: Clips trimmen, teilen und ordnen, Farbkorrektur, Text-Overlays, Tonspur und WebM-Export'],
   '3d-studio': ['3D-Studio', 'Modellieren, Skelette bauen, animieren und rendern in 3D: Netze bearbeiten, Modifikatoren, Materialien, Knochen, Kameras, Simulationen und ein Knotengraph'],
   'sculpt-studio': ['Skulpturstudio', 'Digitalen Ton im Browser formen: Pinsel, Masken, Ebenen, neues Netz, Bemalen und Export als OBJ, STL und GLB'],
+  'live-studio': ['Live-Studio', 'Live zwischen Kameras, Bildschirmen und Filmen umschalten, mit 3D-Übergängen, Titeln mit Tiefe und Effekten, aufnehmen oder streamen'],
   'video-trim': ['Video schneiden', 'Anfang und Ende eines Videos abschneiden und nur den gewünschten Teil behalten'],
   'video-split': ['Video teilen', 'Ein langes Video in Teile von 30 oder 60 Sekunden oder in gleich lange Stücke zerlegen'],
   'video-merge': ['Videos zusammenfügen', 'Mehrere Clips zu einem Video verbinden, mit hartem Schnitt oder Übergang'],

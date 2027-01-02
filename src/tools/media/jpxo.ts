@@ -14,7 +14,7 @@ export async function kindOfJpxo(file: Blob): Promise<Studio | null> {
 
 /** The designs inside a video project, still as designs, and the pictures and films' stills that are not one. The pictures of a design are ready to be drawn. */
 export async function designsIn(file: Blob): Promise<{ docs: Doc[]; pictures: File[] }> {
-  const { meta, body, files } = await unpack(file); if (meta.kind !== 'video') return { docs: [], pictures: [] };
+  const { meta, body, files } = await unpack(file); if (meta.kind !== 'video' && meta.kind !== 'live') return { docs: [], pictures: [] };
   const b = body as Film, docs: Doc[] = []; if (b.designs?.length) { const { revive, open } = await import('../video/design'); for (const { doc, pictures } of b.designs) { for (const p of pictures) { const f = files.get(`~pic/${p.id}`); if (f) await revive(p, f).catch((e) => console.warn(e)); } docs.push(await open(doc)); } }
   return { docs, pictures: b.assets.flatMap((a) => { const f = a.kind === 'image' && !a.design && !a.hidden ? files.get(a.id) : undefined; return f ? [f] : []; }) };
 }

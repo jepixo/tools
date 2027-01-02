@@ -4,6 +4,7 @@ import { effectOf, program, type Effect } from './effects';
 import type { Shot } from './fire/fires';
 import type { Deep } from '../media/raw';
 import { rotoMask } from './roto';
+import { arrived } from './feeds';
 import { ROUND, WARP, ZONES, nodeValue, restOf, smooth, type ColourNode, type CurveId, type Join, type Lut } from './nodes';
 
 /** Works out colour nodes on the graphics card, in more than 8 bits between them so nothing bands or clips on the way. */
@@ -119,6 +120,7 @@ let count = 0; const tags = new WeakMap<object, number>(), words = new Map<strin
 const jumps = new WeakMap<object, number>();
 /** What a picture shows right now. A running video is new every time. */
 const stateOf = (src: TexImageSource, exact?: boolean): number => {
+  const come = arrived.get(src); if (come !== undefined && !exact) return word(`f${tag(src)}#${come}`);
   if (src instanceof HTMLVideoElement) { if (!jumps.has(src)) { jumps.set(src, 0); for (const e of ['seeked', 'loadeddata', 'pause']) src.addEventListener(e, () => jumps.set(src, jumps.get(src)! + 1)); } return exact || !src.paused || src.seeking ? ++count : word(`v${tag(src)}@${src.currentTime}#${jumps.get(src)}`); }
   if (src instanceof HTMLCanvasElement) { const n = drawn.get(src); return n === undefined ? ++count : word(`c${tag(src)}#${n}`); } return word(`i${tag(src)}`);
 };

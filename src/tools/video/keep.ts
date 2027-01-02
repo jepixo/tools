@@ -26,7 +26,7 @@ export const drawnIn = (assets: Asset[]): Drawn[] => [...new Map(assets.flatMap(
 /** What is written down of the library, and the files that go with it. */
 export function keptOf(assets: Asset[], reels: Reels): { assets: Kept[]; designs: Drawn[]; files: Pack['files'] } {
   const files: Pack['files'] = [], docs = [...new Map(assets.flatMap((a) => (a.design ? [[a.design.doc.id, a.design.doc]] : []))).values()], designs = docs.map((doc) => ({ id: doc.id, doc: calmed(doc), pictures: easel.pictures!(doc).map(({ get, ...p }) => { if (!files.some((f) => f[0] === `~pic/${p.id}`)) files.push([`~pic/${p.id}`, get]); return p; }) })), kept = assets.flatMap((all): Kept[] => { const gone = missing.get(all); if (gone) return [gone]; const { url: _u, strip: _s, deep, moving: m, file, design, line: _l, ...a } = all;
-    if (design) return [{ ...a, design: { doc: design.doc.id, page: design.page } }];
+    if (a.live) return [a]; if (design) return [{ ...a, design: { doc: design.doc.id, page: design.page } }];
     const made = file ? undefined : reels.get(a.id); if (!file && !made) return []; files.push([a.id, () => file ?? packSound(made!)]); if (deep) files.push([`${a.id}~deep`, () => packDeep(deep)]); return [{ ...a, how: made ? 'made' : m ? 'moving' : undefined }];
   });
   return { assets: kept, designs, files };
@@ -40,6 +40,7 @@ export async function openVideo(b: Body, files: Map<string, File>, more: (id: st
   if (b.designs?.length) { const { revive, open } = await import('./design'); for (const { doc, pictures } of b.designs) { for (const p of pictures) { const f = files.get(`~pic/${p.id}`); if (f) await revive(p, f).catch((e) => console.warn(e)); else lost.push(p.name); } docs.set(doc.id, await open(doc)); } }
   for (const { how, design, ...a } of b.assets) {
     if (design) { const doc = docs.get(design.doc); if (doc) assets.push({ ...a, url: '', design: { doc, page: design.page } }); else lost.push(a.name); continue; }
+    if (a.live) { assets.push({ ...a, url: '' }); continue; }
     const file = files.get(a.id); if (!file) { lost.push(a.name); continue; } if (how === 'made') { made.push([a.id, await openSound(file)]); assets.push({ ...a, url: '' }); continue; }
     if (a.kind === 'mesh') await (await import('./sculpt/dense')).take(a.id, file).catch(() => lost.push(a.name));
     const deep = files.get(`${a.id}~deep`); assets.push({ ...a, file, url: URL.createObjectURL(file), ...(deep && { deep: await openDeep(deep) }), ...(how === 'moving' && { moving: await moving(file).catch(() => undefined) }) });
