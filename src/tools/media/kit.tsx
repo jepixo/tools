@@ -136,8 +136,8 @@ export const TopBar: React.FC<{
 };
 
 const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200, 18000];
-/** Seconds or frames along the top of a timeline. Only the part in view is drawn, so a long project costs the same as a short one. */
-export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; width: number; theme: string; onSeek: (t: number) => void; /** Counts in bars: the seconds in one, and in each of its beats. */ bars?: { bar: number; beat: number }; /** When set, labels the ruler with 1-indexed frame numbers at this FPS. */ fps?: number }> = ({ scroller, pps, pad, head, width, theme, onSeek, bars, fps }) => {
+/** Seconds along the top of a timeline. Only the part in view is drawn, so a long project costs the same as a short one. */
+export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>; pps: number; pad: number; head: number; width: number; theme: string; onSeek: (t: number) => void; /** Counts in bars: the seconds in one, and in each of its beats. */ bars?: { bar: number; beat: number }; /** Counts in frames: how many there are in a second. */ fps?: number }> = ({ scroller, pps, pad, head, width, theme, onSeek, bars, fps }) => {
   const long = bars?.bar ?? 0, short = bars?.beat ?? 0;
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -153,16 +153,8 @@ export const Ruler: React.FC<{ scroller: React.RefObject<HTMLDivElement | null>;
         return;
       }
       if (fps) {
-        const fSteps = [1, 2, 5, 10, 15, 24, 30, 48, 60, 120, 240, 300, 600, 1200, 3600, 7200];
-        const step = fSteps.find((n) => (n / fps) * pps >= 52) ?? 18000;
-        const part = step >= 5 ? step / 5 : step, from = box.scrollLeft - pad;
-        for (let i = Math.max(0, Math.floor(((from / pps) * fps) / part)); ; i++) {
-          const f = i * part, x = Math.round((f / fps) * pps - from) + 0.5; if (x > w) break;
-          const big = Math.abs(f % step) < 1e-6 || (i === 0); g.globalAlpha = big ? 1 : 0.4;
-          g.beginPath(); g.moveTo(x, big ? 15 : 20); g.lineTo(x, h); g.stroke();
-          if (big) g.fillText(String(Math.round(f) + 1), x + 4, 10);
-        }
-        return;
+        const every = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((n) => (n / fps) * pps >= 44) ?? 10000, from = box.scrollLeft - pad, fine = every > 1 && (pps / fps) * (every / (every % 5 ? 2 : 5)) >= 7 ? every / (every % 5 ? 2 : 5) : 0;
+        for (let i = Math.max(0, Math.floor((from / pps) * fps / every) * every); ; i += fine || every) { /* The first picture is number 1. */ const big = i % every === 0, x = Math.round(((i - 1) / fps) * pps - from) + 0.5; if (x > w) break; if (!i) continue; g.globalAlpha = big ? 1 : 0.4; g.beginPath(); g.moveTo(x, big ? 15 : 20); g.lineTo(x, h); g.stroke(); if (big) g.fillText(String(i), x + 4, 10); } return;
       }
       const step = STEPS.find((s) => s * pps >= 64) ?? 18000, part = step / 5, from = box.scrollLeft - pad;
       for (let i = Math.max(0, Math.floor(from / pps / part)); ; i++) {

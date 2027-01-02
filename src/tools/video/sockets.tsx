@@ -1,4 +1,5 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
+import { wordFor, wordOfDial } from './mesh/words';
 import { IconLogout2, IconMathFunction, IconPlugConnected, IconPlugConnectedX, IconTimeline } from '@tabler/icons-react';
 import { cx } from '../../ui';
 import { type Acts } from '../media/Ctx';
@@ -84,7 +85,7 @@ const groupLines = (n: ColourNode, l: ColourNode[]): Line[] => {
 const shadeLines = (n: ColourNode, x: Layer): Line[] => {
   const sh = shaderOf(n.op), has = n as { op?: string; v: Record<string, number> }, o = optsOf(has), open = new Set(n.tiles ?? []), full = (d: Dial): Dial => nodeDial(named(n.id, d.id)), used = (d: Dial) => { const id = named(n.id, d.id); return d.id in n.v || !!x.keys?.[id] || !!x.fns?.[id] || !!x.drives?.[id]; }, more = Object.fromEntries(moreDials(sh).map((d) => [d.id.slice(dialId(sh.id, '').length), d]));
   const says = sh.says ?? [], own = (i: Sock): Line[] => { const dials = sockDials(sh.id, i), fed = !!wireOf(n, i.id), say = i.t === 't' && !fed ? says.find(([k]) => k === i.id) : undefined; if (!fed && dials.length === 1) return [{ dial: full(dials[0]), sock: i }]; if (fed || !dials.length) return [{ shade: 'in', id: i.id, name: i.name, rows: 1, sock: i, fed, holds: [i.id], dials, say: say && [say[0], say[2] ?? ''] }]; const on = open.has(i.id); return [{ shade: 'in', id: i.id, name: i.name, rows: 1, sock: i, holds: [i.id], dials, open: on }, ...(on ? dials.map((d) => ({ dial: full(d) })) : [])]; };
-  const l: Line[] = [...outputsOf(has).map((i): Line => ({ shade: 'out', id: i.id, name: i.name, rows: 1, sock: i })), ...sh.opts.filter((c) => !c.when || c.when(o)).map((c): Line => ({ dial: full(optDial(sh.id, c)) }))], ins = inputsOf(has), done = new Set<string>();
+  const l: Line[] = [...outputsOf(has).map((i): Line => ({ shade: 'out', id: i.id, name: i.name, rows: 1, sock: i })), ...sh.opts.filter((c) => !c.when || c.when(o)).map((c): Line => ({ dial: full(optDial(sh.id, c)) }))], ins = ((all) => { const free = all.find((i) => i.many && !wireOf(n, i.id)); return all.filter((i) => !i.many || i === free || !!wireOf(n, i.id)); })(n.mesh ? [] : inputsOf(has)), done = new Set<string>();
   if (['fire', 'water', 'cloth', 'scene3d'].includes(sh.id)) l.push({ shade: 'bake', id: 'bake', name: 'Bake', rows: 1 });
   if (n.op === 'clothcut') l.push({ shade: 'paper', id: 'paper', name: 'Pattern', rows: 6 }); else if (isFitted(n) || isDrawn(n)) l.push({ shade: 'table', id: 'table', name: 'Pattern', rows: 1 });
   if (sh.show === 'code') l.push({ shade: 'code', id: 'code', name: says[0][1], rows: 6, say: [says[0][0], says[0][2] ?? ''] });
@@ -92,7 +93,7 @@ const shadeLines = (n: ColourNode, x: Layer): Line[] => {
   if (sh.show === 'ramp') { const count = Math.round(nodeValue(n, more.n.id)), i = Math.min(count - 1, Number([...open].find((k) => k.startsWith('stop:'))?.slice(5) ?? 0)), dye = ['r', 'g', 'b'].map((k) => more[k + i]), on = open.has('dye'); l.push({ shade: 'ramp', id: String(i), name: 'Stops', rows: 3, dials: Object.values(more) }, { dial: full(more[`p${i}`]) }, { shade: 'dye', id: 'dye', name: 'Colour', rows: 1, dials: dye, open: on }, ...(on ? dye.map((d) => ({ dial: full(d) })) : []), { dial: full(more[`a${i}`]) }); }
   if (sh.show === 'text') for (const [k, name, rest] of says) if (!sh.ins.some((i) => i.id === k && i.t === 't')) l.push({ shade: 'say', id: k, name, rows: 1, say: [k, rest ?? ''] });
   for (const i of ins) { if (!i.fold) { l.push(...own(i)); continue; } if (done.has(i.fold)) continue; done.add(i.fold); const id = `fold:${i.fold}`, mine = ins.filter((q) => q.fold === i.fold), on = open.has(id), dials = mine.flatMap((q) => sockDials(sh.id, q)); l.push({ shade: 'fold', id, name: i.fold, rows: 1, open: on, dials, holds: mine.map((q) => q.id), used: mine.some((q) => !!wireOf(n, q.id)) || dials.some(used) }); if (on) l.push(...mine.flatMap(own)); }
-  return l;
+  return l.map((x) => (x.dial ? ({ ...x, dial: { ...x.dial, name: wordOfDial(x.dial.id, x.dial.name) } } as Line) : 'shade' in x && x.shade !== 'out' ? { ...x, name: wordFor(sh.id, x.id, x.name) } : x));
 };
 /** How far down the socket of a shader node is. */
 export const sockTop = (l: Line[], id: string, out = false) => { let y = 0; for (const x of l) { if (isShade(x) ? (out ? x.shade === 'out' && x.id === id : (x.shade === 'in' && x.id === id) || (x.shade === 'fold' && !x.open && x.holds!.includes(id))) : !out && !!x.dial && 'sock' in x && x.sock?.id === id) return y + ROW / 2; y += (x.dial ? 1 : x.rows) * ROW; } return -1; };

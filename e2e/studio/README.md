@@ -23,6 +23,7 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 | `synth-logic` | The sound engine by itself: pitch, time, levels, clicks, every instrument, preset and effect |
 | `library` | Every sound of the library: silence, clipping, clicks, and that it goes round without a seam |
 | `songs` | The finished songs, and clips that are worked out ahead |
+| `ahead` | Big songs on devices that cannot keep up: made ahead of the playhead, jumps, changes, loops, long recordings, little memory. The kinds of sounds in the Library on a phone |
 | `lines` | Timelines inside timelines: making, opening, taking apart, saving, the finished film, 14 deep |
 | `old` | Films from old cameras and editors: DivX, Xvid, ProRes, ADPCM sound |
 | `shell` | The page around a studio: full screen, panels, menus |
@@ -44,3 +45,5 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 Most run at three sizes: desktop, phone upright, phone sideways.
 
 Helpers: `kit.ts` opens a studio and reads it from inside (`window.S()` the video, `window.A()` the sound). `films.ts` makes the test films, so nothing is downloaded. `sound.ts` measures level, pitch and loudness. `files.ts` saves a project as a file. `designs.ts` opens a design studio and reads what is drawn.
+
+`node e2e/studio/phone-speed.mjs <address> <how many times slower> [song]` plays the finished songs start to end in a browser held back to the speed of a phone and counts the sound that is lost. It needs Linux and root, so it does not run on GitHub.

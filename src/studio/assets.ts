@@ -1,4 +1,4 @@
-import { openPdfJsDocument } from '../utils/pdfCore';
+import type { openPdfJsDocument } from '../utils/pdfCore';
 import { uid } from './model';
 
 type PdfDoc = Awaited<ReturnType<typeof openPdfJsDocument>>;
@@ -8,7 +8,7 @@ export const assets = new Map<string, Asset>();
 export const newCanvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 export const ctx2d = (c: HTMLCanvasElement) => c.getContext('2d', { willReadFrequently: true })!;
 export function addCanvas(canvas: HTMLCanvasElement, name: string, id = uid('a')): Asset { const a: Asset = { id, name, kind: 'image', canvas, w: canvas.width, h: canvas.height }; assets.set(id, a); return a; }
-export async function addPdf(bytes: Uint8Array, name: string, id = uid('a')): Promise<Asset> { const pdf = await openPdfJsDocument(bytes.slice()); const a: Asset = { id, name, kind: 'pdf', bytes, pdf, w: 0, h: 0 }; assets.set(id, a); return a; }
+export async function addPdf(bytes: Uint8Array, name: string, id = uid('a')): Promise<Asset> { const { openPdfJsDocument: read } = await import('../utils/pdfCore'), pdf = await read(bytes.slice()); const a: Asset = { id, name, kind: 'pdf', bytes, pdf, w: 0, h: 0 }; assets.set(id, a); return a; }
 export const cloneCanvas = (src: HTMLCanvasElement) => { const c = newCanvas(src.width, src.height); ctx2d(c).drawImage(src, 0, 0); return c; };
 
 /* Rendered source pages, re-rasterised as you zoom in. */

@@ -29,6 +29,7 @@ const frames = async (v: HTMLVideoElement, w: number, h: number, duration: numbe
 };
 /** The row of small frames for a file from a stored project. */
 export async function stripOf(a: Asset): Promise<Asset['strip']> {
+  if (a.kind === 'mesh') return undefined;
   if (a.design) return (await import('./design')).facts(a.design).strip;
   if (a.kind === 'image') { const img = new Image(), ready = once(img, 'load'); img.src = a.url; await ready; const c = small(img, a.w, a.h, 240); return { image: c, count: 1, w: c.width, h: c.height }; }
   return frames(await openVideo(a.url), a.w, a.h, a.duration);

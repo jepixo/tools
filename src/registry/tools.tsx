@@ -30,6 +30,7 @@ const ReadAloudTool = lazyTool(() => import('../tools/pdf/Aloud'), 'ReadAloudToo
 const PdfCompareTool = lazyTool(() => import('../tools/pdf/Compare'), 'PdfCompareTool');
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
+const Solid3DTool = lazyTool(() => import('../tools/video/mesh/Solid3DTool'), 'Solid3DTool');
 const ImageStudio = lazyTool(loadImageStudio, 'ImageStudio');
 const TrimTool = lazyTool(() => import('../tools/audio/small/Trim'), 'TrimTool');
 const JoinTool = lazyTool(() => import('../tools/audio/small/Join'), 'JoinTool');
@@ -226,6 +227,18 @@ export const TOOLS: ToolDefinition[] = [
     accepts: ['video', 'image', 'audio'],
     popular: true,
     component: Object.assign(VideoStudioTool, { studio: true }),
+  },
+  {
+    id: '3d-studio',
+    slug: '3d-studio',
+    name: '3D Studio',
+    category: 'Video',
+    categories: ['Video', 'Images'],
+    description: 'Model, rig, animate and render in 3D: mesh editing, modifiers, materials, bones, cameras, simulations & a node graph',
+    keywords: ['3d studio', '3d', '3d modeling', '3d modelling', '3d animation', 'mesh editor', 'rigging', 'armature', 'vfx', 'render 3d', 'uv unwrap', 'low poly', '3d scene', 'cgi'],
+    phrases: ['open 3d studio', 'make a 3d model', 'animate in 3d', 'rig a character'],
+    popular: true,
+    component: Object.assign(Solid3DTool, { studio: true }),
   },
 
   // ================= SMALL VIDEO TOOLS =================

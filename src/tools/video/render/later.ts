@@ -8,7 +8,7 @@ import { boxRows, cardSize, KEPT } from './cards';
 /** What a ray finds out about the things it meets: all looks that follow rays use this. */
 export const ways = (at: Sight): Record<string, Val> => { const { x, y, z, tall } = at.view; return { AX: x.map((q) => q * tall * at.wide), AY: y.map((q) => q * tall), AZ: z }; };
 /** Whether a thing needs the closer look that fabric gets. */
-export const isCloth = (t: Scene['things'][number]) => (t.stuff.weave ?? 5) !== 5 || !!t.stuff.crease || (t.stuff.fuzz ?? 0) > 0 || !!t.stuff.back || !!t.stuff.print || !!t.stuff.hem || !!t.stuff.net;
+export const isCloth = (t: Scene['things'][number]) => (t.stuff.weave ?? 5) !== 5 || !!t.stuff.crease || (t.stuff.fuzz ?? 0) > 0 || !!t.stuff.back || (!!t.stuff.print && !t.stuff.print.plain) || !!t.stuff.hem || !!t.stuff.net;
 /** Things that light goes through and is bent by, and all that gather light into bright lines. */
 export const bends = (t: Thing) => (t.stuff.clear ?? 0) > 0.5 && !t.flat && !t.catch, throws = (t: Thing) => !t.catch && !t.flat && (bends(t) || ((t.stuff.metal ?? 0) > 0.5 && t.stuff.rough < 0.42 && !isCloth(t)));
 /** Whether a clear thing keeps light off what is behind it, because that light is gathered and put back where it lands. */

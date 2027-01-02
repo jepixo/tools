@@ -6,6 +6,9 @@ import { SHADERS, shadeDials, shaderOf } from './shaders';
 import type { Group } from './shade';
 import type { Baked } from './fire/fires';
 import type { Face } from './group';
+import type { Bone } from './mesh/bones';
+import type { Mesh } from './mesh/mesh';
+import { ownDial } from './mesh/nodes';
 
 /** Colour corrections one after the other, as on a colourist's page. Each one works on what the one before it made. */
 export type Pt = [number, number];
@@ -31,7 +34,7 @@ export interface ColourNode {
 }
 /** What only shader nodes have. */
 export interface ColourNode {
-  /** A shader node shows its picture. */ seen?: boolean; /** Which shader node it is. */ op?: string; /** What is wired into its inputs: `node` or `node:output`. */ ins?: Record<string, string>; /** Its own words: names, texts, code. */ say?: Record<string, string>; /** The output the finished picture leaves from, and the one that cuts it. */ port?: string; cutPort?: string; /** Shader nodes that were put together to be worked out at once. Never saved. */ group?: Group; /** The pictures of a fire that were made ahead. */ baked?: Baked;
+  /** A shader node shows its picture. */ seen?: boolean; /** Which shader node it is. */ op?: string; /** What is wired into its inputs: `node` or `node:output`. */ ins?: Record<string, string>; /** Its own words: names, texts, code. */ say?: Record<string, string>; /** The output the finished picture leaves from, and the one that cuts it. */ port?: string; cutPort?: string; /** Shader nodes that were put together to be worked out at once. Never saved. */ group?: Group; /** The pictures of a fire that were made ahead. */ baked?: Baked; /** A mesh that was changed by hand. */ mesh?: Mesh; /** The bones of a skeleton. */ bones?: Bone[];
 }
 export interface Shape { t: number; p: Pt[] }
 /** What can change its form over time: curves, the simple outline, and shapes of a drawn mask. */
@@ -84,7 +87,7 @@ const ROTO: Record<string, Dial> = { soft: d('soft', 'Softness', 0, 1, 0, pct), 
 export const ROTO_IDS = Object.keys(ROTO);
 let BY: Map<string, Dial>;
 /** The slider behind an id. Shapes of a drawn mask have theirs under `r.<shape>.`. */
-const dialBy = (id: string): Dial => (id.startsWith('r.') ? ROTO[id.slice(id.lastIndexOf('.') + 1)] : (BY ??= new Map([...NODE_DIALS, ...HDR, ...WARP, ...FX_DIALS, ...Object.values(OP_DIALS).flat(), ...SOURCE_DIALS, ...NUM_DIALS, ...KNOBS, ...SHADERS.flatMap((x) => shadeDials(x.id))].map((x) => [x.id, x]))).get(id)!);
+export const dialBy = (id: string): Dial => (/^[bk]\./.test(id) ? ownDial(id) : id.startsWith('r.') ? ROTO[id.slice(id.lastIndexOf('.') + 1)] : (BY ??= new Map([...NODE_DIALS, ...HDR, ...WARP, ...FX_DIALS, ...Object.values(OP_DIALS).flat(), ...SOURCE_DIALS, ...NUM_DIALS, ...KNOBS, ...SHADERS.flatMap((x) => shadeDials(x.id))].map((x) => [x.id, x]))).get(id)!);
 /** Joins what comes in, instead of changing a picture. */
 /** A dot that was given something to do is drawn as a full node again. */
 export const isDot = (n: ColourNode) => !!n.dot && !n.kind && !n.fx && !n.window && !n.key && !n.lut && !n.mask && !n.curves && !Object.keys(n.v).length;

@@ -6,6 +6,8 @@ import { doors, facing, inner, isGroup, standIn } from './group';
 
 /** The wires between colour nodes. A list without wires is a plain row, each node after the one before it. */
 export const IN = 'in', MOST = 128;
+/** How many nodes count towards that. Things in space do not: each is drawn once, however many there are. */
+export const crowd = (l: ColourNode[]) => l.reduce((n, x) => n + (x.kind === 'shade' && /3d$|^geo|^firelamp$/.test(x.op ?? '') ? 0 : 1), 0);
 /** A list with every wire written out, sorted so that nodes come after what they need. */
 export interface Wired extends ColourNode { from: string[] }
 /** Where a wire ends: the picture, the mask, or one of the inputs of a shader node. */

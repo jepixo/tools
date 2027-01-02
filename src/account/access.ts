@@ -4,7 +4,7 @@ import { load, useAccount } from './account';
 import { CloudError, request } from './cloud';
 
 /** The studios themselves. The single-purpose tools built on the same engine stay free. */
-export const PAID = new Set(['unified-studio', 'pdf-studio', 'image-studio', 'vector-studio', 'audio-studio', 'video-studio', 'document-studio', 'sheet-studio', 'slides-studio']);
+export const PAID = new Set(['unified-studio', 'pdf-studio', 'image-studio', 'vector-studio', 'audio-studio', 'video-studio', '3d-studio', 'document-studio', 'sheet-studio', 'slides-studio']);
 /** Always on, except on this computer in a build or a dev server told otherwise, so that tests can reach the studios. */
 export const LOCK = !!(window as { __jpxoLock?: boolean }).__jpxoLock || !(import.meta.env.VITE_STUDIO_LOCK === 'off' && location.hostname === 'localhost');
 
