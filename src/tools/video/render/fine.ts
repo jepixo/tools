@@ -5,7 +5,7 @@ import type { Pieces } from './fine.worker';
  *  Until the pieces are there, and while somebody still works on the net, all of it is drawn. */
 export const DENSE = 150_000;
 const SAY = 16;
-export interface Fine { pieces: Pieces; /** Few triangles, for rays and for light from the sky. */ low: Net; /** Which net it was made of. */ made: number; moved: number; /** How far the coarse one may be off, in the net's own size. */ off: number }
+export interface Fine { pieces: Pieces; /** The same points, in the order that suits the pieces. */ net: Net; /** Few triangles, for rays and for light from the sky. */ low: Net; /** Which net it was made of. */ made: number; moved: number; /** How far the coarse one may be off, in the net's own size. */ off: number }
 interface Job { made: number; moved: number; since: number; asked: boolean; done?: Fine; wrong?: boolean }
 const jobs = new WeakMap<Uint32Array, Job>(); let worker: Worker | undefined, last = 0, open_ = 0; const waits = new Map<number, (p?: Pieces) => void>();
 /** Whether any net is still being cut. */ export const cutting = () => open_ > 0;
@@ -20,11 +20,12 @@ export const fineOf = (n: Net, now: number, wait = 700): Fine | undefined => {
 /** For whoever has the pieces already. */
 export const keepFine = (n: Net, p: Pieces) => { jobs.set(n.tris, { made: n.made, moved: n.moved, since: 0, asked: true, done: fineFrom(n, p) }); };
 export const fineFrom = (n: Net, pieces: Pieces): Fine => {
+  const sort = (x: Float32Array, k: number) => { const { order } = pieces, o = new Float32Array(order.length * k); for (let i = 0; i < order.length; i++) for (let e = 0; e < k; e++) o[i * k + e] = x[order[i] * k + e]; return o; }; n = { ...n, x: sort(n.x, 4), face: sort(n.face, 4), ...(n.uv && { uv: sort(n.uv, 2) }), tris: pieces.tris };
   const to = new Map<number, number>(), t: number[] = [], e = pieces.off; for (const p of pieces.low) { let v = to.get(p); if (v === undefined) to.set(p, (v = to.size)); t.push(v); }
   const x = new Float32Array(to.size * 4), face = new Float32Array(to.size * 4), uv = n.uv && new Float32Array(to.size * 2); for (const [from, i] of to) { x.set(n.x.subarray(from * 4, from * 4 + 4), i * 4); face.set(n.face.subarray(from * 4, from * 4 + 4), i * 4); uv?.set(n.uv!.subarray(from * 2, from * 2 + 2), i * 2); }
   // Drawn in by as much as it is off, so that no ray that starts on the fine surface starts inside the coarse one.
   const way = new Float32Array(to.size * 3); for (let i = 0; i < t.length; i += 3) { const [a, b, c] = [t[i] * 4, t[i + 1] * 4, t[i + 2] * 4], u = [0, 1, 2].map((e) => x[b + e] - x[a + e]), v = [0, 1, 2].map((e) => x[c + e] - x[a + e]), q = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], out = q[0] * face[a] + q[1] * face[a + 1] + q[2] * face[a + 2] < 0 ? -1 : 1; for (const p of [a, b, c]) for (let k = 0; k < 3; k++) way[(p / 4) * 3 + k] += q[k] * out; } for (let i = 0; i < to.size; i++) { const l = Math.hypot(way[i * 3], way[i * 3 + 1], way[i * 3 + 2]) || 1; for (let k = 0; k < 3; k++) x[i * 4 + k] -= (way[i * 3 + k] / l) * e; }
-  return { pieces, low: { x, face, ...(uv && { uv }), tris: Uint32Array.from(t), made: 1, moved: 0 }, made: n.made, moved: n.moved, off: e };
+  return { pieces, net: n, low: { x, face, ...(uv && { uv }), tris: Uint32Array.from(t), made: 1, moved: 0 }, made: n.made, moved: n.moved, off: e };
 };
 /** What is looked at from where. Without an eye, everything is as far off as `off` says, in metres. */
 export interface Glance { eye?: V3; /** Points of the screen for a metre that is a metre away, divided by how many points it may be off. */ k: number; off?: number; /** Six planes of what is seen, four numbers each. */ sides?: Float32Array }

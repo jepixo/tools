@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { IconArrowBackUp, IconArrowForwardUp, IconArrowsMaximize, IconArrowsMinimize, IconX } from '@tabler/icons-react';
 import { useI18n } from '../../i18n';
 import { cx } from '../../ui';
@@ -10,6 +10,7 @@ import type { Editor } from './panes';
 /** A phone on its side: the picture in the middle, the actions in a narrow column on the left, the tools on the right and the timeline over the full width below. An editor opens in place of the tools; a `big` one takes the full height. The edge above the timeline can be dragged. */
 export const Sideways: React.FC<{ editors: Record<string, Editor>; view: View; main: string; line: string; open: string; onClose: () => void; big: boolean; undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; /** The row above the tools. */ head: React.ReactNode; keys: React.ReactNode; /** Stays under an open editor. */ strip?: React.ReactNode; /** The slider in hand, over the timeline while an editor is open. */ now?: React.ReactNode; /** A slim timeline for an editor that fills the screen. */ slim?: React.ReactNode; /** Before the tools of the open editor. */ crumb?: React.ReactNode }> = ({ editors, view, main, line, open, onClose, big, undo, redo, canUndo, canRedo, head, keys, strip, now, slim, crumb }) => {
   const { t } = useI18n(), box = useRef<HTMLDivElement>(null), low = useRef<HTMLDivElement>(null), from = useRef<{ y: number; share: number } | null>(null), [share, setShare] = useState(0.56), [full, setFull] = useState(false), whole = full && !!open;
+  const roomy = !!editors[open]?.full; useEffect(() => { if (roomy) setFull(true); }, [open, roomy]);
   const { w, h } = useSize(low), L = editors[line], props = view(line, w, h), put = (v: number) => setShare(clamp(v, 0.36, 0.76)), drop = () => { from.current = null; };
   return (
     <div ref={box} className={cx('sw', big && !!open && 'is-big', whole && 'is-full')} style={{ '--top': `${share * 100}%` } as React.CSSProperties}>
