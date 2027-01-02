@@ -9,6 +9,15 @@ Digital clay in the browser, at `/sculpt-studio`. All of it is in `src/tools/vid
 - `engine.ts` reads the memory without copying. Views on it are never kept, since it can grow with every call.
 - All copies of a mark are gathered before the first one moves anything. So both sides stay the same to the last digit.
 
+## What keeps it fast on weak devices
+- A brush looks at each point once: `owners` in `mesh.c` lists the points of every block, and distances are worked out four at a time. Before, each point came up once for every face round it.
+- After a mark, `freshen` goes through the faces of the blocks the brush has reached and adds their normals up at the points that moved. Only points at the rim go round their faces one by one. Boxes are made tight every eighth mark, and may be a little large in between, which changes nothing but how much is looked at.
+- Smoothing looks up who is next to whom once, however often it goes round.
+- `seen` gives blocks that face the eye and blocks that look away as a whole. The second half is only drawn when the picture stays, or when the card says that some of it shows (a hole, or from inside). It asks every eighth picture while something moves.
+- Keeping a sculpt is done array by array with the page alive in between, and things that were not touched are not written anew. The larger the sculpt, the longer the hand has to rest first.
+- Levels and things that are not in hand give back the room a stroke needs (40 bytes a point), and undo takes less where the device says it has little memory.
+- `e2e/studio/sculpt-logic.spec.ts` holds the new ways against the slow ones: light and boxes after every brush, and that no face that looks at the eye is left out.
+
 ## The table (`desk.ts`), the hand (`hand.ts`) and the eye (`draw.ts`)
 - The desk knows things, the brush and what was done. A stroke is kept as the points it touched, everything that changes the net as a whole copy.
 - A level that nothing was done on since one came up to it goes back down without a trace. Without that, taking something back on a coarse level moved the points round it a little.
