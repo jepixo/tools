@@ -80,7 +80,7 @@ const keep = (key: string, make: () => Mesh): Mesh => { const had = made.get(key
 export interface Dense { /** Changes when the mesh does. */ is: string; net: Net; mesh?: () => Mesh | undefined; /** How many faces. */ many: number }
 let dense: ((asset: string) => Dense | undefined) | undefined; export const denseBy = (f: typeof dense) => { dense = f; }; export const denseOf = (n?: ColourNode) => (n?.op === 'mesh3d' && n.asset ? dense?.(n.asset) : undefined);
 /** Where a thing stands, with everything it hangs on. */
-export const matrixOf = (pos: V3, turn: V3, size: V3): M34 => { const [a, b, c] = turnedBy(turn); return Float64Array.from([a[0] * size[0], a[1] * size[0], a[2] * size[0], b[0] * size[1], b[1] * size[1], b[2] * size[1], c[0] * size[2], c[1] * size[2], c[2] * size[2], ...pos]); };
+export const matrixOf = (pos: V3, turn: V3, size: V3): M34 => { const [a, b, c] = turnedBy(turn); const m = new Float64Array(12), [x, y, z] = size; m[0] = a[0] * x; m[1] = a[1] * x; m[2] = a[2] * x; m[3] = b[0] * y; m[4] = b[1] * y; m[5] = b[2] * y; m[6] = c[0] * z; m[7] = c[1] * z; m[8] = c[2] * z; m[9] = pos[0]; m[10] = pos[1]; m[11] = pos[2]; return m; };
 /** The matrix that looks from one place at another. Z points away from what is looked at when `back`. */
 const looking = (at: V3, to: V3, back: boolean): [V3, V3, V3] => { const d = unit(sub(to, at)), z: V3 = back ? [-d[0], -d[1], -d[2]] : d, x0 = cross([0, 1, 0], z), x = len(x0) > 1e-6 ? unit(x0) : [1, 0, 0] as V3; return [x, cross(z, x), z]; };
 /** Ready-made things stand on their foot and are turned round their middle, which is this much higher. */
