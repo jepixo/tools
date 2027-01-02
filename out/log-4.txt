@@ -1,0 +1,84 @@
+Running 106 tests using 2 workers
+············T
+::error file=e2e/studio/desks.spec.ts,title=[e2e] › e2e/studio/desks.spec.ts%3A37%3A1 › a file from the home page gets a project of its own::  1) [e2e] › e2e/studio/desks.spec.ts:37:1 › a file from the home page gets a project of its own ───%0A    Test timeout of 60000ms exceeded.
+::error file=e2e/studio/desks.spec.ts,title=[e2e] › e2e/studio/desks.spec.ts%3A37%3A1 › a file from the home page gets a project of its own,line=40,col=70::  1) [e2e] › e2e/studio/desks.spec.ts:37:1 › a file from the home page gets a project of its own ───%0A    Error: locator.click: Test timeout of 60000ms exceeded.%0A    Call log:%0A      - waiting for getByRole('button', { name: 'Edit the image' }).first()%0A%0A%0A      38 |   await enter(page, 'image-studio'); await add(page); await saved(page); const first = await on(page); await page.goto('/#/');%0A      39 |   await dropOn(page, 'body', { name: 'photo.png', type: 'image/png', bytes: await fs.readFile(file('photo.png')) });%0A    > 40 |   await page.getByRole('button', { name: 'Edit the image' }).first().click(); await expect(page.locator('.ms')).toBeVisible();%0A         |                                                                      ^%0A      41 |   await expect.poll(async () => (await on(page)).length).toBe(1); expect((await on(page))[0][0]).not.toBe(first[0][0]); await saved(page); await expect(await cards(page)).toHaveCount(2);%0A      42 | });%0A      43 | test('each studio has projects of its own', async ({ page }) => {%0A        at /home/runner/work/tools/tools/e2e/studio/desks.spec.ts:40:70
+··································································F
+::error file=e2e/studio/reopen.spec.ts,title=[e2e] › e2e/studio/reopen.spec.ts%3A86%3A1 › a picture beside a sound does not count in the audio studio,line=89,col=361::  2) [e2e] › e2e/studio/reopen.spec.ts:86:1 › a picture beside a sound does not count in the audio studio %0A    Error: expect(locator).toHaveCount(expected) failed%0A%0A    Locator:  locator('.pj-card')%0A    Expected: 1%0A    Received: 0%0A    Timeout:  30000ms%0A%0A    Call log:%0A      - Expect "toHaveCount" locator('.pj-card') with timeout 30000ms%0A      - waiting for locator('.pj-card')%0A        63 × locator resolved to 0 elements%0A           - unexpected value "0"%0A%0A%0A      87 |   await attach(page, sound('one.wav', 440)); await tap(page, 'audio studio'); await has(page, 1, 0); await work(page, 'audio', -4); await home(page); await attach(page, file('photo.png')); await tap(page, 'audio studio'); await has(page, 1, -4); await projects(page, 1);%0A      88 |   // With the sound gone and only the picture there, the projects are shown instead of an empty desk.%0A    > 89 |   await home(page, 'files'); await page.getByRole('button', { name: 'Remove one.wav' }).click(); await page.waitForTimeout(800); await home(page); await page.locator('.toolbox').click(); await page.locator('.sheet-studios .sheet-row').filter({ hasText: /^Audio/ }).click(); await expect(page).toHaveURL(/audio-studio$/); await expect(page.locator('.pj-card')).toHaveCount(1, LONG);%0A         |                                                                                                                                                                                                                                                                                                                                                                         ^%0A      90 | });%0A      91 | test('a renamed project keeps its name and is found', async ({ page }) => {%0A      92 |   await attach(page, sound('one.wav', 440)); await tap(page, 'audio studio'); await has(page, 1, 0); await work(page, 'audio', -4); await home(page); await tap(page, 'audio studio'); await has(page, 1, -4);%0A        at /home/runner/work/tools/tools/e2e/studio/reopen.spec.ts:89:361
+················F
+::error file=e2e/studio/reopen.spec.ts,title=[e2e] › e2e/studio/reopen.spec.ts%3A110%3A1 › a picture in the image studio leaves the workspace%2C and the design stays in the list,line=111,col=303::  3) [e2e] › e2e/studio/reopen.spec.ts:110:1 › a picture in the image studio leaves the workspace, and the design stays in the list %0A    Error: expect(locator).toHaveCount(expected) failed%0A%0A    Locator:  locator('.pj-card')%0A    Expected: 1%0A    Received: 0%0A    Timeout:  30000ms%0A%0A    Call log:%0A      - Expect "toHaveCount" locator('.pj-card') with timeout 30000ms%0A      - waiting for locator('.pj-card')%0A        63 × locator resolved to 0 elements%0A           - unexpected value "0"%0A%0A%0A      109 | });%0A      110 | test('a picture in the image studio leaves the workspace, and the design stays in the list', async ({ page }) => {%0A    > 111 |   await attach(page, file('photo.png')); await tap(page, 'image studio'); await projects(page, 1); await saved(page); await home(page, 'files'); await expect(page.getByRole('button', { name: 'Remove photo.png' })).toHaveCount(0); await tap(page, 'image studio'); await expect(page.locator('.pj-card')).toHaveCount(1, LONG);%0A          |                                                                                                                                                                                                                                                                                                               ^%0A      112 |   // Handed over once more it is a new design, as before.%0A      113 |   await home(page); await attach(page, file('photo.png')); await tap(page, 'image studio'); await projects(page, 2);%0A      114 | });%0A        at /home/runner/work/tools/tools/e2e/studio/reopen.spec.ts:111:303
+·········
+  1) [e2e] › e2e/studio/desks.spec.ts:37:1 › a file from the home page gets a project of its own ───
+    Test timeout of 60000ms exceeded.
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Edit the image' }).first()
+      38 |   await enter(page, 'image-studio'); await add(page); await saved(page); const first = await on(page); await page.goto('/#/');
+      39 |   await dropOn(page, 'body', { name: 'photo.png', type: 'image/png', bytes: await fs.readFile(file('photo.png')) });
+    > 40 |   await page.getByRole('button', { name: 'Edit the image' }).first().click(); await expect(page.locator('.ms')).toBeVisible();
+         |                                                                      ^
+      41 |   await expect.poll(async () => (await on(page)).length).toBe(1); expect((await on(page))[0][0]).not.toBe(first[0][0]); await saved(page); await expect(await cards(page)).toHaveCount(2);
+      42 | });
+      43 | test('each studio has projects of its own', async ({ page }) => {
+        at /home/runner/work/tools/tools/e2e/studio/desks.spec.ts:40:70
+    Error Context: test-results/studio-desks-a-file-from-t-925aa-e-gets-a-project-of-its-own-e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-desks-a-file-from-t-925aa-e-gets-a-project-of-its-own-e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-desks-a-file-from-t-925aa-e-gets-a-project-of-its-own-e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  2) [e2e] › e2e/studio/reopen.spec.ts:86:1 › a picture beside a sound does not count in the audio studio 
+    Error: expect(locator).toHaveCount(expected) failed
+    Locator:  locator('.pj-card')
+    Expected: 1
+    Received: 0
+    Timeout:  30000ms
+    Call log:
+      - Expect "toHaveCount" locator('.pj-card') with timeout 30000ms
+      - waiting for locator('.pj-card')
+        63 × locator resolved to 0 elements
+           - unexpected value "0"
+      87 |   await attach(page, sound('one.wav', 440)); await tap(page, 'audio studio'); await has(page, 1, 0); await work(page, 'audio', -4); await home(page); await attach(page, file('photo.png')); await tap(page, 'audio studio'); await has(page, 1, -4); await projects(page, 1);
+      88 |   // With the sound gone and only the picture there, the projects are shown instead of an empty desk.
+    > 89 |   await home(page, 'files'); await page.getByRole('button', { name: 'Remove one.wav' }).click(); await page.waitForTimeout(800); await home(page); await page.locator('.toolbox').click(); await page.locator('.sheet-studios .sheet-row').filter({ hasText: /^Audio/ }).click(); await expect(page).toHaveURL(/audio-studio$/); await expect(page.locator('.pj-card')).toHaveCount(1, LONG);
+         |                                                                                                                                                                                                                                                                                                                                                                         ^
+      90 | });
+      91 | test('a renamed project keeps its name and is found', async ({ page }) => {
+      92 |   await attach(page, sound('one.wav', 440)); await tap(page, 'audio studio'); await has(page, 1, 0); await work(page, 'audio', -4); await home(page); await tap(page, 'audio studio'); await has(page, 1, -4);
+        at /home/runner/work/tools/tools/e2e/studio/reopen.spec.ts:89:361
+    Error Context: test-results/studio-reopen-a-picture-be-4faa4-t-count-in-the-audio-studio-e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-reopen-a-picture-be-4faa4-t-count-in-the-audio-studio-e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-reopen-a-picture-be-4faa4-t-count-in-the-audio-studio-e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  3) [e2e] › e2e/studio/reopen.spec.ts:110:1 › a picture in the image studio leaves the workspace, and the design stays in the list 
+    Error: expect(locator).toHaveCount(expected) failed
+    Locator:  locator('.pj-card')
+    Expected: 1
+    Received: 0
+    Timeout:  30000ms
+    Call log:
+      - Expect "toHaveCount" locator('.pj-card') with timeout 30000ms
+      - waiting for locator('.pj-card')
+        63 × locator resolved to 0 elements
+           - unexpected value "0"
+      109 | });
+      110 | test('a picture in the image studio leaves the workspace, and the design stays in the list', async ({ page }) => {
+    > 111 |   await attach(page, file('photo.png')); await tap(page, 'image studio'); await projects(page, 1); await saved(page); await home(page, 'files'); await expect(page.getByRole('button', { name: 'Remove photo.png' })).toHaveCount(0); await tap(page, 'image studio'); await expect(page.locator('.pj-card')).toHaveCount(1, LONG);
+          |                                                                                                                                                                                                                                                                                                               ^
+      112 |   // Handed over once more it is a new design, as before.
+      113 |   await home(page); await attach(page, file('photo.png')); await tap(page, 'image studio'); await projects(page, 2);
+      114 | });
+        at /home/runner/work/tools/tools/e2e/studio/reopen.spec.ts:111:303
+    Error Context: test-results/studio-reopen-a-picture-in-44441-he-design-stays-in-the-list-e2e/error-context.md
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/studio-reopen-a-picture-in-44441-he-design-stays-in-the-list-e2e/trace.zip
+    Usage:
+        npx playwright show-trace test-results/studio-reopen-a-picture-in-44441-he-design-stays-in-the-list-e2e/trace.zip
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  3 failed
+    [e2e] › e2e/studio/desks.spec.ts:37:1 › a file from the home page gets a project of its own ────
+    [e2e] › e2e/studio/reopen.spec.ts:86:1 › a picture beside a sound does not count in the audio studio 
+    [e2e] › e2e/studio/reopen.spec.ts:110:1 › a picture in the image studio leaves the workspace, and the design stays in the list 
+  103 passed (8.6m)
+::notice title=🎭 Playwright Run Summary::  3 failed%0A    [e2e] › e2e/studio/desks.spec.ts:37:1 › a file from the home page gets a project of its own ────%0A    [e2e] › e2e/studio/reopen.spec.ts:86:1 › a picture beside a sound does not count in the audio studio %0A    [e2e] › e2e/studio/reopen.spec.ts:110:1 › a picture in the image studio leaves the workspace, and the design stays in the list %0A  103 passed (8.6m)
