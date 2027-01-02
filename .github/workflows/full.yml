@@ -1,0 +1,36 @@
+name: All tests (scratch branch, never merged)
+on:
+  push:
+    branches: ['merge-check-*']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+env:
+  E2E_CHANNEL: chrome
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck && npm run i18n:check && npm run build && npm run test:worker
+      - run: npm ci && npm run build
+        working-directory: docs
+      - run: node scripts/assemble-site.mjs
+      - run: npx --yes wrangler@4.177.0 deploy --dry-run
+      - run: find site -type f -size +20M | head; find site -type f | wc -l; du -sh site
+  all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy: { fail-fast: false, matrix: { part: [1] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run test:e2e -- e2e/audio.spec.ts e2e/small-audio.spec.ts e2e/studio/ahead.spec.ts e2e/studio/silence.spec.ts e2e/studio/songs.spec.ts e2e/studio/making.spec.ts 2>&1 | grep -v WebServer | tee log.txt | tail -400
+        shell: bash
