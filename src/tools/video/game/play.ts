@@ -1,4 +1,6 @@
 import { opt, plain, reader } from '../fire/nodes';
+import { flatIn } from '../render/flats';
+import { playsOf } from '../mesh/sprite';
 import { isGroup, undone } from '../group';
 import { degreesOf, footOf, mapOf, worldOf, type List } from '../mesh/nodes';
 import { calledOf, everythingIn } from '../mesh/work';
@@ -90,6 +92,7 @@ export class Game implements Play {
   private note(o: GNode3, t: Trans) { const u = o.$up, here = u instanceof GNode3 && u !== this.root && u.$id ? (this.whole(u).affine_inverse().$op('*', t) as Trans) : t, e = this.edits.get(o.$id) ?? {}; this.edits.set(o.$id, { ...e, pos: here.origin, turn: here.basis.orthonormalized() }); }
   sizeOf(o: GNode3): V3 { const e = this.edits.get(o.$id)?.size; if (e) return e; const n = o.$id ? this.live(o.$id) : undefined; return n?.op === 'object3d' && opt(n, 'kind') === 8 ? vec(reader(mapOf(this.l)).v(n, 'scale')) : o.$big; } resize(o: GNode3, v: V3) { o.$big = v; if (!o.$id) return; this.edits.set(o.$id, { ...this.edits.get(o.$id), size: v }); this.touch(o); }
   touch(o: GNode3) { if (!o.$id) return; if (o.$seen) this.hidden.delete(o.$id); else this.hidden.add(o.$id); this.version++; /* One that was switched off in the scene is in the world from now on. */ if (o.$seen && !this.back.has(o.$id) && mapOf(this.raw.nodes ?? []).get(o.$id)?.off) { this.back.add(o.$id); later(() => { if (o.$gone) return; this.l = this.run.fresh(); this.run.join(this.l, [o.$id]); }); } } moved() { this.version++; }
+  /** The movements of a sprite by their names, which one a script asked for, and asking for one. */ movesOf(o: GNode3): string[] { const n = this.live(o.$id), g = n && flatIn(this.l, n); return g ? playsOf(g).map((p) => p.n) : []; } moving(o: GNode3): string { const k = this.edits.get(o.$id)?.dials?.['s.object3d.play']; return k ? this.movesOf(o)[k - 1] ?? '' : ''; } moves(o: GNode3, name: string) { const l = this.movesOf(o), k = l.indexOf(name) + 1; if (name && !k) throw new Fault(l.length ? `${o.name} has no movement called ${name}. It has ${l.join(', ')}` : `${o.name} is no sprite with movements`); if (this.moving(o) === name) return; this.dials(o.$id, { 's.object3d.play': k, 's.object3d.since': this.asked }); }
   /** Reads or turns a slider by its own name. */ number(o: GNode3, k: string, or: number, v?: number): number { const n = this.live(o.$id); if (!n) return or; const d = dialId(n.op!, k); if (v === undefined) return this.edits.get(o.$id)?.dials?.[d] ?? nodeValue(n, d) ?? or; this.dials(o.$id, { [d]: v }); return v; }
   private dials(id: string, v: Record<string, number>) { const e = this.edits.get(id) ?? {}; this.edits.set(id, { ...e, dials: { ...e.dials, ...v } }); this.version++; }
   /** Finds a slider by the name beside it, on a thing, on what is wired into it, or on any node of the scene. */

@@ -9,6 +9,7 @@ import { FRESH } from '../mesh/work';
 import { Screen } from './Screen';
 import { plays } from './play';
 import { SceneTabs } from './deck';
+import { DrawBody } from './Draw';
 import { ask, halt, hear, seats, start, useLive } from './live';
 import { FilesBody, FilesHead, OutBody, OutHead, SignalsBody } from './docks';
 import { begun, type Start } from './starts';
@@ -40,5 +41,5 @@ const PlayBody: React.FC<PaneProps & { guest?: boolean }> = ({ guest }) => {
   if (l.on) return <Screen key={l.on} root={s.root} files={files} reels={s.engine.reels} scene={l.scene} name={s.name} alone={s.compact} onClose={s.compact ? halt : undefined} onShow={hear} />;
   return <div className="gs-rest">{can ? <><canvas ref={view} aria-hidden="true" /><button type="button" className="gs-play" aria-label="Play the game" onClick={() => go(s)}><IconPlayerPlay size={38} /></button></> : <div className="gs-new"><h3>Nothing to play in this scene yet</h3><p>Begin with a kind of game, or add a player from the Add menu.</p><button type="button" className="ms-btn" onClick={() => ask('new')}>New game</button></div>}</div>;
 };
-const PARTS: Record<string, { Head: React.FC<PaneProps>; Body: React.FC<PaneProps> }> = { play: { Head: PlayHead, Body: PlayBody }, output: { Head: OutHead, Body: OutBody }, signals: { Head: () => null, Body: SignalsBody }, gamefiles: { Head: FilesHead, Body: FilesBody } };
+const PARTS: Record<string, { Head: React.FC<PaneProps>; Body: React.FC<PaneProps> }> = { play: { Head: PlayHead, Body: PlayBody }, output: { Head: OutHead, Body: OutBody }, signals: { Head: () => null, Body: SignalsBody }, gamefiles: { Head: FilesHead, Body: FilesBody }, gamedraw: { Head: () => null, Body: DrawBody } };
 export const GamePart: React.FC<PaneProps & { kind: string; head?: boolean }> = ({ kind, head, ...p }) => { const X = head ? PARTS[kind].Head : PARTS[kind].Body; return <X {...p} />; };

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { IconBolt, IconBox, IconBulb, IconDeviceGamepad2, IconFlame, IconPhoto, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconPlus, IconRun, IconSearch, IconSettings, IconShape, IconX } from '@tabler/icons-react';
+import { IconBolt, IconBox, IconBulb, IconDeviceGamepad2, IconFlame, IconGridDots, IconPhoto, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconPlus, IconRun, IconSearch, IconSettings, IconShape, IconX } from '@tabler/icons-react';
 import { cx } from '../../../ui';
 import { openMenu } from '../../media/Ctx';
 import { reader } from '../fire/nodes';
@@ -46,7 +46,7 @@ export const Over: React.FC<{ name: string; children: React.ReactNode; className
   const el = useRef<HTMLDialogElement>(null); useEffect(() => { const d = el.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
   return createPortal(<dialog ref={el} className={cx('gd-box ms is-3d is-game', className)} data-theme={document.querySelector('.ms.is-game')?.getAttribute('data-theme') ?? undefined} aria-label={name} onCancel={(e) => { e.preventDefault(); ask(''); }} onPointerDown={(e) => { if (e.target === e.currentTarget) ask(''); }} onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}>{children}</dialog>, document.querySelector('.ms.is-game') ?? document.body);
 };
-const ICONS: Record<string, React.ReactNode> = { Characters: <IconRun size={19} />, Physics: <IconBox size={19} />, Shapes: <IconShape size={19} />, 'Light and camera': <IconBulb size={19} />, Effects: <IconFlame size={19} />, 'Screen and sound': <IconPhoto size={19} />, Logic: <IconBolt size={19} /> };
+const ICONS: Record<string, React.ReactNode> = { Characters: <IconRun size={19} />, Physics: <IconBox size={19} />, Shapes: <IconShape size={19} />, 'Light and camera': <IconBulb size={19} />, '2D': <IconGridDots size={19} />, Effects: <IconFlame size={19} />, 'Screen and sound': <IconPhoto size={19} />, Logic: <IconBolt size={19} /> };
 const LAST = 'jpxo_game_added', lately = (): string[] => { try { return JSON.parse(localStorage.getItem(LAST) ?? '[]') as string[]; } catch { return []; } };
 const AddBox: React.FC<{ desk: Desk3 }> = ({ desk }) => {
   const s = useStudio(), [word, setWord] = useState(''), [group, setGroup] = useState(''), [at, setAt] = useState(0), old = useMemo(lately, []), groups = useMemo(() => [...new Set(ADDITIONS.map((a) => a.group))], []), list = useMemo(() => { const l = seek(word).filter((a) => !group || word || a.group === group); if (word || group) return l; const o = old.map((n) => l.find((a) => a.name === n)).filter((x): x is Addition => !!x); return [...o, ...l.filter((x) => !o.includes(x))]; }, [word, group, old]), here_ = list[Math.min(at, list.length - 1)], ul = useRef<HTMLDivElement>(null);
