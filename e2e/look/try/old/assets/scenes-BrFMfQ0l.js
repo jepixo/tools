@@ -1,1 +1,0 @@
-var e=async()=>[],t=()=>{};export{t as fromScene,e as thingsOf};

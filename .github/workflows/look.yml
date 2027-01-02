@@ -18,6 +18,7 @@ jobs:
       matrix:
         include:
           - { part: 1, on: macos-15, run: '-g "new tools$|phone|figure|missing" e2e/look' }
+          - { part: 6, on: macos-15, run: 'e2e/look/try.spec.ts' }
           - { part: 3, on: ubuntu-latest, run: 'e2e/every-tool.spec.ts e2e/startup.spec.ts e2e/menu.spec.ts e2e/search.spec.ts e2e/look/shelf.spec.ts' }
           - { part: 4, on: ubuntu-latest, run: 'e2e/studio/desks.spec.ts e2e/studio/empty.spec.ts e2e/studio/keep.spec.ts e2e/studio/kept.spec.ts e2e/studio/projects.spec.ts e2e/studio/reopen.spec.ts e2e/studio/library.spec.ts e2e/studio/sculpt-logic.spec.ts' }
           - { part: 5, on: ubuntu-latest, run: 'e2e/studio/clips-ui.spec.ts e2e/studio/shell.spec.ts e2e/studio/drawings.spec.ts e2e/studio/alive.spec.ts e2e/studio/groups.spec.ts e2e/studio/solid.spec.ts' }
