@@ -8,6 +8,7 @@ import { makeSolver, WIDE } from '../../src/tools/video/physics/solver';
 import { Game, Store, check, type Stage } from '../../src/tools/video/game/play';
 import { STARTS, begun } from '../../src/tools/video/game/starts';
 import { Pad } from '../../src/tools/video/game/pad';
+import { hintsAt } from '../../src/tools/video/game/gd/hints';
 import { KINDS } from '../../src/tools/video/game/kinds';
 import { hull, planned, tileAt } from '../../src/tools/video/mesh/sprite';
 import { flatsOf } from '../../src/tools/video/render/flats';
@@ -202,4 +203,11 @@ test('nobody and nothing goes through what is solid in the games that come with 
     }
   }
   expect(through).toEqual([]); expect([...deep]).toEqual([]);
+});
+test('a script is told what may come next, from what things really can do', () => {
+  const things = new Map([['Player', 'CharacterBody3D'], ['Door', 'Area3D'], ['Big box', 'RigidBody3D']]), at = (code: string) => hintsAt(code, code.length, things).l, names = (code: string) => at(code).map((h) => h.name), f = (row: string) => `extends CharacterBody3D\nvar speed := 4.0\nvar home := Vector3(1, 2, 3)\n@onready var door: Area3D = $Door\nfunc go(body):\n\t${row}`;
+  expect(names(f('velo'))[0]).toBe('velocity'); expect(names(f('spe'))[0]).toBe('speed'); expect(at(f('move_and_sl'))[0]).toMatchObject({ name: 'move_and_slide', put: 'move_and_slide()', back: 0 }); expect(names(f('velocity.'))).toEqual(expect.arrayContaining(['x', 'y', 'z', 'length', 'normalized'])); expect(names(f('velocity.'))).not.toContain('velocity');
+  expect(names(f('home.nor'))[0]).toBe('normalized'); expect(names(f('door.body_'))).toEqual(expect.arrayContaining(['body_entered', 'body_exited'])); expect(at(f('$"Big box".apply'))[0].name).toContain('apply'); expect(names(f('$Pl'))).toEqual(['Player']); expect(at(f('$B'))[0].put).toBe('"Big box"'); expect(names(f('Input.is_action_pr'))[0]).toBe('is_action_pressed'); expect(names(f('if Input.is_action_pressed("ju'))).toEqual(['jump']); expect(names(f('Vector3.U'))[0]).toBe('UP');
+  expect(names('extends Char')[0]).toBe('CharacterBody3D'); expect(names('extends Node3D\nfunc _pro')[0]).toBe('_process'); expect(at('extends Node3D\nfunc _pro')[0].put).toBe('_process(delta):\n\t'); for (const no of ['# velo', 'print("velo', 'var spe', '4']) expect(names(f(no)), no).toEqual([]);
+  /* Nothing is promised that the language then does not know. */ for (const h of at(f('self.')).slice(0, 40)) expect(check([{ id: 'x', name: 'x', code: f(`var q = self.${h.put.replace('()', '')}`) }]).get('x')?.wrong, h.name).toBeUndefined();
 });

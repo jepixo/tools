@@ -21,7 +21,7 @@ export const Sideways: React.FC<{ editors: Record<string, Editor>; view: View; m
       </div>
       {!whole && <section className="sw-main" aria-label={editors[main].name}><Slot id={main} editor={editors[main]} view={view} bare /></section>}
       <section className="sw-side" aria-label={open ? editors[open].name : 'Tools'}>
-        {whole && slim}{open ? <><Slot key={open} id={open} editor={editors[open]} view={view} crumb={crumb}><IconButton tip={whole ? 'Smaller' : 'Fill the screen'} onClick={() => setFull(!full)}>{whole ? <IconArrowsMinimize size={18} /> : <IconArrowsMaximize size={18} />}</IconButton><IconButton tip="Close" onClick={() => { setFull(false); onClose(); }}><IconX size={20} /></IconButton></Slot>{strip && <nav className="ms-keys sw-strip" aria-label="Tools">{strip}</nav>}</>
+        {whole && !roomy && slim}{open ? <><Slot key={open} id={open} editor={editors[open]} view={view} crumb={crumb}><IconButton tip={whole ? 'Smaller' : 'Fill the screen'} onClick={() => setFull(!full)}>{whole ? <IconArrowsMinimize size={18} /> : <IconArrowsMaximize size={18} />}</IconButton><IconButton tip="Close" onClick={() => { setFull(false); onClose(); }}><IconX size={20} /></IconButton></Slot>{strip && <nav className="ms-keys sw-strip" aria-label="Tools">{strip}</nav>}</>
           : <><header>{head}</header><nav className="ms-keys sw-keys" aria-label="Tools">{keys}</nav></>}
       </section>
       {!whole && <div className="sw-pull" role="separator" tabIndex={0} aria-label="Resize" aria-orientation="horizontal" aria-valuemin={36} aria-valuemax={76} aria-valuenow={Math.round(share * 100)}
