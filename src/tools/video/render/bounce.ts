@@ -94,7 +94,7 @@ export class Bounced {
     const { gpu, stage } = this, g = gpu.g, all = { ...vals, ...this.glow }, { w, h } = half.G, DIV = stage.small && care === 'live' ? 2 : 1, W = Math.ceil(w / DIV), H = Math.ceil(h / DIV); if (this.pics[0]?.w !== W || this.pics[0].h !== H) { gpu.free(...this.pics); this.pics = [gpu.tex(W, H, 'rgba16', { soft: false }), gpu.tex(W, H, 'rgba16', { soft: false })]; } if (this.out?.w !== w || this.out.h !== h) { gpu.free(this.out); this.out = gpu.tex(w, h, 'rgba16', { soft: false }); }
     let [a, b] = this.pics; const [turns, many] = care === 'live' ? [1, stage.small ? 1 : 2] : care === 'still' ? [2, 4] : [stage.small ? 2 : 3, 4], q: Record<string, Val> = { ...all, CARD: this.card, CARDS: this.cards[0], G: half.G, DIV, MANYR: many, SHARE_: 1 / turns };
     for (let i = 0; i < turns; i++) { if (i) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } gpu.run(LOOK, [a], { ...q, FROM: i * many }, 0, i > 0); g.disable(g.BLEND); if (care === 'exact') g.finish(); }
-    for (const k of care === 'live' ? [4, 2, 1] : [4, 2, 1, 2, 1]) { gpu.run(CALM, [b], { EYE: vals.EYE, AX: vals.AX, AY: vals.AY, AZ: vals.AZ, S: a, G: half.G, DIV, W: k, NEAR: 0.004 }); [a, b] = [b, a]; }
+    for (const k of care === 'live' ? [8, 4, 2, 1] : [8, 4, 2, 1, 2, 1]) { gpu.run(CALM, [b], { EYE: vals.EYE, AX: vals.AX, AY: vals.AY, AZ: vals.AZ, S: a, G: half.G, DIV, W: k, NEAR: 0.004 }); [a, b] = [b, a]; }
     gpu.run(BESIDE, [this.out], { S: a, G: half.G, O: half.open, DIV, MUCH: s.bounce ?? 0 }); return this.out;
   }
 }

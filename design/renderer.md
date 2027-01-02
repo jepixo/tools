@@ -60,7 +60,7 @@ A clean ray traced picture took 2.2 s, and fitting the boxes for rays 9.3 ms. Th
 Where it goes in Realistic (without a graphics chip, so only good for comparing parts): cloth up close first, then the soft edges of lamp shadows, then rays for mirrors and glass, then the floor. What was done about it:
 - Soft edges of lamp shadows are worked out at half the size, together with light from around. Only points along an edge look again for themselves.
 - Phones ask every second side of the sky in each point and even it out with their neighbours.
-- Every block of four by four points asks in all directions once, and it is evened out with weights of one, two, one at steps of one and two, which leaves nothing of such a pattern. Neighbours count when they lie in the same plane. Comparing only how far away they are left slanting lines on floors.
+- Every block of four by four points asks in all directions once, and it is evened out with weights of one, two, one at steps of one and two, which leaves nothing of such a pattern. After that, steps of four and eight even out the many faint edges of the 16 sides, but only between points that get about as much light, so what is dark because something stands close stays so. Neighbours count when they lie in the same plane. Comparing only how far away they are left slanting lines on floors.
 - Balls have no triangles for rays. They are worked out, which is quicker and rounder.
 - What is seen in a mirror looks at a shadow once instead of 28 times.
 - What stands closest is drawn first, floors last.
