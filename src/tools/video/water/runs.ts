@@ -104,7 +104,7 @@ export class Runs {
     const f = this.filling, b = f && this.runs.get(f.key); if (!f || !b || this.lost || f.turn !== this.turn || (typeof document !== 'undefined' && document.hidden)) return; const next = (rest = 0) => { this.clock_ = setTimeout(() => requestAnimationFrame(() => this.fill()), rest); }; if (touching()) { next(400); return; } if (b.work.open || !this.idle()) { next(); return; } this.card!.enter();
     const { q } = f, fps = q.fps!, first = Math.ceil(q.from * fps - 1e-3), end = Math.ceil(q.till! * fps - 1e-3), t0 = performance.now();
     while (f.todo > 0 && performance.now() - t0 < 6) {
-      const beat = first + ((f.at - first) % (end - first)), ask: Ask = { ...q, t: Math.max(q.from, beat / fps), how: 'live' }, now = q.at(ask.t), sim = this.kind.sim(now, q.step.id); if (!sim) return; const sig = this.kind.words(ask, now).run, frame = this.kind.frame(now, sim, this.card!, ask), keep = this.filmOf(ask, now, f.name, beat, sig, frame); if (!keep) return;
+      const beat = first + ((f.at - first) % (end - first)), ask: Ask = { ...q, t: Math.max(q.from, beat / fps), how: 'live', ahead: true }, now = q.at(ask.t), sim = this.kind.sim(now, q.step.id); if (!sim) return; const sig = this.kind.words(ask, now).run, frame = this.kind.frame(now, sim, this.card!, ask), keep = this.filmOf(ask, now, f.name, beat, sig, frame); if (!keep) return;
       if (keep.film.find(keep.n, keep.word)) { f.at++; f.todo--; continue; } const film = b.work.film?.(now, ask, sig); if (film && !film.sure) { next(); return; } const [w, h] = this.sizeOf(ask, now); this.room(this.spare, w, h);
       b.work.paint(now, ask, w, h); if (!keep.film.put(keep.n, keep.word, w, h, 1)) return; f.at++; f.todo--; this.mark(); break;
     }

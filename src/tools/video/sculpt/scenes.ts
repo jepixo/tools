@@ -3,7 +3,7 @@ import type { Body } from '../keep';
 import { packVideo } from '../keep';
 import { BLANK, exact, newClip, nodesOf, setOf, type Clip, type Layer } from '../model';
 import type { ColourNode } from '../nodes';
-import { blank } from '../Sketch';
+import { blank } from '../blank';
 import { Reels } from '../sound';
 import { run } from '../mesh/commands';
 import { shapeOf, worldOf } from '../mesh/nodes';

@@ -14,11 +14,25 @@ const snap = (t: number, time: Time) => Math.min(time.len, Math.max(0, Math.roun
 /** While a reel is worked on, the layer on show is the one that is painted. */
 function follow() { const s = get(), p = curPage(); if (s.sel.length !== 1) return; const g = reelOf(p, s.sel[0]); if (!g || g.id === s.sel[0]) return; const on = g.kids.find((k) => !k.hidden); if (on && on.id !== s.sel[0]) set({ sel: [on.id], mask: null }); }
 export function seek(t: number) { const time = timeOf(); moment.t = moment.live = time ? snap(t, time) : Math.max(0, t); const doc = poseDoc(get().doc); if (doc !== get().doc) set({ doc }); else redraw(); if (time) follow(); tell(); }
-let raf = 0, last = 0;
-export function pause() { if (!moment.playing) return; moment.playing = false; cancelAnimationFrame(raf); seek(moment.live); }
-export function play() {
-  const time = timeOf(); if (!time || moment.playing) return; endGesture(); if (moment.t >= time.len - 1.01 / time.fps || moment.t < startOf(time) - 1e-4) moment.live = startOf(time); moment.playing = true; last = performance.now(); let shown = -1;
-  const step = (now: number) => { if (!moment.playing) return; const x = timeOf(); if (!x) return pause(); let t = moment.live + Math.min(0.25, (now - last) / 1000); last = now; if (t >= x.len) { if (!x.loop) { moment.live = x.len; return pause(); } t = startOf(x) + ((t - x.len) % (x.len - startOf(x))); } moment.live = t; const f = Math.floor(t * x.fps); if (f !== shown) { shown = f; redraw(); } tell(); raf = requestAnimationFrame(step); };
+let raf = 0, last = 0, dir = 1;
+export const isReversing = () => moment.playing && dir < 0;
+export function pause() { if (!moment.playing) return; moment.playing = false; dir = 1; cancelAnimationFrame(raf); seek(moment.live); }
+export function play(reverse = false) {
+  const time = timeOf(); if (!time) return; if (moment.playing) { if ((dir < 0) === reverse) return; pause(); } endGesture();
+  dir = reverse ? -1 : 1;
+  const lo = startOf(time), hi = time.len;
+  if (!reverse && (moment.t >= hi - 1.01 / time.fps || moment.t < lo - 1e-4)) moment.live = lo;
+  if (reverse && (moment.t <= lo + 1.01 / time.fps || moment.t > hi + 1e-4)) moment.live = hi;
+  moment.playing = true; last = performance.now(); let shown = -1;
+  const step = (now: number) => {
+    if (!moment.playing) return; const x = timeOf(); if (!x) return pause();
+    const dt = Math.min(0.25, (now - last) / 1000); last = now;
+    const min = startOf(x), max = x.len, span = Math.max(1 / x.fps, max - min);
+    let t = moment.live + dir * dt;
+    if (dir > 0 && t >= max) { if (!x.loop) { moment.live = max; return pause(); } t = min + ((t - max) % span); }
+    else if (dir < 0 && t <= min) { if (!x.loop) { moment.live = min; return pause(); } t = max - ((min - t) % span); }
+    moment.live = t; const f = Math.floor(t * x.fps); if (f !== shown) { shown = f; redraw(); } tell(); raf = requestAnimationFrame(step);
+  };
   raf = requestAnimationFrame(step);
 }
 /** Plays one stretch and stops at `end`, to show a movement that was just chosen. */

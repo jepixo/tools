@@ -1,4 +1,5 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
+import { trouble } from './script/trouble';
 import { IconFolderOpen, IconLogout2, IconArrowsLeftRight, IconArrowsHorizontal, IconChevronDown, IconFlame, IconMinus, IconScissors, IconPlus, IconRotateClockwise2, IconX } from '@tabler/icons-react';
 import { cx, toast } from '../../ui';
 import { menu, type Acts } from '../media/Ctx';
@@ -42,9 +43,9 @@ const Words: React.FC<{ n: ColourNode; name: string; say: [string, string]; flip
 
 /** The code of a Script node. What is wrong with it stands below it. */
 const Code: React.FC<{ n: ColourNode; name: string; say: [string, string]; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ n, name, say: [k, rest], flip }) => {
-  const [bad, setBad] = useState(() => scripts.get(n.id) ?? ''), [mine, setMine] = useState<string>(), text = n.say?.[k] ?? rest; usePicture(() => setBad(scripts.get(n.id) ?? ''), [n.id]);
+  const [bad, setBad] = useState(() => scripts.get(n.id) ?? ''), [mine, setMine] = useState<string>(), text = n.say?.[k] ?? rest; const mesh = n.op === 'geocode'; usePicture(() => setBad((mesh ? trouble.get(text) : scripts.get(n.id)) ?? ''), [n.id, text]);
   const done = () => { if (mine !== undefined && mine !== text) flip({ say: { ...n.say, [k]: mine } }); setMine(undefined); };
-  return <><textarea aria-label={name} spellCheck={false} value={mine ?? text} onChange={(e) => setMine(e.target.value)} onBlur={done} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); e.currentTarget.blur(); } }} /><p className={cx(bad && 'is-bad')} title={bad || undefined} role="status">{bad || 'Gives a vec3 from a, b, p, q and time'}</p></>;
+  return <><textarea aria-label={name} spellCheck={false} value={mine ?? text} onChange={(e) => setMine(e.target.value)} onBlur={done} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); e.currentTarget.blur(); } }} /><p className={cx(bad && 'is-bad')} title={bad || undefined} role="status">{bad || (mesh ? 'Blood: fn point, fn bend or fn build' : 'Gives a vec3 from a, b, p, q and time')}</p></>;
 };
 
 /** The stops of a Colour Ramp. Drag them, press the strip to add one. */

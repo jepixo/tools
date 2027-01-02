@@ -66,7 +66,7 @@ export async function runQpdf(inputBytes: Uint8Array, argsForIo: (inPath: string
   if (!qpdfFactoryPromise) {
     qpdfFactoryPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = './lib/qpdf.js';
+      script.src = '/lib/qpdf.js';
       script.onload = () => {
         // The file declares its factory as a global called Module.
         const made = (window as unknown as { Module?: QpdfFactory }).Module;
@@ -85,7 +85,7 @@ export async function runQpdf(inputBytes: Uint8Array, argsForIo: (inPath: string
   const consoleError = console.error;
   console.error = (line: unknown) => { said.push(String(line)); };
   let starting: Promise<QpdfModule>;
-  try { starting = createQpdf({ locateFile: (file: string) => `./lib/${file}` }); } finally { console.error = consoleError; }
+  try { starting = createQpdf({ locateFile: (file: string) => `/lib/${file}` }); } finally { console.error = consoleError; }
   const qpdf = await starting;
 
   const inPath = '/in.pdf';

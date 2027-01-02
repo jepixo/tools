@@ -101,6 +101,9 @@ export async function toFile(id: string): Promise<{ blob: Blob; name: string }> 
   return { blob: bundle({ kind: 'image', mode, studio: kind, name: meta.name, changed: meta.changed }, { ...body, designs: body.designs.map((d, i) => (i ? d : { ...d, doc: { ...d.doc, name: meta.name } })) }, p.files), name };
 }
 export const unpack = (file: Blob) => unbundle<Meta>(file);
+/** Writes down a project that came from elsewhere, under its own id. Only the files not stored yet are asked for. */
+export const receive = (meta: Meta, body: unknown, get: (id: string) => Promise<Blob>): Promise<Meta> =>
+  store({ ...meta, backs: [] }, { body, files: Object.keys(meta.files).map((k) => [k, () => get(k)]), length: meta.length, thumb: meta.thumb, note: meta.note });
 export async function fromFile(file: File): Promise<string> {
   const { meta, body, files: all } = await unpack(file);
   // The storage makes its own copy, piece by piece, so a film of many gigabytes never has to fit into memory.

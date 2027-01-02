@@ -10,8 +10,8 @@ import { make, moveBy, setBox, type Doc } from '../../studio/model';
 import { intoFrame } from '../../studio/ops';
 import { onTime, pause, play, seek } from '../../studio/play';
 import { fitPage, keepClear } from '../../studio/Stage';
-import { edit, fresh, get, mark, newDoc, open, patch, rebase, redo, redraw, remove, set, setPage, subscribe, timeline, undo, useStudio as useFile } from '../../studio/store';
-import { TIME, moment, poseDoc } from '../../studio/time';
+import { edit, fresh, get, mark, open, patch, rebase, redo, redraw, remove, set, setPage, subscribe, timeline, undo, useStudio as useFile } from '../../studio/store';
+import { moment, poseDoc } from '../../studio/time';
 import { toast, withToast } from '../../ui';
 import { decodeImageToCanvas } from '../../utils/imageCodecs';
 import { ImageContext, type ImageApi } from '../image/studio/context';
@@ -19,12 +19,11 @@ import { shelf, useBridge } from '../image/studio/bridge';
 import { KINDS_OF } from '../image/studio/kinds';
 import { EDITORS } from '../image/studio/spaces';
 import { KEYED } from '../image/studio/tools';
-import { uid } from '../media/kit';
 import type { PaneProps } from '../media/panes';
-import { facts, pageOf, picturesOf } from './design';
+import { pageOf, picturesOf, facts } from './design';
 import { apply, under as within } from '../media/merge';
 import { others, tell, useDrawing } from './drawing';
-import { inside, still, type Asset, type Clip, type Design } from './model';
+import { inside, still, type Asset, type Clip } from './model';
 import { StudioContext, useStudio } from './studio';
 import '../../studio/studio.css';
 import '../media/tree.css';
@@ -33,12 +32,6 @@ import '../image/studio/image.css';
 /* The canvas, the brushes and the layers of the Image Studio on a design in a video. The open file of that studio is the design itself: what is drawn there is in the video a moment later. */
 
 const KIND = KINDS_OF.image;
-/** A see-through page as large as the video, that moves. */
-export function blank(w: number, h: number, fps: number, name: string): Asset {
-  const page = make.page(w, h, 'Page 1', { bg: null, margin: 0, time: { ...TIME, len: 5, fps: Math.min(60, Math.max(1, Math.round(fps))), loop: true } }), design: Design = { doc: withBoards(newDoc(name, [page])), page: page.id };
-  return { id: uid(), name, kind: 'image', url: '', duration: 0, w, h, design, ...facts(design) };
-}
-
 /** Pictures of the other designs, which the open one must not throw away as unused. */
 const kept = new Set<string>();
 const guard = (list: Asset[], before: Doc, but: Doc) => { kept.forEach((id) => fresh.delete(id)); kept.clear(); const docs = new Set(list.flatMap((a) => (!a.design || a.design.doc.id === but.id ? [] : [a.design.doc.id === before.id ? before : a.design.doc]))); docs.forEach((d) => picturesOf(d).forEach((p) => { if (!fresh.has(p.id)) { fresh.add(p.id); kept.add(p.id); } })); };
@@ -66,7 +59,7 @@ export const DrawHost: React.FC<{ onAssets: (fn: (l: Asset[]) => Asset[]) => voi
   const show = (kind: string, opt?: Record<string, unknown>, calm?: boolean) => { const id = `d.${kind === 'layers' ? 'outliner' : kind}`; if (!(compact && calm)) now.current.show(id, opt, calm); };
   const files = (l: File[], at?: { x: number; y: number }) => void withToast('Opening…', 'Opened', 'That file could not be opened', async () => { const own = l.filter((f) => WHOLE.test(f.name)), rest = l.filter((f) => !own.includes(f)); if (own.length) await now.current.take(own, true); if (rest.length) await added(rest, at); });
   const api = useMemo<ImageApi>(() => ({
-    kind: KIND, base: KIND.tools, sign: () => undefined, compact, lying: false, full: false, setFull: () => undefined, show, pictures: () => pic.current?.click(), replace: (id) => { into.current = id; one.current?.click(); }, files, open: () => pic.current?.click(), fresh: () => undefined, extra: { carry: () => undefined },
+    kind: KIND, base: KIND.tools, sign: () => undefined, compact, lying: false, full: false, setFull: () => undefined, show, pictures: () => pic.current?.click(), give: () => undefined, replace: (id) => { into.current = id; one.current?.click(); }, files, open: () => pic.current?.click(), fresh: () => undefined, extra: { carry: () => undefined },
     under: (g, p) => {
       const { project, byId } = now.current, c = project.clips.find((x) => x.id === held.current), d = c && byId.get(c.asset)?.design, its = c && inside(project, { kind: 'clip', id: c.id }), film = engine.below; if (!c || d?.page !== p.id || !its || !film) return false;
       const v = still(c, its.of(engine.clock.t), true) as Clip, { width: W, height: H } = film, k = (v.fill ? Math.max : Math.min)(W / p.w, H / p.h) * v.scale; if (!(k > 1e-4)) return false;

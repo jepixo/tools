@@ -53,7 +53,7 @@ test('a design saved the old way still opens, and is saved the new way', async (
   expect($list).toBe('Float32Array'); expect([0, 4, 8].map((o) => b.parts[i].readFloatLE(o))).toEqual([0.5, 2, -3]);
 });
 test('a design dropped on the home page opens in the studio it was made in', async ({ page }) => {
-  for (const [slug, mode] of [['image-studio', 'image'], ['pdf-studio', 'pdf']]) { const f = await drawn(page, slug); expect(inside(f.b).meta.mode).toBe(mode); for (const g of [f, await older(f)]) { await forget(page, ''); await dropOn(page, 'body', { name: g.name, type: '', bytes: g.b }); await expect(page).toHaveURL(new RegExp(`#/${slug}`)); await expect(page.locator('.ms')).toBeVisible(); await expect.poll(async () => [...inside((await keep(page)).b).files]).toEqual([...inside(f.b).files]); } }
+  for (const [slug, mode] of [['image-studio', 'image'], ['pdf-studio', 'pdf']]) { const f = await drawn(page, slug); expect(inside(f.b).meta.mode).toBe(mode); for (const g of [f, await older(f)]) { await forget(page, ''); await dropOn(page, 'body', { name: g.name, type: '', bytes: g.b }); await expect(page).toHaveURL(new RegExp(`/${slug}`)); await expect(page.locator('.ms')).toBeVisible(); await expect.poll(async () => [...inside((await keep(page)).b).files]).toEqual([...inside(f.b).files]); } }
 });
 test('a design from the image studio opens in a video, and has no sound for the audio studio', async ({ page, into }) => {
   const f = await drawn(page), old = await older(f); await into('video'); await page.reload(); await enter(page, 'video-studio');

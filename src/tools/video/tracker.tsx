@@ -5,7 +5,7 @@ import { Fader, Pick, clamp, useClock } from '../media/kit';
 import { Pop, type PaneProps } from '../media/panes';
 import { again, beat, camera, groundOf, lensAt, type Area, onPicture, rhythm, sheet, shotAt, tail, watch, weak, type Path, type Solved, type Stand, type V3, type Watched } from './camera';
 import { Empty, momentOf, useGrade, type Grade } from './colour';
-import { MOST, after, outOf, room } from './graph';
+import { MOST, crowd, after, outOf, room } from './graph';
 import { movers, type Mover } from './movers';
 import { layout } from './planes';
 import { surface, type Shape } from './flat';
@@ -85,7 +85,7 @@ export const TrackBody: React.FC<PaneProps> = () => {
     if (f.view === 'camera' && !sheetOf(f)) { toast('There is no surface to be found there. Pick another place', 'info'); return; } const p = s.project, x = layerOf(p, goal); if (!x) return; let q = p, t = trackFor(p, id, c.from, c.to), w: Put;
     if (f.view === 'flat') { const h = thing(p), k = cornersAt(f.flat!, now()) ?? f.flat!.list[0].p; if (h.track !== t) q = noted(p, h.track); t = h.track; w = { out: `thing${h.at + 1}`, at: [0, 1].map((i) => (k[0][i] + k[1][i] + k[2][i] + k[3][i]) / 4) as Pt, t: now(), wide: Math.hypot(k[1][0] - k[0][0] + k[2][0] - k[3][0], ((k[1][1] - k[0][1] + k[2][1] - k[3][1]) * file.h) / file.w) / 2, how: 0, turn: 0 }; }
     else { if (!t) q = noted(p, (t = solvedIn(undefined, id, f.solved!.times[0], f.solved!.times.at(-1)!, f.solved!))); w = putOf({ ...f, track: t }); /* Spots that were picked by hand make a surface of their own. */ const flat = f.ids.length > 2 && f.stand !== 'face' ? sheetOf({ ...f, stand: 'on', turn: 0 }) : null, i = [...t.walls, null].indexOf(null); if (flat && i < SIDES) { const walls = t.walls.slice(); walls[i] = byHand(flat); t = { ...t, made: Date.now(), walls }; q = noted(p, t); w = { ...w, out: `wall${i + 1}` }; } }
-    const out = make(listOf(layerOf(q, goal)!, 'nodes'), t, put(t, w)); if (out.list.length > MOST) { toast(`There is room for ${MOST} nodes`); return; } const on = <T extends Layer>(y: T): T => (y.id === goal ? { ...y, nodes: out.list } : y); q = { ...q, clips: q.clips.map(on), texts: q.texts.map(on) }; s.onAll(() => q); toast(said, 'ok', 5000); if (goal === c.id) s.setColour({ board: 'nodes', node: out.id });
+    const out = make(listOf(layerOf(q, goal)!, 'nodes'), t, put(t, w)); if (crowd(out.list) > MOST) { toast(`There is room for ${MOST} nodes`); return; } const on = <T extends Layer>(y: T): T => (y.id === goal ? { ...y, nodes: out.list } : y); q = { ...q, clips: q.clips.map(on), texts: q.texts.map(on) }; s.onAll(() => q); toast(said, 'ok', 5000); if (goal === c.id) s.setColour({ board: 'nodes', node: out.id });
   };
   const lay = (a: Asset, shut: () => void) => { shut(); hang(c.id, (l, t, p) => laidOn(l, t, p, a.id, f.view === 'flat'), (_, p) => p, f.view === 'flat' ? 'It lies there now, and goes along' : 'It lies there now. Its Place node moves, turns and sizes it'); };
   /** Where another layer is on this film at the playhead. */

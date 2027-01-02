@@ -5,7 +5,7 @@ import { clamp, uid } from '../media/kit';
 import type { Acts } from '../media/Ctx';
 import { useGrade, type Then } from './colour';
 import { EFFECTS, GROUPS } from './effects';
-import { IN, MOST, after, ahead, apart, beside, connect, firm, outOf, outside, pin, room, type Port } from './graph';
+import { IN, MOST, crowd, after, ahead, apart, beside, connect, firm, outOf, outside, pin, room, type Port } from './graph';
 import { works } from './grader';
 import { inside, layerOf, listOf, selOf, type Asset } from './model';
 import { NUMBERS, type NumKind } from './numbers';
@@ -34,18 +34,18 @@ export type G = ReturnType<typeof useGrade>;
 /** The node that new ones go behind: the chosen one, or the last one while none is chosen. */
 export const spotOf = (g: G) => { const id = g.s.colour.node === NONE ? outOf(g.nodes) : tailOf(g.nodes, g.node?.id ?? ''); return g.into && !above(g.nodes, id).includes(g.into) ? tailOf(g.nodes, g.into) : id; };
 /** Puts a new node beside the one with this id and chooses it. */
-export const plant = (g: G, id: string, fn: (l: ColourNode[], id: string, n: ColourNode) => ColourNode[] | null, more: Partial<ColourNode> = {}, then?: Then) => { if (!g.clip) return; if (g.nodes.length >= MOST) { toast(`There is room for ${MOST} nodes`); return; } const n = { ...newNode(), ...more }; g.edit((l) => { const out = fn(l, tailOf(l, id), n); return out ? room(out) : l; }, undefined, then); g.s.setColour({ board: g.board, node: n.id }); };
+export const plant = (g: G, id: string, fn: (l: ColourNode[], id: string, n: ColourNode) => ColourNode[] | null, more: Partial<ColourNode> = {}, then?: Then) => { if (!g.clip) return; if (crowd(g.nodes) >= MOST) { toast(`There is room for ${MOST} nodes`); return; } const n = { ...newNode(), ...more }; g.edit((l) => { const out = fn(l, tailOf(l, id), n); return out ? room(out) : l; }, undefined, then); g.s.setColour({ board: g.board, node: n.id }); };
 export const MASKS: [WindowKind, string][] = [['circle', 'Circle'], ['box', 'Box'], ['fade', 'Gradient'], ['pen', 'Pen outline'], ['roto', 'Roto shapes'], ['magic', 'Magic mask']];
 /** Makes a node that is only a mask and wires it into the mask socket of another one. */
 export const maskFor = (g: G, id: string, kind: WindowKind) => {
-  if (!g.clip) return; if (g.nodes.length >= MOST) { toast(`There is room for ${MOST} nodes`); return; } const free = kind === 'pen' || kind === 'roto' || kind === 'magic', n: ColourNode = { ...newNode(), name: `${MASKS.find(([k]) => k === kind)![1]} mask`, window: kind, from: [IN], ...(kind === 'pen' ? { pen: [] } : kind === 'roto' ? { roto: [] } : {}), ...(free ? { v: { 'w.w': kind === 'pen' ? 1 : 1, 'w.h': 1, 'w.soft': kind === 'pen' ? 0.05 : 0 } } : {}) };
+  if (!g.clip) return; if (crowd(g.nodes) >= MOST) { toast(`There is room for ${MOST} nodes`); return; } const free = kind === 'pen' || kind === 'roto' || kind === 'magic', n: ColourNode = { ...newNode(), name: `${MASKS.find(([k]) => k === kind)![1]} mask`, window: kind, from: [IN], ...(kind === 'pen' ? { pen: [] } : kind === 'roto' ? { roto: [] } : {}), ...(free ? { v: { 'w.w': kind === 'pen' ? 1 : 1, 'w.h': 1, 'w.soft': kind === 'pen' ? 0.05 : 0 } } : {}) };
   g.edit((l) => { const w = firm(l), goal = w.find((x) => x.id === id && x.kind !== 'source' && x.kind !== 'masks'), all = firm([n, ...w]), had = goal?.mask; if (!goal) return room(all);
     // A socket that is taken keeps its mask: both go through a mixer.
     if (had) { const m: ColourNode = { ...newNode(), kind: 'masks', how: 'add', from: [had, n.id] }; return room(firm([...all.map((x) => (x.id === id ? { ...x, mask: m.id } : x)), m])); } return room(connect(all, n.id, id, 'mask') ?? all); });
   g.s.setColour({ board: g.board, node: n.id, tool: kind === 'pen' || kind === 'roto' || kind === 'magic' ? kind : '', shape: '', window: true });
 };
 /** Brings in another file and lays it over what comes out of a node. */
-export const topped = (g: G, id: string, asset: string, below = false) => { if (g.nodes.length > MOST - 2) return; const src: ColourNode = { ...newNode(), kind: 'source', asset, from: [] }, m: ColourNode = { ...newNode(), kind: 'merge', how: 'over' }; g.edit((l) => { const w = after(firm(l), tailOf(l, id), m); return room(firm([src, ...w.map((n) => (n.id === m.id ? { ...n, from: below ? [src.id, n.from![0]] : [n.from![0], src.id] } : n))])); }); g.s.setColour({ board: g.board, node: m.id }); };
+export const topped = (g: G, id: string, asset: string, below = false) => { if (crowd(g.nodes) > MOST - 2) return; const src: ColourNode = { ...newNode(), kind: 'source', asset, from: [] }, m: ColourNode = { ...newNode(), kind: 'merge', how: 'over' }; g.edit((l) => { const w = after(firm(l), tailOf(l, id), m); return room(firm([src, ...w.map((n) => (n.id === m.id ? { ...n, from: below ? [src.id, n.from![0]] : [n.from![0], src.id] } : n))])); }); g.s.setColour({ board: g.board, node: m.id }); };
 /** Adds an effect after a node, or in it while it is still untouched. */
 /** What an effect carries when it is dragged onto the graph. */
 export const FX_CARD = 'text/x-jpxo-effect';
@@ -72,18 +72,18 @@ const ROTO: Partial<ColourNode> = { fx: 'cutm', v: { 'w.w': 1, 'w.h': 1, 'w.soft
 const kindOf = (window: WindowKind, name: string): Partial<ColourNode> => { const free = window === 'pen' || window === 'roto' || window === 'magic'; return { name, window, ...(window === 'pen' ? { pen: [] } : window === 'roto' ? { roto: [] } : {}), ...(free ? { v: { 'w.w': 1, 'w.h': 1, 'w.soft': window === 'pen' ? 0.05 : 0 } } : {}) }; }, toolOf = (w: WindowKind) => (w === 'pen' || w === 'roto' || w === 'magic' ? w : undefined);
 /** A colour node that already has a shape on it. */
 export const shaped = (g: G, w: WindowKind) => { plant(g, spotOf(g), after, { ...kindOf(w, ''), name: undefined }); g.s.setColour({ tool: toolOf(w) ?? '', shape: '', window: true }); };
-export const splitUp = (g: G, id = spotOf(g)) => { if (!g.clip) return; if (g.nodes.length + 4 > MOST) toast(`There is room for ${MOST} nodes`); else g.edit((l) => room(apart(l, id))); };
+export const splitUp = (g: G, id = spotOf(g)) => { if (!g.clip) return; if (crowd(g.nodes) + 4 > MOST) toast(`There is room for ${MOST} nodes`); else g.edit((l) => room(apart(l, id))); };
 /** The ways to put a colour node next to another one, with the keys that colourists know. */
 const PLACES: [string, string, (l: ColourNode[], id: string, n: ColourNode) => ColourNode[], boolean?][] = [['Serial, after this one', 'Alt S', after], ['Serial, before this one', 'Shift S', ahead, true], ['Parallel', 'Alt P', (l, a, x) => beside(l, a, x, 'parallel'), true], ['Layer on top', 'Alt L', (l, a, x) => beside(l, a, x, 'layers'), true], ['Outside its mask', 'Alt O', outside], ['At the end', 'Alt K', (l, _, x) => after(l, outOf(l), x)]];
 export const place = (g: G, keys: string, id = spotOf(g)) => { const p = PLACES.find((x) => x[1] === keys), kind = g.nodes.find((x) => x.id === id)?.kind; if (p && !(kind && p[3]) && !(p[2] === outside && kind === 'merge')) plant(g, id, p[2]); };
 const single = (g: G, id: string, node: Partial<ColourNode>) => plant(g, id, (l, _, x) => firm([...l, x]), { ...node, from: [] });
 /** Puts a whole fire into the graph, over what the layer shows. */
 const LOOKS_GROUP = 'Fire looks';
-export const burnIn = (g: G, set = FIRE_SETS[0]) => { if (!g.clip) return; if (g.nodes.length + Object.keys(set.nodes).length + 1 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = ignite(g.nodes, set, handheld()); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
+export const burnIn = (g: G, set = FIRE_SETS[0]) => { if (!g.clip) return; if (crowd(g.nodes) + Object.keys(set.nodes).length + 1 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = ignite(g.nodes, set, handheld()); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
 /** Everything that only films have, because it needs time to happen. */
 const SIMS = [FIRE_GROUP, TRACKING, WATER_GROUP, CLOTH_GROUP, SPACE_GROUP, MESH_GROUP, MOD_GROUP, RIG_GROUP];
 /** Puts a whole cloth into the graph. */
-export const drapeIn = (g: G, set = CLOTH_SETS[0]) => { if (!g.clip) return; if (g.nodes.length + Object.keys(set.nodes).length + 2 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = drape(g.nodes, set, handheld()); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
+export const drapeIn = (g: G, set = CLOTH_SETS[0]) => { if (!g.clip) return; if (crowd(g.nodes) + Object.keys(set.nodes).length + 2 > MOST) { toast(`There is room for ${MOST} nodes`); return; } const made = drape(g.nodes, set, handheld()); g.edit(() => room(made.list)); g.s.setColour({ board: g.board, node: made.id }); };
 /** Puts a look into the graph. The fire that is chosen takes it right away, and so does the only one there is. */
 export const dress = (g: G, look: FireLook, id = spotOf(g)) => { const own = isGroup(g.node) && !g.idle && g.node!.face?.pick; if (own && own.list === 'fire') { g.edit((l) => l.map((n) => (n.id === own.node ? { ...n, ...lookNode(look), id: n.id } : n))); return; } const fires = g.nodes.filter((n) => n.op === 'fire'), fire = pictureOf(g.nodes, id, ['fire']) ?? (fires.length === 1 ? fires[0] : undefined); plant(g, id, (l, _, x) => firm([...l.map((n) => (n.id === fire?.id ? { ...n, ins: { ...n.ins, dye: x.id } } : n)), x]), { ...lookNode(look), from: [] }); };
 /** Turns the water that is chosen, or the only one, into another liquid. */
@@ -121,7 +121,7 @@ const outFor = (n: ColourNode, to: SockKind) => outputsOf(n).find((o) => suits(n
 const fits = (k: Kind, q: Loose, l: ColourNode[]) => { const from = q.a ? l.find((x) => x.id === bare(q.a!)) : undefined, port = portOf(q.a ?? ''), to = q.b ? wants(l, q.b) : 'p'; if (k.node?.kind === 'shade') { const n = { ...newNode(), ...k.node }; return q.a ? q.port !== 'mask' && inputsOf(n).some((i) => suits(from, port, i.t)) : !!outFor(n, to); } if (q.a ? from?.kind === 'shade' && !givesPicture(from, port) : !suits(undefined, '', to)) return false; const t = q.port === 'mask' ? 'm' : 'p'; return q.a ? k.takes.includes(t) : k.gives.includes(t); };
 /** Puts a new node at the end of a loose wire. */
 const hang = (g: G, q: Loose, node: Partial<ColourNode>, tool?: ColourView['tool']) => {
-  if (!g.clip) return; if (g.nodes.length >= MOST) { toast(`There is room for ${MOST} nodes`); return; }
+  if (!g.clip) return; if (crowd(g.nodes) >= MOST) { toast(`There is room for ${MOST} nodes`); return; }
   const out = q.b?.id === 'out' ? outOf(g.nodes) : IN, n: ColourNode = { ...newNode(), ...node, pos: [Math.round(q.at[0] - (q.a ? 0 : q.wide)), Math.round(q.at[1] - 28)], from: node.kind === 'source' || node.kind === 'masks' || node.kind === 'shade' ? [] : node.kind ? (q.a || out === IN ? [] : [out]) : [q.b ? out : IN] };
   g.edit((l) => { const all = firm([...pin(l), n]); return (q.a ? connect(all, q.a, n.id, q.port === 'mask' && node.kind !== 'masks' ? 'mask' : 'from') : connect(all, n.kind === 'shade' ? `${n.id}:${outFor(n, wants(l, q.b!)) ?? ''}` : n.id, q.b!.id, q.b!.port, q.b!.slot)) ?? all; });
   g.s.setColour({ board: g.board, node: n.id, ...(tool === undefined ? {} : { tool, shape: '', window: true }) });

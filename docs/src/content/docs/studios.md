@@ -30,3 +30,16 @@ Make music, or cut, clean and mix recordings. Start from a finished song, a few 
 - **Mode**, at the top right, puts the keys, the mouse and the panels where people coming from FL Studio, Ableton Live, Pro Tools or Logic Pro expect them. The song stays the same.
 
 It opens and saves MIDI files. **Export** writes WAV, MP3 and other sound files, the whole song or each track.
+
+## 3D Studio
+
+Model, rig, animate and render in one place. It begins with a cube, a light and a camera, and everything in the scene is also a node that you can open, wire and key.
+
+- **Viewport** is where you work. Press Tab to change the points, edges and faces of a mesh. Press the wheel and drag to look around, or use two fingers on a phone.
+- **Outliner** lists what is in the scene. **Properties** has everything about what you chose: place, shape, modifiers, materials, physics and the renderer.
+- **Keyframes** and **Curves** move any number over time. An armature with bones bends the meshes that hang on it.
+- **Add** brings in meshes, lights, cameras, bones, and cloth, water and fire that go round your meshes.
+- **Script** runs Python, or Blood, a small fast language of its own. A Blood script can also sit on a mesh as a modifier. Python is downloaded the first time you run it, about 6 MB.
+- The button beside **Export** changes the layout, the keys and the mouse to one of four ways to work. The scene stays the same.
+
+It opens and saves GLB, OBJ and STL. Programs and agents can do the same things as people through `window.studio3d`.

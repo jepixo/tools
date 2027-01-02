@@ -1,13 +1,19 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { IconArrowUpRight, IconBook2, IconMoon, IconPlus, IconSun, IconVolume, IconVolumeOff, IconX } from '@tabler/icons-react';
+import { IconArrowUpRight, IconBook2, IconMoon, IconPlus, IconSun, IconX } from '@tabler/icons-react';
 import type { HistoryEntry, ToolCategory, ToolDefinition } from '../types/tool';
-import { LOCALES, LOCALE_NAMES, useI18n } from '../i18n';
+import { AccountPanel } from '../account/AccountPanel';
+import { pendingLink, useAccount } from '../account/account';
+import { usePlan } from '../account/access';
+import { Face } from '../account/Face';
+import { useNavigate } from 'react-router-dom';
+import { useI18n } from '../i18n';
+import { LangMenu } from './LangMenu';
 import { Belt } from './Belt';
 import { CATEGORY_HUE, hueOf, ToolIcon } from './ToolIcon';
 import { Scene } from './Scene';
 import { Shelf, type ShelfProps } from './Shelf';
 import { ToolStage, ToolView } from './ToolView';
-import { idlePixels, soundOn, tapPixels, turnSound } from './pixels';
+import { idlePixels, tapPixels } from './pixels';
 import { S } from './strings';
 import { useTheme } from './theme';
 import './home.css';
@@ -58,19 +64,24 @@ export interface HomeProps {
   tool?: ToolDefinition; body?: React.ReactNode; related: ToolDefinition[]; onClose: () => void;
   /** The address asks for the list of all tools. */
   browsing: boolean; onBrowsed: () => void;
+  /** The account page is over this one. */
+  covered?: boolean;
   tools: ToolDefinition[]; results: ToolDefinition[]; searching: boolean; message: string; query: string; dragging: boolean; history: HistoryEntry[];
   inputRef: React.RefObject<HTMLInputElement | null>;
   onQuery: (q: string) => void; onGo: () => void; onBrowse: () => void; onOpen: (t: ToolDefinition) => void; onClear: () => void;
 }
 
-export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, ticks, related, onClose, browsing, onBrowsed, shelf, onHome, onFiles, tools, results, searching, message, query, dragging, history, inputRef, onQuery, onGo, onBrowse, onOpen: openTool, onClear }) => {
-  const { t: tr, locale, setLocale } = useI18n();
+export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, ticks, related, onClose, browsing, onBrowsed, covered, shelf, onHome, onFiles, tools, results, searching, message, query, dragging, history, inputRef, onQuery, onGo, onBrowse, onOpen: openTool, onClear }) => {
+  const { t: tr, locale } = useI18n();
   const [theme, setTheme] = useTheme();
-  const [sheet, setSheet] = useState<'tools' | 'recents' | null>(null);
+  const plan = usePlan(), navigate = useNavigate();
+  const [sheet, setSheet] = useState<'tools' | 'recents' | 'account' | null>(() => (pendingLink() ? 'account' : null));
+  const { who } = useAccount(), accountName = tr(who ? 'shell.account.account' : 'shell.account.signIn');
   const [aimed, setAimed] = useState<ToolDefinition>();
   const root = useRef<HTMLDivElement>(null), word = useRef<HTMLSpanElement>(null);
   useEffect(() => idlePixels(word.current), []);
   useEffect(() => { if (browsing) setSheet('tools'); }, [browsing]);
+  useEffect(() => { if (covered) setSheet(null); }, [covered]);
   const [away, setAway] = useState(working); // the belts and lights
   // Landing page to workspace: the belts and lights leave first, then everything else moves into place. Going back is the reverse.
   useLayoutEffect(() => {
@@ -114,14 +125,12 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
     const away = (e: PointerEvent) => { if (!(e.target as Element).closest('.landing-ask, .tool-ask')) setChat(false); };
     addEventListener('pointerdown', away, true); return () => { removeEventListener('pointerdown', away, true); if (keys) keys.overlaysContent = false; };
   }, [roomy, chat]);
-  // The animations in the word are silent until someone asks for their sounds.
-  const [heard, setHeard] = useState(soundOn);
   const close = () => { setSheet(null); if (browsing) onBrowsed(); };
   const onOpen = (t: ToolDefinition) => { setSheet(null); openTool(t); };
   const go = () => { if (pick) onOpen(pick); else if (tool && !typed) setSheet('tools'); else onGo(); };
   const row = (t: ToolDefinition, extra?: React.ReactNode, label = t.name) => <button key={t.id} type="button" className="sheet-row" style={hue(t)} onClick={() => onOpen(t)}><ToolIcon id={t.id} /><span>{label}</span>{extra}</button>;
   const cats = Object.keys(CATEGORY_HUE) as ToolCategory[];
-  const studios = ['image-studio', 'audio-studio', 'video-studio', '3d-studio', 'document-studio', 'sheet-studio', 'slides-studio'].map(byId).filter((t) => !!t);
+  const studios = ['image-studio', 'audio-studio', 'video-studio', '3d-studio', 'sculpt-studio', 'document-studio', 'sheet-studio', 'slides-studio'].map(byId).filter((t) => !!t);
   // What the menu lists: the studios on top, then each category. The other name of PDF Studio is left out.
   const shelves = cats.map((c) => ({ c, list: tools.filter((t) => t.category === c && !studios.includes(t) && t.id !== 'unified-studio') })), listed = studios.length + shelves.reduce((n, s) => n + s.list.length, 0);
 
@@ -129,7 +138,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
     <div ref={root} className="landing" data-theme={theme} data-tool={tool ? '' : undefined} data-roomy={roomy ? (chat ? 'ask' : '') : undefined} data-one={held === 1 ? '' : undefined} data-empty={held ? undefined : ''} data-stage={pick && wide ? '' : undefined} data-picked={pick ? '' : undefined}>
       <div className="landing-mark" aria-hidden />
       <Belt tools={tools} match={best} away={away} onAim={setAimed} onOpen={onOpen} />
-      <Shelf {...shelf} plain={roomy} ticks={inUse && ticks(inUse)} open={working} dark={theme === 'dark'} onRecents={() => setSheet('recents')} onTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+      <Shelf {...shelf} plain={roomy} ticks={inUse && ticks(inUse)} open={working} dark={theme === 'dark'} onRecents={() => setSheet('recents')} onAccount={() => setSheet('account')} />
       <button type="button" className="toolbox" aria-label={S.navTools} data-tip={S.navTools} data-tip-side="right" onClick={() => setSheet('tools')}><ToolIcon id="ui-toolkit" /></button>
 
       <h1 className="landing-title" aria-hidden={!!tool}>
@@ -137,7 +146,6 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
         <span ref={word} className="t-tools" onClick={(e) => tapPixels(e.currentTarget)} data-for={(inUse ?? now)?.slug}>TOOLs<i className="t-base" /></span>{' '}
         <span className="t-rest"><span className="t-in">{S.homeRest}</span></span>
       </h1>
-      <button type="button" className="t-sound" aria-pressed={heard} aria-label={heard ? S.soundOff : S.soundOn} data-tip={heard ? S.soundOff : S.soundOn} data-tip-side="right" onClick={() => { setHeard(!heard); turnSound(!heard, word.current); }}>{heard ? <IconVolume /> : <IconVolumeOff />}</button>
       {working && <button type="button" className="logo-home" aria-label={S.navHome} onClick={onHome} />}
       <nav className="landing-links" aria-label={S.nav}>
         <button type="button" onClick={() => setSheet('tools')}>{S.navTools}<ToolIcon id="ui-toolkit" /></button>
@@ -160,6 +168,7 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
         {!choosing && asking && typed && results.length > 1 && <div className="ask-more">{results.slice(tool ? 0 : 1, tool ? 6 : 5).map((t, i) => <button key={t.id} type="button" style={{ ...hue(t), '--i': i } as React.CSSProperties} onClick={() => onOpen(t)}><ToolIcon id={t.id} />{t.name}</button>)}</div>}
         <div className={`ask-line${asking && typed ? '' : ' is-hint'}`}>
           <p>{asking && typed ? message : S.homeHint}</p>
+          <button type="button" className="ask-account" aria-label={accountName} data-tip={accountName} onClick={() => setSheet('account')}><Face who={who} /></button>
           <button type="button" className="ask-recents" aria-label={S.recents} data-tip={S.recents} onClick={() => setSheet('recents')}><ToolIcon id="ui-recents" /></button>
         </div>
         {!working && held > 0 && <button type="button" className="ask-files" onClick={onFiles}><ToolIcon id="ui-attach" />{tr('shell.yourFiles', { count: held })}</button>}
@@ -168,7 +177,8 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
             <svg aria-hidden><rect x="1.5" y="1.5" rx="12" /></svg><ToolIcon id="ui-attach" /><IconPlus stroke={2.4} />
           </button>
           <input ref={inputRef} aria-label={S.askLabel} placeholder={S.homeAsk} value={query} onChange={(e) => onQuery(e.target.value)} enterKeyHint="go" autoComplete="off" />
-          <button type="submit" className={`ask-go${asking && typed ? ' is-on' : ''}`} aria-label={S.go} data-tip={typed ? S.go : undefined}><span /></button>
+          {/* With nothing typed a click on the mark leads to the plans; with words it, and Enter, open the best match. */}
+          <button type="submit" className={`ask-go${asking && typed ? ' is-on' : ''}`} data-plan={plan} aria-label={typed ? S.go : tr('shell.plan.manage')} data-tip={typed ? S.go : tr('shell.plan.manage')} onClick={(e) => { if (!typed && e.detail > 0) { e.preventDefault(); navigate('/account'); } }}><span /></button>
         </form>
       </section>
 
@@ -181,12 +191,14 @@ export const Home: React.FC<HomeProps> = ({ working, as, tool, body, stage, tick
             {shelves.map(({ c, list }) => <section key={c} style={{ '--hue': CATEGORY_HUE[c] } as React.CSSProperties}><h3>{tr(`shell.category.${c}`)} <span className="sheet-count" aria-label={tr('shell.count.tools', { count: list.length })}>{list.length}</span></h3><div>{list.map((t) => row(t))}</div></section>)}
           </div>
           <footer>
-            <div className="sheet-lang" role="group" aria-label={S.language}>{LOCALES.map((l) => <button key={l} type="button" lang={l} aria-pressed={l === locale} onClick={() => setLocale(l)}>{LOCALE_NAMES[l]}</button>)}</div>
+            <LangMenu />
             <a href={`/docs/${locale === 'en' ? '' : `${locale}/`}`}><IconBook2 size={20} />{tr('shell.nav.docs')}</a>
-            <button type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <IconSun size={20} /> : <IconMoon size={20} />}{theme === 'dark' ? S.light : S.dark}</button>
+            <button type="button" aria-label={theme === 'dark' ? S.light : S.dark} data-tip={theme === 'dark' ? S.light : S.dark} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <IconSun size={20} /> : <IconMoon size={20} />}</button>
+            <button type="button" className="sheet-account-open" onClick={() => setSheet('account')}><Face who={who} />{accountName}</button>
           </footer>
         </Sheet>
       )}
+      {sheet === 'account' && <Sheet className="sheet-account" label={tr(who ? 'shell.account.account' : 'shell.account.signIn')} onClose={close}><AccountPanel /></Sheet>}
       {sheet === 'recents' && (
         <Sheet className="sheet-recents" label={S.recents} onClose={close}>
           <div className="sheet-list">
