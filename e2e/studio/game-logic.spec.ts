@@ -8,7 +8,11 @@ import { makeSolver } from '../../src/tools/video/physics/solver';
 import { Game, Store, check, type Stage } from '../../src/tools/video/game/play';
 import { STARTS, begun } from '../../src/tools/video/game/starts';
 import { Pad } from '../../src/tools/video/game/pad';
-import { mapOf, worldOf } from '../../src/tools/video/mesh/nodes';
+import { KINDS } from '../../src/tools/video/game/kinds';
+import { hull, planned, tileAt } from '../../src/tools/video/mesh/sprite';
+import { flatsOf } from '../../src/tools/video/render/flats';
+import { FLAT } from '../../src/tools/video/render/nodes';
+import { lensOf, mapOf, worldOf } from '../../src/tools/video/mesh/nodes';
 import { DRAW_, GLOSSY_ } from '../../src/tools/video/render/real';
 import type { ColourNode } from '../../src/tools/video/nodes';
 
@@ -165,4 +169,19 @@ test('one that goes after something walks round a wall, without a script and wit
   p.go(0.8); expect(p.at('Hunter')![0]).toBeGreaterThan(2); expect(p.at('Hunter')![2]).toBeLessThan(0); p.go(2.2); const a = p.at('Hunter')!; expect(Math.hypot(a[0], a[2] - 4)).toBeLessThan(1.1); expect(p.bad).toEqual([]);
   const q = await play(layer([FLOOR, wall, foot('Prey', { pos: [0, 0, 4] }), foot('Hunter', { pos: [-1, 0, -4] }, { body: 'w:b', acts: 'c:s' }), node('w', 'walker3d', { by: 1 }), code('c', 'extends CharacterBody3D\n@onready var agent = $NavigationAgent3D\nfunc _physics_process(d):\n\tagent.target_position = $"../Prey".global_position\n\tif agent.is_navigation_finished():\n\t\tvelocity = Vector3.ZERO\n\telse:\n\t\tvelocity = global_position.direction_to(agent.get_next_path_position()) * 5\n\tmove_and_slide()\n')]));
   q.go(0.8); expect(q.bad).toEqual([]); expect(q.at('Hunter')![0]).toBeLessThan(-2); q.go(2.2); const b = q.at('Hunter')!; /* The prey stands in the way itself, so the way ends beside it. */ expect(Math.hypot(b[0], b[2] - 4)).toBeLessThan(1.8);
+});
+test('every kind of game begins, and its player goes where it is steered', async () => {
+  for (const k of KINDS) {
+    const made = begun(k.start), p = await play({ id: 'whole', nodes: made.nodes, nums: made.nums ?? [], drives: made.drives } as unknown as Layer, new Store(), made.nodes.find((n) => n.op === 'scene3d')!.id), of = (name: string) => made.nodes.find((n) => n.name === name)!.id, at = () => p.at(of('Player'))!; p.go(0.6); expect(p.bad, k.name).toEqual([]); if (k.id === 'empty') continue;
+    const a = at(); expect(a[1], k.name).toBeLessThan(1); p.pad.press('KeyD'); p.go(1); p.pad.lift('KeyD'); const b = at(); expect(Math.hypot(b[0] - a[0], b[2] - a[2]), k.name).toBeGreaterThan(2); expect(p.bad, k.name).toEqual([]);
+    const l = p.nodes(), eye = l.find((n) => n.op === 'cam3d')!, v = lensOf(l, eye); expect(!!v.back, k.name).toBe(['iso', '2d', '2dtop'].includes(k.id)); if (k.id !== 'first') { const way = [0, 1, 2].map((i) => b[i] - v.eye[i]), deep = way.reduce((s, x, i) => s + x * v.z[i], 0), off = Math.abs(way.reduce((s, x, i) => s + x * v.x[i], 0)) / deep / v.tall; expect(deep, k.name).toBeGreaterThan(0); expect(off, `${k.name} is in the picture`).toBeLessThan(1); }
+    if (k.id === '2d') { /* Flat pictures: one each for what is seen, the nearest last. */ const fl = flatsOf(l, l.filter((n) => n.op === 'object3d'), FLAT, 1, v); expect(fl.length).toBeGreaterThan(20); expect(fl[0].id).toBe(of('Sky')); const me = fl.find((f) => f.id === of('Player'))!; expect(me.rows[10]).toBeCloseTo(0); expect(b[2]).toBeCloseTo(0, 3); p.pad.press('KeyD'); p.go(2.2); expect(p.store.get('coins') ?? 0).toBeGreaterThanOrEqual(0); p.pad.press('Space'); p.go(0.25); const up = at(); expect(up[1]).toBeGreaterThan(0.4); const jump = flatsOf(p.nodes(), p.nodes().filter((n) => n.name === 'Player'), FLAT, 1, v)[0]; expect(Math.round(jump.rows[9] * 8)).toBe(6); }
+    if (k.id === '2dtop') { const way = (key: string, n: number) => { p.pad.press(key); p.go(0.5); const m = p.nodes(), f = flatsOf(m, m.filter((x) => x.name === 'Player'), FLAT, 0, lensOf(m, m.find((x) => x.op === 'cam3d')!))[0]; p.pad.lift(key); p.go(0.2); expect(Math.round(f.rows[10] * 3), key).toBe(n); return f; }; way('KeyS', 0); way('KeyW', 1); expect(way('KeyD', 2).rows[3]).toBeGreaterThan(0); expect(way('KeyA', 2).rows[3]).toBeLessThan(0); }
+  }
+});
+test('a level of tiles is one closed mesh, and painting in it makes it grow and shrink', () => {
+  const kinds = [{ c: '#', n: 'G', t: 0, solid: true }, { c: ',', n: 'T', t: 1 }], m = hull({ x: 0, y: 0, rows: ['#.#', '###'] }, kinds, 1, 2, false), sides = new Map<string, number>(); expect(m.slot!.filter((s) => s === 1).length).toBe(3);
+  const size = (f: number[]) => { let s = [0, 0, 0]; const p = (i: number) => m.v.slice(i * 3, i * 3 + 3), [a] = f.map(p); for (let i = 1; i + 1 < f.length; i++) { const u = p(f[i]).map((x, k) => x - a[k]), w = p(f[i + 1]).map((x, k) => x - a[k]); s = [s[0] + (u[1] * w[2] - u[2] * w[1]) / 2, s[1] + (u[2] * w[0] - u[0] * w[2]) / 2, s[2] + (u[0] * w[1] - u[1] * w[0]) / 2]; } return { s, a }; };
+  let all = 0; for (const f of m.f) { const { s, a } = size(f); all += (s[0] * a[0] + s[1] * a[1] + s[2] * a[2]) / 3; sides.set(s.map(Math.sign).join(), 1); } expect(all).toBeCloseTo(5 * 2); expect(sides.size).toBe(6); const lying = hull({ x: 0, y: 0, rows: ['#'] }, kinds, 1, 1, true); expect(Math.min(...lying.v.filter((_, i) => i % 3 === 1))).toBe(0);
+  let p = planned({ x: 0, y: 0, rows: ['#.#', '###'] }, [{ x: -2, y: 3, c: '#' }]); expect(p).toEqual({ x: -2, y: 0, rows: ['#....', '.....', '..#.#', '..###'] }); expect(tileAt(p, 0, 1)).toBe('#'); p = planned(p, [{ x: -2, y: 3, c: '.' }]); expect(p).toEqual({ x: 0, y: 0, rows: ['#.#', '###'] });
 });

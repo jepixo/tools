@@ -8,6 +8,7 @@ import { forPaint, scaleAt, seenAt, type Sight } from './cam';
 import type { Lent } from './guests';
 import { add, countOf, cross, drawn, edge, endsOf, len, lerp, marksOf, middle, mul, sub, unit, webOf, type Drawn, type Mesh, type V3 } from './mesh';
 import { chainOf, lensOf, mapOf, poseNow, shapeOf, worldOf } from './nodes';
+import { FLAT_OPS } from './sprite';
 import { calledOf, isEmpty, type Ui } from './work';
 
 /** Draws the scene as one works on it: things in plain light with their outlines, points and edges that can be chosen, bones, lamps, cameras, the floor with its lines, and the handles that things are moved by. The finished picture comes from the renderer that every other look uses, in the same context. */
@@ -42,7 +43,7 @@ type V = number | ArrayLike<number>;
 /** Numbers on the graphics card that are made anew when what they come from has changed. */
 interface Body { vao: WebGLVertexArrayObject; x: WebGLBuffer; n: WebGLBuffer; t: WebGLBuffer; c?: WebGLBuffer; k?: WebGLBuffer; many: number; made: number; moved: number; size: number; at: number; wide: number }
 interface Batch { vao: WebGLVertexArrayObject; buf: WebGLBuffer; from: unknown; many: number; at: number; size: number }
-interface Item { dense?: Net; n: ColourNode; m: M34; mat: Float32Array; mesh?: Mesh; cage?: Mesh; colour: V3; rough: number; metal: number; on: number }
+interface Item { /** A sprite or a level of tiles, and whether nothing else is seen of it. */ flat?: boolean; cut?: boolean; dense?: Net; n: ColourNode; m: M34; mat: Float32Array; mesh?: Mesh; cage?: Mesh; colour: V3; rough: number; metal: number; on: number }
 const mat4 = (m: ArrayLike<number>) => Float32Array.from([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, m[9], m[10], m[11], 1]), ONE = mat4(SAME());
 const bytes = (c: ArrayLike<number>) => [c[0], c[1], c[2], c[3] ?? 1].map((x) => Math.max(0, Math.min(255, Math.round(x * 255)))), asId = (i: number): Rgba => [(i & 255) / 255, ((i >> 8) & 255) / 255, ((i >> 16) & 255) / 255, 1];
 /** Colours of what can be chosen. */
@@ -93,7 +94,7 @@ export class Viewport {
   private itemsOf(q: Shot): Item[] {
     const l = q.nodes, map = mapOf(l), r = reader(map), scene = map.get(q.scene), ids = [...new Set(Object.entries(scene?.ins ?? {}).filter(([k]) => /^(t\d+|eye|lamp\d*)$/.test(k)).map(([, x]) => x.split(':')[0]))];
     return ids.flatMap((id): Item[] => { const n = map.get(id); if (!n || n.off || !['object3d', 'rig3d', 'cam3d', 'firelamp'].includes(n.op!)) return []; const m = worldOf(l, n), stuff = n.ins?.stuff ? map.get(n.ins.stuff.split(':')[0]) : undefined, editing = q.ui.mode === 'edit' && q.ui.active === id, base = editing && n.op === 'object3d' ? chainOf(l, n).base : undefined;
-      const colour = stuff?.op === 'stuff3d' && q.shading === 'material' ? (r.c(stuff, 'col').map(tone) as V3) : ([0.8, 0.8, 0.8] as V3); return [{ n, m, mat: mat4(m), ...(n.op === 'object3d' && ((g) => ({ mesh: g?.mesh, dense: g?.dense?.net }))(shapeOf(l, n))), cage: base ? base.mesh ?? shapeOf(l, { ...n, ins: { ...n.ins, geo: `${base.id}:g` } })?.mesh : undefined, colour, rough: stuff?.op === 'stuff3d' ? r.f(stuff, 'rough') : 0.6, metal: stuff?.op === 'stuff3d' && q.shading === 'material' ? r.f(stuff, 'metal') : 0, on: q.ui.active === id && q.ui.sel.includes(id) ? 2 : q.ui.sel.includes(id) ? 1 : 0 }]; });
+      const colour = stuff?.op === 'stuff3d' && q.shading === 'material' ? (r.c(stuff, 'col').map(tone) as V3) : ([0.8, 0.8, 0.8] as V3); const flat = n.op === 'object3d' && opt(n, 'kind') === 8 ? map.get(n.ins?.geo?.split(':')[0] ?? '') : undefined, cut = flat && FLAT_OPS.has(flat.op!) ? flat : undefined; return [{ n, m, mat: mat4(m), ...(cut && { flat: true, cut: cut.op === 'sprite3d' || opt(cut, 'shown') === 0 }), ...(n.op === 'object3d' && ((g) => ({ mesh: g?.mesh, dense: g?.dense?.net }))(shapeOf(l, n))), cage: base ? base.mesh ?? shapeOf(l, { ...n, ins: { ...n.ins, geo: `${base.id}:g` } })?.mesh : undefined, colour, rough: stuff?.op === 'stuff3d' ? r.f(stuff, 'rough') : 0.6, metal: stuff?.op === 'stuff3d' && q.shading === 'material' ? r.f(stuff, 'metal') : 0, on: q.ui.active === id && q.ui.sel.includes(id) ? 2 : q.ui.sel.includes(id) ? 1 : 0 }]; });
   }
   draw(q: Shot) {
     const g = this.g, s = q.sight; if (g.isContextLost()) { this.lost = true; return; } this.tick++; this.ratio = q.ratio; this.more = false; const W = g.drawingBufferWidth, H = g.drawingBufferHeight, items = this.itemsOf(q), wire = q.shading === 'wire', see = wire ? 0.12 : q.xray ? 0.45 : 1, view = { VP: s.vp, EYE: s.eye, VX: s.x, VY: s.y, VZ: s.z };
@@ -102,8 +103,9 @@ export class Viewport {
     g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
     /* Things. In a rendered picture only how far away they are, so that lines lie right. */
     if (painted) g.colorMask(false, false, false, false); const clear = see < 1; if (clear) { g.colorMask(false, false, false, false); }
-    for (let pass = 0; pass < (clear && !painted ? 2 : 1); pass++) { if (pass) { g.colorMask(true, true, true, true); g.enable(g.BLEND); } if (wire && !pass) continue; for (const it of items) { const lent = q.lent?.(it.n.id); if ((!it.mesh?.f.length && !lent && !it.dense) || q.hidden?.(it.n.id)) continue; const b = this.bodyOf(it.n.id, it.mesh ?? { v: [], f: [] }, lent, it.dense); this.use('solid', SOLID_V, SOLID_F, { ...view, M: it.mat, COL: [...it.colour, 1], ROUGH: it.rough, METAL: it.metal, FLAT: 0, SEE: see, PULL: 0, WAYS: q.over.ways ? 1 : 0 }); g.drawElements(g.TRIANGLES, b.many, g.UNSIGNED_INT, 0); } } g.colorMask(true, true, true, true); if (q.draw && !painted) { g.disable(g.BLEND); q.draw(g, false); this.calm(W, H); } g.enable(g.BLEND);
+    for (let pass = 0; pass < (clear && !painted ? 2 : 1); pass++) { if (pass) { g.colorMask(true, true, true, true); g.enable(g.BLEND); } if (wire && !pass) continue; for (const it of items) { const lent = q.lent?.(it.n.id); if (it.cut || (!it.mesh?.f.length && !lent && !it.dense) || q.hidden?.(it.n.id)) continue; const b = this.bodyOf(it.n.id, it.mesh ?? { v: [], f: [] }, lent, it.dense); this.use('solid', SOLID_V, SOLID_F, { ...view, M: it.mat, COL: [...it.colour, 1], ROUGH: it.rough, METAL: it.metal, FLAT: 0, SEE: see, PULL: 0, WAYS: q.over.ways ? 1 : 0 }); g.drawElements(g.TRIANGLES, b.many, g.UNSIGNED_INT, 0); } } g.colorMask(true, true, true, true); if (q.draw && !painted) { g.disable(g.BLEND); q.draw(g, false); this.calm(W, H); } g.enable(g.BLEND);
     /* Cloth and water come last, because water lets something through. */ if (!painted && !wire) for (const t of [...(q.sims ?? [])].sort((a, b) => Number(!!a.liquid) - Number(!!b.liquid))) { const at = t.at ?? SAME(), look = q.shading === 'material', b = this.body(`sim:${t.id}`, { ...t.net, wide: 4 }), k = t.liquid ? Math.min(see, 0.62) : see; g.enable(g.BLEND); this.use('solid', SOLID_V, SOLID_F, { ...view, M: mat4(at), COL: [...(look ? (t.stuff.colour.map(tone) as V3) : t.liquid ? ([0.45, 0.68, 0.8] as V3) : ([0.74, 0.74, 0.76] as V3)), 1], ROUGH: t.liquid ? 0.15 : t.stuff.rough, METAL: look ? t.stuff.metal ?? 0 : 0, FLAT: 0, SEE: k, PULL: 0, WAYS: 0 }); g.drawElements(g.TRIANGLES, b.many, g.UNSIGNED_INT, 0); }
+    if (!painted && !wire && items.some((x) => x.flat)) this.pictures(items, q, W, H);
     if (wire) { g.clear(g.DEPTH_BUFFER_BIT); }
     if (q.over.grid) this.floor(q);
     /* Edges of everything, and of meshes that have no faces. */
@@ -114,6 +116,12 @@ export class Viewport {
     if (q.lines?.length) { const l = new Lines(); for (const x of q.lines) l.add(x.a, x.b, x.colour); g.disable(g.DEPTH_TEST); this.drawLines(this.batch('tool', undefined, 'line', () => l), s, ONE, q.lines[0].wide ?? 1.5); g.enable(g.DEPTH_TEST); }
     if (q.over.cursor) this.cursor(q); if (q.gizmo) this.handles(q.gizmo, q); if (q.draw) { g.disable(g.DEPTH_TEST); q.draw(g, true); this.calm(W, H); }
     g.disable(g.BLEND); g.bindVertexArray(null); if (this.tick % 90 === 0) this.sweep();
+  }
+  /** Sprites and levels of tiles look here as they do in the game. */
+  private flats?: { l: InstanceType<(typeof import('../render/flats'))['Flats']>; of: (typeof import('../render/flats'))['flatsOf'] }; private called = false;
+  private pictures(items: Item[], q: Shot, W: number, H: number) {
+    if (!this.flats) { if (!this.called) { this.called = true; void Promise.all([import('../render/flats'), import('../render/gpu')]).then(([m, n]) => { this.flats = { l: new m.Flats(new n.Gpu(this.g)), of: m.flatsOf }; m.onPicture(() => this.onReady()); this.onReady(); }).catch((e) => console.error(e)); } return; }
+    const l = this.flats.of(q.nodes, items.filter((x) => x.flat && !q.hidden?.(x.n.id)).map((x) => x.n), SAME(), 0, forPaint(q.sight)).map((x) => ({ ...x, lit: 0 })); this.flats.l.draw(l, { VP: q.sight.vp, w: W, h: H, lamps: [], room: { kind: 'plain', turn: 0, bright: 1, colour: [1, 1, 1] } }); this.calm(W, H);
   }
   /** Puts back what somebody else may have changed. */
   private calm(W: number, H: number) { const g = this.g; g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, W, H); g.bindVertexArray(null); for (const k of [g.CULL_FACE, g.SCISSOR_TEST, g.POLYGON_OFFSET_FILL, g.STENCIL_TEST]) g.disable(k); g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(true); g.colorMask(true, true, true, true); g.blendEquation(g.FUNC_ADD); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.activeTexture(g.TEXTURE0); }
@@ -226,7 +234,7 @@ export class Viewport {
   }
   /** Gives back what was not drawn for a while. */
   private sweep() { const g = this.g; for (const [k, b] of this.bodies) if (this.tick - b.at > 80) { for (const x of [b.x, b.n, b.t, b.c, b.k]) if (x) g.deleteBuffer(x); g.deleteVertexArray(b.vao); this.bodies.delete(k); } for (const [k, b] of this.batches) if (this.tick - b.at > 80) { g.deleteBuffer(b.buf); g.deleteVertexArray(b.vao); this.batches.delete(k); } }
-  drop() { this.painter?.drop(); const x = this.g.getExtension('WEBGL_lose_context'); this.tick += 1000; this.sweep(); x?.loseContext(); }
+  drop() { this.painter?.drop(); this.flats?.l.drop(); const x = this.g.getExtension('WEBGL_lose_context'); this.tick += 1000; this.sweep(); x?.loseContext(); }
 }
 /** How long the handles are, in points of the screen. */
 export const GIZMO = 78;

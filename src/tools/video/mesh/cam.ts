@@ -28,7 +28,7 @@ export const rayAt = (s: Sight, px: number, py: number): { o: V3; d: V3 } => { c
 export const scaleAt = (s: Sight, p: V3) => ((s.flat ? s.far : Math.max(1e-6, dot(sub(s.eye, p), s.z))) * s.tall * 2) / s.h;
 export const meets = (r: { o: V3; d: V3 }, at: V3, way: V3): V3 | undefined => { const k = dot(r.d, way); if (Math.abs(k) < 1e-6) return undefined; const t = dot(sub(at, r.o), way) / k; return t < 0 && Math.abs(k) < 0.9999 ? undefined : add(r.o, mul(r.d, t)); };
 /** The view as the renderer wants it. A flat one is seen from very far away. */
-export const forPaint = (s: Sight): View => { const back = s.flat ? s.far * 40 : 0; return { eye: s.flat ? add(s.eye, mul(s.z, back - s.far * 20)) : s.eye, x: s.x, y: s.y, z: mul(s.z, -1), tall: s.flat ? (s.tall * s.far) / back : s.tall }; };
+export const forPaint = (s: Sight): View => { const back = s.flat ? s.far * 40 : 0; return { eye: s.flat ? add(s.eye, mul(s.z, back - s.far * 20)) : s.eye, x: s.x, y: s.y, z: mul(s.z, -1), tall: s.flat ? (s.tall * s.far) / back : s.tall, ...(s.flat && { back }) }; };
 /** Moves the camera so that a box fills most of the view. */
 export const framed = (c: Cam, a: V3, b: V3, ratio: number): Cam => { const mid = mul(add(a, b), 0.5), r = Math.max(0.05, len(sub(b, a)) / 2); return { ...c, through: false, at: mid, far: Math.max(0.02, (r / (TALL(c.lens) * Math.min(1, ratio))) * 1.25) }; };
 /** The numbered views: from the front, from the right, from above, and from the other side. */

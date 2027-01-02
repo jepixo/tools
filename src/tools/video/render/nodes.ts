@@ -7,6 +7,7 @@ import { shapeOf, worldOf } from '../mesh/nodes';
 import { mapped, LAMPS, bodyOf, cameraOf, learn, opt, plain, reader } from '../fire/nodes';
 import { SWARM_SOCKS, swarmNodes } from '../swarm/nodes';
 import type { Lamp, LookKind, Net, Room, Scene, Stuff, Thing } from './scene';
+import { flatIn, flatsOf, onlyFlat } from './flats';
 import { ball, block, cone, disc, plane, prism, ring, stretch, tube } from './shapes';
 
 /** The nodes for things in space. A 3D Scene takes objects and simulations, lights and surroundings, and draws them in one of three looks. The picture that comes out has see-through parts like any other,
@@ -88,11 +89,12 @@ export interface Shown { scene: Scene; look: LookKind; loose: number; relief: nu
 export const FILMED = Array.from({ length: 13 }, (_, i) => `s.scene3d.film.${i}`);
 const filmed = (n: ColourNode): View | undefined => { const d = FILMED.map((k) => n.v[k]); if (d[12] === undefined) return undefined; const v = (i: number) => d.slice(i, i + 3) as V3; return { eye: v(0), x: v(3), y: v(6), z: v(9), tall: d[12] }; };
 /** The scene as it is at a moment, without what simulations bring. */
-export const sceneIn = (l: ColourNode[], id: string): Shown => {
+export const sceneIn = (l: ColourNode[], id: string, t = 0): Shown => {
   const r = nodesOf(l), n = l.find((x) => x.id === id) ?? plain('scene3d'), g = r.at(n, 'room', 'room3d') ?? plain('room3d'), q = ROOMS[opt(g, 'kind')], size = r.v(n, 'size').map((x) => Math.max(0.05, x)) as V3, { out } = spaceOf(bodyOf(l, id), size), at = out([0, 0, 0]), all = Float32Array.from([...[[1, 0, 0], [0, 1, 0], [0, 0, 1]].flatMap((d) => out(d as V3).map((x, i) => x - at[i])), ...at]);
   const wired = LAMPS.flatMap((x) => r.at(n, x, 'firelamp') ?? []), soft = r.f(n, 'soft'), spin = r.f(g, 'turn'), glow = r.c(g, 'col'), bright = r.f(g, 'bright');
   const lamps: Lamp[] = wired.length || n.ins?.lamp ? wired.map((u) => ({ kind: (['sun', 'lamp', 'spot'] as const)[opt(u, 'kind')], round: r.f(u, 'round'), up: r.f(u, 'up'), pos: r.v(u, 'pos'), aim: r.v(u, 'aim'), cone: r.f(u, 'cone'), edge: r.f(u, 'soft'), colour: r.c(u, 'col'), power: r.f(u, 'power') * 0.6, wide: opt(u, 'kind') ? soft * 0.05 : soft })) : [{ kind: 'sun', round: q.round + spin, up: q.up, pos: [0, 0, 0], aim: [0, 0, 0], cone: 40, edge: 0.3, colour: q.colour.map((x, i) => x * glow[i]) as V3, power: q.power * bright, wide: soft }];
-  return { scene: { things: objectsOf(l, id).filter((x) => opt(x, 'as') !== 3).flatMap((x) => (opt(x, 'kind') === 8 || x.ins?.up || x.ins?.aim ? meshed(l, x, all) : [thingOf(l, x, all)])), lamps, room: { kind: q.kind, turn: spin, bright: q.bright * bright, colour: glow, clouds: q.kind === 'studio' || q.kind === 'plain' ? 0 : r.f(g, 'clouds') }, ground: { kind: 'none', high: 0, stuff: PLASTER, shadow: 0.7 }, eye: { ...cameraOf(l, id), ...(filmed(n) && { full: filmed(n) }) }, stage: size, exposure: r.f(n, 'expo'), punch: r.f(n, 'punch'), toon: { steps: Math.round(r.f(n, 'steps')), soft: 0.06, shade: r.c(n, 'shade'), rim: r.f(n, 'rim'), ink: r.f(n, 'ink'), line: r.c(n, 'line'), inner: 0.6 }, behind: opt(n, 'behind') === 1, bounces: Math.round(r.f(n, 'bounces')), caustics: r.f(n, 'caustics'), rainbow: r.f(n, 'rainbow'), bounce: r.f(n, 'bounce') },
+  const own = objectsOf(l, id), cut = own.filter((x) => flatIn(l, x));
+  return { scene: { ...(cut.length && { flats: (v: View) => flatsOf(l, cut, all, t, v) }), things: own.filter((x) => opt(x, 'as') !== 3 && !(cut.includes(x) && onlyFlat(flatIn(l, x)!))).flatMap((x) => (opt(x, 'kind') === 8 || x.ins?.up || x.ins?.aim ? meshed(l, x, all) : [thingOf(l, x, all)])), lamps, room: { kind: q.kind, turn: spin, bright: q.bright * bright, colour: glow, clouds: q.kind === 'studio' || q.kind === 'plain' ? 0 : r.f(g, 'clouds') }, ground: { kind: 'none', high: 0, stuff: PLASTER, shadow: 0.7 }, eye: { ...cameraOf(l, id), ...(filmed(n) && { full: filmed(n) }) }, stage: size, exposure: r.f(n, 'expo'), punch: r.f(n, 'punch'), toon: { steps: Math.round(r.f(n, 'steps')), soft: 0.06, shade: r.c(n, 'shade'), rim: r.f(n, 'rim'), ink: r.f(n, 'ink'), line: r.c(n, 'line'), inner: 0.6 }, behind: opt(n, 'behind') === 1, bounces: Math.round(r.f(n, 'bounces')), caustics: r.f(n, 'caustics'), rainbow: r.f(n, 'rainbow'), bounce: r.f(n, 'bounce') },
     look: LOOKS[opt(n, 'look')], loose: r.f(n, 'loose'), relief: r.f(n, 'relief'), smear: r.f(n, 'smear'), live: opt(n, 'live') === 1, passes: Math.round(r.f(n, 'passes')), clean: r.f(n, 'clean'), solids: opt(n, 'solids') === 0, rings: opt(n, 'firelight') === 1, all };
 };
 export { PLASTER };

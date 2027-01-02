@@ -91,7 +91,7 @@ const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 export const towards = (round: number, up: number): V3 => [Math.sin(round * rad) * Math.cos(up * rad), Math.sin(up * rad), Math.cos(round * rad) * Math.cos(up * rad)];
 
 /** Where the camera is, in metres, with its right, its up and the way it looks. `tall` is half of what it sees one metre away. */
-export interface View { eye: V3; x: V3; y: V3; z: V3; tall: number }
+export interface View { eye: V3; x: V3; y: V3; z: V3; tall: number; /** It sees everything the same size: it stands this much further back than where it was put. */ back?: number }
 export const viewOf = (e: Eye, size: V3): View => { if (e.full) return e.full; const back = towards(e.round, e.up), tall = Math.tan((e.wide * rad) / 2), long = Math.max(size[1], Math.max(size[0], size[2]) * 0.8), at: V3 = [e.aim[0] * size[0], (0.5 + e.aim[1]) * size[1], e.aim[2] * size[2]], far = (e.far * long * 0.5) / tall, z = back.map((q) => -q) as V3, x = unit(cross(z, Math.abs(z[1]) > 0.999 ? [0, 0, 1] : [0, 1, 0])); return { eye: at.map((q, i) => q + back[i] * far) as V3, x, y: cross(x, z), z, tall }; };
 
 /** From places in the box to places in space and back, and the same for directions. */

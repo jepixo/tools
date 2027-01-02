@@ -11,6 +11,7 @@ import { useStudio, type Studio } from '../studio';
 import { worldFor } from '../physics/acts';
 import { gameFor, gameOf } from './acts';
 import { ADDITIONS, seek, type Addition } from './additions';
+import { KindRow, NewBox } from './NewGame';
 import { ask, halt, live, seats, start, useBox, useLive } from './live';
 import { ACTIONS } from './pad';
 import { keysOf } from './play';
@@ -41,7 +42,7 @@ export const SceneTabs: React.FC = () => {
 };
 
 /* ---------- a box over the studio ---------- */
-const Over: React.FC<{ name: string; children: React.ReactNode; className?: string }> = ({ name, children, className }) => {
+export const Over: React.FC<{ name: string; children: React.ReactNode; className?: string }> = ({ name, children, className }) => {
   const el = useRef<HTMLDialogElement>(null); useEffect(() => { const d = el.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
   return createPortal(<dialog ref={el} className={cx('gd-box ms is-3d is-game', className)} data-theme={document.querySelector('.ms.is-game')?.getAttribute('data-theme') ?? undefined} aria-label={name} onCancel={(e) => { e.preventDefault(); ask(''); }} onPointerDown={(e) => { if (e.target === e.currentTarget) ask(''); }} onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}>{children}</dialog>, document.querySelector('.ms.is-game') ?? document.body);
 };
@@ -70,7 +71,7 @@ const Settings: React.FC<{ desk: Desk3 }> = ({ desk }) => {
   const s = useStudio(), [page, setPage] = useState<(typeof PAGES)[number]>('Game'), l = desk.nodes(), g = gameOf(l, desk.home!.scene), world = reader(mapOf(l)).at(mapOf(l).get(desk.home!.scene)!, 'fall', 'world3d'), lines = s.root.lines ?? [];
   useEffect(() => { if (!g || !world) change(desk, (w) => { gameFor(w); worldFor(w); }); }, [g, world]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Over name="Game settings" className="is-set"><header><h2>Game settings</h2><button type="button" className="ms-ico" aria-label="Close" onClick={() => ask('')}><IconX size={18} /></button></header><nav aria-label="Pages">{PAGES.map((p) => <button key={p} type="button" aria-pressed={p === page} onClick={() => setPage(p)}>{p}</button>)}</nav>
-    <div className="gd-page">{page === 'Game' && <><label className="p3-line"><span>Name</span><input type="text" value={s.name} placeholder="Untitled game" onChange={(e) => s.setName(e.target.value)} /></label><p className="ms-note">{lines.length ? `The game begins with Main and has ${lines.length + 1} scenes.` : 'The game begins with the scene Main. Add more with the plus beside its name.'}</p>{g && <Form desk={desk} n={g} only={['pad', 'grab', 'deep']} />}</>}
+    <div className="gd-page">{page === 'Game' && <><label className="p3-line"><span>Name</span><input type="text" value={s.name} placeholder="Untitled game" onChange={(e) => s.setName(e.target.value)} /></label><p className="ms-note">{lines.length ? `The game begins with Main and has ${lines.length + 1} scenes.` : 'The game begins with the scene Main. Add more with the plus beside its name.'}</p><KindRow desk={desk} />{g && <Form desk={desk} n={g} only={['pad', 'grab', 'deep']} />}<div className="p3-line"><span /><button type="button" className="ms-btn" onClick={() => ask('new')}>Begin another game</button></div></>}
       {page === 'Keys' && <Keys desk={desk} />}{page === 'Picture' && g && <><Form desk={desk} n={g} only={['fits', 'sharp', 'pace', 'eases']} /><p className="ms-note">Fewer dots keeps a game quick on a slow phone. It gets them back as soon as there is time.</p></>}{page === 'World' && world && <Form desk={desk} n={world} />}</div></Over>;
 };
-export const Boxes: React.FC = () => { const b = useBox(), desk = useDesk3(); useSolid((d) => d.draft); useKeys(); useEffect(() => () => ask(''), []); if (!b || !desk.home) return null; return b === 'add' ? <AddBox desk={desk} /> : <Settings desk={desk} />; };
+export const Boxes: React.FC = () => { const b = useBox(), desk = useDesk3(); useSolid((d) => d.draft); useKeys(); useEffect(() => () => ask(''), []); if (!b || !desk.home) return null; return b === 'new' ? <NewBox /> : b === 'add' ? <AddBox desk={desk} /> : <Settings desk={desk} />; };
