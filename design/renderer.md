@@ -60,6 +60,7 @@ A clean ray traced picture took 2.2 s, and fitting the boxes for rays 9.3 ms. Th
 Where it goes in Realistic (without a graphics chip, so only good for comparing parts): cloth up close first, then the soft edges of lamp shadows, then rays for mirrors and glass, then the floor. What was done about it:
 - Soft edges of lamp shadows are worked out at half the size, together with light from around. Only points along an edge look again for themselves.
 - Phones ask every second side of the sky in each point and even it out with their neighbours.
+- Every block of four by four points asks in all directions once, and it is evened out with weights of one, two, one at steps of one and two, which leaves nothing of such a pattern. Neighbours count when they lie in the same plane. Comparing only how far away they are left slanting lines on floors.
 - Balls have no triangles for rays. They are worked out, which is quicker and rounder.
 - What is seen in a mirror looks at a shadow once instead of 28 times.
 - What stands closest is drawn first, floors last.
@@ -72,6 +73,7 @@ A phone draws in small tiles, and every trip between its memory and a tile costs
 - One pass is better than two. Toon writes the picture and what its lines need in one go.
 - A pass that covers everything says so first (`invalidateFramebuffer`), so the old picture is not fetched. Depths that nobody needs again are not written back.
 - Nothing is begun, left for another pass, and gone on with. Maps, trees and small pictures come first, then the picture.
+- It is the number of commands that costs, more than the points, because each is checked and passed on by another part of the browser. So what a scene has in common is sent once for all things (`Gpu.each`), and a program is only told what it does not know yet (`Spot.had`). A world of 60 blocks went from 6,800 commands a picture to 900.
 - A program holds only what its scene uses. Clouds, flames and see-through things have versions of their own.
 - While a film plays on a phone, what metal and glass show comes from a picture of half the width and height, so a quarter of the rays. Standing still and in exports every point has its own.
 
@@ -166,19 +168,22 @@ One such picture can keep a graphics chip busy for seconds, and then the browser
 - Where they are, how fast and how old is in three textures, and the graphics chip moves them on, 60 steps a second. So they come out the same whichever way one gets to a moment.
 - Forces are the Fire Force nodes, shapes the Fire Shape nodes. They also begin on a thing, on the cloth or in the flames, fly in the air of the fire, and float on water or splash into it.
 - They meet things by the same rays as light does (`tree.ts`).
-- Soft ones are laid over each other without being sorted (McGuire and Bavoil, 2013). As Things they are one net with everybody else, so light, shadows, mirrors and every look know them. They do not push each other.
+- Soft ones are laid over each other without being sorted (McGuire and Bavoil, 2013). As Things they are one net with everybody else, so light, shadows, mirrors and every look know them. Soft ones pass through each other.
+- Solid ones (balls, cubes, any net) rest on what they touch with their whole size, found as the closest point of the nets through the ray tree, and push each other apart, up to 1,200 of them. "When two of them meet" turns that off.
 - `hear.ts`: the number node Sound follows how loud the film is, in all, in the bass, the middle or the highs, and can move any dial.
 
 ## Dense nets
 `fine.ts`, `fine.worker.ts`. From 150,000 triangles on, a net is cut into pieces beside the page, and groups of pieces are thinned to half, again and again. Where a group ends nothing is taken away, so pieces of different fineness fit without a gap (after Karis and others, Nanite, 2021). Cutting and thinning is done by meshoptimizer (MIT).
 - For each view those pieces are taken that are off by less than a point of the screen. What counts is the shape and also how far the light on it changes, or small bumps would go dull long before the outline moves.
 - Shadow maps only ask for the shape. Rays and light from the sky use one coarse net of 16,000, drawn in by as much as it is off, or places on the fine one would lie inside it and turn dark.
+- The pieces of a view go to the chip as one row of triangles and one call, and while the camera moves a choice serves up to four pictures. On the Mali-G610 (Jan 2, 2027) 1 million triangles took 32.7 ms a picture without and 23.8 with it, 360,000 took 26.6 and 26.4.
 - 2 million triangles took 14 s to cut on the machine without a chip, and 137,000 to 428,000 are drawn, by how close one is. Until it is cut, and while somebody works on it, all of it is drawn.
 
 ## Games and live shows
 No picture there is ever shown twice, so nothing is kept, and what nobody sees is left out. That holds wherever the engine plays with `every` off (`Ask.swift`).
-- Light from the sky needs 16 small maps. Four of them are made anew for each picture, more when something moves fast. Genshin Impact does the like with its far shadows.
-- A single lamp gets the whole shadow map and not a quarter of it. In a world wider than 16 metres the maps lie around where one looks, and move in steps so that edges do not crawl.
+- What has stood still for 12 pictures is drawn into the shadow maps once and kept. What moves is drawn for each picture over a copy of that, into all 16 sides of the sky with one call.
+- A single lamp gets the whole shadow map and not a quarter of it. In a world wider than 24 metres the maps of the sun and the sky lie around where one looks. They only ever move by whole points, and nothing in them depends on how fast pictures come, or edges would crawl and flicker. Lamps that stand somewhere always see the whole scene.
+- When the maps have gone along, four sides of the sky are made anew for each picture until all have followed.
 - If the picture is smaller than where it is shown, edges are drawn a little harder first. How small it gets is for the game to say (`engine.quality`).
 - In every look and always: what is out of sight is not handed to the graphics chip, neither for the picture nor for a shadow map.
 - In a world of 60 blocks that was 2.39 million triangles a picture before and 0.41 to 0.49 after.
