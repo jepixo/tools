@@ -38,6 +38,17 @@ export const VIDEO: Act[] = [
     },
   },
   {
+    id: 'clay', title: 'Made of clay', tier: 'common', tools: ['sculpt-studio', '3d-studio'], about: ['image'], seconds: 7.4, best: .5,
+    start: () => {
+      // A brush goes over the word and the flat letters turn to clay under it, round and lit from one side. Then everything is pressed flat again.
+      const far = Array.from({ length: W * H }, (_, i) => { const x = i % W, y = i / W | 0, me = letterAt(x, y); if (me < 0) return 0; for (let r = 1; r < 6; r++) for (let a = 0; a < 16; a++) if (letterAt(Math.round(x + Math.cos(a * TAU / 16) * r), Math.round(y + Math.sin(a * TAU / 16) * r)) !== me) return r; return 6; });
+      const high = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : Math.sqrt(1 - (1 - far[y * W + x] / 6) ** 2) * 6), at = (q: number): [number, number] => [-8 + q * 132, 20 + sin(q * 22) * 15];
+      return (g, t) => { const head = span(t, .5, 4.4), flat = over(t, 5.9, 7), [bx, by] = at(head);
+        g.word((x, y) => { const k = clamp((bx - x + 5 - Math.abs(y - by) * .15) / 9) * (t < .5 ? 0 : 1) * (1 - flat); if (k <= 0) return g.ink; const dx = high(x + 1, y) - high(x - 1, y), dy = high(x, y + 1) - high(x, y - 1), grain = (rnd(x * 7 + y * 131) - .5) * .06, lit = clamp(.52 + dx * .13 + dy * .17 + grain); return mix(g.ink, lit > .5 ? mix(0xc8704a, 0xffd9b8, (lit - .5) * 1.7) : mix(0x4a1f16, 0xc8704a, lit * 2), k); });
+        if (t > .5 && t < 4.5) { for (let a = 0; a < 40; a++) { const u = bx + Math.cos(a * TAU / 40) * 8, v = by + Math.sin(a * TAU / 40) * 8; g.dot(u, v, a % 4 < 3 ? C.red : NONE); } g.rect(bx - 1, by - 1, 2, 2, C.red); } };
+    },
+  },
+  {
     id: 'node-graph', title: 'Node graph', tier: 'common', tools: ['video-studio', '3d-studio', 'studio'], about: ['video', 'image'], seconds: 7.4, best: .62,
     start: () => {
       // A picture goes in on the left. Wires are pulled from node to node, and what comes out on the right has got its colours.

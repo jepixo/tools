@@ -31,6 +31,7 @@ const PdfCompareTool = lazyTool(() => import('../tools/pdf/Compare'), 'PdfCompar
 const AudioStudioTool = lazyTool(loadAudioStudio, 'AudioStudioTool');
 const VideoStudioTool = lazyTool(loadVideoStudio, 'VideoStudioTool');
 const Solid3DTool = lazyTool(() => import('../tools/video/mesh/Solid3DTool'), 'Solid3DTool');
+const SculptStudioTool = lazyTool(() => import('../tools/video/sculpt/SculptStudioTool'), 'SculptStudioTool');
 const ImageStudio = lazyTool(loadImageStudio, 'ImageStudio');
 const TrimTool = lazyTool(() => import('../tools/audio/small/Trim'), 'TrimTool');
 const JoinTool = lazyTool(() => import('../tools/audio/small/Join'), 'JoinTool');
@@ -239,6 +240,16 @@ export const TOOLS: ToolDefinition[] = [
     phrases: ['open 3d studio', 'make a 3d model', 'animate in 3d', 'rig a character'],
     popular: true,
     component: Object.assign(Solid3DTool, { studio: true }),
+  },
+  {
+    id: 'sculpt-studio',
+    slug: 'sculpt-studio',
+    name: 'Sculpt Studio',
+    category: 'Images',
+    description: 'Sculpt digital clay in the browser: brushes, masks, layers, remeshing, painting & OBJ, STL, GLB export',
+    keywords: ['sculpt studio', 'sculpting', 'digital clay', '3d sculpt', '3d model', 'digital sculpting', 'clay', 'character', 'stl', 'obj', 'glb', '3d print'],
+    phrases: ['open sculpt studio', 'sculpt a head', 'make a 3d model'],
+    component: Object.assign(SculptStudioTool, { studio: true }),
   },
 
   // ================= SMALL VIDEO TOOLS =================

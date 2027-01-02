@@ -41,6 +41,7 @@ export async function openVideo(b: Body, files: Map<string, File>, more: (id: st
   for (const { how, design, ...a } of b.assets) {
     if (design) { const doc = docs.get(design.doc); if (doc) assets.push({ ...a, url: '', design: { doc, page: design.page } }); else lost.push(a.name); continue; }
     const file = files.get(a.id); if (!file) { lost.push(a.name); continue; } if (how === 'made') { made.push([a.id, await openSound(file)]); assets.push({ ...a, url: '' }); continue; }
+    if (a.kind === 'mesh') await (await import('./sculpt/dense')).take(a.id, file).catch(() => lost.push(a.name));
     const deep = files.get(`${a.id}~deep`); assets.push({ ...a, file, url: URL.createObjectURL(file), ...(deep && { deep: await openDeep(deep) }), ...(how === 'moving' && { moving: await moving(file).catch(() => undefined) }) });
   }
   return { assets, made, lost, start: () => void (async () => { for (const a of assets) if (a.kind !== 'audio') await stripOf(a).then((strip) => more(a.id, { strip })).catch((e) => console.warn(e)); })() };
