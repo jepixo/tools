@@ -3,9 +3,11 @@ import { createPortal } from 'react-dom';
 import { IconBolt, IconBox, IconBulb, IconDeviceGamepad2, IconFlame, IconGridDots, IconPhoto, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconPlus, IconRun, IconSearch, IconSettings, IconShape, IconX } from '@tabler/icons-react';
 import { cx } from '../../../ui';
 import { openMenu } from '../../media/Ctx';
-import { reader } from '../fire/nodes';
+import { opt, reader } from '../fire/nodes';
 import { change, Form } from '../mesh/Props';
 import { mapOf } from '../mesh/nodes';
+import { FLAT_OPS } from '../mesh/sprite';
+import { askFront } from '../mesh/ViewPanel';
 import { useDesk3, useSolid, type Desk3 } from '../mesh/solid';
 import { useStudio, type Studio } from '../studio';
 import { worldFor } from '../physics/acts';
@@ -51,7 +53,7 @@ const LAST = 'jpxo_game_added', lately = (): string[] => { try { return JSON.par
 const AddBox: React.FC<{ desk: Desk3 }> = ({ desk }) => {
   const s = useStudio(), [word, setWord] = useState(''), [group, setGroup] = useState(''), [at, setAt] = useState(0), old = useMemo(lately, []), groups = useMemo(() => [...new Set(ADDITIONS.map((a) => a.group))], []), list = useMemo(() => { const l = seek(word).filter((a) => !group || word || a.group === group); if (word || group) return l; const o = old.map((n) => l.find((a) => a.name === n)).filter((x): x is Addition => !!x); return [...o, ...l.filter((x) => !o.includes(x))]; }, [word, group, old]), here_ = list[Math.min(at, list.length - 1)], ul = useRef<HTMLDivElement>(null);
   useEffect(() => { ul.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [at, list]);
-  const take = (a?: Addition) => { if (!a) return; try { localStorage.setItem(LAST, JSON.stringify([a.name, ...old.filter((x) => x !== a.name)].slice(0, 6))); } catch { /* private window */ } ask(''); a.run(desk, s); };
+  const take = (a?: Addition) => { if (!a) return; try { localStorage.setItem(LAST, JSON.stringify([a.name, ...old.filter((x) => x !== a.name)].slice(0, 6))); } catch { /* private window */ } ask(''); const flat = a.group === '2D' && !a.name.includes('blocks') && !desk.nodes().some((n) => n.op === 'object3d' && !FLAT_OPS.has(mapOf(desk.nodes()).get((n.ins?.geo ?? '').split(':')[0])?.op ?? '')); a.run(desk, s); /* In a game that is all flat one looks at it straight, as it will be seen. */ if (flat) setTimeout(() => { askFront(/above|ground/.test(a.name) || desk.nodes().some((n) => n.op === 'tiles3d' && opt(n, 'lay') === 1) ? 'view:top' : 'view:front'); askFront('view:around'); }, 60); };
   return <Over name="Add to the scene" className="is-add"><header><IconSearch size={18} /><input autoFocus={!s.compact} value={word} placeholder="What do you want to add?" aria-label="What do you want to add?" spellCheck={false} onChange={(e) => { setWord(e.target.value); setAt(0); }} onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.min(list.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))); } if (e.key === 'Enter') take(here_); }} /><button type="button" className="ms-ico" aria-label="Close" onClick={() => ask('')}><IconX size={18} /></button></header>
     <nav aria-label="Kinds">{['', ...groups].map((g) => <button key={g} type="button" aria-pressed={group === g && !word} onClick={() => { setGroup(g); setWord(''); setAt(0); }}>{g || 'Everything'}</button>)}</nav>
     <div className="gd-list" role="listbox" aria-label="What can be added" ref={ul}>{list.map((a, i) => <button key={`${a.name}${a.like}`} type="button" role="option" aria-selected={a === here_} className={cx(!word && !group && i < old.length && 'is-old')} onPointerMove={(e) => e.pointerType === 'mouse' && at !== i && setAt(i)} onClick={() => take(a)}>{ICONS[a.group]}<span><b>{a.name}</b><small>{a.about}</small></span><code>{a.like}</code></button>)}{!list.length && <p className="ms-note">Nothing has that name. Try another word, such as box, light or score.</p>}</div></Over>;
