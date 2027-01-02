@@ -1,0 +1,40 @@
+old: open 2298 ms, stops in the first seconds 42, together 5041 ms
+405602 points
+standard 10.8 fps 82.4 ms
+clay 24.4 fps 32.2 ms
+smooth 12.0 fps 75.5 ms
+move 39.6 fps 14.4 ms
+snake 4.0 fps 241.1 ms
+dam 10.4 fps 86.0 ms
+stops while it is kept: 129.0 67.0
+engine memory 74 MB, script memory 19 MB
+new: open 2551 ms, stops in the first seconds 4, together 1629 ms
+405602 points
+standard 20.0 fps 39.1 ms
+clay 35.2 fps 18.0 ms
+smooth 18.0 fps 40.6 ms
+move 36.8 fps 12.5 ms
+snake 11.6 fps 81.3 ms
+dam 12.4 fps 74.8 ms
+stops while it is kept: 54.0 88.0 54.0 53.0
+engine memory 72 MB, script memory 16 MB
+old: open 2560 ms, stops in the first seconds 42, together 5456 ms
+405602 points
+standard 9.2 fps 95.8 ms
+clay 23.2 fps 33.2 ms
+smooth 13.2 fps 66.7 ms
+move 41.2 fps 13.2 ms
+snake 6.0 fps 180.1 ms
+dam 10.4 fps 90.0 ms
+stops while it is kept: 297.0
+engine memory 74 MB, script memory 20 MB
+new: open 2250 ms, stops in the first seconds 3, together 1272 ms
+405602 points
+standard 29.6 fps 24.3 ms
+clay 32.4 fps 18.0 ms
+smooth 38.0 fps 17.3 ms
+move 53.2 fps 6.9 ms
+snake 12.4 fps 75.4 ms
+dam 15.2 fps 56.1 ms
+stops while it is kept: none
+engine memory 72 MB, script memory 17 MB
