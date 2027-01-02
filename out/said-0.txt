@@ -1,0 +1,28 @@
+
+slowed 1x: open after 4290 ms
+picture 10.5 ms
+405602 points, longest stop while it keeps it 87.6 ms
+turning: 441401 triangles of 811520 when still, script 0.38 ms
+{"ms":1.1000000000058208,"work":0.10000000000582077,"tris":811520,"sent":0}
+Points	Still	Sculpting
+20,186	3.1 ms	10.4 ms
+80,738	4.2 ms	5.5 ms
+322,946	6.3 ms	11.1 ms
+1,291,778	17.0 ms	14.7 ms
+
+slowed 6x: open after 4208 ms
+picture 225.2 ms
+405602 points, longest stop while it keeps it 142.1 ms
+turning: 441401 triangles of 811520 when still, script 2.42 ms
+{"ms":0.5,"work":0,"tris":811520,"sent":0}
+Points	Still	Sculpting
+20,186	8.8 ms	9.3 ms
+80,738	9.1 ms	14.7 ms
+322,946	12.3 ms	17.9 ms
+1,291,778	20.4 ms	28.2 ms
+0: 337408 of 337408, 0 differ, most 0
+40: 224256 of 224256, 0 differ, most 0
+95: 233472 of 233472, 0 differ, most 0
+170: 229376 of 229376, 0 differ, most 0
+250: 239104 of 239104, 0 differ, most 0
+320: 230400 of 230400, 0 differ, most 0
