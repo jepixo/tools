@@ -1,4 +1,5 @@
-import { boxOf, find, make, mapNodes, moveBy, reId, uid, unionBox, walk, type Board, type Doc, type Node, type Page, type Rect } from './model';
+import { wholePage } from './pattern/pieces';
+import { boxOf, find, make, mapNodes, moveBy, reId, uid, unionBox, walk, type Board, type Doc, type Edge, type Node, type Page, type Rect } from './model';
 import { curPage, edit, get, set } from './store';
 import { freshPage } from './write';
 import { copied } from './written';
@@ -28,7 +29,7 @@ export function layout(pages: Page[], flow = boardOf(get().doc, pages[0]?.id ?? 
 }
 export const spotOf = (id: string, d = get().doc) => layout(pagesOf(d, boardOf(d, id)?.id)).find((r) => r.id === id);
 /** Everything there is on a canvas, pages and loose things. */
-export function extent(pages: Page[]): Rect { const l: Rect[] = layout(pages).flatMap((r, i) => (pages[i].loose ? (pages[i].nodes.length ? [unionBox(pages[i].nodes)] : []) : [r])); if (!l.length) return { x: 0, y: 0, w: 1600, h: 1000 }; const x = Math.min(...l.map((r) => r.x)), y = Math.min(...l.map((r) => r.y)); return { x, y, w: Math.max(...l.map((r) => r.x + r.w)) - x, h: Math.max(...l.map((r) => r.y + r.h)) - y }; }
+export function extent(pages: Page[]): Rect { const l: Rect[] = layout(pages).flatMap((r, i) => (pages[i].loose ? (pages[i].nodes.length ? [unionBox(wholePage(pages[i]).nodes)] : []) : [r])); if (!l.length) return boardOf(get().doc, pages[0]?.id)?.kind === 'pattern' ? { x: 0, y: 0, w: 1100, h: 1000 } : { x: 0, y: 0, w: 1600, h: 1000 }; const x = Math.min(...l.map((r) => r.x)), y = Math.min(...l.map((r) => r.y)); return { x, y, w: Math.max(...l.map((r) => r.x + r.w)) - x, h: Math.max(...l.map((r) => r.y + r.h)) - y }; }
 
 export const loosePage = (board: string) => make.page(1600, 1000, 'Canvas', { board, loose: true, bg: null, margin: 0 });
 /** Gives a document made elsewhere its first canvas. */
@@ -44,9 +45,17 @@ export function addBoard(kind: 'pages' | 'sketch', size: { w: number; h: number;
 export function bookOf(name = 'Spreadsheet'): { board: Board; pages: Page[] } { const id = uid('b'); return { board: { id, name, flow: 'free', kind: 'sheet' }, pages: [{ ...newSheet('Sheet1'), board: id }, loosePage(id)] }; }
 /** A new spreadsheet, with one empty sheet. */
 export function newBook() { const no = (get().doc.boards ?? []).filter((b) => b.kind === 'sheet').length + 1, { board, pages } = bookOf(`Spreadsheet${no > 1 ? ` ${no}` : ''}`), id = board.id, p = pages[0], was = boardOf(get().doc, get().page); if (was) views.set(was.id, get().view); edit((d) => ({ ...d, boards: [...(d.boards ?? []), board], pages: [...d.pages, ...pages] }), '', { page: p.id, sel: [], mask: null, cell: { r: 0, c: 0 }, picks: undefined }); return id; }
+/** A sewing pattern: a canvas without edges that counts in real centimetres, one unit of it being a millimetre. */
+export const patternOf = (name: string): { board: Board; page: Page } => { const id = uid('b'); return { board: { id, name, flow: 'free', kind: 'pattern', unit: 'cm', dpi: 25.4 }, page: { ...loosePage(id), draw: { kind: 'square', size: 100, parts: 10, angle: 0, color: '#8a9299', alpha: 0.3, pts: [{ x: 0, y: 0 }] } } }; };
+export function newPattern() {
+  const no = (get().doc.boards ?? []).filter((b) => b.kind === 'pattern').length + 1, { board, page } = patternOf(`Pattern${no > 1 ? ` ${no}` : ''}`), was = boardOf(get().doc, get().page); if (was) views.set(was.id, get().view);
+  edit((d) => ({ ...d, boards: [...(d.boards ?? []), board], pages: [...d.pages, page] }), '', { page: page.id, sel: [], mask: null }); return board.id;
+}
+/** The same seams between copies of the pieces. */
+const sewnAgain = (p: Page, nodes: Node[]) => { if (!p.seams) return undefined; const a: string[] = [], b: string[] = []; walk(p.nodes, (n) => { a.push(n.id); }); walk(nodes, (n) => { b.push(n.id); }); const to = (e: Edge): Edge => ({ ...e, n: b[a.indexOf(e.n)] ?? e.n }); return { seams: p.seams.map((s) => ({ ...s, id: uid('s'), a: to(s.a), b: to(s.b) })) }; };
 export const patchBoard = (id: string, p: Partial<Board>) => edit((d) => ({ ...d, boards: d.boards?.map((b) => (b.id === id ? { ...b, ...p } : b)) }), `board${id}`);
 export function removeBoard(id: string) { const d = get().doc; if (!d.boards || d.boards.length < 2) return; const boards = d.boards.filter((b) => b.id !== id), pages = d.pages.filter((p) => (p.board ?? d.boards![0].id) !== id), here = pages.find((p) => p.id === get().page) ?? pages[0]; edit((o) => ({ ...o, boards, pages }), '', { page: here.id, sel: [], mask: null }); }
-export function copyBoard(id: string) { const d = get().doc, b = d.boards?.find((x) => x.id === id); if (!b) return; const to = uid('b'), l = pagesOf(d, id).map((p) => ({ ...p, id: uid('p'), board: to, nodes: copied(p.nodes) })); edit((o) => ({ ...o, boards: [...o.boards!, { ...b, id: to, name: `${b.name} copy` }], pages: [...o.pages, ...l] }), '', { page: l[l.length - 1].id, sel: [] }); }
+export function copyBoard(id: string) { const d = get().doc, b = d.boards?.find((x) => x.id === id); if (!b) return; const to = uid('b'), l = pagesOf(d, id).map((p) => { const nodes = copied(p.nodes); return { ...p, id: uid('p'), board: to, nodes, ...sewnAgain(p, nodes) }; }); edit((o) => ({ ...o, boards: [...o.boards!, { ...b, id: to, name: `${b.name} copy` }], pages: [...o.pages, ...l] }), '', { page: l[l.length - 1].id, sel: [] }); }
 /** Lets every page lie freely, where it is now. */
 export const loosen = (d: Doc, board: string): Doc => { const b = d.boards?.find((x) => x.id === board); if (!b || b.flow === 'free' && pagesOf(d, board).every((p) => p.at || p.loose)) return d; const l = layout(pagesOf(d, board), b.flow), m = new Map(l.map((r) => [r.id, { x: r.x, y: r.y }])); return { ...d, boards: d.boards!.map((x) => (x.id === board ? { ...x, flow: 'free' as const } : x)), pages: d.pages.map((p) => (m.has(p.id) && !p.loose ? { ...p, at: m.get(p.id) } : p)) }; };
 /** Lays pages where they are dragged to. */

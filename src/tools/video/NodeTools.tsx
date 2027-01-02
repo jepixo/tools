@@ -10,7 +10,7 @@ import type { PaneProps } from '../media/panes';
 
 /** Which panel changes which part of a colour node. */
 const ROOMS: Record<string, string> = { prim: 'wheels', wheels: 'wheels', log: 'wheels', hdr: 'hdr', curves: 'huecurves', warp: 'warper', mixer: 'mixer', detail: 'detail', key: 'mask', window: 'window' };
-const MASKING = ['window', 'mask', 'track'], ALL = ['wheels', 'hdr', 'huecurves', 'warper', 'mixer', 'detail', 'looks', 'raw', ...MASKING];
+const MASKING = ['window', 'mask', 'track'], ALL = ['wheels', 'hdr', 'huecurves', 'warper', 'mixer', 'detail', 'raw', ...MASKING];
 /** The panels that belong to a node. One that joins pictures or brings one in has all it needs on itself. */
 export const roomsOf = (n?: ColourNode): string[] => (!n ? ALL : n.num || n.kind ? [] : n.fx ? ['effects', ...MASKING] : n.tool ? [...new Set([ROOMS[n.tool] ?? 'wheels', ...MASKING])] : ALL);
 

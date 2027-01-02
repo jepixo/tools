@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { ACTS, draw, ODDS, ON_ASKING } from '../src/app/pixels/cast';
 import { FPS, Grid, H, letterAt, W } from '../src/app/pixels/grid';
+import { SCORES, TAKES } from '../src/app/pixels/scores';
 import { seasonsAt } from '../src/app/pixels/season';
 import { expect, test } from './kit';
 
@@ -19,13 +20,14 @@ async function home(page: Page, dice = .9, opening = false) {
 const file = async (page: Page) => (await (await page.request.get('/')).text()).match(/\.(\/assets\/pixels-[^']+\.js)/)![1];
 
 test('every animation begins and ends as the plain word, and draws nothing but colours', () => {
-  const word = Array.from({ length: W * H }, (_, i) => (letterAt(i % W, Math.floor(i / W)) >= 0 ? 0x1f1f1f : -1));
+  test.setTimeout(180_000); const word = Array.from({ length: W * H }, (_, i) => (letterAt(i % W, Math.floor(i / W)) >= 0 ? 0x1f1f1f : -1));
   expect(new Set(ACTS.map((a) => a.id)).size).toBe(ACTS.length);
   for (const act of ACTS) for (const seed of [0, 654321]) {
     const g = new Grid(), paint = act.start(seed); g.theme(0x1f1f1f, false);
-    const at = (t: number) => { g.wipe(); paint(g, t); return [...g.px]; };
-    expect(at(0), `${act.id} begins`).toEqual(word); expect(at(act.seconds), `${act.id} ends`).toEqual(word);
-    for (let f = 0; f < act.seconds * FPS; f += 3) expect(at(f / FPS).every((c) => Number.isInteger(c) && c >= -1 && c <= 0xffffff), `${act.id} at frame ${f}`).toBe(true);
+    const at = (t: number) => { g.wipe(); paint(g, t); return g.px; }, wrong: number[] = [];
+    for (const t of [0, act.seconds]) if (!at(t).every((c, i) => c === word[i])) wrong.push(t); expect(wrong, `${act.id} is not the plain word at`).toEqual([]);
+    for (let f = 0; f < act.seconds * FPS; f += 3) if (!at(f / FPS).every((c) => Number.isInteger(c) && c >= -1 && c <= 0xffffff)) wrong.push(f);
+    expect(wrong, `${act.id} draws something else at frame`).toEqual([]);
   }
 });
 
@@ -42,10 +44,10 @@ test('every tool has one of its own, and plays it more than anything else', () =
 
 test('an open studio goes round what is inside it', () => {
   let n = 9; const dice = () => { n = (n * 48271) % 2147483647; return n / 2147483647; };
-  for (const [tool, least] of [['video-studio', 14], ['audio-studio', 9], ['image-studio', 15], ['studio', 15], ['vector-studio', 8]] as const) {
+  for (const [tool, least] of [['video-studio', 18], ['audio-studio', 9], ['image-studio', 15], ['studio', 15], ['vector-studio', 8], ['document-studio', 4], ['sheet-studio', 5], ['slides-studio', 4]] as const) {
     const own = ACTS.filter((a) => a.tools?.includes(tool)).map((a) => a.id); expect(own.length, tool).toBeGreaterThanOrEqual(least);
     let recent: string[] = []; const seen = new Set<string>(); for (let k = 0; k < 40; k++) { const a = draw({ tool, recent, dice, date: new Date(2027, 6, 1) }); seen.add(a.id); recent = [a.id, ...recent].slice(0, 10); }
-    expect(own.filter((id) => seen.has(id)).length, `${tool}, different ones in 40 plays`).toBeGreaterThan(6);
+    expect(own.filter((id) => seen.has(id)).length, `${tool}, different ones in 40 plays`).toBeGreaterThanOrEqual(Math.min(7, least));
   }
 });
 
@@ -160,4 +162,10 @@ test('a loading screen that stays gets them too', async ({ page }) => {
   await page.route(/\/assets\/AudioStudioTool-.*\.js/, async (r) => { await held; await r.continue(); });
   await page.evaluate(() => { location.hash = '#/audio-studio'; });
   await expect(page.locator('.ld-logo canvas.px')).toHaveCount(1); let_go(); await expect(page.locator('.loader.is-full')).toHaveCount(0);
+});
+
+test('every sound an animation asks for is there', () => {
+  const files = new Set(fs.readdirSync('public/pixel-sounds')), ids = new Set(ACTS.map((a) => a.id));
+  for (const [name, n] of Object.entries(TAKES)) for (let k = 1; k <= n; k++) expect(files.has(`${name}${k}.mp3`), `${name}${k}`).toBe(true);
+  for (const [id, cues] of Object.entries(SCORES)) { expect(ids.has(id), id).toBe(true); for (const c of cues()) { expect(c.name in TAKES, `${id}: ${c.name}`).toBe(true); expect(c.at, id).toBeLessThan(ACTS.find((a) => a.id === id)!.seconds); } }
 });

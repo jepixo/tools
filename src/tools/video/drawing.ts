@@ -7,7 +7,7 @@ import type { Studio } from './studio';
 
 /* The design that is being drawn on inside a video. The studio around it is only loaded once a drawing panel is open; what the rest of the video studio has to know of it is here. */
 
-export interface Drawing { /** The clip whose design is open, or nothing. */ clip: string; studio?: Studio; api?: ImageApi; past: number; future: number; undo: () => void; redo: () => void; /** Takes a key. True when it did something with it. */ key: (e: KeyboardEvent) => boolean }
+export interface Drawing { /** The clip whose design is open, or nothing. */ clip: string; /** A sewing pattern that is open in its place, while this layer is chosen or none. */ paper?: { asset: string; page: string; layer: string }; studio?: Studio; api?: ImageApi; past: number; future: number; undo: () => void; redo: () => void; /** Takes a key. True when it did something with it. */ key: (e: KeyboardEvent) => boolean }
 const none = () => undefined, shut: Drawing = { clip: '', past: 0, future: 0, undo: none, redo: none, key: () => false };
 let now = shut; const subs = new Set<() => void>();
 export const drawing = () => now;

@@ -28,7 +28,7 @@ by calling the same code at another place. Repeat is a real loop. A Closure is a
 - Mesh data has no counterpart: Hair, Particle, Point and Volume Info, UV Map, Attribute, Color Attribute, Wireframe. They give sensible
   values for one flat sheet (e.g. Wireframe = the frame edge / a grid, Color Attribute = the clip's colour) and the help says so.
 - Light Path: always a camera ray. Raycast/Shadow Raycast: follow the height only. Ray Portal: shows the picture from another place.
-- Script (OSL): takes a GLSL expression. Text nodes: text is one per picture, not per pixel; Value to String etc. feed Attribute names/menus only.
+- Script (OSL): takes a GLSL expression. It runs only on the graphics card and can only give a colour. Its loops share 4096 rounds per pixel, lines with # are refused, and code that made the graphics card give up is not run again. Text nodes: text is one per picture, not per pixel; Value to String etc. feed Attribute names/menus only.
 
 ## Build notes
 - Graph → `collapse()` (shade.ts) runs in the grader before the main loop: every wire that leaves shader nodes becomes one `kind:'shade'` node with

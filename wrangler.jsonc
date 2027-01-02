@@ -1,9 +1,16 @@
-// Static-assets-only Worker: no server code. `site/` is produced by scripts/assemble-site.mjs.
+// The site's files, and a small server for /api/*: sign-in checks and users' cloud files (worker/).
+// `site/` is produced by scripts/assemble-site.mjs.
 {
-  "name": "jpxo-tools",
-  "compatibility_date": "2026-12-18",
-  "assets": {
-    "directory": "./site",
-    "not_found_handling": "404-page"
-  }
+	"name": "jpxo-tools",
+	"main": "worker/index.ts",
+	// "test" uses PayU's test site; "live" takes real money. The keys are secrets, set with wrangler.
+	"vars": { "PAYU_MODE": "live" },
+	"compatibility_date": "2026-12-18",
+	"assets": {
+		"directory": "./site",
+		"binding": "ASSETS",
+		"run_worker_first": ["/api/*", "/assets/pro/*"]
+	},
+	"r2_buckets": [{ "binding": "FILES", "bucket_name": "jepixo-suite-projects" }],
+	"d1_databases": [{ "binding": "DB", "database_name": "jepixo-suite", "database_id": "ea257a27-6d78-41da-aa23-ba7ad8c3e8c2", "migrations_dir": "worker/migrations" }]
 }

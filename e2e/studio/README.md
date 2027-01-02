@@ -16,6 +16,7 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 | `nodes` | The node graph of a layer: wiring, undo, effects, keyframes |
 | `graph` | The rules of a graph without the page, with hundreds of made-up graphs |
 | `graph-ui` | The graph editor: buttons, menus, wires, keys, fingers |
+| `shader` | Shader nodes: adding, wires, colour stops, code, keyframes, saving |
 | `pictures` | The picture every effect, slider and merge makes, in the player and in the export |
 | `daw` | The audio studio while it plays: other presets, which track has which instrument, a part changed in its bar |
 | `making` | Music made by hand: notes, steps, playing in, launching patterns, wiring, own sounds, MIDI, the other modes, the video studio and back |
@@ -34,6 +35,7 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 | `clips-ui` | Clips in the Timeline, on a click, while presenting, and in the file |
 | `states` | The rules of the state graph without the page: arrows, waiting, Override, Next, Back, routers, variables, splits, and that pages without a graph run as before |
 | `states-ui` | The state graph in a real slideshow: mouse, keys, Tab and Enter, pen, three sizes |
+| `fire` | Fire and smoke: they burn, are the same every time, take keyframes and other colours, burn a layer in its own shape, bake and save |
 | `solver` | 3D tracking, on a made-up camera path with a known answer |
 | `audio` | Mixer, sends, automation, plug-ins, clips |
 | `touch` | Scrubbing, swiping and menus with a finger |

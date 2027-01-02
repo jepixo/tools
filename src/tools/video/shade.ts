@@ -1,6 +1,11 @@
 import { AXES, dialId, inputsOf, moreDials, optsOf, outputsOf, scriptOf, shaderOf, sockDials, type Bundle, type Ctx, type Shader, type Sock, type SockKind } from './shaders';
 import { SURFACE, partsFor } from './shadelib';
 import type { ColourNode } from './nodes';
+import { isWaterPicture } from './water/nodes';
+import { isClothPicture, printsOf } from './cloth/nodes';
+import { isScenePicture } from './render/nodes';
+import { isFire, isFirePicture, pictured, showOf, skinned, type FireStep, type Skinned } from './fire/nodes';
+import { apart } from './fire/look';
 
 /** Turns shader nodes that are wired together into one program for the graphics card. Wires are written as `node` or `node:output`. */
 const IN = 'in';
@@ -38,10 +43,10 @@ const turn = (x: string, a: SockKind, b: SockKind): string => {
 };
 
 type Slot = { n: number; at: number; keys: string[]; rest: number[]; light?: boolean; ran?: boolean };
-export type Pic = { ref: string } | { curve: number };
+export type Pic = { ref: string; /** Smaller versions of it are read too. */ small?: boolean } | { curve: number };
 export interface Built { code: string; slots: Slot[]; room: number; pics: Pic[]; /** Changes by itself. */ moves: boolean; scripts: number }
 /** Shader nodes that one program does the work of. */
-export interface Group { key: string; nodes: ColourNode[]; built: Built; plain: () => Built; /** What takes the place of the clip, in graphs that were joined. */ base?: string }
+export interface Group { key: string; nodes: ColourNode[]; built: Built; plain: () => Built; /** What takes the place of the clip, in graphs that were joined. */ base?: string; /** It is no program but a picture of a fire. */ fire?: FireStep & { /** What of the picture counts: how see-through it is, how bright or how dark. */ by: number } }
 interface Piece { gives: string[]; code: string }
 interface Scope { lines: string[]; memo: Map<string, Record<string, unknown>>; kept: Map<string, string>; world: boolean; sunk: boolean; n: number }
 
@@ -82,14 +87,20 @@ const place = (shape: number): Piece => ({ gives: ['place'], code: `void place()
 const SAVE = 'vec2 sQ=Q;vec3 sP=PO,sG=GE,sN=N0,sT=NT,sV=VW,sD=DR;', BACK = 'Q=sQ;PO=sP;GE=sG;N0=sN;NT=sT;VW=sV;DR=sD;';
 const ROOM = 'vec3 b=normalize(d+1e-6);float up=b.y*.5+.5;vec3 s=mix(vec3(.05),vec3(.32),smoothstep(.1,1.,up));s+=1.6*smoothstep(.55,.0,max(abs(b.x+.45),abs(b.y-.65)))*step(0.,b.z);s+=.5*smoothstep(.3,.0,abs(b.x-.85))*smoothstep(-.6,.4,b.y);';
 
+/** The names a program can use at every place, and what they are to begin with. */
+const GLOBALS = 'vec2 Q,KK;vec3 PO,N0,NT,VW,GE,DR;float TH=.3,AS,TI,PX,LR=1.;int LI=0,LN=0;vec4 LP[4];vec3 LD[4],LC[4];float LS[4],LV[4],LM[4];vec4 FI=vec4(0.);';
 const MOST_PICS = 14, MOST_ROOM = 180;
 /** What all nodes above some wires are, a node only once. */
-const above = (by: Map<string, ColourNode>, refs: string[], skip?: (s: Sock) => boolean): ColourNode[] => { const out: ColourNode[] = [], seen = new Set<string>(), go = [...refs]; while (go.length) { const n = by.get(bare(go.shift()!)); if (!n || n.kind !== 'shade' || seen.has(n.id)) continue; seen.add(n.id); out.push(n); for (const i of inputsOf(n)) { const w = wireOf(n, i.id); if (w && !skip?.(i)) go.push(w); } } return out; };
+const above = (by: Map<string, ColourNode>, refs: string[], skip?: (s: Sock) => boolean): ColourNode[] => { const out: ColourNode[] = [], seen = new Set<string>(), go = [...refs]; while (go.length) { const n = by.get(bare(go.shift()!)); if (!n || n.kind !== 'shade' || isFire(n) || seen.has(n.id)) continue; seen.add(n.id); out.push(n); for (const i of inputsOf(n)) { const w = wireOf(n, i.id); if (w && !skip?.(i)) go.push(w); } } return out; };
+
+const words = (c: string) => new Set(c.match(/[A-Za-z_]\w*/g));
+/** The pieces that some code asks for, and those that they ask for. */
+const needed = (order: Piece[], code: string) => { const on = new Set<Piece>(), go = [code]; while (go.length) { const w = words(go.pop()!); for (const p of order) if (!on.has(p) && w.has(p.gives[0])) { on.add(p); go.push(p.code); } } return order.filter((p) => on.has(p)).map((p) => p.code).join('\n'); };
 
 class Maker {
-  private levels: Piece[][] = [[], [], [], []]; private made = new Map<string, string>(); private globals = new Set<string>(); private slots: Slot[] = []; private floats: [number, number] | null = null; private room = 0; private pics: Pic[] = []; private scripts = 0; private n = 0;
-  constructor(private list: ColourNode[], private by: Map<string, ColourNode>, private bad: boolean, ref: string) { for (const w of [ref, ...list.flatMap(wiresOf)]) { const m = by.get(bare(w)), o = m?.kind === 'shade' ? outletOf(m, portOf(w)) : undefined; if (o) this.used.add(`${m!.id}:${o.id}`); } }
-  private used = new Set<string>();
+  private levels: Piece[][] = [[], [], [], []]; private made = new Map<string, string>(); private globals = new Set<string>(); private slots: Slot[] = []; private floats: [number, number] | null = null; private room = 0; private pics: Pic[] = []; private scripts = 0; private n = 0; private smallIn = false;
+  constructor(private list: ColourNode[], private by: Map<string, ColourNode>, private bad: boolean, refs: string[], private burns = false) { this.most = burns ? 8 : MOST_PICS; for (const w of [...refs, ...list.flatMap(wiresOf)]) { const m = by.get(bare(w)), o = m?.kind === 'shade' ? outletOf(m, portOf(w)) : undefined; if (o) this.used.add(`${m!.id}:${o.id}`); } }
+  private used = new Set<string>(); private most: number;
   private at(n: ColourNode) { return this.list.indexOf(n); }
   private scope(world = false, sunk = false): Scope { return { lines: [], memo: new Map(), kept: new Map(), world, sunk: world || sunk, n: 0 }; }
   private keep(s: Scope, t: string, code: string) { const x = `x${++this.n}`; s.lines.push(`${t} ${x}=${code};`); return x; }
@@ -100,7 +111,7 @@ class Maker {
     else { if (keys.length > 1) { at = this.room * 4; code = `U[${this.room++}].xyz`; } else { if (!this.floats) this.floats = [this.room++, 0]; const [r, c] = this.floats; at = r * 4 + c; code = `U[${r}].${'xyzw'[c]}`; this.floats = c === 3 ? null : [r, c + 1]; } this.slots.push({ n: this.at(n), at, keys, rest, light, ran }); }
     this.made.set(k, code); return code;
   }
-  private picture(ref: string) { const i = this.pics.findIndex((p) => 'ref' in p && p.ref === ref); if (i >= 0) return `uT${i}`; if (this.pics.length >= MOST_PICS) return 'uNO'; return `uT${this.pics.push({ ref }) - 1}`; }
+  private picture(ref: string, small = false) { const i = this.pics.findIndex((p) => 'ref' in p && p.ref === ref), had = this.pics[i]; if (had && small && 'ref' in had) had.small = true; if (i >= 0) return `uT${i}`; if (this.pics.length >= this.most) return 'uNO'; return `uT${this.pics.push({ ref, ...(small && { small }) }) - 1}`; }
   /** A function of its own, so it can be asked again at another place. */
   private func(key: string, level: number, s: Scope, body: (name: string, s: Scope) => string) { const k = `${key}/${s.world ? 1 : 0}${s.sunk ? 1 : 0}`, had = this.made.get(k); if (had) return had; const name = `F${++this.n}`; const code = body(name, s); this.levels[level].push({ gives: [name], code }); this.made.set(k, name); return name; }
   private levelOf(s: Scope) { return s.world ? 0 : s.sunk ? 1 : 2; }
@@ -109,7 +120,7 @@ class Maker {
   /** The code of what comes out of a wire, as another kind of value. */
   wire(s: Scope, ref: string, want: SockKind): string {
     const n = this.by.get(bare(ref));
-    if (bare(ref) === IN || (n && n.kind !== 'shade')) { if (!GL[want]) return ZERO[want] ?? ''; const x = `${bare(ref) === IN ? 'CLIP(Q)' : `tap(${this.picture(bare(ref))},Q)`}.rgb`; return want === 'f' ? `lu(${x})` : want === 'v' ? x : want === 'c' ? `tolin(${x})` : `lit(tolin(${x}))`; }
+    if (bare(ref) === IN || (n && (n.kind !== 'shade' || isFire(n)))) { if (!GL[want] || (isFire(n) && !isFirePicture(n) && !isWaterPicture(n) && !isClothPicture(n) && !isScenePicture(n))) return ZERO[want] ?? ''; const x = `${bare(ref) === IN ? 'CLIP(Q)' : `tap(${this.picture(isFire(n) ? tidy(n!, portOf(ref)) : bare(ref))},Q)`}.rgb`; return want === 'f' ? `lu(${x})` : want === 'v' ? x : want === 'c' ? `tolin(${x})` : `lit(tolin(${x}))`; }
     const o = n && outletOf(n, portOf(ref)); if (!n || !o) return ZERO[want] ?? ''; return turn(this.out(s, n, o), o.t, want);
   }
   private out(s: Scope, n: ColourNode, o: Sock): string {
@@ -137,11 +148,11 @@ class Maker {
     const sh = shaderOf(n.op), ins = inputsOf(n), k = this.at(n), wired = (id: string) => { const w = wireOf(n, id); return !!w && (bare(w) === IN || this.by.has(bare(w))); }, get = (z: Scope, id: string) => { const i = ins.find((x) => x.id === id); return i ? this.input(z, n, i) : ZERO[sh.ins.find((x) => x.id === id)?.t ?? 'f'] ?? '0.'; }, kind = (id: string) => ins.find((x) => x.id === id)?.t ?? 'f';
     const say = (id: string) => n.say?.[id] ?? sh.says?.find((x) => x[0] === id)?.[2] ?? '', zone = (i: number) => { for (const [t, c] of [['float', 'i'], ['float', 'f'], ['vec3', 'v'], ['vec3', 'c']]) this.globals.add(`${t} Z${i}${c}=${t}(0.);`); return `Z${i}`; };
     return {
-      o: optsOf(n), i: new Proxy({}, { get: (_, id: string) => get(s, id) }) as Record<string, string>, on: wired, uses: (id) => this.used.has(`${n.id}:${id}`), world: s.world, sunk: s.sunk, code: '', keep: (t, code) => { const a = /^(\w+)\[(\d+)\]$/.exec(t); return a ? this.keep(s, `${a[1]}[${a[2]}]`, code) : this.keep(s, t, code); }, put: (code) => void s.lines.push(code),
+      o: optsOf(n), i: new Proxy({}, { get: (_, id: string) => get(s, id) }) as Record<string, string>, on: wired, uses: (id) => this.used.has(`${n.id}:${id}`), world: s.world, sunk: s.sunk, burns: this.burns, code: '', keep: (t, code) => { const a = /^(\w+)\[(\d+)\]$/.exec(t); return a ? this.keep(s, `${a[1]}[${a[2]}]`, code) : this.keep(s, t, code); }, put: (code) => void s.lines.push(code),
       fn: (ids) => { const t = ids.map((id) => GL[kind(id)]!), name = this.func(`fn:${n.id}:${ids.join()}`, this.levelOf(s), s, (me) => { const z = this.inner(s), r = ids.map((id) => get(z, id)); ids.forEach((_, i) => this.globals.add(`${t[i]} ${me}${'abcdefgh'[i]};`)); return `void ${me}(){${z.lines.join('')}${r.map((x, i) => `${me}${'abcdefgh'[i]}=${x};`).join('')}}`; }); return { call: `${name}();`, got: ids.map((_, i) => `${name}${'abcdefgh'[i]}`) }; },
       beside: (id) => `${this.func(`at:${n.id}:${id}`, this.levelOf(s), s, (me) => { const z = this.inner(s), x = get(z, id), t = GL[kind(id)]!; return s.world ? `${t} ${me}(vec2 o){${SAVE}vec3 d=normalize(DR+perp(DR)*o.x+cross(DR,perp(DR))*o.y);PO=GE=DR=d;${z.lines.join('')}${t} r=${x};${BACK}return r;}` : `${t} ${me}(vec2 o){${SAVE}Q+=o/KK*.5;place();${z.lines.join('')}${t} r=${x};${BACK}return r;}`; })}(@)`,
-      pic: (id) => { const w = wireOf(n, id); return w && bare(w) !== IN && this.by.has(bare(w)) ? this.picture(this.by.get(bare(w))!.kind === 'shade' ? tidy(this.by.get(bare(w))!, portOf(w)) : bare(w)) : 'uIN'; },
-      curve: () => { const i = this.pics.findIndex((p) => 'curve' in p && p.curve === k); return i >= 0 ? `uT${i}` : this.pics.length >= MOST_PICS ? 'uNO' : `uT${this.pics.push({ curve: k }) - 1}`; },
+      pic: (id, small) => { const w = wireOf(n, id); if (w && bare(w) !== IN && this.by.has(bare(w))) return this.picture(this.by.get(bare(w))!.kind === 'shade' ? tidy(this.by.get(bare(w))!, portOf(w)) : bare(w), small); if (small) this.smallIn = true; return 'uIN'; },
+      curve: () => { const i = this.pics.findIndex((p) => 'curve' in p && p.curve === k); return i >= 0 ? `uT${i}` : this.pics.length >= this.most ? 'uNO' : `uT${this.pics.push({ curve: k }) - 1}`; },
       dial: (id) => { const d = moreDials(sh).find((x) => x.id === dialId(sh.id, id)); return this.uniform(n, [dialId(sh.id, id)], [d?.reset ?? 0], sh.id === 'ramp' && /^[rgb]\d$/.test(id)); },
       text: (id) => this.text(s, n, id), num: (id) => this.still(s, n, id), say, bundle: (id) => this.bundle(s, n, id), random: this.uniform(this.list[0], ['ran'], [0], false, true),
       closure: (id) => { const w = wireOf(n, id), m = w && this.by.get(bare(w)); if (!m || m.op !== 'closout' || m.off) return undefined; return this.func(`cl:${m.id}`, this.levelOf(s), s, (me) => { const z = this.inner(s), own = inputsOf(m), r = ['f', 'v', 'c'].map((x) => this.input(z, m, own.find((i) => i.id === x)!)), zs = above(this.by, ['f', 'v', 'c'].flatMap((x) => wireOf(m, x) ?? []), (i) => i.t === 'k').filter((x) => x.op === 'closin').map((x) => zone(this.at(x))); return `void ${me}(inout float a,inout vec3 b,inout vec3 c){${zs.map((q) => `float ${q}p=${q}f;vec3 ${q}q=${q}v,${q}r=${q}c;${q}f=a;${q}v=b;${q}c=c;`).join('')}${z.lines.join('')}a=${r[0]};b=${r[1]};c=${r[2]};${zs.map((q) => `${q}f=${q}p;${q}v=${q}q;${q}c=${q}r;`).join('')}}`; }); },
@@ -158,6 +169,19 @@ class Maker {
     const s = this.scope(true), o = optsOf(n), get = (id: string) => this.input(s, n, shaderOf('lightout').ins.find((x) => x.id === id)!), pos = this.keep(s, 'vec3', get('pos')), size = get('size'), pow = get('pow'), aim = o.type === 2 ? get('aim') : '', cone = o.type === 2 ? get('cone') : '', soft = o.type === 2 ? get('soft') : '', g = `G${i}`; this.levels[0].push({ gives: [g], code: this.glow(g, n, 'vec3(1.)') });
     const far = o.type === 1 ? `vec3 q=normalize(${pos}+1e-6);LR=1.;LP[${i}]=vec4(q,0.);LS[${i}]=${size}*.4;float e=${pow}*.125;` : `vec3 q=${pos}-PO;LR=max(length(q),.02);q/=LR;LP[${i}]=vec4(${pos},1.);LS[${i}]=${size}/LR;float e=${pow}/(LR*LR);`;
     this.levels[0].push({ gives: [`L${i}`], code: `void L${i}(){${s.lines.join('')}${far}${o.type === 2 ? `float h=cos(radians(clamp(${cone},1.,179.))*.5);e*=smoothstep(h,mix(h+1e-3,1.,clamp(${soft},0.,1.)),dot(-q,normalize(${aim}-${pos}+1e-6)));` : ''}LI=${i};LD[${i}]=q;LC[${i}]=${g}(-q)*e;}` }); return `L${i}();`;
+  }
+
+  /** Code for the picture of a fire: `DRIVE` works out what is wired into some inputs of a node, at the place that the names in GLOBALS stand for. */
+  drive(n: ColourNode, ids: string[]): Built {
+    const s = this.scope(), ins = inputsOf(n), got = ids.map((id) => { const i = ins.find((x) => x.id === id)!; return [`${GL[i.t]} dv_${id};`, `dv_${id}=${this.wire(s, wireOf(n, id)!, i.t)};`]; }), last = `void DRIVE(){${s.lines.join('')}${got.map((x) => x[1]).join('')}}`;
+    const where: Piece = { gives: ['place'], code: 'void place(){PO.xy=vec2(Q.x-.5,Q.y)*KK*2.;GE.xy=Q*KK*2./(2.*min(KK.x,KK.y));}' }, sky: Piece = { gives: ['world'], code: `vec3 world(vec3 d){${ROOM}return s*.75;}` }, order = [...early, ...BASE, { gives: ['behind'], code: 'vec4 behind(vec2 q){return vec4(0.);}' }, where, ...this.levels[3], ...this.levels[0], sky, ...this.levels[1], ...PLAIN, ...late, ...LAST, ...this.levels[2]];
+    const body = needed(order, last), all = `${body}\n${last}`, clip = words(all).has('uIN'), pics = [...this.pics, ...(clip ? [{ ref: IN, ...(this.smallIn && { small: true }) }] : [])];
+    const code = apart(`uniform vec4 W;uniform vec4 U[${Math.max(1, this.room)}];${this.pics.map((_, i) => `uniform sampler2D uT${i};`).join('')}${clip ? 'uniform sampler2D uIN;' : ''}uniform sampler2D uNO;
+#define ONE int(W.w)
+${GLOBALS}${got.map((x) => x[0]).join('')}
+${[...this.globals].join('')}
+${partsFor(all)}
+${all}`); return { code, slots: this.slots, room: Math.max(1, this.room), pics, moves: /\bTI\b/.test(all), scripts: this.scripts };
   }
 
   build(ref: string, out: boolean, mat?: ColourNode): Built {
@@ -178,13 +202,13 @@ class Maker {
     const main = (lit: boolean) => `void main(){Q=u;AS=W.x/W.y;KK=vec2(max(AS,1.),max(1./AS,1.));TI=W.z;PX=2./min(W.x,W.y);place();float cover=${cover};${thick}${bend}${lit ? `${lights}for(int i=0;i<4;i++){LV[i]=1.;}${bend ? 'for(int i=0;i<LN;i++)LV[i]=shadow(PO,i,1.);' : ''}for(int i=0;i<4;i++)LM[i]=LV[i];LI=0;` : ''}${s.lines.join('')}${end}if(any(isnan(OUT))||any(isinf(OUT)))OUT=vec4(0.,0.,0.,1.);}`;
     const order: Piece[] = [...early, ...BASE.slice(0, BASE.findIndex((p) => p.gives[0] === 'behindsoft')), { gives: ['behind'], code: `vec4 behind(vec2 q){vec4 c=${rear};return vec4(tolin(c.rgb),c.a);}` }, ...BASE.slice(BASE.findIndex((p) => p.gives[0] === 'behindsoft')), place(shape), ...this.levels[3], ...this.levels[0], sky, ...this.levels[1], ...mid, ...hills, ...late, ...LAST, ...this.levels[2]];
     // Only what is asked for, from the end to the start, so that small graphs are small programs.
-    const words = (c: string) => new Set(c.match(/[A-Za-z_]\w*/g)), pick = (code: string) => { const on = new Set<Piece>(), go = [code]; while (go.length) { const w = words(go.pop()!); for (const p of order) if (!on.has(p) && w.has(p.gives[0])) { on.add(p); go.push(p.code); } } return order.filter((p) => on.has(p)).map((p) => p.code).join('\n'); };
+    const pick = (code: string) => needed(order, code);
     let last = main(false), body = pick(last); const needs = [...words(body + last)].some((w) => ['LD', 'LC', 'LN', 'LI', 'LP', 'LM', 'LS'].includes(w)); if (needs) { last = main(true); body = pick(last); }
-    const all = `${body}\n${last}`, used = words(all), units = this.pics.map((_, i) => `uniform sampler2D uT${i};`).join(''), pics = [...this.pics]; const clip = used.has('uIN') ? 'uniform sampler2D uIN;' : ''; if (clip) pics.push({ ref: IN });
+    const all = `${body}\n${last}`, used = words(all), units = this.pics.map((_, i) => `uniform sampler2D uT${i};`).join(''), pics = [...this.pics]; const clip = used.has('uIN') ? 'uniform sampler2D uIN;' : ''; if (clip) pics.push({ ref: IN, ...(this.smallIn && { small: true }) });
     const code = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;in vec2 u;out vec4 OUT;uniform vec4 W;uniform vec4 U[${Math.max(1, this.room)}];${units}${clip}uniform sampler2D uNO;
 #define ONE int(W.w)
-vec2 Q,KK;vec3 PO,N0,NT,VW,GE,DR;float TH=.3,AS,TI,PX,LR=1.;int LI=0,LN=0;vec4 LP[4];vec3 LD[4],LC[4];float LS[4],LV[4],LM[4];
+${GLOBALS}
 ${[...this.globals].join('')}
 ${partsFor(all)}
 ${all}`;
@@ -197,23 +221,28 @@ const spread = (id: string) => { let h = 2166136261; for (let i = 0; i < id.leng
 /** Where the sliders stand now. */
 export const valuesOf = (g: { nodes: ColourNode[]; built: Built }): Float32Array => { const d = new Float32Array(g.built.room * 4); for (const s of g.built.slots) { const n = g.nodes[s.n]; s.keys.forEach((k, i) => { d[s.at + i] = s.ran ? spread(n.id) : toLight(n.v[k] ?? s.rest[i], s.light); }); } return d; };
 
+/** A fire has no program of its own here. */
+const EMPTY: Built = { code: '', slots: [], room: 1, pics: [], moves: false, scripts: 0 };
 const cache = new Map<string, Built>();
 /** Whether what a node does cannot be told by sliders alone. */
 const wordy = (x: Shader) => x.group === 'Shader text' || x.ins.some((i) => i.t === 't');
-const group = (whole: ColourNode[], ref: string, out: boolean, mat?: ColourNode): Group => {
-  const by = new Map(whole.map((n) => [n.id, n])), nodes = above(by, mat ? [ref, mat.id] : [ref], (i) => i.t === 'p'), at = new Map(nodes.map((n, i) => [n.id, i])), text = nodes.some((n) => wordy(shaderOf(n.op)));
+const grouped = (whole: ColourNode[], refs: string[], more: unknown[], make: (nodes: ColourNode[], by: Map<string, ColourNode>, bad: boolean) => Built): Group => {
+  const by = new Map(whole.map((n) => [n.id, n])), nodes = above(by, refs, (i) => i.t === 'p'), at = new Map(nodes.map((n, i) => [n.id, i])), text = nodes.some((n) => wordy(shaderOf(n.op)));
   // Wires to pictures stay written as ids, so the program knows which pictures it takes.
   const name = (r: string) => (at.has(bare(r)) ? `${at.get(bare(r))}:${portOf(r)}` : by.has(bare(r)) || bare(r) === IN ? `@${r}` : '');
-  const key = JSON.stringify([name(ref), out ? 1 : 0, mat ? at.get(mat.id) : -1, nodes.map((n) => [n.op, n.off ? 1 : 0, Object.values(optsOf(n)), inputsOf(n).map((i) => { const w = wireOf(n, i.id); return w ? (i.t === 'p' && at.has(bare(w)) ? `@${w}` : name(w)) : ''; }), n.say ?? 0, text ? n.v : 0])]);
-  const make = (bad: boolean) => new Maker(nodes, by, bad, ref).build(ref, out, mat); let built = cache.get(key); if (!built) { built = make(false); cache.set(key, built); if (cache.size > 200) cache.delete(cache.keys().next().value!); } else { cache.delete(key); cache.set(key, built); } return { key, nodes, built, plain: () => make(true), base: nodes.find((n) => n.ins?.['~'])?.ins!['~'] };
+  const key = JSON.stringify([...refs.map(name), ...more, nodes.map((n) => [n.op, n.off ? 1 : 0, Object.values(optsOf(n)), inputsOf(n).map((i) => { const w = wireOf(n, i.id); return w ? (i.t === 'p' && at.has(bare(w)) ? `@${w}` : name(w)) : ''; }), n.say ?? 0, text ? n.v : 0])]);
+  let built = cache.get(key); if (!built) { built = make(nodes, by, false); cache.set(key, built); if (cache.size > 200) cache.delete(cache.keys().next().value!); } else { cache.delete(key); cache.set(key, built); } return { key, nodes, built, plain: () => make(nodes, by, true), base: nodes.find((n) => n.ins?.['~'])?.ins!['~'] };
 };
+const group = (whole: ColourNode[], ref: string, out: boolean, mat?: ColourNode): Group => grouped(whole, mat ? [ref, mat.id] : [ref], [out ? 1 : 0, !!mat], (nodes, by, bad) => new Maker(nodes, by, bad, [ref]).build(ref, out, mat));
+/** The program that colours a fire, if nodes do. */
+const skinOf = (whole: ColourNode[], id: string): Skinned | undefined => { const k = skinned(whole, id); if (!k) return undefined; const refs = k.ids.map((x) => wireOf(k.dye, x)!), g = grouped(whole, refs, ['fire', k.ids], (nodes, by, bad) => new Maker(nodes, by, bad, refs, true).drive(k.dye, k.ids)); return { ids: k.ids, nodes: g.nodes, built: g.built, plain: g.plain, base: g.base }; };
 /** Puts shader nodes that hang together into one step each. Every wire that leaves them for something else becomes a step of its own, under the name of the wire. */
 export const collapse = (whole: Node[], end?: string, cut?: string, peek = false): { list: Node[]; end?: string; cut?: string } => {
   if (!whole.some((n) => n.kind === 'shade')) return { list: whole, end, cut }; const by = new Map(whole.map((n) => [n.id, n])), roots = new Map<string, Group>(), mats = peek ? whole.filter((m) => m.op === 'material' && !m.off) : [];
   const clean = (r: string) => { const n = by.get(bare(r)); return n?.kind === 'shade' ? tidy(n, portOf(r)) : bare(r); };
-  const root = (r: string, out = false): string => { const c = clean(r), n = by.get(bare(c)); if (n?.kind !== 'shade') return c; const id = c; if (!roots.has(id)) { const mat = peek && out && n.op !== 'material' ? mats.find((m) => above(by, [m.id]).includes(n)) : undefined, g = group(whole, c, out, mat); roots.set(id, g); g.built.pics.forEach((p) => { if ('ref' in p && p.ref !== IN) root(p.ref); }); if (g.base) g.base = root(g.base); } return id; };
+  const root = (r: string, out = false): string => { const c = clean(r), n = by.get(bare(c)); if (n?.kind !== 'shade') return c; const id = c; if (!roots.has(id) && isFire(n)) { const wet = isWaterPicture(n), p = isFirePicture(n) || wet ? pictured(whole, n.id) : undefined, skin = isFirePicture(n) ? skinOf(whole, n.id) : undefined, fire: Group['fire'] = { id: n.id, show: showOf(portOf(c)), pics: [], by: p?.by ?? 0, skin }; roots.set(id, { key: 'fire', nodes: [n], built: EMPTY, plain: () => EMPTY, fire }); if (p && (bare(p.ref) === IN || by.has(bare(p.ref)))) { fire.shape = bare(p.ref) === IN ? IN : root(p.ref); fire.pics.push(fire.shape); } if (wet) { const r = n.ins?.behind ?? IN; fire.behind = bare(r) === IN || !by.has(bare(r)) ? IN : root(r); if (!fire.pics.includes(fire.behind)) fire.pics.push(fire.behind); } if (isClothPicture(n) || isScenePicture(n)) { fire.prints = printsOf(whole, n.id).map((r) => (r && (bare(r) === IN || by.has(bare(r))) ? (bare(r) === IN ? IN : root(r)) : undefined)); for (const r of fire.prints) if (r && !fire.pics.includes(r)) fire.pics.push(r); } if (skin) { if (skin.base) skin.base = root(skin.base); for (const x of skin.built.pics) if ('ref' in x) { const r = x.ref === IN ? skin.base ?? IN : root(x.ref); if (!fire.pics.includes(r)) fire.pics.push(r); } } } if (!roots.has(id)) { const mat = peek && out && n.op !== 'material' ? mats.find((m) => above(by, [m.id]).includes(n)) : undefined, g = group(whole, c, out, mat); roots.set(id, g); g.built.pics.forEach((p) => { if ('ref' in p && p.ref !== IN) root(p.ref); }); if (g.base) g.base = root(g.base); } return id; };
   const e = end ? root(end, true) : end, k = cut ? root(cut) : cut; const plain = whole.map((n) => (n.kind === 'shade' ? n : { ...n, from: n.from.map((r) => root(r)), mask: n.mask ? root(n.mask) : n.mask }));
-  const list = plain.flatMap((n): Node[] => (n.kind !== 'shade' ? [n] : [...roots].filter(([id]) => bare(id) === n.id).map(([id, g]) => ({ id, v: {}, kind: 'shade' as const, group: g, ...(id === k ? { alpha: true, alphaOut: n.alphaOut } : {}), from: [...new Set(g.built.pics.flatMap((p) => ('ref' in p ? [p.ref === IN ? g.base ?? IN : p.ref] : [])))] }))));
+  const list = plain.flatMap((n): Node[] => (n.kind !== 'shade' ? [n] : [...roots].filter(([id]) => bare(id) === n.id).map(([id, g]) => ({ id, v: {}, kind: 'shade' as const, group: g, ...(id === k ? { alpha: true, alphaOut: n.alphaOut } : {}), from: g.fire ? g.fire.pics : [...new Set(g.built.pics.flatMap((p) => ('ref' in p ? [p.ref === IN ? g.base ?? IN : p.ref] : [])))] }))));
   return { list, end: e, cut: k };
 };
 /** Whether a shader node changes by itself. */

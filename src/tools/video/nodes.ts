@@ -4,6 +4,8 @@ import { FX_DIALS, effectOf } from './effects';
 import type { Dial } from './model';
 import { SHADERS, shadeDials, shaderOf } from './shaders';
 import type { Group } from './shade';
+import type { Baked } from './fire/fires';
+import type { Face } from './group';
 
 /** Colour corrections one after the other, as on a colourist's page. Each one works on what the one before it made. */
 export type Pt = [number, number];
@@ -21,7 +23,7 @@ export interface ColourNode {
   id: string; name?: string; off?: boolean; /** Values that differ from where their dial rests. */ v: Record<string, number>; curves?: Partial<Record<CurveId, Pt[]>>;
   key?: boolean; keyOut?: boolean; /** Came from the gallery, so another look takes its place. */ look?: boolean; window?: WindowKind; windowOut?: boolean; pen?: Pt[]; roto?: RotoShape[]; magic?: Magic; /** The mask of `magic` at this moment. */ matte?: { w: number; h: number; d: Uint8Array }; blend?: Blend; lut?: Lut;
   /** An effect the node puts on the picture before its colours. */ fx?: string; /** The simple adjustment it was added as, so only the dials it is about are shown first. */ as?: string;
-  /** A merge joins several pictures into one, and `masks` joins several masks. A `source` brings in another file. A `shade` is a shader node. Other nodes change colours. */ kind?: 'merge' | 'masks' | 'source' | 'shade'; how?: Join; /** The file of a source. */ asset?: string;
+  /** A merge joins several pictures into one, and `masks` joins several masks. A `source` brings in another file. A `shade` is a shader node. Other nodes change colours. */ kind?: 'merge' | 'masks' | 'source' | 'shade' | 'group'; /** The group it is in. */ within?: string; /** What stands on the outside of a group. */ face?: Face; how?: Join; /** The file of a source. */ asset?: string;
   /** What the picture comes from: ids of nodes, or `in`. A merge can have several. Without it, the node before it in the list. */ from?: string[]; /** A node whose mask this one works in too. */ mask?: string; maskOut?: boolean;
   /** The seconds of its layer it works in, from and to. Without it, always. */ when?: [number, number];
   /** What a number node does, and the graph it is drawn in. */ num?: NumKind; /** Only in old projects. */ home?: Board; /** Shows its settings on itself. */ open?: boolean; /** Which of its tiles are unfolded. Without it, those that matter for it. */ tiles?: string[]; /** The one colour tool it was added for. Its other tools stay out of sight until they are used. */ tool?: string; /** Only a bend in a wire. */ dot?: boolean; /** The name of the frame it is in. */ frame?: string;
@@ -29,7 +31,7 @@ export interface ColourNode {
 }
 /** What only shader nodes have. */
 export interface ColourNode {
-  /** A shader node shows its picture. */ seen?: boolean; /** Which shader node it is. */ op?: string; /** What is wired into its inputs: `node` or `node:output`. */ ins?: Record<string, string>; /** Its own words: names, texts, code. */ say?: Record<string, string>; /** The output the finished picture leaves from, and the one that cuts it. */ port?: string; cutPort?: string; /** Shader nodes that were put together to be worked out at once. Never saved. */ group?: Group;
+  /** A shader node shows its picture. */ seen?: boolean; /** Which shader node it is. */ op?: string; /** What is wired into its inputs: `node` or `node:output`. */ ins?: Record<string, string>; /** Its own words: names, texts, code. */ say?: Record<string, string>; /** The output the finished picture leaves from, and the one that cuts it. */ port?: string; cutPort?: string; /** Shader nodes that were put together to be worked out at once. Never saved. */ group?: Group; /** The pictures of a fire that were made ahead. */ baked?: Baked;
 }
 export interface Shape { t: number; p: Pt[] }
 /** What can change its form over time: curves, the simple outline, and shapes of a drawn mask. */
@@ -65,6 +67,9 @@ export const KEYER: Dial[] = [
 ];
 export const WINDOW: Dial[] = [d('w.x', 'Position X', -1, 1, 0, pct), d('w.y', 'Position Y', -1, 1, 0, pct), d('w.w', 'Width', 0.01, 2, 0.5, pct), d('w.h', 'Height', 0.01, 2, 0.5, pct), d('w.turn', 'Turn', -180, 180, 0, { step: 1, digits: 0, unit: '°' }), d('w.soft', 'Softness', 0, 1, 0.15, pct)];
 export const DETAIL: Dial[] = [d('blur', 'Blur', 0, 1, 0, pct), d('sharp', 'Sharpen', 0, 2, 0, pct), d('noise', 'Remove noise', 0, 1, 0, pct), d('glow', 'Glow', 0, 1, 0, pct), d('grain', 'Film grain', 0, 1, 0, pct)];
+/** The dials that a group can have on its outside. Each rests where it changes nothing. */
+const amount = (id: string, name: string, max = 2) => d(`g.${id}`, name, 0, max, 1, { ...pct, step: 0.01 }), either = (id: string, name: string) => d(`g.${id}`, name, -1, 1, 0, { ...pct, step: 0.01 }), little = (id: string, name: string) => d(`g.${id}`, name, 0, 1, 0, { ...pct, step: 0.01 });
+export const KNOBS: Dial[] = [amount('size', 'Size'), amount('strength', 'Strength'), either('wind', 'Wind'), little('gust', 'Gusts'), amount('sparks', 'Sparks'), amount('speed', 'Speed'), amount('smoke', 'Smoke'), amount('spread', 'Spread'), amount('trails', 'Trails'), amount('spin', 'Spin'), amount('width', 'Width'), amount('height', 'Height'), either('lean', 'Lean'), amount('rage', 'Wildness'), amount('climb', 'Sea climbs'), amount('dust', 'Dust'), amount('fire', 'Fire'), amount('around', 'Light around', 4), amount('soft', 'Softness'), amount('amount', 'Amount'), amount('air', 'Air'), amount('wild', 'Unsteady'), amount('clear', 'Clearness'), amount('waves', 'Waves'), amount('foam', 'Foam'), little('thick', 'Thickness'), amount('gale', 'Wind'), amount('light', 'Light'), amount('hang', 'Hangs through'), amount('girth', 'Thickness'), amount('fit', 'Fit'), amount('long', 'Length'), amount('sleeve', 'Sleeves'), amount('waist', 'Waist'), amount('legs', 'Legs'), amount('puff', 'Filling'), d('g.snap', 'Snaps after', 0, 10, 0, { step: 0.1, digits: 1, unit: ' s' }), amount('caustics', 'Gathered light'), amount('rainbow', 'Rainbow'), d('g.turn', 'Turn', -180, 180, 0, { step: 1, digits: 0, unit: '°' }), d('g.look', 'Look', 0, 4, 0, { step: 1, digits: 0, names: ['Realistic', 'Ray traced', 'Toon', 'Anime', 'Painted'] }), d('g.detail', 'Detail', 0, 4, 2, { step: 1, digits: 0, names: ['Quick', 'Low', 'Normal', 'High', 'Best'] })];
 /** Wheels for zones of light, counted in stops from middle grey. Zones that say `-1` reach from their edge down into the dark, the others up into the light. */
 export const ZONES: [id: string, name: string, at: number, way: -1 | 0 | 1][] = [['hz.all', 'Global', 0, 0], ['hz.black', 'Black', -4, -1], ['hz.dark', 'Dark', -1.5, -1], ['hz.shade', 'Shadow', 1, -1], ['hz.lit', 'Light', -1, 1], ['hz.high', 'Highlight', 1.2, 1], ['hz.spec', 'Specular', 2, 1]];
 export const HDR: Dial[] = ZONES.flatMap(([id, name, at]) => [...wheel(id, name, 0.5, 0, 5), d(`${id}.sat`, `${name} saturation`, 0, 2, 1, pct), ...(id === 'hz.all' ? [] : [d(`${id}.at`, `${name} edge`, -8, 4, at, { step: 0.05 }), d(`${id}.fall`, `${name} softness`, 0.05, 4, 1, { step: 0.05 })])]);
@@ -79,7 +84,7 @@ const ROTO: Record<string, Dial> = { soft: d('soft', 'Softness', 0, 1, 0, pct), 
 export const ROTO_IDS = Object.keys(ROTO);
 let BY: Map<string, Dial>;
 /** The slider behind an id. Shapes of a drawn mask have theirs under `r.<shape>.`. */
-const dialBy = (id: string): Dial => (id.startsWith('r.') ? ROTO[id.slice(id.lastIndexOf('.') + 1)] : (BY ??= new Map([...NODE_DIALS, ...HDR, ...WARP, ...FX_DIALS, ...Object.values(OP_DIALS).flat(), ...SOURCE_DIALS, ...NUM_DIALS, ...SHADERS.flatMap((x) => shadeDials(x.id))].map((x) => [x.id, x]))).get(id)!);
+const dialBy = (id: string): Dial => (id.startsWith('r.') ? ROTO[id.slice(id.lastIndexOf('.') + 1)] : (BY ??= new Map([...NODE_DIALS, ...HDR, ...WARP, ...FX_DIALS, ...Object.values(OP_DIALS).flat(), ...SOURCE_DIALS, ...NUM_DIALS, ...KNOBS, ...SHADERS.flatMap((x) => shadeDials(x.id))].map((x) => [x.id, x]))).get(id)!);
 /** Joins what comes in, instead of changing a picture. */
 /** A dot that was given something to do is drawn as a full node again. */
 export const isDot = (n: ColourNode) => !!n.dot && !n.kind && !n.fx && !n.window && !n.key && !n.lut && !n.mask && !n.curves && !Object.keys(n.v).length;
@@ -92,10 +97,10 @@ const cache = new Map<string, Dial>();
 export const nodeDial = (id: string): Dial => { let x = cache.get(id); if (!x) { x = { ...dialBy(partsOf(id)[1]), id }; cache.set(id, x); } return x; };
 const FEW: Dial[] = [];
 /** The dials a node has, those of a plain colour node marked as `few`: only what is in use is worth a word. */
-export const dialsIn = (n: ColourNode): (Dial & { few?: boolean })[] => { if (n.num) return numOf(n).dials; if (n.kind === 'source') return SOURCE_DIALS; if (n.kind === 'shade') return shadeDials(n.op); if (n.kind === 'masks') return FEW; const own = [...(effectOf(n.fx)?.dials ?? []), ...(OP_DIALS[n.how!] ?? []), ...(n.lut ? [LUTMIX] : []), MIX]; return n.kind ? own : [...own, ...[...NODE_DIALS, ...HDR, ...WARP].filter((x) => x !== MIX && x !== LUTMIX).map((x) => ({ ...x, few: true }))]; };
+export const dialsIn = (n: ColourNode): (Dial & { few?: boolean })[] => { if (n.num) return numOf(n).dials; if (n.kind === 'source') return SOURCE_DIALS; if (n.kind === 'shade') return shadeDials(n.op); if (n.kind === 'masks') return FEW; if (n.kind === 'group') return KNOBS.filter((k) => n.face?.knobs?.some((x) => x.id === k.id)); const own = [...(effectOf(n.fx)?.dials ?? []), ...(OP_DIALS[n.how!] ?? []), ...(n.lut ? [LUTMIX] : []), MIX]; return n.kind ? own : [...own, ...[...NODE_DIALS, ...HDR, ...WARP].filter((x) => x !== MIX && x !== LUTMIX).map((x) => ({ ...x, few: true }))]; };
 export const nodeValue = (n: ColourNode | undefined, id: string) => n?.v[id] ?? dialBy(id)?.reset ?? 0;
 /** What a node is called where it has no name of its own. `files` knows the names of the media. */
-export const labelOf = (n: ColourNode, l: ColourNode[], files?: Map<string, { name: string }>) => n.name ?? (n.kind === 'shade' ? shaderOf(n.op).name : undefined) ?? n.lut?.name ?? effectOf(n.fx)?.name ?? (n.kind === 'merge' ? opOf(n.how)?.[1] ?? 'Merge' : n.kind === 'masks' ? 'Mask mixer' : n.kind === 'source' ? files?.get(n.asset ?? '')?.name ?? 'Another file' : isDot(n) ? 'Bend in a wire' : `Node ${l.filter((x) => !joins(x) && !isDot(x)).findIndex((x) => x.id === n.id) + 1}`);
+export const labelOf = (n: ColourNode, l: ColourNode[], files?: Map<string, { name: string }>) => n.name ?? (n.kind === 'shade' ? shaderOf(n.op).name : undefined) ?? n.lut?.name ?? effectOf(n.fx)?.name ?? (n.kind === 'merge' ? opOf(n.how)?.[1] ?? 'Merge' : n.kind === 'masks' ? 'Mask mixer' : n.kind === 'group' ? 'Group' : n.kind === 'source' ? files?.get(n.asset ?? '')?.name ?? 'Another file' : isDot(n) ? 'Bend in a wire' : `Node ${l.filter((x) => !joins(x) && !isDot(x)).findIndex((x) => x.id === n.id) + 1}`);
 export const opOf = (how?: Join) => OPS.flatMap(([, l]) => l as readonly (readonly [Op, string, string])[]).find(([id]) => id === how);
 export const HUES = ['#E03131', '#F2AA00', '#3FC557', '#3FC8FF', '#8B5CF6', '#F472B6'];
 /** The sliders that belong to a way of joining. */

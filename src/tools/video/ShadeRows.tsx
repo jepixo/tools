@@ -1,20 +1,36 @@
-import React, { useState, useSyncExternalStore } from 'react';
-import { IconArrowsLeftRight, IconArrowsHorizontal, IconChevronDown, IconMinus, IconPlus, IconRotateClockwise2 } from '@tabler/icons-react';
-import { cx } from '../../ui';
+import React, { useRef, useState, useSyncExternalStore } from 'react';
+import { IconFolderOpen, IconLogout2, IconArrowsLeftRight, IconArrowsHorizontal, IconChevronDown, IconFlame, IconMinus, IconScissors, IconPlus, IconRotateClockwise2, IconX } from '@tabler/icons-react';
+import { cx, toast } from '../../ui';
 import { menu, type Acts } from '../media/Ctx';
 import { clamp } from '../media/kit';
 import { Select } from '../media/Select';
-import { CurveBody, afresh, useGrade, usePicture } from './colour';
+import { CurveBody, afresh, useGrade, usePicture, type Grade } from './colour';
+import { FIRE_LOOKS, lookNode } from './fire/presets';
+import { FABRICS } from './cloth/fabrics';
+import { PaperRow } from './cloth/PaperRow';
+import { fabricNode } from './cloth/presets';
+import { above, heart, plainRef, portName, shown } from './group';
+import { STUFFS, matterNode } from './render/presets';
+import { WATER_LOOKS, stuffNode } from './water/presets';
+import { fires } from './engine';
 import { scripts } from './grader';
 import { inside, valueOf, type Dial, type Layer, type Selection } from './model';
-import { named, type ColourNode, type CurveId } from './nodes';
+import { NONE, labelOf, named, type ColourNode, type CurveId } from './nodes';
 import { RAMP, dialId, shaderOf, type SockKind } from './shaders';
 import { OPEN, momentIn, type ShadeLine } from './sockets';
 import type { Studio } from './studio';
 
 /** What only shader nodes have on them. */
-const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text' };
+const KINDS: Record<SockKind, string> = { f: 'Value', v: 'Vector', c: 'Colour', s: 'Shader', l: 'Light', w: 'World', p: 'Picture', k: 'Closure', b: 'Bundle', t: 'Text', h: 'Shape', e: 'Emitter', o: 'Force', x: 'Solid', m: 'Simulation', d: 'Colours of fire', y: 'Camera', u: 'Light of fire', r: 'Sparks', W: 'Emitter of water', a: 'Simulation of water', g: 'Look of water', n: 'Piece of cloth', q: 'Fabric', i: 'Pins', j: 'Seam', z: 'Simulation of cloth', T: 'Thing', M: 'Material', R: 'Surroundings', P: 'Place' };
 export const kindName = (t: SockKind) => KINDS[t];
+/** The shape of a socket says which family it is of: what is round turns into anything else that is round, the rest only fits its own shape and colour. Squares are masks. */
+export type Form = 'round' | 'gem' | 'word' | 'part' | 'look' | 'spot';
+export const formOf = (t: SockKind): Form => ('fvcp'.includes(t) ? 'round' : 'slwkb'.includes(t) ? 'gem' : t === 't' ? 'word' : 'heoxrWnijT'.includes(t) ? 'part' : t === 'P' ? 'spot' : 'look');
+const FORMS: Record<Form, string> = { round: '', gem: 'M0-5.6L5.6 0L0 5.6L-5.6 0Z', word: 'M-5.4-3H5.4V3H-5.4Z', part: 'M-4.4-5.2L5.2 0L-4.4 5.2Z', look: 'M-1.8-5.4H1.8V-1.8H5.4V1.8H1.8V5.4H-1.8V1.8H-5.4V-1.8H-1.8Z', spot: 'M0 6.2L-4.2 .4A4.8 4.8 0 1 1 4.2 .4Z' };
+/** What is drawn in a socket that is not round. */
+export const Mark: React.FC<{ t: SockKind }> = ({ t }) => { const d = FORMS[formOf(t)]; return d ? <svg viewBox="-7 -7 14 14" aria-hidden><path d={d} /></svg> : null; };
+/** What a socket is called by its looks. */
+export const sockClass = (t: SockKind) => `is-s-${t}${formOf(t) === 'round' ? '' : ' is-cut'}`;
 /** Several settings at the playhead, as one line of text so that nothing is drawn again without need. */
 const useValues = (s: Studio, sel: NonNullable<Selection>, ids: string[]) => { const its = inside(s.project, sel), all = ids.join(' '); return useSyncExternalStore(s.engine.clock.sub, () => { if (!its) return ''; const now = momentIn(its.item, its.of(s.engine.clock.t), !(its.item as Layer).drives); return all.split(' ').map((id) => Math.round(valueOf(now, id) * 1e4) / 1e4).join(' '); }).split(' ').map(Number); };
 const hex = (c: number[]) => `#${c.map((x) => Math.round(clamp(x || 0, 0, 1) * 255).toString(16).padStart(2, '0')).join('')}`, rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -46,14 +62,34 @@ const Ramp: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; di
 const CHANNELS: Record<string, [CurveId, string][]> = { curves: [['y', 'All'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']], vcurves: [['r', 'X'], ['g', 'Y'], ['b', 'Z']], fcurve: [['y', 'Value']] };
 const Bend: React.FC<{ n: ColourNode; high: number }> = ({ n, high }) => { const l = CHANNELS[n.op!] ?? CHANNELS.curves, [which, setWhich] = useState<CurveId>(l[0][0]); return <>{l.length > 1 && <Select<string> label="Curve" value={which} items={l.map(([v, name]) => [v, `${name}${n.curves?.[v] ? ' •' : ''}`] as const)} onChange={(v) => setWhich(v as CurveId)} />}<CurveBody w={OPEN} h={high - (l.length > 1 ? 24 : 0)} opt={{}} set={() => {}} id="" which={which} /></>; };
 
+/** Makes the pictures of a fire ahead, says how far that is, and takes them off again. */
+const Bake: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ s, sel, n, flip }) => {
+  const e = s.engine, at = useSyncExternalStore(e.clock.sub, () => (e.baking ? (e.baking.node === n.id ? Math.floor(e.baking.share * 100) : -2) : -1)), [bad, setBad] = useState(''); usePicture(() => setBad(fires().troubleOf(n)), [n.id]);
+  const go = async () => { const b = await e.bake(sel, n.id).catch((x) => { console.warn(x); return undefined; }); if (b) s.onNodes(sel.id, (l) => l.map((q) => (q.id === n.id ? { ...q, baked: b } : q))); else if (!stopped.current) toast('There is no picture to bake. Wire this node to the end of the graph first.', 'bad'); }, stopped = useRef(false);
+  if (at >= 0) return <button type="button" className="nr-bake is-on" style={{ '--p': `${at}%` } as React.CSSProperties} onClick={() => { stopped.current = true; e.cancel(); }}><span>{`Baking ${at}%`}</span><em>Stop</em></button>; if (bad) return <p className="nr-bake is-bad" role="status" title={bad}>{bad}</p>;
+  const fits = !!n.baked && e.bakedFits(sel, n);
+  return <div className="nr-bake"><button type="button" disabled={at === -2} title="Works it out once, so that it plays smoothly and exports faster" onClick={() => { stopped.current = false; void go(); }}><IconFlame size={13} /><span>{!n.baked ? 'Bake' : fits ? 'Baked' : 'Changed, bake again'}</span></button>{n.baked && <button type="button" title="Burn live again" aria-label="Burn live again" onClick={() => flip({ baked: undefined })}><IconX size={13} /></button>}</div>;
+};
+
+/** Looks that a group offers for a node inside. Choosing one fills in that node, and everything in it stays open to change. */
+const LISTS: Record<string, { id: string; name: string; to: (n: ColourNode) => ColourNode }[]> = { fire: FIRE_LOOKS.map((k) => ({ id: k.id, name: k.name.replace(/ look$/, ''), to: (n) => ({ ...n, ...lookNode(k), id: n.id }) })), cloth: FABRICS.map((k) => ({ id: k.id, name: k.name, to: (n) => { const to = fabricNode(k); return { ...n, ...to, v: { ...to.v, ...Object.fromEntries(Object.entries(n.v).filter(([d]) => /\.tears?$/.test(d))) }, id: n.id }; } })), water: WATER_LOOKS.map((k) => ({ id: k.id, name: k.name.replace(/ look$/, ''), to: (n) => ({ ...n, ...stuffNode(k), id: n.id }) })), stuff: STUFFS.map((k) => ({ id: k.id, name: k.name, to: (n) => ({ ...n, ...matterNode(k), id: n.id }) })) };
+const Pick: React.FC<{ g: Grade; n: ColourNode; name: string }> = ({ g, n, name }) => { const p = n.face!.pick!, l = [...(p.own ? [{ id: 'own', name: 'As made', to: (x: ColourNode) => ({ ...x, v: p.own! }) }] : []), ...(LISTS[p.list] ?? [])], now = g.nodes.find((x) => x.id === p.node), on = l.find((k) => now && Object.keys({ ...k.to(now).v, ...now.v }).every((q) => k.to(now).v[q] === now.v[q])); return <label className="nr-pick"><span>{name}</span><Select<string> label={name} value={on?.id ?? ''} items={[...(on ? [] : [['', 'Your own'] as const]), ...l.map((k) => [k.id, k.name] as const)]} onChange={(v) => { const k = l.find((x) => x.id === v); if (k) g.edit((q) => q.map((x) => (x.id === p.node ? k.to(x) : x))); }} /></label>; };
+
 export const ShadeRow: React.FC<{ s: Studio; sel: NonNullable<Selection>; n: ColourNode; line: ShadeLine; high: number; port?: React.ReactNode; flip: (more: Partial<ColourNode>, tag?: string) => void }> = ({ s, sel, n, line: x, high, port, flip }) => {
   const g = useGrade(), own = n.tiles ?? [], turn = () => flip({ tiles: x.open ? own.filter((k) => k !== x.id) : [...own, x.id] }), ids = (x.dials ?? []).map((d) => named(n.id, d.id)), style = { height: high };
-  const acts = (): Acts => [x.open !== undefined && { name: x.open ? 'Fold' : 'Unfold', run: turn }, !!ids.length && { name: 'Reset', icon: <IconRotateClockwise2 size={17} />, run: () => afresh({ ...g, node: n, at: g.nodes.findIndex((q) => q.id === n.id) }, x.dials!.map((d) => d.id), (q) => q) }];
-  if (x.shade === 'out') return <div className="nr nr-sock is-out" style={style}><span>{x.name}</span>{port}</div>;
+  /** The group this node is in, which can show this socket on its outside. */
+  const [home] = above(g.nodes, x.door ? x.door.node : n.id), key = x.sock && (x.door || home) ? (x.shade === 'out' ? (x.door ? x.id : plainRef(g.nodes, `${n.id}:${x.id}`)) : x.door ? x.id : portName(n.id, `ins:${x.id}`)) : '', side = x.shade === 'out' ? 'outs' as const : 'ins' as const, outer = g.nodes.find((q) => q.id === (x.door ? n.id : home)), stays = !!outer?.face?.[side]?.includes(key);
+  const acts = (): Acts => [!!key && !!outer && { name: stays ? `Take it off the outside of ${labelOf(outer, g.nodes)}` : `Put it on the outside of ${labelOf(outer, g.nodes)}`, off: !!x.door && x.fed, icon: <IconLogout2 size={17} />, run: () => g.edit((l) => shown(l, outer.id, side, key)) }, x.open !== undefined && { name: x.open ? 'Fold' : 'Unfold', run: turn }, !!ids.length && { name: 'Reset', icon: <IconRotateClockwise2 size={17} />, run: () => afresh({ ...g, node: n, at: g.nodes.findIndex((q) => q.id === n.id) }, x.dials!.map((d) => d.id), (q) => q) }];
+  if (x.shade === 'pick') return <div className="nr-extra is-line" style={style}><Pick g={g} n={n} name={x.name} /></div>;
+  if (x.shade === 'enter') return <div className="nr-extra is-line" style={style}><button type="button" className="nr-act" onClick={() => { s.setColour({ into: n.id, node: heart(g.nodes, n.id) ?? NONE }); }}><IconFolderOpen size={13} />Open the group</button></div>;
+  if (x.shade === 'table') return <div className="nr-extra is-line" style={style}><button type="button" className="nr-act" onClick={() => s.pattern?.(sel.id, n.id)}><IconScissors size={13} />Open the pattern</button></div>;
+  if (x.shade === 'paper') return <div className="nr-extra is-paper" style={style}><PaperRow n={n} assets={s.assets} open={(how, calm) => s.pattern?.(sel.id, n.id, how, calm)} /></div>;
+  if (x.shade === 'out') return <div className="nr nr-sock is-out" style={style} {...(key ? menu(acts, x.name) : {})}><span>{x.name}</span>{port}</div>;
   if (x.shade === 'fold') return <button type="button" className={cx('nr-tile', x.used && 'is-used')} data-tile={x.id} aria-expanded={x.open} style={{ paddingLeft: 9 }} onPointerDown={(e) => e.stopPropagation()} onClick={turn} {...menu(acts, x.name)}><IconChevronDown size={13} /><span>{x.name}</span>{x.used && <i />}</button>;
   if (x.shade === 'ramp') return <div className="nr-extra is-ramp" style={style} {...menu(acts, x.name)}><Ramp s={s} sel={sel} n={n} dials={x.dials!} at={Number(x.id)} flip={flip} /></div>;
   if (x.shade === 'curve') return <div className="nr-extra is-curve" style={style}><Bend n={n} high={high} /></div>;
   if (x.shade === 'code') return <div className="nr-extra is-code" style={style}><Code n={n} name={x.name} say={x.say!} flip={flip} /></div>;
+  if (x.shade === 'bake') return !s.fire ? <div className="nr" style={style}><span>Burns in the Video Studio</span></div> : <div className="nr-extra is-bake" style={style}><Bake s={s} sel={sel} n={n} flip={flip} /></div>;
   if (x.shade === 'say') return <div className="nr nr-sock" style={style}><Words n={n} name={x.name} say={x.say!} flip={flip} /></div>;
   const dye = x.shade === 'dye' || x.sock?.t === 'c', opens = x.open !== undefined && !x.fed;
   return <div className={cx('nr nr-sock', x.fed && 'is-wired')} style={style} data-tile={opens ? x.id : undefined} {...menu(acts, x.name)}>{port}{x.say ? <Words n={n} name={x.name} say={x.say} flip={flip} /> : opens ? <button type="button" className="nr-open" aria-expanded={x.open} aria-label={x.name} onClick={turn}><IconChevronDown size={13} /><span>{x.name}</span>{!dye && !x.open && <Numbers s={s} sel={sel} ids={ids} />}</button> : <span>{x.name}</span>}{opens && dye && <Swatch s={s} sel={sel} name={x.name} ids={ids} />}</div>;

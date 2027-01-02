@@ -21,5 +21,5 @@ export default defineConfig({
     { name: 'e2e', grepInvert: /@stress/ },
     { name: 'stress', grep: /@stress/, timeout: 300_000, fullyParallel: false },
   ],
-  webServer: { command: 'npm run build && npm run preview -- --port 4173 --strictPort --bypass-lock', url: 'http://localhost:4173', reuseExistingServer: !process.env.CI, timeout: 240_000 },
+  webServer: { command: 'npm run build && npm run preview -- --port 4173 --strictPort --bypass-lock', url: 'http://localhost:4173', reuseExistingServer: !process.env.CI, timeout: 240_000, /* The studios are open to the tests; studio-lock.spec.ts turns the lock back on. */ env: { VITE_STUDIO_LOCK: 'off' } },
 });

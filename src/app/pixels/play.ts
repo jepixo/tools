@@ -11,6 +11,7 @@ const INTRO = .45;
 /** Most of them begin with the plain word for a moment. One that somebody asked for leaves that out, but never more than this. */
 const LEAD = 1.2;
 
+
 interface Run { act: Act; host: HTMLElement; done: Promise<void>; stop: () => void; move: (to: HTMLElement) => void }
 let running: Run | undefined;
 
@@ -27,7 +28,7 @@ const recent = (): string[] => { try { return JSON.parse(sessionStorage.getItem(
 /** What the open page is about. index.html works it out, as the splash screen needs it first. */
 const subject = (): About[] => { const k = (window as { jpxoAbout?: () => string }).jpxoAbout?.() ?? 'home'; return k === 'home' ? [] : k === 'text' ? ['text', 'dev'] : [k as About]; };
 /** The tool that is open or in the light: the page says so on its word, and before there is a page the address does. */
-const toolOf = (host: HTMLElement) => host.dataset.for || location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || undefined;
+const toolOf = (host: HTMLElement) => host.dataset.for || location.pathname.split('/')[1] || undefined;
 /** `lit` wants one of the tool in the light, `any` just another one, `intro` is for a page that opens. */
 type Wish = 'lit' | 'any' | 'intro';
 const next = (host: HTMLElement, wish?: Wish) => { const act = (wish === 'lit' && ofTool(host.dataset.for, recent())) || draw({ ...((!wish || wish === 'intro') && { tool: toolOf(host) }), ...((wish === 'any' || wish === 'intro') && { festival: ON_ASKING }), about: subject(), recent: recent() }); try { sessionStorage.setItem(KEY, JSON.stringify([act.id, ...recent()].slice(0, RECENT))); } catch { /* storage is off */ } return act; };

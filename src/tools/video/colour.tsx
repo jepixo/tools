@@ -15,6 +15,7 @@ import { IconButton, Pick, clamp, uid, useClock } from '../media/kit';
 import { Pop, type Editor, type PaneProps } from '../media/panes';
 import { Grader, works } from './grader';
 import { Turn } from './Inspector';
+import { isGroup } from './group';
 import { assetOf, fullOf, inside, layerOf, listOf, selOf, still, valueOf, type Clip, type Layer } from './model';
 import { NodesBody } from './NodeGraph';
 import { AddMenu, FX_CARD, layEffect, plant, plantEffect, spotOf, topped } from './AddNode';
@@ -34,9 +35,11 @@ import { Select } from '../media/Select';
 export function useGrade() {
   const s = useStudio(), clip = useLayer(s), only = useContext(NodeContext), board: Board = 'nodes', nodes = clip ? listOf(clip, board) : [], node = nodes.find((n) => n.id === (only ?? s.colour.node)) ?? nodes.at(-1), at = node ? nodes.indexOf(node) : -1, idle = !only && s.colour.node === NONE, sel = clip ? selOf(clip) : { kind: 'clip' as const, id: '' };
   /** Changes the graph the panel works on. */
-  const edit = (fn: (l: ColourNode[]) => ColourNode[], tag?: string, then?: Then) => { if (clip) s.onNodes(clip.id, fn, tag, board, then); };
+  /** The group that is open. What is added while it is goes into it. */
+  const into = s.colour.into && nodes.some((n) => n.id === s.colour.into && isGroup(n)) ? s.colour.into : '';
+  const edit = (fn: (l: ColourNode[]) => ColourNode[], tag?: string, then?: Then) => { if (clip) s.onNodes(clip.id, into ? (l) => { const had = new Set(l.map((n) => n.id)); return fn(l).map((n) => (n.within || had.has(n.id) ? n : { ...n, within: into })); } : fn, tag, board, then); };
   const patch = (fn: (n: ColourNode) => ColourNode, tag?: string) => { if (node && !idle) edit((l) => l.map((n) => (n.id === node.id ? fn(n) : n)), tag); };
-  return { s, clip, nodes, node, idle, at, sel, board, edit, patch };
+  return { s, clip, nodes, node, idle, at, sel, board, edit, patch, into };
 }
 export type Then = Parameters<Studio['onNodes']>[4];
 export type Grade = ReturnType<typeof useGrade>; type Form = FormId;
@@ -234,7 +237,7 @@ function settle({ s, patch }: Grade) {
 }
 
 /** What the colour panels put on the picture: the window's outline and the colour picker. */
-export const useOver = () => { const { s, clip, node } = useGrade(), { tool, window: w } = s.colour; return !!clip && !!node && !s.engine.exporting && (!!tool || !!s.colour.track || ((w || s.colour.tool !== '') && !!node.window)); };
+export const useOver = () => { const { s, clip, node } = useGrade(), { tool, window: w } = s.colour; return !!clip && !!node && !s.engine.exporting && (!!tool || !!s.colour.track || (node.op === 'place' && s.colour.node === node.id && !s.playing) || ((w || s.colour.tool !== '') && !!node.window)); };
 export const Over: React.FC = () => {
   const g = useGrade(), { s, clip, node, at } = g, { engine } = s; useClock(engine.clock); const [, again] = useState(0); useEffect(() => again((n) => n + 1), [s.project]);
   const taken = useRef<number[][]>([]), src = useRef<HTMLCanvasElement | null>(null), ref = useRef<HTMLDivElement>(null), held = useRef(false);
@@ -288,8 +291,8 @@ const MixerHead: React.FC<PaneProps> = () => { const g = useGrade(); return <><W
 const MixerBody: React.FC<PaneProps> = () => { const g = useGrade(); return g.clip ? <div className="ms-insp-body">{(['r', 'g', 'b'] as const).map((c, i) => <section key={c} className="cg-mix" style={{ '--hue': [HUE.red, HUE.green, HUE.blue][i] } as React.CSSProperties}><div className="ms-many"><Dials g={g} ids={idsOf(MIXER).filter((x) => x[4] === c)} /></div></section>)}</div> : <Empty />; };
 
 /* Looks, LUTs and stills */
-const LooksHead: React.FC<PaneProps> = () => { const { s, clip } = useGrade(); return <button type="button" className="ms-chip kf-clear" disabled={!clip?.nodes?.some(works)} onClick={() => { s.keepStill({ id: uid(), name: `Still ${s.stills.filter((x) => !x.lut).length + 1}`, nodes: nowOf(s, clip!).nodes! }); }}>Save this look</button>; };
-const LooksBody: React.FC<PaneProps> = () => {
+export const LooksHead: React.FC<PaneProps> = () => { const { s, clip } = useGrade(); return <button type="button" className="ms-chip kf-clear" disabled={!clip?.nodes?.some(works)} onClick={() => { s.keepStill({ id: uid(), name: `Still ${s.stills.filter((x) => !x.lut).length + 1}`, nodes: nowOf(s, clip!).nodes! }); }}>Save this look</button>; };
+export const LooksBody: React.FC<PaneProps> = () => {
   const g = useGrade(), { s, clip, nodes } = g, box = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null), all: (Still & { ship?: boolean })[] = [...s.stills, ...LOOKS.map((l) => ({ ...l, id: l.name, ship: true }))];
   usePicture(() => { if (s.engine.playing) return; box.current?.querySelectorAll<HTMLCanvasElement>('canvas').forEach((c, i) => clip && all[i] && s.engine.small(clip, all[i].nodes, 150, c)); }, [clip?.id, assetOf(clip), s.stills]);
   const put = (x: Still & { ship?: boolean }) => { if (!clip) return; if (!x.ship && !x.lut) { g.edit(() => renew(x.nodes)); return; } const n: ColourNode = { ...x.nodes[0], id: uid(), look: true, name: x.name }; g.edit((l) => { const had = l.findIndex((q) => q.look); if (had >= 0) return l[had].name === x.name ? (remove(l, l[had].id)) : replace(l, l[had].id, n); return l.length === 1 && !works(l[0]) && !l[0].key && !l[0].window ? [n] : room(after(l, outOf(l), n)); }); s.setColour({ board: g.board, node: n.id }); };
@@ -420,5 +423,4 @@ export const COLOUR_EDITORS: Record<string, Editor> = {
   window: { name: 'Window', group: 'Colour', icon: IconVignette, hue: HUE.blue, Head: WindowHead, Body: own(WindowBody) },
   mixer: { name: 'Mixer', group: 'Colour', icon: IconAdjustmentsHorizontal, hue: HUE.blue, Head: MixerHead, Body: own(MixerBody) },
   detail: { name: 'Blur and grain', group: 'Colour', icon: IconBlur, hue: HUE.blue, Head: DetailHead, Body: own(DetailBody) },
-  looks: { name: 'Looks', group: 'Colour', icon: IconColorSwatch, hue: HUE.blue, Head: LooksHead, Body: LooksBody },
 };

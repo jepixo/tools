@@ -65,7 +65,7 @@ export const DrawHost: React.FC<{ onAssets: (fn: (l: Asset[]) => Asset[]) => voi
   const show = (kind: string, opt?: Record<string, unknown>, calm?: boolean) => { const id = `d.${kind === 'layers' ? 'outliner' : kind}`; if (!(compact && calm)) now.current.show(id, opt, calm); };
   const files = (l: File[], at?: { x: number; y: number }) => void withToast('Opening…', 'Opened', 'That file could not be opened', async () => { const own = l.filter((f) => WHOLE.test(f.name)), rest = l.filter((f) => !own.includes(f)); if (own.length) await now.current.take(own, true); if (rest.length) await added(rest, at); });
   const api = useMemo<ImageApi>(() => ({
-    kind: KIND, base: KIND.tools, sign: () => undefined, compact, lying: false, full: false, setFull: () => undefined, show, pictures: () => pic.current?.click(), replace: (id) => { into.current = id; one.current?.click(); }, files, open: () => pic.current?.click(), fresh: () => undefined, extra: { carry: () => undefined },
+    kind: KIND, base: KIND.tools, sign: () => undefined, compact, lying: false, full: false, setFull: () => undefined, show, pictures: () => pic.current?.click(), give: () => undefined, replace: (id) => { into.current = id; one.current?.click(); }, files, open: () => pic.current?.click(), fresh: () => undefined, extra: { carry: () => undefined },
     under: (g, p) => {
       const { project, byId } = now.current, c = project.clips.find((x) => x.id === held.current), d = c && byId.get(c.asset)?.design, its = c && inside(project, { kind: 'clip', id: c.id }), film = engine.below; if (!c || d?.page !== p.id || !its || !film) return false;
       const v = still(c, its.of(engine.clock.t), true) as Clip, { width: W, height: H } = film, k = (v.fill ? Math.max : Math.min)(W / p.w, H / p.h) * v.scale; if (!(k > 1e-4)) return false;
@@ -75,13 +75,13 @@ export const DrawHost: React.FC<{ onAssets: (fn: (l: Asset[]) => Asset[]) => voi
   const studio = useBridge({ theme, compact, show, browse: () => pic.current?.click() });
 
   /* ---------- which design is open ---------- */
-  const { clips } = s.project, designOf = (c?: Clip) => (c ? s.byId.get(c.asset)?.design : undefined), chosen = s.sel?.kind === 'clip' ? clips.find((c) => c.id === s.sel!.id) : undefined;
+  const paper = useDrawing((d) => d.paper), { clips } = s.project, designOf = (c?: Clip) => (c ? s.byId.get(c.asset)?.design : undefined), chosen = s.sel?.kind === 'clip' ? clips.find((c) => c.id === s.sel!.id) : undefined;
   const under = () => { const t = engine.clock.t, l = clips.filter((c) => designOf(c)), on = l.filter((c) => { const x = inside(s.project, { kind: 'clip', id: c.id }); return x && t >= x.from && t < x.to; }); return on.find((c) => c.over !== undefined) ?? on[0] ?? l[0]; };
-  const clip = designOf(chosen) ? chosen! : clips.find((c) => c.id === held.current && designOf(c)) ?? under(), design = designOf(clip);
+  const sheet = paper && (!designOf(chosen) || chosen!.id === paper.layer) ? s.byId.get(paper.asset)?.design : undefined, clip = sheet ? undefined : designOf(chosen) ? chosen! : clips.find((c) => c.id === held.current && designOf(c)) ?? under(), design = sheet ? { ...sheet, page: paper!.page } : designOf(clip), it = sheet ? `paper ${paper!.asset}` : clip?.id ?? '', on = useRef(''); on.current = design ? it : '';
   const send = useRef(() => undefined as void), late = useRef(0), soon = useRef(0);
   send.current = () => {
     clearTimeout(late.current); late.current = 0; const { doc, saved } = get(); if (saved || doc.id !== openId.current) return; mine.add(doc); set({ saved: true });
-    onAssets((l) => l.map((a) => { if (a.design?.doc.id !== doc.id) return a; const d = { doc, page: a.design.page }, p = pageOf(d); return p ? { ...a, design: d, w: p.w, h: p.h, run: p.time?.len } : a; }));
+    onAssets((l) => l.map((a) => { if (a.design?.doc.id !== doc.id) return a; const d = { doc, page: a.design.page }, p = pageOf(d); return p ? { ...a, design: d, w: p.w, h: p.h, run: p.time?.len } : doc.boards?.some((b) => b.kind === 'pattern') ? { ...a, design: d } : a; }));
     clearTimeout(soon.current); soon.current = window.setTimeout(() => onAssets((l) => l.map((a) => (a.design?.doc.id === doc.id && pageOf(a.design) ? { ...a, ...facts(a.design) } : a))), 700);
   };
   useEffect(() => { void loadFonts(); keepClear(0); const off = subscribe(() => { if (!get().saved && !late.current && get().doc.id === openId.current) late.current = window.setTimeout(() => send.current(), 120); }); return () => { off(); send.current(); keepClear(76); engine.split = ''; tell({ clip: '', studio: undefined, api: undefined, past: 0, future: 0, key: () => false }); }; }, [engine]);
@@ -113,16 +113,16 @@ export const DrawHost: React.FC<{ onAssets: (fn: (l: Asset[]) => Asset[]) => voi
 
   /* ---------- opening it ---------- */
   useLayoutEffect(() => {
-    if (!clip || !design) { send.current(); held.current = ''; engine.split = ''; tell({ clip: '' }); return; }
-    held.current = clip.id; const { doc } = design; if (doc.id !== openId.current || get().doc.id !== doc.id || !(mine.has(doc) || doc === get().doc)) {
+    if (!it || !design) { send.current(); held.current = ''; engine.split = ''; tell({ clip: '' }); return; }
+    held.current = clip?.id ?? ''; const { doc } = design; if (doc.id !== openId.current || get().doc.id !== doc.id || !(mine.has(doc) || doc === get().doc)) {
       send.current(); guard(s.assets, get().doc, doc);
       const { tool, brush, color, color2 } = get(); openId.current = doc.id; mine.add(doc); quiet(() => { open(doc.boards ? doc : withBoards(doc), KIND.id); set({ page: design.page, tool, brush, color, color2 }); }); requestAnimationFrame(() => fitPage());
     } else if (get().page !== design.page) { quiet(() => set({ page: design.page, sel: [], mask: null })); requestAnimationFrame(() => fitPage()); }
-    if (engine.split !== clip.id) { engine.split = clip.id; if (!engine.playing) engine.draw(); } tell({ clip: clip.id }); follow.current();
-  }, [clip?.id, design?.doc, design?.page]); // eslint-disable-line react-hooks/exhaustive-deps
+    const under_ = clip?.id ?? ''; if (engine.split !== under_) { engine.split = under_; if (!engine.playing) engine.draw(); } tell({ clip: it }); follow.current();
+  }, [it, design?.doc, design?.page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const past = useFile((g) => g.past), future = useFile((g) => g.future), key = useRef((e: KeyboardEvent): boolean => {
-    if (typing(e) || e.altKey || !held.current) return false; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), g = get(), paint = isPaint(g.tool), go = (f: () => unknown) => { f(); return true; };
+    if (typing(e) || e.altKey || !on.current) return false; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), g = get(), paint = isPaint(g.tool), go = (f: () => unknown) => { f(); return true; };
     if (c) return k === 'z' ? go(e.shiftKey ? redo : undo) : k === 'y' ? go(redo) : k === 'd' ? go(duplicate) : k === 'a' ? go(selectAll) : k === 'c' && g.sel.length ? go(copy) : k === 'v' && hasClip() ? go(paste) : false;
     if (k === 'delete' || k === 'backspace') return go(() => { if (g.mask) { patch([g.mask], { mask: undefined }); set({ mask: null }); } else remove(); });
     if (k === 'escape') return go(() => { if (g.mask) set({ mask: null, tool: 'select' }); else if (g.tool !== 'select') set({ tool: 'select' }); else set({ sel: [] }); });
