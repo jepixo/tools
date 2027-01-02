@@ -12,6 +12,8 @@ On GitHub both run from `.github/workflows/e2e.yml`.
 | `hours` | Films of 5 and 8 hours with films, texts, keyframes, keying and graphs on top |
 | `exports` | Finished films, sound files and GIFs, measured after they are made |
 | `projects` | Saving by itself, one kind of project file for every studio, older design files, moving between the studios |
+| `games` | The Game Studio: kinds of game, playing, painting a level, scripts |
+| `game-logic`, `fall-logic`, `paths-logic` | Scripts, rules, physics and ways round walls without a browser |
 | `desks` | The image, vector, PDF and office studios: projects that save by themselves, one design in several tabs, older work brought over, files from the home page |
 | `nodes` | The node graph of a layer: wiring, undo, effects, keyframes |
 | `graph` | The rules of a graph without the page, with hundreds of made-up graphs |

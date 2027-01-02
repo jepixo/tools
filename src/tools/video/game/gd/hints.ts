@@ -25,7 +25,7 @@ const sortOf = (code: string, words: string, on: string, things: Map<string, str
   }); return now;
 };
 /** Those that fit best first: what begins with the letters, then what has them in a row, then what has them at all. */
-const best = (l: Hint[], word: string): Hint[] => { const w = word.toLowerCase(), some = new RegExp(w.split('').join('.*')), seen = new Set<string>(), score = (n: string) => { const x = n.toLowerCase(); return x === w ? 0 : x.startsWith(w) ? 1 : x.includes(`_${w}`) ? 2 : x.includes(w) ? 3 : some.test(x) ? 4 : 9; }; const r = l.filter((h) => !seen.has(h.name) && !!seen.add(h.name)).map((h) => [score(h.name), h] as const).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length || a[1].name.localeCompare(b[1].name)).slice(0, 40).map(([, h]) => h); return r.length === 1 && r[0].name === word && r[0].kind !== 'does' ? [] : r; };
+const best = (l: Hint[], word: string): Hint[] => { const w = word.toLowerCase(), some = new RegExp(w.split('').join('.*')), seen = new Set<string>(), score = (n: string) => { const x = n.toLowerCase(); return x === w ? 0 : x.startsWith(w) ? 1 : x.includes(`_${w}`) ? 2 : x.includes(w) ? 3 : x[0] === w[0] && some.test(x) ? 4 : 9; }; const r = l.filter((h) => !seen.has(h.name) && !!seen.add(h.name)).map((h) => [score(h.name), h] as const).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0] || a[1].name.length - b[1].name.length || a[1].name.localeCompare(b[1].name)).slice(0, 40).map(([, h]) => h); return r.length === 1 && r[0].name === word && r[0].kind !== 'does' ? [] : r; };
 
 /** What may stand at a place in a script. `things` are the names in the scene with what they are. */
 export const hintsAt = (code: string, at: number, things: Map<string, string>): Hints => {
