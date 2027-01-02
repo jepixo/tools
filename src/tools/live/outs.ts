@@ -48,10 +48,28 @@ export class Outs {
   /** A window with nothing but the picture, for OBS, a second screen or a projector. */
   open() {
     if (this.window_ && !this.window_.closed) { this.window_.close(); this.window_ = undefined; this.told(); return; }
-    const w = window.open('', 'jpxo-live-out', 'popup,width=1280,height=720'); if (!w) { toast('The browser held the window back. Allow pop-ups for this page.', 'bad', 6000); return; } this.window_ = w; const { document: q } = w; q.title = 'Live output'; q.body.replaceChildren(); q.body.style.cssText = 'margin:0;background:#000;overflow:hidden;cursor:none';
+    // One point of the picture on one point of the screen, where it fits, so that OBS gets it as sharp as it is.
+    const { width: pw, height: ph } = this.d.mixer.canvas, dense = window.devicePixelRatio || 1, k = Math.min(1 / dense, (screen.availWidth * 0.96) / pw, (screen.availHeight * 0.86) / ph), across = Math.round(pw * k), down = Math.round(ph * k), w = window.open('', 'jpxo-live-out', `popup,width=${across},height=${down}`); if (!w) { toast('The browser held the window back. Allow pop-ups for this page.', 'bad', 6000); return; } this.window_ = w; const { document: q } = w; q.title = 'Live output'; q.body.replaceChildren(); q.body.style.cssText = 'margin:0;background:#000;overflow:hidden;cursor:none';
     // The picture itself goes there, so nothing is packed and unpacked on the way.
     const v = q.createElement('canvas'); v.style.cssText = 'width:100vw;height:100vh;object-fit:contain;display:block'; q.body.append(v); v.ondblclick = () => void (q.fullscreenElement ? q.exitFullscreen() : v.requestFullscreen()); const off = this.d.show(v), look = window.setInterval(() => { if (!w.closed) return; clearInterval(look); off(); if (this.window_ === w) { this.window_ = undefined; this.told(); } }, 500); this.told();
   }
+  /** Nothing but the picture, over the whole screen, for an app that streams the screen of a phone. A swipe brings the next shot or the one before, two taps fill the screen or show all of the picture, and a long press ends it. */
+  alone?: HTMLElement;
+  async bare(by: (n: number) => void) {
+    if (this.alone) { this.dressed?.(); return; } const c = this.d.mixer.canvas, home = c.parentElement, before = c.nextSibling, box = document.createElement('div'); box.className = 'lv-bare'; box.tabIndex = -1; box.setAttribute('role', 'img'); box.setAttribute('aria-label', 'Only the picture'); box.append(c);
+    let at: { x: number; y: number } | undefined, hold = 0, tap = 0, real = false; const off = new AbortController(), on = { signal: off.signal };
+    box.addEventListener('pointerdown', (e) => { at = { x: e.clientX, y: e.clientY }; clearTimeout(hold); hold = window.setTimeout(() => { at = undefined; end(); }, 800); }, on);
+    box.addEventListener('pointermove', (e) => { if (at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 14) clearTimeout(hold); }, on);
+    box.addEventListener('pointerup', (e) => { clearTimeout(hold); if (!at) return; const x = e.clientX - at.x, y = e.clientY - at.y; at = undefined; if (Math.abs(x) > 48 && Math.abs(x) > Math.abs(y)) { tap = 0; by(x < 0 ? 1 : -1); return; } if (Math.hypot(x, y) > 14) return; if (e.timeStamp - tap < 350) { tap = 0; box.classList.toggle('is-filled'); } else tap = e.timeStamp; }, on);
+    box.addEventListener('pointercancel', () => { clearTimeout(hold); at = undefined; }, on); box.addEventListener('contextmenu', (e) => e.preventDefault(), on);
+    document.addEventListener('fullscreenchange', () => { if (real && document.fullscreenElement !== box) end(); }, on); window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } }, { ...on, capture: true });
+    const end = (this.dressed = () => { if (this.alone !== box) return; this.alone = this.dressed = undefined; clearTimeout(hold); off.abort(); this.d.only = false; try { screen.orientation?.unlock?.(); } catch { /* it was never held */ } if (document.fullscreenElement === box) void document.exitFullscreen().catch(() => undefined); if (home?.isConnected && !home.contains(c)) home.insertBefore(c, before?.parentNode === home ? before : home.firstChild); else c.remove(); box.remove(); this.told(); });
+    document.body.append(box); this.alone = box; this.d.only = true; box.focus(); this.told();
+    try { await box.requestFullscreen({ navigationUI: 'hide' }); real = true; await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.(c.width >= c.height ? 'landscape' : 'portrait'); } catch { /* The picture fills the page instead, and the phone is turned by hand. */ }
+  }
+  private dressed?: () => void;
+  /** Whether the show is being looked at somewhere else, so that the screen must stay on and the page must not close by mistake. */
+  get watched() { return this.busy || this.opened || !!this.alone; }
   get opened() { return !!this.window_ && !this.window_.closed; }
 
   /** Sends the show to an address that takes WHIP. The key is only ever kept here, while it runs. */
@@ -79,5 +97,5 @@ export class Outs {
   end(polite = true) { clearInterval(this.timer); if (polite && this.left) void fetch(this.left, { method: 'DELETE', headers: this.key ? { Authorization: `Bearer ${this.key}` } : {} }).catch(() => undefined); this.left = undefined; this.pc?.close(); this.pc = undefined; this.cast = undefined; this.key = ''; this.told(); }
   /** Whether anybody else may be watching. */
   get busy() { return !!this.rec || !!this.cast; }
-  quit() { void this.cut(); this.recorder?.stop(); if (this.cast) this.end(); this.window_?.close(); this.window_ = undefined; this.pic?.getTracks().forEach((t) => t.stop()); this.pic = undefined; this.tap?.disconnect(); if (this.tap) try { this.sound().disconnect(this.tap); } catch { /* gone with the studio */ } this.tap = undefined; }
+  quit() { this.dressed?.(); void this.cut(); this.recorder?.stop(); if (this.cast) this.end(); this.window_?.close(); this.window_ = undefined; this.pic?.getTracks().forEach((t) => t.stop()); this.pic = undefined; this.tap?.disconnect(); if (this.tap) try { this.sound().disconnect(this.tap); } catch { /* gone with the studio */ } this.tap = undefined; }
 }
